@@ -291,6 +291,79 @@ function exemptBlock(path, without) {
   };
 }
 
+/**
+ * What an acceptance spec's body may not contain (#1039 group 2, design
+ * 282; owner's grant, 2026-11-26, selectors only and no
+ * `@vitest/eslint-plugin`, which cannot see `spec()` as a test block). A
+ * spec is a straight line of DSL steps and assertions, so it states one
+ * behaviour the same way on every surface. The plugin's other rules are
+ * covered elsewhere: an assertion that matters by the sabotage drivers
+ * (`test/architecture/acceptance-sabotage.test.ts`), a unique title by
+ * `registryOf()`, and no stray `expect` by `acceptance-specs-speak-dsl-only`.
+ */
+const acceptanceSpecMessage = (what) =>
+  `${what} An acceptance spec is a straight line of DSL steps and assertions (#1039 group 2, design 282).`;
+
+const acceptanceSpecRestrictions = [
+  {
+    selector:
+      "ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement",
+    message: acceptanceSpecMessage(
+      "No loops: each step is written out, or is a DSL step.",
+    ),
+  },
+  {
+    selector:
+      "IfStatement, ConditionalExpression, SwitchStatement, LogicalExpression",
+    message: acceptanceSpecMessage(
+      "No conditionals: a spec that branches asserts different things on different runs.",
+    ),
+  },
+  {
+    selector: "TryStatement",
+    message: acceptanceSpecMessage(
+      "No try: a refusal is a Result to assert, and anything else fails the spec as itself.",
+    ),
+  },
+  {
+    selector: "CallExpression[callee.name=/^(setTimeout|setInterval)$/]",
+    message: acceptanceSpecMessage("No timers: a driver does the waiting."),
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='Date'][callee.property.name='now'], NewExpression[callee.name='Date'][arguments.length=0], CallExpression[callee.object.name='Math'][callee.property.name='random']",
+    message: acceptanceSpecMessage(
+      "No clock and no randomness: a spec's inputs are written in it.",
+    ),
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(locator|getBy[A-Z][A-Za-z]*|click|fill|goto)$/]",
+    message: acceptanceSpecMessage(
+      "No surface calls: a screen belongs to its driver.",
+    ),
+  },
+  {
+    selector: String.raw`Literal[value=/^(\[data-testid|#[A-Za-z][\w-]*$|\.[A-Za-z][\w-]*$|\/\/)/]`,
+    message: acceptanceSpecMessage(
+      "No selectors: a screen belongs to its driver.",
+    ),
+  },
+  {
+    selector:
+      "Program > VariableDeclaration, Program > FunctionDeclaration, Program > ClassDeclaration",
+    message: acceptanceSpecMessage(
+      "No module state: a spec gets everything from its context, and another runner only from newRunner().",
+    ),
+  },
+  {
+    selector: "CallExpression[callee.name='spec'] > :first-child:not(Literal)",
+    message: acceptanceSpecMessage(
+      "A spec's title is a string literal, so a host names its test by it.",
+    ),
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -578,6 +651,18 @@ export default tseslint.config(
     ],
     rules: {
       "@typescript-eslint/prefer-promise-reject-errors": "off",
+    },
+  },
+  {
+    // Last of the blocks that set `no-restricted-syntax` for these files,
+    // since a later one would replace this list rather than add to it.
+    files: ["acceptance/specs/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...baseRestrictions,
+        ...acceptanceSpecRestrictions,
+      ],
     },
   },
   prettier,

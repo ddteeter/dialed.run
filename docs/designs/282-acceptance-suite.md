@@ -61,10 +61,20 @@ Doors first. A sub-module's door counts (`feed/entries`, `feed/following`,
 ## Contract touches
 
 - Schema, bindings, routes, screens: **none**.
-- Grants, through the coordinator: #1039 group 1's rules in
-  `.dependency-cruiser.cjs`. Group 2 as `no-restricted-syntax` selectors in
-  `eslint.config.js`, with no new dependency: `@vitest/eslint-plugin`
-  cannot see `spec()` as a test block.
+- Owner's grant (2026-11-26): #1039 group 1's layer rules in
+  `.dependency-cruiser.cjs`, five entries (`dsl-knows-no-surface` is two,
+  since a dependency type and a path list cannot share a `to`). The
+  layers hold only if a tool refuses a crossing. Only dependency-cruiser
+  sees imports, and its config is a forbidden zone.
+- Owner's grant (2026-11-26): #1039 group 2 as `no-restricted-syntax`
+  selectors on `acceptance/specs/**` in `eslint.config.js`, with no
+  `@vitest/eslint-plugin` and `spec()` keeping its name. The plugin finds
+  test blocks by name (`test`, `it`), and its settings cannot add one, so
+  it would not see a spec unless `spec()` became `test()`. Its other rules
+  are covered: an assertion that matters by the sabotage test, a unique
+  title by `registryOf()`, and no stray `expect` by group 1.
+- `CLAUDE.md`'s Stack line and `.claude/rules/testing.md` name the
+  `acceptance` project and point at `vitest.config.ts` for the list.
 - Protected paths: `stryker.conf.json` (`acceptance/dsl/{result,spec,steps}.ts`
   join `mutate`), `test/architecture/`.
 - `vitest.config.ts`: a fifth project, `acceptance`, shuffled with its seed

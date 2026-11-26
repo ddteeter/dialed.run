@@ -224,6 +224,65 @@ module.exports = {
       from: { path: "^src/db/" },
       to: { path: "^src/", pathNot: "^src/(db|lib)/" },
     },
+    // The acceptance suite's four layers (#1039 group 1, design 282;
+    // owner's grant, 2026-11-26): specs speak the DSL, the DSL knows no
+    // surface, drivers reach no database, and drivers meet at the DSL.
+    {
+      name: "acceptance-specs-speak-dsl-only",
+      severity: "error",
+      comment:
+        "An acceptance spec states a behaviour in the DSL's words, so the same spec " +
+        "runs on every surface (#1039 group 1, design 282). It imports acceptance/dsl " +
+        "and nothing else: no driver, no src/, no test runner.",
+      from: { path: "^acceptance/specs/" },
+      to: { pathNot: "^acceptance/dsl/" },
+    },
+    {
+      name: "dsl-knows-no-surface",
+      severity: "error",
+      comment:
+        "The DSL is what every surface shares, so it knows none of them: nothing from " +
+        "src/, a driver, a host or Playwright (#1039 group 1, design 282). The " +
+        "product's words it restates are pinned to src/ by " +
+        "test/acceptance/vocabulary.test.ts instead.",
+      from: { path: "^acceptance/dsl/" },
+      to: {
+        path: [
+          "^src/",
+          "^acceptance/(drivers|hosts)/",
+          "^node_modules/(@playwright|playwright|playwright-core)/",
+        ],
+      },
+    },
+    {
+      name: "dsl-knows-no-surface",
+      severity: "error",
+      comment:
+        "The same rule's Node half: no node:* or other core module. Its own entry " +
+        "because a dependency type and a path list cannot share one `to`.",
+      from: { path: "^acceptance/dsl/" },
+      to: { dependencyTypes: ["core"] },
+    },
+    {
+      name: "drivers-reach-no-db",
+      severity: "error",
+      comment:
+        "A driver acts and reads through the product's own service layer, so a given " +
+        "or a then cannot go around the writes and reads a runner's request takes " +
+        "(#1039 group 1, design 282). No src/db and no drizzle-orm.",
+      from: { path: "^acceptance/drivers/" },
+      to: { path: ["^src/db/", "^node_modules/drizzle-orm/"] },
+    },
+    {
+      name: "drivers-meet-at-the-dsl",
+      severity: "error",
+      comment:
+        "One surface's driver never imports another's; a surface that falls back to " +
+        "the API driver for a given does so through acceptance/dsl (#1039 group 1, " +
+        "design 282).",
+      from: { path: "^acceptance/drivers/([^/]+)/" },
+      to: { path: "^acceptance/drivers/(?!$1/)[^/]+/" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
