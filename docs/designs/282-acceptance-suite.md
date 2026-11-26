@@ -81,13 +81,27 @@ Doors first. A sub-module's door counts (`feed/entries`, `feed/following`,
   against both sabotage drivers. `harness-timeouts`: five projects.
 - The specs: closet/add-piece, closet/retired-piece-keeps-its-miles,
   runs/log-by-hand, verdict/verdict-on-the-run,
-  feed/shared-reaches-followers. No Playwright spec: that is P2's.
+  feed/shared-reaches-followers, and the three under call/ (sabotage
+  only). No Playwright spec: that is P2's.
+- The catalog test also checks that a spec has a host exactly when
+  nothing it covers is in `notYetBound`.
+
+## The Call's specs (not yet bound)
+
+Three specs over a `CallPort` (`forHour(startsAt)`: the confidence, the
+kit's pieces, the runner count on each cohort line) and a `world` port
+for what no runner types (`weatherHolds`, `nightPasses`). They cover
+below-threshold, a flagged piece not chosen, and the five-runner floor.
+They are in the catalog's `notYetBound` and have no host: they run
+against the sabotage drivers only. The API driver binds `call` and
+`world` in the Call's wiring PR, after Epic 200's engine (#1102) is on
+main, with a host for `specs/call/` and a pin of `Confidence` to
+`call/contract`. The contract's names come from track A's frozen
+skeleton, and nothing here imports it.
 
 ## Issues
 
-- Part of #1039 (P0). Call specs over a `CallPort` follow once Epic 200's
-  (#1102) core settles. They run against sabotage only until A's code is
-  on `main`, and the catalog marks them not yet bound.
+- Part of #1039 (P0), and #1102 for the Call's specs.
 
 ## Open questions
 

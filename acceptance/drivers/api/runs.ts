@@ -100,14 +100,17 @@ export function runsPort(userId: string): RunsPort {
         });
         return { kitId };
       }, refusalOf),
-    giveVerdict: (kitId, verdict, audience) =>
+    giveVerdict: (kitId, verdict, audience, flags = []) =>
       attempt(async () => {
         const data = submitVerdictInput.parse({
           entryId: kitId,
           verdict,
           audience: AUDIENCE_OF[audience],
           tags: [],
-          itemFlags: [],
+          itemFlags: flags.map(({ pieceId, flag }) => ({
+            itemId: pieceId,
+            flag,
+          })),
         });
         await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
       }, refusalOf),

@@ -7,6 +7,21 @@ import { feedPort } from "./feed";
 import { runsPort } from "./runs";
 
 /**
+ * What the API driver cannot do yet: the Call's port and the world's
+ * givens wait for the Call's wiring PR, after Epic 200's engine (#1102) is
+ * on main. No host runs a spec that needs them (the catalog's
+ * `notYetBound`), so reaching one is a mistake and says so.
+ */
+function notYetBound(what: string): () => Promise<never> {
+  return () =>
+    Promise.reject(
+      new Error(
+        `${what} is not yet bound on the API driver: it waits for the Call's wiring (#1102)`,
+      ),
+    );
+}
+
+/**
  * The in-process API driver (#1039 P0): each port bound to its module's
  * service layer in the `worker` pool, as a runner made through real
  * sign-up. What it does not run is design 282's "P0 tier's limits".
@@ -20,7 +35,12 @@ const apiDriver: Driver = {
       closet: closetPort(userId),
       runs: runsPort(userId),
       feed: feedPort(userId),
+      call: { forHour: notYetBound("the Call") },
     };
+  },
+  world: {
+    weatherHolds: notYetBound("the weather"),
+    nightPasses: notYetBound("the night's work"),
   },
 };
 

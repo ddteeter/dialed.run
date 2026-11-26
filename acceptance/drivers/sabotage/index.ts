@@ -4,6 +4,7 @@ import {
   refused,
   type Result,
   type Runner,
+  type WorldPort,
 } from "../../dsl";
 
 /**
@@ -15,6 +16,24 @@ import {
  */
 
 const NOTHING = () => Promise.resolve([]);
+
+/**
+A Call that knows nothing: the same answer for every runner and hour.
+*/
+const NO_CALL = () =>
+  Promise.resolve({
+    confidence: "best-guess" as const,
+    kit: [],
+    cohortRunners: [],
+  });
+
+/**
+A world in which nothing a driver arranges happens.
+*/
+const NOWHERE: WorldPort = {
+  weatherHolds: () => Promise.resolve(),
+  nightPasses: () => Promise.resolve(),
+};
 
 /**
 A write that says yes with this value, whatever it was asked.
@@ -37,6 +56,7 @@ const nullRunner: Runner = {
     history: NOTHING,
   },
   feed: { follow: yes(undefined), following: NOTHING },
+  call: { forHour: NO_CALL },
 };
 
 const REFUSED = () => Promise.resolve(refused("forbidden"));
@@ -51,12 +71,15 @@ const refusingRunner: Runner = {
     history: NOTHING,
   },
   feed: { follow: REFUSED, following: NOTHING },
+  call: { forHour: NO_CALL },
 };
 
-export const nullDriver: Pick<Driver, "newRunner"> = {
+export const nullDriver: Pick<Driver, "newRunner" | "world"> = {
   newRunner: () => Promise.resolve(nullRunner),
+  world: NOWHERE,
 };
 
-export const refusingDriver: Pick<Driver, "newRunner"> = {
+export const refusingDriver: Pick<Driver, "newRunner" | "world"> = {
   newRunner: () => Promise.resolve(refusingRunner),
+  world: NOWHERE,
 };

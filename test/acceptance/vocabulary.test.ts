@@ -1,13 +1,25 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { AUDIENCE_OF } from "../../acceptance/drivers/api/runs";
-import type { Audience, PieceCategory, Verdict } from "../../acceptance/dsl";
+import {
+  type Audience,
+  CALL_THRESHOLD,
+  type ItemFlag,
+  type PieceCategory,
+  type Precip,
+  type Verdict,
+} from "../../acceptance/dsl";
+import type { z } from "zod";
+
 import {
   audienceWord,
+  CALL_VERDICT_THRESHOLD,
   type Garment,
+  type itemFlagSchema,
   type VerdictValue,
   type WritableAudience,
 } from "../../src/lib/contracts";
+import type { PrecipClass } from "../../src/lib/contracts/temperature";
 
 /**
  * The DSL restates the product's words because it may import nothing from
@@ -39,5 +51,17 @@ describe("the DSL's vocabulary", () => {
       shared: "shared",
       public: "public",
     });
+  });
+
+  it("has the per-item flags", () => {
+    expectTypeOf<ItemFlag>().toEqualTypeOf<z.infer<typeof itemFlagSchema>>();
+  });
+
+  it("has the condition classes", () => {
+    expectTypeOf<Precip>().toEqualTypeOf<PrecipClass>();
+  });
+
+  it("has the Call's verdict threshold", () => {
+    expect(CALL_THRESHOLD).toBe(CALL_VERDICT_THRESHOLD);
   });
 });

@@ -12,6 +12,7 @@ export type {
   Runner,
   RunsPort,
   RunView,
+  WorldPort,
 } from "./ports";
 export {
   accepted,
@@ -25,5 +26,12 @@ export {
   type Result,
 } from "./result";
 export { registryOf, runSpec, spec, Spec, specsFor } from "./spec";
-export { pieceIn, ranIn } from "./steps";
-export type { Audience, PieceCategory, Verdict } from "./vocabulary";
+export { judgedRuns, pieceIn, ranIn, runnersWhoJudged } from "./steps";
+export {
+  type Audience,
+  CALL_THRESHOLD,
+  type ItemFlag,
+  type PieceCategory,
+  type Precip,
+  type Verdict,
+} from "./vocabulary";

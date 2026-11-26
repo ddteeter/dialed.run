@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { behaviours } from "../../acceptance/behaviours";
+import { behaviours, notYetBound } from "../../acceptance/behaviours";
 
 /**
  * The behaviour catalog and the specs agree (#1039 §6): every spec's
@@ -10,6 +10,10 @@ import { behaviours } from "../../acceptance/behaviours";
  */
 const specSources = import.meta.glob<string>(
   "../../acceptance/specs/**/*.accept.ts",
+  { eager: true, import: "default", query: "?raw" },
+);
+const hostSources = import.meta.glob<string>(
+  "../../acceptance/hosts/**/*.host.ts",
   { eager: true, import: "default", query: "?raw" },
 );
 const journeySources = import.meta.glob<string>(
@@ -24,6 +28,23 @@ function coveredBy(source: string): readonly string[] {
 }
 
 const catalog = Object.keys(behaviours);
+const unbound: readonly string[] = Object.keys(notYetBound);
+
+/**
+The feature a spec file is filed under: `specs/<feature>/…`.
+*/
+function featureOf(path: string): string | undefined {
+  return /\/specs\/(?<feature>[^/]+)\//u.exec(path)?.groups?.feature;
+}
+
+/**
+The features a host runs: `hosts/<surface>/<feature>.host.ts`.
+*/
+const hostedFeatures = new Set(
+  Object.keys(hostSources).map((path) =>
+    path.slice(path.lastIndexOf("/") + 1, -".host.ts".length),
+  ),
+);
 
 function specsCiting(id: string): readonly string[] {
   return Object.entries(specSources)
@@ -64,5 +85,21 @@ describe("the behaviour catalog", () => {
 
     expect(Object.keys(journeySources).length).toBeGreaterThan(0);
     expect(claimed).toStrictEqual([]);
+  });
+
+  it("runs a spec on a host exactly when nothing it covers waits to be bound", () => {
+    const misfiled = Object.entries(specSources)
+      .map(([path, source]) => ({
+        path,
+        hosted: hostedFeatures.has(featureOf(path) ?? ""),
+        waiting: coveredBy(source).some((id) => unbound.includes(id)),
+      }))
+      .filter(({ hosted, waiting }) => hosted === waiting)
+      .map(({ path, waiting }) =>
+        waiting ? `${path}: hosted, but waits to be bound` : `${path}: no host`,
+      );
+
+    expect(hostedFeatures.size).toBeGreaterThan(0);
+    expect(misfiled).toStrictEqual([]);
   });
 });

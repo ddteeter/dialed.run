@@ -1,6 +1,6 @@
 import type { ExpectStatic } from "vitest";
 
-import type { Driver, Runner } from "./ports";
+import type { Driver, Runner, WorldPort } from "./ports";
 
 export type Surface = Driver["surface"];
 
@@ -10,6 +10,7 @@ export interface SpecContext {
   Another runner (a follower, a stranger): the only way to get one.
   */
   readonly newRunner: () => Promise<Runner>;
+  readonly world: WorldPort;
   readonly expect: ExpectStatic;
 }
 
@@ -87,13 +88,14 @@ export function specsFor(
  */
 export async function runSpec(
   each: Spec,
-  driver: Pick<Driver, "newRunner">,
+  driver: Pick<Driver, "newRunner" | "world">,
   expect: ExpectStatic,
 ): Promise<void> {
   const runner = await driver.newRunner(each.title);
   await each.body({
     runner,
     newRunner: () => driver.newRunner(each.title),
+    world: driver.world,
     expect,
   });
 }

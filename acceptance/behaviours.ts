@@ -20,4 +20,25 @@ export const behaviours = {
     "A shared kit reaches the following feed of a runner who follows its runner (E1).",
   "feed.private-stays-out":
     "A private kit never reaches a follower's feed (D-109).",
+  "call.below-threshold":
+    "A runner with fewer counted verdicts than the threshold gets no Call yet, and the verdict that reaches it changes that (C0, design 194).",
+  "call.flagged-not-chosen":
+    "A piece the runner flagged as too much at a feel is not the Call's pick at that feel (B1, design 194).",
+  "call.cohort-five-runners":
+    "The cohort shows in a Call only once five runners have judged the band (D-108, design 194).",
 } as const satisfies Readonly<Record<string, string>>;
+
+/**
+ * Behaviours whose specs no host runs yet, with what binds them. Their
+ * specs still run against the sabotage drivers, which proves they can
+ * fail. `test/architecture/acceptance-catalog.test.ts` checks that no
+ * host runs one, and that every other spec has a host.
+ */
+export const notYetBound = {
+  "call.below-threshold":
+    "the Call's wiring PR, after Epic 200's engine (#1102) is on main",
+  "call.flagged-not-chosen":
+    "the Call's wiring PR, after Epic 200's engine (#1102) is on main",
+  "call.cohort-five-runners":
+    "the Call's wiring PR and the cohort's nightly rollup, after Epic 200's engine (#1102) is on main",
+} as const satisfies Partial<Record<keyof typeof behaviours, string>>;

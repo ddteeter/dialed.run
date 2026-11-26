@@ -7,6 +7,7 @@ import {
   Spec,
   specsFor,
   type Runner,
+  type WorldPort,
 } from "../../acceptance/dsl";
 
 const body = () => Promise.resolve();
@@ -107,6 +108,7 @@ describe("runSpec()", () => {
         asked.push(title);
         return Promise.resolve(runnerNamed(`runner-${String(asked.length)}`));
       },
+      world: QUIET_WORLD,
     };
     const seen: string[] = [];
     const twoRunners = spec(
@@ -129,33 +131,49 @@ describe("runSpec()", () => {
     ]);
   });
 
-  it("hands the spec the host's expect", async () => {
+  it("hands the spec the host's expect and the driver's world", async () => {
     const handed: unknown[] = [];
     const looking = spec("looks", { surfaces: ["api"] }, (context) => {
-      handed.push(context.expect);
+      handed.push(context.expect, context.world);
       return Promise.resolve();
     });
 
     await runSpec(
       looking,
-      { newRunner: () => Promise.resolve(runnerNamed("sam")) },
+      {
+        newRunner: () => Promise.resolve(runnerNamed("sam")),
+        world: QUIET_WORLD,
+      },
       expect,
     );
 
-    expect(handed).toStrictEqual([expect]);
+    expect(handed).toHaveLength(2);
+    expect(handed[0]).toBe(expect);
+    expect(handed[1]).toBe(QUIET_WORLD);
   });
 
   it("fails as the spec's body fails", async () => {
     const failing = spec("fails", { surfaces: ["api"] }, () =>
       Promise.reject(new Error("the kit was not in the feed")),
     );
-    const driver = { newRunner: () => Promise.resolve(runnerNamed("sam")) };
+    const driver = {
+      newRunner: () => Promise.resolve(runnerNamed("sam")),
+      world: QUIET_WORLD,
+    };
 
     await expect(runSpec(failing, driver, expect)).rejects.toThrow(
       "the kit was not in the feed",
     );
   });
 });
+
+/**
+A world whose givens do nothing.
+*/
+const QUIET_WORLD: WorldPort = {
+  weatherHolds: vi.fn(),
+  nightPasses: vi.fn(),
+};
 
 /**
 A runner that does nothing, told apart by its handle.
@@ -171,5 +189,6 @@ function runnerNamed(handle: string): Runner {
       history: vi.fn(),
     },
     feed: { follow: vi.fn(), following: vi.fn() },
+    call: { forHour: vi.fn() },
   };
 }

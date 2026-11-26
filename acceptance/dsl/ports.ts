@@ -1,5 +1,12 @@
 import type { Result } from "./result";
-import type { Audience, PieceCategory, Verdict } from "./vocabulary";
+import type {
+  Audience,
+  Confidence,
+  ItemFlag,
+  PieceCategory,
+  Precip,
+  Verdict,
+} from "./vocabulary";
 
 /**
  * What a runner can do and see, in the product's nouns (#1039 §The DSL).
@@ -36,6 +43,11 @@ export interface RunView {
   readonly verdict: Verdict | undefined;
 }
 
+export interface PieceFlag {
+  readonly pieceId: string;
+  readonly flag: ItemFlag;
+}
+
 export interface RunsPort {
   /**
   A run entered by hand. `startedAt` is an ISO instant.
@@ -51,12 +63,13 @@ export interface RunsPort {
     pieceIds: readonly string[],
   ): Promise<Result<{ readonly kitId: string }>>;
   /**
-  The verdict on the run a kit was worn on (A3), and who sees it.
+  The verdict on the run a kit was worn on (A3), who sees it, and any piece flagged (A3b).
   */
   giveVerdict(
     kitId: string,
     verdict: Verdict,
     audience: Audience,
+    flags?: readonly PieceFlag[],
   ): Promise<Result<void>>;
   /**
   The runner's own runs.
@@ -78,6 +91,42 @@ export interface FeedPort {
   following(): Promise<readonly FeedCard[]>;
 }
 
+interface CallView {
+  readonly confidence: Confidence;
+  /**
+  The pieces the Call picks, at most one a group.
+  */
+  readonly kit: readonly string[];
+  /**
+  How many runners each cohort line it shows counts.
+  */
+  readonly cohortRunners: readonly number[];
+}
+
+interface CallPort {
+  /**
+  The Call for the hour starting at `startsAt`, an ISO instant.
+  */
+  forHour(startsAt: string): Promise<CallView>;
+}
+
+/**
+ * What no runner types (CLAUDE.md: weather is never typed by a human):
+ * the weather, and the night's work. A driver arranges both.
+ */
+export interface WorldPort {
+  /**
+  The weather where the runners are, observed and forecast, every hour until it changes.
+  */
+  weatherHolds(
+    conditions: Readonly<{ feelsLikeC: number; precip: Precip }>,
+  ): Promise<void>;
+  /**
+  The night's work runs, so the cohort's cells count the day (design 194: the cohort may lag a day).
+  */
+  nightPasses(): Promise<void>;
+}
+
 export interface Runner {
   /**
   How other runners find this one.
@@ -86,6 +135,7 @@ export interface Runner {
   readonly closet: ClosetPort;
   readonly runs: RunsPort;
   readonly feed: FeedPort;
+  readonly call: CallPort;
 }
 
 export interface Driver {
@@ -94,4 +144,5 @@ export interface Driver {
   A fresh account, made through the surface's real sign-up.
   */
   newRunner(spec: string): Promise<Runner>;
+  readonly world: WorldPort;
 }
