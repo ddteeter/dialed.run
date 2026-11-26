@@ -18,7 +18,7 @@ acceptance/
   specs/<feature>/*.accept.ts # domain language only; import acceptance/dsl
   drivers/api/                # in-process: one adapter file per port
   drivers/sabotage/           # null and refusing drivers, no Worker
-  hosts/api/<feature>.test.ts # wraps each matching spec in a vitest test()
+  hosts/api/<feature>.host.ts # wraps each matching spec in a vitest test()
 ```
 
 - **A spec** is `export default spec(title, { surfaces }, body)`. `spec()`
@@ -55,17 +55,27 @@ acceptance/
 
 It bypasses each server function's glue: `requireUserId`,
 `requireSession`, `verifiedUserId`, the terms gate, rate limits on the
-request path, and TanStack's serialisation. **No spec claims cover for a
+request path, and TanStack's serialisation. No session is ever made: the
+adapters act as the signed-up runner's id. Sign-up fakes the three
+outside calls the pool cannot make: Turnstile passes, the
+breached-password screen answers clean, and the handle screen answers
+clear. The production instance's session plugins (ban gate, deletion
+gate, cookies) are not on the driver's `createAuth`. **No spec claims cover for a
 gate.** P1's HTTP driver and P2's web driver carry those claims. Runs
 carry no place, so no weather is fetched. Conditions are out of P0.
 
 ## Deep imports (debt; one adapter file each, re-pointed at rebase)
 
-Filled in with file:line as each adapter lands. What clears each one:
-`closet` (`withResolvedProduct`, `newItemInput`) clears at C1; `runs`
-(`saveManualRun`, `manualRunInput`) at C3; `auth` (`createAuth`) and
-`account` (`createInviteCode`) at C2;
-all of them at P1's `ops.ts`.
+Each import is through a door where one holds the name. A sub-module's
+door counts (`feed/entries`, `feed/following`, `account/verification`).
+Every one of these clears at P1's `ops.ts`, if it hasn't cleared earlier.
+
+| adapter      | deep import                                                                                                                         | clears at |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `closet.ts`  | `closet/inputs.ts:29,41,132` (filters, item id, new item); `closet/service.ts:1013` (`withResolvedProduct`)                         | C1        |
+| `runs.ts`    | `runs/service.ts:228,503` (`saveManualRun`, `listRunPage`); `runs/inputs.ts:38,189`; `runs/run-months.ts:7`; `feed/inputs.ts:32,72` | C3        |
+| `feed.ts`    | `feed/inputs.ts:154,156,168` (user id, feed, handle)                                                                                | C3        |
+| `account.ts` | `auth/create-auth.ts:304` (`createAuth`); `account/access/invites.ts:408` (`createInviteCode`); `lib/contracts/{access,age}.ts`     | C2        |
 
 ## Contract touches
 

@@ -22,17 +22,8 @@ export {
   refused,
   RefusedError,
   type Refusal,
-  type RefusalReason,
   type Result,
 } from "./result";
-export {
-  registryOf,
-  runSpec,
-  spec,
-  Spec,
-  type SpecContext,
-  specsFor,
-  type Surface,
-} from "./spec";
+export { registryOf, runSpec, spec, Spec, specsFor } from "./spec";
 export { pieceIn, ranIn } from "./steps";
 export type { Audience, PieceCategory, Verdict } from "./vocabulary";

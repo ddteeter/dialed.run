@@ -22,7 +22,7 @@ export interface ClosetPort {
   addPiece(
     input: Readonly<{ name: string; category: PieceCategory }>,
   ): Promise<Result<{ readonly pieceId: string }>>;
-  retirePiece(pieceId: string): Promise<Result<undefined>>;
+  retirePiece(pieceId: string): Promise<Result<void>>;
   /**
   Every piece, retired ones too, each saying whether it is.
   */
@@ -57,7 +57,7 @@ export interface RunsPort {
     kitId: string,
     verdict: Verdict,
     audience: Audience,
-  ): Promise<Result<undefined>>;
+  ): Promise<Result<void>>;
   /**
   The runner's own runs.
   */
@@ -65,13 +65,13 @@ export interface RunsPort {
 }
 
 export interface FeedCard {
-  readonly handle: string;
+  readonly handle: string | undefined;
   readonly kitId: string;
   readonly verdict: Verdict | undefined;
 }
 
 export interface FeedPort {
-  follow(handle: string): Promise<Result<undefined>>;
+  follow(handle: string): Promise<Result<void>>;
   /**
   The following feed (E1), newest first.
   */

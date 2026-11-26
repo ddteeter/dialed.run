@@ -21,5 +21,3 @@ export const behaviours = {
   "feed.private-stays-out":
     "A private kit never reaches a follower's feed (D-109).",
 } as const satisfies Readonly<Record<string, string>>;
-
-export type BehaviourId = keyof typeof behaviours;

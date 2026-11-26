@@ -24,6 +24,6 @@ export type PieceCategory =
   | "accessory";
 
 /**
-Who sees a kit, as the runner chooses it: PRIVATE or SHARED (D-109).
+Who sees a kit, in the words the runner picks it by: PRIVATE, SHARED or PUBLIC (D-109, D-151).
 */
-export type Audience = "private" | "shared";
+export type Audience = "private" | "shared" | "public";

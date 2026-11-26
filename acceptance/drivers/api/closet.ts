@@ -1,0 +1,69 @@
+/**
+ * The closet port over the closet module's service layer, the way
+ * `src/modules/closet/functions.ts`'s handlers call it: each write parses
+ * with the same input schema, then calls the same service function, as
+ * the signed-up runner.
+ *
+ * Deep imports (design 282's debt): `newItemInput`, `itemIdInput` and
+ * `closetFiltersInput` (`src/modules/closet/inputs.ts`), and
+ * `withResolvedProduct` (`src/modules/closet/service.ts:1013`), none of
+ * which the door holds. They clear at 261's C1 or at P1's `ops.ts`.
+ */
+import { attempt, type ClosetPort, type PieceView } from "../../dsl";
+import { coreDb } from "../../../src/env";
+import {
+  type ClosetItemView,
+  createItem,
+  listItems,
+  retireItem,
+} from "../../../src/modules/closet";
+import {
+  closetFiltersInput,
+  itemIdInput,
+  newItemInput,
+} from "../../../src/modules/closet/inputs";
+import { withResolvedProduct } from "../../../src/modules/closet/service";
+import { refusalOf } from "./refusals";
+
+const METRES_PER_KM = 1000;
+
+function pieceOf({ item, performance }: ClosetItemView): PieceView {
+  return {
+    pieceId: item.id,
+    name: item.name,
+    category: item.category,
+    retired: item.retired,
+    runCount: performance?.summary.runCount ?? 0,
+    distanceKm: (performance?.summary.mileageM ?? 0) / METRES_PER_KM,
+  };
+}
+
+export function closetPort(userId: string): ClosetPort {
+  return {
+    addPiece: (input) =>
+      attempt(async () => {
+        // createItemFn's handler, as it reads.
+        const data = newItemInput.parse({ garment: input });
+        const client = coreDb();
+        const garment = await withResolvedProduct(client, data.garment, userId);
+        const item = await createItem(
+          client,
+          userId,
+          garment,
+          "manual",
+          data.idempotencyKey,
+        );
+        return { pieceId: item.id };
+      }, refusalOf),
+    retirePiece: (pieceId) =>
+      attempt(async () => {
+        const data = itemIdInput.parse({ itemId: pieceId });
+        await retireItem(coreDb(), userId, data.itemId);
+      }, refusalOf),
+    pieces: async () => {
+      const data = closetFiltersInput.parse({ includeRetired: true });
+      const { items } = await listItems(coreDb(), userId, data);
+      return items.map((view) => pieceOf(view));
+    },
+  };
+}
