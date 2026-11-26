@@ -109,6 +109,38 @@ main, with a host for `specs/call/` and a pin of `Confidence` to
 `call/contract`. The contract's names come from track A's frozen
 skeleton, and nothing here imports it.
 
+## For the successor: binding the Call
+
+1. Bind `call` in a new `drivers/api/call.ts`, the way the Call's route
+   loader builds its `CallRequest` and calls `score`. Bind `world` too, and
+   re-export `CallPort` and `Confidence` from the DSL barrel (knip drops
+   them while unused). Add `hosts/api/call.host.ts`, and take each id out
+   of `notYetBound` as its spec passes. The catalog test fails if a host
+   and the map disagree.
+2. Pin `Confidence` to `call/contract`'s type in
+   `test/acceptance/vocabulary.test.ts`.
+3. `weatherHolds` stubs the provider at `weather`'s own seam. Never insert
+   observations: that would cross `drivers-reach-no-db`. Runs need a place
+   to get weather, so `newRunner` saves a home place through onboarding's
+   `savePlace`. `saveManualRun` attaches weather in `keepAlive`, so the
+   driver hands it one that collects the promises and awaits them before
+   the next read.
+4. `nightPasses` needs the cohort cells table and the nightly rollup, both
+   hard stops in design 194. `call.cohort-five-runners` may stay unbound
+   after the other two are bound.
+5. At rebase after 261's C1–C3, move each deep import in the table above
+   to its new door.
+
+Traps met here:
+
+- The confirm email's plain text wraps links in `[…]`.
+- `confirmEmail` and `claimUsername` answer outcomes rather than throwing,
+  so the driver checks them.
+- Hosts are `*.host.ts`, not `*.test.ts`: sonarjs calls a test file with
+  no `test()` call of its own empty.
+- A blocked commit leaves a stale guardrails manifest. Once fixed, run the
+  `guardrail-fixer` on it before committing again.
+
 ## Issues
 
 - Part of #1039 (P0), and #1102 for the Call's specs.
