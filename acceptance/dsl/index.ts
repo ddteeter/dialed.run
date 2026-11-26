@@ -27,6 +27,7 @@ export {
 } from "./result";
 export {
   registryOf,
+  runSpec,
   spec,
   Spec,
   type SpecContext,

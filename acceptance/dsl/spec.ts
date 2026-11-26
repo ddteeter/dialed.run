@@ -79,3 +79,21 @@ export function specsFor(
 ): readonly Spec[] {
   return registry.filter((each) => each.surfaces.includes(surface));
 }
+
+/**
+ * One spec against one driver: a fresh runner for the spec, and
+ * `newRunner` for any other it asks for. Every host runs a spec through
+ * this, inside its own `test()`, with its own `expect`.
+ */
+export async function runSpec(
+  each: Spec,
+  driver: Pick<Driver, "newRunner">,
+  expect: ExpectStatic,
+): Promise<void> {
+  const runner = await driver.newRunner(each.title);
+  await each.body({
+    runner,
+    newRunner: () => driver.newRunner(each.title),
+    expect,
+  });
+}

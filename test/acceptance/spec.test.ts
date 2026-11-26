@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { registryOf, spec, Spec, specsFor } from "../../acceptance/dsl";
+import {
+  registryOf,
+  runSpec,
+  spec,
+  Spec,
+  specsFor,
+  type Runner,
+} from "../../acceptance/dsl";
 
 const body = () => Promise.resolve();
 
@@ -91,3 +98,78 @@ describe("specsFor()", () => {
     expect(specsFor([onIosOnly, onWebOnly], "api")).toStrictEqual([]);
   });
 });
+
+describe("runSpec()", () => {
+  it("gives the spec a fresh runner, and another each time it asks", async () => {
+    const asked: string[] = [];
+    const driver = {
+      newRunner: (title: string) => {
+        asked.push(title);
+        return Promise.resolve(runnerNamed(`runner-${String(asked.length)}`));
+      },
+    };
+    const seen: string[] = [];
+    const twoRunners = spec(
+      "a follower sees a shared kit",
+      { surfaces: ["api"] },
+      async ({ runner, newRunner }) => {
+        const other = await newRunner();
+        const third = await newRunner();
+        seen.push(runner.handle, other.handle, third.handle);
+      },
+    );
+
+    await runSpec(twoRunners, driver, expect);
+
+    expect(seen).toStrictEqual(["runner-1", "runner-2", "runner-3"]);
+    expect(asked).toStrictEqual([
+      "a follower sees a shared kit",
+      "a follower sees a shared kit",
+      "a follower sees a shared kit",
+    ]);
+  });
+
+  it("hands the spec the host's expect", async () => {
+    const handed: unknown[] = [];
+    const looking = spec("looks", { surfaces: ["api"] }, (context) => {
+      handed.push(context.expect);
+      return Promise.resolve();
+    });
+
+    await runSpec(
+      looking,
+      { newRunner: () => Promise.resolve(runnerNamed("sam")) },
+      expect,
+    );
+
+    expect(handed).toStrictEqual([expect]);
+  });
+
+  it("fails as the spec's body fails", async () => {
+    const failing = spec("fails", { surfaces: ["api"] }, () =>
+      Promise.reject(new Error("the kit was not in the feed")),
+    );
+    const driver = { newRunner: () => Promise.resolve(runnerNamed("sam")) };
+
+    await expect(runSpec(failing, driver, expect)).rejects.toThrow(
+      "the kit was not in the feed",
+    );
+  });
+});
+
+/**
+A runner that does nothing, told apart by its handle.
+*/
+function runnerNamed(handle: string): Runner {
+  return {
+    handle,
+    closet: { addPiece: vi.fn(), retirePiece: vi.fn(), pieces: vi.fn() },
+    runs: {
+      logRun: vi.fn(),
+      wear: vi.fn(),
+      giveVerdict: vi.fn(),
+      history: vi.fn(),
+    },
+    feed: { follow: vi.fn(), following: vi.fn() },
+  };
+}
