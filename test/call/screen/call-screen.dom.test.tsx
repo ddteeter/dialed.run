@@ -410,6 +410,21 @@ describe("C0a, a Call with no forecast", () => {
     );
   });
 
+  it("draws the card and its chip over a header with a body, and no borrowed field", () => {
+    // No scorer sends this: with no forecast confidenceOf answers
+    // `probable`, never `borrowed`. The header would still carry a body
+    // (borrowedNoBand), and the no-forecast card is what the screen draws.
+    const call: CallResult = { ...noForecastCall(), confidence: "borrowed" };
+    const { view } = draw(call);
+    expect(view.header.kind === "call" && view.header.body).toBeTruthy();
+
+    expect(partOrThrow("no-forecast")).toBeInTheDocument();
+    expect(part("borrowed")).toBeNull();
+    expect(drawnText(partOrThrow("heading"))).toBe(
+      "PROBABLY WEARPROBABLE · 23 RUNS",
+    );
+  });
+
   it("has nothing axe objects to", async () => {
     const { container } = draw(noForecastCall());
 
