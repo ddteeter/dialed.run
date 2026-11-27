@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { focusOnMount, Mono } from "../../../../ui";
+import { Mono } from "../../../../ui";
 import type { WhyNotRow } from "../facts";
 import { moreWords, SCREEN_WORDS } from "../words";
 
@@ -35,17 +35,20 @@ function Answer({
  * button's.
  *
  * `onOpen` is told which row is open now: this one, or none when the open
- * row is pressed again. The first row "N more" reveals takes the focus as
- * it is drawn.
+ * row is pressed again. A row told it `takesFocus` (the first one "N more"
+ * revealed) takes the focus as it is drawn, then says so through
+ * `onFocused`, so it is given the focus once and never again.
  */
 function WhyNotItem({
   row,
-  place,
+  takesFocus,
+  onFocused,
   openId,
   onOpen,
 }: Readonly<{
   row: WhyNotRow;
-  place: number;
+  takesFocus: boolean;
+  onFocused: () => void;
   openId: string | undefined;
   onOpen: (pieceId: string | undefined) => void;
 }>): JSX.Element {
@@ -55,7 +58,15 @@ function WhyNotItem({
     <li className="flex flex-col border-t border-hairline">
       <button
         type="button"
-        ref={place === SHOWN_FIRST ? focusOnMount : undefined}
+        ref={
+          takesFocus
+            ? (node) => {
+                if (node === null) return;
+                node.focus();
+                onFocused();
+              }
+            : undefined
+        }
         aria-expanded={isOpen}
         aria-controls={answerId}
         onClick={() => {
@@ -77,19 +88,26 @@ function WhyNotItem({
  * "▸ N more": the why-nots past the third, behind one ruled, underlined
  * text button. The mark is the board's text mark, drawn and not said.
  * Nothing when nothing is folded, since a control over an empty set lies.
+ * The press hands on the first row it reveals.
  */
 function MoreRows({
-  count,
+  folded,
   onUnfold,
-}: Readonly<{ count: number; onUnfold: () => void }>): JSX.Element | undefined {
-  return count === 0 ? undefined : (
+}: Readonly<{
+  folded: readonly WhyNotRow[];
+  onUnfold: (first: WhyNotRow) => void;
+}>): JSX.Element | undefined {
+  const [first] = folded;
+  return first === undefined ? undefined : (
     <button
       type="button"
-      onClick={onUnfold}
+      onClick={() => {
+        onUnfold(first);
+      }}
       className="target flex cursor-pointer items-center gap-1 border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
     >
       <span aria-hidden="true">▸</span>
-      {moreWords(count)}
+      {moreWords(folded.length)}
     </button>
   );
 }
@@ -106,13 +124,16 @@ function MoreRows({
  *
  * "N more" reveals the rest and goes: 365 draws no way back, and the
  * screen writes no word of its own for one. Focus moves to the first row
- * it revealed, so a keyboard is not left on a button that is gone.
+ * it revealed, so a keyboard is not left on a button that is gone. The
+ * press names that row, and only that press moves focus: a row that comes
+ * in later, at any place, takes none.
  */
 export function WhyNots({
   rows,
 }: Readonly<{ rows: readonly WhyNotRow[] }>): JSX.Element | undefined {
   const [openId, setOpenId] = useState<string>();
   const [isUnfolded, setIsUnfolded] = useState(false);
+  const [focusId, setFocusId] = useState<string>();
   const shown = isUnfolded ? rows : rows.slice(0, SHOWN_FIRST);
   return rows.length === 0 ? undefined : (
     <section data-part="why-nots" className="flex flex-col">
@@ -122,20 +143,24 @@ export function WhyNots({
         </Mono>
       </h2>
       <ul className="m-0 flex list-none flex-col p-0">
-        {shown.map((row, place) => (
+        {shown.map((row) => (
           <WhyNotItem
             key={row.pieceId}
             row={row}
-            place={place}
+            takesFocus={row.pieceId === focusId}
+            onFocused={() => {
+              setFocusId(undefined);
+            }}
             openId={openId}
             onOpen={setOpenId}
           />
         ))}
       </ul>
       <MoreRows
-        count={rows.length - shown.length}
-        onUnfold={() => {
+        folded={rows.slice(shown.length)}
+        onUnfold={(first) => {
           setIsUnfolded(true);
+          setFocusId(first.pieceId);
         }}
       />
     </section>

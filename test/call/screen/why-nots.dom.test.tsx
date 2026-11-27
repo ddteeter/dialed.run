@@ -167,6 +167,33 @@ describe("the why-nots", () => {
     expect(question(3)).toHaveFocus();
   });
 
+  it("gives the focus once, on N more, and not to a row that comes in later", async () => {
+    const user = userEvent.setup();
+    const all = rows();
+    const { rerender } = render(<WhyNots rows={all} />);
+
+    await user.click(screen.getByRole("button", { name: "2 more" }));
+    expect(question(3)).toHaveFocus();
+    question(0).focus();
+
+    // The route revalidates while the list is open: a new row lands where
+    // the first revealed one was drawn.
+    const cap = { pieceId: "cap", question: "Why not the cap?", answer: "a" };
+    rerender(<WhyNots rows={[...all.slice(0, 3), cap, ...all.slice(3)]} />);
+    expect(
+      screen.getByRole("button", { name: "Why not the cap?" }),
+    ).toBeInTheDocument();
+    expect(question(0)).toHaveFocus();
+
+    // The revealed row goes, the next one moves up into its place, and the
+    // revealed row comes back.
+    rerender(<WhyNots rows={[...all.slice(0, 3), ...all.slice(4)]} />);
+    expect(question(0)).toHaveFocus();
+    rerender(<WhyNots rows={all} />);
+    expect(question(3)).toBeInTheDocument();
+    expect(question(0)).toHaveFocus();
+  });
+
   it("opens a revealed row like any other, still one at a time", async () => {
     const user = userEvent.setup();
     render(<WhyNots rows={rows()} />);
