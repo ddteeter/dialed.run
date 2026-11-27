@@ -9,7 +9,7 @@ import { drawnFrom, probableCall } from "./fixtures";
 
 /**
  * B2's why-nots (Round 62, 365): up to three disclosure rows in group
- * order, one open at a time, the rest behind "▸ N more".
+ * order, one open at a time, the rest behind "N more" (Round 63, 370).
  */
 const QUESTIONS = [
   "Why not the tee?",
@@ -61,7 +61,7 @@ describe("the why-nots", () => {
       ["Why not the vest?+", "false"],
     ]);
     const more = screen.getByRole("button", { name: "2 more why-nots" });
-    expect(drawnText(more)).toBe("▸2 more");
+    expect(drawnText(more)).toBe("2 more");
     expect(saidText(more)).toBe("2 more why-nots");
   });
 
@@ -143,6 +143,20 @@ describe("the why-nots", () => {
     );
   });
 
+  it("draws N more as an underlined text button the row's width, 44 high, with no mark (Round 63, 370)", () => {
+    render(<WhyNots rows={rows()} />);
+    const more = screen.getByRole("button", { name: "2 more why-nots" });
+
+    expect(more).toHaveClass(
+      "target",
+      "w-full",
+      "text-small",
+      "font-semibold",
+      "underline",
+    );
+    expect(more.textContent).not.toContain("▸");
+  });
+
   it("hides the marks from a screen reader, which hears the state", () => {
     render(<WhyNots rows={rows()} />);
 
@@ -153,7 +167,7 @@ describe("the why-nots", () => {
       ),
       // "2 more" is hidden too: its said half, with the subject, is the
       // button's name.
-    ).toStrictEqual(["+", "+", "+", "▸", "2 more"]);
+    ).toStrictEqual(["+", "+", "+", "2 more"]);
   });
 
   it("moves no focus when it first draws", () => {
@@ -230,7 +244,7 @@ describe("the why-nots", () => {
     render(<WhyNots rows={rows(4)} />);
 
     const more = screen.getByRole("button", { name: "1 more why-not" });
-    expect(drawnText(more)).toBe("▸1 more");
+    expect(drawnText(more)).toBe("1 more");
   });
 
   it("folds nothing with three, and draws no more-button over nothing", () => {

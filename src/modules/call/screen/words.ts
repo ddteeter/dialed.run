@@ -37,7 +37,7 @@ export function allRunsWords(runs: number): { shown: string; said: string } {
 }
 
 /**
- * 365: the words of "▸ N more", drawn as the board draws them and said
+ * 365: the words of "N more" (no mark since Round 63, 370), drawn as the board draws them and said
  * with their subject (the owner, 2026-11-27): "2 more why-nots", "1 more
  * why-not".
  */

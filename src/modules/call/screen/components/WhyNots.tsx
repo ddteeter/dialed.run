@@ -85,10 +85,11 @@ function WhyNotItem({
 }
 
 /**
- * "▸ N more": the why-nots past the third, behind one ruled, underlined
- * text button. The mark is the board's text mark, drawn and not said; the
- * words are said with their subject, "2 more why-nots", since "2 more" alone
- * names no thing (the owner, 2026-11-27).
+ * "N more": the why-nots past the third, behind one ruled, underlined text
+ * button with no mark (Round 63, 370): TYPE.small at 600, the row's full
+ * width, 44 high (`target`). The words are said with their subject, "2
+ * more why-nots", since "2 more" alone names no thing (the owner,
+ * 2026-11-27; R63·N3).
  * Nothing when nothing is folded, since a control over an empty set lies.
  * The press hands on the first row it reveals.
  */
@@ -106,9 +107,8 @@ function MoreRows({
       onClick={() => {
         onUnfold(first);
       }}
-      className="target mt-2 flex cursor-pointer items-center gap-1 border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
+      className="target mt-2 w-full cursor-pointer border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
     >
-      <span aria-hidden="true">▸</span>
       <Spoken {...moreWords(folded.length)} />
     </button>
   );
@@ -119,13 +119,13 @@ function MoreRows({
  * left out, kept available without turning the answer into a menu. Under
  * the MONO.xs caption, up to three disclosure rows in the order the rows
  * arrive (the closet's group order), one open at a time, and the rest
- * behind "▸ N more".
+ * behind "N more".
  *
  * The caption heads a group, so it is a heading (Accessibility Contract
  * 04). With no row there is no caption either.
  *
- * "N more" reveals the rest and goes: 365 draws no way back, and the
- * screen writes no word of its own for one. Focus moves to the first row
+ * "N more" reveals the rest and goes: the reveal is one way (Round 63,
+ * 369), with no "Show fewer". Focus moves to the first row
  * it revealed, so a keyboard is not left on a button that is gone. The
  * press names that row, and only that press moves focus: a row that comes
  * in later, at any place, takes none.
