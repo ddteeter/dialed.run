@@ -242,7 +242,7 @@ describe("B2 with nothing in the slots", () => {
 describe("B2 with no sentence and nothing left out", () => {
   it("has no hi-viz field and no why-nots, not empty ones", () => {
     const kit = probableCall().kit.slice(2);
-    draw(probableCall({ kit, ranking: kit }));
+    draw(probableCall({ kit, ranking: kit, evidence: [] }));
 
     expect(part("paragraph")).toBeNull();
     expect(part("why-nots")).toBeNull();

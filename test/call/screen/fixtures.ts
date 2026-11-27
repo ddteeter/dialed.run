@@ -49,7 +49,6 @@ const ZIP = piece("zip", "tops", [
     dialed: 8,
     of: 9,
   },
-  { kind: "personal-band", bandFloorC: BAND, cold: 2, dialed: 2, warm: 0 },
 ]);
 const TIGHTS = piece("tights", "bottoms", [
   {
@@ -104,6 +103,9 @@ export function probableCall(overrides: Partial<CallResult> = {}): CallResult {
     bandFloorC: BAND,
     confidence: "probable",
     personalRunsInBand: 4,
+    evidence: [
+      { kind: "personal-band", bandFloorC: BAND, cold: 2, dialed: 2, warm: 0 },
+    ],
     kit: KIT,
     ranking: [...KIT, ...LEFT_OUT],
     ...overrides,
@@ -167,11 +169,8 @@ export function noForecastCall(): CallResult {
         dialed: 14,
         of: 17,
       },
-      { kind: "personal-band", bandFloorC: 5, cold: 3, dialed: 14, warm: 0 },
     ]),
-    piece("tights", "bottoms", [
-      { kind: "personal-band", bandFloorC: 5, cold: 3, dialed: 14, warm: 0 },
-    ]),
+    piece("tights", "bottoms"),
     SOCKS,
   ];
   return result({
