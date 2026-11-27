@@ -99,27 +99,6 @@ describe("factLine, one per kind and unit", () => {
     ).toBe("Too much once, 15 to 20 degrees");
   });
 
-  it("counts every run in the band, whatever its verdict", () => {
-    const fact = {
-      kind: "personal-band",
-      bandFloorC: 15,
-      cold: 2,
-      dialed: 7,
-      warm: 3,
-    } as const;
-    expect(factLine(fact, "f")).toEqual({
-      shown: "[12 RUNS] IN [59–68°]",
-      said: "12 runs in 59 to 68 degrees",
-    });
-    expect(factLine(fact, "c")).toEqual({
-      shown: "[12 RUNS] IN [15–20°]",
-      said: "12 runs in 15 to 20 degrees",
-    });
-    expect(factLine({ ...fact, cold: 0, dialed: 1, warm: 0 }, "c")?.shown).toBe(
-      "[1 RUN] IN [15–20°]",
-    );
-  });
-
   it("names a cohort share's rung", () => {
     const share = {
       kind: "cohort-share",

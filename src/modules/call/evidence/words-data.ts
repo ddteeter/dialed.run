@@ -32,8 +32,6 @@ export const words = {
   flagTooMuchSaid: { origin: "said", text: "Too much {times}, {band}" },
   flagNotEnough: { origin: "guess", text: "NOT ENOUGH [{times}] · [{band}]" },
   flagNotEnoughSaid: { origin: "said", text: "Not enough {times}, {band}" },
-  bandRuns: { origin: "guess", text: "[{runs}] IN [{band}]" },
-  bandRunsSaid: { origin: "said", text: "{runs} in {band}" },
   // O5 draws "CLIMATE COHORT · 78% AT 58°"; the contract carries a band,
   // not a temperature, so the band takes the number's place.
   cohortClimate: {

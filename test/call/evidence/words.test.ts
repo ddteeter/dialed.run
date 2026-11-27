@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { EvidenceFact } from "../../../src/modules/call/contract";
+import type { PieceFact } from "../../../src/modules/call/contract";
 import { factLine } from "../../../src/modules/call/evidence/lines";
 import { fill } from "../../../src/modules/call/evidence/words";
 import { words } from "../../../src/modules/call/evidence/words-data";
@@ -18,7 +18,6 @@ describe("words", () => {
       "runOne",
       "flagTooMuch",
       "flagNotEnough",
-      "bandRuns",
       "cohortClimate",
       "cohortEveryone",
       "worksAt",
@@ -68,7 +67,6 @@ describe("words", () => {
       "pieceDialedSaid",
       "flagTooMuchSaid",
       "flagNotEnoughSaid",
-      "bandRunsSaid",
       "cohortClimateSaid",
       "cohortEveryoneSaid",
       "worksAtSaid",
@@ -83,8 +81,7 @@ describe("words", () => {
   });
 
   it("brackets every measured shown form and no said one", () => {
-    const facts: readonly EvidenceFact[] = [
-      { kind: "personal-band", bandFloorC: 5, cold: 1, dialed: 2, warm: 3 },
+    const facts: readonly PieceFact[] = [
       { kind: "personal-piece", pieceId: "a", bandFloorC: 5, dialed: 1, of: 2 },
       {
         kind: "personal-flag",

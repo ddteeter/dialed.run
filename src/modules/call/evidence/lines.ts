@@ -8,7 +8,6 @@ import { bandForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
   COHORT_MIN_RUNNERS,
   type CohortRung,
-  type EvidenceFact,
   type PieceFact,
   type ScoredPiece,
 } from "../contract";
@@ -23,7 +22,7 @@ export interface Line {
   said: string;
 }
 
-type Fact<K extends EvidenceFact["kind"]> = Extract<EvidenceFact, { kind: K }>;
+type Fact<K extends PieceFact["kind"]> = Extract<PieceFact, { kind: K }>;
 
 /**
 "once", "twice", "3 times".
@@ -75,15 +74,6 @@ function flagLine(fact: Fact<"personal-flag">, unit: TempUnit): Line {
   };
 }
 
-function bandLine(fact: Fact<"personal-band">, unit: TempUnit): Line {
-  const band = bandForms(fact.bandFloorC, unit);
-  const runs = runsWord(fact.cold + fact.dialed + fact.warm);
-  return {
-    shown: fill("bandRuns", { runs: runs.toUpperCase(), band: band.shown }),
-    said: fill("bandRunsSaid", { runs, band: band.said }),
-  };
-}
-
 const COHORT_WORDS: Readonly<
   Record<
     CohortRung,
@@ -125,19 +115,18 @@ function estimateLine(
 }
 
 /**
- * A fact as a line, or nothing when it has nothing to show: a cohort share
- * under the floor, an estimate with no ends.
+ * A piece's fact as a line, or nothing when it has nothing to show: a
+ * cohort share under the floor, an estimate with no ends. The band's own
+ * record is the result's, shown in the header's count and the paragraph,
+ * never on a piece (R63·368).
  */
-export function factLine(fact: EvidenceFact, unit: TempUnit): Line | undefined {
+export function factLine(fact: PieceFact, unit: TempUnit): Line | undefined {
   switch (fact.kind) {
     case "personal-piece": {
       return pieceLine(fact, unit);
     }
     case "personal-flag": {
       return flagLine(fact, unit);
-    }
-    case "personal-band": {
-      return bandLine(fact, unit);
     }
     case "cohort-share": {
       return cohortLine(fact, unit);
