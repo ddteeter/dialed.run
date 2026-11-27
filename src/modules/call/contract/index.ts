@@ -1,8 +1,8 @@
 /**
- * The door of `call/contract`: the types the Call's parts share, and the
- * list of confidences they are ranked by.
+ * The door of `call/contract`: the types the Call's parts share, the list
+ * of confidences they are ranked by, and which of those offer a kit.
  */
-export { CONFIDENCES } from "./types";
+export { CONFIDENCES, hasKit } from "./types";
 export type {
   CallConditions,
   CallRequest,

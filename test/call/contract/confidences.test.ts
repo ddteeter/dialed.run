@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CALL_VERDICT_THRESHOLD } from "../../../src/lib/contracts";
-import { CONFIDENCES } from "../../../src/modules/call/contract";
+import { CONFIDENCES, hasKit } from "../../../src/modules/call/contract";
 import {
   CONFIDENT_RUNS_IN_BAND,
   confidenceOf,
@@ -35,6 +35,16 @@ describe("the contract's confidences", () => {
     ]);
     expect(climbed.map((level) => CONFIDENCES.indexOf(level))).toStrictEqual([
       0, 2, 3, 4,
+    ]);
+  });
+
+  it("offers a kit at every level but the one below the threshold (owner, 2026-11-27)", () => {
+    expect(CONFIDENCES.map((level) => hasKit(level))).toStrictEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
     ]);
   });
 

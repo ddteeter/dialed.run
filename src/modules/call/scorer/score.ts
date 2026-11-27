@@ -1,11 +1,12 @@
 import { uiGroups } from "../../../lib/contracts";
 import { bandFloorC, precipClassOf } from "../../../lib/contracts/temperature";
-import type {
-  CallRequest,
-  ClosetPiece,
-  PersonalRun,
-  ScoredPiece,
-  Scorer,
+import {
+  hasKit,
+  type CallRequest,
+  type ClosetPiece,
+  type PersonalRun,
+  type ScoredPiece,
+  type Scorer,
 } from "../contract";
 import { confidenceOf } from "./confidence";
 import { feelAtEffortC } from "./effort";
@@ -168,7 +169,7 @@ function kitFrom(
  * history and closet arrive: the replay harness runs this exact function.
  *
  * A runner below the verdict threshold is still ranked, so the teaser can
- * show a line.
+ * show a line, and is offered no kit (owner, 2026-11-27, #1102).
  */
 export const score: Scorer = (request) => {
   const reading = readingOf(request);
@@ -185,13 +186,14 @@ export const score: Scorer = (request) => {
     .toSorted(bestFirst);
   const runsInBand = reading === undefined ? undefined : runs.length;
   const verdictsSoFar = request.history.length;
+  const confidence = confidenceOf({ verdicts: verdictsSoFar, runsInBand });
   return {
     engineVersion: ENGINE_VERSION,
     hourStart: request.hourStart,
     bandFloorC: reading?.scope.bandFloorC,
     weatherBandFloorC: reading?.weatherBandFloorC,
     precip: reading?.scope.precip,
-    confidence: confidenceOf({ verdicts: verdictsSoFar, runsInBand }),
+    confidence,
     verdictsSoFar,
     personalRunsInBand: runsInBand ?? 0,
     warmRuns:
@@ -199,7 +201,7 @@ export const score: Scorer = (request) => {
         ? undefined
         : warmRunsWorn(runs, request.closet, reading.scope.bandFloorC),
     evidence: resultEvidence(reading, counted.band),
-    kit: kitFrom(ranking, counted),
+    kit: hasKit(confidence) ? kitFrom(ranking, counted) : [],
     ranking,
   };
 };

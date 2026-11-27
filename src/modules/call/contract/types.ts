@@ -1,7 +1,8 @@
 /**
  * The Call's shared contract (design 194): what the scorer reads and what
- * it answers. Types, and one runtime value: `CONFIDENCES`, the list
- * `Confidence` is derived from.
+ * it answers. Types, and two runtime values: `CONFIDENCES`, the list
+ * `Confidence` is derived from, and `hasKit`, the one place that says
+ * which of them comes with a kit.
  *
  * The scorer, the evidence lines and the replay harness are all built
  * against it, so a change here is a change to all three. A part that
@@ -153,6 +154,16 @@ export const CONFIDENCES = [
 export type Confidence = (typeof CONFIDENCES)[number];
 
 /**
+ * Whether a result at this confidence offers a kit. Below the verdict
+ * threshold it does not: the scorer still ranks, and returns no kit
+ * (owner, 2026-11-27, #1102). The scorer, the evidence lines and the
+ * replay harness all ask here, so the three cannot disagree.
+ */
+export function hasKit(confidence: Confidence): boolean {
+  return confidence !== "below-threshold";
+}
+
+/**
  * The band a fact is about, named both ways (owner, 2026-11-27, #1103).
  * Which of the two a line shows is the screen's to decide.
  */
@@ -287,7 +298,8 @@ export interface CallResult {
    */
   evidence: readonly ResultFact[];
   /**
-   * At most one piece per group.
+   * At most one piece per group. Empty when the result offers no kit
+   * (`hasKit`): the ranking is still whole.
    */
   kit: readonly ScoredPiece[];
   /**

@@ -7,6 +7,7 @@ import {
 import type {
   CallRequest,
   CallResult,
+  PersonalRun,
 } from "../../../src/modules/call/contract";
 import { ENGINE_VERSION, score } from "../../../src/modules/call/scorer";
 import {
@@ -54,6 +55,14 @@ The Call for `aRequest` with these changes.
 */
 function callFor(overrides: Partial<CallRequest> = {}): CallResult {
   return score(aRequest(overrides));
+}
+
+/**
+ * Enough verdicts to be offered a kit, all in a band and on nothing that
+ * no Call below reads: a runner the Call knows, with no run here.
+ */
+function knownElsewhere(): PersonalRun[] {
+  return runs(CALL_VERDICT_THRESHOLD, { judgedFeelsLikeC: 21 });
 }
 
 /**
@@ -511,13 +520,14 @@ describe("a piece's score (reading 10)", () => {
       groupRunners: 5,
     });
 
-    expect(ids(callFor({ closet, cohort: [fourOfSix] }).kit)).toStrictEqual([
-      "tee",
-    ]);
-    expect(ids(callFor({ closet, cohort: [fiveOfSix] }).kit)).toStrictEqual([
-      "tee",
-      "shell",
-    ]);
+    const history = knownElsewhere();
+
+    expect(
+      ids(callFor({ history, closet, cohort: [fourOfSix] }).kit),
+    ).toStrictEqual(["tee"]);
+    expect(
+      ids(callFor({ history, closet, cohort: [fiveOfSix] }).kit),
+    ).toStrictEqual(["tee", "shell"]);
   });
 });
 
@@ -782,6 +792,7 @@ describe("the kit (reading 7)", () => {
 
   it("leaves a staple group out when the closet has no piece for it", () => {
     const result = callFor({
+      history: knownElsewhere(),
       closet: [aPiece("shorts", "bottoms"), aPiece("shell", "outer")],
     });
 
@@ -792,14 +803,16 @@ describe("the kit (reading 7)", () => {
     const closet = [aPiece("tee", "tops"), aPiece("shell", "outer")];
     const mostWear = aCell({ group: "outer", bandRunners: 9, groupRunners: 5 });
 
-    expect(ids(callFor({ closet, cohort: [mostWear] }).kit)).toStrictEqual([
-      "tee",
-      "shell",
-    ]);
+    const history = knownElsewhere();
+
+    expect(
+      ids(callFor({ history, closet, cohort: [mostWear] }).kit),
+    ).toStrictEqual(["tee", "shell"]);
   });
 
   it("adds a layer on the runner's own runs: worn here and dialed more often than not", () => {
     const history = [
+      ...knownElsewhere(),
       ...runs(3, { verdict: 0, worn: [wore("gloves", "hands_head")] }),
       ...runs(3, { verdict: -1 }),
     ];
@@ -813,6 +826,7 @@ describe("the kit (reading 7)", () => {
 
   it("reads the kit rule from runs in this band and class only", () => {
     const history = [
+      ...knownElsewhere(),
       ...runs(3, {
         judgedFeelsLikeC: -3,
         verdict: 0,
@@ -829,6 +843,7 @@ describe("the kit (reading 7)", () => {
       closet: [aPiece("gloves", "hands_head")],
     });
 
+    expect(result.confidence).toBe("borrowed");
     expect(result.kit).toStrictEqual([]);
   });
 });
@@ -837,7 +852,7 @@ describe("confidence (reading 6)", () => {
   const worn = [wore("zip", "tops")];
   const closet = [aPiece("zip", "tops")];
 
-  it("is below the threshold one verdict short of it, and still ranks", () => {
+  it("is below the threshold one verdict short of it: ranked, and offered no kit (owner, 2026-11-27)", () => {
     const result = callFor({
       history: runs(CALL_VERDICT_THRESHOLD - 1, { worn }),
       closet,
@@ -846,7 +861,19 @@ describe("confidence (reading 6)", () => {
     expect(result.confidence).toBe("below-threshold");
     expect(result.personalRunsInBand).toBe(CALL_VERDICT_THRESHOLD - 1);
     expect(ids(result.ranking)).toStrictEqual(["zip"]);
-    expect(ids(result.kit)).toStrictEqual(["zip"]);
+    expect(result.ranking[0]?.evidence).toHaveLength(1);
+    expect(result.kit).toStrictEqual([]);
+  });
+
+  it("offers the kit at the threshold, from the same ranking", () => {
+    const result = callFor({
+      history: runs(CALL_VERDICT_THRESHOLD, { worn }),
+      closet,
+    });
+
+    expect(result.confidence).toBe("confident");
+    expect(ids(result.ranking)).toStrictEqual(["zip"]);
+    expect(result.kit).toStrictEqual(result.ranking);
   });
 
   it("counts typed-weather runs toward the threshold and in the band alike", () => {
