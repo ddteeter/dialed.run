@@ -164,7 +164,7 @@ describe("the count below the threshold", () => {
 });
 
 describe("the screen's words", () => {
-  it("are Round 62's, typed in sentence case for the captions", () => {
+  it("are Round 62's and the owner's, typed in sentence case for the captions", () => {
     expect(SCREEN_WORDS).toStrictEqual({
       noForecast: "No forecast for this hour",
       noForecastBody:
@@ -172,6 +172,8 @@ describe("the screen's words", () => {
       whyNot: "Why not",
       noneCounted:
         "Verdicts count on runs with conditions. Yours so far have none.",
+      whyNotOne: "why-not",
+      whyNotMany: "why-nots",
     });
   });
 
@@ -180,7 +182,14 @@ describe("the screen's words", () => {
       shown: "PROBABLE · 15 RUNS",
       said: "Probable, 15 runs",
     });
-    expect(moreWords(2)).toBe("2 more");
+    expect(moreWords(2)).toStrictEqual({
+      shown: "2 more",
+      said: "2 more why-nots",
+    });
+    expect(moreWords(1)).toStrictEqual({
+      shown: "1 more",
+      said: "1 more why-not",
+    });
     expect(countedWords(3, 15)).toBe("3 of 15 verdicts counted");
   });
 });

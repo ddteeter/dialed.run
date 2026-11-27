@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { Mono } from "../../../../ui";
+import { Mono, Spoken } from "../../../../ui";
 import type { WhyNotRow } from "../facts";
 import { moreWords, SCREEN_WORDS } from "../words";
 
@@ -86,7 +86,9 @@ function WhyNotItem({
 
 /**
  * "▸ N more": the why-nots past the third, behind one ruled, underlined
- * text button. The mark is the board's text mark, drawn and not said.
+ * text button. The mark is the board's text mark, drawn and not said; the
+ * words are said with their subject, "2 more why-nots", since "2 more" alone
+ * names no thing (the owner, 2026-11-27).
  * Nothing when nothing is folded, since a control over an empty set lies.
  * The press hands on the first row it reveals.
  */
@@ -107,7 +109,7 @@ function MoreRows({
       className="target flex cursor-pointer items-center gap-1 border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
     >
       <span aria-hidden="true">▸</span>
-      {moreWords(folded.length)}
+      <Spoken {...moreWords(folded.length)} />
     </button>
   );
 }

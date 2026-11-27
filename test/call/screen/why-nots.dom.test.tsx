@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { WhyNots } from "../../../src/modules/call/screen/components/WhyNots";
+import { drawnText, saidText } from "../../modules/spoken-text";
 import { violations } from "../../ui/axe";
 import { drawnFrom, probableCall } from "./fixtures";
 
@@ -59,9 +60,9 @@ describe("the why-nots", () => {
       ["Why not the shorts?+", "false"],
       ["Why not the vest?+", "false"],
     ]);
-    expect(screen.getByRole("button", { name: "2 more" }).textContent).toBe(
-      "▸2 more",
-    );
+    const more = screen.getByRole("button", { name: "2 more why-nots" });
+    expect(drawnText(more)).toBe("▸2 more");
+    expect(saidText(more)).toBe("2 more why-nots");
   });
 
   it("heads them with the caption, typed in sentence case", () => {
@@ -140,7 +141,9 @@ describe("the why-nots", () => {
       [...document.querySelectorAll("[aria-hidden='true']")].map(
         (mark) => mark.textContent,
       ),
-    ).toStrictEqual(["+", "+", "+", "▸"]);
+      // "2 more" is hidden too: its said half, with the subject, is the
+      // button's name.
+    ).toStrictEqual(["+", "+", "+", "▸", "2 more"]);
   });
 
   it("moves no focus when it first draws", () => {
@@ -154,7 +157,7 @@ describe("the why-nots", () => {
     render(<WhyNots rows={rows()} />);
 
     await user.click(question(0));
-    await user.click(screen.getByRole("button", { name: "2 more" }));
+    await user.click(screen.getByRole("button", { name: "2 more why-nots" }));
 
     expect(disclosures()).toStrictEqual([
       ["Why not the tee?−", "true"],
@@ -172,7 +175,7 @@ describe("the why-nots", () => {
     const all = rows();
     const { rerender } = render(<WhyNots rows={all} />);
 
-    await user.click(screen.getByRole("button", { name: "2 more" }));
+    await user.click(screen.getByRole("button", { name: "2 more why-nots" }));
     expect(question(3)).toHaveFocus();
     question(0).focus();
 
@@ -199,7 +202,7 @@ describe("the why-nots", () => {
     render(<WhyNots rows={rows()} />);
 
     await user.click(question(0));
-    await user.click(screen.getByRole("button", { name: "2 more" }));
+    await user.click(screen.getByRole("button", { name: "2 more why-nots" }));
     await user.click(question(4));
 
     expect(disclosures().map(([, isOpen]) => isOpen)).toStrictEqual([
@@ -216,7 +219,8 @@ describe("the why-nots", () => {
   it("counts what is folded: one more with four", () => {
     render(<WhyNots rows={rows(4)} />);
 
-    expect(screen.getByRole("button", { name: "1 more" })).toBeInTheDocument();
+    const more = screen.getByRole("button", { name: "1 more why-not" });
+    expect(drawnText(more)).toBe("▸1 more");
   });
 
   it("folds nothing with three, and draws no more-button over nothing", () => {

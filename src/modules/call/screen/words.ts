@@ -17,6 +17,10 @@ export const SCREEN_WORDS = {
   // 362: the line when the runner has verdicts and none counts.
   noneCounted:
     "Verdicts count on runs with conditions. Yours so far have none.",
+  // The owner's wording (2026-11-27, by dialog), not a board's: what a
+  // screen reader hears after "N more", which draws no subject.
+  whyNotOne: "why-not",
+  whyNotMany: "why-nots",
 } as const;
 
 /**
@@ -33,10 +37,15 @@ export function allRunsWords(runs: number): { shown: string; said: string } {
 }
 
 /**
- * 365: the words of "▸ N more".
+ * 365: the words of "▸ N more", drawn as the board draws them and said
+ * with their subject (the owner, 2026-11-27): "2 more why-nots", "1 more
+ * why-not".
  */
-export function moreWords(count: number): string {
-  return `${String(count)} more`;
+export function moreWords(count: number): { shown: string; said: string } {
+  const shown = `${String(count)} more`;
+  const subject =
+    count === 1 ? SCREEN_WORDS.whyNotOne : SCREEN_WORDS.whyNotMany;
+  return { shown, said: `${shown} ${subject}` };
 }
 
 /**
