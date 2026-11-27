@@ -37,15 +37,29 @@ export function DrawnLine({ line }: Readonly<{ line: Line }>): JSX.Element {
 }
 
 /**
+ * Whether a node draws nothing: what React renders as nothing, and what a
+ * route's `hour && <X />` or `x ? <X /> : null` hands in with no hour.
+ */
+function isEmpty(node: ReactNode): boolean {
+  return (
+    node === undefined ||
+    node === null ||
+    typeof node === "boolean" ||
+    node === ""
+  );
+}
+
+/**
  * The hour line over a Call ("TOMORROW · 6:10 AM · STEADY"), in MONO.xs at
  * the label's colour. The words are the route's: an hour needs a clock and
  * the runner's time zone, and the effort is not on the result, so the
- * screen takes the line as a node and draws nothing without one.
+ * screen takes the line as a node and draws nothing without one, nor for
+ * a node that draws nothing.
  */
 export function WhenLine({
   when,
 }: Readonly<{ when: ReactNode }>): JSX.Element | undefined {
-  if (when === undefined) return undefined;
+  if (isEmpty(when)) return undefined;
   return (
     <Mono step="xs" className="text-label">
       {when}

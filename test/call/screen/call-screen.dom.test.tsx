@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import type { CallResult } from "../../../src/modules/call/contract";
 import { CallScreen } from "../../../src/modules/call/screen";
@@ -22,6 +23,9 @@ import {
  * reader hears.
  */
 const WHEN = "Tomorrow · 6:10 AM · Steady";
+
+// `null` without the literal, as the repo's other tests write it.
+const NOTHING = z.null().parse(JSON.parse("null"));
 
 function draw(
   call: CallResult,
@@ -227,6 +231,30 @@ describe("B2 with nothing in the slots", () => {
       ),
     ).toStrictEqual(["heading", "kit", "paragraph", "why-nots"]);
   });
+
+  // What a route's `hour && <X />` or `x ? <X /> : null` hands in with no
+  // hour: React draws none of these, so neither may the hour line.
+  it.each([NOTHING, false, true, ""])(
+    "draws no hour line over the verb when the slot holds %j",
+    (when) => {
+      const { view, facts } = drawnFrom(probableCall());
+      render(<CallScreen view={view} facts={facts} slots={{ when }} />);
+
+      expect(
+        [...partOrThrow("heading").children].map((child) => child.tagName),
+      ).toStrictEqual(["H1", "SPAN"]);
+    },
+  );
+
+  it.each([NOTHING, false, true, ""])(
+    "draws no hour line on the no-forecast card when the slot holds %j",
+    (when) => {
+      const { view, facts } = drawnFrom(noForecastCall());
+      render(<CallScreen view={view} facts={facts} slots={{ when }} />);
+
+      expect(partOrThrow("no-forecast").children).toHaveLength(2);
+    },
+  );
 
   it("draws the no-forecast card without an hour line, not with an empty one", () => {
     const { view, facts } = drawnFrom(noForecastCall());
