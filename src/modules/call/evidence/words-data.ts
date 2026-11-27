@@ -4,7 +4,12 @@
  * the way `closet/tap-list-data.ts` is split from its readers: every row
  * has the shape of every other, so a run of rows reads as a clone.
  */
-export type WordOrigin = "board" | "said" | "guess";
+/**
+ * Where a string's wording comes from: a Claude Design board, the said
+ * form of a drawn line, a lane's guess, or words the owner chose (by
+ * dialog, dated at the row).
+ */
+export type WordOrigin = "board" | "said" | "guess" | "owner";
 
 export const words = {
   // ---- counts -------------------------------------------------------------
@@ -112,11 +117,13 @@ export const words = {
   probablyWear: { origin: "board", text: "PROBABLY WEAR" },
 
   // ---- why not the X ------------------------------------------------------
-  // B2: "Why not the vest?". The answer is not drawn: every one is a guess.
+  // B2: "Why not the vest?". No board draws an answer. The flagged and
+  // dialed answers are the owner's (2026-11-27, by dialog), worded so a
+  // plural piece reads right ("the gloves"); the rest are guesses.
   whyNotQuestion: { origin: "board", text: "Why not the {name}?" },
   answerFlagged: {
-    origin: "guess",
-    text: "You told us the {name} was too much {times} in this band.",
+    origin: "owner",
+    text: "You marked the {name} too much {times} in this band.",
   },
   answerLeftOut: {
     origin: "guess",
@@ -127,12 +134,12 @@ export const words = {
     text: "The {chosen} ranked higher for this hour.",
   },
   answerDialedOnly: {
-    origin: "guess",
-    text: "The {chosen} is dialed {dialed} of {of} in this band. The {name} has no verdicts here yet.",
+    origin: "owner",
+    text: "The {chosen}: dialed {dialed} of {of} in this band. No verdicts here yet for the {name}.",
   },
   answerDialedBoth: {
-    origin: "guess",
-    text: "The {chosen} is dialed {dialed} of {of} in this band. The {name}, {askedDialed} of {askedOf}.",
+    origin: "owner",
+    text: "The {chosen}: dialed {dialed} of {of} in this band. The {name}: {askedDialed} of {askedOf}.",
   },
 } as const satisfies Record<
   string,

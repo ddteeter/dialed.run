@@ -183,16 +183,16 @@ describe("B2 for a runner the Call is confident about", () => {
       {
         question: "Why not the tights?",
         answer:
-          "The split shorts is dialed 5 of 7 in this band. The tights has no verdicts here yet.",
+          "The split shorts: dialed 5 of 7 in this band. No verdicts here yet for the tights.",
       },
       {
         question: "Why not the half-zip?",
         answer:
-          "The grey tee is dialed 5 of 5 in this band. The half-zip, 0 of 2.",
+          "The grey tee: dialed 5 of 5 in this band. The half-zip: 0 of 2.",
       },
       {
         question: "Why not the vest?",
-        answer: "You told us the vest was too much once in this band.",
+        answer: "You marked the vest too much once in this band.",
       },
     ]);
   });

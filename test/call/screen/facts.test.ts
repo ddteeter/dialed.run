@@ -87,7 +87,7 @@ describe("the screen's facts", () => {
         pieceId: "tee",
         question: "Why not the tee?",
         answer:
-          "The Merino half-zip is dialed 8 of 9 in this band. The tee has no verdicts here yet.",
+          "The Merino half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
       },
       {
         pieceId: "shorts",
@@ -102,7 +102,7 @@ describe("the screen's facts", () => {
       {
         pieceId: "gloves",
         question: "Why not the gloves?",
-        answer: "You told us the gloves was too much twice in this band.",
+        answer: "You marked the gloves too much twice in this band.",
       },
       {
         pieceId: "racers",

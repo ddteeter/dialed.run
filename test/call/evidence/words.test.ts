@@ -30,9 +30,14 @@ describe("words", () => {
       "sourceOthers",
       "bestGuessBody",
       "moreVerdictOne",
-      "answerFlagged",
       "answerLeftOut",
       "answerRanked",
+    ]);
+  });
+
+  it("lists the owner's wording", () => {
+    expect(keysBy("owner")).toEqual([
+      "answerFlagged",
       "answerDialedOnly",
       "answerDialedBoth",
     ]);

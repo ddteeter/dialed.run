@@ -113,7 +113,7 @@ describe("the why-nots", () => {
     ]);
     expect(answerOf(question(0))).toBeVisible();
     expect(answerOf(question(0)).textContent).toBe(
-      "The Merino half-zip is dialed 8 of 9 in this band. The tee has no verdicts here yet.",
+      "The Merino half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
     );
     expect(answerOf(question(2))).not.toBeVisible();
   });
