@@ -144,7 +144,7 @@ describe("b2View", () => {
     expect(view).toStrictEqual({
       header: {
         kind: "count",
-        title: "UNTIL YOUR FIRST CALL",
+        title: "Until your first Call",
         remaining: 7,
         noun: "more verdicts",
       },

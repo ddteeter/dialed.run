@@ -25,7 +25,7 @@ describe("callHeader", () => {
     expect(CALL_VERDICT_THRESHOLD).toBe(15);
     expect(callHeader(below(0), "f")).toEqual({
       kind: "count",
-      title: "UNTIL YOUR FIRST CALL",
+      title: "Until your first Call",
       remaining: 15,
       noun: "more verdicts",
     });

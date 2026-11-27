@@ -101,8 +101,10 @@ export const words = {
     origin: "guess",
     text: "I don't know you yet. This comes from your closet and your climate.",
   },
-  // C0b: "UNTIL YOUR FIRST CALL · 7 · more verdicts".
-  untilFirstCall: { origin: "board", text: "UNTIL YOUR FIRST CALL" },
+  // C0b: "UNTIL YOUR FIRST CALL · 7 · more verdicts". A caption, so typed
+  // in sentence case and drawn in capitals by `Mono`, as the screen's own
+  // captions are: a screen reader says the words rather than spelling them.
+  untilFirstCall: { origin: "board", text: "Until your first Call" },
   moreVerdictOne: { origin: "guess", text: "more verdict" },
   moreVerdictMany: { origin: "board", text: "more verdicts" },
   // C0a and B2 draw "WEAR THIS"; C1b and O5 "PROBABLY WEAR".

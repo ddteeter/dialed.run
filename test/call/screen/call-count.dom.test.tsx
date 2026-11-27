@@ -28,11 +28,18 @@ describe("the count below the threshold", () => {
     render(<CallCount header={countHeader(8)} />);
 
     expect(count().textContent).toBe(
-      "UNTIL YOUR FIRST CALL7 more verdicts8 of 15 verdicts counted",
+      "Until your first Call7 more verdicts8 of 15 verdicts counted",
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
       "7 more verdicts",
     );
+  });
+
+  it("types its caption in sentence case and draws it in capitals", () => {
+    render(<CallCount header={countHeader(8)} />);
+
+    const caption = screen.getByText("Until your first Call");
+    expect(caption).toHaveClass("font-mono", "text-mono-xs", "uppercase");
   });
 
   it("uses the header's noun, so one remaining is one verdict", () => {
@@ -55,7 +62,7 @@ describe("the count below the threshold", () => {
     render(<CallCount header={countHeader(0)} verdictsLogged={1} />);
 
     expect(count().textContent).toBe(
-      `UNTIL YOUR FIRST CALL15 more verdicts0 of 15 verdicts counted${NONE_COUNTED}`,
+      `Until your first Call15 more verdicts0 of 15 verdicts counted${NONE_COUNTED}`,
     );
     expect(screen.getByText(NONE_COUNTED).tagName).toBe("P");
   });
