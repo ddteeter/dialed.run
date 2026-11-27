@@ -4,6 +4,7 @@ import { Mono } from "../../../../ui";
 import type { B2Header } from "../../evidence";
 import { countedLine, verdictsCounted } from "../facts";
 import { SCREEN_WORDS } from "../words";
+import { ScreenHeadline } from "./ScreenHeadline";
 
 /**
  * C0b, below the verdict threshold: there is no Call yet, only the count
@@ -17,7 +18,7 @@ import { SCREEN_WORDS } from "../words";
  * #1102).
  *
  * The count is the state's headline, so it is the screen's one `h1`
- * (Accessibility Contract 04); the space between the number and its noun is
+ * (`ScreenHeadline`; Accessibility Contract 04); the space between the number and its noun is
  * typed, so the heading is said "7 more verdicts". The meter's drawing is the Call tab's (K);
  * this draws its reading as a line (QUESTIONS.md, A6).
  *
@@ -39,12 +40,12 @@ export function CallCount({
       className="flex flex-col gap-3 rounded-card bg-hi-viz p-5 text-accent-ink"
     >
       <Mono step="xs">{header.title}</Mono>
-      <h1 className="m-0 flex items-baseline gap-2">
+      <ScreenHeadline className="m-0 flex items-baseline gap-2">
         <span className="font-display text-display">
           {String(header.remaining)}
         </span>{" "}
         <span className="text-lead font-bold">{header.noun}</span>
-      </h1>
+      </ScreenHeadline>
       <Mono step="xs">{countedLine(counted)}</Mono>
       <NoneCounted isShown={counted === 0 && verdictsLogged > 0} />
     </section>

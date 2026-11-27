@@ -7,6 +7,7 @@ import { SCREEN_WORDS } from "../words";
 import { CallCount } from "./CallCount";
 import { DrawnLine, WhenLine } from "./DrawnLine";
 import { KitParagraph, KitPieces } from "./KitPieces";
+import { ScreenHeadline } from "./ScreenHeadline";
 import { WhyNots } from "./WhyNots";
 
 /**
@@ -116,7 +117,8 @@ function CallTop({
 
 /**
  * The verb the kit is introduced with, as the screen's one `h1`
- * (Accessibility Contract 04: the Archivo Black headline), under the hour
+ * (`ScreenHeadline`; Accessibility Contract 04: the Archivo Black
+ * headline), under the hour
  * line and over the confidence chip.
  *
  * The chip is ink on paper for PROBABLE as for CONFIDENT (Round 62,
@@ -134,7 +136,9 @@ function CallHeading({
   return (
     <div data-part="heading" className="flex flex-col gap-2">
       <WhenLine when={when} />
-      <h1 className="m-0 font-display text-display">{verb}</h1>
+      <ScreenHeadline className="m-0 font-display text-display">
+        {verb}
+      </ScreenHeadline>
       <ConfidenceChip line={chip} />
     </div>
   );
