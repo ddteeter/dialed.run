@@ -65,6 +65,7 @@ model {
     }
     call = module 'call' {
       contract = module 'call/contract'
+      evidence = module 'call/evidence'
       scorer = module 'call/scorer'
     }
     closet = module 'closet'
@@ -207,6 +208,7 @@ model {
   cf.app.auth -[imports]-> cf.app.ops.outbox
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.call.evidence -[imports]-> cf.app.call.contract
   cf.app.call.scorer -[imports]-> cf.app.call.contract
   cf.app.closet -[imports]-> cf.app.account.verification
   cf.app.closet -[wiring]-> cf.app.auth
