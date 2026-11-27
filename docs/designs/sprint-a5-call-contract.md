@@ -30,7 +30,9 @@ read it.
    the result, and a piece's line keeps the approved strength order (A2 Q9)
    over the facts a piece now has: its own record, its flags, the cohort's
    share, the estimate. `factLine` still renders the band's fact; no piece
-   shows it.
+   shows it. The result's fact reaches a runner in two places: the header's
+   count of runs in band (`personalRunsInBand`, which a scorer test pins to
+   the fact's three counts) and the paragraph's cold or warm sentence.
 2. **Both bands.** A fact that names a band, and the result, carry
    `weatherBandFloorC` beside `bandFloorC`: the band of the hour's feel as
    forecast, before effort. With a forecast every fact is counted in the
@@ -38,11 +40,13 @@ read it.
    there is no hour's weather, so the field is absent, on the result and on
    each fact. The engine counts and looks up exactly as before, and no line
    changes the band it shows.
-3. **Below the threshold: ranking, no kit.** `score` returns `kit: []`
-   below `CALL_VERDICT_THRESHOLD` and still ranks. In `evidence/`, a result
-   that offers no kit has no paragraph and no why-not (`offersKit`), so
-   `b2View` is the count header alone. Replay already counted such a
-   result as no kit; a wiring test now pins that all three agree.
+3. **Below the threshold: ranking, no kit.** The contract gains `hasKit`,
+   false only for `below-threshold`, and the three parts ask it. `score`
+   returns `kit: []` there and still ranks. In `evidence/`, such a result
+   has no paragraph and no why-not, so `b2View` is the count header alone.
+   Replay's coverage and kit measures read `hasKit` in place of their own
+   comparison; a wiring test pins that all three agree on every seeded
+   case.
 
 `ENGINE_VERSION` stays `scorer-1`: no score moves, and no version has
 served a Call.
@@ -70,8 +74,8 @@ This binds the cells table's design, as A3's requirements do.
 - New route files: **none**. New bindings/queues/crons: **none**
 - Screens implemented: **none**
 - `call/contract`: `ResultFact`, `PieceFact`, `FactBand`,
-  `CallResult.evidence`, `CallResult.weatherBandFloorC`, and `kit`
-  documented as empty below the threshold.
+  `CallResult.evidence`, `CallResult.weatherBandFloorC`, `hasKit`, and
+  `kit` documented as empty when `hasKit` is false.
 
 ## Test plan
 
@@ -100,8 +104,9 @@ All vitest `worker`; no Playwright (no screen, no server hop).
 Items 362 to 367, read against the engine, the view model and the words
 table as this lane leaves them.
 
-1. **362.** The count header counts down ("UNTIL YOUR FIRST CALL", 7,
-   "more verdicts"); the ruling counts up, "0 of 15 verdicts counted".
+1. **362.** The count header carries only what remains ("UNTIL YOUR FIRST
+   CALL", 7, "more verdicts"); the ruling's meter counts up, "0 of 15
+   verdicts counted", and those words are not in the table.
 2. **362.** No "Verdicts count on runs with conditions. Yours so far have
    none." in the words table, and the contract cannot tell that state: a
    run with no conditions is never in `history`, so `verdictsSoFar` is 0
@@ -124,8 +129,9 @@ table as this lane leaves them.
 9. **364.1.** The forms it confirms are still marked `guess`:
    `flagTooMuch`, `flagNotEnough`, `bandRuns`, `cohortClimate`,
    `cohortEveryone`, `worksAt`.
-10. **364.1.** The third form, `[11 RUNS] IN [32–41°]`, is no longer any
-    piece's line (change 1). It is rendered and placed nowhere.
+10. **364.1, board against the owner's call.** The third form,
+    `[11 RUNS] IN [32–41°]`, is no longer any piece's line (change 1). It
+    is rendered and placed nowhere. A Design follow-up, not a build.
 11. **364.2.** `warmRuns` and `skipPiece` are marked `guess`; the ruling
     confirms the engine's sentences. The absent field agrees.
 12. **365.** `B2View.whyNot` is in ranking order, best first; the ruling
@@ -145,8 +151,9 @@ table as this lane leaves them.
     coldest band, named as a band. The board draws one record over every
     run, "DIALED 14 OF 17 · ALL YOUR RUNS": no fact carries that total and
     no template says it.
-18. **366.3.** The board draws "23 RUNS" as a piece's line. With no
-    forecast the result has no band fact, and no piece carries one.
+18. **366.3, board against the owner's call.** The board draws "23 RUNS"
+    as a piece's line. No piece carries the band's fact now, and with no
+    forecast the result has none either. A Design follow-up, not a build.
 19. **366.3.** Agrees: no paragraph, and the two why-not answers left are
     the ones that read no band.
 20. **367.1, 367.2.** Nothing built, as ruled: the block is the feed's.
@@ -155,16 +162,56 @@ table as this lane leaves them.
 21. **367.3.** The words table's comment on `sourceClimate` cites the
     board sentence "mostly go long-sleeve…", which has no source.
 
+## The commits, by chunk
+
+Each commit is green, so a contract change and the readers it breaks land
+together; its body names the paths per chunk. A4's chunks: 1 the contract
+and the scorer, 2 evidence, 3 replay, 4 the wiring.
+
+| commit                       | 1   | 2   | 3   | 4   |
+| ---------------------------- | --- | --- | --- | --- |
+| the band's fact on a result  | yes | yes | yes | yes |
+| both bands                   | yes |     |     | yes |
+| no kit below the threshold   | yes | yes | yes | yes |
+| the owner's calls on Q16, 19 | yes |     |     |     |
+| this doc, and A5's questions |     |     |     | yes |
+
+By path: chunk 1 is `call/contract`, `call/scorer`, `test/call/scorer`,
+`test/call/contract` and the scorer lane's section of `QUESTIONS.md`;
+chunk 2 is `call/evidence` and `test/call/evidence`; chunk 3 is
+`call/replay` and `test/call/replay`; chunk 4 is `test/call/wiring`, this
+doc and the rest of `QUESTIONS.md`. No file is split between two chunks
+except `QUESTIONS.md`.
+
+## Replay report
+
+`npx tsx eval/call/run.ts`: `scorer-1` held to itself over the six seeded
+personas, seed 1. Source: v1 history (rebuilt), 264 cases.
+
+| measure             | scorer-1                    |
+| ------------------- | --------------------------- |
+| coverage            | 66.3% (175/264)             |
+| dialed agreement    | 61.4% (172/280)             |
+| direction on misses | 38.5% (42/109), 64 no call  |
+| release check       | PASS, every measure `equal` |
+
+Every figure is the one in A4's report: no score moved, and replay
+already judged no kit below the threshold (89 cases). As there, the
+personas are synthetic and **these numbers tune nothing**.
+
 ## Open questions
 
-In `QUESTIONS.md` under A5. Proceeding on each as built:
+Four, in `QUESTIONS.md` under A5. Proceeding on each as built:
 
 1. With no forecast a fact carries no weather band (366.3 draws those
    lines with no band at all).
-2. The band's line (`[11 RUNS] IN [32–41°]`) is kept in `factLine` and
-   the words table though no piece shows it: 364.1 confirms the form, and
-   the screens' lanes place it or cut it (list item 10).
-3. `WarmRunsWorn` and `CohortCell` keep one band: neither is read by a
+2. The band's line is kept in `factLine` and the words table though no
+   piece shows it; 366.3's "23 RUNS" on a piece wants a Design follow-up
+   (list items 10 and 18).
+3. A cohort generation is banded by one effort table, so it records the
+   engine version that banded it.
+4. `WarmRunsWorn` and `CohortCell` keep one band: neither is read by a
    runner.
 
-The replay report follows when the three changes are built.
+Not changed here: `ENGINE_VERSION`. The kit below the threshold is now
+empty, which is not a score.
