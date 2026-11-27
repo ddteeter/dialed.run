@@ -1,15 +1,19 @@
 /**
  * The scorer and the replay harness, wired: the real `score` over the
- * seeded personas, through the release check it will be released by.
+ * seeded personas, through the release check it will be released by, and
+ * beside the evidence view where the three must agree.
  */
 import { describe, expect, it } from "vitest";
 
-import type { Scorer } from "../../../src/modules/call/contract";
+import type { CallResult, Scorer } from "../../../src/modules/call/contract";
+import { b2View, type B2View } from "../../../src/modules/call/evidence";
 import {
   casesFrom,
+  measure,
   observedReads,
   releaseCheck,
   RELEASE_METRICS,
+  replay,
   syntheticPersonas,
   type ReplayCase,
 } from "../../../src/modules/call/replay";
@@ -38,6 +42,59 @@ const feelFromTemp: Scorer = (request) => {
     conditions: { ...conditions, feelsLikeC: conditions.tempC },
   });
 };
+
+/**
+The view of a result, every ranked piece named by its id.
+*/
+function viewOf(result: CallResult): B2View {
+  const names = new Map(
+    result.ranking.map((piece) => [piece.pieceId, piece.pieceId]),
+  );
+  return b2View(result, { unit: "c", names });
+}
+
+describe("a result below the threshold (owner, 2026-11-27, #1102)", () => {
+  const outcomes = replay(score, seededCases());
+  const below = outcomes.filter(
+    (outcome) => outcome.result.confidence === "below-threshold",
+  );
+
+  it("is ranked by the scorer and offered no kit, on every seeded case", () => {
+    expect(below.length).toBeGreaterThan(0);
+    expect(below.flatMap((outcome) => outcome.result.kit)).toStrictEqual([]);
+    expect(
+      below.filter((outcome) => outcome.result.ranking.length === 0),
+    ).toStrictEqual([]);
+  });
+
+  it("is the count alone in the evidence view", () => {
+    const views = below.map((outcome) => viewOf(outcome.result));
+
+    expect(new Set(views.map((view) => view.header.kind))).toStrictEqual(
+      new Set(["count"]),
+    );
+    expect(
+      views.filter(
+        (view) =>
+          view.pieces.length > 0 ||
+          view.whyNot.length > 0 ||
+          view.paragraph !== undefined,
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("is what replay's coverage leaves out, and every other case has a kit", () => {
+    const offered = outcomes.filter((outcome) => !below.includes(outcome));
+
+    expect(
+      offered.filter((outcome) => outcome.result.kit.length === 0),
+    ).toStrictEqual([]);
+    expect(measure(outcomes).coverage).toStrictEqual({
+      hits: offered.length,
+      of: outcomes.length,
+    });
+  });
+});
 
 describe("the scorer under the replay harness", () => {
   it("is seen reading exactly the fields it declares", () => {

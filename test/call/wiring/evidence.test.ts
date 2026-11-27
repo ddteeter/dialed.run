@@ -85,17 +85,6 @@ function line(pieceId: string, name: string, shown: string, said: string) {
   return { pieceId, name, line: { shown, said } };
 }
 
-/**
-The summer kit, every piece reading the same line.
-*/
-function summerKitReading(shown: string, said: string) {
-  return [
-    line("tee", "grey tee", shown, said),
-    line("shorts", "split shorts", shown, said),
-    line("pegasus", "Pegasus", shown, said),
-  ];
-}
-
 describe("B2 for a runner the Call is confident about", () => {
   // Seven runs in the 5 °C dry band: five dialed in the summer kit, two too
   // warm in the half-zip and the vest, the vest flagged on one of them.
@@ -162,6 +151,17 @@ describe("B2 for a runner the Call is confident about", () => {
         "You've been too warm twice in this band. Skip the vest — too much once in this band.",
       whyNot: ["tights", "zip", "vest"],
     });
+  });
+
+  it("shows the band at effort on every line, with the weather's band carried beside it (owner, 2026-11-27)", () => {
+    const workout = answered(
+      { ...request, conditions: aForecast(2), effort: "workout" },
+      "f",
+    );
+
+    expect(workout.result.bandFloorC).toBe(5);
+    expect(workout.result.weatherBandFloorC).toBe(0);
+    expect(workout.view).toStrictEqual(answered(request, "f").view);
   });
 
   it("says the warm line because the kit dropped the vest worn on those runs", () => {
@@ -295,54 +295,113 @@ describe("B2 for a runner with no run in the band", () => {
     expect(view.whyNot).toStrictEqual(["tights", "zip", "vest"]);
   });
 
-  it("carries the cohort's share on the tee, though the line shown is the band's empty record (QUESTIONS.md, A4 Q1)", () => {
+  it("reads each piece's line from the cohort that picked it (owner, 2026-11-27)", () => {
     const { result, view } = answered(request, "f");
-    const tee = result.kit.find((piece) => piece.pieceId === "tee");
 
-    expect(tee?.evidence).toContainEqual({
-      kind: "cohort-share",
-      group: "tops",
-      rung: "zone",
-      climateZone: "Cfb",
-      bandFloorC: 25,
-      groupRunners: 9,
-      bandRunners: 10,
-    });
-    expect(view.pieces).toStrictEqual(
-      summerKitReading("[0 RUNS] IN [77–86°]", "0 runs in 77 to 86 degrees"),
-    );
+    expect(result.evidence).toStrictEqual([
+      {
+        kind: "personal-band",
+        bandFloorC: 25,
+        weatherBandFloorC: 25,
+        cold: 0,
+        dialed: 0,
+        warm: 0,
+      },
+    ]);
+    expect(view.pieces).toStrictEqual([
+      line(
+        "tee",
+        "grey tee",
+        "CLIMATE COHORT · [90%] AT [77–86°]",
+        "Climate cohort, 90 percent at 77 to 86 degrees",
+      ),
+      line(
+        "shorts",
+        "split shorts",
+        "ALL RUNNERS · [78%] AT [77–86°]",
+        "All runners, 78 percent at 77 to 86 degrees",
+      ),
+      line("pegasus", "Pegasus", "NO VERDICTS YET", "No verdicts yet"),
+    ]);
+  });
+
+  it("falls through to the estimate for a group the cohort has no cell for", () => {
+    const topsOnly = { ...request, cohort: request.cohort.slice(0, 1) };
+
+    expect(answered(topsOnly, "f").view.pieces).toStrictEqual([
+      line(
+        "tee",
+        "grey tee",
+        "CLIMATE COHORT · [90%] AT [77–86°]",
+        "Climate cohort, 90 percent at 77 to 86 degrees",
+      ),
+      line(
+        "shorts",
+        "split shorts",
+        "WORKS AT [39°+]",
+        "Works at 39 degrees and up",
+      ),
+      line("pegasus", "Pegasus", "NO VERDICTS YET", "No verdicts yet"),
+    ]);
   });
 });
 
 describe("B2 for a runner below the verdict threshold", () => {
-  const request = aRequest({
-    history: runs(8, { worn: SUMMER_KIT }),
-    closet: CLOSET,
-  });
+  // Eight runs in the Call's own band: two too cold, and the vest flagged
+  // on one. Past the threshold the same runs fill a kit and a paragraph.
+  const inBand = [
+    ...runs(5, { worn: SUMMER_KIT }),
+    ...runs(2, { verdict: -1, worn: SUMMER_KIT }),
+    aRun({ worn: warmKit("too_much") }),
+  ];
+  const request = aRequest({ history: inBand, closet: CLOSET });
 
-  it("counts down to the first Call from the result's own verdict count", () => {
-    const { result, view } = answered(request, "f");
+  it("is ranked and offered no kit (owner, 2026-11-27)", () => {
+    const { result } = answered(request, "f");
 
     expect(result.confidence).toBe("below-threshold");
     expect(result.verdictsSoFar).toBe(8);
-    expect(view.header).toStrictEqual({
-      kind: "count",
-      title: "UNTIL YOUR FIRST CALL",
-      remaining: 7,
-      noun: "more verdicts",
-    });
+    expect(result.kit).toStrictEqual([]);
+    expect(result.ranking.map((piece) => piece.pieceId)).toStrictEqual([
+      "zip",
+      "shorts",
+      "pegasus",
+      "tee",
+      "vest",
+      "tights",
+    ]);
   });
 
-  it("still lists the scorer's kit under the count (QUESTIONS.md, A4 Q2)", () => {
-    const { view } = answered(request, "f");
+  it("reads as the count to the first Call, and nothing else", () => {
+    const { result, view } = answered(request, "f");
 
-    expect(view.pieces).toStrictEqual(
-      summerKitReading(
-        "DIALED [8 OF 8] · [41–50°]",
-        "Dialed 8 of 8, 41 to 50 degrees",
-      ),
+    expect(view).toStrictEqual({
+      header: {
+        kind: "count",
+        title: "UNTIL YOUR FIRST CALL",
+        remaining: 7,
+        noun: "more verdicts",
+      },
+      pieces: [],
+      paragraph: undefined,
+      whyNot: [],
+    });
+    expect(whyNot(result, "vest", NAMES)).toBeUndefined();
+  });
+
+  it("reads as a kit, a paragraph and why-nots once the same runner passes the threshold", () => {
+    const known = { ...request, history: [...summerRuns(7), ...inBand] };
+    const { result, view } = answered(known, "f");
+
+    expect(result.confidence).toBe("confident");
+    expect(view.pieces.map((piece) => piece.pieceId)).toStrictEqual([
+      "zip",
+      "shorts",
+      "pegasus",
+    ]);
+    expect(view.paragraph).toBe(
+      "You've been too cold twice in this band. Skip the vest — too much once in this band.",
     );
-    expect(view.paragraph).toBeUndefined();
-    expect(view.whyNot).toStrictEqual(["zip", "vest", "tights"]);
+    expect(view.whyNot).toStrictEqual(["tee", "vest", "tights"]);
   });
 });
