@@ -7,8 +7,9 @@
  * signed-up runner.
  *
  * Every import is a door. The server function and its route are not
- * built yet, so the surface name a forecast failure is reported under is
- * this driver's guess at it.
+ * built yet, so the surface names a forecast failure and a dropped run
+ * are reported under are this driver's guesses at them. A dropped run is
+ * reported by its id and failing fields, never what the row held.
  */
 import type { CallPort } from "../../dsl";
 import type { CallResult, PieceFact } from "../../../src/modules/call/contract";
@@ -48,9 +49,24 @@ export function callPort(userId: string, forecast: ForecastFetch): CallPort {
           captureException(error, { surface: "call.forecast", userId });
         },
       });
-      const result = score(
-        await callRequestFor(userId, { hourStart, conditions }),
+      const request = await callRequestFor(
+        userId,
+        { hourStart, conditions },
+        {
+          report: (dropped) => {
+            captureException(
+              new Error("a counted run's copy failed to parse"),
+              {
+                surface: "call.request",
+                userId,
+                runId: dropped.runId,
+                fields: dropped.fields.join(","),
+              },
+            );
+          },
+        },
       );
+      const result = score(request);
       return {
         confidence: result.confidence,
         verdictsSoFar: result.verdictsSoFar,
