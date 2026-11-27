@@ -17,10 +17,10 @@ A new sub-module, `src/modules/call/request/`, behind its own door:
 - `callRequestFor(runnerId, { hourStart, effort, conditions })` returns the
   `CallRequest`. The hour, the effort and the conditions are arguments; it
   reads no clock and writes nothing.
-- `homeConditions(runnerId, hourStart, fetchForecast)` returns the
+- `homeConditions(runnerId, hourStart, { fetch, report })` returns the
   `CallConditions` for the runner's home place. No place, or a fetch that
-  throws, is `{ kind: "none" }`, never an error (law 5). The fetch is an
-  argument: see question 2.
+  throws, is `{ kind: "none" }`, never an error (law 5); what it threw goes
+  to `report` (law 7). The fetch is an argument: see question 2.
 
 One file per read:
 
@@ -46,9 +46,9 @@ History and the runner's row are one `db.batch()`, so one snapshot. The
 closet is a second read: a piece deleted between the two is dropped from
 `worn` for that request, and a run saved between them is in the next one.
 
-Not as the brief said: the request never calls `weatherDb()`. Only
-`modules/weather` may (`test/architecture/weather-tables.test.ts`), and the
-copy in core already holds what a run's conditions were.
+The copy in core is the only source of a run's conditions. The request
+never calls `weatherDb()`: only `modules/weather` may
+(`test/architecture/weather-tables.test.ts`).
 
 Cross-module imports, to re-point when design 261's doors land: `listItems`
 from `closet`. Tables read directly, each another module's: `run_conditions`,
@@ -75,9 +75,11 @@ All vitest `worker`, real D1, under `test/call/request/`; no Playwright
   every branch, and the level 0 that a falsy check would lose.
 - `build.test.ts`: the whole request, and its count equal to the coverage
   ladder's for the same runner (`coverageLadder`, feed's door).
-- `end-to-end.test.ts`: a runner seeded through closet's, runs', weather's
-  and feed's services, scored by the real scorer: below the threshold, and
-  past it with a flagged piece.
+- `request.scaling.test.ts`: 1 and 25 judged runs cost the same five
+  statements, and none in the weather database.
+- `end-to-end.test.ts`: a runner seeded through onboarding's, closet's,
+  runs', weather's and feed's services, scored by the real scorer: below
+  the threshold, and past it with a flagged piece.
 
 ## Issues
 
@@ -88,10 +90,14 @@ All vitest `worker`, real D1, under `test/call/request/`; no Playwright
 
 1. The ladder counts a verdict as soon as its run's first hour is cached;
    the copy holds it once the run settles. For that window the two counts
-   differ by one.
+   differ by one (#1164).
 2. `weather.forecast()` writes what it fetches into the shared observation
-   cache for good, and has no door for the runner's weather budget.
+   cache for good, and has no door for the runner's weather budget (#1163).
 3. Nothing assigns a climate zone (A1 Q9, parked).
 4. `listItems` also counts every piece's record, which the Call does not
    read.
-5. The history has no cap.
+5. The history has no cap: about 33 rows read for each judged run.
+6. A worn piece's group is the group its garment has today.
+7. Decided (owner, 2026-11-27): the two new readers are `own` in
+   `test/architecture/system-account.test.ts`, a protected path, so the PR
+   needs the owner's label.
