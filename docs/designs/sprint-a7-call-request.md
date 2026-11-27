@@ -14,9 +14,10 @@ a Call. This lane builds that read. It ships no route and no screen.
 
 A new sub-module, `src/modules/call/request/`, behind its own door:
 
-- `callRequestFor(runnerId, { hourStart, effort, conditions })` returns the
-  `CallRequest`. The hour, the effort and the conditions are arguments; it
-  reads no clock and writes nothing.
+- `callRequestFor(runnerId, { hourStart, effort, conditions }, { report })`
+  returns the `CallRequest`. The hour, the effort and the conditions are
+  arguments; it reads no clock and writes nothing. `report` (`RequestDeps`)
+  is told of each counted run left out because its copy fails its parse.
 - `homeConditions(runnerId, hourStart, { fetch, report })` returns the
   `CallConditions` for the runner's home place. No place, or a fetch that
   throws, is `{ kind: "none" }`, never an error (law 5); what it threw goes
@@ -70,7 +71,12 @@ All vitest `worker`, real D1, under `test/call/request/`; no Playwright
   settled weather; a typed-weather run on a logged-by-hand run and the
   reverse; a private run; a retired piece; two pieces of one group; a run
   with no pieces; a flag; an orphaned item; effort; order (ids that sort
-  against it); a row off the verdict scale refused.
+  against it); a copy row that fails its parse (a verdict off the scale,
+  half its weather, no source) left out of the history and reported by
+  its id and failing fields, with the Call built from the rest (owner,
+  2026-11-27). The report goes through `RequestDeps { report }`,
+  `callRequestFor`'s third argument, as `homeConditions` takes
+  `ForecastDeps`.
 - `closet.test.ts`, `runner.test.ts`, `cohort.test.ts`, `conditions.test.ts`:
   every branch, and the level 0 that a falsy check would lose.
 - `build.test.ts`: the whole request, and its count equal to the coverage
