@@ -133,6 +133,16 @@ describe("the why-nots", () => {
     expect(answerOf(question(1))).not.toBeVisible();
   });
 
+  it("puts 8px between the rows and before N more (Accessibility Contract, rule 03)", () => {
+    render(<WhyNots rows={rows()} />);
+
+    expect(screen.getByRole("list")).toHaveClass("flex", "flex-col", "gap-2");
+    expect(screen.getByRole("button", { name: "2 more why-nots" })).toHaveClass(
+      "target",
+      "mt-2",
+    );
+  });
+
   it("hides the marks from a screen reader, which hears the state", () => {
     render(<WhyNots rows={rows()} />);
 

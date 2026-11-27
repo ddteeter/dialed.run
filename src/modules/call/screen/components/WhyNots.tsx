@@ -106,7 +106,7 @@ function MoreRows({
       onClick={() => {
         onUnfold(first);
       }}
-      className="target flex cursor-pointer items-center gap-1 border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
+      className="target mt-2 flex cursor-pointer items-center gap-1 border-x-0 border-b-0 border-t border-hairline bg-transparent p-0 text-left text-small font-semibold text-ink underline underline-offset-4"
     >
       <span aria-hidden="true">▸</span>
       <Spoken {...moreWords(folded.length)} />
@@ -144,7 +144,11 @@ export function WhyNots({
           {SCREEN_WORDS.whyNot}
         </Mono>
       </h2>
-      <ul className="m-0 flex list-none flex-col p-0">
+      {/* `gap-2` between the rows and `mt-2` over "N more": the
+          Accessibility Contract's rule 03 puts 8px between adjacent hit
+          areas, as the feed's tabs do. Round 62's board draws the rows
+          flush (the owner, 2026-11-27). */}
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((row) => (
           <WhyNotItem
             key={row.pieceId}
