@@ -46,6 +46,7 @@ const ZIP = piece("zip", "tops", [
     kind: "personal-piece",
     pieceId: "zip",
     bandFloorC: BAND,
+    weatherBandFloorC: BAND,
     dialed: 8,
     of: 9,
   },
@@ -55,6 +56,7 @@ const TIGHTS = piece("tights", "bottoms", [
     kind: "personal-flag",
     pieceId: "tights",
     bandFloorC: BAND,
+    weatherBandFloorC: BAND,
     flag: "too_much",
     times: 1,
   },
@@ -66,6 +68,7 @@ const BEANIE = piece("beanie", "hands_head", [
     rung: "zone",
     climateZone: "Cfb",
     bandFloorC: BAND,
+    weatherBandFloorC: BAND,
     groupRunners: 39,
     bandRunners: 50,
   },
@@ -85,6 +88,7 @@ const LEFT_OUT = [
       kind: "personal-flag",
       pieceId: "gloves",
       bandFloorC: BAND,
+      weatherBandFloorC: BAND,
       flag: "too_much",
       times: 2,
     },
@@ -101,10 +105,18 @@ const LEFT_OUT = [
 export function probableCall(overrides: Partial<CallResult> = {}): CallResult {
   return result({
     bandFloorC: BAND,
+    weatherBandFloorC: BAND,
     confidence: "probable",
     personalRunsInBand: 4,
     evidence: [
-      { kind: "personal-band", bandFloorC: BAND, cold: 2, dialed: 2, warm: 0 },
+      {
+        kind: "personal-band",
+        bandFloorC: BAND,
+        weatherBandFloorC: BAND,
+        cold: 2,
+        dialed: 2,
+        warm: 0,
+      },
     ],
     kit: KIT,
     ranking: [...KIT, ...LEFT_OUT],
@@ -129,6 +141,7 @@ function cohortShare(group: "tops" | "bottoms", groupRunners: number) {
     rung: "zone" as const,
     climateZone: "Cfb",
     bandFloorC: WARM_BAND,
+    weatherBandFloorC: WARM_BAND,
     groupRunners,
     bandRunners: 100,
   };
@@ -148,6 +161,7 @@ export function borrowedCall(): CallResult {
   ];
   return result({
     bandFloorC: WARM_BAND,
+    weatherBandFloorC: WARM_BAND,
     confidence: "borrowed",
     personalRunsInBand: 0,
     kit,
@@ -185,10 +199,14 @@ export function noForecastCall(): CallResult {
 }
 
 /**
- * C0b: eight verdicts, seven short of a Call. Only its count header is
- * read: whether the view lists a kit below the threshold is the engine's
- * (QUESTIONS.md, A4 Q2), and the screen draws none either way.
+ * C0b: eight verdicts, seven short of a Call. As the scorer returns it
+ * below the threshold: the ranking whole and no kit (owner, 2026-11-27,
+ * #1102), so the view is the count alone.
  */
 export function belowThresholdCall(verdictsSoFar = 8): CallResult {
-  return probableCall({ confidence: "below-threshold", verdictsSoFar });
+  return probableCall({
+    confidence: "below-threshold",
+    verdictsSoFar,
+    kit: [],
+  });
 }
