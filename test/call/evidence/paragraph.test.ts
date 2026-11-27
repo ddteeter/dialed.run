@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type {
+  ResultFact,
   ScoredPiece,
   WarmRunsWorn,
 } from "../../../src/modules/call/contract";
@@ -29,8 +30,9 @@ const runner = names({ zip: "half-zip", gloves: "gloves", mitts: "mitts" });
 
 describe("kitParagraph", () => {
   it("says both sentences, cold first", () => {
-    const zip = piece("zip", "tops", [band]);
+    const zip = piece("zip", "tops");
     const call = result({
+      evidence: [band],
       kit: [zip],
       ranking: [zip, piece("gloves", "hands_head", [tooMuch("gloves", 1)])],
     });
@@ -40,35 +42,39 @@ describe("kitParagraph", () => {
   });
 
   it("says the cold sentence alone", () => {
-    const zip = piece("zip", "tops", [{ ...band, cold: 3 }]);
-    expect(kitParagraph(result({ kit: [zip], ranking: [zip] }), runner)).toBe(
+    const zip = piece("zip", "tops");
+    const thrice = result({
+      evidence: [{ ...band, cold: 3 }],
+      kit: [zip],
+      ranking: [zip],
+    });
+    expect(kitParagraph(thrice, runner)).toBe(
       "You've been too cold 3 times in this band.",
     );
-    const once = piece("zip", "tops", [{ ...band, cold: 1 }]);
-    expect(kitParagraph(result({ kit: [once] }), runner)).toBe(
+    const once = result({ evidence: [{ ...band, cold: 1 }] });
+    expect(kitParagraph(once, runner)).toBe(
       "You've been too cold once in this band.",
     );
   });
 
   it("says nothing of the band when no run was cold or warm", () => {
-    const zip = piece("zip", "tops", [{ ...band, cold: 0, warm: 0 }]);
-    expect(kitParagraph(result({ kit: [zip] }), runner)).toBeUndefined();
+    const even = result({ evidence: [{ ...band, cold: 0, warm: 0 }] });
+    expect(kitParagraph(even, runner)).toBeUndefined();
   });
 
   it("says cold on a tie, as the board does", () => {
-    const even = piece("zip", "tops", [{ ...band, cold: 2, warm: 2 }]);
-    expect(kitParagraph(result({ kit: [even] }), runner)).toBe(
+    const even = result({ evidence: [{ ...band, cold: 2, warm: 2 }] });
+    expect(kitParagraph(even, runner)).toBe(
       "You've been too cold twice in this band.",
     );
   });
 
   it("reads only the band of this hour", () => {
-    const other = piece("zip", "tops", [{ ...band, bandFloorC: 10 }, band]);
-    expect(kitParagraph(result({ kit: [other] }), runner)).toBe(
+    const other = { ...band, bandFloorC: 10, cold: 3 };
+    expect(kitParagraph(result({ evidence: [other, band] }), runner)).toBe(
       "You've been too cold twice in this band.",
     );
-    const elsewhere = piece("zip", "tops", [{ ...band, bandFloorC: 10 }]);
-    expect(kitParagraph(result({ kit: [elsewhere] }), runner)).toBeUndefined();
+    expect(kitParagraph(result({ evidence: [other] }), runner)).toBeUndefined();
     const flagged = piece("gloves", "hands_head", [tooMuch("gloves", 2, 10)]);
     expect(
       kitParagraph(result({ ranking: [flagged] }), runner),
@@ -76,9 +82,8 @@ describe("kitParagraph", () => {
   });
 
   it("reads no band's facts when there is no forecast", () => {
-    const zip = piece("zip", "tops", [band]);
     expect(
-      kitParagraph(result({ bandFloorC: undefined, kit: [zip] }), runner),
+      kitParagraph(result({ bandFloorC: undefined, evidence: [band] }), runner),
     ).toBeUndefined();
   });
 
@@ -137,18 +142,20 @@ const worn = (...pieces: WarmRunsWorn["worn"]): WarmRunsWorn => ({
   worn: pieces,
 });
 
+const warmBand = { ...band, cold: 0, warm: 2 };
+
 /**
-The paragraph for this kit, after these too-warm runs.
+The paragraph for this kit, after these too-warm runs in a band with this record.
 */
 function paragraphAfter(
   kit: readonly ScoredPiece[],
   warmRuns: WarmRunsWorn,
+  record: ResultFact = warmBand,
 ): string | undefined {
-  return kitParagraph(result({ kit, warmRuns }), runner);
+  return kitParagraph(result({ kit, warmRuns, evidence: [record] }), runner);
 }
 
 describe("the warm line", () => {
-  const warmBand = { ...band, cold: 0, warm: 2 };
   const longSleeve = {
     pieceId: "ls",
     group: "tops",
@@ -158,55 +165,56 @@ describe("the warm line", () => {
   const warmLine = "You've been too warm twice in this band.";
 
   it("shows when the kit drops a group worn on the warm runs", () => {
-    const kit = [piece("ls", "tops", [warmBand, own("ls", 5)])];
+    const kit = [piece("ls", "tops", [own("ls", 5)])];
     expect(paragraphAfter(kit, worn(longSleeve, vest))).toBe(warmLine);
   });
 
   it("shows when a piece is swapped for a lighter one", () => {
-    const kit = [piece("tee", "tops", [warmBand, own("tee", 15)])];
+    const kit = [piece("tee", "tops", [own("tee", 15)])];
     expect(paragraphAfter(kit, worn(longSleeve))).toBe(warmLine);
   });
 
   it("says nothing of warmth in the same kit", () => {
-    const kit = [piece("ls", "tops", [warmBand, own("ls", 5)])];
+    const kit = [piece("ls", "tops", [own("ls", 5)])];
     expect(paragraphAfter(kit, worn(longSleeve))).toBeUndefined();
   });
 
   it("says nothing of warmth for the same piece, whatever its estimate now", () => {
-    const kit = [piece("ls", "tops", [warmBand, own("ls", 9)])];
+    const kit = [piece("ls", "tops", [own("ls", 9)])];
     expect(paragraphAfter(kit, worn(longSleeve))).toBeUndefined();
   });
 
   it("says nothing of warmth in a heavier kit", () => {
-    const kit = [piece("ls", "tops", [warmBand, own("ls", 5)])];
+    const kit = [piece("ls", "tops", [own("ls", 5)])];
     const tee = {
       pieceId: "tee",
       group: "tops",
       estimate: { lowC: 15 },
     } as const;
     expect(paragraphAfter(kit, worn(tee))).toBeUndefined();
-    const even = [piece("tee", "tops", [warmBand, own("tee", 5)])];
+    const even = [piece("tee", "tops", [own("tee", 5)])];
     expect(paragraphAfter(even, worn(longSleeve))).toBeUndefined();
   });
 
   it("says nothing of warmth without the fact, or with another band's", () => {
-    const kit = [piece("tee", "tops", [warmBand, own("tee", 15)])];
-    expect(kitParagraph(result({ kit }), runner)).toBeUndefined();
+    const kit = [piece("tee", "tops", [own("tee", 15)])];
+    expect(
+      kitParagraph(result({ kit, evidence: [warmBand] }), runner),
+    ).toBeUndefined();
     expect(
       paragraphAfter(kit, { bandFloorC: 10, worn: [longSleeve] }),
     ).toBeUndefined();
   });
 
   it("does not call a swap lighter when either range has no low end", () => {
-    const bare = [piece("tee", "tops", [warmBand])];
+    const bare = [piece("tee", "tops")];
     expect(paragraphAfter(bare, worn(longSleeve))).toBeUndefined();
-    const kit = [piece("tee", "tops", [warmBand, own("tee", 15)])];
+    const kit = [piece("tee", "tops", [own("tee", 15)])];
     expect(
       paragraphAfter(kit, worn({ pieceId: "ls", group: "tops" })),
     ).toBeUndefined();
     const highOnly = [
       piece("tee", "tops", [
-        warmBand,
         { kind: "estimate", pieceId: "tee", range: { highC: 30 } },
       ]),
     ];
@@ -221,49 +229,45 @@ describe("the warm line", () => {
       dialed: 1,
       of: 3,
     } as const;
-    const kit = [piece("tee", "tops", [warmBand, record, own("tee", 15)])];
+    const kit = [piece("tee", "tops", [record, own("tee", 15)])];
     expect(paragraphAfter(kit, worn(longSleeve))).toBe(warmLine);
   });
 
   it("reads the kit piece's own estimate, not another's", () => {
-    const kit = [piece("tee", "tops", [warmBand, own("other", 15)])];
+    const kit = [piece("tee", "tops", [own("other", 15)])];
     expect(paragraphAfter(kit, worn(longSleeve))).toBeUndefined();
-    const both = [
-      piece("tee", "tops", [warmBand, own("other", 1), own("tee", 15)]),
-    ];
+    const both = [piece("tee", "tops", [own("other", 1), own("tee", 15)])];
     expect(paragraphAfter(both, worn(longSleeve))).toBe(warmLine);
   });
 
   it("wins over cold when warm runs outnumber cold ones", () => {
-    const kit = [
-      piece("tee", "tops", [{ ...band, cold: 1, warm: 3 }, own("tee", 15)]),
-    ];
-    expect(paragraphAfter(kit, worn(longSleeve))).toBe(
+    const kit = [piece("tee", "tops", [own("tee", 15)])];
+    const record = { ...band, cold: 1, warm: 3 };
+    expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
       "You've been too warm 3 times in this band.",
     );
   });
 
   it("leaves the cold line when warm cannot show", () => {
-    const kit = [
-      piece("ls", "tops", [{ ...band, cold: 1, warm: 3 }, own("ls", 5)]),
-    ];
-    expect(paragraphAfter(kit, worn(longSleeve))).toBe(
+    const kit = [piece("ls", "tops", [own("ls", 5)])];
+    const record = { ...band, cold: 1, warm: 3 };
+    expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
       "You've been too cold once in this band.",
     );
   });
 
   it("leaves cold on a tie, even in a lighter kit", () => {
-    const kit = [
-      piece("tee", "tops", [{ ...band, cold: 2, warm: 2 }, own("tee", 15)]),
-    ];
-    expect(paragraphAfter(kit, worn(longSleeve))).toBe(
+    const kit = [piece("tee", "tops", [own("tee", 15)])];
+    const record = { ...band, cold: 2, warm: 2 };
+    expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
       "You've been too cold twice in this band.",
     );
   });
 
   it("sits beside a skip", () => {
-    const tee = piece("tee", "tops", [warmBand, own("tee", 15)]);
+    const tee = piece("tee", "tops", [own("tee", 15)]);
     const call = result({
+      evidence: [warmBand],
       kit: [tee],
       ranking: [tee, piece("gloves", "hands_head", [tooMuch("gloves", 1)])],
     });

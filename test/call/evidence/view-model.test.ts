@@ -13,7 +13,6 @@ const runner = names({
 });
 
 const zip = piece("zip", "tops", [
-  { kind: "personal-band", bandFloorC: 5, cold: 2, dialed: 8, warm: 1 },
   { kind: "personal-piece", pieceId: "zip", bandFloorC: 5, dialed: 8, of: 9 },
 ]);
 const shorts = piece("shorts", "bottoms", [
@@ -32,6 +31,9 @@ const gloves = piece("gloves", "hands_head", [
 describe("b2View", () => {
   it("builds B2 from a confident result", () => {
     const call = result({
+      evidence: [
+        { kind: "personal-band", bandFloorC: 5, cold: 2, dialed: 8, warm: 1 },
+      ],
       kit: [zip, shorts],
       ranking: [
         zip,
@@ -77,9 +79,11 @@ describe("b2View", () => {
 
   it("hands the warm runs' kit to the paragraph", () => {
     const tee = piece("tee", "tops", [
-      { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 4, warm: 2 },
       { kind: "estimate", pieceId: "tee", range: { lowC: 15 } },
     ]);
+    const evidence = [
+      { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 4, warm: 2 },
+    ] as const;
     const warmRuns = {
       bandFloorC: 5,
       worn: [
@@ -89,12 +93,13 @@ describe("b2View", () => {
     } as const;
     const options = { unit: "c", names: runner } as const;
     const view = b2View(
-      result({ kit: [tee], ranking: [tee], warmRuns }),
+      result({ kit: [tee], ranking: [tee], warmRuns, evidence }),
       options,
     );
     expect(view.paragraph).toBe("You've been too warm twice in this band.");
     expect(
-      b2View(result({ kit: [tee], ranking: [tee] }), options).paragraph,
+      b2View(result({ kit: [tee], ranking: [tee], evidence }), options)
+        .paragraph,
     ).toBeUndefined();
   });
 

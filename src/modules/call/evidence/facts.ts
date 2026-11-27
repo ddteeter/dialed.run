@@ -3,7 +3,12 @@
  * so it reads only facts counted in the result's own band: with no
  * forecast (`bandFloorC` absent) no fact matches and the prose falls back.
  */
-import type { EvidenceFact, ScoredPiece } from "../contract";
+import type {
+  CallResult,
+  EvidenceFact,
+  ResultFact,
+  ScoredPiece,
+} from "../contract";
 
 type Fact<K extends EvidenceFact["kind"]> = Extract<EvidenceFact, { kind: K }>;
 
@@ -62,14 +67,9 @@ export function loudestTooMuch(
 }
 
 /**
-The runner's runs in this band, as one of the kit's facts counts them.
-*/
-export function bandRecord(
-  facts: readonly EvidenceFact[],
-  band: number | undefined,
-): Fact<"personal-band"> | undefined {
-  return facts.find(
-    (fact): fact is Fact<"personal-band"> =>
-      fact.kind === "personal-band" && fact.bandFloorC === band,
-  );
+ * The runner's runs in this band, as the result's own evidence counts
+ * them. A record of another band is not this band's.
+ */
+export function bandRecord(result: CallResult): ResultFact | undefined {
+  return result.evidence.find((fact) => fact.bandFloorC === result.bandFloorC);
 }

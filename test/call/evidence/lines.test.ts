@@ -193,13 +193,6 @@ describe("pieceEvidenceLine", () => {
     flag: "not_enough",
     times: 2,
   } as const;
-  const band = {
-    kind: "personal-band",
-    bandFloorC: 5,
-    cold: 1,
-    dialed: 1,
-    warm: 1,
-  } as const;
   const share = {
     kind: "cohort-share",
     group: "tops",
@@ -215,20 +208,14 @@ describe("pieceEvidenceLine", () => {
   } as const;
 
   it("picks personal before cohort before estimate, whatever the order", () => {
-    const facts = [estimate, share, band, flag, own];
+    const facts = [estimate, share, flag, own];
     expect(pieceEvidenceLine(piece("zip", "tops", facts), "c").shown).toBe(
       "DIALED [8 OF 9] · [5–10°]",
     );
     expect(
-      pieceEvidenceLine(
-        piece("zip", "tops", [estimate, share, band, flag]),
-        "c",
-      ).shown,
-    ).toBe("NOT ENOUGH [TWICE] · [5–10°]");
-    expect(
-      pieceEvidenceLine(piece("zip", "tops", [estimate, share, band]), "c")
+      pieceEvidenceLine(piece("zip", "tops", [estimate, share, flag]), "c")
         .shown,
-    ).toBe("[3 RUNS] IN [5–10°]");
+    ).toBe("NOT ENOUGH [TWICE] · [5–10°]");
     expect(
       pieceEvidenceLine(piece("zip", "tops", [estimate, share]), "c").shown,
     ).toBe("ALL RUNNERS · [75%] AT [5–10°]");

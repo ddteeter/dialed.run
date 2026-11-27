@@ -1,6 +1,6 @@
 /**
  * B2's hi-viz paragraph: the app telling the runner something, from the
- * kit's facts. At most two sentences: how often they were too cold or too
+ * result's facts. At most two sentences: how often they were too cold or too
  * warm in this band, and the piece they said was too much that the kit
  * left out. The paragraph holds no measure, so it is said as it is shown.
  */
@@ -18,10 +18,7 @@ import { fill } from "./words";
  * the cold line, when any run was cold.
  */
 function bandSentence(result: CallResult): string | undefined {
-  const record = bandRecord(
-    result.kit.flatMap((piece) => piece.evidence),
-    result.bandFloorC,
-  );
+  const record = bandRecord(result);
   if (record === undefined) return undefined;
   if (
     record.warm > record.cold &&

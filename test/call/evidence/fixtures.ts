@@ -5,14 +5,14 @@
 import type { UiGroup } from "../../../src/lib/contracts";
 import type {
   CallResult,
-  EvidenceFact,
+  PieceFact,
   ScoredPiece,
 } from "../../../src/modules/call/contract";
 
 export function piece(
   pieceId: string,
   group: UiGroup,
-  evidence: readonly EvidenceFact[] = [],
+  evidence: readonly PieceFact[] = [],
   score = 1,
 ): ScoredPiece {
   return { pieceId, group, score, evidence };
@@ -27,6 +27,7 @@ export function result(overrides: Partial<CallResult> = {}): CallResult {
     confidence: "confident",
     verdictsSoFar: 31,
     personalRunsInBand: 11,
+    evidence: [],
     kit: [],
     ranking: [],
     ...overrides,

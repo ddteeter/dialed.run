@@ -5,7 +5,12 @@
  */
 import type { TempUnit } from "../../../lib/contracts";
 import { bandForms, worksAtForms } from "../../../lib/contracts/measures";
-import type { CohortRung, EvidenceFact, ScoredPiece } from "../contract";
+import type {
+  CohortRung,
+  EvidenceFact,
+  PieceFact,
+  ScoredPiece,
+} from "../contract";
 import { fill } from "./words";
 import { words } from "./words-data";
 
@@ -150,25 +155,26 @@ export function factLine(fact: EvidenceFact, unit: TempUnit): Line | undefined {
 
 /**
  * Which fact a piece's line shows, strongest first: the runner's own runs
- * in it, then their flags on it, then their runs in the band, then the
- * cohort, then the estimate.
+ * in it, then their flags on it, then the cohort, then the estimate. The
+ * runner's runs in the band are the result's fact, not a piece's (owner,
+ * 2026-11-27, #1102), so a piece with no record of its own reads the
+ * cohort's share.
  */
-const STRENGTH: Readonly<Record<EvidenceFact["kind"], number>> = {
+const STRENGTH: Readonly<Record<PieceFact["kind"], number>> = {
   "personal-piece": 0,
   "personal-flag": 1,
-  "personal-band": 2,
-  "cohort-share": 3,
-  estimate: 4,
+  "cohort-share": 2,
+  estimate: 3,
 };
 
 /**
  * Whether a fact is about this piece: one naming a piece names this one,
  * one naming a group names this piece's group.
  */
-function isAbout(fact: EvidenceFact, piece: ScoredPiece): boolean {
-  if ("pieceId" in fact) return fact.pieceId === piece.pieceId;
-  if ("group" in fact) return fact.group === piece.group;
-  return true;
+function isAbout(fact: PieceFact, piece: ScoredPiece): boolean {
+  return "pieceId" in fact
+    ? fact.pieceId === piece.pieceId
+    : fact.group === piece.group;
 }
 
 /**
