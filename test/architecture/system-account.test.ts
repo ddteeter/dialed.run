@@ -61,6 +61,8 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/account/handles/username.ts": "own",
   "src/modules/auth/d1-bookmark.ts": "own",
   "src/modules/auth/system-account.ts": "own",
+  "src/modules/call/request/history.ts": "own",
+  "src/modules/call/request/runner.ts": "own",
   "src/modules/closet/service.ts": "own",
   "src/modules/feed/attach/backlog.ts": "own",
   "src/modules/feed/entries/band-runs.ts": "own",
