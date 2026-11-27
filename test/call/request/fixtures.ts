@@ -21,6 +21,7 @@ import type {
   CallConditions,
   ItemFlag,
 } from "../../../src/modules/call/contract";
+import type { RequestDeps } from "../../../src/modules/call/request";
 import { makeObservation, NOW, syncRunConditions } from "../../feed/helpers";
 
 export { makeManualBand, NOW, resetTables } from "../../feed/helpers";
@@ -180,6 +181,16 @@ export const settled = syncRunConditions;
 /**
 A dry hour at 7 °C: a forecast for a test that is not about the weather.
 */
+/**
+The request's deps for a test whose world writes no broken copy: a dropped
+run fails the test, loudly, rather than going missing from the history.
+*/
+export const NO_DROPS: RequestDeps = {
+  report: (dropped) => {
+    throw new Error(`a counted run was dropped: ${dropped.runId}`);
+  },
+};
+
 export const AN_HOUR: CallConditions = {
   kind: "forecast",
   tempC: 8,

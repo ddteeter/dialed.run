@@ -13,6 +13,7 @@ import {
   NOW,
   resetTables,
   settled,
+  NO_DROPS,
 } from "./fixtures";
 
 /**
@@ -55,11 +56,15 @@ describe("callRequestFor", () => {
       windKph: 18,
     } as const;
 
-    const request = await callRequestFor(userId, {
-      hourStart: NOW + 3600,
-      effort: "race",
-      conditions,
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW + 3600,
+        effort: "race",
+        conditions,
+      },
+      NO_DROPS,
+    );
 
     expect(request).toStrictEqual({
       hourStart: NOW + 3600,
@@ -86,10 +91,14 @@ describe("callRequestFor", () => {
   it("passes on an ask with no effort and no forecast as it came", async () => {
     const userId = await aRunner();
 
-    const request = await callRequestFor(userId, {
-      hourStart: NOW,
-      conditions: { kind: "none" },
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW,
+        conditions: { kind: "none" },
+      },
+      NO_DROPS,
+    );
 
     expect(request).toStrictEqual({
       hourStart: NOW,
@@ -117,10 +126,14 @@ describe("the cohort", () => {
     });
     await settled();
 
-    const request = await callRequestFor(userId, {
-      hourStart: NOW,
-      conditions: AN_HOUR,
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW,
+        conditions: AN_HOUR,
+      },
+      NO_DROPS,
+    );
 
     expect(request.history).toHaveLength(1);
     expect(request.cohort).toStrictEqual([]);
@@ -154,10 +167,14 @@ describe("the count the 15-verdict threshold reads", () => {
     await aLoggedRun({ userId: other, kit: { verdict: 0 } });
     await settled();
 
-    const request = await callRequestFor(userId, {
-      hourStart: NOW,
-      conditions: AN_HOUR,
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW,
+        conditions: AN_HOUR,
+      },
+      NO_DROPS,
+    );
 
     expect(request.history).toHaveLength(5);
     expect(await ladderTotal(userId)).toBe(5);

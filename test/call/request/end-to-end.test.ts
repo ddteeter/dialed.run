@@ -21,7 +21,7 @@ import {
 } from "../../../src/modules/weather";
 import { NO_ZONE } from "../../onboarding/zone-deps";
 import { mockVisualCrossing } from "../../weather/fixtures/visual-crossing-observation";
-import { resetTables } from "./fixtures";
+import { NO_DROPS, resetTables } from "./fixtures";
 
 /**
  * The path a Call takes, end to end: a runner made by the app's own
@@ -125,10 +125,14 @@ async function theCall(userId: string) {
       }),
     report: vi.fn(),
   });
-  const request = await callRequestFor(userId, {
-    hourStart: THE_HOUR,
-    conditions,
-  });
+  const request = await callRequestFor(
+    userId,
+    {
+      hourStart: THE_HOUR,
+      conditions,
+    },
+    NO_DROPS,
+  );
   return { request, result: score(request) };
 }
 

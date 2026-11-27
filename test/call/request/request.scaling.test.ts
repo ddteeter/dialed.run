@@ -10,6 +10,7 @@ import {
   NOW,
   resetTables,
   settled,
+  NO_DROPS,
 } from "./fixtures";
 
 /**
@@ -47,10 +48,14 @@ async function costOf(runs: number) {
   const userId = await aRunnerWith(runs);
   let read = 0;
   const counts = await queryCounts(async () => {
-    const request = await callRequestFor(userId, {
-      hourStart: NOW,
-      conditions: AN_HOUR,
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW,
+        conditions: AN_HOUR,
+      },
+      NO_DROPS,
+    );
     read = request.history.length;
   });
   expect(read).toBe(runs);

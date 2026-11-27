@@ -9,7 +9,12 @@ import type { Effort } from "../../../lib/contracts";
 import type { CallConditions, CallRequest } from "../contract";
 import { closetOf } from "./closet";
 import { NO_COHORT } from "./cohort";
-import { countedRunsOf, historyFrom, wornPiecesOf } from "./history";
+import {
+  countedRunsOf,
+  type DroppedRun,
+  historyFrom,
+  wornPiecesOf,
+} from "./history";
 import { runnerFrom, runnerRowOf } from "./runner";
 
 /**
@@ -19,6 +24,15 @@ export interface CallAsk {
   hourStart: number;
   effort?: Effort | undefined;
   conditions: CallConditions;
+}
+
+export interface RequestDeps {
+  /**
+   * Told of each counted run left out because its copy is broken, by id
+   * and failing field, so a broken row is seen (laws 6 and 7). The Call is
+   * still built from the rest.
+   */
+  report: (dropped: DroppedRun) => void;
 }
 
 /**
@@ -33,6 +47,7 @@ export interface CallAsk {
 export async function callRequestFor(
   runnerId: string,
   ask: CallAsk,
+  deps: RequestDeps,
 ): Promise<CallRequest> {
   const db = coreDb();
   const [counted, pieces, runnerRows] = await db.batch([
@@ -45,7 +60,7 @@ export async function callRequestFor(
     effort: ask.effort,
     conditions: ask.conditions,
     runner: runnerFrom(runnerRows),
-    history: historyFrom(counted, pieces),
+    history: historyFrom(counted, pieces, deps.report),
     closet: await closetOf(db, runnerId),
     cohort: NO_COHORT,
   };

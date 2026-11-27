@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { callRequestFor } from "../../../src/modules/call/request";
-import { AN_HOUR, aRunner, aStranger, NOW, resetTables } from "./fixtures";
+import {
+  AN_HOUR,
+  aRunner,
+  aStranger,
+  NO_DROPS,
+  NOW,
+  resetTables,
+} from "./fixtures";
 
 /**
 What the request says of the runner: the thermal level, and no climate zone.
@@ -11,10 +18,14 @@ beforeEach(async () => {
 });
 
 async function runnerOf(runnerId: string) {
-  const request = await callRequestFor(runnerId, {
-    hourStart: NOW,
-    conditions: AN_HOUR,
-  });
+  const request = await callRequestFor(
+    runnerId,
+    {
+      hourStart: NOW,
+      conditions: AN_HOUR,
+    },
+    NO_DROPS,
+  );
   return request.runner;
 }
 

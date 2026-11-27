@@ -109,8 +109,8 @@ type WornPieceRow = Awaited<ReturnType<typeof wornPiecesOf>>[number];
  * What a counted run's copy must hold. The statement's filters make each
  * of these present for every row the app's writers wrote, and the columns
  * are nullable all the same, so the row is parsed: a copy with half its
- * weather, or a verdict off the scale, is refused here and not counted as
- * something it is not.
+ * weather, or a verdict off the scale, is left out of the history and
+ * reported, and the Call is built from the rest (owner, 2026-11-27).
  */
 const judged = z.object({
   judgedFeelsLikeC: z.number(),
@@ -136,20 +136,47 @@ function wornByRun(
 }
 
 /**
+ * A counted run left out because its copy failed `judged`: the run's id
+ * and the fields that failed, never what any field held.
+ */
+export interface DroppedRun {
+  runId: string;
+  fields: readonly string[];
+}
+
+/**
  * The history, in the order the runs came: each counted run with the
  * pieces worn on it, in the order the pieces came. A run with no pieces
  * is still a verdict in its band.
+ *
+ * A run whose copy fails its parse is not a verdict the Call can count:
+ * it is left out, `report` is told, and the rest are the history. One
+ * broken row costs the runner one run, not the Call (law 5), and is seen
+ * where the caller reports it (law 6).
  */
 export function historyFrom(
   counted: readonly CountedRunRow[],
   pieces: readonly WornPieceRow[],
+  report: (dropped: DroppedRun) => void,
 ): PersonalRun[] {
   const worn = wornByRun(pieces);
-  return counted.map((row) => ({
-    runId: row.runId,
-    startedAt: row.startedAt,
-    ...judged.parse(row),
-    effort: row.effort ?? undefined,
-    worn: worn.get(row.runId) ?? [],
-  }));
+  const history: PersonalRun[] = [];
+  for (const row of counted) {
+    const parsed = judged.safeParse(row);
+    if (parsed.success) {
+      history.push({
+        runId: row.runId,
+        startedAt: row.startedAt,
+        ...parsed.data,
+        effort: row.effort ?? undefined,
+        worn: worn.get(row.runId) ?? [],
+      });
+    } else {
+      report({
+        runId: row.runId,
+        fields: parsed.error.issues.flatMap((issue) => issue.path.map(String)),
+      });
+    }
+  }
+  return history;
 }

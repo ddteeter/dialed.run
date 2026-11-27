@@ -8,7 +8,11 @@ import {
 } from "../../../src/db/schema-core";
 import { env } from "../../../src/env";
 import { newUlid } from "../../../src/lib/ids";
-import { callRequestFor } from "../../../src/modules/call/request";
+import {
+  callRequestFor,
+  type DroppedRun,
+} from "../../../src/modules/call/request";
+import { score } from "../../../src/modules/call/scorer";
 import { makeObservation } from "../../feed/helpers";
 import {
   aGarment,
@@ -19,6 +23,7 @@ import {
   NOW,
   resetTables,
   settled,
+  NO_DROPS,
 } from "./fixtures";
 
 /**
@@ -36,10 +41,14 @@ function core() {
 
 async function historyOf(runnerId: string) {
   await settled();
-  const request = await callRequestFor(runnerId, {
-    hourStart: NOW,
-    conditions: AN_HOUR,
-  });
+  const request = await callRequestFor(
+    runnerId,
+    {
+      hourStart: NOW,
+      conditions: AN_HOUR,
+    },
+    NO_DROPS,
+  );
   return request.history;
 }
 
@@ -49,12 +58,14 @@ async function runIdsOf(runnerId: string): Promise<string[]> {
 }
 
 /**
-A run with no weather and no kit, and its copy in core written by hand.
+A run with no weather and no kit, and its copy in core written by hand: the
+runner's (a new one unless one is given) and the run's ids.
 */
 async function withCopy(
   copy: Partial<typeof runConditions.$inferInsert>,
-): Promise<string> {
-  const userId = await aRunner();
+  runner?: string,
+): Promise<{ userId: string; runId: string }> {
+  const userId = runner ?? (await aRunner());
   const { runId } = await aLoggedRun({ userId, feelsLikeC: "none" });
   await core()
     .insert(runConditions)
@@ -66,14 +77,25 @@ async function withCopy(
       maxFeelsLikeC: 7,
       ...copy,
     });
-  return userId;
+  return { userId, runId };
 }
 
 /**
 The request, with no writer run first: the copy is read as it was left.
+Each dropped run is kept in `dropped`, in the order it was told.
 */
-function requestFor(userId: string) {
-  return callRequestFor(userId, { hourStart: NOW, conditions: AN_HOUR });
+async function requestFor(userId: string) {
+  const dropped: DroppedRun[] = [];
+  const request = await callRequestFor(
+    userId,
+    { hourStart: NOW, conditions: AN_HOUR },
+    {
+      report: (run) => {
+        dropped.push(run);
+      },
+    },
+  );
+  return { request, dropped };
 }
 
 describe("a counted run", () => {
@@ -404,48 +426,72 @@ describe("what was worn", () => {
 
 describe("a copy the app's writers never wrote", () => {
   it("is read when it is whole", async () => {
-    const userId = await withCopy({
+    const { userId } = await withCopy({
       precipClass: "wet",
       source: "visualcrossing",
       verdict: 2,
     });
 
-    const built = await requestFor(userId);
+    const { request, dropped } = await requestFor(userId);
 
-    expect(built.history).toMatchObject([
+    expect(request.history).toMatchObject([
       { precip: "wet", verdict: 2, judgedFeelsLikeC: 7 },
     ]);
+    expect(dropped).toStrictEqual([]);
   });
 
-  it("is refused with a verdict off the scale", async () => {
-    const userId = await withCopy({
+  it("is left out with a verdict off the scale, and reported by its id and field", async () => {
+    const { userId, runId } = await withCopy({
       precipClass: "dry",
       source: "visualcrossing",
       verdict: 3,
     });
 
-    await expect(requestFor(userId)).rejects.toMatchObject({
-      name: "ZodError",
-      issues: [{ path: ["verdict"] }],
-    });
+    const { request, dropped } = await requestFor(userId);
+
+    expect(request.history).toStrictEqual([]);
+    expect(dropped).toStrictEqual([{ runId, fields: ["verdict"] }]);
   });
 
-  it("is refused with half its weather", async () => {
-    const userId = await withCopy({ source: "visualcrossing", verdict: 0 });
-
-    await expect(requestFor(userId)).rejects.toMatchObject({
-      name: "ZodError",
-      issues: [{ path: ["precip"] }],
+  it("is left out with half its weather", async () => {
+    const { userId, runId } = await withCopy({
+      source: "visualcrossing",
+      verdict: 0,
     });
+
+    const { request, dropped } = await requestFor(userId);
+
+    expect(request.history).toStrictEqual([]);
+    expect(dropped).toStrictEqual([{ runId, fields: ["precip"] }]);
   });
 
-  it("is refused with no source", async () => {
-    const userId = await withCopy({ precipClass: "dry", verdict: 0 });
+  it("is left out with no source, naming every field that failed", async () => {
+    const { userId, runId } = await withCopy({ verdict: 0 });
 
-    await expect(requestFor(userId)).rejects.toMatchObject({
-      name: "ZodError",
-      issues: [{ path: ["source"] }],
+    const { request, dropped } = await requestFor(userId);
+
+    expect(request.history).toStrictEqual([]);
+    expect(dropped).toStrictEqual([{ runId, fields: ["precip", "source"] }]);
+  });
+
+  it("costs the Call that one run: the rest are the history, and are counted", async () => {
+    const userId = await aRunner();
+    const { runId: kept } = await aLoggedRun({
+      userId,
+      startedAt: NOW - 7200,
+      kit: { verdict: 0 },
     });
+    await settled();
+    const { runId: broken } = await withCopy(
+      { precipClass: "dry", source: "visualcrossing", verdict: 3 },
+      userId,
+    );
+
+    const { request, dropped } = await requestFor(userId);
+
+    expect(request.history.map((run) => run.runId)).toStrictEqual([kept]);
+    expect(score(request).verdictsSoFar).toBe(1);
+    expect(dropped).toStrictEqual([{ runId: broken, fields: ["verdict"] }]);
   });
 });
 

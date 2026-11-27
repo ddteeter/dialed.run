@@ -15,6 +15,7 @@ import {
   NOW,
   resetTables,
   settled,
+  NO_DROPS,
 } from "./fixtures";
 
 /**
@@ -30,10 +31,14 @@ function core() {
 }
 
 async function closetOf(runnerId: string) {
-  const request = await callRequestFor(runnerId, {
-    hourStart: NOW,
-    conditions: AN_HOUR,
-  });
+  const request = await callRequestFor(
+    runnerId,
+    {
+      hourStart: NOW,
+      conditions: AN_HOUR,
+    },
+    NO_DROPS,
+  );
   return request.closet.toSorted((a, b) => a.pieceId.localeCompare(b.pieceId));
 }
 
@@ -125,10 +130,14 @@ describe("the request's closet", () => {
     await retireItem(core(), userId, retired);
     await settled();
 
-    const request = await callRequestFor(userId, {
-      hourStart: NOW,
-      conditions: AN_HOUR,
-    });
+    const request = await callRequestFor(
+      userId,
+      {
+        hourStart: NOW,
+        conditions: AN_HOUR,
+      },
+      NO_DROPS,
+    );
 
     expect(request.closet.map((piece) => piece.pieceId)).toStrictEqual([
       "kept",
