@@ -87,52 +87,83 @@ reach those names through their files.
 ## Test plan
 
 - Unit, in `test/acceptance/`: `result`, `spec`, `steps` (the ratcheted
-  DSL), `vocabulary` (the pins) and `api-driver` (its two readings).
+  DSL), `vocabulary` (the pins) and `api-driver` (its readings of a
+  refusal, a verdict and a Call, and the held weather).
 - `test/architecture/acceptance-catalog.test.ts`: each `Covers:` id is in
   the catalog, each catalog id is in exactly one spec, and no journey
   cites one. `acceptance-sabotage.test.ts`: every spec fails, as itself,
   against both sabotage drivers. `harness-timeouts`: five projects.
 - The specs: closet/add-piece, closet/retired-piece-keeps-its-miles,
   runs/log-by-hand, verdict/verdict-on-the-run,
-  feed/shared-reaches-followers, and the three under call/ (sabotage
-  only). No Playwright spec: that is P2's.
+  feed/shared-reaches-followers, the two under call/, and
+  cohort/needs-five-runners (sabotage only). No Playwright spec: that is
+  P2's.
 - The catalog test also checks that a spec has a host exactly when
   nothing it covers is in `notYetBound`.
 
-## The Call's specs (not yet bound)
+## The Call's specs
 
 Three specs over a `CallPort` (`forHour(startsAt)`: the confidence, the
-kit's pieces, the runner count on each cohort line) and a `world` port
-for what no runner types (`weatherHolds`, `nightPasses`). They cover
-below-threshold, a flagged piece not chosen, and the five-runner floor.
-They are in the catalog's `notYetBound` and have no host: they run
-against the sabotage drivers only. The API driver binds `call` and
-`world` in the Call's wiring PR, after Epic 200's engine (#1102) is on
-main, with a host for `specs/call/` and a pin of `Confidence` to
-`call/contract`. The contract's names come from track A's frozen
-skeleton, and nothing here imports it.
+verdicts so far, the kit's pieces, the runner count on each cohort line)
+and a `world` port for what no runner types (`weatherHolds`,
+`nightPasses`). They cover below-threshold, a flagged piece not chosen,
+and the five-runner floor. The first two are bound (below); the cohort's
+is in the catalog's `notYetBound`, in `specs/cohort/` with no host, and
+runs against the sabotage drivers only.
 
-## For the successor: binding the Call
+## Binding the Call
 
-1. Bind `call` in a new `drivers/api/call.ts`, the way the Call's route
-   loader builds its `CallRequest` and calls `score`. Bind `world` too, and
-   re-export `CallPort` and `Confidence` from the DSL barrel (knip drops
-   them while unused). Add `hosts/api/call.host.ts`, and take each id out
-   of `notYetBound` as its spec passes. The catalog test fails if a host
-   and the map disagree.
-2. Pin `Confidence` to `call/contract`'s type in
-   `test/acceptance/vocabulary.test.ts`.
-3. `weatherHolds` stubs the provider at `weather`'s own seam. Never insert
-   observations: that would cross `drivers-reach-no-db`. Runs need a place
-   to get weather, so `newRunner` saves a home place through onboarding's
-   `savePlace`. `saveManualRun` attaches weather in `keepAlive`, so the
-   driver hands it one that collects the promises and awaits them before
-   the next read.
-4. `nightPasses` needs the cohort cells table and the nightly rollup, both
-   hard stops in design 194. `call.cohort-five-runners` may stay unbound
-   after the other two are bound.
-5. At rebase after 261's C1–C3, move each deep import in the table above
-   to its new door.
+The API driver asks the Call the way its server function will, in
+process: `homeConditions(runner, hour, { fetch, report })`, then
+`callRequestFor(runner, { hourStart, conditions })` from `call/request`,
+then `score` from `call/scorer`. Every import is a door. No server
+function or route exists yet, so the surface a forecast failure is
+reported under (`call.forecast`) is the driver's guess.
+
+- **The view.** `confidence` and `verdictsSoFar` from the result, `kit`
+  as its piece ids (empty below the threshold, `hasKit`), and
+  `cohortRunners` as `groupRunners` of each kit piece's `cohort-share`
+  fact, in kit order. The below-threshold spec asserts the count (14 of
+  15), that no kit is offered, and that the fifteenth verdict brings one.
+- **A home place.** `newRunner` saves one as Your conditions' Use this
+  does (`saveConditionsCityAction`): `placeInput`, Find's stamp from
+  `placeStampsFromEnv`, onboarding's `saveFoundPlace`, the product's zone
+  fill awaited. A run logged by hand takes it, so its weather is fetched.
+- **One driver per spec**, at a place of its own a tenth of a degree from
+  the next: specs in one host share a D1 and so the weather cache, and
+  two specs' runs on the same mornings would otherwise read each other's
+  cached hours.
+- **Conditions** (`drivers/api/world.ts`). Nothing is written to the
+  weather database. A past run's weather comes from the weather module's
+  own fetch: `fetch` is stubbed for the provider's host only, as the
+  weather tests stub it, answering the held hour, so the module caches
+  and copies it as it would any hour. The Call's forecast is
+  `homeConditions`'s `fetch`, answering the held hour. Nothing on the
+  Call's path calls `weather`'s `forecast()`, which stores a forecast as
+  the hour's observation (#1163). Until a spec arranges weather the
+  provider answers 503: runs stay pending and a Call has no forecast.
+  `PRECIP_MM` gives each condition class a rain amount, pinned to
+  `precipClassOf`.
+- **Waiting.** `saveManualRun` and the place's zone fill hand their
+  background work to `keepAlive`; the driver collects it and awaits it
+  before the step returns, so the next read sees the run's weather.
+- **Pins.** `Confidence` is pinned to `call/contract`'s `CONFIDENCES` in
+  `test/acceptance/vocabulary.test.ts`.
+- **Not bound: the cohort.** `nightPasses` refuses. The cohort cells
+  table and its nightly rollup are hard stops in design 194, and the
+  request carries no cohort (`NO_COHORT`) until they exist.
+
+Known gaps, written down, not fixed:
+
+- The Call counts a run once its weather has settled (the copy in
+  `run_conditions`, D-156), and the Call tab's ladder counts it sooner,
+  so the two can disagree about a just-logged verdict for a few hours
+  (#1164). The below-threshold spec's runs are weeks old, so each has
+  settled by the time it is logged and the spec does not meet it.
+- The product's own zone fill after a place save asks `weather`'s
+  `forecast()` (#1163), so it caches the hour of the save at the spec's
+  place. No spec runs in that hour.
+- 282's deep-import table is unchanged: the binding adds none.
 
 Traps met here:
 
