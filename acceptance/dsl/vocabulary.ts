@@ -41,9 +41,7 @@ export type Precip = "dry" | "damp" | "wet";
 /**
  * How much the Call knows for an hour (design 194): too few verdicts for
  * any Call, none of the runner's own, none in this band, then probable
- * and confident. Not pinned yet: its source, `call/contract`'s
- * `Confidence`, reaches main with Epic 200's engine (#1102), and the pin
- * comes with the wiring PR that binds the Call.
+ * and confident. Pinned to the words in `call/contract`'s `CONFIDENCES`.
  */
 export type Confidence =
   "below-threshold" | "best-guess" | "borrowed" | "probable" | "confident";

@@ -32,13 +32,15 @@ export const behaviours = {
  * Behaviours whose specs no host runs yet, with what binds them. Their
  * specs still run against the sabotage drivers, which proves they can
  * fail. `test/architecture/acceptance-catalog.test.ts` checks that no
- * host runs one, and that every other spec has a host.
+ * host runs one, and that every other spec has a host. A host runs a
+ * feature's folder, so a spec that waits sits in a folder of its own.
+ *
+ * The cohort's spec waits for two hard stops in design 194: the cohort
+ * cells table (a schema change) and the nightly rollup that fills it (a
+ * new cron). Until both are built the request carries no cohort, and the
+ * API driver's `nightPasses` refuses (`drivers/api/world.ts`).
  */
 export const notYetBound = {
-  "call.below-threshold":
-    "the Call's wiring PR, after Epic 200's engine (#1102) is on main",
-  "call.flagged-not-chosen":
-    "the Call's wiring PR, after Epic 200's engine (#1102) is on main",
   "call.cohort-five-runners":
-    "the Call's wiring PR and the cohort's nightly rollup, after Epic 200's engine (#1102) is on main",
+    "the cohort cells table and their nightly rollup, design 194's hard stops",
 } as const satisfies Partial<Record<keyof typeof behaviours, string>>;

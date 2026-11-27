@@ -2,47 +2,51 @@ import { expect, inject, test } from "vitest";
 
 import { type Driver, registryOf, runSpec, specsFor } from "../../dsl";
 import { signUp } from "./account";
+import { callPort } from "./call";
 import { closetPort } from "./closet";
 import { feedPort } from "./feed";
+import { type Home, saveHome } from "./home";
 import { runsPort } from "./runs";
+import { type Weather, weatherFor } from "./world";
 
 /**
- * What the API driver cannot do yet: the Call's port and the world's
- * givens wait for the Call's wiring PR, after Epic 200's engine (#1102) is
- * on main. No host runs a spec that needs them (the catalog's
- * `notYetBound`), so reaching one is a mistake and says so.
+ * Where a host's spec runs, by its place in the host's list: a place of
+ * its own, a tenth of a degree from the next, so two specs in one host
+ * (one D1, one weather cache) never read each other's cached hours.
+ * Written at the two decimals a stored place keeps, so Find's stamp is on
+ * the place as saved.
  */
-function notYetBound(what: string): () => Promise<never> {
-  return () =>
-    Promise.reject(
-      new Error(
-        `${what} is not yet bound on the API driver: it waits for the Call's wiring (#1102)`,
-      ),
-    );
+function homeOf(index: number): Home {
+  return {
+    cityLabel: `Acceptance ${String(index + 1)}`,
+    lat: (3974 + index * 10) / 100,
+    lng: -104.99,
+  };
 }
 
 /**
  * The in-process API driver (#1039 P0): each port bound to its module's
  * service layer in the `worker` pool, as a runner made through real
- * sign-up. What it does not run is design 282's "P0 tier's limits".
+ * sign-up with a home place. One per spec, with that spec's weather.
+ * What it does not run is design 282's "P0 tier's limits".
  */
-const apiDriver: Driver = {
-  surface: "api",
-  newRunner: async () => {
-    const { userId, handle } = await signUp();
-    return {
-      handle,
-      closet: closetPort(userId),
-      runs: runsPort(userId),
-      feed: feedPort(userId),
-      call: { forHour: notYetBound("the Call") },
-    };
-  },
-  world: {
-    weatherHolds: notYetBound("the weather"),
-    nightPasses: notYetBound("the night's work"),
-  },
-};
+function apiDriver(home: Home, weather: Weather): Driver {
+  return {
+    surface: "api",
+    newRunner: async () => {
+      const { userId, handle } = await signUp();
+      await saveHome(userId, home);
+      return {
+        handle,
+        closet: closetPort(userId),
+        runs: runsPort(userId),
+        feed: feedPort(userId),
+        call: callPort(userId, weather.forecast),
+      };
+    },
+    world: weather.world,
+  };
+}
 
 /**
  * A host file's whole body: each spec file's default, the ones tagged
@@ -52,10 +56,13 @@ const apiDriver: Driver = {
 export function hostOnApi(defaults: Readonly<Record<string, unknown>>): void {
   const seed = String(inject("acceptanceSeed"));
   const specs = specsFor(registryOf(defaults), "api");
-  for (const each of specs) {
-    test(each.title, async ({ annotate }) => {
+  for (const [index, each] of specs.entries()) {
+    test(each.title, async ({ annotate, onTestFinished }) => {
       await annotate(`shuffled with seed ${seed} (ACCEPTANCE_SEED replays it)`);
-      await expect(runSpec(each, apiDriver, expect)).resolves.toBeUndefined();
+      const weather = weatherFor();
+      onTestFinished(weather.restore);
+      const driver = apiDriver(homeOf(index), weather);
+      await expect(runSpec(each, driver, expect)).resolves.toBeUndefined();
     });
   }
 }

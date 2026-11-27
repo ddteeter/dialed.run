@@ -4,6 +4,7 @@
  * spec over it runs unchanged on every surface.
  */
 export type {
+  CallPort,
   ClosetPort,
   Driver,
   FeedCard,
@@ -30,6 +31,7 @@ export { judgedRuns, pieceIn, ranIn, runnersWhoJudged } from "./steps";
 export {
   type Audience,
   CALL_THRESHOLD,
+  type Confidence,
   type ItemFlag,
   type PieceCategory,
   type Precip,

@@ -94,7 +94,11 @@ export interface FeedPort {
 interface CallView {
   readonly confidence: Confidence;
   /**
-  The pieces the Call picks, at most one a group.
+  Every verdict the runner has given, the count the threshold is held against.
+  */
+  readonly verdictsSoFar: number;
+  /**
+  The pieces the Call picks, at most one a group. None below the threshold.
   */
   readonly kit: readonly string[];
   /**
@@ -103,7 +107,7 @@ interface CallView {
   readonly cohortRunners: readonly number[];
 }
 
-interface CallPort {
+export interface CallPort {
   /**
   The Call for the hour starting at `startsAt`, an ISO instant.
   */

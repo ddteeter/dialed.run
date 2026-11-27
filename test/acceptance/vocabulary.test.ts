@@ -4,6 +4,7 @@ import { AUDIENCE_OF } from "../../acceptance/drivers/api/runs";
 import {
   type Audience,
   CALL_THRESHOLD,
+  type Confidence,
   type ItemFlag,
   type PieceCategory,
   type Precip,
@@ -20,6 +21,7 @@ import {
   type WritableAudience,
 } from "../../src/lib/contracts";
 import type { PrecipClass } from "../../src/lib/contracts/temperature";
+import type { CONFIDENCES } from "../../src/modules/call/contract";
 
 /**
  * The DSL restates the product's words because it may import nothing from
@@ -59,6 +61,10 @@ describe("the DSL's vocabulary", () => {
 
   it("has the condition classes", () => {
     expectTypeOf<Precip>().toEqualTypeOf<PrecipClass>();
+  });
+
+  it("has the Call's confidences", () => {
+    expectTypeOf<Confidence>().toEqualTypeOf<(typeof CONFIDENCES)[number]>();
   });
 
   it("has the Call's verdict threshold", () => {
