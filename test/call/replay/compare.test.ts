@@ -141,6 +141,32 @@ describe("noWorse", () => {
     expect(inside.metrics.dialedAgreement.verdict).toBe("within-tolerance");
   });
 
+  it("passes a drop of exactly the tolerance when the rates are not exact in binary", () => {
+    // 7/10 is not 8/10 - 0.1 in floating point, nor 3/5 4/5 - 0.2.
+    const tenths = noWorse(
+      metrics({ agreement: [8, 10], direction: [4, 5], coverage: [10, 10] }),
+      metrics({ agreement: [7, 10], direction: [3, 5], coverage: [9, 10] }),
+      { tolerance: 0.1, reads: [], observed: [] },
+    );
+    expect(verdicts(tenths)).toEqual([
+      "within-tolerance",
+      "worse",
+      "within-tolerance",
+    ]);
+    const fifths = noWorse(
+      metrics({ direction: [4, 5] }),
+      metrics({ direction: [3, 5] }),
+      { tolerance: 0.2, reads: [], observed: [] },
+    );
+    expect(fifths.metrics.direction.verdict).toBe("within-tolerance");
+    const past = noWorse(
+      metrics({ agreement: [8, 10] }),
+      metrics({ agreement: [7, 10] }),
+      { tolerance: 0.099, reads: [], observed: [] },
+    );
+    expect(past.metrics.dialedAgreement.verdict).toBe("worse");
+  });
+
   it("fails when either side judged nothing", () => {
     const empty = metrics({
       agreement: [0, 0],

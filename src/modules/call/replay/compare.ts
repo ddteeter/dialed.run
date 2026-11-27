@@ -84,6 +84,18 @@ const PASSING: ReadonlySet<MetricVerdict> = new Set<MetricVerdict>([
   "within-tolerance",
 ]);
 
+/**
+ * The tolerance check counts in trillionths. A rate is a ratio of counts,
+ * so 7/10 is not 8/10 - 0.1 in floating point and the drop of exactly the
+ * tolerance would read worse. Two distinct rates over fewer than a million
+ * cases each differ by more than a trillionth, so rounding loses none.
+ */
+const PARTS = 1e12;
+
+function inParts(fraction: number): number {
+  return Math.round(fraction * PARTS);
+}
+
 function verdictOf(
   baseline: number | undefined,
   candidate: number | undefined,
@@ -92,7 +104,9 @@ function verdictOf(
   if (baseline === undefined || candidate === undefined) return "unmeasured";
   if (candidate > baseline) return "better";
   if (candidate === baseline) return "equal";
-  return candidate >= baseline - tolerance ? "within-tolerance" : "worse";
+  return inParts(baseline - candidate) <= inParts(tolerance)
+    ? "within-tolerance"
+    : "worse";
 }
 
 /**
