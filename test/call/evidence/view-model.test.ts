@@ -122,12 +122,26 @@ describe("b2View", () => {
     ]);
   });
 
-  it("counts down below the threshold, in the reader's unit", () => {
+  it("is the count alone below the threshold: no piece, paragraph or why-not (owner, 2026-11-27)", () => {
+    const ranked = {
+      verdictsSoFar: 8,
+      evidence: [
+        { kind: "personal-band", bandFloorC: 5, cold: 2, dialed: 6, warm: 0 },
+      ],
+      kit: [],
+      ranking: [zip, piece("vest", "outer"), gloves],
+    } as const;
+    const options = { unit: "c", names: runner } as const;
     const view = b2View(
-      result({ confidence: "below-threshold", verdictsSoFar: 8 }),
-      { unit: "c", names: runner },
+      result({ ...ranked, confidence: "below-threshold" }),
+      options,
     );
-    expect(view).toEqual({
+    expect(b2View(result(ranked), options)).toMatchObject({
+      paragraph:
+        "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+      whyNot: ["zip", "vest", "gloves"],
+    });
+    expect(view).toStrictEqual({
       header: {
         kind: "count",
         title: "UNTIL YOUR FIRST CALL",

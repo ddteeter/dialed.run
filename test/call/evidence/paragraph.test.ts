@@ -41,6 +41,18 @@ describe("kitParagraph", () => {
     );
   });
 
+  it("says nothing below the threshold, where there is no kit to speak of (owner, 2026-11-27)", () => {
+    const call = result({
+      confidence: "below-threshold",
+      evidence: [band],
+      ranking: [piece("gloves", "hands_head", [tooMuch("gloves", 1)])],
+    });
+    expect(kitParagraph(call, runner)).toBeUndefined();
+    expect(kitParagraph({ ...call, confidence: "probable" }, runner)).toBe(
+      "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+    );
+  });
+
   it("says the cold sentence alone", () => {
     const zip = piece("zip", "tops");
     const thrice = result({

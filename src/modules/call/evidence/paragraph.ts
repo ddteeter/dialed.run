@@ -4,7 +4,7 @@
  * warm in this band, and the piece they said was too much that the kit
  * left out. The paragraph holds no measure, so it is said as it is shown.
  */
-import type { CallResult } from "../contract";
+import { hasKit, type CallResult } from "../contract";
 import { bandRecord, loudestTooMuch } from "./facts";
 import { timesWord } from "./lines";
 import { isLighterThanWarmRuns } from "./warm-runs";
@@ -49,12 +49,15 @@ function skipSentence(
 }
 
 /**
-The paragraph, or nothing when no fact in this band says anything.
-*/
+ * The paragraph, or nothing when no fact in this band says anything. A
+ * result that offers no kit has no paragraph: both sentences are about the
+ * kit.
+ */
 export function kitParagraph(
   result: CallResult,
   names: ReadonlyMap<string, string>,
 ): string | undefined {
+  if (!hasKit(result.confidence)) return undefined;
   const sentences = [bandSentence(result), skipSentence(result, names)].filter(
     (sentence) => sentence !== undefined,
   );

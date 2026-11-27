@@ -43,6 +43,22 @@ describe("whyNot", () => {
     expect(whyNot(call(), "shorts", runner)).toBeUndefined();
   });
 
+  it("has no answer below the threshold, where no kit left anything out (owner, 2026-11-27)", () => {
+    const vest = piece("vest", "outer", [tooMuch("vest", 2)]);
+    const ranked = { kit: [], ranking: [zip, vest] };
+    expect(whyNot(result(ranked), "vest", runner)).toStrictEqual({
+      question: "Why not the vest?",
+      answer: "You told us the vest was too much twice in this band.",
+    });
+    expect(
+      whyNot(
+        result({ ...ranked, confidence: "below-threshold" }),
+        "vest",
+        runner,
+      ),
+    ).toBeUndefined();
+  });
+
   it("has no answer for a piece the ranking never had", () => {
     expect(whyNot(call(), "vest", runner)).toBeUndefined();
     expect(whyNot(call(), "nope", runner)).toBeUndefined();

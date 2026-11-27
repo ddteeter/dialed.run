@@ -5,7 +5,7 @@
  * chosen piece in its group has that it lacks. Every answer's wording is
  * a guess; the board draws only the question.
  */
-import type { CallResult, ScoredPiece } from "../contract";
+import { hasKit, type CallResult, type ScoredPiece } from "../contract";
 import { loudestTooMuch, pieceRecord } from "./facts";
 import { timesWord } from "./lines";
 import { fill } from "./words";
@@ -69,14 +69,16 @@ function answerFor(
 /**
  * The question and its answer for a ranked piece the kit left out.
  * Nothing for a chosen piece, a piece the ranking never had, or a piece
- * (or the chosen piece it is weighed against) with no name to say.
+ * (or the chosen piece it is weighed against) with no name to say. Nothing
+ * at all for a result that offers no kit: nothing was left out of it.
  */
 export function whyNot(
   result: CallResult,
   pieceId: string,
   names: ReadonlyMap<string, string>,
 ): WhyNot | undefined {
-  if (result.kit.some((piece) => piece.pieceId === pieceId)) return undefined;
+  const isChosen = result.kit.some((piece) => piece.pieceId === pieceId);
+  if (isChosen || !hasKit(result.confidence)) return undefined;
   const piece = result.ranking.find((ranked) => ranked.pieceId === pieceId);
   const name = names.get(pieceId);
   if (piece === undefined || name === undefined) return undefined;
