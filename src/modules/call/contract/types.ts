@@ -153,13 +153,34 @@ export const CONFIDENCES = [
 export type Confidence = (typeof CONFIDENCES)[number];
 
 /**
+ * The band a fact is about, named both ways (owner, 2026-11-27, #1103).
+ * Which of the two a line shows is the screen's to decide.
+ */
+export interface FactBand {
+  /**
+   * `bandFloorC` of the feel at effort: the band the engine counts runs in
+   * and looks cohort cells up in.
+   */
+  bandFloorC: number;
+  /**
+   * `bandFloorC` of the hour's feel as forecast, before effort: the weather
+   * the runner sees. A hard hour is counted in a warmer band than its
+   * weather's, so the two can differ.
+   *
+   * Every fact of a Call with a forecast is counted in the Call's band and
+   * carries the Call's weather band. Absent with no forecast: there is no
+   * hour's weather, and a fact then names the band its own runs fell in.
+   */
+  weatherBandFloorC?: number | undefined;
+}
+
+/**
  * A counted fact about the Call as a whole: the runner's own verdicts in
  * its band and class. It is on the result, once, and never on a piece
  * (owner, 2026-11-27, #1102).
  */
-export interface ResultFact {
+export interface ResultFact extends FactBand {
   kind: "personal-band";
-  bandFloorC: number;
   cold: number;
   dialed: number;
   warm: number;
@@ -169,29 +190,26 @@ export interface ResultFact {
  * A counted fact about one piece, or about its garment group.
  */
 export type PieceFact =
-  | {
+  | (FactBand & {
       kind: "personal-piece";
       pieceId: string;
-      bandFloorC: number;
       dialed: number;
       of: number;
-    }
-  | {
+    })
+  | (FactBand & {
       kind: "personal-flag";
       pieceId: string;
-      bandFloorC: number;
       flag: ItemFlag;
       times: number;
-    }
-  | {
+    })
+  | (FactBand & {
       kind: "cohort-share";
       group: UiGroup;
       rung: CohortRung;
       climateZone?: string | undefined;
-      bandFloorC: number;
       groupRunners: number;
       bandRunners: number;
-    }
+    })
   | { kind: "estimate"; pieceId: string; range: TempRange };
 
 /**
@@ -239,9 +257,15 @@ export interface CallResult {
   engineVersion: string;
   hourStart: number;
   /**
+   * The Call's band: `bandFloorC` of the hour's feel at the Call's effort.
    * Absent when there is no forecast.
    */
   bandFloorC?: number | undefined;
+  /**
+   * The same hour's band before effort, the weather's (`FactBand`). Absent
+   * when there is no forecast.
+   */
+  weatherBandFloorC?: number | undefined;
   precip?: PrecipClass | undefined;
   confidence: Confidence;
   /**

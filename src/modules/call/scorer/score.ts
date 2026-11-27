@@ -9,7 +9,7 @@ import type {
 } from "../contract";
 import { confidenceOf } from "./confidence";
 import { feelAtEffortC } from "./effort";
-import { evidenceFor, resultEvidence } from "./facts";
+import { evidenceFor, resultEvidence, type NamedScope } from "./facts";
 import { shouldWearGroup } from "./kit";
 import { cohortCellFor } from "./ladder";
 import {
@@ -19,7 +19,6 @@ import {
   pieceRecord,
   scopedRuns,
   type BandCount,
-  type CallScope,
   type PieceCount,
 } from "./personal";
 import {
@@ -34,16 +33,19 @@ import { ENGINE_VERSION } from "./version";
 import { warmRunsWorn } from "./warm-runs";
 
 /**
- * What a forecast makes of the hour: the band and class it falls in, and
- * its feel at the Call's effort.
+ * What a forecast makes of the hour: the band and class it falls in, the
+ * weather's band, and its feel at the Call's effort.
  *
  * The band is of the feel at effort and nothing else: it is the key the
  * cohort's cells and the runner's past verdicts are counted under. The
  * runner's thermal offset and their lean in the band shift the feel only
  * where it is held against an estimate (`estimateFeelC`).
+ *
+ * The weather's band is the band of the same feel before effort (owner,
+ * 2026-11-27, #1103). The result and its facts name it; nothing is
+ * counted or looked up in it.
  */
-interface Reading {
-  scope: CallScope;
+interface Reading extends NamedScope {
   hourFeelC: number;
 }
 
@@ -56,6 +58,7 @@ function readingOf(request: CallRequest): Reading | undefined {
       bandFloorC: bandFloorC(hourFeelC),
       precip: precipClassOf(conditions.precipMm),
     },
+    weatherBandFloorC: bandFloorC(conditions.feelsLikeC),
     hourFeelC,
   };
 }
@@ -112,7 +115,13 @@ function scorePiece(piece: ClosetPiece, counted: Counted): ScoredPiece {
     pieceId,
     group,
     score: shrunkScore(base, pieceRecord(counts)),
-    evidence: evidenceFor({ pieceId, counts, cell, estimate }),
+    evidence: evidenceFor({
+      pieceId,
+      weatherBandFloorC: reading?.weatherBandFloorC,
+      counts,
+      cell,
+      estimate,
+    }),
   };
 }
 
@@ -180,6 +189,7 @@ export const score: Scorer = (request) => {
     engineVersion: ENGINE_VERSION,
     hourStart: request.hourStart,
     bandFloorC: reading?.scope.bandFloorC,
+    weatherBandFloorC: reading?.weatherBandFloorC,
     precip: reading?.scope.precip,
     confidence: confidenceOf({ verdicts: verdictsSoFar, runsInBand }),
     verdictsSoFar,
@@ -188,7 +198,7 @@ export const score: Scorer = (request) => {
       reading === undefined
         ? undefined
         : warmRunsWorn(runs, request.closet, reading.scope.bandFloorC),
-    evidence: resultEvidence(reading?.scope, counted.band),
+    evidence: resultEvidence(reading, counted.band),
     kit: kitFrom(ranking, counted),
     ranking,
   };

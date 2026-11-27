@@ -9,6 +9,7 @@ import { aCell } from "./builders";
 
 const NOTHING: PieceFacts = {
   pieceId: "zip",
+  weatherBandFloorC: undefined,
   counts: [],
   cell: undefined,
   estimate: undefined,
@@ -35,6 +36,7 @@ describe("the counted facts behind a piece", () => {
         kind: "personal-piece",
         pieceId: "zip",
         bandFloorC: 0,
+        weatherBandFloorC: undefined,
         dialed: 1,
         of: 3,
       },
@@ -42,6 +44,7 @@ describe("the counted facts behind a piece", () => {
         kind: "personal-piece",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: undefined,
         dialed: 8,
         of: 9,
       },
@@ -72,6 +75,7 @@ describe("the counted facts behind a piece", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 0,
+        weatherBandFloorC: undefined,
         flag: "not_enough",
         times: 2,
       },
@@ -79,6 +83,7 @@ describe("the counted facts behind a piece", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: undefined,
         flag: "too_much",
         times: 1,
       },
@@ -86,6 +91,7 @@ describe("the counted facts behind a piece", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: undefined,
         flag: "not_enough",
         times: 3,
       },
@@ -109,6 +115,7 @@ describe("the counted facts behind a piece", () => {
         rung: "zone",
         climateZone: "denver",
         bandFloorC: 25,
+        weatherBandFloorC: undefined,
         groupRunners: 39,
         bandRunners: 43,
       },
@@ -129,6 +136,7 @@ describe("the counted facts behind a piece", () => {
   it("come in a fixed order: record, flags, cohort, estimate", () => {
     const facts = evidenceFor({
       pieceId: "zip",
+      weatherBandFloorC: 5,
       counts: [
         {
           bandFloorC: 5,
@@ -150,23 +158,89 @@ describe("the counted facts behind a piece", () => {
   });
 });
 
+describe("the weather's band on a piece's facts (owner, 2026-11-27, #1103)", () => {
+  it("is named beside the band at effort on every fact that names a band", () => {
+    const facts = evidenceFor({
+      pieceId: "zip",
+      weatherBandFloorC: 0,
+      counts: [
+        {
+          bandFloorC: 5,
+          worn: 3,
+          dialed: 2,
+          flags: { too_much: 1, not_enough: 0 },
+        },
+      ],
+      cell: aCell({ bandFloorC: 5 }),
+      estimate: { range: { lowC: 4 }, feelC: 7 },
+    });
+
+    expect(facts).toStrictEqual([
+      {
+        kind: "personal-piece",
+        pieceId: "zip",
+        bandFloorC: 5,
+        weatherBandFloorC: 0,
+        dialed: 2,
+        of: 3,
+      },
+      {
+        kind: "personal-flag",
+        pieceId: "zip",
+        bandFloorC: 5,
+        weatherBandFloorC: 0,
+        flag: "too_much",
+        times: 1,
+      },
+      {
+        kind: "cohort-share",
+        group: "tops",
+        rung: "everyone",
+        climateZone: undefined,
+        bandFloorC: 5,
+        weatherBandFloorC: 0,
+        groupRunners: 10,
+        bandRunners: 10,
+      },
+      { kind: "estimate", pieceId: "zip", range: { lowC: 4 } },
+    ]);
+  });
+});
+
 describe("the counted facts about the Call as a whole (owner, 2026-11-27)", () => {
   it("are the band's verdicts whenever the Call has a band, zeros included", () => {
     expect(
       resultEvidence(
-        { bandFloorC: 5, precip: "damp" },
+        { scope: { bandFloorC: 5, precip: "damp" }, weatherBandFloorC: 5 },
         { cold: 0, dialed: 0, warm: 0 },
       ),
     ).toStrictEqual([
-      { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 0, warm: 0 },
+      {
+        kind: "personal-band",
+        bandFloorC: 5,
+        weatherBandFloorC: 5,
+        cold: 0,
+        dialed: 0,
+        warm: 0,
+      },
     ]);
+  });
+
+  it("name the band both ways: at effort, and the weather's", () => {
     expect(
       resultEvidence(
-        { bandFloorC: -5, precip: "dry" },
+        { scope: { bandFloorC: -5, precip: "dry" }, weatherBandFloorC: -10 },
         { cold: 2, dialed: 7, warm: 1 },
       ),
     ).toStrictEqual([
-      { kind: "personal-band", bandFloorC: -5, cold: 2, dialed: 7, warm: 1 },
+      {
+        kind: "personal-band",
+        bandFloorC: -5,
+        weatherBandFloorC: -10,
+        cold: 2,
+        dialed: 7,
+        warm: 1,
+      },
     ]);
   });
 

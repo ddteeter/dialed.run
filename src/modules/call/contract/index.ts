@@ -12,6 +12,7 @@ export type {
   CohortRung,
   Confidence,
   EvidenceFact,
+  FactBand,
   ItemFlag,
   PersonalRun,
   PieceFact,

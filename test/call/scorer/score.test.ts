@@ -123,13 +123,21 @@ describe("the scorer's answer", () => {
       engineVersion: "scorer-1",
       hourStart: 1_900_000_000,
       bandFloorC: 5,
+      weatherBandFloorC: 5,
       precip: "dry",
       confidence: "below-threshold",
       verdictsSoFar: 0,
       personalRunsInBand: 0,
       warmRuns: { bandFloorC: 5, worn: [] },
       evidence: [
-        { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 0, warm: 0 },
+        {
+          kind: "personal-band",
+          bandFloorC: 5,
+          weatherBandFloorC: 5,
+          cold: 0,
+          dialed: 0,
+          warm: 0,
+        },
       ],
       kit: [],
       ranking: [],
@@ -276,6 +284,7 @@ describe("a piece's score (reading 10)", () => {
         rung: "everyone",
         climateZone: undefined,
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         groupRunners: 11,
         bandRunners: 12,
       },
@@ -317,6 +326,7 @@ describe("a piece's score (reading 10)", () => {
         kind: "personal-piece",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         dialed: 3,
         of: 5,
       },
@@ -324,6 +334,7 @@ describe("a piece's score (reading 10)", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         flag: "too_much",
         times: 1,
       },
@@ -331,6 +342,7 @@ describe("a piece's score (reading 10)", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         flag: "not_enough",
         times: 1,
       },
@@ -353,7 +365,14 @@ describe("a piece's score (reading 10)", () => {
     });
 
     expect(result.evidence).toStrictEqual([
-      { kind: "personal-band", bandFloorC: 5, cold: 1, dialed: 3, warm: 1 },
+      {
+        kind: "personal-band",
+        bandFloorC: 5,
+        weatherBandFloorC: 5,
+        cold: 1,
+        dialed: 3,
+        warm: 1,
+      },
     ]);
     expect(result.personalRunsInBand).toBe(1 + 3 + 1);
     expect(
@@ -399,13 +418,21 @@ describe("a piece's score (reading 10)", () => {
       10,
     );
     expect(result.evidence).toStrictEqual([
-      { kind: "personal-band", bandFloorC: 5, cold: 3, dialed: 2, warm: 0 },
+      {
+        kind: "personal-band",
+        bandFloorC: 5,
+        weatherBandFloorC: 5,
+        cold: 3,
+        dialed: 2,
+        warm: 0,
+      },
     ]);
     expect(result.ranking[0]?.evidence).toStrictEqual([
       {
         kind: "personal-piece",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         dialed: 2,
         of: 5,
       },
@@ -413,6 +440,7 @@ describe("a piece's score (reading 10)", () => {
         kind: "personal-flag",
         pieceId: "zip",
         bandFloorC: 5,
+        weatherBandFloorC: 5,
         flag: "not_enough",
         times: 3,
       },
@@ -434,6 +462,7 @@ describe("a piece's score (reading 10)", () => {
       rung: "everyone",
       climateZone: undefined,
       bandFloorC: 5,
+      weatherBandFloorC: 5,
       groupRunners: 7,
       bandRunners: 12,
     };
@@ -561,9 +590,101 @@ describe("effort (owner, 2026-11-26)", () => {
       rung: "everyone",
       climateZone: undefined,
       bandFloorC: 10,
+      weatherBandFloorC: 5,
       groupRunners: 10,
       bandRunners: 10,
     });
+  });
+});
+
+/**
+The weather's band, then the band at effort, of a Call for this feel.
+*/
+function bands(
+  feelsLikeC: number,
+  effort: "easy" | "steady" | "race",
+): (number | undefined)[] {
+  const result = callFor({ conditions: aForecast(feelsLikeC), effort });
+  return [result.weatherBandFloorC, result.bandFloorC];
+}
+
+describe("both bands (owner, 2026-11-27, #1103)", () => {
+  it("names the weather's band beside the band at effort, on the result and on each fact", () => {
+    const result = callFor({
+      conditions: aForecast(7),
+      effort: "workout",
+      history: [
+        aRun({
+          judgedFeelsLikeC: 7,
+          effort: "workout",
+          verdict: 1,
+          worn: [wore("tee", "tops", "too_much")],
+        }),
+      ],
+      closet: [aPiece("tee", "tops")],
+      cohort: [aCell({ group: "tops", bandFloorC: 10 })],
+    });
+
+    expect(result.bandFloorC).toBe(10);
+    expect(result.weatherBandFloorC).toBe(5);
+    expect(result.evidence).toStrictEqual([
+      {
+        kind: "personal-band",
+        bandFloorC: 10,
+        weatherBandFloorC: 5,
+        cold: 0,
+        dialed: 0,
+        warm: 1,
+      },
+    ]);
+    expect(result.ranking[0]?.evidence).toStrictEqual([
+      {
+        kind: "personal-piece",
+        pieceId: "tee",
+        bandFloorC: 10,
+        weatherBandFloorC: 5,
+        dialed: 0,
+        of: 1,
+      },
+      {
+        kind: "personal-flag",
+        pieceId: "tee",
+        bandFloorC: 10,
+        weatherBandFloorC: 5,
+        flag: "too_much",
+        times: 1,
+      },
+      {
+        kind: "cohort-share",
+        group: "tops",
+        rung: "everyone",
+        climateZone: undefined,
+        bandFloorC: 10,
+        weatherBandFloorC: 5,
+        groupRunners: 10,
+        bandRunners: 10,
+      },
+    ]);
+  });
+
+  it("reads the weather's band from the forecast's feel alone, whatever the effort", () => {
+    expect(bands(9.9, "easy")).toStrictEqual([5, 5]);
+    expect(bands(9.9, "steady")).toStrictEqual([5, 10]);
+    expect(bands(10, "race")).toStrictEqual([10, 15]);
+    expect(bands(-0.1, "race")).toStrictEqual([-5, 5]);
+  });
+
+  it("counts and looks up in the band at effort, never in the weather's", () => {
+    const inWeatherBand = callFor({
+      conditions: aForecast(7),
+      effort: "workout",
+      history: [aRun({ judgedFeelsLikeC: 7, worn: [wore("tee", "tops")] })],
+      closet: [aPiece("tee", "tops")],
+      cohort: [aCell({ group: "tops", bandFloorC: 5 })],
+    });
+
+    expect(inWeatherBand.personalRunsInBand).toBe(0);
+    expect(inWeatherBand.ranking[0]?.evidence).toStrictEqual([]);
   });
 });
 
@@ -928,6 +1049,7 @@ describe("a Call with no forecast", () => {
     const result = score(request);
 
     expect(result.bandFloorC).toBeUndefined();
+    expect(result.weatherBandFloorC).toBeUndefined();
     expect(result.precip).toBeUndefined();
     expect(result.personalRunsInBand).toBe(0);
     expect(result.evidence).toStrictEqual([]);
@@ -954,6 +1076,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "zip",
             bandFloorC: 0,
+            weatherBandFloorC: undefined,
             dialed: 8,
             of: 8,
           },
@@ -968,6 +1091,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "shell",
             bandFloorC: 0,
+            weatherBandFloorC: undefined,
             dialed: 8,
             of: 8,
           },
@@ -975,6 +1099,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "shell",
             bandFloorC: 10,
+            weatherBandFloorC: undefined,
             dialed: 0,
             of: 2,
           },
@@ -989,6 +1114,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "tee",
             bandFloorC: 5,
+            weatherBandFloorC: undefined,
             dialed: 2,
             of: 2,
           },
@@ -996,6 +1122,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "tee",
             bandFloorC: 10,
+            weatherBandFloorC: undefined,
             dialed: 0,
             of: 2,
           },
@@ -1003,6 +1130,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-piece",
             pieceId: "tee",
             bandFloorC: 20,
+            weatherBandFloorC: undefined,
             dialed: 6,
             of: 6,
           },
@@ -1010,6 +1138,7 @@ describe("a Call with no forecast", () => {
             kind: "personal-flag",
             pieceId: "tee",
             bandFloorC: 10,
+            weatherBandFloorC: undefined,
             flag: "not_enough",
             times: 2,
           },
