@@ -17,6 +17,7 @@ import {
   allRunsWords,
   countedWords,
   moreWords,
+  tagWords,
   SCREEN_WORDS,
 } from "../../../src/modules/call/screen/words";
 import { names } from "../evidence/fixtures";
@@ -164,11 +165,11 @@ describe("the count below the threshold", () => {
 });
 
 describe("the screen's words", () => {
-  it("are Round 62's and the owner's, typed in sentence case for the captions", () => {
+  it("are Round 62's, Round 63's and the owner's, typed in sentence case for the captions", () => {
     expect(SCREEN_WORDS).toStrictEqual({
-      noForecast: "No forecast for this hour",
+      noForecast: "No forecast",
       noForecastBody:
-        "This Call comes from all your runs, not this hour's weather.",
+        "There's no forecast for this hour, so this Call comes from all your runs.",
       whyNot: "Why not",
       noneCounted:
         "Verdicts count on runs with conditions. Yours so far have none.",
@@ -191,5 +192,12 @@ describe("the screen's words", () => {
       said: "1 more why-not",
     });
     expect(countedWords(3, 15)).toBe("3 of 15 verdicts counted");
+  });
+
+  it("say the heading's tag with a comma before the verb, and draw it as typed", () => {
+    expect(tagWords("No forecast")).toStrictEqual({
+      shown: "No forecast",
+      said: "No forecast,",
+    });
   });
 });

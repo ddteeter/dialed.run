@@ -51,7 +51,7 @@ describe("b2View", () => {
           shown: "CONFIDENT · [11 RUNS] IN BAND",
           said: "Confident, 11 runs in band",
         },
-        verb: "WEAR THIS",
+        verb: "Wear this",
       },
       pieces: [
         {

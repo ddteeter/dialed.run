@@ -1,17 +1,19 @@
 /**
  * The words B2's screen draws that `call/evidence`'s table does not hold:
- * each is the text of a Round 62 ruling (`design/Round 62 Rulings.dc.html`),
- * named in the comment above it. They belong in the evidence table once the
+ * each is the text of a Round 62 or 63 ruling (`design/Round 62
+ * Rulings.dc.html`, `design/Round 63 Rulings.dc.html`), named in the
+ * comment above it. They belong in the evidence table once the
  * contract settles (QUESTIONS.md, A6).
  *
  * Mono captions are typed in sentence case and drawn in capitals by `Mono`,
  * so a screen reader says a word and does not spell one.
  */
 export const SCREEN_WORDS = {
-  // 366.3: the card, "NO FORECAST FOR THIS HOUR" and its sentence.
-  noForecast: "No forecast for this hour",
+  // Round 63, 371: the heading's tag, NO FORECAST, and the sentence
+  // under the heading. They replace 366.3's card.
+  noForecast: "No forecast",
   noForecastBody:
-    "This Call comes from all your runs, not this hour's weather.",
+    "There's no forecast for this hour, so this Call comes from all your runs.",
   // 365: the caption over the why-nots.
   whyNot: "Why not",
   // 362: the line when the runner has verdicts and none counts.
@@ -34,6 +36,15 @@ export function allRunsWords(runs: number): { shown: string; said: string } {
     shown: `PROBABLE · ${count} RUNS`,
     said: `Probable, ${count} runs`,
   };
+}
+
+/**
+ * Round 63, 371: the heading's tag, drawn as typed and said with the
+ * comma that voices the break before the verb, so the h1 is heard
+ * "Borrowed call, Probably wear". The said form adds no word.
+ */
+export function tagWords(text: string): { shown: string; said: string } {
+  return { shown: text, said: `${text},` };
 }
 
 /**

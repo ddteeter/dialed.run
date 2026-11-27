@@ -81,8 +81,9 @@ export const words = {
   confidentSaid: { origin: "said", text: "Confident, {runs} in band" },
   probable: { origin: "guess", text: "PROBABLE · [{runs}] IN BAND" },
   probableSaid: { origin: "said", text: "Probable, {runs} in band" },
-  // C1b.
-  borrowed: { origin: "board", text: "BORROWED CALL" },
+  // C1b. The heading's tag (Round 63, 371), typed in sentence case and
+  // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
+  borrowed: { origin: "board", text: "Borrowed call" },
   // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
   // at 84°, not from you."
   borrowedInBand: {
@@ -110,9 +111,11 @@ export const words = {
   untilFirstCall: { origin: "board", text: "Until your first Call" },
   moreVerdictOne: { origin: "guess", text: "more verdict" },
   moreVerdictMany: { origin: "board", text: "more verdicts" },
-  // C0a and B2 draw "WEAR THIS"; C1b and O5 "PROBABLY WEAR".
-  wearThis: { origin: "board", text: "WEAR THIS" },
-  probablyWear: { origin: "board", text: "PROBABLY WEAR" },
+  // C0a and B2 draw "WEAR THIS"; C1b and O5 "PROBABLY WEAR". The verb is
+  // the screen's h1, typed in sentence case and drawn in capitals, so it
+  // is heard "Probably wear" (Round 63, 371).
+  wearThis: { origin: "board", text: "Wear this" },
+  probablyWear: { origin: "board", text: "Probably wear" },
 
   // ---- why not the X ------------------------------------------------------
   // B2: "Why not the vest?". No board draws an answer. The flagged and

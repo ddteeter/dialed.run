@@ -24,6 +24,12 @@ import {
  */
 const WHEN = "Tomorrow · 6:10 AM · Steady";
 
+/**
+ * C0a's sentence under the heading (Round 63, 371).
+ */
+const SENTENCE =
+  "There's no forecast for this hour, so this Call comes from all your runs.";
+
 // `null` without the literal, as the repo's other tests write it.
 const NOTHING = z.null().parse(JSON.parse("null"));
 
@@ -68,6 +74,26 @@ function kitRows(): { drawn: string; said: string }[] {
 }
 
 /**
+ * The screen's one `h1`, found by its level alone.
+ */
+function headline(): HTMLElement {
+  const [only, ...rest] = screen.getAllByRole("heading", { level: 1 });
+  if (only === undefined || rest.length > 0) {
+    throw new Error("not exactly one h1");
+  }
+  return only;
+}
+
+/**
+ * The qualifier's tag inside the `h1`: its first child.
+ */
+function qualifierTag(): Element {
+  const tag = headline().firstElementChild;
+  if (tag === null) throw new Error("an empty h1");
+  return tag;
+}
+
+/**
  * Whether `first` comes before `second` in the page.
  */
 function isBefore(first: Element, second: Element): boolean {
@@ -79,12 +105,13 @@ function isBefore(first: Element, second: Element): boolean {
 }
 
 describe("B2, a probable Call", () => {
-  it("introduces the kit with the verb as the screen's one heading", () => {
+  it("introduces the kit with the verb as the screen's one heading, drawn in capitals", () => {
     draw(probableCall());
 
-    expect(
-      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
-    ).toStrictEqual(["PROBABLY WEAR"]);
+    expect(headline()).toHaveAccessibleName("Probably wear");
+    expect(headline()).toHaveClass("font-display", "text-display", "uppercase");
+    // No qualifier: the verb is the heading's only part.
+    expect(headline().children).toHaveLength(1);
   });
 
   it("draws the hour line over the verb and the confidence chip under it, without the slot brackets", () => {
@@ -92,10 +119,10 @@ describe("B2, a probable Call", () => {
     const heading = partOrThrow("heading");
 
     expect(drawnText(heading)).toBe(
-      `${WHEN}PROBABLY WEARPROBABLE · 4 RUNS IN BAND`,
+      `${WHEN}Probably wearPROBABLE · 4 RUNS IN BAND`,
     );
     expect(saidText(heading)).toBe(
-      `${WHEN}PROBABLY WEARProbable, 4 runs in band`,
+      `${WHEN}Probably wearProbable, 4 runs in band`,
     );
   });
 
@@ -180,7 +207,7 @@ describe("B2, a probable Call", () => {
     ).toBeInTheDocument();
   });
 
-  it("draws neither the borrowed field, the no-forecast card nor the count", () => {
+  it("draws neither the borrowed field, the no-forecast note nor the count", () => {
     draw(probableCall());
 
     expect(part("borrowed")).toBeNull();
@@ -200,14 +227,12 @@ describe("B2, a confident Call", () => {
     draw(confidentCall());
     const heading = partOrThrow("heading");
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "WEAR THIS",
-    );
+    expect(headline()).toHaveAccessibleName("Wear this");
     expect(drawnText(heading)).toBe(
-      `${WHEN}WEAR THISCONFIDENT · 11 RUNS IN BAND`,
+      `${WHEN}Wear thisCONFIDENT · 11 RUNS IN BAND`,
     );
     expect(saidText(heading)).toBe(
-      `${WHEN}WEAR THISConfident, 11 runs in band`,
+      `${WHEN}Wear thisConfident, 11 runs in band`,
     );
   });
 });
@@ -218,7 +243,7 @@ describe("B2 with nothing in the slots", () => {
     render(<CallScreen view={view} facts={facts} />);
 
     expect(drawnText(partOrThrow("heading"))).toBe(
-      "PROBABLY WEARPROBABLE · 4 RUNS IN BAND",
+      "Probably wearPROBABLE · 4 RUNS IN BAND",
     );
     // No empty line stands where the hour line would: the verb, then the chip.
     expect(
@@ -247,23 +272,24 @@ describe("B2 with nothing in the slots", () => {
   );
 
   it.each([NOTHING, false, true, ""])(
-    "draws no hour line on the no-forecast card when the slot holds %j",
+    "draws no hour line over the no-forecast heading when the slot holds %j",
     (when) => {
       const { view, facts } = drawnFrom(noForecastCall());
       render(<CallScreen view={view} facts={facts} slots={{ when }} />);
 
-      expect(partOrThrow("no-forecast").children).toHaveLength(2);
+      expect(
+        [...partOrThrow("heading").children].map((child) => child.tagName),
+      ).toStrictEqual(["H1", "DIV"]);
     },
   );
 
-  it("draws the no-forecast card without an hour line, not with an empty one", () => {
-    const { view, facts } = drawnFrom(noForecastCall());
+  it("draws no hour line over the borrowed heading with none in the slot", () => {
+    const { view, facts } = drawnFrom(borrowedCall());
     render(<CallScreen view={view} facts={facts} />);
 
-    expect(partOrThrow("no-forecast").textContent).toBe(
-      "No forecast for this hourThis Call comes from all your runs, not this hour's weather.",
-    );
-    expect(partOrThrow("no-forecast").children).toHaveLength(2);
+    expect(
+      [...partOrThrow("heading").children].map((child) => child.tagName),
+    ).toStrictEqual(["H1", "P"]);
   });
 });
 
@@ -308,34 +334,57 @@ describe("B2 with no sentence and nothing left out", () => {
 });
 
 describe("C1b, a borrowed Call at home", () => {
-  it("says whose runs it leans on in the BORROWED CALL field, on ink", () => {
+  it("says whose runs it leans on in the field, on ink, with no kicker of its own", () => {
     const { view } = draw(borrowedCall());
     if (view.header.kind !== "call") throw new Error("not a Call");
     const field = partOrThrow("borrowed");
 
     expect(field).toHaveAttribute("data-ground", "ink");
+    expect(field).toHaveClass("bg-ground", "text-hiviz-text", "text-body");
     expect(drawnText(field)).toBe(
-      "BORROWED CALLYou've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
+      "You've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
     );
     expect(saidText(field)).toBe(
-      "BORROWED CALLYou've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
+      "You've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
     );
-    expect(drawnText(field)).toBe(
-      `${view.header.title.shown}${view.header.body?.shown ?? ""}`,
-    );
+    expect(drawnText(field)).toBe(view.header.body?.shown);
   });
 
-  it("puts the field over the verb, with no chip and no hour line", () => {
+  it("names the Call borrowed inside its one heading, as words a reader hears", () => {
     draw(borrowedCall());
 
-    expect(isBefore(partOrThrow("borrowed"), partOrThrow("heading"))).toBe(
-      true,
-    );
-    expect(partOrThrow("heading").textContent).toBe("PROBABLY WEAR");
-    expect(screen.queryByText(WHEN)).toBeNull();
     expect(
-      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
-    ).toStrictEqual(["PROBABLY WEAR"]);
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Borrowed call, Probably wear",
+      }),
+    ).toBe(headline());
+    // The heading says the words it draws and no other: the said form
+    // adds only the comma.
+    expect(drawnText(headline())).toBe("Borrowed callProbably wear");
+    expect(saidText(headline())).toBe("Borrowed call,Probably wear");
+  });
+
+  it("draws BORROWED CALL as a MONO.xs tag over the verb, hi-viz on ink", () => {
+    draw(borrowedCall());
+    const tag = qualifierTag();
+
+    expect(drawnText(tag)).toBe("Borrowed call");
+    expect(tag).toHaveAttribute("data-ground", "ink");
+    expect(tag).toHaveClass("self-start", "bg-ground", "text-hiviz-text");
+    expect(tag.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
+  });
+
+  it("puts the hour line over the heading and the field under it, with no chip", () => {
+    const { view } = draw(borrowedCall());
+    if (view.header.kind !== "call") throw new Error("not a Call");
+    const field = partOrThrow("borrowed");
+
+    expect(isBefore(screen.getByText(WHEN), headline())).toBe(true);
+    expect(isBefore(headline(), field)).toBe(true);
+    expect(drawnText(partOrThrow("heading"))).toBe(
+      `${WHEN}Borrowed callProbably wear${view.header.body?.shown ?? ""}`,
+    );
   });
 
   it("draws the pieces with the lines the view gives them", () => {
@@ -354,7 +403,7 @@ describe("C1b, a borrowed Call at home", () => {
     ]);
   });
 
-  it("has no paragraph, no no-forecast card and no count", () => {
+  it("has no paragraph, no no-forecast note and no count", () => {
     const { view } = draw(borrowedCall());
 
     expect(view.paragraph).toBeUndefined();
@@ -371,21 +420,42 @@ describe("C1b, a borrowed Call at home", () => {
 });
 
 describe("C0a, a Call with no forecast", () => {
-  it("says so on a card that carries the hour line", () => {
+  it("names the Call no-forecast inside its one heading, as words a reader hears", () => {
     draw(noForecastCall());
 
-    expect(partOrThrow("no-forecast").textContent).toBe(
-      `${WHEN}No forecast for this hourThis Call comes from all your runs, not this hour's weather.`,
-    );
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "No forecast, Probably wear",
+      }),
+    ).toBe(headline());
+    expect(drawnText(headline())).toBe("No forecastProbably wear");
+    expect(saidText(headline())).toBe("No forecast,Probably wear");
   });
 
-  it("heads the kit by all the runner's runs, with no IN BAND", () => {
-    const { container } = draw(noForecastCall());
-    const heading = partOrThrow("heading");
+  it("draws NO FORECAST as a MONO.xs tag over the verb, in an ink outline", () => {
+    draw(noForecastCall());
+    const tag = qualifierTag();
 
-    expect(isBefore(partOrThrow("no-forecast"), heading)).toBe(true);
-    expect(drawnText(heading)).toBe("PROBABLY WEARPROBABLE · 23 RUNS");
-    expect(saidText(heading)).toBe("PROBABLY WEARProbable, 23 runs");
+    expect(drawnText(tag)).toBe("No forecast");
+    expect(tag).not.toHaveAttribute("data-ground");
+    expect(tag).toHaveClass("self-start", "border", "border-ink");
+    expect(tag.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
+  });
+
+  it("says why under the heading, then the chip over all the runner's runs, with no card and no IN BAND", () => {
+    const { container } = draw(noForecastCall());
+    const note = partOrThrow("no-forecast");
+
+    expect(isBefore(screen.getByText(WHEN), headline())).toBe(true);
+    expect(isBefore(headline(), note)).toBe(true);
+    expect(note).not.toHaveClass("rounded-card", "bg-panel");
+    expect(screen.getByText(SENTENCE)).toHaveClass("text-body", "text-quiet");
+    expect(drawnText(note)).toBe(`${SENTENCE}PROBABLE · 23 RUNS`);
+    expect(saidText(note)).toBe(`${SENTENCE}Probable, 23 runs`);
+    expect(drawnText(partOrThrow("heading"))).toBe(
+      `${WHEN}No forecastProbably wear${SENTENCE}PROBABLE · 23 RUNS`,
+    );
     expect(container.textContent).not.toMatch(/in band/iu);
   });
 
@@ -410,18 +480,19 @@ describe("C0a, a Call with no forecast", () => {
     );
   });
 
-  it("draws the card and its chip over a header with a body, and no borrowed field", () => {
+  it("draws NO FORECAST and its note over a header with a body, and no borrowed field", () => {
     // No scorer sends this: with no forecast confidenceOf answers
     // `probable`, never `borrowed`. The header would still carry a body
-    // (borrowedNoBand), and the no-forecast card is what the screen draws.
+    // (borrowedNoBand), and no forecast is what the screen draws.
     const call: CallResult = { ...noForecastCall(), confidence: "borrowed" };
     const { view } = draw(call);
     expect(view.header.kind === "call" && view.header.body).toBeTruthy();
 
+    expect(headline()).toHaveAccessibleName("No forecast, Probably wear");
     expect(partOrThrow("no-forecast")).toBeInTheDocument();
     expect(part("borrowed")).toBeNull();
     expect(drawnText(partOrThrow("heading"))).toBe(
-      "PROBABLY WEARPROBABLE · 23 RUNS",
+      `${WHEN}No forecastProbably wear${SENTENCE}PROBABLE · 23 RUNS`,
     );
   });
 

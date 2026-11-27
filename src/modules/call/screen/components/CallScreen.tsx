@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 import { Mono, Spoken } from "../../../../ui";
 import type { B2Header, B2View, Line } from "../../evidence";
 import type { ScreenFacts } from "../facts";
-import { SCREEN_WORDS } from "../words";
+import { SCREEN_WORDS, tagWords } from "../words";
 import { CallCount } from "./CallCount";
 import { DrawnLine, WhenLine } from "./DrawnLine";
 import { KitParagraph, KitPieces } from "./KitPieces";
@@ -35,14 +35,15 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  * - **the Call**, confident or probable (Round 62, "B2 probable"): the
  *   hour line, the verb, the confidence chip, the kit, the hi-viz
  *   paragraph, the feed's block, the why-nots;
- * - **a borrowed Call at home** (C1b, 363.3): the BORROWED CALL field
- *   over the verb, and no chip;
- * - **no forecast** (C0a, 366.3): the card over the verb, and the chip
- *   with no "IN BAND";
+ * - **a borrowed Call at home** (C1b, 363.3 and Round 63, 371): BORROWED
+ *   CALL in the heading over the verb, the field's sentence under it, and
+ *   no chip;
+ * - **no forecast** (C0a, 371): NO FORECAST in the heading over the verb,
+ *   and under it the sentence and the chip with no "IN BAND";
  * - **below the threshold** (C0b): the count alone.
  *
  * It formats nothing and decides no wording: every string is the view's
- * or a Round 62 ruling's (`SCREEN_WORDS`). Each part is absent when the
+ * or a Round 62 or 63 ruling's (`SCREEN_WORDS`). Each part is absent when the
  * view has nothing for it; none is hidden by state. So C1b and C0a carry
  * no paragraph because the engine has no sentence there, and why-nots show
  * wherever the view offers one.
@@ -82,10 +83,26 @@ export function CallScreen({
 }
 
 /**
- * What stands over the kit, by state. With no forecast the hour line moves
- * onto the card and the chip is the one over all the runner's runs. A
- * header with a body is the borrowed Call: its title and body are the
- * field, so no chip repeats the title, and C1b draws no hour line.
+ * What a Call's heading says before its verb (Round 63, 371): the
+ * qualifier, inside the screen's one `h1` as a MONO.xs tag over the verb,
+ * so a runner moving by heading hears it. BORROWED CALL is hi-viz on ink
+ * and NO FORECAST an ink outline. A Call with neither has no tag.
+ */
+interface Qualifier {
+  text: string;
+  isBorrowed: boolean;
+}
+
+/**
+ * The heading, then what stands under it, by state. The hour line is
+ * over the `h1` in every state: it says when, not what the Call is.
+ *
+ * - **No forecast** (C0a): NO FORECAST in the heading, and under it the
+ *   sentence with the chip over all the runner's runs.
+ * - **A header with a body** (C1b's borrowed Call): its title in the
+ *   heading and its body in the field under it, so no chip repeats the
+ *   title.
+ * - **Otherwise**: the confidence chip under the verb.
  */
 function CallTop({
   header,
@@ -98,56 +115,101 @@ function CallTop({
 }>): JSX.Element {
   if (noForecast !== undefined) {
     return (
-      <>
-        <NoForecastCard when={when} />
-        <CallHeading verb={header.verb} chip={noForecast} />
-      </>
+      <CallHeading
+        verb={header.verb}
+        qualifier={{ text: SCREEN_WORDS.noForecast, isBorrowed: false }}
+        when={when}
+      >
+        <NoForecastNote chip={noForecast} />
+      </CallHeading>
     );
   }
   if (header.body !== undefined) {
     return (
-      <>
-        <BorrowedField title={header.title} body={header.body} />
-        <CallHeading verb={header.verb} />
-      </>
+      <CallHeading
+        verb={header.verb}
+        qualifier={{ text: header.title.shown, isBorrowed: true }}
+        when={when}
+      >
+        <BorrowedField body={header.body} />
+      </CallHeading>
     );
   }
-  return <CallHeading verb={header.verb} chip={header.title} when={when} />;
+  return (
+    <CallHeading verb={header.verb} when={when}>
+      <ConfidenceChip line={header.title} />
+    </CallHeading>
+  );
 }
 
 /**
  * The verb the kit is introduced with, as the screen's one `h1`
  * (`ScreenHeadline`; Accessibility Contract 04: the Archivo Black
- * headline), under the hour
- * line and over the confidence chip.
+ * headline), under the hour line, with its qualifier's tag over the verb
+ * inside it and what the state draws under it.
  *
- * The chip is ink on paper for PROBABLE as for CONFIDENT (Round 62,
- * 363.1): a MONO.xs line in a hairline-weight ink box that hugs it.
+ * The words are typed in their own case and drawn in capitals, so the
+ * heading is heard as its visible words, "Borrowed call, Probably wear",
+ * and adds none. The tag's said form carries the comma: it voices the
+ * break between the tag and the verb, which the page draws as a line.
  */
 function CallHeading({
   verb,
-  chip,
+  qualifier,
   when,
+  children,
 }: Readonly<{
   verb: string;
-  chip?: Line | undefined;
-  when?: ReactNode;
+  qualifier?: Qualifier | undefined;
+  when: ReactNode;
+  children: ReactNode;
 }>): JSX.Element {
   return (
     <div data-part="heading" className="flex flex-col gap-2">
       <WhenLine when={when} />
-      <ScreenHeadline className="m-0 font-display text-display">
-        {verb}
+      <ScreenHeadline className="m-0 flex flex-col gap-2 font-display text-display uppercase">
+        <QualifierTag qualifier={qualifier} />
+        <span>{verb}</span>
       </ScreenHeadline>
-      <ConfidenceChip line={chip} />
+      {children}
     </div>
   );
 }
 
-function ConfidenceChip({
-  line,
-}: Readonly<{ line: Line | undefined }>): JSX.Element | undefined {
-  if (line === undefined) return undefined;
+/**
+ * The tag's words, drawn in MONO.xs and said with a comma (`tagWords`).
+ */
+function QualifierWords({ text }: Readonly<{ text: string }>): JSX.Element {
+  return (
+    <Mono step="xs">
+      <Spoken {...tagWords(text)} />
+    </Mono>
+  );
+}
+
+function QualifierTag({
+  qualifier,
+}: Readonly<{ qualifier: Qualifier | undefined }>): JSX.Element | undefined {
+  if (qualifier === undefined) return undefined;
+  return qualifier.isBorrowed ? (
+    <span
+      data-ground="ink"
+      className="self-start bg-ground px-2 py-1 text-hiviz-text"
+    >
+      <QualifierWords text={qualifier.text} />
+    </span>
+  ) : (
+    <span className="self-start border border-ink px-2 py-1">
+      <QualifierWords text={qualifier.text} />
+    </span>
+  );
+}
+
+/**
+ * The chip is ink on paper for PROBABLE as for CONFIDENT (Round 62,
+ * 363.1): a MONO.xs line in a hairline-weight ink box that hugs it.
+ */
+function ConfidenceChip({ line }: Readonly<{ line: Line }>): JSX.Element {
   return (
     <Mono step="xs" className="self-start border border-ink px-2 py-1">
       <DrawnLine line={line} />
@@ -156,46 +218,36 @@ function ConfidenceChip({
 }
 
 /**
- * C1b's BORROWED CALL field (Round 62, 363.1 and 363.3): the one header
- * that is hi-viz on ink, because it is the app saying whose runs the Call
- * leans on. The title in MONO.xs, then the body's sentence; the body names
- * a band, so it is drawn one way and said another. No place, altitude or
- * UV: the Call is at home.
+ * C1b's field under the heading (Round 62, 363.1 and 363.3; Round 63,
+ * 371): the one block that is hi-viz on ink, because it is the app saying
+ * whose runs the Call leans on. Its title is the heading's tag now, so it
+ * carries the body's sentence alone; the body names a band, so it is
+ * drawn one way and said another. No place, altitude or UV: the Call is
+ * at home.
  */
-function BorrowedField({
-  title,
-  body,
-}: Readonly<{ title: Line; body: Line }>): JSX.Element {
+function BorrowedField({ body }: Readonly<{ body: Line }>): JSX.Element {
   return (
-    <div
+    <p
       data-ground="ink"
       data-part="borrowed"
-      className="flex flex-col gap-2 bg-ground p-4 text-hiviz-text"
+      className="m-0 bg-ground p-4 text-body text-hiviz-text"
     >
-      <Mono step="xs">
-        <DrawnLine line={title} />
-      </Mono>
-      <p className="m-0 text-body">
-        <Spoken shown={body.shown} said={body.said} />
-      </p>
-    </div>
+      <Spoken shown={body.shown} said={body.said} />
+    </p>
   );
 }
 
 /**
- * C0a with no forecast (Round 62, 366.3): a card saying so, the hour line
- * on it, NO FORECAST FOR THIS HOUR in MONO.sm and the one sentence. It
- * holds no forecast and no reading, so it carries no weather credit.
+ * C0a with no forecast (Round 63, 371, superseding Round 62's card): the
+ * sentence saying so under the heading, then the chip over all the
+ * runner's runs, PROBABLE · [N RUNS]. It holds no forecast and no
+ * reading, so it carries no weather credit.
  */
-function NoForecastCard({ when }: Readonly<{ when?: ReactNode }>): JSX.Element {
+function NoForecastNote({ chip }: Readonly<{ chip: Line }>): JSX.Element {
   return (
-    <div
-      data-part="no-forecast"
-      className="flex flex-col gap-2 rounded-card border border-hairline bg-panel p-4"
-    >
-      <WhenLine when={when} />
-      <Mono step="sm">{SCREEN_WORDS.noForecast}</Mono>
-      <p className="m-0 text-small text-quiet">{SCREEN_WORDS.noForecastBody}</p>
+    <div data-part="no-forecast" className="flex flex-col gap-2">
+      <p className="m-0 text-body text-quiet">{SCREEN_WORDS.noForecastBody}</p>
+      <ConfidenceChip line={chip} />
     </div>
   );
 }
