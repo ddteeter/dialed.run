@@ -2,39 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import {
   evidenceFor,
+  resultEvidence,
   type PieceFacts,
 } from "../../../src/modules/call/scorer/facts";
 import { aCell } from "./builders";
 
 const NOTHING: PieceFacts = {
   pieceId: "zip",
-  scope: undefined,
-  band: { cold: 0, dialed: 0, warm: 0 },
   counts: [],
   cell: undefined,
   estimate: undefined,
 };
 
 describe("the counted facts behind a piece", () => {
-  it("are none when nothing was counted and the Call has no band", () => {
+  it("are none when nothing was counted", () => {
     expect(evidenceFor(NOTHING)).toStrictEqual([]);
-  });
-
-  it("carry the band's verdicts whenever the Call has a band, zeros included", () => {
-    expect(
-      evidenceFor({ ...NOTHING, scope: { bandFloorC: 5, precip: "damp" } }),
-    ).toStrictEqual([
-      { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 0, warm: 0 },
-    ]);
-    expect(
-      evidenceFor({
-        ...NOTHING,
-        scope: { bandFloorC: -5, precip: "dry" },
-        band: { cold: 2, dialed: 7, warm: 1 },
-      }),
-    ).toStrictEqual([
-      { kind: "personal-band", bandFloorC: -5, cold: 2, dialed: 7, warm: 1 },
-    ]);
   });
 
   it("carry the piece's record once for each band it was worn in", () => {
@@ -144,11 +126,9 @@ describe("the counted facts behind a piece", () => {
     ]);
   });
 
-  it("come in a fixed order: band, record, flags, cohort, estimate", () => {
+  it("come in a fixed order: record, flags, cohort, estimate", () => {
     const facts = evidenceFor({
       pieceId: "zip",
-      scope: { bandFloorC: 5, precip: "dry" },
-      band: { cold: 1, dialed: 2, warm: 0 },
       counts: [
         {
           bandFloorC: 5,
@@ -162,11 +142,37 @@ describe("the counted facts behind a piece", () => {
     });
 
     expect(facts.map((fact) => fact.kind)).toStrictEqual([
-      "personal-band",
       "personal-piece",
       "personal-flag",
       "cohort-share",
       "estimate",
     ]);
+  });
+});
+
+describe("the counted facts about the Call as a whole (owner, 2026-11-27)", () => {
+  it("are the band's verdicts whenever the Call has a band, zeros included", () => {
+    expect(
+      resultEvidence(
+        { bandFloorC: 5, precip: "damp" },
+        { cold: 0, dialed: 0, warm: 0 },
+      ),
+    ).toStrictEqual([
+      { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 0, warm: 0 },
+    ]);
+    expect(
+      resultEvidence(
+        { bandFloorC: -5, precip: "dry" },
+        { cold: 2, dialed: 7, warm: 1 },
+      ),
+    ).toStrictEqual([
+      { kind: "personal-band", bandFloorC: -5, cold: 2, dialed: 7, warm: 1 },
+    ]);
+  });
+
+  it("are none when the Call has no band, whatever was counted", () => {
+    expect(
+      resultEvidence(undefined, { cold: 2, dialed: 7, warm: 1 }),
+    ).toStrictEqual([]);
   });
 });

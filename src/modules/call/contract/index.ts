@@ -14,6 +14,8 @@ export type {
   EvidenceFact,
   ItemFlag,
   PersonalRun,
+  PieceFact,
+  ResultFact,
   ScoredPiece,
   Scorer,
   WarmRunsWorn,

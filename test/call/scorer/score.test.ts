@@ -29,14 +29,6 @@ import {
   wore,
 } from "./builders";
 
-const NO_BAND_RUNS = {
-  kind: "personal-band",
-  bandFloorC: 5,
-  cold: 0,
-  dialed: 0,
-  warm: 0,
-} as const;
-
 function ids(pieces: readonly { pieceId: string }[]): string[] {
   return pieces.map((piece) => piece.pieceId);
 }
@@ -136,6 +128,9 @@ describe("the scorer's answer", () => {
       verdictsSoFar: 0,
       personalRunsInBand: 0,
       warmRuns: { bandFloorC: 5, worn: [] },
+      evidence: [
+        { kind: "personal-band", bandFloorC: 5, cold: 0, dialed: 0, warm: 0 },
+      ],
       kit: [],
       ranking: [],
     });
@@ -225,7 +220,7 @@ describe("a piece's score (reading 10)", () => {
     const [piece] = callFor({ closet: [aPiece("tee", "tops")] }).ranking;
 
     expect(piece?.score).toBeCloseTo(PRIOR_NO_ESTIMATE, 10);
-    expect(piece?.evidence).toStrictEqual([NO_BAND_RUNS]);
+    expect(piece?.evidence).toStrictEqual([]);
   });
 
   it("starts from the estimate against the feel, and says so", () => {
@@ -236,7 +231,6 @@ describe("a piece's score (reading 10)", () => {
 
     expect(piece?.score).toBeCloseTo(PRIOR_IN_RANGE - 3 * PRIOR_DROP_PER_C, 10);
     expect(piece?.evidence).toStrictEqual([
-      NO_BAND_RUNS,
       { kind: "estimate", pieceId: "tee", range: { lowC: 10 } },
     ]);
   });
@@ -276,7 +270,6 @@ describe("a piece's score (reading 10)", () => {
       10,
     );
     expect(piece?.evidence).toStrictEqual([
-      NO_BAND_RUNS,
       {
         kind: "cohort-share",
         group: "tops",
@@ -320,7 +313,6 @@ describe("a piece's score (reading 10)", () => {
       10,
     );
     expect(result.ranking[0]?.evidence).toStrictEqual([
-      { kind: "personal-band", bandFloorC: 5, cold: 1, dialed: 3, warm: 1 },
       {
         kind: "personal-piece",
         pieceId: "zip",
@@ -344,6 +336,29 @@ describe("a piece's score (reading 10)", () => {
       },
     ]);
     expect(result.personalRunsInBand).toBe(5);
+  });
+
+  it("carries the band's record on the result, once, as the count of runs in band", () => {
+    const worn = [wore("zip", "tops")];
+    const history = [
+      ...runs(3, { verdict: 0, worn }),
+      aRun({ verdict: -1, worn }),
+      aRun({ verdict: 2 }),
+      aRun({ judgedFeelsLikeC: 12, verdict: -2, worn }),
+      aRun({ precip: "damp", verdict: 1, worn }),
+    ];
+    const result = callFor({
+      history,
+      closet: [aPiece("zip", "tops"), aPiece("tee", "tops")],
+    });
+
+    expect(result.evidence).toStrictEqual([
+      { kind: "personal-band", bandFloorC: 5, cold: 1, dialed: 3, warm: 1 },
+    ]);
+    expect(result.personalRunsInBand).toBe(1 + 3 + 1);
+    expect(
+      result.ranking.flatMap((piece) => piece.evidence.map((f) => f.kind)),
+    ).toStrictEqual(["personal-piece"]);
   });
 
   it("layers all three: estimate, then cohort, then the runner's runs", () => {
@@ -383,8 +398,10 @@ describe("a piece's score (reading 10)", () => {
         (5 + 3 + PERSONAL_PRIOR_STRENGTH),
       10,
     );
-    expect(result.ranking[0]?.evidence).toStrictEqual([
+    expect(result.evidence).toStrictEqual([
       { kind: "personal-band", bandFloorC: 5, cold: 3, dialed: 2, warm: 0 },
+    ]);
+    expect(result.ranking[0]?.evidence).toStrictEqual([
       {
         kind: "personal-piece",
         pieceId: "zip",
@@ -913,6 +930,7 @@ describe("a Call with no forecast", () => {
     expect(result.bandFloorC).toBeUndefined();
     expect(result.precip).toBeUndefined();
     expect(result.personalRunsInBand).toBe(0);
+    expect(result.evidence).toStrictEqual([]);
   });
 
   it("is probable for a runner it knows, and no better", () => {

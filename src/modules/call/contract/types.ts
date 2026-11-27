@@ -153,17 +153,22 @@ export const CONFIDENCES = [
 export type Confidence = (typeof CONFIDENCES)[number];
 
 /**
- * A counted fact behind a pick. Evidence lines are templates over these,
- * never generated text.
+ * A counted fact about the Call as a whole: the runner's own verdicts in
+ * its band and class. It is on the result, once, and never on a piece
+ * (owner, 2026-11-27, #1102).
  */
-export type EvidenceFact =
-  | {
-      kind: "personal-band";
-      bandFloorC: number;
-      cold: number;
-      dialed: number;
-      warm: number;
-    }
+export interface ResultFact {
+  kind: "personal-band";
+  bandFloorC: number;
+  cold: number;
+  dialed: number;
+  warm: number;
+}
+
+/**
+ * A counted fact about one piece, or about its garment group.
+ */
+export type PieceFact =
   | {
       kind: "personal-piece";
       pieceId: string;
@@ -189,6 +194,12 @@ export type EvidenceFact =
     }
   | { kind: "estimate"; pieceId: string; range: TempRange };
 
+/**
+ * A counted fact behind a pick. Evidence lines are templates over these,
+ * never generated text.
+ */
+export type EvidenceFact = ResultFact | PieceFact;
+
 export interface ScoredPiece {
   pieceId: string;
   group: UiGroup;
@@ -196,7 +207,10 @@ export interface ScoredPiece {
    * Comparable only within one result.
    */
   score: number;
-  evidence: readonly EvidenceFact[];
+  /**
+   * Facts about this piece or its group, and no others.
+   */
+  evidence: readonly PieceFact[];
 }
 
 /**
@@ -243,6 +257,11 @@ export interface CallResult {
    * Absent when there is no forecast, and so no band.
    */
   warmRuns?: WarmRunsWorn | undefined;
+  /**
+   * The facts about the Call as a whole. Empty when there is no forecast,
+   * and so no band.
+   */
+  evidence: readonly ResultFact[];
   /**
    * At most one piece per group.
    */

@@ -9,7 +9,7 @@ import type {
 } from "../contract";
 import { confidenceOf } from "./confidence";
 import { feelAtEffortC } from "./effort";
-import { evidenceFor } from "./facts";
+import { evidenceFor, resultEvidence } from "./facts";
 import { shouldWearGroup } from "./kit";
 import { cohortCellFor } from "./ladder";
 import {
@@ -112,14 +112,7 @@ function scorePiece(piece: ClosetPiece, counted: Counted): ScoredPiece {
     pieceId,
     group,
     score: shrunkScore(base, pieceRecord(counts)),
-    evidence: evidenceFor({
-      pieceId,
-      scope: reading?.scope,
-      band: counted.band,
-      counts,
-      cell,
-      estimate,
-    }),
+    evidence: evidenceFor({ pieceId, counts, cell, estimate }),
   };
 }
 
@@ -195,6 +188,7 @@ export const score: Scorer = (request) => {
       reading === undefined
         ? undefined
         : warmRunsWorn(runs, request.closet, reading.scope.bandFloorC),
+    evidence: resultEvidence(reading?.scope, counted.band),
     kit: kitFrom(ranking, counted),
     ranking,
   };

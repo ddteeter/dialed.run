@@ -1,5 +1,5 @@
 import { itemFlagSchema } from "../../../lib/contracts";
-import type { CohortCell, EvidenceFact } from "../contract";
+import type { CohortCell, PieceFact, ResultFact } from "../contract";
 import type { BandCount, CallScope, PieceCount } from "./personal";
 import type { EstimateAtFeel } from "./shrinkage";
 
@@ -10,14 +10,6 @@ import type { EstimateAtFeel } from "./shrinkage";
  */
 export interface PieceFacts {
   pieceId: string;
-  /**
-  The Call's band and class; absent with no forecast.
-  */
-  scope: CallScope | undefined;
-  /**
-  The runner's verdicts in the Call's band and class.
-  */
-  band: BandCount;
   /**
   The piece's own record, by band (`pieceCounts`).
   */
@@ -32,20 +24,7 @@ export interface PieceFacts {
   estimate: EstimateAtFeel | undefined;
 }
 
-function bandFacts(facts: PieceFacts): EvidenceFact[] {
-  if (facts.scope === undefined) return [];
-  return [
-    {
-      kind: "personal-band",
-      bandFloorC: facts.scope.bandFloorC,
-      cold: facts.band.cold,
-      dialed: facts.band.dialed,
-      warm: facts.band.warm,
-    },
-  ];
-}
-
-function pieceFacts(facts: PieceFacts): EvidenceFact[] {
+function pieceFacts(facts: PieceFacts): PieceFact[] {
   return facts.counts.map((count) => ({
     kind: "personal-piece",
     pieceId: facts.pieceId,
@@ -55,7 +34,7 @@ function pieceFacts(facts: PieceFacts): EvidenceFact[] {
   }));
 }
 
-function flagFacts(facts: PieceFacts): EvidenceFact[] {
+function flagFacts(facts: PieceFacts): PieceFact[] {
   return facts.counts.flatMap((count) =>
     itemFlagSchema.options
       .filter((flag) => count.flags[flag] > 0)
@@ -69,7 +48,7 @@ function flagFacts(facts: PieceFacts): EvidenceFact[] {
   );
 }
 
-function cohortFacts(cell: CohortCell | undefined): EvidenceFact[] {
+function cohortFacts(cell: CohortCell | undefined): PieceFact[] {
   if (cell === undefined) return [];
   return [
     {
@@ -84,7 +63,7 @@ function cohortFacts(cell: CohortCell | undefined): EvidenceFact[] {
   ];
 }
 
-function estimateFacts(facts: PieceFacts): EvidenceFact[] {
+function estimateFacts(facts: PieceFacts): PieceFact[] {
   if (facts.estimate === undefined) return [];
   return [
     { kind: "estimate", pieceId: facts.pieceId, range: facts.estimate.range },
@@ -92,21 +71,39 @@ function estimateFacts(facts: PieceFacts): EvidenceFact[] {
 }
 
 /**
- * A piece's evidence, in a fixed order: the runner's band, the piece's
- * record band by band (coldest first), its flags the same way (in
- * `itemFlagSchema`'s order within a band), the cohort's share, the
- * estimate.
+ * A piece's evidence, in a fixed order: its record band by band (coldest
+ * first), its flags the same way (in `itemFlagSchema`'s order within a
+ * band), the cohort's share for its group, the estimate.
  *
- * The band's fact is on every piece of a Call that has a band, zeros
- * included: "none of your runs here" is itself a counted fact. With no
- * forecast there is no band, and a piece's own facts name theirs.
+ * Every fact here is about the piece or its group. The band's own record
+ * is the result's (`resultEvidence`).
  */
-export function evidenceFor(facts: PieceFacts): EvidenceFact[] {
+export function evidenceFor(facts: PieceFacts): PieceFact[] {
   return [
-    ...bandFacts(facts),
     ...pieceFacts(facts),
     ...flagFacts(facts),
     ...cohortFacts(facts.cell),
     ...estimateFacts(facts),
+  ];
+}
+
+/**
+ * The Call's own evidence: the runner's verdicts in its band and class,
+ * once, zeros included, since "none of your runs here" is itself a
+ * counted fact. With no forecast there is no band, and so no fact.
+ */
+export function resultEvidence(
+  scope: CallScope | undefined,
+  band: BandCount,
+): ResultFact[] {
+  if (scope === undefined) return [];
+  return [
+    {
+      kind: "personal-band",
+      bandFloorC: scope.bandFloorC,
+      cold: band.cold,
+      dialed: band.dialed,
+      warm: band.warm,
+    },
   ];
 }
