@@ -7,6 +7,7 @@ import type { UiGroup, VerdictValue } from "../../../lib/contracts";
 import type { TempRange } from "../../../lib/contracts/thermal";
 import {
   CONFIDENCES,
+  hasKit,
   type Confidence,
   type ScoredPiece,
   type WornPiece,
@@ -43,7 +44,7 @@ export interface ReplayMetrics extends ConfidenceSplit {
    */
   rebuilt: number;
   /**
-   * Cases whose confidence is not `below-threshold`.
+   * Cases whose result offers a kit (the contract's `hasKit`).
    */
   coverage: Share;
   /**
@@ -69,17 +70,13 @@ export function rate(share: Share): number | undefined {
   return share.of === 0 ? undefined : share.hits / share.of;
 }
 
-function hasKit(outcome: ReplayOutcome): boolean {
-  return outcome.result.confidence !== "below-threshold";
-}
-
 /**
  * On a dialed run, of the distinct groups worn, how many the kit filled
  * with a piece that was worn. Undefined for any other run.
  */
 function agreementOf(outcome: ReplayOutcome): Share | undefined {
   const { worn, verdict } = outcome.replayCase;
-  if (verdict !== 0 || !hasKit(outcome)) return undefined;
+  if (verdict !== 0 || !hasKit(outcome.result.confidence)) return undefined;
   const wornIds = new Set(worn.map((piece) => piece.pieceId));
   const groups = [...new Set(worn.map((piece) => piece.group))];
   const hits = groups.filter((group) =>
@@ -187,7 +184,9 @@ const WANTED: Readonly<Record<Exclude<VerdictValue, 0>, Step>> = {
 function tallyMiss(share: DirectionShare, outcome: ReplayOutcome): void {
   const verdict = outcome.replayCase.verdict;
   if (verdict === 0) return;
-  const direction = hasKit(outcome) ? directionOf(outcome) : undefined;
+  const direction = hasKit(outcome.result.confidence)
+    ? directionOf(outcome)
+    : undefined;
   if (direction === undefined) {
     share.noCall += 1;
     return;
@@ -223,7 +222,7 @@ export function measure(outcomes: readonly ReplayOutcome[]): ReplayMetrics {
     rebuilt: outcomes.filter((o) => o.replayCase.origin === "rebuilt").length,
     ...splitOf(outcomes),
     coverage: {
-      hits: outcomes.filter((o) => hasKit(o)).length,
+      hits: outcomes.filter((o) => hasKit(o.result.confidence)).length,
       of: outcomes.length,
     },
     byConfidence,

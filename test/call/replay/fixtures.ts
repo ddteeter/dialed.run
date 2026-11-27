@@ -86,6 +86,7 @@ export function result(
     confidence,
     verdictsSoFar: 0,
     personalRunsInBand: 0,
+    evidence: [],
     kit,
     ranking: kit,
   };
