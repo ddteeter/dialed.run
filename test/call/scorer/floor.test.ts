@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MIN_RUNNERS } from "../../../src/modules/feed/consensus/consensus";
-import { COHORT_MIN_RUNNERS } from "../../../src/modules/call/scorer";
+import { COHORT_MIN_RUNNERS } from "../../../src/modules/call/contract";
 import { cellsAboveFloor } from "../../../src/modules/call/scorer/floor";
 import { aCell } from "./builders";
 

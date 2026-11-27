@@ -5,11 +5,12 @@
  */
 import type { TempUnit } from "../../../lib/contracts";
 import { bandForms, worksAtForms } from "../../../lib/contracts/measures";
-import type {
-  CohortRung,
-  EvidenceFact,
-  PieceFact,
-  ScoredPiece,
+import {
+  COHORT_MIN_RUNNERS,
+  type CohortRung,
+  type EvidenceFact,
+  type PieceFact,
+  type ScoredPiece,
 } from "../contract";
 import { fill } from "./words";
 import { words } from "./words-data";
@@ -23,12 +24,6 @@ export interface Line {
 }
 
 type Fact<K extends EvidenceFact["kind"]> = Extract<EvidenceFact, { kind: K }>;
-
-/**
- * The fewest distinct runners a cohort share is shown over: D-108's floor,
- * the same 5 as the feed's consensus (`MIN_RUNNERS`; a test pins the two).
- */
-const COHORT_RUNNER_FLOOR = 5;
 
 /**
 "once", "twice", "3 times".
@@ -107,7 +102,7 @@ function cohortLine(
   fact: Fact<"cohort-share">,
   unit: TempUnit,
 ): Line | undefined {
-  if (fact.bandRunners < COHORT_RUNNER_FLOOR) return undefined;
+  if (fact.bandRunners < COHORT_MIN_RUNNERS) return undefined;
   const band = bandForms(fact.bandFloorC, unit);
   const percent = String(percentOf(fact.groupRunners, fact.bandRunners));
   const keys = COHORT_WORDS[fact.rung];
