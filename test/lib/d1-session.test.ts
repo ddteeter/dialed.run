@@ -573,6 +573,14 @@ describe("scopeOutcome's ordering alarm", () => {
 });
 
 describe("primaryDb", () => {
+  it("marks its handle as reading the primary, and no other handle is", () => {
+    // The mark is what `PrimaryCoreDb` is (design 277 §1b): the lint rule
+    // `dialed/batch-primary-reads` reads it from the handle's type.
+    const spy = spiedBinding();
+    expect(primaryDb(spy.binding).readsPrimary).toBe(true);
+    expect(coreDbOver(spy.binding)).not.toHaveProperty("readsPrimary");
+  });
+
   it("is the bare binding outside a request", async () => {
     const spy = spiedBinding();
     await primaryDb(spy.binding).all(sql`select 1`);

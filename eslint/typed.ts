@@ -100,6 +100,18 @@ export function isFunctionLike(node: ts.Node): node is FunctionLike {
 }
 
 /**
+The function a node is written in, if it is in one.
+*/
+export function enclosingFunction(node: ts.Node): FunctionLike | undefined {
+  let current = node.parent;
+  while (!ts.isSourceFile(current)) {
+    if (isFunctionLike(current)) return current;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+/**
  * A function a caller can be found for: declared, a method, or a function
  * held in a variable. A callback written in place is called by whatever it
  * is handed to, which these rules cannot follow.

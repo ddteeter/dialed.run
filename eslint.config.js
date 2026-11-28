@@ -7,6 +7,7 @@ import unicorn from "eslint-plugin-unicorn";
 import tseslint from "typescript-eslint";
 
 import { batchGuarded } from "./eslint/batch-guarded.ts";
+import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
 import { tableWrites } from "./eslint/table-writes.ts";
 
 /**
@@ -442,10 +443,18 @@ export default tseslint.config(
     files: ["src/**/*.ts", "src/**/*.tsx"],
     plugins: {
       dialed: {
-        rules: { "table-writes": tableWrites, "batch-guarded": batchGuarded },
+        rules: {
+          "table-writes": tableWrites,
+          "batch-guarded": batchGuarded,
+          "batch-primary-reads": batchPrimaryReads,
+        },
       },
     },
-    rules: { "dialed/table-writes": "error", "dialed/batch-guarded": "error" },
+    rules: {
+      "dialed/table-writes": "error",
+      "dialed/batch-guarded": "error",
+      "dialed/batch-primary-reads": "error",
+    },
   },
   {
     /**

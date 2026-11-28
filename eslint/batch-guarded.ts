@@ -38,7 +38,7 @@ import ts from "typescript";
 import { tableKeys, type TableKeys } from "./table-keys.ts";
 import {
   declarationOf,
-  isFunctionLike,
+  enclosingFunction,
   isNamedHelper,
   tableReader,
   typedListener,
@@ -137,15 +137,6 @@ function isAsync(fn: FunctionLike): boolean {
 function returnedFrom(fn: FunctionLike): Position {
   if (isAsync(fn)) return ALONE;
   return isNamedHelper(fn) ? { kind: "returned", fn } : BATCHED;
-}
-
-function enclosingFunction(node: ts.Node): FunctionLike | undefined {
-  let current = node.parent;
-  while (!ts.isSourceFile(current)) {
-    if (isFunctionLike(current)) return current;
-    current = current.parent;
-  }
-  return undefined;
 }
 
 /**
