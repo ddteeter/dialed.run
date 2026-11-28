@@ -22,6 +22,16 @@ import type { Rule } from "eslint";
 import ts from "typescript";
 
 import { tableOwners, type OwnersEntry } from "./table-owners.ts";
+import {
+  declarationOf,
+  isFunctionLike,
+  isNamedHelper,
+  tableReader,
+  typedListener,
+  unwrap,
+  type FunctionLike,
+  type Report,
+} from "./typed.ts";
 
 type Kind = "insert" | "update" | "delete";
 
@@ -68,14 +78,6 @@ interface HelperWrite {
   readonly columns: Columns;
 }
 
-type FunctionLike = ts.SignatureDeclaration & { readonly body?: ts.Node };
-
-type Report = (
-  node: ts.Node,
-  messageId: string,
-  data?: Record<string, string>,
-) => void;
-
 const NO_COLUMNS: Columns = { names: [] };
 
 const owners: ReadonlyMap<string, OwnersEntry> = new Map(
@@ -84,25 +86,6 @@ const owners: ReadonlyMap<string, OwnersEntry> = new Map(
 
 function isKind(name: string): name is Kind {
   return KINDS.has(name);
-}
-
-function isProgram(value: unknown): value is ts.Program {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "getTypeChecker" in value &&
-    typeof value.getTypeChecker === "function"
-  );
-}
-
-function programOf(services: unknown): ts.Program | undefined {
-  if (
-    typeof services !== "object" ||
-    services === null ||
-    !("program" in services)
-  )
-    return undefined;
-  return isProgram(services.program) ? services.program : undefined;
 }
 
 /**
@@ -115,33 +98,6 @@ export function areaOf(filename: string): string {
   if (inModule !== undefined) return inModule;
   const inSrc = /\/src\/([^/]+)\//u.exec(path)?.[1];
   return inSrc === undefined ? "src" : `src/${inSrc}`;
-}
-
-function unwrap(expression: ts.Expression): ts.Expression {
-  let current = expression;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isSatisfiesExpression(current)
-  ) {
-    current = current.expression;
-  }
-  return current;
-}
-
-function isFunctionLike(node: ts.Node): node is FunctionLike {
-  return ts.isFunctionLike(node);
-}
-
-/**
- * A function a caller can be found for: declared, a method, or a function
- * held in a variable. A callback written in place is called by whatever it
- * is handed to, which this rule cannot follow.
- */
-function isNamedHelper(fn: FunctionLike): boolean {
-  if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return true;
-  const isExpression = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn);
-  return isExpression && ts.isVariableDeclaration(fn.parent);
 }
 
 /**
@@ -160,6 +116,7 @@ function rootOf(located: Located) {
 }
 
 function createChecks(checker: ts.TypeChecker) {
+  const tables = tableReader(checker);
   const helperCache = new WeakMap<ts.Node, readonly HelperWrite[]>();
   const inProgress = new WeakSet<ts.Node>();
 
@@ -176,49 +133,12 @@ function createChecks(checker: ts.TypeChecker) {
     return type;
   }
 
-  function literalProperty(type: ts.Type, name: string): string | undefined {
-    const property = checker.getPropertyOfType(type, name);
-    if (property === undefined) return undefined;
-    const value = checker.getTypeOfSymbol(property);
-    return value.isStringLiteral() ? value.value : undefined;
-  }
-
-  /**
-   * A drizzle table's `_`, which carries `brand: "Table"` and its name, or
-   * undefined when the type is not a table.
-   */
-  function tableMeta(type: ts.Type): ts.Type | undefined {
-    const underscore = checker.getPropertyOfType(
-      checker.getApparentType(type),
-      "_",
-    );
-    if (underscore === undefined) return undefined;
-    const meta = checker.getTypeOfSymbol(underscore);
-    return literalProperty(meta, "brand") === "Table" ? meta : undefined;
-  }
-
-  function partsOf(type: ts.Type): readonly ts.Type[] {
-    return type.isUnion() ? type.types : [type];
-  }
-
-  function isTable(type: ts.Type): boolean {
-    return partsOf(type).every((part) => tableMeta(part) !== undefined);
-  }
-
   /**
   Every table the value can be, or undefined if one of them has no name.
   */
   function tableNames(located: Located): readonly string[] | undefined {
     const type = typeAt(located);
-    if (type === undefined) return undefined;
-    const names: string[] = [];
-    for (const part of partsOf(type)) {
-      const meta = tableMeta(part);
-      const name = meta && literalProperty(meta, "name");
-      if (name === undefined) return undefined;
-      names.push(name);
-    }
-    return names;
+    return type && tables.namesOf(type);
   }
 
   function parameterOf(identifier: ts.Identifier) {
@@ -272,17 +192,12 @@ function createChecks(checker: ts.TypeChecker) {
   }
 
   function directSite(call: ts.CallExpression): Site | undefined {
-    const callee = call.expression;
-    const argument = call.arguments[0];
-    if (argument === undefined || !ts.isPropertyAccessExpression(callee)) {
-      return undefined;
-    }
-    const kind = callee.name.text;
-    if (!isKind(kind) || !isTable(checker.getTypeAtLocation(argument)))
-      return undefined;
+    const write = tables.tableCall(call);
+    if (write === undefined || !isKind(write.method)) return undefined;
+    const kind = write.method;
     return {
       kind,
-      table: { expression: argument, path: [] },
+      table: { expression: write.table, path: [] },
       columns: kind === "update" ? setArgument(call) : NO_COLUMNS,
     };
   }
@@ -295,16 +210,6 @@ function createChecks(checker: ts.TypeChecker) {
     return argument && { expression: argument, path: origin.path };
   }
 
-  function declarationOf(call: ts.CallExpression): FunctionLike | undefined {
-    const declaration = checker.getResolvedSignature(call)?.getDeclaration();
-    if (declaration === undefined || !isFunctionLike(declaration)) {
-      return undefined;
-    }
-    return declaration.getSourceFile().isDeclarationFile
-      ? undefined
-      : declaration;
-  }
-
   /**
   A helper's columns, seen from one call of it.
   */
@@ -315,7 +220,7 @@ function createChecks(checker: ts.TypeChecker) {
   }
 
   function helperSites(call: ts.CallExpression): readonly Site[] {
-    const declaration = declarationOf(call);
+    const declaration = declarationOf(checker, call);
     if (declaration === undefined) return [];
     const sites: Site[] = [];
     for (const write of helperWrites(declaration)) {
@@ -570,38 +475,20 @@ function createListener(
   context: Rule.RuleContext,
   onUse: OnUse,
 ): Rule.RuleListener {
-  const program = programOf(context.sourceCode.parserServices);
-  const sourceFile = program?.getSourceFile(context.filename);
-  return {
-    Program(node) {
-      if (program === undefined || sourceFile === undefined) {
-        context.report({ node, messageId: "noTypes" });
-        return;
+  return typedListener(context, (program, sourceFile, report) => {
+    const checks = createChecks(program.getTypeChecker());
+    const area = areaOf(context.filename);
+    const visit = (current: ts.Node): void => {
+      if (ts.isCallExpression(current)) {
+        checkCall(checks, current, area, report, onUse);
+      } else if (
+        ts.isIdentifier(current) &&
+        checks.isWritingHelperValue(current)
+      ) {
+        report(current, "helperAsValue");
       }
-      const checks = createChecks(program.getTypeChecker());
-      const area = areaOf(context.filename);
-      const report: Report = (at, messageId, data) => {
-        context.report({
-          loc: {
-            start: context.sourceCode.getLocFromIndex(at.getStart(sourceFile)),
-            end: context.sourceCode.getLocFromIndex(at.getEnd()),
-          },
-          messageId,
-          ...(data !== undefined && { data }),
-        });
-      };
-      const visit = (current: ts.Node): void => {
-        if (ts.isCallExpression(current)) {
-          checkCall(checks, current, area, report, onUse);
-        } else if (
-          ts.isIdentifier(current) &&
-          checks.isWritingHelperValue(current)
-        ) {
-          report(current, "helperAsValue");
-        }
-        ts.forEachChild(current, visit);
-      };
-      visit(sourceFile);
-    },
-  };
+      ts.forEachChild(current, visit);
+    };
+    visit(sourceFile);
+  });
 }

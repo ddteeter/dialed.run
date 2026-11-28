@@ -6,6 +6,7 @@ import sonarjs from "eslint-plugin-sonarjs";
 import unicorn from "eslint-plugin-unicorn";
 import tseslint from "typescript-eslint";
 
+import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { tableWrites } from "./eslint/table-writes.ts";
 
 /**
@@ -439,8 +440,12 @@ export default tseslint.config(
      * checks an update's columns where the map lists a column group.
      */
     files: ["src/**/*.ts", "src/**/*.tsx"],
-    plugins: { dialed: { rules: { "table-writes": tableWrites } } },
-    rules: { "dialed/table-writes": "error" },
+    plugins: {
+      dialed: {
+        rules: { "table-writes": tableWrites, "batch-guarded": batchGuarded },
+      },
+    },
+    rules: { "dialed/table-writes": "error", "dialed/batch-guarded": "error" },
   },
   {
     /**
