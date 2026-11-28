@@ -247,7 +247,8 @@ same set.
    settlement (Art. 21). A micro enterprise is probably exempt from Art. 20
    and 21 (Art. 19), but saying it costs nothing and is the conservative
    version. Verify with counsel.
-6. **Liability cap** left as `[OWNER: …]` with an example amount.
+6. **Liability cap** of US$100, or what the runner paid in the 12 months
+   before the claim if that is more (D-136).
 7. **Three takedowns** as the repeat-infringer line, with withdrawn or
    countered notices not counting.
 8. **A notice may be forwarded** to the poster with the sender's contact
