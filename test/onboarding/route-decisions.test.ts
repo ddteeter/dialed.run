@@ -67,6 +67,7 @@ describe("settingsSectionOrNotFound (round 22, item 20)", () => {
   it("names the two sub-pages there are", () => {
     expect(settingsSectionOrNotFound("units")).toBe("units");
     expect(settingsSectionOrNotFound("sharing")).toBe("sharing");
+    expect(settingsSectionOrNotFound("calibration")).toBe("calibration");
   });
 
   it("is the router's not-found for any other path", () => {

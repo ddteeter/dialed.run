@@ -36,14 +36,14 @@ Account
 end of link, Account @onboarding_# · email, password
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
-link, How you run Currently Run a little cold, +#° offset
+link, How you run Currently a little warm, −#° offset
 How you run
 Currently
-Run a little cold
+a little warm
 ,
-+#°
+−#°
 offset
-end of link, How you run Currently Run a little cold, +#° offset
+end of link, How you run Currently a little warm, −#° offset
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 link, Units Celsius, miles

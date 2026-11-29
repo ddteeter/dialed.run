@@ -29,6 +29,7 @@ import {
   renderWithSlowRoute,
   tapAndWaitSlow,
 } from "../ui/slow-route";
+import { noCalibration } from "./no-calibration";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -58,6 +59,7 @@ const ANSWERED: CurrentSettings = {
   publicProfile: false,
   publicCloset: false,
   username: "maya_runs",
+  place: undefined,
 };
 
 /**
@@ -91,6 +93,32 @@ describe("the index (U1/N)", () => {
     );
   });
 
+  it.each([
+    [2, "Currently very cold, +8° offset"],
+    [1, "Currently a little cold, +4° offset"],
+    [0, "Currently average, 0° offset"],
+    [-1, "Currently a little warm, −4° offset"],
+    [-2, "Currently very warm, −8° offset"],
+  ])(
+    "says answer %i mid-sentence with its short word (#1134)",
+    async (thermalLevel, value) => {
+      await renderWithRouter(
+        <SettingsIndex
+          isStravaConnected={false}
+          current={{ ...ANSWERED, thermalLevel }}
+          username="maya_runs"
+          runReminderEmail
+          isPrivacyReviewDue={false}
+          blockedCount={2}
+          display={undefined}
+          signOut={undefined}
+        />,
+      );
+
+      expect(row(/^How you run/u)).toHaveTextContent(`How you run${value}`);
+    },
+  );
+
   it("says every row's current value, and each opens somewhere", async () => {
     await renderWithRouter(
       <SettingsIndex
@@ -119,10 +147,10 @@ describe("the index (U1/N)", () => {
     expect(row(/^Notifications/u)).toHaveTextContent("Run reminders by email");
     expect(row(/^How you run/u)).toHaveAttribute(
       "href",
-      "/onboarding/calibrate",
+      "/onboarding/settings/calibration",
     );
     expect(row(/^How you run/u)).toHaveTextContent(
-      "Currently About average, 0° offset",
+      "Currently average, 0° offset",
     );
     expect(row(/^Units/u)).toHaveAttribute(
       "href",
@@ -214,7 +242,7 @@ describe("the index (U1/N)", () => {
         .map((link) => link.getAttribute("href")),
     ).toEqual([
       "/account/sign-in",
-      "/onboarding/calibrate",
+      "/onboarding/settings/calibration",
       "/onboarding/settings/units",
     ]);
   });
@@ -233,6 +261,7 @@ describe("the index (U1/N)", () => {
           publicProfile: false,
           publicCloset: false,
           username: undefined,
+          place: undefined,
         }}
         runReminderEmail={false}
         isPrivacyReviewDue={false}
@@ -248,7 +277,9 @@ describe("the index (U1/N)", () => {
     expect(row(/^Privacy New/u)).toHaveTextContent(
       /^PrivacyNew runs private · Not counted$/u,
     );
-    expect(row(/^How you run/u)).toHaveTextContent("−4° offset");
+    expect(row(/^How you run/u)).toHaveTextContent(
+      "Currently very warm, −4° offset",
+    );
     expect(row(/^Blocked runners/u)).toHaveTextContent("0 blocked");
     // An account that has not reached O0 has no handle to show.
     expect(row(/^Account/u)).toHaveTextContent(/^AccountEmail, password$/u);
@@ -465,6 +496,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={SEEN}
+        calibrate={noCalibration()}
       />,
     );
     expect(
@@ -485,6 +517,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={SEEN}
+        calibrate={noCalibration()}
       />,
     );
     expect(
@@ -514,6 +547,52 @@ describe("the sub-pages", () => {
     expect(saveCountInTotals).not.toHaveBeenCalled();
   });
 
+  it("is How you run by its section: a sub-page started on what is saved (#1134)", async () => {
+    const calibrate = noCalibration();
+    await renderWithRouter(
+      <SettingsSectionPage
+        section="calibration"
+        current={{
+          ...ANSWERED,
+          thermalLevel: -2,
+          tempUnit: "c",
+          distanceUnit: "km",
+          place: { label: "Duluth, MN, United States", lat: 46.79, lng: -92.1 },
+        }}
+        isVerified
+        saveUnits={vi.fn()}
+        saveSharing={vi.fn()}
+        saveCountInTotals={vi.fn()}
+        savePublicProfile={vi.fn()}
+        pickUsername={vi.fn()}
+        markPrivacySeen={SEEN}
+        calibrate={calibrate}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "How you run" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/onboarding/settings",
+    );
+    expect(screen.queryByText(/STEP/u)).toBeNull();
+    expect(
+      screen.getByLabelText(/^Sweating in a t-shirt at 40°/u),
+    ).toBeChecked();
+    expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "km" })).toBeChecked();
+    expect(document.querySelector("[data-part='city-chip']")).toHaveTextContent(
+      "Duluth, MN, United States",
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save" }));
+    expect(calibrate.saveCalibration).toHaveBeenCalledWith({
+      data: { thermalLevel: -2 },
+    });
+  });
+
   it("stamp Privacy as seen when it opens, and Units does not (R55·230)", async () => {
     const markPrivacySeen = vi.fn(SEEN);
     const page = (section: "units" | "sharing") => (
@@ -527,6 +606,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={markPrivacySeen}
+        calibrate={noCalibration()}
       />
     );
     const { unmount } = await renderWithRouter(page("units"));
@@ -563,6 +643,7 @@ describe("the sub-pages", () => {
             savePublicProfile={vi.fn()}
             pickUsername={vi.fn()}
             markPrivacySeen={stamp}
+            calibrate={noCalibration()}
           />
         </>
       );
@@ -593,6 +674,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={markPrivacySeen}
+        calibrate={noCalibration()}
       />,
     );
     await waitFor(() => {
@@ -668,6 +750,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={SEEN}
+        calibrate={noCalibration()}
       />,
     );
     const [newRuns, profile, totals] = screen.getAllByRole("heading", {
@@ -756,6 +839,7 @@ describe("the sub-pages", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={SEEN}
+        calibrate={noCalibration()}
       />,
     );
     expect(

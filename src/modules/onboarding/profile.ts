@@ -328,6 +328,13 @@ export interface CurrentSettings extends Preferences {
    * absent only for a runner who has not claimed one yet.
    */
   username: string | undefined;
+  /**
+   * Where the runner runs, as Settings › How you run starts on it (#1134):
+   * the saved name, if there is one, and its coordinates. `undefined`
+   * when there are no coordinates, since a name with nothing under it
+   * gets no weather.
+   */
+  place: { label: string | undefined; lat: number; lng: number } | undefined;
 }
 
 /**
@@ -368,7 +375,21 @@ export async function currentSettings(
     publicProfile: row?.publicProfile ?? false,
     publicCloset: row?.publicCloset ?? false,
     username: row?.username ?? undefined,
+    place: savedPlace(row),
   };
+}
+
+/**
+The row's place, when it has coordinates to stand on.
+*/
+function savedPlace(
+  row:
+    | Pick<typeof userProfiles.$inferSelect, "cityLabel" | "lat" | "lng">
+    | undefined,
+): CurrentSettings["place"] {
+  return row === undefined || row.lat === null || row.lng === null
+    ? undefined
+    : { label: row.cityLabel ?? undefined, lat: row.lat, lng: row.lng };
 }
 
 /**

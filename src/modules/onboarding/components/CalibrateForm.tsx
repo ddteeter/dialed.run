@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { thermalOffsetLabel, thermalScale } from "../../../lib/contracts";
 import type { CityLookup } from "../../../lib/contracts/city-lookup";
-import type { DistanceUnit, TempUnit, Units } from "../../../lib/contracts";
+import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
 import {
   Bracketed,
   ChoiceList,
@@ -22,6 +22,8 @@ import type { FieldProps } from "../../../ui";
 import { calibrationInput } from "../inputs";
 import { chipPlaceName } from "../../../lib/place-name";
 import type { Calibration } from "../inputs";
+import { calibrationPayload } from "../calibration-start";
+import type { CalibrationStart, Place } from "../calibration-start";
 import { UNIT_LABELS, UnitFields } from "./UnitFields";
 
 const LABELS = {
@@ -56,42 +58,18 @@ function offsetLabels(unit: TempUnit): Record<string, string> {
   );
 }
 
-/**
- * Where the runner runs, once there is an answer: a typed city the lookup
- * found (its name and coordinates), or the browser's coordinates alone.
- */
-interface Place {
-  label?: string | undefined;
-  lat: number;
-  lng: number;
-  /**
-  Find's stamp on a found city, handed back with it.
-  */
-  stamp?: string | undefined;
-}
-
 type Coordinates = { lat: number; lng: number } | undefined;
 
 /**
- * Screen O1 — "one question does the calibration" — with round 22's
- * answer for the location step (item 19).
- *
- * **Only the first question is required.** A denied geolocation permission
- * must not block onboarding (requirement 1), so the city is picked, typed,
- * located or left blank, and the units default from the locale. Someone
- * can finish having answered one thing, which is the two-tap target.
+ * What the calibration form is handed: where it starts, and the four
+ * things it calls.
  */
-export function CalibrateForm({
-  defaults,
-  locate,
-  lookUpCity,
-  saveCalibration,
-  onSaved,
-}: Readonly<{
+export type CalibrateFormProps = Readonly<{
   /**
-  Units guessed from the browser's locale, editable here.
-  */
-  defaults: Units;
+   * Where the form starts: O1 from the locale's guess, Settings › How you
+   * run from what is saved (`calibration-start.ts`).
+   */
+  start: CalibrationStart;
   /**
    * Asks the browser where the runner is. Resolves to nothing when the
    * permission is denied — a refusal is an answer, not an error, so it
@@ -106,17 +84,41 @@ export function CalibrateForm({
   lookUpCity: LookUpCity;
   saveCalibration: (input: { data: Calibration }) => Promise<unknown>;
   /**
-   * Where O1 goes next. A prop rather than a `navigate` inside the action,
-   * because the contract is announce-*then*-move (R-44).
+   * Where the form goes once saved. A prop rather than a `navigate`
+   * inside the action, because the contract is announce-*then*-move
+   * (R-44).
    */
   onSaved: () => void;
-}>): JSX.Element {
-  const [thermalLevel, setThermalLevel] = useState<string | undefined>();
+}>;
+
+/**
+ * Screen O1 — "one question does the calibration" — with round 22's
+ * answer for the location step (item 19).
+ *
+ * **Only the first question is required.** A denied geolocation permission
+ * must not block onboarding (requirement 1), so the city is picked, typed,
+ * located or left blank, and the units default from the locale. Someone
+ * can finish having answered one thing, which is the two-tap target.
+ *
+ * **Settings › How you run asks it again** (#1134), starting on what is
+ * saved, and sends back only what the runner changed.
+ */
+export function CalibrateForm({
+  start,
+  locate,
+  lookUpCity,
+  saveCalibration,
+  onSaved,
+}: CalibrateFormProps): JSX.Element {
+  // The saved answer and place in settings; none on O1.
+  const [thermalLevel, setThermalLevel] = useState(
+    start.thermalLevel?.toString(),
+  );
   const [typed, setTyped] = useState("");
-  const [place, setPlace] = useState<Place>();
-  const [tempUnit, setTempUnit] = useState<TempUnit>(defaults.temp);
+  const [place, setPlace] = useState(start.place);
+  const [tempUnit, setTempUnit] = useState<TempUnit>(start.units.temp);
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(
-    defaults.distance,
+    start.units.distance,
   );
 
   const form = useFormSubmit({
@@ -135,15 +137,15 @@ export function CalibrateForm({
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.submit({
-          thermalLevel: Number(thermalLevel),
-          cityLabel: place === undefined ? typedCity(typed) : place.label,
-          lat: place?.lat,
-          lng: place?.lng,
-          stamp: place?.stamp,
-          tempUnit,
-          distanceUnit,
-        });
+        void form.submit(
+          calibrationPayload(start, {
+            thermalLevel,
+            typed,
+            place,
+            tempUnit,
+            distanceUnit,
+          }),
+        );
       }}
     >
       <FormStatus>{form.status}</FormStatus>
@@ -200,7 +202,9 @@ export function CalibrateForm({
         retryRef={form.retryRef}
       />
       <SubmitButton
-        label="Start running"
+        // O1's step ends the step; the settings sub-page's is a Save like
+        // every other sub-page's.
+        label={start.from === "profile" ? "Save" : "Start running"}
         pendingLabel="Saving"
         pending={form.pending}
       />
@@ -209,14 +213,6 @@ export function CalibrateForm({
 }
 
 type LookUpCity = (input: { data: { label: string } }) => Promise<CityLookup>;
-
-/**
- * A typed city is an answer only once found; a blank field is no answer
- * at all.
- */
-function typedCity(typed: string): string | undefined {
-  return typed.trim() === "" ? undefined : typed;
-}
 
 /**
  * The three pieces of `useFormSubmit` a single field needs, travelling

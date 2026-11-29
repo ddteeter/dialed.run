@@ -22,6 +22,7 @@ import {
 import { SettingsSectionPage } from "../../src/modules/onboarding/components/SettingsSubPage";
 import type { CurrentSettings } from "../../src/modules/onboarding/profile";
 import type { PublicProfileState } from "../../src/modules/onboarding/public-profile";
+import { noCalibration } from "./no-calibration";
 
 /**
  * Settings › Privacy's PUBLIC PROFILE group (D-151; round 41 #86b).
@@ -194,6 +195,7 @@ const PUBLIC_DEFAULT: CurrentSettings = {
   publicProfile: true,
   publicCloset: true,
   username: "maya_runs",
+  place: undefined,
 };
 
 function privacy(
@@ -217,6 +219,7 @@ function privacy(
       savePublicProfile={savePublicProfile}
       pickUsername={pickUsername}
       markPrivacySeen={() => Promise.resolve()}
+      calibrate={noCalibration()}
     />
   );
 }
@@ -275,6 +278,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
         markPrivacySeen={() => Promise.resolve()}
+        calibrate={noCalibration()}
       />,
     );
     const status = screen.getByRole("status");
@@ -520,6 +524,7 @@ const NO_HANDLE: CurrentSettings = {
   publicProfile: false,
   publicCloset: false,
   username: undefined,
+  place: undefined,
 };
 
 describe("Privacy before the runner has a handle (round 42 #92)", () => {
