@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   domainOf,
   isOwnHost,
+  isSiteName,
   linkDomainOf,
   siteOf,
+  typedSite,
   withoutRootDot,
 } from "../../src/lib/domain";
 
@@ -112,5 +114,33 @@ describe("the DNS root's trailing dot (SA-L04)", () => {
     expect(withoutRootDot("spam.example..")).toBe("spam.example.");
     expect(withoutRootDot("spam.example")).toBe("spam.example");
     expect(withoutRootDot("")).toBe("");
+  });
+});
+
+describe("what an operator typed into the denylist (#1166)", () => {
+  it("takes an https link's site, and a bare host as siteOf shapes it", () => {
+    expect(typedSite("https://www.Spam.Example/some/page")).toBe(
+      "spam.example",
+    );
+    expect(typedSite("  WWW.Shop.Spam.Example. ")).toBe("shop.spam.example");
+  });
+
+  it("leaves what is not an https link as typed, for isSiteName to refuse", () => {
+    expect(typedSite(`${INSECURE}/page`)).toBe(`${INSECURE}/page`);
+    expect(typedSite("spam.example/page")).toBe("spam.example/page");
+  });
+
+  it("names a site of two or more labels, and nothing else", () => {
+    expect(isSiteName("spam.example")).toBe(true);
+    expect(isSiteName("shop.spam-1.example")).toBe(true);
+    expect(isSiteName("xn--bcher-kva.example")).toBe(true);
+    expect(isSiteName("example")).toBe(false);
+    expect(isSiteName("spam.example/page")).toBe(false);
+    expect(isSiteName("spam..example")).toBe(false);
+    expect(isSiteName(".spam.example")).toBe(false);
+    expect(isSiteName("spam.example.")).toBe(false);
+    expect(isSiteName("spam_x.example")).toBe(false);
+    expect(isSiteName("x spam.example")).toBe(false);
+    expect(isSiteName("spam.example x")).toBe(false);
   });
 });

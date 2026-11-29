@@ -161,6 +161,8 @@ describe("DeskShell", () => {
       "Duplicates",
       "Codes",
       "Runners",
+      // #1166: undrawn; its place is Design 379's marked guess.
+      "Domains",
     ]);
   });
 
@@ -185,6 +187,7 @@ describe("DeskShell", () => {
       // R55·194: Codes, its own destination beside Access.
       ["Codes", "/desk/codes"],
       ["Runners", "/desk/runners"],
+      ["Domains", "/desk/domains"],
     ]);
   });
 
@@ -695,6 +698,7 @@ describe("DeskPage", () => {
       "Duplicates",
       "Codes",
       "Runners",
+      "Domains",
     ]);
   });
 
@@ -708,6 +712,7 @@ describe("DeskPage", () => {
       "duplicates",
       "codes",
       "runners",
+      "domains",
     ] as const) {
       const { unmount } = await renderUnderDesk(desk({}), () => (
         <DeskPage current={current}>
@@ -738,6 +743,7 @@ describe("DeskPage", () => {
       duplicates: "column",
       codes: "page",
       runners: "page",
+      domains: "column",
     });
   });
 

@@ -254,6 +254,14 @@ export function refusalMessage(result: FormRefusal): string {
 }
 
 /**
+ * The Turnstile answer a public form's request carries beside its fields
+ * (Au5's request access, design 136's takedown): what the widget handed
+ * the form, or nothing when it could not run. One schema, so the two
+ * requests cannot cap it differently.
+ */
+export const turnstileTokenSchema = z.string().max(2048).optional();
+
+/**
  * The headers sign-up carries its code and Turnstile token in. Better
  * Auth's body is its own (unknown fields are refused or dropped), so the
  * two ride beside it, where its `before` hook reads them.

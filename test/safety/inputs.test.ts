@@ -11,6 +11,7 @@ import {
   denyDomainInput,
   fileReportInput,
   takedownRequestInput,
+  undenyDomainInput,
 } from "../../src/modules/safety/inputs";
 import {
   counterNoticeInput,
@@ -240,62 +241,93 @@ describe("banning", () => {
 });
 
 describe("denying a domain", () => {
-  it("accepts a bare host", () => {
-    expect(denyDomainInput.parse({ domain: "spam.example" })).toMatchObject({
-      domain: "spam.example",
-    });
+  const why = "counterfeit shop";
+
+  it("accepts a bare host, as the site it names", () => {
+    expect(
+      denyDomainInput.parse({ domain: "WWW.Spam.Example", reason: why }),
+    ).toStrictEqual({ domain: "spam.example", reason: why });
   });
 
-  it("accepts a whole URL, because that is what a reviewer has pasted", () => {
-    // Deliberately loose — `domainOf` normalises either form to the same
-    // stored value, and a strict pattern would reject the thing most
-    // likely to be in the clipboard.
+  it("takes a whole https link's site, because that is what a reviewer has pasted", () => {
+    // The confirm names this site (#1166), so the operator confirms the
+    // row that will be written.
     expect(
-      denyDomainInput.safeParse({ domain: "https://spam.example/page" })
-        .success,
-    ).toBe(true);
+      denyDomainInput.parse({
+        domain: "https://www.shop.spam.example/page?x=1",
+        reason: why,
+      }).domain,
+    ).toBe("shop.spam.example");
+  });
+
+  it("takes a link longer than any domain, by its site", () => {
+    const link = `https://spam.example/${"x".repeat(300)}`;
+    expect(denyDomainInput.parse({ domain: link, reason: why }).domain).toBe(
+      "spam.example",
+    );
   });
 
   it("refuses an empty domain, in the reviewer's words", () => {
-    const result = denyDomainInput.safeParse({ domain: "" });
+    const result = denyDomainInput.safeParse({ domain: "  ", reason: why });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe("Enter a domain.");
   });
 
-  it("refuses something with spaces in it", () => {
-    const result = denyDomainInput.safeParse({ domain: "two words" });
+  it.each([
+    ["two words", "a space"],
+    ["spam.example/page", "a path"],
+    ["example", "a lone TLD"],
+    [["http", "://spam.example/page"].join(""), "an http link"],
+  ])("refuses %s (%s), which would be stored as typed", (domain) => {
+    const result = denyDomainInput.safeParse({ domain, reason: why });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe(
-      "A domain has no spaces in it.",
+      "That isn't a domain or an https link.",
     );
   });
 
-  it("refuses one longer than any real domain, and says so", () => {
-    const result = denyDomainInput.safeParse({ domain: "x".repeat(254) });
+  it("refuses a site longer than any real domain, and says so", () => {
+    const site = `${"x".repeat(250)}.example`;
+    const result = denyDomainInput.safeParse({ domain: site, reason: why });
     expect(result.success).toBe(false);
+    expect(result.error?.issues).toHaveLength(1);
     expect(result.error?.issues[0]?.message).toBe(
       "That is longer than any real domain.",
     );
+    expect(
+      denyDomainInput.safeParse({
+        domain: `${"x".repeat(245)}.example`,
+        reason: why,
+      }).success,
+    ).toBe(true);
   });
 
   it("trims what was pasted, because a clipboard carries whitespace", () => {
     // Untrimmed, the stored domain would be " spam.example" and would
     // never match the host of a link anyone actually saved.
-    expect(denyDomainInput.parse({ domain: "  spam.example  " }).domain).toBe(
-      "spam.example",
-    );
+    expect(
+      denyDomainInput.parse({ domain: "  spam.example  ", reason: why }).domain,
+    ).toBe("spam.example");
   });
 
-  it("makes the reason optional", () => {
+  it("requires a reason (owner, 2026-11-29): the row is the only record of why", () => {
+    for (const reason of [undefined, "", " ".repeat(3)]) {
+      const result = denyDomainInput.safeParse({
+        domain: "spam.example",
+        reason,
+      });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toStrictEqual(["reason"]);
+    }
     expect(
-      denyDomainInput.parse({ domain: "spam.example" }).reason,
-    ).toBeUndefined();
+      denyDomainInput.safeParse({ domain: "spam.example", reason: "  " }).error
+        ?.issues[0]?.message,
+    ).toBe("Say why.");
   });
 
   it("trims the reason and caps it", () => {
-    // The same treatment the domain gets. Without the cap a reviewer can
-    // paste a page into a column the review UI renders inline; without
-    // the trim, "   " is a reason.
+    // Without the cap a reviewer can paste a page into a column the Desk
+    // renders inline; without the trim, "   " is a reason.
     expect(
       denyDomainInput.parse({ domain: "spam.example", reason: "  spam  " })
         .reason,
@@ -303,9 +335,28 @@ describe("denying a domain", () => {
     expect(
       denyDomainInput.safeParse({
         domain: "spam.example",
-        reason: "x".repeat(501),
+        reason: "x".repeat(500),
       }).success,
-    ).toBe(false);
+    ).toBe(true);
+    const long = denyDomainInput.safeParse({
+      domain: "spam.example",
+      reason: "x".repeat(501),
+    });
+    expect(long.error?.issues[0]?.message).toBe(
+      "Keep it under 500 characters.",
+    );
+  });
+});
+
+describe("undenying a domain", () => {
+  it("takes the row's domain, trimmed", () => {
+    expect(undenyDomainInput.parse({ domain: " spam.example " })).toStrictEqual(
+      { domain: "spam.example" },
+    );
+  });
+
+  it("refuses an empty one", () => {
+    expect(undenyDomainInput.safeParse({ domain: " " }).success).toBe(false);
   });
 });
 

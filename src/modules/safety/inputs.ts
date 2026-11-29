@@ -13,10 +13,12 @@
  */
 import { z } from "zod";
 
+import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { isoDayOf } from "../../lib/contracts/age";
 import { HOLD_CAUSES, REVIEW_SOURCES } from "../../lib/contracts/hold-causes";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
+import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 
@@ -307,18 +309,40 @@ export const banUserInput = z.object({
   rule: closureRuleSchema,
 });
 
+/**
+ * The Desk's Deny domain (#1166). What the operator typed becomes the site
+ * `denyDomain` will store (`typedSite`), so the form's confirm names the
+ * row, and anything that is not a site is refused here rather than stored
+ * as typed: an http link, a path, a lone TLD. Still loose about the shape
+ * of the input: a reviewer most often has a whole link in the clipboard.
+ */
 export const denyDomainInput = z.object({
   domain: z
     .string()
     .trim()
     .min(1, "Enter a domain.")
-    .max(253, "That is longer than any real domain.")
-    // Deliberately loose: the review flow pastes whatever it has, and
-    // `domainOf` normalises a full URL or a bare host to the same stored
-    // value. A strict pattern here would reject the URL a reviewer is
-    // most likely to have in their clipboard.
-    .refine((value) => !value.includes(" "), "A domain has no spaces in it."),
-  reason: z.string().trim().max(500).optional(),
+    .transform((value) => typedSite(value))
+    .refine((site) => isSiteName(site), "That isn't a domain or an https link.")
+    .refine(
+      (site) => site.length <= 253,
+      "That is longer than any real domain.",
+    ),
+  /**
+   * Required (owner, 2026-11-29): an undeny reads it first, and it is the
+   * only record of why the domain was denied.
+   */
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Say why.")
+    .max(500, "Keep it under 500 characters."),
+});
+
+/**
+ * The Desk's Undeny (#1166): the row's own domain, as the list shows it.
+ */
+export const undenyDomainInput = z.object({
+  domain: z.string().trim().min(1).max(253),
 });
 
 /**
@@ -326,7 +350,7 @@ export const denyDomainInput = z.object({
  * Turnstile answer riding beside it, as Au5's request carries one.
  */
 export const takedownRequestInput = takedownRequestSchema.extend({
-  turnstileToken: z.string().max(2048).optional(),
+  turnstileToken: turnstileTokenSchema,
 });
 
 /**

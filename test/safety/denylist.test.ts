@@ -15,7 +15,11 @@ import {
   isDeniedLink,
   isDeniedOnLanding,
 } from "../../src/modules/safety/rules";
-import { denyDomain } from "../../src/modules/safety/rules/denylist";
+import {
+  deniedDomains,
+  denyDomain,
+  undenyDomain,
+} from "../../src/modules/safety/rules/denylist";
 
 import { makeUser, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
@@ -402,3 +406,106 @@ async function expectNoLanding(url: string): Promise<void> {
     .where(eq(linkLandings.url, url));
   expect(rows).toEqual([]);
 }
+
+describe("the Desk's list of denied domains (#1166)", () => {
+  beforeEach(resetSafetyTables);
+
+  it("lists every row newest first, with its reason and who added it", async () => {
+    const operator = await makeUser({ username: "ops_owner" });
+    // Newest is not first by name, so an order by domain fails here.
+    await core()
+      .insert(domainDenylist)
+      .values([
+        {
+          domain: "bit.ly",
+          addedBy: "seed",
+          reason: "link shortener",
+          createdAt: 100,
+        },
+        {
+          domain: "zzz.example",
+          addedBy: operator,
+          reason: "spam",
+          createdAt: 300,
+        },
+        {
+          domain: "aaa.example",
+          addedBy: operator,
+          reason: "fraud",
+          createdAt: 200,
+        },
+      ]);
+
+    expect(await deniedDomains()).toStrictEqual([
+      {
+        domain: "zzz.example",
+        reason: "spam",
+        who: "@ops_owner",
+        createdAt: 300,
+      },
+      {
+        domain: "aaa.example",
+        reason: "fraud",
+        who: "@ops_owner",
+        createdAt: 200,
+      },
+      {
+        domain: "bit.ly",
+        reason: "link shortener",
+        who: "seed",
+        createdAt: 100,
+      },
+    ]);
+  });
+
+  it("orders rows of one moment by domain", async () => {
+    await core()
+      .insert(domainDenylist)
+      .values([
+        { domain: "tinyurl.com", addedBy: "seed", reason: "s", createdAt: 100 },
+        { domain: "bit.ly", addedBy: "seed", reason: "s", createdAt: 100 },
+      ]);
+    const listed = await deniedDomains();
+    expect(listed.map(({ domain }) => domain)).toStrictEqual([
+      "bit.ly",
+      "tinyurl.com",
+    ]);
+  });
+
+  it("names no one for a row whose adder has no handle", async () => {
+    await core().insert(domainDenylist).values({
+      domain: "spam.example",
+      addedBy: "gone-account",
+      createdAt: 100,
+    });
+    expect(await deniedDomains()).toStrictEqual([
+      {
+        domain: "spam.example",
+        reason: undefined,
+        who: undefined,
+        createdAt: 100,
+      },
+    ]);
+  });
+});
+
+describe("undenying a domain (#1166)", () => {
+  beforeEach(resetSafetyTables);
+
+  it("lifts the denial for the domain and every host under it", async () => {
+    await denyDomain("spam.example", await makeUser(), "spam");
+    await denyDomain("other.example", await makeUser(), "spam");
+
+    await undenyDomain("spam.example");
+
+    expect(await isDeniedLink("https://spam.example/x")).toBe(false);
+    expect(await isDeniedLink("https://shop.spam.example/x")).toBe(false);
+    expect(await isDeniedLink("https://other.example/x")).toBe(true);
+  });
+
+  it("leaves a parent's denial standing", async () => {
+    await denyDomain("spam.example", await makeUser(), "spam");
+    await undenyDomain("shop.spam.example");
+    expect(await isDeniedLink("https://shop.spam.example/x")).toBe(true);
+  });
+});

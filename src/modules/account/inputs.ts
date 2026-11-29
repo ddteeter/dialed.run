@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import { requestAccessSchema, themeChoiceSchema } from "../../lib/contracts";
+import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { rowIdSchema } from "../../lib/ids";
 
 /**
@@ -44,7 +45,7 @@ export { changeEmailSchema as changeEmailInput } from "../../lib/contracts";
  * Turnstile token the widget handed the form.
  */
 export const requestAccessInput = requestAccessSchema.extend({
-  turnstileToken: z.string().max(2048).optional(),
+  turnstileToken: turnstileTokenSchema,
 });
 
 /**
