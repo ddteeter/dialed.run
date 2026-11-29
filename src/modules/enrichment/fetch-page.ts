@@ -66,8 +66,18 @@ const MAX_REDIRECTS = 5;
  * is not here on purpose: a page that does not exist does not exist from a
  * residential address either, and paying a credit to learn that twice is
  * the wrong kind of thorough.
+ *
+ * 520 is the one Cloudflare code here (#1263, design 297; seen in
+ * production). It is a shop's origin answering our request with
+ * something empty or unexpected, which is what a filter that drops a
+ * Worker's request looks like from our side. The rest of the 52x family
+ * would fail the proxy too, on the same path from the shop's edge to its
+ * origin. A refused or unanswered connection (521, 522) comes before any
+ * request is seen. Routing and TLS (523, 525, 526) fail for every
+ * visitor. A slow origin (524) is past our timeout. 530 is about the
+ * hostname.
  */
-const REFUSALS = new Set([401, 403, 429, 503]);
+const REFUSALS = new Set([401, 403, 429, 503, 520]);
 
 /**
  * A literal address in a range that must never be reachable from a fetch.

@@ -61,8 +61,8 @@ the proxy. The step goes in `docs/launch/deployment-plan/297-closet-enrichment.m
 - New route files: none
 - New bindings/queues/crons: **none**
 - Screens: Closet C's WORKS AT (R-94, design 174); behaviour only, no
-  drawing changes. No flow story changes: the proxy step's guard
-  ("on a refusal") is unchanged, and only the set behind it grows.
+  drawing changes. The enrichment flow's proxy guard names the
+  codes, so `docs/diagrams/flows/enrichment.c4` gains 520.
 
 ## Test plan
 
