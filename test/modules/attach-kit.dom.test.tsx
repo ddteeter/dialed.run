@@ -873,7 +873,7 @@ describe("AttachKit: the closet picker", () => {
 
     // The drawn conditions first, then the sheet's own words for it.
     const filter = screen.getByRole("button", {
-      name: "Feels like 37 degrees, damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     expect(filter).toHaveAttribute("aria-pressed", "true");
     await user.click(filter);
@@ -1284,7 +1284,7 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier", "TopSinglet"]);
     expect(
       screen.getByRole("button", {
-        name: "Feels like 37 degrees, damp, matches conditions",
+        name: "feels 37° damp, matches conditions",
       }),
     ).toHaveAttribute("aria-pressed", "true");
     // The row still says what matches; the count of what shows grows.
@@ -1333,7 +1333,7 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     await pickTheSingletUnderAll(user);
 
     const filter = screen.getByRole("button", {
-      name: "Feels like 37 degrees, damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     await user.click(filter);
     expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
@@ -2227,7 +2227,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
     await renderWithRouter(attach());
 
     const chip = screen.getByRole("button", {
-      name: "Feels like 37 degrees, damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     // A pill sized to its words, hit at 44 by the seam.
     expect(chip).toHaveClass("target-seam", "h-8", "rounded-pill");
@@ -2247,7 +2247,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
       name: "Or pick from the closet",
     });
     const chip = screen.getByRole("button", {
-      name: "Feels like 37 degrees, damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     expect(heading.nextElementSibling).toBe(chip.parentElement);
     expect(chip.parentElement?.firstElementChild).toBe(chip);

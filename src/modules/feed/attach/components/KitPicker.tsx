@@ -85,15 +85,12 @@ function totalLine(group: PickerGroup): string {
 }
 
 /**
- * The conditions as the filter chip names them — "feels 37° damp", said
- * "Feels like 37 degrees, damp". Feels-like, because it is the number the
- * filter matches on (#1256; the owner's words, 2026-11-29), in
- * `measuredLine`'s own feels-like form, as the This run card draws it.
+ * The conditions as the filter chip names them — "feels 37° damp".
+ * Feels-like, because it is the number the filter matches on (#1256; the
+ * owner's words, 2026-11-29), in `measuredLine`'s own feels-like form, as
+ * the This run card draws it.
  */
-export function conditionsWords(
-  conditions: Conditions,
-  units: Units,
-): { shown: string; said: string } {
+export function conditionsWords(conditions: Conditions, units: Units): string {
   return measuredLine(
     [
       [
@@ -102,7 +99,7 @@ export function conditionsWords(
       ],
     ],
     units,
-  );
+  ).shown;
 }
 
 /**
@@ -303,13 +300,13 @@ export function KitList({
             isOn={isFiltered}
             // The drawn conditions first, then what the chip does, in
             // the words the sheet's own chip uses.
-            label={`${conditionsWords(conditions, units).said}, matches conditions`}
+            label={`${conditionsWords(conditions, units)}, matches conditions`}
             onToggle={() => {
               onFilter(!isFiltered);
               onStatus(showingLine(!isFiltered));
             }}
           >
-            {conditionsWords(conditions, units).shown}
+            {conditionsWords(conditions, units)}
           </FilterChip>
           <Mono step="xs" className="text-muted">
             {showingLine(isFiltered)}
@@ -520,7 +517,7 @@ function PickBody({
         <Mono step="xs" className="text-muted">
           {conditions === undefined
             ? `${String(group.items.length)} pieces`
-            : `${String(group.matchCount)} of ${String(group.items.length)} match ${conditionsWords(conditions, units).shown}`}
+            : `${String(group.matchCount)} of ${String(group.items.length)} match ${conditionsWords(conditions, units)}`}
         </Mono>
         <Mono step="xs">{chosen} selected</Mono>
       </div>

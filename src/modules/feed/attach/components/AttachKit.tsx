@@ -841,7 +841,7 @@ function MostLikely({
   // since, or gone — is not drawn, so it is not sent either. The server
   // refuses a retired one regardless.
   const shown = suggestion.itemIds.filter((itemId) => names.has(itemId));
-  const from = conditionsWords(suggestion.conditions, units).shown;
+  const from = conditionsWords(suggestion.conditions, units);
 
   return (
     <div

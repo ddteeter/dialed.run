@@ -5,10 +5,12 @@ neither change, so the words are the owner's and the drawings are
 guesses, each waiting on its Design ask.
 
 - **The filter is feels-like (#1256).** A2's chip reads `feels 37° damp`,
-  not the board's `41° DAMP`, and is said "Feels like 37 degrees, damp,
-  matches conditions". A2b's meta line reads `2 of 3 match feels 37°
-damp`. The owner chose these words on 2026-11-29, on #1256. They use the
-  feels-like form `measuredLine` already draws on the This run card.
+  not the board's `41° DAMP`. Its name is the visible words, then
+  "matches conditions" (`feels 37° damp, matches conditions`): WCAG 2.5.3
+  wants the visible label inside the accessible name. A2b's meta line
+  reads `2 of 3 match feels 37° damp`. The owner chose these words on
+  2026-11-29, on #1256. They use the feels-like form `measuredLine`
+  already draws on the This run card.
 - **Most likely names feels-like too (#1256).** `Checking what you wore
 at feels 37°`, `No usual kit at feels 37° yet.` and `Most likely · from
 feels 39° damp, Aug 14`, replacing round 22's `at 41°` and A2's `FROM
