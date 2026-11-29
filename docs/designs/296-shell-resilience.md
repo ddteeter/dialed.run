@@ -26,15 +26,15 @@ in a tab, every later failure goes straight to the error screen, where
 - `classifyFailure` gains a `load` kind, ahead of the `TypeError` branch,
   decided by TanStack's own `isModuleNotFoundError` from `@tanstack/router-core`
   (derive, don't mirror: no second copy of the three engines' messages).
-- `lib/browser/reload-once.ts`: `reloadOnce(storage, now)` reloads unless it
-  already reloaded in the last 60 s, so the guard never loops and a later
+- `lib/browser/reload-once.ts`: `didReloadOnce({ storage, now, reload })` reloads unless it
+  already reloaded in the last 60 s (whole seconds, `lib/now`), so the guard never loops and a later
   deploy in the same tab can still recover. Storage that throws counts as
   "already reloaded".
-- `RouteFailed` handles a `load` failure by calling `reloadOnce`. If the
+- `RouteFailed` handles a `load` failure by calling `didReloadOnce`. If the
   guard refuses, it shows the band with the new cause line and **Reload**
   (RootCrashedState's existing label) in place of Try again, because
   `router.invalidate()` never re-fetches a module the browser marked failed.
-- **No `vite:preloadError` listener.** That event fires for *every* dynamic
+- **No `vite:preloadError` listener.** That event fires for _every_ dynamic
   import, including ones inside a form (the photo blur). A reload there throws
   away what the runner typed. Route failures already show a dead screen, so
   reloading there loses nothing.

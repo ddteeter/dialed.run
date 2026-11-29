@@ -10,6 +10,7 @@ import {
 import type { ConfirmTrigger } from "../lib/auth-signal";
 import type { CarriedForm } from "../lib/carried-form";
 import { controlRefusalMessage } from "../lib/control-refusal";
+import { isModuleLoadFailure } from "../lib/import-failure";
 import { DURATION } from "./motion";
 import { useSessionLapse } from "./session-lapse";
 import type { AnswerSessionLapse } from "./session-lapse";
@@ -47,7 +48,14 @@ Field name -> the one sentence to show under it.
 export type FieldErrors = Record<string, string>;
 
 export interface FormFailure {
-  kind: "network" | "server" | "session" | "terms" | "unconfirmed" | "refused";
+  kind:
+    | "network"
+    | "load"
+    | "server"
+    | "session"
+    | "terms"
+    | "unconfirmed"
+    | "refused";
   message: string;
 }
 
@@ -184,6 +192,14 @@ function zodIssuesOf(error: unknown): readonly FieldIssue[] | undefined {
 }
 
 /**
+The one sentence for a dropped connection, said from two branches below.
+*/
+const DROPPED: FormFailure = {
+  kind: "network",
+  message: "Your connection dropped.",
+};
+
+/**
  * What the user is told, in their terms — never the upstream message.
  *
  * Copy rules (§6): one sentence, under ten words, sentence case, no
@@ -223,12 +239,19 @@ export function classifyFailure(error: unknown): FormFailure {
   // sentence is the cause line, by its code like the three above.
   const refusal = controlRefusalMessage(error);
   if (refusal !== undefined) return { kind: "refused", message: refusal };
+  // Offline is a dropped connection whatever was thrown, a failed import
+  // included: the reload "load" asks for would fail the same way.
+  if (!navigator.onLine) return DROPPED;
+  // A script that failed to load (#1251) is a TypeError too, so it is read
+  // first. Its words are the owner's (2026-11-29): a reload is what fixes
+  // it, and a connection that worked is not to blame.
+  if (isModuleLoadFailure(error)) {
+    return { kind: "load", message: "The app needs a reload." };
+  }
   // `fetch` rejects with a TypeError, and it rejects *here* — client-side,
   // never having crossed a structured clone — so the prototype is intact
   // and `instanceof` is safe in a way it is not for a server rejection.
-  if (error instanceof TypeError || !navigator.onLine) {
-    return { kind: "network", message: "Your connection dropped." };
-  }
+  if (error instanceof TypeError) return DROPPED;
   return { kind: "server", message: "Our end failed. Nothing changed." };
 }
 

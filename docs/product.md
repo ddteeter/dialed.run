@@ -307,6 +307,10 @@ are, not the top of the form.
 - Kicker in `MONO.xs`, ink, caps: `NOTHING SAVED` (design round 30 #1).
 - One sentence naming what happened in the user's terms: `Your connection
 dropped.` / `Our end failed. Nothing about your run changed.`
+- A script that failed to load is neither: `The app needs a reload.` (owner,
+  2026-11-29, #1251). On a failed screen (X2) the app reloads once by itself
+  and, if that comes back failed too, the band says this with `Reload` in
+  place of `Try again`.
 - A `Try again` button that re-submits the same values. Values are never cleared
   on a form failure.
 - **Never a toast.** A toast takes the retry with it when it leaves.
