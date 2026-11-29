@@ -1008,7 +1008,7 @@
     },
     {
       "name": "@testing-library/user-event",
-      "version": "14.6.12",
+      "version": "14.6.13",
       "licence": "MIT",
       "project": "https://github.com/testing-library/user-event#readme"
     },
@@ -1140,7 +1140,7 @@
     },
     {
       "name": "fallow",
-      "version": "3.43.2",
+      "version": "3.46.0",
       "licence": "MIT",
       "project": "https://fallow.tools/docs/"
     },
@@ -1157,7 +1157,7 @@
     },
     {
       "name": "knip",
-      "version": "6.45.1",
+      "version": "6.47.0",
       "licence": "ISC",
       "project": "https://knip.dev"
     },
