@@ -27,6 +27,9 @@ test("an operator denies a domain and undenies it", async ({ page }) => {
       .locator('html[data-hydrated="true"]')
       .waitFor({ state: "attached" });
 
+    // The visible line under the form; the form's own status region,
+    // for a screen reader, says the same sentence.
+    const statusLine = page.locator("[data-part='status-line']");
     await scene(page, "Domains is a Desk destination, after Runners");
     const rail = page.getByRole("navigation", { name: "Desk" });
     await rail.getByRole("link", { name: "Domains" }).click();
@@ -64,13 +67,13 @@ test("an operator denies a domain and undenies it", async ({ page }) => {
 
     await scene(page, "Denied: the new row names its operator");
     await page.getByRole("button", { name: `Deny ${site}` }).click();
-    await expect(page.getByText(`${site} denied.`)).toBeVisible();
+    await expect(statusLine).toHaveText(`${site} denied.`);
     await expect(row(site)).toContainText("journey: fake shop");
     await expect(row(site)).toContainText("@desk_operator");
 
     await scene(page, "Undeny takes it off the list, with no confirm");
     await row(site).getByRole("button", { name: "Undeny" }).click();
-    await expect(page.getByText(`${site} undenied.`)).toBeVisible();
+    await expect(statusLine).toHaveText(`${site} undenied.`);
     await expect(row(site)).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Denied domains", level: 1 }),
