@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -8,7 +7,7 @@ import {
   userProfiles,
   usernameHistory,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
@@ -33,7 +32,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  * the suggestion, the history `/@old` reads, and the race the unique index
  * settles.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 // One database for the whole file: every case starts with no handles.
 beforeEach(async () => {

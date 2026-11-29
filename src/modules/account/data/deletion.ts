@@ -18,7 +18,12 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { session } from "../../../db/schema-auth";
 import { accountDeletions } from "../../../db/schema-core";
-import { coreDb, env, waitUntil } from "../../../env";
+import {
+  env,
+  primaryCoreDb,
+  waitUntil,
+  type PrimaryCoreDb,
+} from "../../../env";
 import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { DELETION_GRACE_S } from "../../../lib/contracts";
 import { homeZoneOf, proseDayLabel } from "../../../lib/dates";
@@ -92,7 +97,12 @@ export function deletionEffectsFromEnv(): DeletionEffects {
     report: captureException,
     settle: settleOwedEmail,
     disconnectStrava: (userId) =>
-      disconnectStrava(coreDb(), env.IMPORTS_QUEUE, userId, captureException),
+      disconnectStrava(
+        primaryCoreDb(),
+        env.IMPORTS_QUEUE,
+        userId,
+        captureException,
+      ),
     purgeFor: purgePublicPagesFor,
   };
 }
@@ -137,7 +147,7 @@ async function refusal(
  * no email is owed or sent.
  */
 export async function requestAccountDeletion(
-  db: Db,
+  db: PrimaryCoreDb,
   request: DeletionRequest,
   effects: DeletionEffects,
   now = nowSeconds(),
@@ -164,6 +174,8 @@ export async function requestAccountDeletion(
       .onConflictDoNothing(),
     // "You're signed out on every device" — deleted rather than expired,
     // as a ban does: a deleted session cannot be got wrong by anybody.
+    // batch-unguarded -- a runner with no session left has none to delete, and
+    // the claim before it does not read them
     db.delete(session).where(eq(session.userId, userId)),
     countLimit(db, "deletion-notice", userId, now),
     // Owed beside the claim, only while the count just made allows it.
@@ -222,6 +234,9 @@ export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
   // One batch: the read sees exactly what the delete left, so a claim
   // still there is one the purge had already started on.
   const [, left] = await db.batch([
+    // batch-unguarded -- the read after it sees what this left: a claim still
+    // there is one the purge had already started on (`too-late`), and no claim
+    // at all is kept already
     db.delete(accountDeletions).where(unclaimed),
     db
       .select({ userId: accountDeletions.userId })

@@ -27,6 +27,7 @@
  * counted into the summary too. So the batch has a bound however many
  * requests reach 40 hours together.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -59,7 +60,7 @@ export const REQUEST_REMINDERS_PER_FIRING = 20;
  * overdue ones included.
  */
 export async function oweRemovalReminders(
-  db: Db,
+  db: PrimaryCoreDb,
   now = nowSeconds(),
 ): Promise<void> {
   await oweRemindersSince(db, await markedAt(db, REMOVAL_REMINDERS), now);
@@ -71,7 +72,7 @@ export async function oweRemovalReminders(
  * nothing.
  */
 export async function oweRemindersSince(
-  db: Db,
+  db: PrimaryCoreDb,
   last: number | undefined,
   now: number,
 ): Promise<void> {

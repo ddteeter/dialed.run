@@ -135,8 +135,34 @@ function isAsync(fn: FunctionLike): boolean {
  * checked instead; a callback has no caller to check.
  */
 function returnedFrom(fn: FunctionLike): Position {
-  if (isAsync(fn)) return ALONE;
+  if (isAsync(fn) || isMappedForPromiseAll(fn)) return ALONE;
   return isNamedHelper(fn) ? { kind: "returned", fn } : BATCHED;
+}
+
+/**
+`Promise.all(x)` or `Promise.allSettled(x)`, which awaits each of `x`.
+*/
+function isPromiseAll(node: ts.Node, x: ts.Expression): boolean {
+  if (!ts.isCallExpression(node) || node.arguments[0] !== x) return false;
+  const callee = node.expression;
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    callee.expression.getText() === "Promise" &&
+    (callee.name.text === "all" || callee.name.text === "allSettled")
+  );
+}
+
+/**
+ * The callback of `Promise.all(rows.map((row) => …))`: each statement it
+ * returns is awaited on its own, so none is in a batch.
+ */
+function isMappedForPromiseAll(fn: FunctionLike): boolean {
+  const map = fn.parent;
+  const isMapped =
+    ts.isCallExpression(map) &&
+    ts.isPropertyAccessExpression(map.expression) &&
+    map.expression.name.text === "map";
+  return isMapped && isPromiseAll(map.parent, map);
 }
 
 /**
@@ -172,7 +198,7 @@ function isLoneBatch(array: ts.ArrayLiteralExpression): boolean {
  */
 function isRunHere(parent: ts.Node): boolean {
   return ts.isArrayLiteralExpression(parent)
-    ? isLoneBatch(parent)
+    ? isLoneBatch(parent) || isPromiseAll(parent.parent, parent)
     : ts.isAwaitExpression(parent) ||
         ts.isExpressionStatement(parent) ||
         ts.isVoidExpression(parent);
@@ -263,6 +289,23 @@ function createChecks(program: ts.Program) {
   }
 
   /**
+   * A predicate held in a `const` reads as what the `const` was given:
+   * `const mine = eq(t.id, id)`. Anything else stays as it is written.
+   */
+  function builtAs(expression: ts.Expression): ts.Expression {
+    if (!ts.isIdentifier(expression)) return expression;
+    const declaration =
+      checker.getSymbolAtLocation(expression)?.valueDeclaration;
+    const isConst =
+      declaration !== undefined &&
+      ts.isVariableDeclaration(declaration) &&
+      (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+    return isConst && declaration.initializer !== undefined
+      ? unwrap(declaration.initializer)
+      : expression;
+  }
+
+  /**
    * The columns a WHERE names, when it is only `eq`/`inArray`/`and` on the
    * table's own columns against plain values; undefined for anything else.
    */
@@ -270,7 +313,7 @@ function createChecks(program: ts.Program) {
     expression: ts.Expression,
     table: string,
   ): readonly string[] | undefined {
-    const call = unwrap(expression);
+    const call = builtAs(unwrap(expression));
     const isReadable =
       ts.isCallExpression(call) &&
       ts.isIdentifier(call.expression) &&

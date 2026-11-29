@@ -5,6 +5,7 @@
  * Desk's row to settle (`gave_up` is not `runs`'), or the verdict's other
  * statements around the effort's.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -47,7 +48,7 @@ export interface ImportRetryDeps {
  * deletion, as every failure does.
  */
 export async function retryFailedImport(
-  db: Db,
+  db: PrimaryCoreDb,
   importId: string,
   deps: ImportRetryDeps,
 ): Promise<Retried> {
@@ -76,6 +77,9 @@ export async function retryFailedImport(
     eq(outbox.dedupeKey, expiry),
   );
   await db.batch([
+    // batch-unguarded -- an import no longer `failed` has nothing to retry: the
+    // expiry cancelled beside it is owed only while it is failed, and the
+    // consumer's claim absorbs a second send
     db
       .update(imports)
       .set({ status: "pending", failureReason: sql`NULL` })
@@ -100,13 +104,15 @@ export async function retryFailedImport(
  * Desk's request dies after the batch.
  */
 export async function retryFailedWeather(
-  db: Db,
+  db: PrimaryCoreDb,
   runId: string,
   settle: Settle,
 ): Promise<Retried> {
   const run = await firstColumnWhere(db, runs, runs.id, eq(runs.id, runId));
   const stillFailed = and(eq(runs.id, runId), eq(runs.weatherStatus, "failed"));
   await db.batch([
+    // batch-unguarded -- a run no longer `failed` has nothing left to retry,
+    // and settling its Gave-up row is right either way
     db.update(runs).set({ weatherStatus: "pending" }).where(stillFailed),
     settle(),
   ]);

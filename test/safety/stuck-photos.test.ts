@@ -5,7 +5,6 @@
  */
 import { shownRowOf } from "./helpers";
 import { and, eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { ulid } from "ulidx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +17,7 @@ import {
   reviewQueue,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import {
   garmentOriginalKey,
   garmentVersionId,
@@ -56,7 +55,7 @@ import {
 const DAY = 24 * 60 * 60;
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function scores(overrides: Partial<CategoryScores> = {}): CategoryScores {

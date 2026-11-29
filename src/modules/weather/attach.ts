@@ -10,7 +10,7 @@ import type { SQL } from "drizzle-orm";
 
 import { gaveUpClear, gaveUpUpsert } from "../ops/gave-up";
 import { gaveUp, imports, runs } from "../../db/schema-core";
-import { coreDb } from "../../env";
+import { coreDb, primaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import type { ManualSky } from "../../lib/contracts";
 import type { Ulid } from "../../lib/ids";
@@ -123,7 +123,10 @@ async function setStatus(
   status: WeatherStatus,
   sampled?: SampledTimes,
 ): Promise<void> {
-  const db = coreDb();
+  const db = primaryCoreDb();
+  // batch-unguarded -- a run retimed while its hours were fetched stays
+  // `pending` (design 278): the hourly cron settles it for the hours it now
+  // has, and rewrites the copy this batch leaves
   const update = db
     .update(runs)
     .set({ weatherStatus: status })
@@ -439,7 +442,7 @@ async function attachEach(
 export async function retryPendingWeather(
   report: Report,
 ): Promise<RetryCronResult> {
-  const db = coreDb();
+  const db = primaryCoreDb();
   // Each runner's pending runs are numbered oldest first, and the pass
   // reads by that number before the start, so every runner with a run
   // waiting has one tried before any runner has a second.
@@ -499,6 +502,8 @@ export async function retryPendingWeather(
     inArray(gaveUp.subjectId, notFailed),
   );
   const [failed] = await db.batch([
+    // batch-unguarded -- a run that settled since the read is not failed, and
+    // the last statement takes back the Gave-up row listed for it
     db
       .update(runs)
       .set({ weatherStatus: "failed" })
@@ -513,6 +518,8 @@ export async function retryPendingWeather(
           ...giveUpFact(c.age),
         }),
       ),
+    // batch-unguarded -- the take-back for runs that settled since the read:
+    // when every listed run did fail there is nothing to take back
     db.delete(gaveUp).where(listedButNotFailed),
   ]);
   const failedIds = failed.map((row) => row.id);

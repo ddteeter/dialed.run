@@ -1,7 +1,7 @@
 import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import type { OutboxMessage } from "../../../lib/sql/outbox";
 import type { PayloadOf } from "./handler";
 import {
@@ -46,6 +46,6 @@ export function oweImportFileDeleteInCore(
   const debt = oweOutbox({ kind: "import_file_delete", payload });
   return {
     write: outboxInsert(coreDb(), debt),
-    settle: () => settleOutbox(coreDb(), debt, storageHandlers),
+    settle: () => settleOutbox(primaryCoreDb(), debt, storageHandlers),
   };
 }

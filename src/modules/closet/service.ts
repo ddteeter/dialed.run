@@ -14,6 +14,7 @@
  * `.set()` call needs to actually clear a nullable column, `sql\`NULL\``
  * (raw SQL, not the JS keyword) does it — see `orSqlNull`/`boolToSqlValue`.
  */
+import type { PrimaryCoreDb } from "../../env";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
@@ -409,7 +410,7 @@ export async function unretireItem(
  * runner's own id, so a cleanup can only ever reach their objects.
  */
 export async function deleteItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
 ): Promise<void> {
@@ -428,10 +429,15 @@ export async function deleteItem(
     eq(outfitEntryItems.itemId, itemId),
   );
   await db.batch([
+    // batch-unguarded -- a garment in no kit has no rows here, and nothing
+    // after this reads them
     db.delete(outfitEntryItems).where(inOwnKits),
     // Kept under review (design 232), asked in the batch.
     ...withdrawnGarmentUnderReview(db, userId, itemId),
     ...garmentPhotoForgotten(db, userId, itemId),
+    // batch-unguarded -- a miss is the runner's own second Delete, landing
+    // after the first took the garment: the kit rows, the review and the photo
+    // debt beside it are the first one's again
     db.delete(wardrobeItems).where(ownedItemWhere(userId, itemId)),
     outboxInsert(db, debt),
   ]);

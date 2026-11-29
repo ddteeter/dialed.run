@@ -11,6 +11,7 @@
  * old address after a change rides it in the same batch as the change
  * (law 8c).
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, ne } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -411,7 +412,7 @@ export async function readEmailLanding(
  * it was used.
  */
 export async function confirmEmail(
-  db: Db,
+  db: PrimaryCoreDb,
   token: unknown,
   options: ConfirmOptions = {},
   now = nowSeconds(),
@@ -471,9 +472,13 @@ export async function confirmEmail(
         .update(user)
         .set({ email: link.email, emailVerified: true, updatedAt })
         .where(eq(user.id, link.userId)),
+      // batch-unguarded -- a runner signed in on this device alone has no other
+      // session to end, and the move before it does not read them
       db
         .delete(session)
         .where(otherSessionsOf(link.userId, options.currentSessionId)),
+      // batch-unguarded -- a runner with no reset link open has none to delete,
+      // and nothing beside it reads one
       db.delete(verification).where(openResets),
       db.delete(emailVerifications).where(openConfirm),
       outboxInsert(db, notice, now),
@@ -546,7 +551,7 @@ export interface OwedMail {
   readonly keepAlive: (work: Promise<unknown>) => void;
   readonly report: Report;
   readonly settle: (
-    db: Db,
+    db: PrimaryCoreDb,
     debt: OutboxDebtOf<"email">,
     report: Report,
   ) => Promise<void>;
@@ -622,7 +627,7 @@ async function reported(
 }
 
 export async function requestEmailChange(
-  db: Db,
+  db: PrimaryCoreDb,
   request: EmailChangeRequest,
   deps: EmailDeps,
   owed: OwedMail,

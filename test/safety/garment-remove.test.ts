@@ -5,7 +5,6 @@ import {
   firstBatchAfter,
   shownRowOf,
 } from "./helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -18,7 +17,7 @@ import {
   reviewQueue,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid, ulidSchema } from "../../src/lib/ids";
 import { removeItemPhoto } from "../../src/modules/closet/photos";
 import { moderateGarmentPhoto } from "../../src/modules/feed/moderation/garment-moderation";
@@ -40,7 +39,7 @@ import { beforeNextWriteBatch } from "../before-write-batch";
  * garment and tells its owner, in the owner's words (2026-10-26).
  */
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

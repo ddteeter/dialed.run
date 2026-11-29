@@ -1,5 +1,4 @@
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -11,7 +10,7 @@ import {
   takedownRequests,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
@@ -36,7 +35,7 @@ import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
  * nothing hashes photos.
  */
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const NOW = 1_800_000_000;

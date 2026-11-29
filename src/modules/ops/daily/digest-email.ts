@@ -14,6 +14,7 @@
  * account holds (OPS-11). An operator whose address is not confirmed is
  * skipped, and Today says so (`DIGEST_UNCONFIRMED`).
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -73,7 +74,7 @@ export interface DigestMail {
    * runner's email, and never closed for the sender's refusals.
    */
   readonly settle: (
-    db: Db,
+    db: PrimaryCoreDb,
     debt: OutboxDebtOf<"operator_email">,
     report: typeof captureException,
   ) => Promise<void>;
@@ -125,7 +126,7 @@ async function confirmedOf(
  * writes and sends nothing.
  */
 export async function oweDigestEmail(
-  db: Db,
+  db: PrimaryCoreDb,
   mail: DigestMail = LIVE,
   now = nowSeconds(),
 ): Promise<void> {

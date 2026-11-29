@@ -2,13 +2,12 @@ import process from "node:process";
 
 import { APIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { session, user, verification } from "../../src/db/schema-auth";
 import { outbox, passwordAttempts, rateLimits } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { createAuth } from "../../src/modules/auth/create-auth";
 import { confirmEmail } from "../../src/modules/account/verification/verification";
@@ -38,7 +37,7 @@ import { OPEN_ACCESS } from "./open-access";
  * sent on the request path.
  */
 
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 const ORIGIN = "http://localhost";
 const password = ["a", "long", "enough", "passphrase"].join("-");
 

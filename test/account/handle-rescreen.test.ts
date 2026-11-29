@@ -1,5 +1,4 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,7 +7,7 @@ import {
   userProfiles,
   usernameHistory,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
@@ -33,7 +32,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  * The handle re-ask (task 126 PR B): a claim moderation could not answer
  * is stored `unknown`, and the `:15` firing asks again until it answers.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 beforeEach(async () => {
   await db.batch([

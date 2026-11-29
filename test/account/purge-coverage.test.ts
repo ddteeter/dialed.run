@@ -8,7 +8,7 @@ import * as authSchema from "../../src/db/schema-auth";
 import * as coreSchema from "../../src/db/schema-core";
 import * as opsSchema from "../../src/db/schema-ops";
 import * as weatherSchema from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
 import { forgetMaker } from "../../src/modules/products";
@@ -37,7 +37,7 @@ const SCHEMAS: readonly { readonly db: Db; readonly schema: object }[] = [
   { db: drizzle(env.DIALED_WEATHER), schema: weatherSchema },
 ];
 
-const core = drizzle(env.DIALED_CORE);
+const core = primaryCoreDb();
 
 interface Table {
   readonly db: Db;

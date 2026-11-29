@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { shownRowOf } from "./helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
@@ -12,7 +11,7 @@ import {
   reports,
   reviewQueue,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -42,7 +41,7 @@ import { oweInCore } from "../queue-fakes";
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /**

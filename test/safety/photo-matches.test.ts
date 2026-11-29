@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -10,7 +9,7 @@ import {
   takedownRequests,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import type { Audience } from "../../src/lib/contracts";
 import {
@@ -41,7 +40,7 @@ import {
  * picked rather than one an encoder happened to produce.
  */
 
-const core = drizzle(env.DIALED_CORE);
+const core = primaryCoreDb();
 
 const SUBJECT = "0123456789abcdef";
 

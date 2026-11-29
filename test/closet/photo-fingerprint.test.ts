@@ -1,10 +1,9 @@
 import { eq } from "drizzle-orm";
 import { forgetMaker } from "../../src/modules/products";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import { wardrobeItems } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
 import {
@@ -22,7 +21,7 @@ import { noPurge } from "../purge-spy";
  * gone with the garment.
  */
 
-const core = drizzle(env.DIALED_CORE);
+const core = primaryCoreDb();
 
 const unscreened: Classify = () => Promise.reject(new Error("not screened"));
 

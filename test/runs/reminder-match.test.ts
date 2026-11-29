@@ -8,7 +8,7 @@ import {
   runs,
   stravaConnections,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { handleImportsBatch } from "../../src/modules/runs/consumer";
@@ -48,7 +48,7 @@ function nothing(): void {
 async function deliver(body: unknown): Promise<void> {
   const job = fakeMessage(newUlid(), body);
   await handleImportsBatch(batchOf("dialed-imports", [job]), {
-    db: coreDb(),
+    db: primaryCoreDb(),
     importBucket: env.IMPORTS,
     captureException: nothing,
     owe: oweInCore,

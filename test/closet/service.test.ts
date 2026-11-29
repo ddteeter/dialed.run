@@ -1,5 +1,4 @@
 import { eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +8,7 @@ import {
   runs,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
@@ -32,7 +31,7 @@ import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { nowSeconds } from "../../src/lib/now";
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /** Inserts a run + a public outfit_entry containing the given items, with

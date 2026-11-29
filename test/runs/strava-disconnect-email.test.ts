@@ -4,6 +4,7 @@
  * the two together send exactly one. An account deletion's disconnect
  * sends none.
  */
+import { primaryCoreDb } from "../../src/env";
 import { and, eq, like } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -74,7 +75,7 @@ describe("the runner's own disconnect tells them by email (C3)", () => {
     const before = nowSeconds();
 
     await disconnectStravaAndTell(
-      coreDb(),
+      primaryCoreDb(),
       undefined,
       userId,
       noReports(),
@@ -107,7 +108,7 @@ describe("the runner's own disconnect tells them by email (C3)", () => {
     const { userId } = await seedConnection();
     const press = () =>
       disconnectStravaAndTell(
-        coreDb(),
+        primaryCoreDb(),
         undefined,
         userId,
         noReports(),
@@ -121,7 +122,7 @@ describe("the runner's own disconnect tells them by email (C3)", () => {
 
     const stranger = newUlid();
     await disconnectStravaAndTell(
-      coreDb(),
+      primaryCoreDb(),
       undefined,
       stranger,
       noReports(),
@@ -140,15 +141,15 @@ describe("the runner's own disconnect tells them by email (C3)", () => {
     const { userId, athleteId } = await seedConnection();
 
     await disconnectStravaAndTell(
-      coreDb(),
+      primaryCoreDb(),
       undefined,
       userId,
       noReports(),
       oweInCore,
     );
     const eventTime = nowSeconds() + 5;
-    await deauthorizeAthlete(coreDb(), athleteId, eventTime, oweInCore);
-    await deauthorizeAthlete(coreDb(), athleteId, eventTime, oweInCore);
+    await deauthorizeAthlete(primaryCoreDb(), athleteId, eventTime, oweInCore);
+    await deauthorizeAthlete(primaryCoreDb(), athleteId, eventTime, oweInCore);
 
     expect(await disconnectEmailsTo(userId)).toHaveLength(1);
     // Nor does the webhook's in-app notice repeat what the runner did.
@@ -165,10 +166,15 @@ describe("an account deletion's disconnect sends no Strava email", () => {
   it("owes none from the primitive the request and the purge bind to", async () => {
     const { userId, athleteId } = await seedConnection();
 
-    await disconnectStrava(coreDb(), undefined, userId, noReports());
+    await disconnectStrava(primaryCoreDb(), undefined, userId, noReports());
     // And Strava's deauthorization, which our revoke prompts, finds no
     // connection to tell anyone about.
-    await deauthorizeAthlete(coreDb(), athleteId, nowSeconds(), oweInCore);
+    await deauthorizeAthlete(
+      primaryCoreDb(),
+      athleteId,
+      nowSeconds(),
+      oweInCore,
+    );
 
     expect(await getStravaConnection(coreDb(), userId)).toBeUndefined();
     expect(await disconnectEmailsTo(userId)).toStrictEqual([]);

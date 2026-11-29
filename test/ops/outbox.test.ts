@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos, outbox, wardrobeItems } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { configuredDeployment } from "./configured-deployment";
 import {
   entryPhotoKeyFor,
@@ -55,7 +54,7 @@ const NOW = 1_800_000_000;
 const LINK_CAP = OUTBOX_DRAIN_CAPS.get("product_link");
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function photoDelete(

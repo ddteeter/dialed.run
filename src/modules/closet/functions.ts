@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 
-import { coreDb } from "../../env";
+import { coreDb, primaryCoreDb } from "../../env";
 import { requireUserId } from "../auth";
 import {
   closetFiltersInput,
@@ -97,7 +97,7 @@ export const deleteItemFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => itemIdInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await deleteItem(db(), userId, data.itemId);
+    await deleteItem(primaryCoreDb(), userId, data.itemId);
   });
 
 export const addFromTapListFn = createServerFn({ method: "POST" })
@@ -111,12 +111,12 @@ export const uploadPhotoFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => requireFormData(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return uploadPhotoFromForm(db(), userId, data);
+    return uploadPhotoFromForm(primaryCoreDb(), userId, data);
   });
 
 export const removePhotoFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => itemIdInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await removeItemPhoto(db(), userId, data.itemId);
+    await removeItemPhoto(primaryCoreDb(), userId, data.itemId);
   });

@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +6,7 @@ import {
   runConditions,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { isStrangerAudience } from "../../src/lib/contracts";
 import {
   attachKit,
@@ -27,7 +26,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

@@ -1,6 +1,5 @@
 import * as betterAuthApi from "better-auth/api";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -14,7 +13,7 @@ import {
   inviteCodes,
   inviteRedemptions,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import {
   ADDRESS_CLOSED_CODE,
   INVITE_COPY,
@@ -51,7 +50,7 @@ import { OPEN_ACCESS } from "./open-access";
  */
 const NO_CONTEXT = z.null().parse(JSON.parse("null"));
 
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 const ORIGIN = "http://localhost";
 const PASSWORD = ["a", "long", "enough", "passphrase"].join("-");
 /**

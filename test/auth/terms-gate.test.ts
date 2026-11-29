@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import { accountDeletions, termsAcceptances } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { accessGate } from "../../src/modules/account/access/access";
 import {
@@ -26,7 +25,7 @@ import { OPEN_ACCESS } from "./open-access";
  * the terms still passes; and sign-up recording the published terms — and
  * nothing while none are published (D-93).
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 /**
  * The terms' version in these tests, as if published. The shipped draft is

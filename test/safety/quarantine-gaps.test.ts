@@ -1,7 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { forgetMaker } from "../../src/modules/products";
 import { shownRowOf } from "./helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
@@ -20,7 +19,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -79,7 +78,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

@@ -35,7 +35,7 @@ import {
   reports,
   reviewQueue,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import type { PurgeTags } from "../../../lib/cache-tags";
 import { columnWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
@@ -587,7 +587,7 @@ async function hidePendingReview(
   const { canHide } = opening;
   const heldTo = opening.heldTo ?? sql`1`;
   const queueWrite = enqueueForReview(
-    db(),
+    primaryCoreDb(),
     {
       subjectType,
       subjectId,
@@ -602,19 +602,24 @@ async function hidePendingReview(
   // Queued only, it still owes its alerts (design 232): a person must
   // still look within the 48 hours, and the alert is what says so.
   if (!canHide) {
-    await db().batch([queueWrite, ...alerts]);
+    await primaryCoreDb().batch([queueWrite, ...alerts]);
     return;
   }
 
   // Read before the batch, which cannot branch: whose it is, for the
   // author's notice that it was hidden (C8, D-145).
-  const told = await hiddenNotice(db(), subjectType, subjectId, heldTo);
+  const told = await hiddenNotice(
+    primaryCoreDb(),
+    subjectType,
+    subjectId,
+    heldTo,
+  );
 
   // The operators' alerts ride in the same batch (design 136): a hide that
   // starts a 48-hour clock never lands without the email that says so. So
   // does the author's notice: a hide nobody was told of is the silent
   // restriction DSA Art. 17 forbids.
-  await db().batch([
+  await primaryCoreDb().batch([
     queueWrite,
     ...hideWritesFor[subjectType](subjectId, heldTo),
     ...alerts,
@@ -624,7 +629,7 @@ async function hidePendingReview(
   // so does a hidden photo's kit, whose page shows it; the purge deletes
   // the photo's public copy too (step 8). A profile and a product hide
   // nothing there (a profile is a ban's to take down).
-  purge(await subjectCacheTagsOf(db(), subjectType, subjectId));
+  purge(await subjectCacheTagsOf(primaryCoreDb(), subjectType, subjectId));
 }
 
 /**
@@ -672,6 +677,10 @@ const hideWritesFor: Record<
   // Never over `removed`, a copyright takedown's hide (D-130): it is
   // hidden already, and a review's Approve must not be what ends it.
   entry: (subjectId, heldTo) => [
+    // batch-unguarded -- a kit a copyright takedown removed is hidden already,
+    // and one a moderator decided on since no longer holds to `heldTo`: the
+    // re-open and the author's notice beside it are held to the same thing, and
+    // the operators' alert is owed even when nothing hides
     db()
       .update(outfitEntries)
       .set({ moderationStatus: "hidden_pending_review" })
@@ -689,6 +698,10 @@ const hideWritesFor: Record<
   // type but lives in `wardrobe_items.visibility`, and a closet is
   // private, so nobody but its owner can see one to report it.
   photo: (subjectId, heldTo) => [
+    // batch-unguarded -- a photo a takedown holds is hidden already, and one a
+    // moderator decided on since no longer holds to `heldTo`: the re-open and
+    // the author's notice beside it are held to the same thing, and the
+    // operators' alert is owed even when nothing hides
     db()
       .update(entryPhotos)
       .set({ screenStatus: "hidden_pending_review" })

@@ -121,14 +121,14 @@ await db.batch([${CLAIM}, ...rest]);`;
     ["another column", `eq(follows.followerId, follows.followeeId)`],
     ["another table's column", `eq(outfitEntries.id, "e")`],
     ["an operator that is not `eq` or `inArray`", `isNull(follows.followerId)`],
-    ["a predicate built elsewhere", `mine`],
+    ["a predicate handed in", `handedIn`],
     [
       "an `and` with a part that may be absent",
       `and(eq(follows.followerId, "a"), maybe)`,
     ],
   ])("fails a WHERE that holds %s", async (_what, where) => {
     const body = `
-const mine = eq(follows.followerId, "a");
+declare const handedIn: ReturnType<typeof eq>;
 const maybe = Math.random() > 0.5 ? eq(follows.followeeId, "b") : undefined;
 await db.batch([db.delete(follows).where(${where}), notice]);`;
     const [hit, ...rest] = await hitsIn(body);
@@ -187,6 +187,16 @@ describe("a write the rule does not hold", () => {
     [
       "through a schema namespace",
       `await db.batch([db.delete(schema.follows).where(eq(schema.follows.followerId, "a")), notice]);`,
+    ],
+    [
+      "by a key, through a predicate held in a `const`",
+      `const mine = eq(follows.followerId, "a");
+await db.batch([db.delete(follows).where(mine), notice]);`,
+    ],
+    [
+      "among statements `Promise.all` awaits one by one",
+      `await Promise.all([${CLAIM}, notice]);
+await Promise.allSettled(["e", "f"].map((id) => db.delete(notifications).where(eq(notifications.linkId, id))));`,
     ],
     ["an insert", `await db.batch([notice, notice]);`],
   ])("passes a write %s", async (_what, body) => {

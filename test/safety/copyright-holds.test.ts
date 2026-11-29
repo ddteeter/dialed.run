@@ -1,5 +1,4 @@
 import { eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { z } from "zod";
@@ -17,7 +16,7 @@ import {
   takedownRequests,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { isoDayOf } from "../../src/lib/contracts/age";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
@@ -71,7 +70,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

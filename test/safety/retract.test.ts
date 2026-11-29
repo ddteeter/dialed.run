@@ -15,7 +15,7 @@ import {
   runs,
 } from "../../src/db/schema-core";
 import { manualConditions } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import {
   entryPhotoKeyFor,
   entryPhotoPrefix,
@@ -62,7 +62,7 @@ const outboxHandlers = registryWith(undefined);
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

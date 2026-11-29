@@ -10,6 +10,7 @@
  * (`attachObservation`, `modules/weather`'s own, handed in by the queue
  * entry) so a test can make it fail.
  */
+import type { PrimaryCoreDb } from "../../env";
 import { and, eq, isNull, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -59,7 +60,7 @@ import {
 import { MAX_START_AHEAD_SECONDS } from "./inputs";
 
 export interface ConsumerDeps {
-  db: CoreDb;
+  db: PrimaryCoreDb;
   /**
   Narrowed to what the consumer uses, like `stravaApi` below: reading one
   stored file is the whole dependency, and a test can then hand it a stub

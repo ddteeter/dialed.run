@@ -276,7 +276,7 @@ export const recordNcmecReportAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => ncmecReportInput.parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
-    return recordNcmecReport(coreDb(), adminId, data);
+    return recordNcmecReport(primaryCoreDb(), adminId, data);
   });
 
 /**
@@ -309,7 +309,7 @@ export const banUserAction = createServerFn({ method: "POST" })
       ...age.writes(database),
       outboxInsert(database, debt),
     ]);
-    await settleOwedEmail(coreDb(), debt);
+    await settleOwedEmail(primaryCoreDb(), debt);
     return { banned: true };
   });
 
@@ -335,7 +335,7 @@ export const unbanUserAction = createServerFn({ method: "POST" })
       {
         owe: (database, stillBanned) =>
           outboxInsertWhere(database, debt, stillBanned),
-        settle: () => settleOwedEmail(coreDb(), debt),
+        settle: () => settleOwedEmail(primaryCoreDb(), debt),
       },
       // Round 64: a deletion the runner chose holds it closed; a reopen
       // cancels an age closure's deletion and withdraws a deletion link.
@@ -389,7 +389,7 @@ export const reviewHandleAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => handleReviewInput.parse(input))
   .handler(async ({ data }) => {
     const reviewerId = requireAdmin(await verifiedUserId());
-    return reviewFlaggedHandle(coreDb(), reviewerId, data);
+    return reviewFlaggedHandle(primaryCoreDb(), reviewerId, data);
   });
 
 /**
@@ -399,7 +399,7 @@ export const forceRenameAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => forceRenameInput.parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
-    const db = coreDb();
+    const db = primaryCoreDb();
     return forceRename(db, {
       userId: data.userId,
       shown: data.shown,
@@ -467,7 +467,7 @@ export const caseOverRestoreAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => copyrightHoldInput.parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
-    return restoreAfterCase(coreDb(), adminId, data.holdId);
+    return restoreAfterCase(primaryCoreDb(), adminId, data.holdId);
   });
 
 /**

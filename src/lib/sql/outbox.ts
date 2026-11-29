@@ -11,11 +11,11 @@
  * the drainer reports failures with context read from it. Anything a kind
  * needs that is sensitive stays where it lives and is looked up by id.
  */
-import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
 import { emailPayloadSchema, type EmailPayload } from "../contracts/email";
 import { importFilePrefix } from "../import-file-key";
+import type { PrimaryCoreDb } from "./d1-session";
 
 /**
 One kind's wire shape: its literal `kind` and the fields of its payload.
@@ -317,11 +317,6 @@ export function operatorEmailMessage(
 }
 
 /**
- * What a handler's work is handed: the binding's drizzle handle.
- */
-type Db = ReturnType<typeof drizzle>;
-
-/**
  * One kind's payload, as its handler receives it.
  */
 export type PayloadOf<K extends OutboxKind> = OutboxMessageOf<K>["payload"];
@@ -341,6 +336,8 @@ export type OutboxHandlers = {
   readonly [K in OutboxKind]: {
     /**
      * Does the work; throws when it could not, and the row stays owed.
+     * The handle is the primary's, since a handler reads and then batches
+     * (design 277 §1b).
      * `rowId` is the row being worked, for a handler that must mark it
      * before the delete (an email, once sent). `OWED_AGAIN` (ops/outbox) says the work is
      * done in part and the rest is owed to the next drain (design 232): the
@@ -348,7 +345,7 @@ export type OutboxHandlers = {
      * A `Refused` (ops/outbox) says the far side will not take this row's work.
      */
     readonly run: (
-      db: Db,
+      db: PrimaryCoreDb,
       payload: PayloadOf<K>,
       rowId: string,
     ) => Promise<unknown>;

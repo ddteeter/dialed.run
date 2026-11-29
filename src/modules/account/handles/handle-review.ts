@@ -13,10 +13,9 @@
 import { and, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { drizzle } from "drizzle-orm/d1";
 
 import { reviewQueue, userProfiles } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import type { PrimaryCoreDb } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 import { type HandleReviewValues } from "../../safety";
 import { reporterNotices } from "../../safety/notices";
@@ -27,8 +26,6 @@ import {
 } from "../../safety/review";
 import { placeholderHandle, renameRecord } from "../../safety/runners";
 import { forceRename } from "./username";
-
-type Db = ReturnType<typeof drizzle>;
 
 /**
  * The row a decision here is on: its id, the runner it is about, and the
@@ -54,13 +51,12 @@ type HandleRow = Readonly<{
  * shown. Anyone who reported the runner is told it stayed up, as an
  * Approve tells them.
  */
-async function keep(db: Db, row: HandleRow, reviewerId: string) {
+async function keep(db: PrimaryCoreDb, row: HandleRow, reviewerId: string) {
   const { queueId, userId } = row;
   const settled = { reviewerId, status: "approved", at: nowSeconds() } as const;
   const here = settledHere(queueId, settled);
-  // Safety's own handle: its notices are typed to it.
   const told: BatchItem<"sqlite">[] = await reporterNotices(
-    coreDb(),
+    db,
     "profile",
     userId,
     "kept",
@@ -69,6 +65,8 @@ async function keep(db: Db, row: HandleRow, reviewerId: string) {
   );
   // The settle first, and the verdict only if it landed (SA-L11): a Keep
   // racing another decision on the row clears nothing once it lost.
+  // batch-unguarded -- the verdict is cleared only where the settle before it
+  // landed (`here`), and a handle no longer flagged has nothing to clear
   const cleared = db
     .update(userProfiles)
     .set({ usernameScreen: "clear", usernameScreenedAt: settled.at })
@@ -81,6 +79,10 @@ async function keep(db: Db, row: HandleRow, reviewerId: string) {
     );
   const [settle] = await db.batch([
     // The report count restarts from the moment the page was read.
+    // batch-unguarded -- a row another decision settled first is not settled
+    // again (SA-L11): the verdict and the notices after it are each held to
+    // this settle having landed (`here`), and the answer reads
+    // `already_resolved`
     reviewResolution(
       db,
       queueId,
@@ -104,7 +106,7 @@ async function keep(db: Db, row: HandleRow, reviewerId: string) {
  * shown, in `forceRename`'s one batch.
  */
 async function rename(
-  db: Db,
+  db: PrimaryCoreDb,
   row: HandleRow,
   input: Readonly<{
     reviewerId: string;
@@ -123,6 +125,10 @@ async function rename(
       reason: nameReason,
     }),
     also: (onlyIf) => [
+      // batch-unguarded -- settles the row only where the rename in the same
+      // batch landed (`onlyIf`) and the row is as it was read: a rename that
+      // lost its race settles nothing (R-121), and nothing in the batch reads
+      // this settle
       reviewResolution(
         db,
         row.queueId,
@@ -156,7 +162,7 @@ const RENAMED = {
  * together.
  */
 export async function reviewFlaggedHandle(
-  db: Db,
+  db: PrimaryCoreDb,
   reviewerId: string,
   decision: HandleReviewValues,
 ) {

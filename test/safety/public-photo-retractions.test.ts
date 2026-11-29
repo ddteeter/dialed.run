@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -11,7 +10,7 @@ import {
   takedownBlocks,
   takedownRequests,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { scopeOfTags, type PurgeTags } from "../../src/lib/cache-tags";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { removalRequestNotice } from "../../src/lib/contracts/takedown";
@@ -63,7 +62,7 @@ import {
  * its purge is `purgeAndSync`'s shape, recording the tags and running the
  * public photo reconcile for what they name, against the real buckets.
  */
-const core = () => drizzle(env.DIALED_CORE);
+const core = () => primaryCoreDb();
 
 const quiet = vi.fn();
 

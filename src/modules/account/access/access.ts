@@ -3,6 +3,7 @@
  * 27 #12): Au5's request, Turnstile's attempt read off a request, and the
  * gate `modules/auth` is built with.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -43,7 +44,7 @@ type Db = ReturnType<typeof drizzle>;
  * `CLOSED_ADDRESS_SECRET` (SA-L09); without it no address is refused.
  */
 export function accessGate(
-  db: Db,
+  db: PrimaryCoreDb,
   verify: (attempt: TurnstileAttempt) => Promise<TurnstileVerdict>,
   termsVersion: number | undefined = currentTermsVersion(),
   closedAddressSecret?: string,
@@ -75,6 +76,9 @@ export function accessGate(
     confirm: async (userId: string) => {
       const now = nowSeconds();
       await db.batch([
+        // batch-unguarded -- an account that came in on no invite, or whose
+        // claim is already confirmed, has nothing to confirm, and the
+        // acceptance beside it stands on its own
         confirmRedemption(db, userId, now),
         ...signUpAcceptances(db, userId, termsVersion, now),
       ]);
@@ -247,7 +251,7 @@ export type AccessConfirmResult =
  * receipt and writes nothing.
  */
 export async function confirmAccessAsk(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{ token: string; isLimited: boolean }>,
   now = nowSeconds(),
 ): Promise<AccessConfirmResult> {

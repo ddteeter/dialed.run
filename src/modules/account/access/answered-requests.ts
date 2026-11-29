@@ -51,10 +51,14 @@ export async function forgetAnsweredRequests(
     lt(accessRequests.updatedAt, now - ANSWERED_KEPT_S),
   );
   await db.batch([
+    // batch-unguarded -- a sweep: with no request answered that long ago there
+    // is nothing to delete, and the asks' delete reads nothing of this one
     db.delete(accessRequests).where(answeredLongAgo),
     // A confirmed ask has done its work, and an unconfirmed one can no
     // longer be confirmed: either way its link has run out. Reads through
     // `access_asks_created`.
+    // batch-unguarded -- a sweep: with no ask past its confirm window there is
+    // nothing to delete, and it reads nothing of the requests' delete
     db
       .delete(accessAsks)
       .where(lt(accessAsks.createdAt, now - ACCESS_CONFIRM_S)),

@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoIdOf } from "../../src/lib/entry-photo-key";
 import { FINGERPRINT_MATCH_DISTANCE } from "../../src/lib/photo-fingerprint";
 import { moderateContent } from "../../src/modules/feed/moderation/moderation";
@@ -32,7 +31,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  * with it.
  */
 
-const core = () => drizzle(env.DIALED_CORE);
+const core = () => primaryCoreDb();
 
 /**
 A classifier that is never reached for an answer: screening is not what is under test.

@@ -1,5 +1,4 @@
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -10,7 +9,7 @@ import {
   userProfiles,
   usernameHistory,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { follow, unfollow } from "../../src/modules/feed/following/follows";
 import {
   followBody,
@@ -32,7 +31,7 @@ import {
 const NO_LINK = z.null().parse(JSON.parse("null"));
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 beforeEach(async () => {

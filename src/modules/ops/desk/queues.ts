@@ -1,4 +1,4 @@
-import { coreDb, env } from "../../../env";
+import { env, primaryCoreDb } from "../../../env";
 import { extractionModelFromEnv } from "../../enrichment";
 import { isDeniedOnLanding } from "../../safety/rules";
 import { captureException } from "../sentry";
@@ -42,7 +42,7 @@ inside the module — which is what keeps the module importable by a test.
 */
 export function enrichmentDeps() {
   return {
-    db: coreDb(),
+    db: primaryCoreDb(),
     captureException,
     proxyApiKey: env.FIRECRAWL_API_KEY,
     model: extractionModelFromEnv(),

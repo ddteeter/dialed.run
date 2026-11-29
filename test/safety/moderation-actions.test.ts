@@ -6,7 +6,6 @@ import {
   firstBatchAfter,
   shownRowOf,
 } from "./helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deletionLinksOf } from "../../src/modules/account/data/deletion-link";
 import { maskedAddress } from "../../src/modules/email";
@@ -29,7 +28,7 @@ import {
   usernameHistory,
 } from "../../src/db/schema-core";
 import { weatherObservations } from "../../src/db/schema-weather";
-import { env, weatherDb } from "../../src/env";
+import { env, primaryCoreDb, weatherDb } from "../../src/env";
 import {
   entryPhotoKeyFor,
   quarantineKeyFor,
@@ -110,7 +109,7 @@ const CLEAR: ScreenHandle = () => Promise.resolve("clear");
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

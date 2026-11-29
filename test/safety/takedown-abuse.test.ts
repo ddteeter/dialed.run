@@ -1,5 +1,4 @@
 import { eq, inArray, ne } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { z } from "zod";
@@ -14,7 +13,7 @@ import {
   takedownRequests,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { removalRequestReceived } from "../../src/lib/contracts/email-kinds";
 import { newUlid, ulidSchema } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -68,7 +67,7 @@ const NOT_SET = z.null().parse(JSON.parse("null"));
 const SECRET = "test-takedown-secret";
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const deps = {

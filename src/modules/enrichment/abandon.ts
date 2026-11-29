@@ -183,6 +183,8 @@ async function listOne(
   );
   await db.batch([
     gaveUpUpsert(db, fact, now, whileParked),
+    // batch-unguarded -- a product no longer parked has nothing to clear, and
+    // the Gave-up row before it is held to the same condition (`whileParked`)
     db
       .update(products)
       .set({ extractionError: sql`NULL`, extractionTries: sql`NULL` })

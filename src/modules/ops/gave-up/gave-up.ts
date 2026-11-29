@@ -104,6 +104,9 @@ export function gaveUpClear(
 The delete every clear below is: a kind's rows that `which` picks.
 */
 function clearOfKind(db: DrizzleD1Database, kind: GaveUpKind, which: SQL) {
+  // batch-unguarded -- forgetting a job that has no row deletes nothing,
+  // by design: a success path, a sweep or a runner leaving says it whether
+  // or not the job ever failed, and nothing in its batch reads the row
   return db.delete(gaveUp).where(and(eq(gaveUp.kind, kind), which));
 }
 

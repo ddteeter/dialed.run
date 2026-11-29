@@ -219,6 +219,9 @@ export function settleOpenReviews(
     onlyFrom: readonly ReviewSource[];
   },
 ) {
+  // batch-unguarded -- a subject with no open review settles nothing: this
+  // closes whatever is open about rows its batch is deleting, or that a
+  // screening just passed, and no statement beside it reads the review
   return database
     .update(reviewQueue)
     .set({
@@ -1245,6 +1248,10 @@ async function decide(
     isRelease ? undefined : queueId,
   );
   const [settle] = await db().batch([
+    // batch-unguarded -- a row another decision settled first, or one changed
+    // since it was shown, is not settled: the subject's write and the notices
+    // after it are each held to this settle having landed (`here`), and the
+    // answer reads `already_resolved`
     reviewResolution(
       db(),
       queueId,
@@ -1493,6 +1500,9 @@ const subjectWriters: Record<
   // these two only for a kit or photo already gone, so the guard is
   // Approve's in effect.)
   entry: (subjectId, decision, _photoOnApprove, here) => [
+    // batch-unguarded -- the kit moves only where the settle before it landed
+    // (`here`); one a copyright takedown removed or a pending removal request
+    // holds is theirs to give back, and one deleted since has no row to move
     unlessRequestHolds(
       { table: outfitEntries, subjectType: "entry", subjectId },
       { moderationStatus: onDecision(decision, "ok", "removed") },
@@ -1503,6 +1513,8 @@ const subjectWriters: Record<
   // back to their own text fields (packet §2) — the column 000 reserved
   // for exactly this.
   product: (subjectId, decision, _photoOnApprove, here) => [
+    // batch-unguarded -- the product moves only where the settle before it
+    // landed (`here`), and one deleted since has no row to move
     setOnSubject(
       products,
       subjectId,
@@ -1530,6 +1542,9 @@ const subjectWriters: Record<
   // Approve publishes it (owner, 2026-11-21). A burst release is an Approve
   // nobody looked at, so it sends either back to `pending`.
   photo: (subjectId, decision, photoOnApprove, here) => [
+    // batch-unguarded -- the photo moves only where the settle before it landed
+    // (`here`); one a takedown holds or a pending removal request holds is
+    // theirs to give back, and one deleted since has no row to move
     unlessRequestHolds(
       { table: entryPhotos, subjectType: "photo", subjectId },
       {
@@ -1546,6 +1561,9 @@ const subjectWriters: Record<
   // photo still there hidden (`flagged`) rather than leave it waiting.
   // Only a garment that still has a photo.
   garment: (subjectId, decision, _photoOnApprove, here) => [
+    // batch-unguarded -- only where the settle before it landed (`here`), and
+    // only a garment that still has a photo: with the photo gone there is
+    // nothing to show or hide
     setOnSubject(
       wardrobeItems,
       subjectId,

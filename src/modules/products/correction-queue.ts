@@ -312,6 +312,9 @@ function decisionWrites(
       eq(productCorrections.decidedAt, decidedAt),
     )})`;
   return [
+    // batch-unguarded -- a correction decided or filed again since the read is
+    // not this decision's to settle, and each filer's notice after it asks that
+    // this very decision landed (`decidedHere`)
     db
       .update(productCorrections)
       .set({
@@ -373,6 +376,9 @@ export async function applyCorrection({
   const stillWaited = valueStillWaited(filers, key.value);
   const theProduct = and(eq(products.id, key.productId), stillWaited);
   const [written] = await db.batch([
+    // batch-unguarded -- a value no runner still waits on is not written; the
+    // decision's writes after it carry the same `stillWaited`, and the answer
+    // is `changed`
     db
       .update(products)
       .set(patch)

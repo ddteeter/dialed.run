@@ -19,7 +19,7 @@ import {
   quarantinedContent,
   userProfiles,
 } from "../../../db/schema-core";
-import { env, primaryCoreDb } from "../../../env";
+import { env, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import {
   entryPhotoPrefix,
   quarantineKeyFor,
@@ -210,7 +210,7 @@ export interface NcmecReport {
  * the record's report and clock as they now stand.
  */
 export async function recordNcmecReport(
-  db: Db,
+  db: PrimaryCoreDb,
   viewerId: string,
   report: NcmecReport,
   now = nowSeconds(),
@@ -425,6 +425,9 @@ export async function claimQuarantine(
   now: number,
 ) {
   const [first, ...rest] = due.map((row) =>
+    // batch-unguarded -- each claim stands alone: a record an overlapping purge
+    // moved first comes back empty, and only the records that come back are
+    // purged (law 2)
     db
       .update(quarantinedContent)
       .set({ retainUntil: now + QUARANTINE_PURGE_LEASE_SECONDS })

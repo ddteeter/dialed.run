@@ -1,3 +1,4 @@
+import { primaryCoreDb } from "../../src/env";
 import { eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -248,7 +249,7 @@ describe("disconnectStrava", () => {
    * happened to be down at that moment.
    */
   it("deletes the connection and records the revoke in one batch", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const athleteId = newUlid();
     await db.insert(stravaConnections).values({
@@ -283,7 +284,7 @@ describe("disconnectStrava", () => {
   });
 
   it("forgets the athlete's dead-lettered reminders and no one else's (R-142)", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const athleteId = newUlid();
     await db.insert(stravaConnections).values({
@@ -308,7 +309,7 @@ describe("disconnectStrava", () => {
    * guarantee. A queue that is down must not lose the revocation.
    */
   it("still records the revocation when dispatch fails", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const token = `refresh-${newUlid()}`;
     await db.insert(stravaConnections).values({
@@ -347,7 +348,7 @@ describe("disconnectStrava", () => {
   });
 
   it("deletes the local row even with no queue to revoke through", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await completeStravaConnect(db, fakeApi(), userId, "auth-code");
 
@@ -360,7 +361,7 @@ describe("disconnectStrava", () => {
   });
 
   it("is a no-op (besides being idempotent) when there is no connection", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeRevokeQueue();
     await expect(
       disconnectStrava(
@@ -443,7 +444,7 @@ describe("completeStravaConnect stores only what a revoke needs (D-54)", () => {
 describe("disconnectStrava when there is nothing connected", () => {
   it("does nothing to revoke, and does not fail", async () => {
     // Pressing disconnect twice, or on an account that never connected.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeRevokeQueue();
 
     await disconnectStrava(
@@ -459,7 +460,7 @@ describe("disconnectStrava when there is nothing connected", () => {
   it("still disconnects with no queue configured at all", async () => {
     // No Strava credentials means no queue producer is passed. The local
     // delete is the user's own action and must not depend on it.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await db.insert(stravaConnections).values({
       userId,
@@ -1043,7 +1044,7 @@ describe("a revoke is of the grant the batch removes", () => {
   });
 
   it("revokes the grant a disconnect deletes, when a reconnect replaced the one it read", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const read = `refresh-read-${userId}`;
     const replacing = `refresh-replacing-${userId}`;

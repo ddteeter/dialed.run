@@ -83,7 +83,11 @@ export async function sweepExpiredAuthRows(
   const sessionsBefore = new Date((now - SESSION_KEPT_S) * 1000);
   const attemptsBefore = now - PASSWORD_ATTEMPT_WINDOW_S - ATTEMPTS_KEPT_S;
   await db.batch([
+    // batch-unguarded -- a sweep: with no session past its thirty days there is
+    // nothing to delete, and the other delete reads nothing of this one
     db.delete(session).where(lt(session.expiresAt, sessionsBefore)),
+    // batch-unguarded -- a sweep: with no count a day past its window there is
+    // nothing to delete, and the sessions' delete reads nothing of this one
     db
       .delete(passwordAttempts)
       .where(lt(passwordAttempts.windowStartedAt, attemptsBefore)),

@@ -52,7 +52,7 @@ import {
   outfitEntryItems,
   photoScreenings,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import {
   entryPhotoKeyFor,
   entryPhotoPrefix,
@@ -480,7 +480,7 @@ function landingOf(
  * and tells nobody.
  */
 export async function moderateContent(
-  db: Db,
+  db: PrimaryCoreDb,
   input: ModerateInput,
   report: Report = captureException,
   purge: PurgeTags = purgePublicPages,
@@ -616,7 +616,7 @@ function isModerated(subject: {
  * a product is hidden, and a person is banned from the Desk.
  */
 export async function decideReview(
-  db: Db,
+  db: PrimaryCoreDb,
   reviewerId: string,
   decision: ReviewActionValues,
 ): Promise<ResolveOutcome> {
@@ -648,7 +648,7 @@ export async function decideReview(
  * Anything else is safety's. Says whether it took the subject down now.
  */
 async function wasTakenDown(
-  db: Db,
+  db: PrimaryCoreDb,
   reviewerId: string,
   decision: Exclude<ReviewActionValues, { action: "approve" | "clear" }>,
   subject: NonNullable<Awaited<ReturnType<typeof openSubject>>>,
@@ -671,7 +671,7 @@ async function wasTakenDown(
  * photo, or a garment's photo. Nothing for anything else.
  */
 function takeDownOf(
-  db: Db,
+  db: PrimaryCoreDb,
   reviewerId: string,
   decision: Exclude<ReviewActionValues, { action: "approve" | "clear" }>,
   subject: NonNullable<Awaited<ReturnType<typeof openSubject>>>,
@@ -713,7 +713,7 @@ function takeDownOf(
  * (`deleteTakenDown`); one whose batch fails is listed again tomorrow.
  */
 export async function sweepCopyrightHolds(
-  db: Db = coreDb(),
+  db: PrimaryCoreDb = primaryCoreDb(),
   now = nowSeconds(),
   report: Report = captureException,
 ): Promise<void> {
@@ -729,7 +729,7 @@ export async function sweepCopyrightHolds(
  * statements match nothing once it is gone, so a repeat deletes nothing.
  */
 async function deleteTakenDown(
-  db: Db,
+  db: PrimaryCoreDb,
   due: Pick<ModerateInput, "actorId" | "subjectType" | "subjectId"> &
     Pick<Target, "ownerId" | "entryId">,
   report: Report,
@@ -748,13 +748,16 @@ async function deleteTakenDown(
  * go with it.
  */
 async function purgeHeld(
-  db: Db,
+  db: PrimaryCoreDb,
   hold: ClaimedPurge,
   now: number,
   report: Report,
 ): Promise<void> {
   await commit(
     db,
+    // batch-unguarded -- the hold was claimed for this purge, so a miss is a
+    // takeover that purged it first, and then the deletions before it matched
+    // nothing either
     [...deletions(db, hold, hold), purgedWrite(db, hold.id, now)],
     mediaDebts(hold.ownerId, [hold.entryId]),
     report,
@@ -769,7 +772,7 @@ async function purgeHeld(
  * twice.
  */
 export async function deleteAfterCase(
-  db: Db,
+  db: PrimaryCoreDb,
   actorId: string,
   holdId: string,
   now = nowSeconds(),

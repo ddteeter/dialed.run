@@ -8,7 +8,7 @@
  * that half-finished, or finished and failed to delete its row, is simply
  * run again.
  */
-import type { drizzle } from "drizzle-orm/d1";
+import type { PrimaryCoreDb } from "../../../env";
 
 import type {
   OutboxHandlers,
@@ -21,8 +21,6 @@ export type {
   OutboxHandlers,
   PayloadOf,
 } from "../../../lib/sql/outbox";
-
-type Db = ReturnType<typeof drizzle>;
 
 /**
  * What a handler's run answers when it did part of the work and owes the
@@ -47,7 +45,7 @@ export class Refused {
 A message's work, bound to the handler that does it.
 */
 export interface BoundHandler {
-  readonly run: (db: Db, rowId: string) => Promise<unknown>;
+  readonly run: (db: PrimaryCoreDb, rowId: string) => Promise<unknown>;
   readonly context: () => Record<string, string>;
 }
 

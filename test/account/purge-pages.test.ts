@@ -10,7 +10,7 @@ import {
   runs,
 } from "../../src/db/schema-core";
 import { manualConditions } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   PURGE_LEASE_S,
@@ -29,7 +29,7 @@ import { purgeSpy } from "../purge-spy";
  * for the whole firing: what is left keeps its claim for the next one.
  */
 
-const core = drizzle(env.DIALED_CORE);
+const core = primaryCoreDb();
 const weather = drizzle(env.DIALED_WEATHER);
 const NOW = 1_780_000_000;
 

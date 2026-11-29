@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { outbox } from "../../../db/schema-core";
+import type { PrimaryCoreDb } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { captureException } from "../sentry";
@@ -145,7 +146,7 @@ export const owedEmailHandlers = {
  * the operators' digest its own (`operator_email`).
  */
 export function settleOwedEmail(
-  db: Db,
+  db: PrimaryCoreDb,
   debt: OutboxDebtOf<"email"> | OutboxDebtOf<"operator_email">,
   report: typeof captureException = captureException,
 ): Promise<void> {
