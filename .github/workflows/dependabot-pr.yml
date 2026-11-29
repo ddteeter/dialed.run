@@ -337,7 +337,7 @@ jobs:
 
       # The two programs the action runs, fetched here and held to a
       # SHA-256, so the action installs neither itself. The versions are
-      # the ones claude-code-action v1.0.269 names. A bump of that action
+      # the ones claude-code-action v1.0.286 names. A bump of that action
       # moves BUN_VERSION, CLAUDE_CODE_VERSION and both sums here and in
       # a11y-review.yml, by hand: Bun's from its release's SHASUMS256.txt,
       # Claude Code's from its manifest.json, each checked against a
@@ -348,8 +348,8 @@ jobs:
         env:
           BUN_VERSION: 1.4.4
           BUN_SHA256: bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
-          CLAUDE_CODE_VERSION: 2.1.319
-          CLAUDE_CODE_SHA256: dabafec82ca1319fa43d8be36a10fc61b1d11821cb98ad5df04ad95e199b8eed
+          CLAUDE_CODE_VERSION: 2.1.330
+          CLAUDE_CODE_SHA256: f390eaa0814e6a1bff74cbb47acb74cb9c89d30ced809fe0af5af00c7bfe8ebb
         run: |
           set -euo pipefail
           bin="$RUNNER_TEMP/review-bin"

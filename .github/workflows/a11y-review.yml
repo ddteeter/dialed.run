@@ -113,8 +113,8 @@ jobs:
         env:
           BUN_VERSION: 1.4.4
           BUN_SHA256: bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
-          CLAUDE_CODE_VERSION: 2.1.319
-          CLAUDE_CODE_SHA256: dabafec82ca1319fa43d8be36a10fc61b1d11821cb98ad5df04ad95e199b8eed
+          CLAUDE_CODE_VERSION: 2.1.330
+          CLAUDE_CODE_SHA256: f390eaa0814e6a1bff74cbb47acb74cb9c89d30ced809fe0af5af00c7bfe8ebb
         run: |
           set -euo pipefail
           bin="$RUNNER_TEMP/review-bin"
