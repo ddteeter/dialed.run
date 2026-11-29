@@ -8,8 +8,12 @@ the code already expects and will fail without. Anything an agent discovers
 that needs a human to create belongs in this file, in the same PR that
 introduces the dependency.
 
-The repo has never been deployed. Nothing below has been done yet, and
-`wrangler.jsonc` still carries placeholder D1 ids.
+**The first deploy was on 2026-11-28** (stage 0, the owner alone), and
+since then every merge to main applies migrations and deploys. Some steps
+are still owed (§8's checks among them); the deployment plan's §11 lists
+them by stage. `wrangler.jsonc` carries the production D1 ids
+(#1223). The steps stay written for the first time, because a rebuild or a
+second environment runs them again from the top.
 
 ---
 
@@ -46,11 +50,14 @@ replication on is what moves request reads onto the replicas; with it off,
 every session simply reads the primary. Turning it off takes up to 24 hours
 to stop replicas serving.
 
-All three `database_id` values in `wrangler.jsonc` are placeholder zeros
-(`00000000-…-0001`/`-0002`/`-0003`). Replace them with the real ids from
-the output, in a PR that changes `wrangler.jsonc` and nothing else:
+The three `database_id` values in `wrangler.jsonc` are production's
+(#1223). A new environment's databases get new ids: put the ids from the
+output in a PR that changes `wrangler.jsonc` and nothing else.
 `test/bindings-conformance.test.ts` holds no id by its value (`dialed-ops`'
-only by its UUID shape), so the ids need no test change. A deploy against the placeholders fails at bind time.
+only by its UUID shape), so the ids need no test change. A deploy against
+ids of databases that do not exist fails at bind time. A PR that edits
+`wrangler.jsonc` needs the owner's `owner-approved` label once it is on
+the Protected paths list (owner, 2026-11-29; #1304).
 
 Then apply migrations, core first. **`--remote` is not optional**: Wrangler 4
 applies D1 migrations to the _local_ database unless told otherwise
@@ -89,6 +96,10 @@ After the first deploy the history is never squashed again
 ## 2. R2 buckets
 
 Split by **retention** and by **who may read them**, not by cost.
+
+**Enable R2 on the account first**: open R2 in the dashboard and enable
+it. Until then every `wrangler r2` call fails with error 10042, the bucket
+commands below included.
 
 ```sh
 wrangler r2 bucket create dialed-media --location enam
@@ -291,6 +302,23 @@ its first firing.
 `wrangler secret put <NAME>` for each. None of these belong in
 `wrangler.jsonc` — it is committed.
 
+**Or all at once with the first upload**: `wrangler deploy --secrets-file
+<file>`, a dotenv file of `NAME=value` lines (how the first deploy set
+them). Check two things in it before the upload, because neither fails
+loudly:
+
+- **The shell's own environment wins.** A variable of the same name
+  exported in the shell that runs `wrangler` replaces the file's value
+  (`env | grep -E '^(NAME|NAME2)='` for the names in the file).
+- **`$` is expanded.** `$NAME` or `${NAME}` inside a value is replaced by
+  that variable, or by nothing, so a generated secret that contains a
+  `$` arrives shorter. Write it as `\$`, or generate secrets without one
+  (`openssl rand -hex 32`).
+
+Both read from Wrangler 4.160's bundle (`parseAndExpandDotEnv` and its
+dotenv-expand 13). Delete the file after the upload; the owner's copy
+lives in the password manager.
+
 | Secret                        | Required   | Without it                                                                                                                                                                                                                                                                                        |
 | ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`          | **yes**    | The Worker does not start: auth refuses to build without it. Use ≥32 random chars (`openssl rand -base64 32`)                                                                                                                                                                                     |
@@ -403,18 +431,13 @@ needs its own Strava app, not a second subscription.
 - **Secret `CLOUDFLARE_API_TOKEN`** (environment `production`) — the
   deploy job needs it to deploy and to apply migrations. Scope it to this
   account, with **Workers Scripts: Edit** and **D1: Edit**, and nothing
-  else: no DNS, no zone settings, no other account. The deploy also
-  attaches the `app.dialed.run` Custom Domain. Cloudflare's API reference
-  lists **Workers Scripts Write** for `PUT /workers/domains`; no page we
-  read states the zone-level scopes Wrangler's domain calls need, so they
-  are unverified. If the first deploy fails at the domain step with an
-  authentication error, either add **Zone: Read** and **Workers Routes:
-  Edit** for the `dialed.run` zone, or attach `app.dialed.run` once in the
-  dashboard (Workers → `dialed` → Settings → Domains & Routes) and deploy
-  again. Deploy binds the R2
-  buckets but writes nothing to them, so try without R2 permissions first,
-  and add **Workers R2 Storage: Read** only if `wrangler deploy` refuses
-  without it. Set an expiry and rotate it when it lapses.
+  else: no DNS, no zone settings, no R2, no other account. **Those two
+  were enough** for the first pipeline deploy (2026-11-28): it applied
+  the migrations, attached the `app.dialed.run` Custom Domain and set the
+  queue and cron triggers. Set an expiry and rotate it when it lapses.
+- **A new account has no workers.dev subdomain** until Workers & Pages is
+  opened once in the dashboard. Open it before the first deploy, even
+  though the app serves no workers.dev host.
 - **Secret `CLOUDFLARE_ACCOUNT_ID`** (environment `production`) —
   `ci.yml`'s deploy step passes it to Wrangler alongside the token.
   Workers → Overview shows it.
@@ -438,6 +461,11 @@ needs its own Strava app, not a second subscription.
   the owner, once `protected-paths.yml` is on main).
   There are no bypass actors, including the owner, and the automation App
   must never become one.
+- **`wrangler.jsonc` goes on the Protected paths list** (owner,
+  2026-11-29; #1304). Every merge to main deploys, so an edit to its
+  bindings, routes, vars or crons is a production change. Until #1304
+  lands, a PR that edits only `wrangler.jsonc` passes `Protected paths`
+  without the label, as #1223 did.
 
 ## 8. After the first deploy
 
@@ -466,8 +494,12 @@ needs its own Strava app, not a second subscription.
     does not know: `npx wrangler dev --test-scheduled`, then
     `curl "http://localhost:8787/__scheduled?cron=*/7+*+*+*+*"`. The cron
     reports "unrecognized cron fired".
-- **The Sentry alert rule** (deployment plan §5): an issue alert on
-  "an event is seen" filtered to the tag `digest = daily`. The digest sends
+- **Sentry's alerts are made under Monitors › Alerts › Create Alert**
+  (the screens moved; checked 2026-11-28). Production has both rules
+  below: "Daily digest" and "Repeating error".
+- **The Sentry alert rule** (deployment plan §5): an alert whose trigger
+  is "An event or issue activity is captured", Sentry's every-event
+  trigger, filtered to the tag `digest = daily`. The digest sends
   one event per anomaly kind, tagged `digest_kind`, and fingerprints it by
   kind and day, so each day's anomalies arrive as a new issue as well.
   The hourly firings report too (design 162). They are tagged
@@ -475,8 +507,8 @@ needs its own Strava app, not a second subscription.
   new-issue alert covers them, at most once per cron per day. They need no
   rule of their own, and they must not match the daily rule, which fires
   on every event.
-- **A Sentry issue-frequency rule**: an issue alert on "the issue is seen
-  more than 5 times in one hour". The default rule fires once, when an
+- **A Sentry issue-frequency rule**: an alert that fires when an issue
+  has more than 5 events in one hour. The default rule fires once, when an
   issue is new. Without this rule, a storm of an error Sentry already knows
   about pages nobody. The number is low because the reporter sends one
   kind of caught error at most once a minute in an isolate
