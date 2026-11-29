@@ -291,8 +291,10 @@ describe("oweDigestEmail", () => {
 
 describe("the daily firing sends it (D5)", () => {
   it("owes the digest from the digest cron, every day, even with nothing to report", async () => {
-    await handleScheduled(DIGEST, undefined, {
-      digestMail: digestMail(["op-a"], () => Promise.resolve()),
+    await handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: digestMail(["op-a"], () => Promise.resolve()),
+      },
     });
     expect(await owedDigests()).toStrictEqual([
       `digest:${dayLabel(nowSeconds())}:op-a`,
@@ -302,14 +304,16 @@ describe("the daily firing sends it (D5)", () => {
   it("owes the digest, and runs the day's other checks, before the account purge", async () => {
     const seen: { owed: string[]; isSpeedRun: boolean }[] = [];
     let isSpeedRun = false;
-    await handleScheduled(DIGEST, undefined, {
-      digestMail: digestMail(["op-a"], () => Promise.resolve()),
-      speed: () => {
-        isSpeedRun = true;
-        return Promise.resolve();
-      },
-      purgeAccounts: async () => {
-        seen.push({ owed: await owedDigests(), isSpeedRun });
+    await handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: digestMail(["op-a"], () => Promise.resolve()),
+        speed: () => {
+          isSpeedRun = true;
+          return Promise.resolve();
+        },
+        purgeAccounts: async () => {
+          seen.push({ owed: await owedDigests(), isSpeedRun });
+        },
       },
     });
     expect(seen).toStrictEqual([
@@ -320,23 +324,25 @@ describe("the daily firing sends it (D5)", () => {
   it("runs the day's sweeps before the account purge", async () => {
     const swept: string[] = [];
     const seen: string[][] = [];
-    await handleScheduled(DIGEST, undefined, {
-      digestMail: digestMail(["op-a"], () => Promise.resolve()),
-      sweepAuthRows: () => {
-        swept.push("auth rows");
-        return Promise.resolve();
-      },
-      forgetAnsweredRequests: () => {
-        swept.push("answered requests");
-        return Promise.resolve();
-      },
-      sweepCopyrightHolds: () => {
-        swept.push("copyright holds");
-        return Promise.resolve();
-      },
-      purgeAccounts: () => {
-        seen.push([...swept]);
-        return Promise.resolve();
+    await handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: digestMail(["op-a"], () => Promise.resolve()),
+        sweepAuthRows: () => {
+          swept.push("auth rows");
+          return Promise.resolve();
+        },
+        forgetAnsweredRequests: () => {
+          swept.push("answered requests");
+          return Promise.resolve();
+        },
+        sweepCopyrightHolds: () => {
+          swept.push("copyright holds");
+          return Promise.resolve();
+        },
+        purgeAccounts: () => {
+          seen.push([...swept]);
+          return Promise.resolve();
+        },
       },
     });
     expect(seen).toStrictEqual([
@@ -347,18 +353,20 @@ describe("the daily firing sends it (D5)", () => {
   it("runs the sweeps and the account purge when the digest email throws, then throws it", async () => {
     const boom = new Error("counts fell over");
     const ran: string[] = [];
-    const firing = handleScheduled(DIGEST, undefined, {
-      digestMail: {
-        ...digestMail(["op-a"], () => Promise.resolve()),
-        counts: () => Promise.reject(boom),
-      },
-      sweepAuthRows: () => {
-        ran.push("sweep");
-        return Promise.resolve();
-      },
-      purgeAccounts: () => {
-        ran.push("purge");
-        return Promise.resolve();
+    const firing = handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: {
+          ...digestMail(["op-a"], () => Promise.resolve()),
+          counts: () => Promise.reject(boom),
+        },
+        sweepAuthRows: () => {
+          ran.push("sweep");
+          return Promise.resolve();
+        },
+        purgeAccounts: () => {
+          ran.push("purge");
+          return Promise.resolve();
+        },
       },
     });
 
@@ -367,13 +375,11 @@ describe("the daily firing sends it (D5)", () => {
   });
 
   it("owes no digest from an hourly firing", async () => {
-    await handleScheduled(
-      { cron: "30 * * * *" } as ScheduledController,
-      undefined,
-      {
+    await handleScheduled({ cron: "30 * * * *" } as ScheduledController, {
+      upkeep: {
         digestMail: digestMail(["op-a"], () => Promise.resolve()),
       },
-    );
+    });
     expect(await owedDigests()).toStrictEqual([]);
   });
 });
@@ -395,11 +401,13 @@ async function unconfirmedMark() {
 describe("only to a confirmed address (OPS-11)", () => {
   it("mails a confirmed operator from the daily firing, and records no skip", async () => {
     const settled: OutboxDebt[] = [];
-    await handleScheduled(DIGEST, undefined, {
-      digestMail: digestMail(["op-a"], (_db, debt) => {
-        settled.push(debt);
-        return Promise.resolve();
-      }),
+    await handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: digestMail(["op-a"], (_db, debt) => {
+          settled.push(debt);
+          return Promise.resolve();
+        }),
+      },
     });
     expect(await owedDigests()).toStrictEqual([
       `digest:${dayLabel(nowSeconds())}:op-a`,
@@ -413,11 +421,13 @@ describe("only to a confirmed address (OPS-11)", () => {
   it("mails an unconfirmed operator nothing from the daily firing, and records it on the Desk", async () => {
     let settles = 0;
     const before = nowSeconds();
-    await handleScheduled(DIGEST, undefined, {
-      digestMail: digestMail(["op-c"], () => {
-        settles += 1;
-        return Promise.resolve();
-      }),
+    await handleScheduled(DIGEST, {
+      upkeep: {
+        digestMail: digestMail(["op-c"], () => {
+          settles += 1;
+          return Promise.resolve();
+        }),
+      },
     });
     expect(await owedDigests()).toStrictEqual([]);
     expect(settles).toBe(0);

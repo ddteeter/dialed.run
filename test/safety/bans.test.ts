@@ -417,13 +417,15 @@ describe("unbanning", () => {
     const settle = vi.fn(() => Promise.resolve());
 
     await unbanUser(userId, "desk-operator", {
-      owe: (database, stillBanned) =>
-        outboxInsertWhere(
-          database,
-          oweOutbox(reopenEmail(userId, undefined)),
-          stillBanned,
-        ),
-      settle,
+      reopening: {
+        owe: (database, stillBanned) =>
+          outboxInsertWhere(
+            database,
+            oweOutbox(reopenEmail(userId, undefined)),
+            stillBanned,
+          ),
+        settle,
+      },
     });
 
     expect(await owedReopens()).toStrictEqual([
@@ -456,12 +458,12 @@ describe("unbanning", () => {
       return { owe, settle };
     };
     const first = reopening();
-    await unbanUser(userId, "desk-operator", first);
+    await unbanUser(userId, "desk-operator", { reopening: first });
     expect(first.settle).toHaveBeenCalledTimes(1);
     expect(await owedReopens()).toStrictEqual([]);
 
     const second = reopening();
-    await unbanUser(userId, "desk-operator", second);
+    await unbanUser(userId, "desk-operator", { reopening: second });
     expect(second.settle).not.toHaveBeenCalled();
     expect(await owedReopens()).toStrictEqual([]);
   });
@@ -483,10 +485,8 @@ describe("unbanning", () => {
     ]);
 
     expect(
-      await unbanUser(
-        userId,
-        "desk-operator",
-        {
+      await unbanUser(userId, "desk-operator", {
+        reopening: {
           owe: (database, stillBanned) =>
             outboxInsertWhere(
               database,
@@ -495,8 +495,8 @@ describe("unbanning", () => {
             ),
           settle,
         },
-        { heldBy: sql`1`, writes },
-      ),
+        deletion: { heldBy: sql`1`, writes },
+      }),
     ).toStrictEqual({ isReopened: false });
 
     expect(await banStateOf(userId)).toMatchObject({ banned: true });
@@ -526,9 +526,11 @@ describe("unbanning", () => {
     ]);
 
     expect(
-      await unbanUser(userId, "desk-operator", undefined, {
-        heldBy: sql`0`,
-        writes,
+      await unbanUser(userId, "desk-operator", {
+        deletion: {
+          heldBy: sql`0`,
+          writes,
+        },
       }),
     ).toStrictEqual({ isReopened: true });
 
@@ -545,13 +547,15 @@ describe("unbanning", () => {
     const settle = vi.fn(() => Promise.resolve());
 
     await unbanUser(userId, "desk-operator", {
-      owe: (database, stillBanned) =>
-        outboxInsertWhere(
-          database,
-          oweOutbox(reopenEmail(userId, undefined)),
-          stillBanned,
-        ),
-      settle,
+      reopening: {
+        owe: (database, stillBanned) =>
+          outboxInsertWhere(
+            database,
+            oweOutbox(reopenEmail(userId, undefined)),
+            stillBanned,
+          ),
+        settle,
+      },
     });
 
     expect(await owedReopens()).toStrictEqual([]);

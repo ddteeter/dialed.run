@@ -88,8 +88,13 @@ async function renderWithRouter(element: ReactElement) {
 
 async function renderToday(
   jobs: readonly GaveUpJob[],
-  handlers: Partial<Parameters<typeof Today>[0]> = {},
-  today = desk(jobs.length, jobs[0]?.firstFailedAt),
+  {
+    handlers = {},
+    today = desk(jobs.length, jobs[0]?.firstFailedAt),
+  }: {
+    handlers?: Partial<Parameters<typeof Today>[0]>;
+    today?: ReturnType<typeof desk>;
+  } = {},
 ) {
   const retry = vi.fn(() => Promise.resolve("retried"));
   const drop = vi.fn(() => Promise.resolve());
@@ -151,7 +156,10 @@ describe("Gave up, on Today", () => {
   });
 
   it("speaks in the plural past one, from the whole table's count", async () => {
-    await renderToday([job()], {}, desk(3, NOON - 6 * HOUR));
+    await renderToday([job()], {
+      handlers: {},
+      today: desk(3, NOON - 6 * HOUR),
+    });
 
     expect(
       within(section()).getByText(bracketed("3 jobs · oldest 6h")),
@@ -159,17 +167,16 @@ describe("Gave up, on Today", () => {
   });
 
   it("dates no oldest when it has none to date", async () => {
-    await renderToday([job()], {}, desk(1));
+    await renderToday([job()], { handlers: {}, today: desk(1) });
 
     expect(within(section()).getByText(bracketed("1 job"))).toBeInTheDocument();
   });
 
   it("shows the two newest, then expands in place to show them all", async () => {
-    await renderToday(
-      [job({ id: "a" }), job({ id: "b" }), job({ id: "c" })],
-      {},
-      desk(4, NOON - DAY),
-    );
+    await renderToday([job({ id: "a" }), job({ id: "b" }), job({ id: "c" })], {
+      handlers: {},
+      today: desk(4, NOON - DAY),
+    });
 
     expect(rows()).toHaveLength(2);
     const more = within(section()).getByRole("button", {
@@ -228,8 +235,7 @@ describe("Gave up, on Today", () => {
         job({ id: "i", kind: "import" }),
         job({ id: "r", kind: "reminder" }),
       ],
-      {},
-      desk(3),
+      { handlers: {}, today: desk(3) },
     );
     fireEvent.click(screen.getByRole("button", { name: /Show all/u }));
 
@@ -378,7 +384,9 @@ describe("Gave up, on Today", () => {
 
   it("breathes on the pressed control while it waits, and only that one", async () => {
     await renderToday([job({ id: "a" }), job({ id: "b" })], {
-      retry: never,
+      handlers: {
+        retry: never,
+      },
     });
 
     const [first, second] = rows();
@@ -406,7 +414,9 @@ describe("Gave up, on Today", () => {
       await renderToday(
         [job({ id: "a", kind: "enrichment", hasStoredPage: true })],
         {
-          [handler]: never,
+          handlers: {
+            [handler]: never,
+          },
         },
       );
 
@@ -440,7 +450,9 @@ describe("Gave up, on Today", () => {
     const { onChanged } = await renderToday(
       [job({ id: "a" }), job({ id: "b" })],
       {
-        retry,
+        handlers: {
+          retry,
+        },
       },
     );
     const [first, second] = rows();
@@ -499,7 +511,7 @@ describe("a digest that skipped an operator, on Today", () => {
   };
 
   it("names them under the three numbers, in hi-viz, with no button", async () => {
-    await renderToday([], {}, withSkipped([JESS]));
+    await renderToday([], { handlers: {}, today: withSkipped([JESS]) });
     const line = document.querySelector("[data-part='digest-unconfirmed']");
     expect(line?.textContent).toBe(
       "Digest not emailedToday's digest wasn't sent to @jess. Their email address, je•••@gmail.com, isn't confirmed.",
@@ -514,14 +526,13 @@ describe("a digest that skipped an operator, on Today", () => {
   });
 
   it("says one line per operator, and an operator with no handle as one", async () => {
-    await renderToday(
-      [],
-      {},
-      withSkipped([
+    await renderToday([], {
+      handlers: {},
+      today: withSkipped([
         JESS,
         { userId: "op-x", handle: undefined, address: "x•••@example.com" },
       ]),
-    );
+    });
     const lines = document.querySelectorAll("[data-part='digest-unconfirmed']");
     expect(lines).toHaveLength(2);
     expect(lines[1]?.textContent).toContain(
@@ -530,7 +541,7 @@ describe("a digest that skipped an operator, on Today", () => {
   });
 
   it("says nothing when the digest skipped nobody", async () => {
-    await renderToday([], {}, withSkipped([]));
+    await renderToday([], { handlers: {}, today: withSkipped([]) });
     expect(
       document.querySelector("[data-part='digest-unconfirmed']"),
     ).toBeNull();
@@ -561,7 +572,10 @@ function behind(
  */
 describe("an outbox running behind, on Today", () => {
   it("says how many and how long the oldest has waited, in hi-viz, with no button", async () => {
-    await renderToday([], {}, behind(12, NOON - 38 * HOUR));
+    await renderToday([], {
+      handlers: {},
+      today: behind(12, NOON - 38 * HOUR),
+    });
     expect(runningBehind()?.textContent).toBe(
       "Running behind12 queued jobs were still due after this morning's run. The oldest has waited 38h.",
     );
@@ -573,34 +587,36 @@ describe("an outbox running behind, on Today", () => {
   });
 
   it("says one job in the singular, its wait in whole hours however long", async () => {
-    await renderToday([], {}, behind(1, NOON - 2 * DAY - HOUR - 1));
+    await renderToday([], {
+      handlers: {},
+      today: behind(1, NOON - 2 * DAY - HOUR - 1),
+    });
     expect(runningBehind()?.textContent).toBe(
       "Running behind1 queued job was still due after this morning's run. The oldest has waited 49h.",
     );
   });
 
   it("sits under the skipped-digest line when both show", async () => {
-    await renderToday(
-      [],
-      {},
-      behind(3, NOON - HOUR, [
+    await renderToday([], {
+      handlers: {},
+      today: behind(3, NOON - HOUR, [
         { userId: "op-jess", handle: "jess", address: "je•••@gmail.com" },
       ]),
-    );
+    });
     expect(runningBehind()?.previousElementSibling).toBe(
       document.querySelector("[data-part='digest-unconfirmed']"),
     );
   });
 
   it("leaves out the wait when no oldest is known", async () => {
-    await renderToday([], {}, behind(2, undefined));
+    await renderToday([], { handlers: {}, today: behind(2, undefined) });
     expect(runningBehind()?.textContent).toBe(
       "Running behind2 queued jobs were still due after this morning's run.",
     );
   });
 
   it("says nothing when nothing is behind", async () => {
-    await renderToday([], {}, behind(0, undefined));
+    await renderToday([], { handlers: {}, today: behind(0, undefined) });
     expect(runningBehind()).toBeNull();
   });
 });
@@ -618,15 +634,14 @@ function withBreakers(breakers: DeskToday["breakers"]): DeskToday {
 
 describe("a hold breaker at its ceiling, on Today", () => {
   it("says what stopped and what happens instead, for each cause", async () => {
-    await renderToday(
-      [],
-      {},
-      withBreakers([
+    await renderToday([], {
+      handlers: {},
+      today: withBreakers([
         { cause: "fingerprint", isOver: true, count: 5, ceiling: 5 },
         { cause: "classifier", isOver: true, count: 4, ceiling: 4 },
         { cause: "reports", isOver: true, count: 12, ceiling: 12 },
       ]),
-    );
+    });
     const lines = [
       ...document.querySelectorAll("[data-part='breaker-over']"),
     ].map((line) => line.textContent);
@@ -638,13 +653,12 @@ describe("a hold breaker at its ceiling, on Today", () => {
   });
 
   it("sits under the three numbers in hi-viz, with no button", async () => {
-    await renderToday(
-      [],
-      {},
-      withBreakers([
+    await renderToday([], {
+      handlers: {},
+      today: withBreakers([
         { cause: "reports", isOver: true, count: 10, ceiling: 10 },
       ]),
-    );
+    });
     const line = document.querySelector("[data-part='breaker-over']");
     expect(screen.getByText("Holds paused")).toHaveClass("text-hiviz-text");
     expect(line?.previousElementSibling).toBe(
@@ -654,7 +668,7 @@ describe("a hold breaker at its ceiling, on Today", () => {
   });
 
   it("says nothing on an ordinary hour", async () => {
-    await renderToday([], {}, withBreakers([]));
+    await renderToday([], { handlers: {}, today: withBreakers([]) });
     expect(document.querySelector("[data-part='breaker-over']")).toBeNull();
   });
 });

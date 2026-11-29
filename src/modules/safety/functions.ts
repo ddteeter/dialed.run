@@ -173,8 +173,10 @@ export const reviewQueueQuery = createServerFn({ method: "GET" })
     const page = await pendingTakedownPage(coreDb(), { after: data.after });
     return {
       // The copies search reads on its own, and a failure is reported.
-      queue: await pendingReviewQueue(undefined, {
-        report: captureException,
+      queue: await pendingReviewQueue({
+        copies: {
+          report: captureException,
+        },
       }),
       // Design 136: `/takedown` requests, which carry their own decision
       // and so are not review rows, waiting above them (round 35 #58e).
@@ -329,22 +331,20 @@ export const unbanUserAction = createServerFn({ method: "POST" })
     // lift's batch only while the account is still closed, and sent by the
     // fast path only when the lift reopened it (`unbanUser`).
     const debt = oweOutbox(await reopenEmailFor(data.userId));
-    const { isReopened } = await unbanUser(
-      data.userId,
-      unbannedBy,
-      {
+    const { isReopened } = await unbanUser(data.userId, unbannedBy, {
+      reopening: {
         owe: (database, stillBanned) =>
           outboxInsertWhere(database, debt, stillBanned),
         settle: () => settleOwedEmail(primaryCoreDb(), debt),
       },
       // Round 64: a deletion the runner chose holds it closed; a reopen
       // cancels an age closure's deletion and withdraws a deletion link.
-      {
+      deletion: {
         heldBy: reopenHeldBy(data.userId),
         writes: (database, stillBanned) =>
           reopenDeletionWrites(database, data.userId, stillBanned),
       },
-    );
+    });
     return { banned: !isReopened };
   });
 

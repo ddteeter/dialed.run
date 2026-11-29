@@ -40,9 +40,15 @@ const OWED: ViewerZone = { homeZone: undefined };
 
 function renderRow(
   state: ExportRowState,
-  request: Request = vi.fn<Request>().mockResolvedValue({ state: "preparing" }),
-  onRequested = vi.fn<() => Promise<void>>().mockResolvedValue(),
-  viewer: ViewerZone = OWED,
+  {
+    request = vi.fn<Request>().mockResolvedValue({ state: "preparing" }),
+    onRequested = vi.fn<() => Promise<void>>().mockResolvedValue(),
+    viewer = OWED,
+  }: {
+    request?: Request;
+    onRequested?: () => Promise<void>;
+    viewer?: ViewerZone;
+  } = {},
 ) {
   return renderWithRouter(
     <ul>
@@ -95,7 +101,7 @@ describe("ExportRow", () => {
     const user = userEvent.setup();
     const request = vi.fn<Request>().mockResolvedValue({ state: "preparing" });
     const onRequested = vi.fn<() => Promise<void>>().mockResolvedValue();
-    await renderRow({ state: "idle" }, request, onRequested);
+    await renderRow({ state: "idle" }, { request, onRequested });
 
     await user.click(screen.getByRole("button", { name: "Get a copy" }));
     await waitFor(() => {
@@ -116,7 +122,7 @@ describe("ExportRow", () => {
     const user = userEvent.setup();
     const answer = Promise.withResolvers<ExportRowState>();
     const request = vi.fn<Request>(() => answer.promise);
-    await renderRow({ state: "idle" }, request);
+    await renderRow({ state: "idle" }, { request });
 
     const button = screen.getByRole("button", { name: /Get a copy/u });
     await user.click(button);
@@ -134,7 +140,7 @@ describe("ExportRow", () => {
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValueOnce({ state: "preparing" });
     const onRequested = vi.fn<() => Promise<void>>().mockResolvedValue();
-    await renderRow({ state: "idle" }, request, onRequested);
+    await renderRow({ state: "idle" }, { request, onRequested });
 
     await user.click(screen.getByRole("button", { name: "Get a copy" }));
     const band = await screen.findByText("Not started");
@@ -185,9 +191,7 @@ describe("ExportRow", () => {
         // 03:53 UTC on Jan 22 2027: still the 21st in Chicago.
         expiresAt: 1_800_590_000,
       },
-      undefined,
-      undefined,
-      { homeZone: "America/Chicago" },
+      { viewer: { homeZone: "America/Chicago" } },
     );
     expect(
       within(row()).getByText("Emailed. The link works until Thu, Jan 21."),

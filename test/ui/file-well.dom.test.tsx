@@ -23,10 +23,13 @@ function transferWith(...files: File[]): DataTransfer {
 const png = () =>
   new File([new Uint8Array([1])], "kit.png", { type: "image/png" });
 
-function renderWell(
-  overrides: Partial<Omit<FileWellProps, "copy">> = {},
-  copy: Partial<FileWellCopy> = {},
-) {
+function renderWell({
+  overrides = {},
+  copy = {},
+}: {
+  overrides?: Partial<Omit<FileWellProps, "copy">>;
+  copy?: Partial<FileWellCopy>;
+} = {}) {
   const onFiles = vi.fn();
   render(
     <FileWell
@@ -109,7 +112,7 @@ describe("FileWell: empty", () => {
 
   it("keeps one title at every width when there is no desk title", () => {
     // A1's "Drop a file, or browse" is the same on the phone and the desk.
-    renderWell({}, { label: "Drop a file, or browse" });
+    renderWell({ overrides: {}, copy: { label: "Drop a file, or browse" } });
 
     const title = screen.getByText("Drop a file, or browse");
     expect(title).not.toHaveClass("wide:hidden");
@@ -118,7 +121,10 @@ describe("FileWell: empty", () => {
 
   it("says Drop at desk, where a file can be dropped, and not on the phone", () => {
     // "The desk title adds 'Drop' because the desk can; the phone's can't."
-    renderWell({}, { wideLabel: "Drop a photo, or browse" });
+    renderWell({
+      overrides: {},
+      copy: { wideLabel: "Drop a photo, or browse" },
+    });
 
     expect(screen.getByText("Add a photo")).toHaveClass("wide:hidden");
     expect(screen.getByText("Drop a photo, or browse")).toHaveClass(
@@ -164,7 +170,7 @@ describe("FileWell: drag-over", () => {
 describe("FileWell: uploading", () => {
   it("swaps the title for the pending one, and stays reachable", () => {
     // Rule 07: `aria-disabled` and `aria-busy`, never `disabled`.
-    renderWell({ pending: true });
+    renderWell({ overrides: { pending: true } });
 
     expect(well()).toHaveAttribute("data-state", "uploading");
     expect(screen.getByText("Adding")).toBeVisible();
@@ -177,8 +183,10 @@ describe("FileWell: uploading", () => {
   it("stays a well while uploading, even over a photo", () => {
     // A replacement in flight shows the brackets, not the old photo.
     renderWell({
-      pending: true,
-      preview: { src: "/photo", alt: "Shell" },
+      overrides: {
+        pending: true,
+        preview: { src: "/photo", alt: "Shell" },
+      },
     });
 
     expect(well()).toHaveAttribute("data-state", "uploading");
@@ -189,7 +197,9 @@ describe("FileWell: uploading", () => {
 describe("FileWell: error", () => {
   it("marks the well in ink and puts the field message under it, never pink", () => {
     // A wrong type or size is a field failure: the fix is another file.
-    renderWell({ error: "That photo is over 10 MB. Pick a smaller one." });
+    renderWell({
+      overrides: { error: "That photo is over 10 MB. Pick a smaller one." },
+    });
 
     expect(well()).toHaveAttribute("data-state", "error");
     expect(well()).toHaveClass("border-solid", "border-ink");
@@ -219,7 +229,9 @@ describe("FileWell: with a photo", () => {
   it("is the preview, with Replace and Remove under it", async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
-    renderWell({ preview: { src: "/photo", alt: "Shell" }, onRemove });
+    renderWell({
+      overrides: { preview: { src: "/photo", alt: "Shell" }, onRemove },
+    });
 
     expect(well()).toHaveAttribute("data-state", "filled");
     expect(well()).toHaveClass("border", "border-hairline", "bg-photo");
@@ -239,7 +251,9 @@ describe("FileWell: with a photo", () => {
   });
 
   it("replaces through the well's own input, so the same path runs", () => {
-    const onFiles = renderWell({ preview: { src: "/photo", alt: "Shell" } });
+    const onFiles = renderWell({
+      overrides: { preview: { src: "/photo", alt: "Shell" } },
+    });
 
     const replace = screen.getByLabelText("Replace");
     expect(replace).toHaveAttribute("type", "file");
@@ -251,7 +265,9 @@ describe("FileWell: with a photo", () => {
   });
 
   it("takes a drop onto the photo, and marks it while one is over it", () => {
-    const onFiles = renderWell({ preview: { src: "/photo", alt: "Shell" } });
+    const onFiles = renderWell({
+      overrides: { preview: { src: "/photo", alt: "Shell" } },
+    });
 
     fireEvent.dragOver(well(), { dataTransfer: transferWith(png()) });
     expect(well()).toHaveAttribute("data-state", "drag-over");
@@ -263,14 +279,16 @@ describe("FileWell: with a photo", () => {
   });
 
   it("offers no Remove when the caller cannot remove", () => {
-    renderWell({ preview: { src: "/photo", alt: "Shell" } });
+    renderWell({ overrides: { preview: { src: "/photo", alt: "Shell" } } });
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
   it("shows a field message under the photo too", () => {
     renderWell({
-      preview: { src: "/photo", alt: "Shell" },
-      error: "Photos must be JPG, PNG or WebP.",
+      overrides: {
+        preview: { src: "/photo", alt: "Shell" },
+        error: "Photos must be JPG, PNG or WebP.",
+      },
     });
     expect(screen.getByText("Photos must be JPG, PNG or WebP.")).toHaveClass(
       "bg-failure",
@@ -285,7 +303,7 @@ describe("FileWell: with a photo", () => {
   });
 
   it("describes Replace by nothing while the photo is fine", () => {
-    renderWell({ preview: { src: "/photo", alt: "Shell" } });
+    renderWell({ overrides: { preview: { src: "/photo", alt: "Shell" } } });
     expect(screen.getByLabelText("Replace")).not.toHaveAttribute(
       "aria-describedby",
     );

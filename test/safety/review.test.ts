@@ -890,7 +890,7 @@ describe("the queue itself", () => {
     const second = await rowAt(200);
     const onTheClock = await rowAt(300, 300);
 
-    const page = await pendingReviewQueue(2);
+    const page = await pendingReviewQueue({ limit: 2 });
     const ids = page.map((row) => row.id);
 
     expect(ids).toStrictEqual([first, second, onTheClock]);
@@ -900,7 +900,7 @@ describe("the queue itself", () => {
     const onTheClock = await rowAt(100, 100);
     const later = await rowAt(200);
 
-    const page = await pendingReviewQueue(2);
+    const page = await pendingReviewQueue({ limit: 2 });
     const ids = page.map((row) => row.id);
 
     expect(ids).toStrictEqual([onTheClock, later]);
@@ -910,7 +910,7 @@ describe("the queue itself", () => {
     const onTheClock = await rowAt(100, 100);
     await rowAt(200);
 
-    const page = await pendingReviewQueue(1);
+    const page = await pendingReviewQueue({ limit: 1 });
     const ids = page.map((row) => row.id);
 
     expect(ids).toStrictEqual([onTheClock]);
@@ -926,7 +926,7 @@ describe("the queue itself", () => {
       .set({ status: "approved" })
       .where(eq(reviewQueue.id, decided));
 
-    const page = await pendingReviewQueue(1);
+    const page = await pendingReviewQueue({ limit: 1 });
     const ids = page.map((row) => row.id);
 
     expect(ids).toStrictEqual([oldest, morePressing, lessPressing]);
@@ -936,7 +936,7 @@ describe("the queue itself", () => {
     const pile = [await rowAt(100, 100), await rowAt(200, 200)];
     const later = await rowAt(300, 300);
 
-    const page = await pendingReviewQueue(2);
+    const page = await pendingReviewQueue({ limit: 2 });
     const ids = page.map((row) => row.id);
 
     expect(ids).toStrictEqual([...pile, later]);
@@ -949,7 +949,7 @@ describe("the queue itself", () => {
     const onTheClock = await rowAt(500, 500);
     await core().update(reviewQueue).set({ source: "fingerprint" });
 
-    const page = await pendingReviewQueue(100);
+    const page = await pendingReviewQueue({ limit: 100 });
 
     expect(page).toHaveLength(101);
     expect(page.at(-1)?.id).toBe(onTheClock);
@@ -1589,11 +1589,14 @@ describe("the copies search, on its own", () => {
     const failure = new Error("D1 took too long");
     const heard: unknown[] = [];
 
-    const rows = await pendingReviewQueue(100, {
-      report: (error, context) => {
-        heard.push([error, context]);
+    const rows = await pendingReviewQueue({
+      limit: 100,
+      copies: {
+        report: (error, context) => {
+          heard.push([error, context]);
+        },
+        read: () => Promise.reject(failure),
       },
-      read: () => Promise.reject(failure),
     });
 
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -1610,8 +1613,11 @@ describe("the copies search, on its own", () => {
   it("lists every row when it fails and no one listens", async () => {
     const { reportedRow } = await threeRows();
 
-    const rows = await pendingReviewQueue(100, {
-      read: () => Promise.reject(new Error("D1 took too long")),
+    const rows = await pendingReviewQueue({
+      limit: 100,
+      copies: {
+        read: () => Promise.reject(new Error("D1 took too long")),
+      },
     });
 
     expect(rows.find((row) => row.id === reportedRow)?.copiesUnchecked).toBe(
@@ -1623,9 +1629,12 @@ describe("the copies search, on its own", () => {
     const { reportedRow } = await threeRows();
     const heard: unknown[] = [];
 
-    const rows = await pendingReviewQueue(100, {
-      report: (error) => {
-        heard.push(error);
+    const rows = await pendingReviewQueue({
+      limit: 100,
+      copies: {
+        report: (error) => {
+          heard.push(error);
+        },
       },
     });
 

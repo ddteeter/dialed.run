@@ -134,8 +134,10 @@ const OREGON: Placed = { country: "US", regionCode: "OR" };
 function signUpRequest(
   email: string,
   headers: Record<string, string>,
-  cf: Partial<Placed> = {},
-  more: Record<string, string> = {},
+  {
+    cf = {},
+    more = {},
+  }: { cf?: Partial<Placed>; more?: Record<string, string> } = {},
 ): Request {
   return new Request(`${ORIGIN}/api/auth/sign-up/email`, {
     cf,
@@ -212,8 +214,7 @@ describe("email sign-up through the gate", () => {
       signUpRequest(
         email,
         { "x-invite-code": code, "x-turnstile-token": "token" },
-        {},
-        { image: "https://example.test/maya.jpg" },
+        { cf: {}, more: { image: "https://example.test/maya.jpg" } },
       ),
     );
     expect(response.status).toBe(200);
@@ -254,7 +255,7 @@ describe("email sign-up through the gate", () => {
       auth,
       at(255),
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
     expect(landing?.pathname).toBe("/auth/signup");
     expect(landing?.searchParams.get("error")).toBe("INVALID_EMAIL");
@@ -461,8 +462,10 @@ async function googleRoundTrip(
   auth: ReturnType<typeof instance>,
   email: string,
   body: Record<string, unknown>,
-  headers: Record<string, string> = {},
-  cf: Partial<Placed> = {},
+  {
+    headers = {},
+    cf = {},
+  }: { headers?: Record<string, string>; cf?: Partial<Placed> } = {},
 ): Promise<{ started: Response; landing?: URL }> {
   const started = await auth.handler(
     new Request(`${ORIGIN}/api/auth/sign-in/social`, {
@@ -564,7 +567,7 @@ describe("Google sign-up through the gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
     expect(landing?.pathname).toBe("/");
     const account = await accountFor(email);
@@ -588,14 +591,14 @@ describe("Google sign-up through the gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
     vi.restoreAllMocks();
     const { started, landing } = await googleRoundTrip(
       auth,
       email,
       { requestSignUp: true },
-      { "x-turnstile-token": "token", "x-birth-date": "" },
+      { headers: { "x-turnstile-token": "token", "x-birth-date": "" } },
     );
     expect(started.status).toBe(200);
     expect(landing?.pathname).toBe("/");
@@ -609,7 +612,7 @@ describe("Google sign-up through the gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-turnstile-token": "token" },
+      { headers: { "x-turnstile-token": "token" } },
     );
     expect(started.status).toBe(200);
     expect(landing?.pathname).toBe("/auth/signup");
@@ -623,7 +626,12 @@ describe("Google sign-up through the gate", () => {
       auth,
       address(),
       { requestSignUp: true },
-      { "x-invite-code": "DIAL-ZZZZ-ZZZZ", "x-turnstile-token": "token" },
+      {
+        headers: {
+          "x-invite-code": "DIAL-ZZZZ-ZZZZ",
+          "x-turnstile-token": "token",
+        },
+      },
     );
     expect(started.status).toBe(400);
     expect(await refusal(started)).toMatchObject({ code: "INVITE_INVALID" });
@@ -637,7 +645,7 @@ describe("Google sign-up through the gate", () => {
       auth,
       address(),
       { requestSignUp: true },
-      { "x-invite-code": code },
+      { headers: { "x-invite-code": code } },
     );
     expect(started.status).toBe(403);
   });
@@ -772,7 +780,7 @@ describe("Google's tokens (legal C4)", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
     const created = await googleGrantFor(email);
     expect(created?.accountId).toMatch(/\S/u);
@@ -813,7 +821,7 @@ describe("the region gate", () => {
         signUpRequest(
           email,
           { "x-invite-code": code, "x-turnstile-token": "token" },
-          cf,
+          { cf },
         ),
       );
       expect(response.status).toBe(403);
@@ -827,7 +835,7 @@ describe("the region gate", () => {
       const retry = signUpRequest(
         address(),
         { "x-invite-code": code, "x-turnstile-token": "token" },
-        OREGON,
+        { cf: OREGON },
       );
       const retried = await auth.handler(retry);
       expect(retried.status).toBe(200);
@@ -843,8 +851,10 @@ describe("the region gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
-      TENNESSEE,
+      {
+        headers: { "x-invite-code": code, "x-turnstile-token": "token" },
+        cf: TENNESSEE,
+      },
     );
     expect(started.status).toBe(200);
     expect(landing?.pathname).toBe("/auth/signup");
@@ -861,8 +871,10 @@ describe("the region gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
-      OREGON,
+      {
+        headers: { "x-invite-code": code, "x-turnstile-token": "token" },
+        cf: OREGON,
+      },
     );
     expect(landing?.pathname).toBe("/");
     expect(await accountFor(email)).toBeDefined();
@@ -877,15 +889,14 @@ describe("the region gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
     vi.restoreAllMocks();
     const { started, landing } = await googleRoundTrip(
       auth,
       email,
       { requestSignUp: true },
-      { "x-turnstile-token": "token" },
-      MISSISSIPPI,
+      { headers: { "x-turnstile-token": "token" }, cf: MISSISSIPPI },
     );
     expect(started.status).toBe(200);
     expect(landing?.pathname).toBe("/");
@@ -990,7 +1001,7 @@ describe("a closed address", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-invite-code": code, "x-turnstile-token": "token" },
+      { headers: { "x-invite-code": code, "x-turnstile-token": "token" } },
     );
 
     expect(landing?.pathname).toBe("/auth/signup");
@@ -1244,9 +1255,11 @@ describe("the age gate", () => {
       address(),
       { requestSignUp: true },
       {
-        "x-invite-code": code,
-        "x-turnstile-token": "token",
-        "x-birth-date": UNDER_AGE,
+        headers: {
+          "x-invite-code": code,
+          "x-turnstile-token": "token",
+          "x-birth-date": UNDER_AGE,
+        },
       },
     );
     expect(started.status).toBe(403);
@@ -1266,9 +1279,11 @@ describe("the age gate", () => {
       email,
       { requestSignUp: true },
       {
-        "x-invite-code": code,
-        "x-turnstile-token": "token",
-        "x-birth-date": "",
+        headers: {
+          "x-invite-code": code,
+          "x-turnstile-token": "token",
+          "x-birth-date": "",
+        },
       },
     );
     expect(landing?.pathname).toBe("/auth/signup");
@@ -1291,7 +1306,7 @@ describe("the age gate", () => {
       auth,
       email,
       { requestSignUp: true },
-      { "x-turnstile-token": "token", "x-birth-date": "" },
+      { headers: { "x-turnstile-token": "token", "x-birth-date": "" } },
     );
     expect(landing?.searchParams.get("error")).toBe("AGE_MISSING");
     expect(await accountFor(email)).toBeUndefined();

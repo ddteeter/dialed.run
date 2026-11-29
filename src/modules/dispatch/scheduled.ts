@@ -111,10 +111,13 @@ export interface ScheduledOutcome {
  */
 export async function handleScheduled(
   controller: ScheduledController,
-  reporter: CronReporter = sentryCronReporter,
-  handedIn: DailyUpkeep = {},
+  options?: {
+    readonly reporter?: CronReporter | undefined;
+    readonly upkeep?: DailyUpkeep | undefined;
+  },
 ): Promise<ScheduledOutcome> {
-  const upkeep: Upkeep = { ...liveUpkeep, ...handedIn };
+  const reporter = options?.reporter ?? sentryCronReporter;
+  const upkeep: Upkeep = { ...liveUpkeep, ...options?.upkeep };
   const db = coreDb();
   const cronName = cronNameFor(controller.cron);
   await db

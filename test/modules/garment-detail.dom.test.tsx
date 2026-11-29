@@ -96,10 +96,10 @@ const nothing = () => Promise.resolve();
 const uploads = () => Promise.resolve({ ok: true as const });
 const deleted = () => Promise.resolve();
 
-function garment(
-  overrides: Partial<Detail> = {},
-  props: Partial<Props> = {},
-): ReactElement {
+function garment({
+  overrides = {},
+  props = {},
+}: { overrides?: Partial<Detail>; props?: Partial<Props> } = {}): ReactElement {
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
@@ -179,11 +179,13 @@ describe("GarmentDetail: the order round 22 fixes", () => {
   it("runs identity, photo, stats, composition, pairs with, actions", async () => {
     await renderWithRouter(
       garment({
-        ...photographed(),
-        composition: { verbatim: "100% merino", parts: [] },
-        pairedItems: [
-          { item: wardrobeItem({ id: "01P", name: "Split" }), count: 4 },
-        ],
+        overrides: {
+          ...photographed(),
+          composition: { verbatim: "100% merino", parts: [] },
+          pairedItems: [
+            { item: wardrobeItem({ id: "01P", name: "Split" }), count: 4 },
+          ],
+        },
       }),
     );
 
@@ -218,7 +220,9 @@ describe("GarmentDetail: the order round 22 fixes", () => {
 describe("GarmentDetail: identity", () => {
   it("names the category and the size in the kicker", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ category: "top", size: "M" }) }),
+      garment({
+        overrides: { item: wardrobeItem({ category: "top", size: "M" }) },
+      }),
     );
     expect(part("identity").querySelector("p")).toHaveTextContent(/^Top · M$/);
   });
@@ -226,7 +230,9 @@ describe("GarmentDetail: identity", () => {
   it("names the type between them once the piece has one (Z2a, D-75)", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ category: "top", type: "halfZip", size: "M" }),
+        overrides: {
+          item: wardrobeItem({ category: "top", type: "halfZip", size: "M" }),
+        },
       }),
     );
     expect(part("identity").querySelector("p")).toHaveTextContent(
@@ -235,15 +241,19 @@ describe("GarmentDetail: identity", () => {
   });
 
   it("leaves out a size nobody gave, whether absent or blank", async () => {
-    await renderWithRouter(garment({ item: wardrobeItem({ size: "" }) }));
+    await renderWithRouter(
+      garment({ overrides: { item: wardrobeItem({ size: "" }) } }),
+    );
     expect(part("identity").querySelector("p")).toHaveTextContent(/^Top$/);
   });
 
   it("tags a generic piece and a retired one in the kicker", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ name: "Long sleeve top", retired: true }),
-        isGeneric: true,
+        overrides: {
+          item: wardrobeItem({ name: "Long sleeve top", retired: true }),
+          isGeneric: true,
+        },
       }),
     );
 
@@ -263,7 +273,9 @@ describe("GarmentDetail: identity", () => {
     try {
       await renderWithRouter(
         garment({
-          item: wardrobeItem({ retired: true, retiredAt: 1_789_257_000 }),
+          overrides: {
+            item: wardrobeItem({ retired: true, retiredAt: 1_789_257_000 }),
+          },
         }),
       );
       expect(part("identity").querySelector("p")).toHaveTextContent(
@@ -284,7 +296,9 @@ describe("GarmentDetail: identity", () => {
     // §AH: the structured name, then the runner's own word for it.
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ colorName: "navy", color: "Obsidian" }),
+        overrides: {
+          item: wardrobeItem({ colorName: "navy", color: "Obsidian" }),
+        },
       }),
     );
     expect(screen.getByText("navy · Obsidian")).toBeVisible();
@@ -292,14 +306,16 @@ describe("GarmentDetail: identity", () => {
 
   it("shows either one alone", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ colorName: "grey", color: "" }) }),
+      garment({
+        overrides: { item: wardrobeItem({ colorName: "grey", color: "" }) },
+      }),
     );
     expect(screen.getByText("grey")).toBeVisible();
   });
 
   it("shows the colourway alone when nothing was classified", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ color: "Obsidian" }) }),
+      garment({ overrides: { item: wardrobeItem({ color: "Obsidian" }) } }),
     );
     expect(screen.getByText("Obsidian")).toBeVisible();
   });
@@ -309,7 +325,9 @@ describe("GarmentDetail: identity", () => {
     // guessed when there is none.
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ colorName: "navy", colorHex: "#1f2a44" }),
+        overrides: {
+          item: wardrobeItem({ colorName: "navy", colorHex: "#1f2a44" }),
+        },
       }),
     );
     const square = part("identity").querySelector("[data-content]");
@@ -321,7 +339,7 @@ describe("GarmentDetail: identity", () => {
 
   it("draws no square and no line when there is no colour at all", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ colorHex: "#1f2a44" }) }),
+      garment({ overrides: { item: wardrobeItem({ colorHex: "#1f2a44" }) } }),
     );
     expect(part("identity").querySelector("[data-content]")).toBeNull();
     // Kicker only: the colourway line is absent, not empty.
@@ -330,7 +348,7 @@ describe("GarmentDetail: identity", () => {
 
   it("draws the words without a square when no shade was chosen", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ colorName: "navy" }) }),
+      garment({ overrides: { item: wardrobeItem({ colorName: "navy" }) } }),
     );
     expect(screen.getByText("navy")).toBeVisible();
     expect(part("identity").querySelector("[data-content]")).toBeNull();
@@ -346,7 +364,7 @@ describe("GarmentDetail: the photo", () => {
   });
 
   it("is the well, with the photo in it under the garment's own name", async () => {
-    await renderWithRouter(garment(photographed()));
+    await renderWithRouter(garment({ overrides: photographed() }));
 
     expect(part("photo-well")).toHaveAttribute("data-state", "filled");
     expect(
@@ -363,7 +381,7 @@ describe("GarmentDetail: the photo", () => {
     const user = userEvent.setup();
     const uploadPhoto = vi.fn<Props["uploadPhoto"]>(uploads);
     const { router } = await renderWithRouter(
-      garment(photographed(), { uploadPhoto }),
+      garment({ overrides: photographed(), props: { uploadPhoto } }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
 
@@ -379,7 +397,9 @@ describe("GarmentDetail: the photo", () => {
 
   it("does nothing when the picker is dismissed", async () => {
     const uploadPhoto = vi.fn<Props["uploadPhoto"]>(uploads);
-    await renderWithRouter(garment(photographed(), { uploadPhoto }));
+    await renderWithRouter(
+      garment({ overrides: photographed(), props: { uploadPhoto } }),
+    );
 
     fileInput().dispatchEvent(new Event("change", { bubbles: true }));
 
@@ -389,12 +409,15 @@ describe("GarmentDetail: the photo", () => {
   it("shows why a photo was refused, and does not reload", async () => {
     const user = userEvent.setup();
     const { router } = await renderWithRouter(
-      garment(photographed(), {
-        uploadPhoto: () =>
-          Promise.resolve({
-            ok: false as const,
-            error: "Photo file is empty.",
-          }),
+      garment({
+        overrides: photographed(),
+        props: {
+          uploadPhoto: () =>
+            Promise.resolve({
+              ok: false as const,
+              error: "Photo file is empty.",
+            }),
+        },
       }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
@@ -410,9 +433,12 @@ describe("GarmentDetail: the photo", () => {
     const user = userEvent.setup();
     const sentence = "That's 50 photos today. You can add more tomorrow.";
     await renderWithRouter(
-      garment(photographed(), {
-        uploadPhoto: () =>
-          Promise.resolve({ ok: false as const, error: sentence }),
+      garment({
+        overrides: photographed(),
+        props: {
+          uploadPhoto: () =>
+            Promise.resolve({ ok: false as const, error: sentence }),
+        },
       }),
     );
 
@@ -430,7 +456,9 @@ describe("GarmentDetail: the photo", () => {
       .fn<Props["uploadPhoto"]>()
       .mockResolvedValueOnce({ ok: false, error: "Photo file is empty." })
       .mockReturnValueOnce(pending.promise);
-    await renderWithRouter(garment(photographed(), { uploadPhoto }));
+    await renderWithRouter(
+      garment({ overrides: photographed(), props: { uploadPhoto } }),
+    );
 
     await user.upload(fileInput(), jpeg());
     expect(await screen.findByText("Photo file is empty.")).toBeVisible();
@@ -446,7 +474,9 @@ describe("GarmentDetail: the photo", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<{ ok: true }>();
     const uploadPhoto = vi.fn<Props["uploadPhoto"]>(() => pending.promise);
-    await renderWithRouter(garment(photographed(), { uploadPhoto }));
+    await renderWithRouter(
+      garment({ overrides: photographed(), props: { uploadPhoto } }),
+    );
 
     await user.upload(fileInput(), jpeg());
     await waitFor(() => {
@@ -464,8 +494,11 @@ describe("GarmentDetail: the photo", () => {
   it("says nothing was saved when the connection drops", async () => {
     const user = userEvent.setup();
     await renderWithRouter(
-      garment(photographed(), {
-        uploadPhoto: () => Promise.reject(new TypeError("Failed to fetch")),
+      garment({
+        overrides: photographed(),
+        props: {
+          uploadPhoto: () => Promise.reject(new TypeError("Failed to fetch")),
+        },
       }),
     );
 
@@ -485,20 +518,23 @@ describe("GarmentDetail: the photo", () => {
     const uploadPhoto = vi.fn<Props["uploadPhoto"]>(uploads);
     let hand: ((ready: File) => void) | undefined;
     await renderWithRouter(
-      garment(photographed(), {
-        uploadPhoto,
-        renderPhotoStep: (file, onReady, announce) => {
-          hand = onReady;
-          return (
-            <button
-              type="button"
-              onClick={() => {
-                announce("Blurred 1 face.");
-              }}
-            >
-              Step for {file.name}
-            </button>
-          );
+      garment({
+        overrides: photographed(),
+        props: {
+          uploadPhoto,
+          renderPhotoStep: (file, onReady, announce) => {
+            hand = onReady;
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  announce("Blurred 1 face.");
+                }}
+              >
+                Step for {file.name}
+              </button>
+            );
+          },
         },
       }),
     );
@@ -532,7 +568,7 @@ describe("GarmentDetail: Remove photo", () => {
     const user = userEvent.setup();
     const removePhoto = vi.fn<Props["removePhoto"]>(nothing);
     const { router } = await renderWithRouter(
-      garment(photographed(), { removePhoto }),
+      garment({ overrides: photographed(), props: { removePhoto } }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
 
@@ -547,8 +583,11 @@ describe("GarmentDetail: Remove photo", () => {
   it("keeps the photo and says so when the remove fails", async () => {
     const user = userEvent.setup();
     const { router } = await renderWithRouter(
-      garment(photographed(), {
-        removePhoto: () => Promise.reject(new Error("D1 down")),
+      garment({
+        overrides: photographed(),
+        props: {
+          removePhoto: () => Promise.reject(new Error("D1 down")),
+        },
       }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
@@ -567,7 +606,9 @@ describe("GarmentDetail: Remove photo", () => {
 describe("GarmentDetail: stats", () => {
   it("rounds the mileage to whole kilometres and says nothing of a ratio without verdicts", async () => {
     await renderWithRouter(
-      garment({ performance: performance({ mileageM: 12_600 }) }),
+      garment({
+        overrides: { performance: performance({ mileageM: 12_600 }) },
+      }),
     );
     expect(part("stats")).toHaveTextContent(/^13 km logged/);
     expect(screen.queryByText(/dialed/)).toBeNull();
@@ -581,7 +622,7 @@ describe("GarmentDetail: stats", () => {
 
   it("says No verdict yet for a piece run indoors and never judged", async () => {
     await renderWithRouter(
-      garment({ performance: performance({ runCount: 2 }) }),
+      garment({ overrides: { performance: performance({ runCount: 2 }) } }),
     );
     expect(part("stats").firstElementChild).toHaveTextContent(
       /^No verdict yet$/,
@@ -590,10 +631,12 @@ describe("GarmentDetail: stats", () => {
 
   it("prints the mileage in the runner's unit, as the tile does (N1-06)", async () => {
     await renderWithRouter(
-      garment(
-        { performance: performance({ runCount: 9, mileageM: 82_000 }) },
-        { units: { temp: "c", distance: "mi" } },
-      ),
+      garment({
+        overrides: {
+          performance: performance({ runCount: 9, mileageM: 82_000 }),
+        },
+        props: { units: { temp: "c", distance: "mi" } },
+      }),
     );
     expect(part("stats").firstElementChild).toHaveTextContent(/^51 mi logged$/);
   });
@@ -601,11 +644,13 @@ describe("GarmentDetail: stats", () => {
   it("leads with the ratio when there are verdicts and no mileage", async () => {
     await renderWithRouter(
       garment({
-        performance: performance({
-          runCount: 2,
-          verdictCount: 2,
-          dialedCount: 1,
-        }),
+        overrides: {
+          performance: performance({
+            runCount: 2,
+            verdictCount: 2,
+            dialedCount: 1,
+          }),
+        },
       }),
     );
     expect(part("stats").firstElementChild).toHaveTextContent(
@@ -616,11 +661,13 @@ describe("GarmentDetail: stats", () => {
   it("shows the dialed ratio once there are verdicts", async () => {
     await renderWithRouter(
       garment({
-        performance: performance({
-          verdictCount: 5,
-          dialedCount: 3,
-          mileageM: 1000,
-        }),
+        overrides: {
+          performance: performance({
+            verdictCount: 5,
+            dialedCount: 3,
+            mileageM: 1000,
+          }),
+        },
       }),
     );
     // The eye gets the ratio; a screen reader, which says "3/5" as
@@ -638,14 +685,18 @@ describe("GarmentDetail: stats", () => {
   it("says one run, not one runs, of a single verdict", async () => {
     await renderWithRouter(
       garment({
-        performance: performance({ verdictCount: 1, dialedCount: 1 }),
+        overrides: {
+          performance: performance({ verdictCount: 1, dialedCount: 1 }),
+        },
       }),
     );
     expect(screen.getByText("1 of 1 run dialed")).toHaveClass("sr-only");
   });
 
   it("says where it works, in the dialed hue", async () => {
-    await renderWithRouter(garment({ tempRange: { lowC: 4, highC: 12 } }));
+    await renderWithRouter(
+      garment({ overrides: { tempRange: { lowC: 4, highC: 12 } } }),
+    );
     const line = within(part("stats"))
       .getByText(/Works at/)
       .closest("p");
@@ -657,10 +708,10 @@ describe("GarmentDetail: stats", () => {
 
   it("says where it works in the runner's unit", async () => {
     await renderWithRouter(
-      garment(
-        { tempRange: { lowC: 4, highC: 12 } },
-        { units: { temp: "f", distance: "km" } },
-      ),
+      garment({
+        overrides: { tempRange: { lowC: 4, highC: 12 } },
+        props: { units: { temp: "f", distance: "km" } },
+      }),
     );
     expect(drawnText(part("stats"))).toContain("Works at [39–54°]");
   });
@@ -668,8 +719,10 @@ describe("GarmentDetail: stats", () => {
   it("says where it worked, once retired", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ retired: true }),
-        tempRange: { lowC: 4, highC: 12 },
+        overrides: {
+          item: wardrobeItem({ retired: true }),
+          tempRange: { lowC: 4, highC: 12 },
+        },
       }),
     );
     expect(drawnText(part("stats"))).toContain("Worked at [4–12°]");
@@ -687,11 +740,13 @@ describe("GarmentDetail: stats", () => {
     // R55·189: Untested keeps only the rail's meaning, no verdicts.
     await renderWithRouter(
       garment({
-        performance: performance({
-          runCount: 17,
-          verdictCount: 17,
-          dialedCount: 9,
-        }),
+        overrides: {
+          performance: performance({
+            runCount: 17,
+            verdictCount: 17,
+            dialedCount: 9,
+          }),
+        },
       }),
     );
     expect(part("stats")).toHaveTextContent("9/17 dialed");
@@ -701,7 +756,9 @@ describe("GarmentDetail: stats", () => {
   it("calls a piece with one verdict judged, not untested", async () => {
     await renderWithRouter(
       garment({
-        performance: performance({ runCount: 1, verdictCount: 1 }),
+        overrides: {
+          performance: performance({ runCount: 1, verdictCount: 1 }),
+        },
       }),
     );
     expect(part("stats")).not.toHaveTextContent(/Untested/iu);
@@ -711,7 +768,9 @@ describe("GarmentDetail: stats", () => {
 describe("GarmentDetail: composition", () => {
   it("quotes the brand's label, credited to the garment's own brand", async () => {
     await renderWithRouter(
-      garment({ composition: { verbatim: "100% merino wool", parts: [] } }),
+      garment({
+        overrides: { composition: { verbatim: "100% merino wool", parts: [] } },
+      }),
     );
     expect(within(part("composition")).getByText("Made of")).toBeVisible();
     expect(screen.getByText("100% merino wool")).toBeVisible();
@@ -721,8 +780,10 @@ describe("GarmentDetail: composition", () => {
   it("omits the attribution for a piece with no brand rather than inventing one", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ name: "Green L/S Crew" }),
-        composition: { verbatim: "100% cotton", parts: [] },
+        overrides: {
+          item: wardrobeItem({ name: "Green L/S Crew" }),
+          composition: { verbatim: "100% cotton", parts: [] },
+        },
       }),
     );
     expect(screen.getByText("100% cotton")).toBeVisible();
@@ -732,12 +793,14 @@ describe("GarmentDetail: composition", () => {
   it("names every attribute it knows, and visibility after them", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ visibilityLevel: "hi_viz" }),
-        effective: {
-          weight: "heavy",
-          fabric: "merino",
-          windResistant: true,
-          waterResistant: true,
+        overrides: {
+          item: wardrobeItem({ visibilityLevel: "hi_viz" }),
+          effective: {
+            weight: "heavy",
+            fabric: "merino",
+            windResistant: true,
+            waterResistant: true,
+          },
         },
       }),
     );
@@ -764,12 +827,14 @@ describe("GarmentDetail: composition", () => {
   ])("names %s on its own", async (_label, attribute, words) => {
     await renderWithRouter(
       garment({
-        effective: {
-          weight: undefined,
-          fabric: undefined,
-          windResistant: undefined,
-          waterResistant: undefined,
-          ...attribute,
+        overrides: {
+          effective: {
+            weight: undefined,
+            fabric: undefined,
+            windResistant: undefined,
+            waterResistant: undefined,
+            ...attribute,
+          },
         },
       }),
     );
@@ -778,7 +843,9 @@ describe("GarmentDetail: composition", () => {
 
   it("names reflective trim", async () => {
     await renderWithRouter(
-      garment({ item: wardrobeItem({ visibilityLevel: "reflective" }) }),
+      garment({
+        overrides: { item: wardrobeItem({ visibilityLevel: "reflective" }) },
+      }),
     );
     expect(screen.getByText("reflective trim")).toBeVisible();
   });
@@ -786,12 +853,14 @@ describe("GarmentDetail: composition", () => {
   it("says nothing for an attribute that is explicitly false, or a plain garment", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ visibilityLevel: "plain" }),
-        effective: {
-          weight: undefined,
-          fabric: undefined,
-          windResistant: false,
-          waterResistant: false,
+        overrides: {
+          item: wardrobeItem({ visibilityLevel: "plain" }),
+          effective: {
+            weight: undefined,
+            fabric: undefined,
+            windResistant: false,
+            waterResistant: false,
+          },
         },
       }),
     );
@@ -818,9 +887,11 @@ describe("GarmentDetail: composition with nothing beside it", () => {
   it("draws the block alone when there are no words to put under it", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ visibilityLevel: "plain" }),
-        effective: noWords,
-        composition: { verbatim: "100% merino wool", parts: [] },
+        overrides: {
+          item: wardrobeItem({ visibilityLevel: "plain" }),
+          effective: noWords,
+          composition: { verbatim: "100% merino wool", parts: [] },
+        },
       }),
     );
     // The block, and no empty words line after it.
@@ -830,21 +901,21 @@ describe("GarmentDetail: composition with nothing beside it", () => {
 
   it("keeps WRONG? for a shared product that states nothing and has no words (R-74)", async () => {
     await renderWithRouter(
-      garment(
-        {
+      garment({
+        overrides: {
           item: wardrobeItem({
             productId: "01PRODUCT",
             visibilityLevel: "plain",
           }),
           effective: noWords,
         },
-        {
+        props: {
           correction: {
             loadContext: vi.fn(),
             fileCorrection: vi.fn(),
           },
         },
-      ),
+      }),
     );
     const wrong = screen.getByRole("button", { name: "Wrong?" });
     expect(wrong.closest("[data-part='wrong-alone']")).not.toBeNull();
@@ -856,10 +927,18 @@ describe("GarmentDetail: pairs with", () => {
   it("draws each pair as a chip with its co-dialed count", async () => {
     await renderWithRouter(
       garment({
-        pairedItems: [
-          { item: wardrobeItem({ id: "01A", name: "Bandit split" }), count: 6 },
-          { item: wardrobeItem({ id: "01B", name: "Thin gloves" }), count: 4 },
-        ],
+        overrides: {
+          pairedItems: [
+            {
+              item: wardrobeItem({ id: "01A", name: "Bandit split" }),
+              count: 6,
+            },
+            {
+              item: wardrobeItem({ id: "01B", name: "Thin gloves" }),
+              count: 4,
+            },
+          ],
+        },
       }),
     );
 
@@ -869,10 +948,7 @@ describe("GarmentDetail: pairs with", () => {
       within(pairs)
         .getAllByRole("listitem")
         .map((chip) => chip.textContent),
-    ).toStrictEqual([
-      "Bandit split · 6",
-      "Thin gloves · 4",
-    ]);
+    ).toStrictEqual(["Bandit split · 6", "Thin gloves · 4"]);
     // Heard as drawn: no hidden words, nothing drawn kept from the ear.
     expect(pairs.querySelector(".sr-only, [aria-hidden]")).toBeNull();
   });
@@ -885,10 +961,15 @@ describe("GarmentDetail: pairs with", () => {
   it("is absent once retired — a pairing is a suggestion", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ retired: true }),
-        pairedItems: [
-          { item: wardrobeItem({ id: "01A", name: "Bandit split" }), count: 6 },
-        ],
+        overrides: {
+          item: wardrobeItem({ retired: true }),
+          pairedItems: [
+            {
+              item: wardrobeItem({ id: "01A", name: "Bandit split" }),
+              count: 6,
+            },
+          ],
+        },
       }),
     );
     expect(document.querySelector("[data-part='pairs-with']")).toBeNull();
@@ -928,7 +1009,9 @@ describe("GarmentDetail: actions", () => {
   });
 
   it("offers Unretire and no Edit once retired", async () => {
-    await renderWithRouter(garment({ item: wardrobeItem({ retired: true }) }));
+    await renderWithRouter(
+      garment({ overrides: { item: wardrobeItem({ retired: true }) } }),
+    );
 
     const actions = part("actions");
     expect(within(actions).queryByRole("link", { name: "Edit" })).toBeNull();
@@ -956,8 +1039,10 @@ describe("GarmentDetail: actions", () => {
   it("keeps Delete on a retired piece with runs — it is always offered", async () => {
     await renderWithRouter(
       garment({
-        item: wardrobeItem({ retired: true }),
-        performance: performance({ runCount: 3 }),
+        overrides: {
+          item: wardrobeItem({ retired: true }),
+          performance: performance({ runCount: 3 }),
+        },
       }),
     );
     expect(
@@ -971,7 +1056,10 @@ describe("GarmentDetail: actions", () => {
     const user = userEvent.setup();
     const unretire = vi.fn<Props["unretire"]>(nothing);
     const { router } = await renderWithRouter(
-      garment({ item: wardrobeItem({ retired: true }) }, { unretire }),
+      garment({
+        overrides: { item: wardrobeItem({ retired: true }) },
+        props: { unretire },
+      }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
 
@@ -989,10 +1077,10 @@ describe("GarmentDetail: actions", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
     await renderWithRouter(
-      garment(
-        { item: wardrobeItem({ retired: true }) },
-        { unretire: () => pending.promise },
-      ),
+      garment({
+        overrides: { item: wardrobeItem({ retired: true }) },
+        props: { unretire: () => pending.promise },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Unretire" }));
@@ -1016,7 +1104,10 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     const user = userEvent.setup();
     const retire = vi.fn<Props["retire"]>(nothing);
     await renderWithRouter(
-      garment({ performance: performance({ runCount: 14 }) }, { retire }),
+      garment({
+        overrides: { performance: performance({ runCount: 14 }) },
+        props: { retire },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
@@ -1039,7 +1130,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
   it("says one run, and leaves the runs out when there are none", async () => {
     const user = userEvent.setup();
     const { unmount } = await renderWithRouter(
-      garment({ performance: performance({ runCount: 1 }) }),
+      garment({ overrides: { performance: performance({ runCount: 1 }) } }),
     );
     await user.click(screen.getByRole("button", { name: "Retire" }));
     expect(
@@ -1074,7 +1165,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
   it("keeps it, and closes, on Keep it", async () => {
     const user = userEvent.setup();
     const retire = vi.fn<Props["retire"]>(nothing);
-    await renderWithRouter(garment({}, { retire }));
+    await renderWithRouter(garment({ overrides: {}, props: { retire } }));
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
     await user.click(within(sheet()).getByRole("button", { name: "Keep it" }));
@@ -1086,7 +1177,9 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
   it("retires, then lands on the closet with retired pieces shown", async () => {
     const user = userEvent.setup();
     const retire = vi.fn<Props["retire"]>(nothing);
-    const { router } = await renderWithRouter(garment({}, { retire }));
+    const { router } = await renderWithRouter(
+      garment({ overrides: {}, props: { retire } }),
+    );
     const invalidate = vi.spyOn(router, "invalidate");
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
@@ -1104,7 +1197,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
     const { router } = await renderWithRouter(
-      garment({}, { retire: () => pending.promise }),
+      garment({ overrides: {}, props: { retire: () => pending.promise } }),
     );
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
@@ -1134,7 +1227,9 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
       .fn<Props["retire"]>()
       .mockRejectedValueOnce(new Error("D1 down"))
       .mockResolvedValueOnce(undefined);
-    const { router } = await renderWithRouter(garment({}, { retire }));
+    const { router } = await renderWithRouter(
+      garment({ overrides: {}, props: { retire } }),
+    );
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
     await user.click(within(sheet()).getByRole("button", { name: "Retire" }));
@@ -1154,7 +1249,9 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     const user = userEvent.setup();
     const remove = vi.fn<Props["remove"]>(deleted);
     const retire = vi.fn<Props["retire"]>(nothing);
-    const { router } = await renderWithRouter(garment({}, { remove, retire }));
+    const { router } = await renderWithRouter(
+      garment({ overrides: {}, props: { remove, retire } }),
+    );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
@@ -1187,7 +1284,9 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
   it("says [ Deleting ] while it waits, and Not deleted when it fails", async () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
-    await renderWithRouter(garment({}, { remove: () => pending.promise }));
+    await renderWithRouter(
+      garment({ overrides: {}, props: { remove: () => pending.promise } }),
+    );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(within(sheet()).getByRole("button", { name: "Delete" }));
@@ -1210,10 +1309,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       Promise.resolve(4),
     );
     await renderWithRouter(
-      garment(
-        { performance: performance({ runCount: 14 }) },
-        { remove, bandCount },
-      ),
+      garment({
+        overrides: { performance: performance({ runCount: 14 }) },
+        props: { remove, bandCount },
+      }),
     );
 
     // Not asked with the page: only the sheet wants it.
@@ -1247,7 +1346,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
     ]) {
       const user = userEvent.setup();
       const { unmount } = await renderWithRouter(
-        garment({ performance: performance({ runCount: 2 }) }, { bandCount }),
+        garment({
+          overrides: { performance: performance({ runCount: 2 }) },
+          props: { bandCount },
+        }),
       );
 
       expect(
@@ -1277,10 +1379,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
     const remove = vi.fn<Props["remove"]>(deleted);
     const retire = vi.fn<Props["retire"]>(nothing);
     const { router } = await renderWithRouter(
-      garment(
-        { performance: performance({ runCount: 14 }) },
-        { remove, retire },
-      ),
+      garment({
+        overrides: { performance: performance({ runCount: 14 }) },
+        props: { remove, retire },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -1306,10 +1408,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
     const remove = vi.fn<Props["remove"]>(deleted);
     const retire = vi.fn<Props["retire"]>(nothing);
     const { router } = await renderWithRouter(
-      garment(
-        { performance: performance({ runCount: 14 }) },
-        { remove, retire },
-      ),
+      garment({
+        overrides: { performance: performance({ runCount: 14 }) },
+        props: { remove, retire },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -1332,7 +1434,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       .fn<Props["remove"]>()
       .mockRejectedValue(new Error("D1 down"));
     await renderWithRouter(
-      garment({ performance: performance({ runCount: 3 }) }, { remove }),
+      garment({
+        overrides: { performance: performance({ runCount: 3 }) },
+        props: { remove },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -1348,7 +1453,10 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
     const user = userEvent.setup();
     const remove = vi.fn<Props["remove"]>(deleted);
     await renderWithRouter(
-      garment({ performance: performance({ runCount: 3 }) }, { remove }),
+      garment({
+        overrides: { performance: performance({ runCount: 3 }) },
+        props: { remove },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -1374,7 +1482,9 @@ describe("GarmentDetail: each sheet owns its own failure", () => {
       .fn<Props["retire"]>()
       .mockRejectedValue(new Error("D1 down"));
     const remove = vi.fn<Props["remove"]>(deleted);
-    await renderWithRouter(garment({}, { retire, remove }));
+    await renderWithRouter(
+      garment({ overrides: {}, props: { retire, remove } }),
+    );
 
     await user.click(
       within(part("actions")).getByRole("button", {
@@ -1405,7 +1515,7 @@ describe("GarmentDetail: each sheet owns its own failure", () => {
     const retire = vi
       .fn<Props["retire"]>()
       .mockRejectedValue(new Error("D1 down"));
-    await renderWithRouter(garment({}, { retire }));
+    await renderWithRouter(garment({ overrides: {}, props: { retire } }));
 
     await user.click(
       within(part("actions")).getByRole("button", {
@@ -1428,7 +1538,9 @@ describe("GarmentDetail: each sheet owns its own failure", () => {
 describe("GarmentDetail: the photo's address", () => {
   it("serves the stored version, so a replaced photo is never the cached one", async () => {
     await renderWithRouter(
-      garment(photographed({ photoKey: "items/01USER/01ITEM/01V2" })),
+      garment({
+        overrides: photographed({ photoKey: "items/01USER/01ITEM/01V2" }),
+      }),
     );
     expect(
       screen.getByRole("img", { name: "Tracksmith Harrier" }),

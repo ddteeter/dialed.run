@@ -387,7 +387,8 @@ async function fetchAndStore(
 ): Promise<
   { page: Awaited<ReturnType<typeof fetchProductPage>>; id: string } | undefined
 > {
-  const page = await fetchProductPage(sourceUrl, deps.fetchImpl ?? fetch, {
+  const page = await fetchProductPage(sourceUrl, {
+    fetchImpl: deps.fetchImpl ?? fetch,
     proxyApiKey: deps.proxyApiKey,
     claimProxy: () => canSpendProxyFor(deps.db, productId),
   });

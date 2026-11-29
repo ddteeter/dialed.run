@@ -124,10 +124,13 @@ function bell({
   );
 }
 
-function renderPage(
-  groups: readonly LicenceGroup[] = [TYPE, MIT, APACHE],
-  tools: LicenceGroup = TOOLS,
-) {
+function renderPage({
+  groups = [TYPE, MIT, APACHE],
+  tools = TOOLS,
+}: {
+  groups?: readonly LicenceGroup[];
+  tools?: LicenceGroup;
+} = {}) {
   return renderWithRouter(
     <OpenSourcePage
       groups={groups}
@@ -433,9 +436,12 @@ describe("OpenSourcePage", () => {
 
   it("finds a tool by name, and leaves out a row whose licence is unknown", async () => {
     const user = userEvent.setup();
-    await renderPage([TYPE, MIT, APACHE], {
-      ...TOOLS,
-      pieces: [...TOOLS.pieces, { name: "vite-unlicensed" }],
+    await renderPage({
+      groups: [TYPE, MIT, APACHE],
+      tools: {
+        ...TOOLS,
+        pieces: [...TOOLS.pieces, { name: "vite-unlicensed" }],
+      },
     });
     await user.type(search(), "vit");
     expect(rowNames("Tools we build with")).toEqual([
@@ -487,12 +493,14 @@ describe("OpenSourcePage", () => {
 
   it("keeps an opened group open while searching", async () => {
     const user = userEvent.setup();
-    await renderPage([
-      {
-        ...MIT,
-        pieces: ["a1", "a2", "a3", "a4", "a5"].map((name) => ({ name })),
-      },
-    ]);
+    await renderPage({
+      groups: [
+        {
+          ...MIT,
+          pieces: ["a1", "a2", "a3", "a4", "a5"].map((name) => ({ name })),
+        },
+      ],
+    });
     await user.type(search(), "a");
     expect(rowNames("MIT")).toEqual(["a1", "a2", "a3"]);
     await user.click(screen.getByRole("button", { name: "Show all 5" }));
@@ -510,12 +518,14 @@ describe("OpenSourcePage", () => {
 
   it("leaves focus in the search box when an opened group comes back from a search that hid it", async () => {
     const user = userEvent.setup();
-    await renderPage([
-      {
-        ...MIT,
-        pieces: ["a1", "a2", "a3", "a4", "a5"].map((name) => ({ name })),
-      },
-    ]);
+    await renderPage({
+      groups: [
+        {
+          ...MIT,
+          pieces: ["a1", "a2", "a3", "a4", "a5"].map((name) => ({ name })),
+        },
+      ],
+    });
     await user.click(screen.getByRole("button", { name: "Show all 5" }));
     await user.type(search(), "zzz");
     expect(
@@ -588,9 +598,9 @@ describe("OpenSourcePage", () => {
 
   it("counts packages when a package and a notice both match", async () => {
     const user = userEvent.setup();
-    await renderPage([
-      { ...MIT, pieces: [{ name: "weather-lib", version: "1.0.0" }] },
-    ]);
+    await renderPage({
+      groups: [{ ...MIT, pieces: [{ name: "weather-lib", version: "1.0.0" }] }],
+    });
     await user.type(search(), "weather");
     expect(rowNames("MIT")).toEqual(["weather-lib"]);
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -698,12 +708,14 @@ describe("OpenSourcePage", () => {
   });
 
   it("opens a text by a link with the pack's chevron, and wraps its words as paragraphs (R55·226, A-12)", async () => {
-    await renderPage([
-      {
-        ...MIT,
-        text: "Permission is hereby granted,\nfree of charge.\n\nTHE SOFTWARE IS PROVIDED.",
-      },
-    ]);
+    await renderPage({
+      groups: [
+        {
+          ...MIT,
+          text: "Permission is hereby granted,\nfree of charge.\n\nTHE SOFTWARE IS PROVIDED.",
+        },
+      ],
+    });
     const read = within(section("MIT")).getByText("Read the MIT licence");
     expect(read.closest("details")).toHaveClass("group");
     expect(read.querySelector("svg")).toHaveClass("group-open:rotate-90");
