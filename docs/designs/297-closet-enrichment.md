@@ -20,10 +20,18 @@ not mirror: the bar stores only the **asked** ends (`undefined` = open),
 and a thumb's value is `asked ?? bound`, read from the span on every render.
 An asked end stays asked, and an open end follows the span wherever it
 moves. Dragging a thumb to its bound lets go of that end, as `barRange`
-does today. The bar stays keyed on the search, so a changed search still
-restarts the thumbs. I chose this over also keying on the span: a key
-remounts the heading, and once the span is derived nothing is stored that
-could go stale.
+does today. I chose this over also keying on the span: a key remounts
+the heading, and once the span is derived nothing is stored that could
+go stale.
+
+**#1309, the same component (found while recording #1255's demo).** The
+bar was keyed on the search, so each key a thumb was let go on (one
+search) drew a new thumb, and focus fell to the page: a keyboard moved
+one degree per Tab. The key goes. A thumb being moved is held together
+with the search it was moved from, and applies only while that search is
+the one drawn. Otherwise the thumbs read the search's ends. Pointer and
+key commits are unchanged. Clear still focuses the label after the
+cleared search draws, now the same label element.
 
 **#1263, `enrichment/fetch-page.ts`.** 520 joins `REFUSALS`. Cloudflare
 documents 520 as the origin returning "an empty, unknown, or unexpected
@@ -71,16 +79,21 @@ the proxy. The step goes in `docs/launch/deployment-plan/297-closet-enrichment.m
   the rail with a wider span and then a narrower one, with both ends open
   and with one end asked. It reads both sliders' value, min and max, the
   header value (`Any`, or the asked end), and the fill.
+- dom, same file, for #1309: a thumb keeps its element and focus over
+  three key commits. A new search's lower or upper end replaces a thumb
+  being moved. A thumb being moved holds against a search that has not
+  caught up. The Clear test now asserts the same label is focused.
 - unit (worker), `test/enrichment/fetch-page.test.ts`: 520 goes through
   the proxy. 519, 521–526 and 530 are failed fetches with one call each,
   added to the "escalates only…" test's two lists.
 - No e2e spec: there is no server hop involved, and a dom test reaches
-  every state. A demo video for #1255, from a scratch spec.
+  every state. A demo video for #1255 and #1309, from a scratch spec.
 
 ## Issues
 
-- Closes: #1255, #1263.
-- Opens: none yet.
+- Closes: #1255, #1263, #1309 (opened by this lane and taken in, at the
+  coordinator's call).
+- Opens: #1309.
 
 ## Open questions
 
