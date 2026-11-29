@@ -599,9 +599,9 @@ rails instead (design 186, #504).
 
 ### How a deploy reaches runners
 
-After the first deploy, `ci.yml`'s deploy job does not deploy straight to
-100%. The job is `docs/ops/gradual-deploy.md`, and the owner applies it.
-It:
+`ci.yml` does not deploy straight to 100%. Three jobs, `deploy`, `smoke`
+and `promote`, keep the Cloudflare token away from Playwright's runner
+(SA-L10; `docs/ops/gradual-deploy.md` says why). Together they:
 
 1. migrates the three databases (as before);
 2. uploads the new version (`wrangler versions upload`), which serves

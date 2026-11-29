@@ -323,8 +323,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The gradual deploy (design 186, docs/ops/gradual-deploy.md) is three
+  # jobs so that the token never shares a runner with any package code but
+  # Wrangler's (SA-L10): `deploy` puts the new version up at 0%, `smoke`
+  # tests it with Playwright and no Cloudflare secret, and `promote` moves
+  # it to 100% or puts the old version back.
   deploy:
-    name: Deploy to app.dialed.run
+    name: Deploy to app.dialed.run at 0%
     # Both gates, both e2e legs: a merge whose browser journeys fail, on
     # dev or on the build, does not ship.
     needs: [bundle]
@@ -338,6 +343,11 @@ jobs:
     # use, so no other job and no pull request can read them
     # (docs/deployment.md §7).
     environment: production
+    # `promote` reads these: the version this run uploaded, and the one
+    # that served before it, which a failed smoke test puts back.
+    outputs:
+      new: ${{ steps.upload.outputs.new }}
+      old: ${{ steps.current.outputs.old }}
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
@@ -391,7 +401,7 @@ jobs:
           cache: npm
 
       # The same locked tree, with no install script run (SA-L10): the
-      # only package code that runs in this job is Wrangler's, in the two
+      # only package code that runs in this job is Wrangler's, in the
       # steps that hold the token. Nothing here builds.
       - name: Install dependencies, scripts off
         run: npm ci --ignore-scripts
@@ -438,23 +448,117 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Install Chromium for the smoke test
+  # Playwright and Chromium run here, on their own runner, with the smoke
+  # account and nothing else: no Cloudflare secret is named in this job,
+  # so none is in it (SA-L10).
+  smoke:
+    name: Smoke-test the new version in production
+    needs: [deploy]
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    # Only for SMOKE_EMAIL and SMOKE_PASSWORD (docs/deployment.md §9).
+    environment: production
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      # The spec and its config, and wrangler.jsonc for the Worker's name.
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies, scripts off
+        run: npm ci --ignore-scripts
+
+      - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Smoke-test the new version in production
-        id: smoke
+      - name: Smoke-test it through the version override
         # The override can take "up to a couple of seconds" to propagate.
         run: sleep 10 && npx playwright test --config playwright.smoke.config.ts
         env:
-          SMOKE_BASE_URL: https://dialed.run
-          SMOKE_VERSION_ID: ${{ steps.upload.outputs.new }}
+          SMOKE_BASE_URL: https://app.dialed.run
+          SMOKE_VERSION_ID: ${{ needs.deploy.outputs.new }}
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
 
+  # Runs whenever `deploy` noted the version serving before it, whatever
+  # happened after: a pass moves the new version to 100%; anything else
+  # (the upload, the 0% deploy or the smoke test failed) puts the old one
+  # back, which removes only a 0% share no runner was sent to. A cancelled
+  # run leaves the new version at 0%, which serves nothing, and the next
+  # deploy replaces it.
+  promote:
+    name: Shift app.dialed.run to the new version
+    needs: [deploy, smoke]
+    if: >-
+      !cancelled() && github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+      && needs.deploy.outputs.old != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      # Wrangler reads the deploy config the build wrote, so this job takes
+      # the same download, with the same checks, as `deploy`.
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: worker-bundle
+          path: .
+
+      - name: Check the download holds only the build
+        run: |
+          set -euo pipefail
+          extra=$(git status --porcelain=v1 -z --untracked-files=all --ignored=traditional |
+            tr '\0' '\n' | cut -c4- | grep -vxE 'dist/.+|\.wrangler/deploy/config\.json' || true)
+          if [ -n "$extra" ]; then
+            echo "::error::the downloaded bundle holds paths outside dist/ and the deploy config"
+            printf '%s\n' "$extra" | sed 's/^/  /'
+            exit 1
+          fi
+
+      - name: Check the deploy config
+        run: |
+          set -euo pipefail
+          jq -e '. == {"configPath": "../../dist/server/wrangler.json", "auxiliaryWorkers": []}' \
+            .wrangler/deploy/config.json >/dev/null ||
+            { echo "::error::.wrangler/deploy/config.json is not the expected redirect"; exit 1; }
+          jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json >/dev/null ||
+            { echo "::error::dist/server/wrangler.json declares a build"; exit 1; }
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+
+      # SA-L10, as in `deploy`: Wrangler is the only package code here.
+      - name: Install dependencies, scripts off
+        run: npm ci --ignore-scripts
+
       - name: Take the failed version out again
-        if: failure() && steps.current.outputs.old != ''
+        if: needs.deploy.result != 'success' || needs.smoke.result != 'success'
         run: >
-          npx wrangler versions deploy ${{ steps.current.outputs.old }}@100%
+          npx wrangler versions deploy ${{ needs.deploy.outputs.old }}@100%
           --yes --message "smoke failed ${GITHUB_SHA::12}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -464,14 +568,16 @@ jobs:
       # soak comes back with #505, which gives it a signal to watch: with
       # nothing watching, it only delayed a bad version by ten minutes.
       - name: Shift to 100%
+        if: needs.deploy.result == 'success' && needs.smoke.result == 'success'
         run: >
-          npx wrangler versions deploy ${{ steps.upload.outputs.new }}@100%
+          npx wrangler versions deploy ${{ needs.deploy.outputs.new }}@100%
           --yes --message "100% ${GITHUB_SHA::12}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Apply cron triggers (versions upload does not)
+        if: needs.deploy.result == 'success' && needs.smoke.result == 'success'
         run: npx wrangler triggers deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
