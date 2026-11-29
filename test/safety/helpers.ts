@@ -28,7 +28,7 @@ import {
   quarantinedContent,
   usernameHistory,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { quarantineKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -201,7 +201,7 @@ export async function shownRowOf(queueId: string): Promise<ShownRow> {
  * land: the moment between a decision's read and its takedown.
  */
 export function firstBatchAfter(before: () => Promise<unknown>) {
-  const db = drizzle(env.DIALED_CORE);
+  const db = primaryCoreDb();
   const batch = db.batch.bind(db);
   const seen = { batches: 0 };
   Reflect.set(
@@ -225,7 +225,7 @@ export function batchWithAfter(
   statement: unknown,
   before: () => Promise<unknown>,
 ) {
-  const db = drizzle(env.DIALED_CORE);
+  const db = primaryCoreDb();
   const batch = db.batch.bind(db);
   Reflect.set(
     db,

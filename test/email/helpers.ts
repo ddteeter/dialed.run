@@ -1,7 +1,5 @@
-import { drizzle } from "drizzle-orm/d1";
-
 import { user } from "../../src/db/schema-auth";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import type { OwedMail } from "../../src/modules/account/verification/verification";
 import type { EmailDeps } from "../../src/modules/email";
@@ -20,8 +18,12 @@ Not a secret: signs unsubscribe links in a throwaway isolate.
 */
 export const SECRET = "test-secret-not-for-production";
 
+/**
+ * The primary handle, which goes wherever a plain one does: a function
+ * that reads and then batches writes takes only this (design 277 §1b).
+ */
 export function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /**

@@ -1,5 +1,4 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { z } from "zod";
@@ -13,7 +12,7 @@ import {
   reviewQueue,
   takedownRequests,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
 import { removalRequestNotice } from "../../src/lib/contracts/takedown";
@@ -41,7 +40,7 @@ import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 const NOW = 1_800_000_000;
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function sharedEntry(): Promise<string> {

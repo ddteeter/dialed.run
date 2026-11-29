@@ -1,12 +1,11 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   moderationActions,
   quarantinedContent,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { quarantineKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -32,7 +31,7 @@ const YEAR = 365 * DAY;
 const ADMIN = "the-admin";
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /**

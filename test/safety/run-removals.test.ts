@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos, moderationActions } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { moderateContent } from "../../src/modules/feed/moderation/moderation";
 import { removalsOnRun } from "../../src/modules/safety/takedowns/run-removals";
@@ -17,7 +16,7 @@ import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
  * delete.
  */
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {

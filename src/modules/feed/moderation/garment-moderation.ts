@@ -31,7 +31,7 @@ import {
   reviewQueue,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { env, primaryCoreDb } from "../../../env";
+import { env, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { quarantineKeyFor } from "../../../lib/entry-photo-key";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -111,7 +111,7 @@ export interface QuarantineLanding {
  * copies no record lists.
  */
 export async function passedOn(
-  db: Db,
+  db: PrimaryCoreDb,
   error: unknown,
   heldTo: HeldTo | undefined,
   landing: QuarantineLanding | undefined,
@@ -327,6 +327,10 @@ function takedownWrites(
       reason: removalStatements[input.reason],
     }),
     ...garmentPhotoForgotten(db, input.actorId, item.id),
+    // batch-unguarded -- `versionHeld`, first in this batch, refuses a photo
+    // replaced since the decision; what is left to miss is a garment its owner
+    // deleted in between, whose rows that delete already took, and the
+    // decision's record still stands
     clearedPhoto(db, { itemId: item.id, photoKey: found.photoKey }),
   ];
 }
@@ -423,7 +427,7 @@ async function removalWrites(db: Db, input: GarmentModeration, found: Found) {
  * repeat when the Desk took one before, and `not_found` otherwise.
  */
 export async function moderateGarmentPhoto(
-  db: Db,
+  db: PrimaryCoreDb,
   input: GarmentModeration,
   report: Report = captureException,
 ): Promise<GarmentModerationOutcome> {

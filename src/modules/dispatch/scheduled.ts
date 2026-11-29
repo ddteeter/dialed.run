@@ -1,5 +1,5 @@
 import { cronCheckpoints } from "../../db/schema-core";
-import { coreDb, env } from "../../env";
+import { coreDb, env, primaryCoreDb } from "../../env";
 import {
   checkAbandonedEnrichments,
   checkExtractionYield,
@@ -253,7 +253,7 @@ async function drainProductLinks(
   anomalies: string[],
   upkeep: Upkeep,
 ): Promise<void> {
-  await drainOutbox(coreDb(), anomalies, {
+  await drainOutbox(primaryCoreDb(), anomalies, {
     kinds: ["product_link"],
     handlers: handlersFor(upkeep),
     lines: "unsettled",
@@ -274,7 +274,7 @@ async function runCron(
         // First the steps whose work is bounded and on a clock. C6's
         // 40-hour reminder: hourly, so it lands before the deadline the
         // daily digest could miss (`removal-reminders.ts`).
-        () => oweRemovalReminders(coreDb()),
+        () => oweRemovalReminders(primaryCoreDb()),
         // A removal request still waiting on its confirm past its 48
         // hours is declined (`takedown-requests.ts`).
         () => declineLapsedRequests(coreDb()),
@@ -587,7 +587,7 @@ function throwAny(failures: readonly unknown[]): void {
 async function drainOwedEmail(anomalies: string[]): Promise<void> {
   // The operators' mail first, on its own cap (design 232), and a line
   // for whatever either kind leaves due.
-  await drainOutbox(coreDb(), anomalies, {
+  await drainOutbox(primaryCoreDb(), anomalies, {
     kinds: ["operator_email", "email"],
     // No linker: this drain takes no `product_link` row.
     handlers: outboxHandlers(undefined),
@@ -774,7 +774,7 @@ async function runDailyDigest(
   reporter: CronReporter,
   upkeep: Upkeep,
 ): Promise<string[]> {
-  const db = coreDb();
+  const db = primaryCoreDb();
   // The generic outbox rides the same firing as the Strava one: drain
   // first, so the backlog check counts only what is still owed.
   // Keyed by kind and walked in `digestKinds` order, so the table cannot

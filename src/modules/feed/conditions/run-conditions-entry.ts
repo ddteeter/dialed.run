@@ -69,6 +69,8 @@ export function clearEntryHalves(db: CoreDb, entries: SQLWrapper) {
     .select({ runId: outfitEntries.runId })
     .from(outfitEntries)
     .where(inArray(outfitEntries.id, entries));
+  // batch-unguarded -- a run with no copy yet has no entry half to clear,
+  // and the entries' delete after it does not read the copy
   return db
     .update(runConditions)
     .set({ verdict: sql`NULL`, entryCreatedAt: sql`NULL`, entryShared: false })
@@ -79,5 +81,7 @@ export function clearEntryHalves(db: CoreDb, entries: SQLWrapper) {
 Deletes the copies of these runs, in the batch that deletes the runs; `runs` selects run ids.
 */
 export function deleteRunCopies(db: CoreDb, runs: SQLWrapper) {
+  // batch-unguarded -- a run with no copy has none to delete, and the
+  // runs' delete after it does not read the copy
   return db.delete(runConditions).where(inArray(runConditions.runId, runs));
 }

@@ -179,6 +179,10 @@ export async function screenPhoto(
   const told = await holdNoticeFor(photo, decision);
   await db().batch([
     screeningInsert(photo, result.scores, decision, now),
+    // batch-unguarded -- only over `pending`: a photo a report or a removal
+    // request hid while the classifier answered stays as they left it (C6), and
+    // one deleted since has no row; the screening, the Review row and the
+    // notice beside it each hold to the photo for themselves (design 278)
     visibilityWrite(photo.scope, photo.photoId, decision),
     ...queueWritesFor(photo, decision),
     ...told,
@@ -322,6 +326,8 @@ export function screeningDeletes(
   scope: PhotoScope,
   photoIds: SQLWrapper | readonly string[],
 ) {
+  // batch-unguarded -- a photo that was never screened has no verdict to
+  // delete, and the delete of the photo beside it does not read one
   return database
     .delete(photoScreenings)
     .where(

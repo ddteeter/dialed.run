@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +7,7 @@ import {
   photoScreenings,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "../feed/photos-fixture";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
 import { getEntryDetail } from "../../src/modules/feed/entries/entries";
@@ -51,7 +50,7 @@ const PHOTO_BYTES = new Uint8Array(await tinyJpeg()).buffer;
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function scores(overrides: Partial<CategoryScores> = {}): CategoryScores {

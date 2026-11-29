@@ -17,6 +17,7 @@
  * finishes it. There is usually nothing in storage to delete; the
  * reconcile is owed anyway, because a part of the upload may have landed.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -24,6 +25,7 @@ import { entryPhotos, wardrobeItems } from "../../../db/schema-core";
 import { garmentVersionId } from "../../../lib/garment-photo-key";
 import { ulidSeconds } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { guarded } from "../../../lib/sql/batch-guard";
 import { notificationRaise } from "../../notifications";
 import { clearedPhoto } from "../../closet";
 import { oweOutbox } from "../../ops/outbox";
@@ -60,7 +62,7 @@ export const MISSING_PHOTO_NOTICE = {
 type ClearedSubject = keyof typeof MISSING_PHOTO_NOTICE;
 
 interface Clearing {
-  db: Db;
+  db: PrimaryCoreDb;
   reviewerId: string;
   subjectId: string;
   report: Report;
@@ -75,7 +77,7 @@ interface Clearing {
  * or gone.
  */
 export async function clearMissingPhoto(
-  db: Db,
+  db: PrimaryCoreDb,
   reviewerId: string,
   queueId: string,
   report: Report = captureException,
@@ -165,10 +167,16 @@ async function wasGarmentPhotoCleared({
   if (item?.photoKey == undefined) return false;
   const { userId, photoKey } = item;
   if (!isStuck(ulidSeconds(garmentVersionId(photoKey)), now)) return false;
-  await commit(
+  const landed = await commit(
     db,
     [
-      clearedPhoto(db, { itemId: subjectId, photoKey }),
+      // Held to the photo still being the version read: on a miss nothing
+      // here is written, and the answer is that it is not the stuck one.
+      ...guarded(
+        db,
+        clearedPhoto(db, { itemId: subjectId, photoKey }),
+        "stuck-photo-version",
+      ),
       ...garmentPhotoForgotten(db, reviewerId, subjectId),
       reuploadNotice(db, userId, "garment", subjectId),
     ],
@@ -180,7 +188,7 @@ async function wasGarmentPhotoCleared({
     ],
     report,
   );
-  return true;
+  return landed.ok;
 }
 
 /**

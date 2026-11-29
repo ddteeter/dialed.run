@@ -22,6 +22,7 @@
  * (`reports.ts`, `review.ts`), so only this file's restore brings one
  * back.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import {
   and,
   asc,
@@ -75,6 +76,10 @@ export function failsWhileHeld(
   db: ReturnType<typeof drizzle>,
   holds: SQL | undefined,
 ) {
+  // batch-unguarded -- the reverse of a guard: no live hold is the usual
+  // case and changes nothing, which lets the delete through, and one match
+  // fails the whole batch on the NOT NULL status. `guarded()` stops a batch
+  // on a miss, so it cannot say this
   return db
     .update(copyrightHolds)
     .set({ status: sql`null` })
@@ -568,7 +573,7 @@ async function hiddenHold(db: Db, holdId: string) {
  * nothing the second time, so it gives nothing back.
  */
 export async function restoreDueHolds(
-  db: Db,
+  db: PrimaryCoreDb,
   now = nowSeconds(),
 ): Promise<void> {
   const due = and(
@@ -601,7 +606,7 @@ export async function restoreDueHolds(
  * read, decides what is restored.
  */
 async function restoreBatch(
-  db: Db,
+  db: PrimaryCoreDb,
   where: SQL | undefined,
   settle: { readonly settledAt: number; readonly caseClosedBy?: string },
 ) {
@@ -619,6 +624,10 @@ async function restoreBatch(
     eq(copyrightHolds.settledAt, settle.settledAt),
   );
   return db.batch([
+    // batch-unguarded -- the claim: a hold not due, or settled by another pass
+    // first, is not restored; the give-backs after it find their subjects
+    // through this very claim (`thisClaim`), each notice asks `restoredHere`,
+    // and the callers work only the rows that come back
     db
       .update(copyrightHolds)
       .set({ status: "restored", ...settle })
@@ -655,18 +664,33 @@ function giveBacks(db: Db, claim: SQL | undefined) {
     qualified(outfitEntries, outfitEntries.id),
   );
   const photoHeld = stillHeld("photo", qualified(entryPhotos, entryPhotos.id));
-  return [
-    db
-      .update(outfitEntries)
-      .set({ moderationStatus: "hidden_pending_review" })
-      .where(and(entriesBack, entryHeld)),
-    db.update(outfitEntries).set({ moderationStatus: "ok" }).where(entriesBack),
-    db
-      .update(entryPhotos)
-      .set({ screenStatus: "hidden_pending_review" })
-      .where(and(photosBack, photoHeld)),
-    db.update(entryPhotos).set({ screenStatus: "pending" }).where(photosBack),
-  ] as const;
+  // To review first, for each subject type, where something else still
+  // holds it; then the rest back to public.
+  // batch-unguarded -- back to review: only a kit this claim restored
+  // that something else still holds; with none there is nothing to move
+  const kitsToReview = db
+    .update(outfitEntries)
+    .set({ moderationStatus: "hidden_pending_review" })
+    .where(and(entriesBack, entryHeld));
+  // batch-unguarded -- back to review: only a photo this claim restored
+  // that something else still holds; with none there is nothing to move
+  const photosToReview = db
+    .update(entryPhotos)
+    .set({ screenStatus: "hidden_pending_review" })
+    .where(and(photosBack, photoHeld));
+  // batch-unguarded -- back to public: the kits this claim restored that
+  // `kitsToReview` did not move; with none there is nothing to move
+  const kitsToPublic = db
+    .update(outfitEntries)
+    .set({ moderationStatus: "ok" })
+    .where(entriesBack);
+  // batch-unguarded -- back to screening: the photos this claim restored
+  // that `photosToReview` did not move; with none there is nothing to move
+  const photosToPublic = db
+    .update(entryPhotos)
+    .set({ screenStatus: "pending" })
+    .where(photosBack);
+  return [kitsToReview, kitsToPublic, photosToReview, photosToPublic] as const;
 }
 
 /**
@@ -755,7 +779,7 @@ async function whyNotHeld(db: Db, holdId: string): Promise<NotHeld> {
  * a strike. Once only: a second click claims nothing and answers `gone`.
  */
 export async function restoreAfterCase(
-  db: Db,
+  db: PrimaryCoreDb,
   actorId: string,
   holdId: string,
   now = nowSeconds(),

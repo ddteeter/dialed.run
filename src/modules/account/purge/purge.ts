@@ -80,7 +80,7 @@ import {
   usernameHistory,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { coreDb, env } from "../../../env";
+import { env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { importFilePrefix } from "../../../lib/import-file-key";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
@@ -146,7 +146,7 @@ export const PURGE_RUNS_PAGE = 400;
 export const PURGE_RUNS_PER_FIRING = 8000;
 
 export interface PurgeDeps {
-  readonly core: Db;
+  readonly core: PrimaryCoreDb;
   /**
    * Weather's `forgetManualBands`: the runner's bands live in
    * `DIALED_WEATHER`, which only that module touches (design 173).
@@ -207,7 +207,7 @@ function everyRun(): RunBudget {
 export function livePurgeDeps(
   handedIn: Pick<PurgeDeps, "forgetMaker">,
 ): PurgeDeps {
-  const core = coreDb();
+  const core = primaryCoreDb();
   return {
     core,
     forgetBands: forgetManualBands,
@@ -393,11 +393,16 @@ async function claimDue(db: Db, now: number): Promise<string[]> {
     .where(isNotNull(accountDeletions.purgeStartedAt));
   const taken = and(inArray(accountDeletions.userId, oldest), claimable(now));
   const [rows] = await db.batch([
+    // batch-unguarded -- each claim stands alone and only the claims that come
+    // back are purged (law 2); the session delete after it reads every started
+    // purge for itself, this firing's or an earlier one's
     db
       .update(accountDeletions)
       .set({ purgeStartedAt: now })
       .where(taken)
       .returning({ userId: accountDeletions.userId }),
+    // batch-unguarded -- on most firings no purge has started, and a started
+    // purge's runner with no session left has none to delete
     db.delete(session).where(inArray(session.userId, started)),
   ]);
   return rows.map((row) => row.userId);
@@ -575,6 +580,8 @@ async function forgetScreenings(db: Db, userId: string): Promise<void> {
     inArray(photoScreenings.photoId, theirGarments),
   );
   await db.batch([
+    // batch-unguarded -- a runner whose photos were never screened has no
+    // verdict to delete, and the settles after it do not read one
     db.delete(photoScreenings).where(or(ofEntryPhotos, ofGarments)),
     settleOpenReviews(db, "profile", [userId], userId),
     // A garment's photo is queued by the garment's id (design 157).
@@ -591,7 +598,7 @@ async function forgetScreenings(db: Db, userId: string): Promise<void> {
  * runner's whole `imports/` prefix next.
  */
 async function deleteCloset(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   report: Report,
 ): Promise<void> {
@@ -659,9 +666,14 @@ async function provedAddressesOf(db: Db, userId: string): Promise<string[]> {
 function forgetAddress(db: Db, address: string) {
   return [
     ...[accessRequests, accessAsks].map((table) =>
+      // batch-unguarded -- an address that never asked for access has no
+      // request and no ask to forget; a purge forgets whatever there is, and a
+      // second run finds nothing (law 1)
       db.delete(table).where(eq(table.email, address)),
     ),
     forgetSendLimits(db, address),
+    // batch-unguarded -- no code's label names most addresses; a purge clears
+    // whatever names this one, and nothing beside it reads a label
     db
       .update(inviteCodes)
       .set({ label: orSqlNull(undefined) })
@@ -762,7 +774,7 @@ function ageClosureOf(userId: string): SQL | undefined {
  * only with the `user` row, and a purge that reaches here finishes whole.
  */
 async function deleteAccountRows(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   deps: Pick<PurgeDeps, "now" | "closedAddressSecret" | "forgetMaker">,
 ): Promise<{ isUnremembered: boolean }> {
@@ -843,18 +855,31 @@ async function deleteAccountRows(
     [accountDeletions, accountDeletions.userId],
   ] as const;
   await db.batch([
+    // batch-unguarded -- a runner who follows nobody and has no follower has no
+    // rows; the purge deletes whatever of theirs is left, and a second run
+    // finds nothing (law 1)
     db.delete(follows).where(eitherFollow),
+    // batch-unguarded -- a runner who blocked nobody and was blocked by nobody
+    // has no rows, and nothing after this reads them
     db.delete(blocks).where(eitherBlock),
     // Before the rings, which are how these rows are found.
+    // batch-unguarded -- no bell names a runner nobody was followed by; found
+    // through the rings, which go next
     db.delete(notifications).where(ringsNamingThem),
+    // batch-unguarded -- a runner in no follow ring has none to delete, and
+    // nothing after this reads them
     db.delete(followNotices).where(eitherRing),
     // Useful marks they gave others' entries (theirs went with the runs).
     ...byUserId.map((table) =>
+      // batch-unguarded -- each of these tables holds the runner's rows by
+      // `user_id`, and a runner with none in one has none to delete there
       db.delete(table).where(eq(table.userId, userId)),
     ),
     // The take-downs of their material a hold kept (owner, 2026-11-21):
     // the purge waits out every live hold, so these name nothing still
     // kept. No index leads with the owner, so this scans once.
+    // batch-unguarded -- most runners have no take-down a hold kept; the purge
+    // waits out every live hold, so whatever is here is theirs to go
     db.delete(heldTakeDowns).where(eq(heldTakeDowns.ownerId, userId)),
     ...addresses.flatMap((address) => forgetAddress(db, address)),
     // What sign-up refuses for 3 years, in place of the addresses: kept
@@ -877,6 +902,9 @@ async function deleteAccountRows(
     // it with: found by their own redemption, not by the address, so an
     // account that never confirmed its address leaves it too. Before the
     // redemption's address goes, below.
+    // batch-unguarded -- only a code whose label names the address it was
+    // redeemed with is changed, which most are not; found by the runner's own
+    // redemption, which is why it goes before that row's address
     forgetRedeemedLabel(db, userId),
     // The invite's use stays spent (2b-1): the row stays, the address
     // does not. Distinct per account, as uses are counted by address.
@@ -899,6 +927,9 @@ async function deleteAccountRows(
     // (unindexed: short-lived rows, and this runs once per deletion). See
     // `namedByOwnColumn` above.
     ...namedByOwnColumn.map(([table, column]) =>
+      // batch-unguarded -- the profile, Better Auth's rows and the claim, each
+      // by the runner's own id: a runner with no row in one (no open reset
+      // link, no session left) has none to delete there
       db.delete(table).where(eq(column, userId)),
     ),
   ]);

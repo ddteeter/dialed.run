@@ -1,7 +1,6 @@
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoPrefix } from "../../src/lib/entry-photo-key";
 import {
   imageDimensions,
@@ -38,7 +37,7 @@ import {
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const CLEAN: Classify = () =>

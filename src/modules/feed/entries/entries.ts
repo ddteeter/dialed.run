@@ -33,7 +33,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { rowWhere } from "../../../lib/sql/row-where";
 import type {
@@ -112,7 +112,7 @@ export interface AttachKitInput {
  */
 export async function attachKit(input: AttachKitInput): Promise<string> {
   // fallow-ignore-next-line code-duplication -- two owner-scoped reads in one function, over runs and over entries; see the note on the second
-  const database = db();
+  const database = primaryCoreDb();
   const [runRow] = await database
     // fallow-ignore-next-line code-duplication -- read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them
     .select({ id: runs.id, userId: runs.userId })
@@ -333,7 +333,7 @@ export async function submitVerdict(
   input: SubmitVerdictInput,
   purge: PurgeTags,
 ): Promise<void> {
-  const database = db();
+  const database = primaryCoreDb();
   const owned = await assertOwnsEntry(input.entryId, input.userId);
 
   const entryItemRows = await database
@@ -401,6 +401,9 @@ export async function submitVerdict(
     ...(input.effort === undefined
       ? []
       : [
+          // batch-unguarded -- the run is the entry's own, read as the runner's
+          // above; a miss is the runner deleting that run in between, and then
+          // the effort has no run to land on
           runEffortStatement(
             database,
             { runId: owned.runId, userId: input.userId },

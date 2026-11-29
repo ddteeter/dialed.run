@@ -302,8 +302,23 @@ export function weatherDbOver(binding: D1Database) {
  * leave a bookmark the request's replica reads and its cookie start from.
  */
 export function primaryDb(binding: D1Database) {
-  return drizzle(routedDatabase(binding, (scope) => scope.primary));
+  const db = drizzle(routedDatabase(binding, (scope) => scope.primary));
+  return Object.assign(db, PRIMARY);
 }
+
+/**
+ * What marks a handle as always reading the primary (design 277 §1b). A
+ * real property, so no cast makes one: only `primaryDb` hands it out. The
+ * lint rule `dialed/batch-primary-reads` reads it from the handle's type.
+ */
+const PRIMARY: { readonly readsPrimary: true } = { readsPrimary: true };
+
+/**
+ * A core handle that always reads the primary. It goes wherever a plain
+ * handle does. A function that reads and then batches writes takes this
+ * type, so the compiler holds every caller to `primaryCoreDb()`.
+ */
+export type PrimaryCoreDb = ReturnType<typeof primaryDb>;
 
 export interface D1ScopeOptions {
   /**

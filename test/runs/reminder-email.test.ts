@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,7 +8,7 @@ import {
   runs,
   stravaConnections,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { calendarDay, clockLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -241,7 +240,7 @@ function reminderJob(athleteId: string) {
 
 function deps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps {
   return {
-    db: core(),
+    db: primaryCoreDb(),
     importBucket: env.IMPORTS,
     captureException: vi.fn(),
     owe: oweInCore,
@@ -589,7 +588,7 @@ async function owe(message: ReturnType<typeof emailDebt>): Promise<void> {
 The hourly drain, past the hold, sending through a fake binding.
 */
 async function drainLater(mail: ReturnType<typeof fakeMail>): Promise<void> {
-  await drainOutbox(drizzle(env.DIALED_CORE), [], {
+  await drainOutbox(primaryCoreDb(), [], {
     kinds: ["email"],
     now: nowSeconds() + HOUR,
     handlers: { ...outboxHandlers, email: emailHandler(() => mail) },

@@ -18,7 +18,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { makeZip, predictLength } from "client-zip";
 
 import { dataExports, runs, wardrobeItems } from "../../../db/schema-core";
-import { coreDb, env } from "../../../env";
+import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { EXPORT_LINK_TTL_S } from "../../../lib/contracts/data-export";
 import { entryPhotoPrefix } from "../../../lib/entry-photo-key";
 import { garmentPhotoPrefix } from "../../../lib/garment-photo-key";
@@ -47,14 +47,17 @@ type Db = ReturnType<typeof drizzle>;
 type Report = (error: unknown, context: Record<string, string>) => void;
 
 export interface BuildDeps {
-  readonly db: Db;
+  readonly db: PrimaryCoreDb;
   readonly media: Pick<R2Bucket, "get" | "list">;
   readonly imports: Pick<R2Bucket, "get" | "list" | "put" | "delete">;
   readonly report: Report;
   /**
   The email's fast path (ops' `settleOwedEmail`); the drain is its net.
   */
-  readonly settle: (db: Db, debt: OutboxDebtOf<"email">) => Promise<void>;
+  readonly settle: (
+    db: PrimaryCoreDb,
+    debt: OutboxDebtOf<"email">,
+  ) => Promise<void>;
   readonly now: number;
   /**
   The largest export this builds; `EXPORT_CAPS` unless a test hands smaller.
@@ -310,6 +313,9 @@ export async function buildExport(
     ),
   );
   const [readied] = await db.batch([
+    // batch-unguarded -- a build whose claim was taken over readies nothing:
+    // the email after it is held to this claim's own row (`mine("ready")`), and
+    // the answer read back removes what this build wrote
     db
       .update(dataExports)
       .set({
@@ -338,7 +344,7 @@ export async function buildExport(
 
 function liveBuildDeps(): BuildDeps {
   return {
-    db: coreDb(),
+    db: primaryCoreDb(),
     media: env.MEDIA,
     imports: env.IMPORTS,
     report: captureException,

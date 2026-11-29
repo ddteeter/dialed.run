@@ -60,9 +60,13 @@ export async function pruneStravaIds(db: CoreDb): Promise<void> {
     lt(notifications.createdAt, cutoff),
   );
   await db.batch([
+    // batch-unguarded -- a sweep: no event a week old is nothing to delete, and
+    // the statements here are independent, one policy in one batch
     db
       .delete(processedWebhookEvents)
       .where(lt(processedWebhookEvents.eventTime, cutoff)),
+    // batch-unguarded -- a sweep: no reminder a week old still holds a subject
+    // on most days, and nothing else here reads it
     db
       .update(notifications)
       .set({ subjectId: orSqlNull(undefined) })
@@ -73,6 +77,8 @@ export async function pruneStravaIds(db: CoreDb): Promise<void> {
     gaveUpClearBefore(db, "reminder", cutoff),
     // The days a reminder email went (design 140): nothing reads past
     // yesterday, so a week-old one is only a record of a runner's runs.
+    // batch-unguarded -- a sweep: no day's record a week old is nothing to
+    // delete, and nothing else here reads it
     db
       .delete(reminderEmailDays)
       .where(lt(reminderEmailDays.coveredUntil, cutoff)),

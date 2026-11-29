@@ -53,6 +53,29 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   batch back and comes back as `{ ok: false, missed }`. Never guard a write
   that may miss on its own (a cleanup that found nothing), and remember
   the guard is one more statement in the results.
+- **A batched write beyond its key is guarded, or says why not**
+  (`dialed/batch-guarded`, design 277 §4). An `update` or `delete` that
+  goes into a batch with other statements, with a WHERE that is more than
+  `eq`/`inArray` on the columns of one key of its table, either goes
+  through `guarded()` or carries, on the line before it,
+  `// batch-unguarded -- <reason>`: why a miss at that site is a correct
+  no-op in that batch, in 20 characters or more, about that site. The
+  keys are read from the table's `sqliteTable(...)` call
+  (`eslint/table-keys.ts`). A named function that returns such a builder
+  is checked at each call; an opt-out on the builder inside it settles
+  every caller, so it is for a write whose miss is a no-op in any batch
+  (a sweep, a cleanup). An opt-out on nothing the rule holds is an error
+  too. Don't build the UPDATE in one function and add its `.where()` in
+  another: the rule reads the WHERE where the builder is made.
+- **What a function reads before a batch that writes, it reads from the
+  primary** (`dialed/batch-primary-reads`, design 277 §1b). Type the
+  function's handle `PrimaryCoreDb` (from `src/env`); only
+  `primaryCoreDb()` makes one, and the compiler then asks every caller
+  for it. The rule holds an awaited drizzle read, and an async call that
+  is passed a handle, alone or in an object. Outside a request every
+  handle is the primary already, so there only the type changes. It does
+  not stop two requests that both read the primary and both batch: only
+  a condition in the SQL does.
 - **A drizzle builder is lazy.** `db.insert(t).values(v)` assembles SQL and
   sends nothing until it is `await`ed or passed to `batch()`. A bare builder
   statement is now a lint error (`no-floating-promises` with

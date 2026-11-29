@@ -25,7 +25,7 @@ import {
   notifications,
   userProfiles,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
@@ -76,22 +76,27 @@ export async function banUser(
   const told =
     input.rule === "suspected_csam"
       ? []
-      : await reporterNotices(db(), "profile", input.userId, "removed");
+      : await reporterNotices(
+          primaryCoreDb(),
+          "profile",
+          input.userId,
+          "removed",
+        );
   // The follow rows on others' bells that name them go with the ban: the
   // handle is out of everyone's sight from now on.
   const profile = await firstRowWhere(
-    db(),
+    primaryCoreDb(),
     userProfiles,
     eq(userProfiles.userId, input.userId),
   );
   const ringsNaming = followRowsNaming(
-    db(),
+    primaryCoreDb(),
     input.userId,
     profile?.username ?? undefined,
   );
-  await db().batch([
+  await primaryCoreDb().batch([
     // An upsert: the ban is the profile row's, inserted or updated.
-    db()
+    primaryCoreDb()
       .insert(userProfiles)
       .values({
         userId: input.userId,
@@ -105,8 +110,10 @@ export async function banUser(
     // Deleting rather than expiring: an expired session is still a row
     // Better Auth has to be trusted to reject, and a deleted one cannot be
     // got wrong by anybody.
-    db().delete(session).where(eq(session.userId, input.userId)),
-    moderationActionInsert(db(), {
+    // batch-unguarded -- a runner signed in nowhere has no session to delete,
+    // and the ban before it stands either way
+    primaryCoreDb().delete(session).where(eq(session.userId, input.userId)),
+    moderationActionInsert(primaryCoreDb(), {
       actorId: input.bannedBy,
       action: "ban",
       subjectType: "profile",
@@ -114,8 +121,10 @@ export async function banUser(
       subjectOwnerId: input.userId,
       reason: input.reason,
     }),
-    db().delete(notifications).where(ringsNaming),
-    ...also(db()),
+    // batch-unguarded -- no bell names a runner nobody was followed by, and
+    // nothing after this reads one
+    primaryCoreDb().delete(notifications).where(ringsNaming),
+    ...also(primaryCoreDb()),
     ...told,
   ]);
   // Design 163: everything the runner had on the open web carries their
@@ -224,6 +233,9 @@ export async function unbanUser(
         ? banned
         : sql`${banned} AND NOT ${deletion.heldBy}`,
   };
+  // batch-unguarded -- the lift goes last, and every statement ahead of it
+  // reads the same `stillBanned` for itself: a second press finds no ban, so it
+  // lifts nothing, records nothing and owes nothing, and `recorded` says which
   const lift = db()
     .update(userProfiles)
     // orSqlNull, not `undefined`. Drizzle DROPS an undefined set-value, so

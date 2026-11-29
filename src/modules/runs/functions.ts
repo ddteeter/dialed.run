@@ -41,7 +41,7 @@ import {
   getRunSummary,
   listRunPage,
 } from "./service";
-import { env, waitUntil } from "../../env";
+import { env, primaryCoreDb, waitUntil } from "../../env";
 import { noInput } from "../../lib/no-input";
 import { oweInCore } from "../ops/outbox";
 import { captureException } from "../ops/sentry";
@@ -223,7 +223,7 @@ export const disconnectStravaFn = createServerFn({ method: "POST" })
     // row is gone rather than waiting on Strava. The confirmation email is
     // owed in the delete's batch (legal-readiness C3).
     await disconnectStravaAndTell(
-      coreDb(),
+      primaryCoreDb(),
       stravaConfigFromEnv() === undefined ? undefined : env.IMPORTS_QUEUE,
       userId,
       captureException,
@@ -239,7 +239,7 @@ export const deleteRunFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     await deleteRun(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       data.runId,
       captureException,

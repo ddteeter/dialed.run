@@ -11,6 +11,7 @@
  * `feed`'s (`decideRemovalRequest`), because taking something down is;
  * a Decline gives the subject back through `releaseHoldWrites`.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import {
   and,
   asc,
@@ -161,7 +162,7 @@ export interface TakedownRequestDeps<Attempt> {
  * nothing else.
  */
 export async function fileTakedownRequest<Attempt>(
-  db: Db,
+  db: PrimaryCoreDb,
   input: TakedownRequestInput<Attempt>,
   deps: TakedownRequestDeps<Attempt>,
   now = nowSeconds(),
@@ -254,6 +255,10 @@ function decisionWrites(
     ...(subject === undefined
       ? []
       : [
+          // batch-unguarded -- one case of the five above, one statement each:
+          // only a request the valve passed whose subject is already out of
+          // view is held here, and the statements after it read what this one
+          // wrote
           db
             .update(takedownRequests)
             .set({ holdState: "held" })
@@ -264,31 +269,44 @@ function decisionWrites(
                 subjectOutOfView(subject),
               ),
             ),
+          // batch-unguarded -- only a request that may act on a subject it can
+          // hold records the hold; one that held nothing is the valve's
+          // statement below
           db
             .update(takedownRequests)
             .set({ heldAt: now })
             .where(and(mayAct, subjectHoldable(subject))),
+          // batch-unguarded -- only a request that may act on a subject still
+          // public records a hide; one already out of view hid nothing
           db
             .update(takedownRequests)
             .set({ hidAt: now })
             .where(and(mayAct, subjectPublic(subject))),
         ]),
+    // batch-unguarded -- only a request that hid nothing, while the one-by-one
+    // alerts have room, is marked alerted; the rest are the hourly summary's
     db
       .update(takedownRequests)
       .set({ alertedAt: now })
       .where(and(mayAct, isNull(takedownRequests.hidAt), alertRoomSql(now))),
+    // batch-unguarded -- only a request that held nothing and was not alerted
+    // goes to the valve; every other was settled by a statement above
     db
       .update(takedownRequests)
       .set({ holdState: "valve" })
       .where(and(heldNothing, isNull(takedownRequests.alertedAt))),
     ...(subject === undefined
       ? [
+          // batch-unguarded -- only a link that is not ours, which holds
+          // nothing, loses its state here
           db
             .update(takedownRequests)
             .set({ holdState: sql`null` })
             .where(mayAct),
         ]
       : []),
+    // batch-unguarded -- only a blocked requester's request is declined here;
+    // any other is not in that state
     db
       .update(takedownRequests)
       .set({
@@ -880,6 +898,10 @@ const visibilityWrites: Record<
       outfitEntries.moderationStatus,
       hold ? HOLD_FROM_STATUS.entry : "hidden_pending_review",
     );
+    // batch-unguarded -- moves only a kit in the state this change starts from
+    // (public for a hold, held for a give-back) and under `when`; one a
+    // moderator or its owner moved since stays as it is, and the request's own
+    // row records what was held
     return db
       .update(outfitEntries)
       .set({ moderationStatus: hold ? "hidden_pending_review" : "ok" })
@@ -889,6 +911,10 @@ const visibilityWrites: Record<
     const from = hold
       ? HOLD_FROM.photo
       : eq(entryPhotos.screenStatus, "hidden_pending_review");
+    // batch-unguarded -- moves only a photo in the state this change starts
+    // from (as `HOLD_FROM` lists for a hold, held for a give-back) and under
+    // `when`; one moved since stays as it is, and the request's own row records
+    // what was held
     return db
       .update(entryPhotos)
       .set({ screenStatus: hold ? "hidden_pending_review" : "pending" })
@@ -913,7 +939,7 @@ export type TakedownConfirmResult = "confirmed" | "decided" | "not_found";
  * once, and one that races a decision does nothing.
  */
 export async function confirmTakedownRequest(
-  db: Db,
+  db: PrimaryCoreDb,
   token: string,
   effects: { readonly oweWhere: OweEmailWhere; readonly purge: PurgeTags },
   now = nowSeconds(),
@@ -958,6 +984,9 @@ export async function confirmTakedownRequest(
   );
   const acts = await rowActs(db, row, subject, now);
   await db.batch([
+    // batch-unguarded -- a request another press confirmed or decided is not
+    // claimed again; the acts and alerts after it are each tied to this claim's
+    // own moment on the row (`row`), so they then match nothing
     db
       .update(takedownRequests)
       .set({ confirmedAt: now, holdState: state })
@@ -1301,7 +1330,7 @@ export type BlockResult =
  * read back, so it counts what the batch declined.
  */
 export async function blockAndDeclineAll(
-  db: Db,
+  db: PrimaryCoreDb,
   actorId: string,
   requestId: string,
   now = nowSeconds(),
@@ -1394,7 +1423,15 @@ export async function blockAndDeclineAll(
       )
       .onConflictDoNothing();
   await db.batch([
+    // batch-unguarded -- the pressed request, declined only while pending with
+    // no take-down recorded for it; the declines, blocks and give-backs after
+    // it each ask that this one landed, and the read after the batch says which
+    // did
     decline(others.length),
+    // batch-unguarded -- each of the requester's other requests is declined
+    // only while it is still pending, has no take-down recorded and the pressed
+    // one's decline landed (`stillOpen`); one decided in between stays as
+    // decided
     ...others.map((_row, index) => decline(index, stillOpen)),
     ...keysBlocked.map((kind) => block(kind)),
     ...giveBacks,

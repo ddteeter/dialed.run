@@ -11,7 +11,7 @@ import {
   entryPhotos,
   moderationActions,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -267,7 +267,7 @@ describe("the flag from a real Remove (feed's moderateContent)", () => {
       [spammer, "spam"],
     ] as const) {
       await moderateContent(
-        core(),
+        primaryCoreDb(),
         {
           actorId: "op",
           action: "remove",

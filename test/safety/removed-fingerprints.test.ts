@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -12,7 +11,7 @@ import {
   takedownRequests,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoIdOf } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -59,7 +58,7 @@ import { firstBatchAfter, opened } from "./helpers";
  * held for review instead of screened and published.
  */
 
-const core = () => drizzle(env.DIALED_CORE);
+const core = () => primaryCoreDb();
 
 /**
  * A fingerprint the distances are measured from: 32 bits set, so it and

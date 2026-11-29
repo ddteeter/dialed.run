@@ -1,8 +1,7 @@
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos, userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { forceRename } from "../../src/modules/account/handles";
@@ -41,7 +40,7 @@ import {
  * edge one purge naming what it took; the ones that touch nothing public
  * name nothing.
  */
-const core = () => drizzle(env.DIALED_CORE);
+const core = () => primaryCoreDb();
 
 const quiet = vi.fn();
 

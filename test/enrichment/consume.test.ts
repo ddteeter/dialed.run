@@ -1,5 +1,4 @@
 import { and, eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,7 +10,7 @@ import {
   productSnapshots,
 } from "../../src/db/schema-core";
 import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   handleEnrichmentBatch,
@@ -91,7 +90,7 @@ What the stub model reports, standing in for the one source of composition.
 const COMPOSITION = "47% merino wool, 53% nylon";
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /**
@@ -1439,7 +1438,7 @@ describe("pageFailureReason", () => {
 What the hourly sweep does to a failed product before it re-sends it.
 */
 async function repend(productId: string): Promise<void> {
-  await drizzle(env.DIALED_CORE)
+  await primaryCoreDb()
     .update(products)
     .set({ extractionStatus: "pending" })
     .where(eq(products.id, productId));

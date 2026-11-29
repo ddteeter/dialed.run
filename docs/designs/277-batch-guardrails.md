@@ -7,6 +7,8 @@
 > a rule that holds batched writes to it (§4), then §1b. Drop §3 and §1a.
 > `eslint.config.js` is granted for this lane only, to register the two
 > rules.
+>
+> **Built**: the helper in #1130, the two rules in PR 3 (§As built).
 
 ## Problem
 
@@ -344,3 +346,38 @@ site, so PR 3 is also a re-read of all 100. A site with no honest safe
 reason is converted to `guarded()` when that is plainly right. Otherwise
 it goes to the wave coordinator, not into the repo. PR 3 is built after
 the wave's batch-fix lanes merge, because it touches dozens of files.
+
+## As built (PR 3)
+
+The two rules are `dialed/batch-guarded` (§4) and
+`dialed/batch-primary-reads` (§1b), in `eslint/`, with their tests in
+`test/eslint/`. Where they differ from the sections above:
+
+- **§4 checks a named function's builder where it is called.** The
+  design reported a builder a function returns. Most batched writes are
+  built by a statement helper and joined to a batch by its caller, which
+  is where `guarded()` goes, so the rule reports each call instead. An
+  opt-out on the builder inside the helper settles every caller. A
+  callback written in place has no caller to follow, and is reported
+  where it is.
+- **§4 holds a WHERE to one key.** Every column it names must sit in a
+  single key of the table. Columns drawn from two keys do not pass: the
+  second is a condition on the first. A partial unique index is not a
+  key.
+- **§4 reads a predicate held in a `const`**, and takes statements that
+  `Promise.all` awaits one by one as run alone. An async function that
+  returns a builder runs it, so that is run alone too.
+- **§4 reports an opt-out on nothing it holds**, so a reason cannot
+  outlive its write.
+- **§4's count on main was 133 sites**, not 100: a helper called four
+  times is four sites until its builder carries the opt-out.
+- **§1b asks for the primary only of an async call** that is passed a
+  handle. A call that only builds a statement with the handle reads
+  nothing.
+- **§1b's type reached further than the 12 functions measured.** The
+  rule named 37 functions, the outbox handler among them, so the drain
+  and every fast path that settles a debt after its write take the
+  primary too.
+- **The brand is a real property.** `primaryDb()` puts `readsPrimary` on
+  the handle it returns, so `PrimaryCoreDb` needs no cast and only that
+  function makes one.

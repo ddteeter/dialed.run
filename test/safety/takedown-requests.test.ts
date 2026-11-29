@@ -1,11 +1,10 @@
 import { desc, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { z } from "zod";
 
 import { rateLimits, outbox, takedownRequests } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { EMAIL_SENDS_PER_HOUR } from "../../src/lib/contracts/email";
 import { newUlid } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -30,7 +29,7 @@ const ADMINS = env.ADMIN_USER_IDS;
 const ENTRY = "01JABCDEFGHJKMNPQRSTVWXYZ0";
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const pass = () => Promise.resolve({ ok: true });

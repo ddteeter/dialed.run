@@ -81,6 +81,8 @@ export function pairWithReminder(
         reminderMatchedAt: sql`(${oldestUnreadReminder(db, userId, runEndedAt, notifications.createdAt)})`,
       })
       .where(eq(runs.id, runId)),
+    // batch-unguarded -- a run with no unread reminder in its window marks none
+    // read, and the pairing before it read the same nothing
     markRead: db
       .update(notifications)
       .set({ read: true })

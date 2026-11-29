@@ -26,6 +26,7 @@
  * A grant the runner kills on Strava's side arrives as a deauthorization
  * event instead (./deauthorize.ts).
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 
 import { stravaConnections, stravaRevocations } from "../../../db/schema-core";
@@ -289,6 +290,8 @@ export async function completeStravaConnect(
     // the same batch: Strava may hand back the refresh token it issued
     // before, and a stale `strava_revocations` row would then revoke the
     // grant the runner has just made.
+    // batch-unguarded -- most reconnects have no revocation still owed for this
+    // token, and the connection's upsert before it does not read one
     db
       .delete(stravaRevocations)
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
@@ -403,7 +406,7 @@ function isWithinExchanges(db: CoreDb, userId: string): Promise<boolean> {
  * `disconnectStravaAndTell`.
  */
 export async function disconnectStrava(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   queue: RevokeQueueProducer | undefined,
   userId: string,
   captureException: (error: unknown, context: Record<string, string>) => void,
@@ -426,7 +429,7 @@ export async function disconnectStrava(
  * imports this module, so this module cannot import `ops`.
  */
 export async function disconnectStravaAndTell(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   queue: RevokeQueueProducer | undefined,
   userId: string,
   captureException: (error: unknown, context: Record<string, string>) => void,
@@ -438,7 +441,7 @@ export async function disconnectStravaAndTell(
 }
 
 async function disconnect(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   queue: RevokeQueueProducer | undefined,
   userId: string,
   captureException: (error: unknown, context: Record<string, string>) => void,

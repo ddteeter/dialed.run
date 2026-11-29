@@ -24,6 +24,7 @@
  * cycle dependency-cruiser refuses. The feed already reads `runs` for every
  * card it draws, and a run's deletion is mostly its entry's.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -49,6 +50,7 @@ import {
   runnerCacheTag,
   type PurgeTags,
 } from "../../../lib/cache-tags";
+import { runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import {
   type OutboxDebtOf,
@@ -149,19 +151,31 @@ export function entryStatements(
   return [
     settleOpenReviews(db, "photo", photos, settledBy),
     settleOpenReviews(db, "entry", entries, settledBy),
+    // batch-unguarded -- a kit with no garments has no rows here; like every
+    // statement in this list it finds its rows through the entries, which go
+    // last
     db
       .delete(outfitEntryItems)
       .where(inArray(outfitEntryItems.entryId, entries)),
+    // batch-unguarded -- an entry with no tags has none to delete, and nothing
+    // after this reads them
     db.delete(entryTags).where(inArray(entryTags.entryId, entries)),
+    // batch-unguarded -- an entry nobody marked Useful has none to delete, and
+    // nothing after this reads them
     db.delete(reactions).where(inArray(reactions.entryId, entries)),
     // Before the photos, which are how they are found (design 157).
     screeningDeletes(db, "entry", photos),
+    // batch-unguarded -- an entry with no photo has none to delete; its
+    // screenings went just before, found through the same photos
     db.delete(entryPhotos).where(inArray(entryPhotos.entryId, entries)),
     // The verdict prompt's row names the entry, the kit reminder's names
     // the run; nothing else of the runner's names either.
     deleteNotificationsAbout(db, userId, entries),
     // Before the entries' delete, which is how their runs are found.
     clearEntryHalves(db, entries),
+    // batch-unguarded -- when no entry in scope is the runner's, every
+    // statement before this one found nothing either, since each finds its rows
+    // through these entries, and the media debt costs one empty listing
     db.delete(outfitEntries).where(inArray(outfitEntries.id, entries)),
   ];
 }
@@ -171,6 +185,8 @@ function deleteNotificationsAbout(
   userId: string,
   subjects: ReturnType<typeof owned>,
 ) {
+  // batch-unguarded -- a runner with no notification about these kits or
+  // runs has none to delete, and nothing after it reads one
   return db.delete(notifications).where(
     and(
       eq(notifications.userId, userId),
@@ -199,21 +215,27 @@ export function mediaDebts(userId: string, scope: Scope): Debt[] {
  * The batch, then the fast path for each debt. Given a `held` check (the
  * runner's own deletes), the batch opens with it, so a live hold refuses
  * the delete as the batch runs.
+ *
+ * Not `ok` when a `guarded` statement among `statements` missed
+ * (`lib/sql/batch-guard.ts`): nothing was written then, and no debt is
+ * worked. A batch with no guard lands or throws.
  */
 export async function commit(
-  db: Db,
+  db: PrimaryCoreDb,
   statements: Statements,
   debts: readonly Debt[],
   report: Report,
   held?: HeldCheck,
-): Promise<void> {
+): Promise<{ readonly ok: boolean }> {
   const owed = debts.map((d) => outboxInsert(db, d));
   if (held === undefined) {
-    await db.batch([...statements, ...owed]);
+    const written = await runGuarded(db, [...statements, ...owed]);
+    if (!written.ok) return written;
   } else {
     await batchUnlessHeld(db, held, [...statements, ...owed]);
   }
   for (const debt of debts) await settleOutbox(db, debt, settledHere, report);
+  return { ok: true };
 }
 
 /**
@@ -253,7 +275,7 @@ interface Effects {
  * them before it can build its statements.
  */
 async function retractScoped(
-  db: Db,
+  db: PrimaryCoreDb,
   table: typeof outfitEntries | typeof runs,
   userId: string,
   scope: Scope,
@@ -274,7 +296,7 @@ async function retractScoped(
 Deletes a runner's entries — all of them, or the ones named.
 */
 export async function retractEntries(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   scope: Scope,
   report: Report,
@@ -326,7 +348,7 @@ async function assertOwned(
  * point (`retractEntry`, `deleteRun`).
  */
 async function retractOne(
-  db: Db,
+  db: PrimaryCoreDb,
   table: typeof outfitEntries | typeof runs,
   userId: string,
   id: string,
@@ -382,7 +404,7 @@ async function batchUnlessHeld(
  * purge, hands in the uncounted one (`test/architecture/runner-purges.test.ts`).
  */
 type ScopedDelete = (
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   scope: Scope,
   report: Report,
@@ -404,7 +426,7 @@ function retractOneOf(
   deleteScoped: ScopedDelete,
   heldOf: (id: string) => HeldCheck,
 ): (
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   id: string,
   report: Report,
@@ -462,7 +484,7 @@ export async function entryPhotoWhere(db: Db, condition: SQL | undefined) {
  * that is not PUBLIC has neither.
  */
 export async function deleteEntryPhoto(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   photoId: string,
   report: Report,
@@ -535,8 +557,13 @@ function runStatements(
       ),
     ),
     deleteNotificationsAbout(db, userId, ownedRuns),
+    // batch-unguarded -- a run logged by hand has no upload row, and nothing
+    // after this reads one
     db.delete(imports).where(uploadsOf(userId, ownedRuns)),
     deleteRunCopies(db, ownedRuns),
+    // batch-unguarded -- when no run in scope is the runner's, every statement
+    // before this one found nothing either, since each finds its rows through
+    // these runs
     db.delete(runs).where(inArray(runs.id, ownedRuns)),
   ];
 }
@@ -564,7 +591,7 @@ function runStatements(
  * alone, so an id of someone else's must never be owed one).
  */
 export async function deleteRuns(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   scope: Scope,
   report: Report,
@@ -629,7 +656,7 @@ export async function deleteRuns(
  * prefix. Their public pages are purged.
  */
 export async function deleteRunsThrough(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   lastRunId: string,
   report: Report,

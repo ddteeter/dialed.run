@@ -1,10 +1,9 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import { gaveUpClear } from "../../src/modules/ops/gave-up/gave-up";
 import { gaveUp, imports, outbox, runs } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import type { GaveUpKind } from "../../src/lib/contracts/gave-up";
 import { newUlid } from "../../src/lib/ids";
 import { dedupeKeyFor } from "../../src/lib/sql/outbox";
@@ -25,7 +24,7 @@ import type { ImportJob } from "../../src/modules/runs/queue-messages";
 const NOW = 1_757_000_000;
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function deskRow(kind: GaveUpKind, subjectId: string): Promise<void> {

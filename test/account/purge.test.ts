@@ -53,7 +53,7 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { manualConditions } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
@@ -102,7 +102,7 @@ const outboxHandlers = registryWith(undefined);
 
 const NOW = 1_757_000_000;
 
-const core = drizzle(env.DIALED_CORE);
+const core = primaryCoreDb();
 const weather = drizzle(env.DIALED_WEATHER);
 
 interface Recorded {

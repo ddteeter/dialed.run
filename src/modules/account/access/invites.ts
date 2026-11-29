@@ -6,6 +6,7 @@
  * The code's shape and its words are `lib/contracts/access.ts`'s; the gate that
  * calls these at sign-up is `modules/auth/access-hook.ts`.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, count, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -483,7 +484,7 @@ export type InviteAnswer =
  * ever carries a code that does not exist.
  */
 export async function inviteFromRequest(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{ operatorId: string; requestId: string }>,
   owed: OwedMail,
   now = nowSeconds(),
@@ -521,8 +522,14 @@ export async function inviteFromRequest(
   );
   const results = await db.batch([
     codeForRequest(db, input, code, now),
+    // batch-unguarded -- a request another press already answered is not marked
+    // again: the code before it was held to the same `pending`, and
+    // `unlessStored` after it takes back the email owed for a code that was
+    // never stored
     markInvited(db, input.requestId, now),
     outboxInsert(db, debt, now),
+    // batch-unguarded -- the take-back for a code that did not land: when the
+    // code was stored, which is the usual case, there is nothing to take back
     unlessStored(db, debt, code),
     codeOfRequestStatement(db, input.requestId),
   ]);

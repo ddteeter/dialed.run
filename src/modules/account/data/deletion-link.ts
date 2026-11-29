@@ -17,6 +17,7 @@
  * when the Desk closed the account for age. Reopen cancels the second
  * and never the first.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -252,7 +253,7 @@ export type DeletionLinkEffects = Pick<
  * primary's.
  */
 export async function confirmDeletionLink(
-  db: Db,
+  db: PrimaryCoreDb,
   token: unknown,
   effects: DeletionLinkEffects,
   now = nowSeconds(),
@@ -414,6 +415,9 @@ export function reopenDeletionWrites(
 ): BatchItem<"sqlite">[] {
   const reopens = sql`EXISTS (SELECT 1 FROM ${reopening.table} WHERE ${reopening.where})`;
   return [
+    // batch-unguarded -- cancels an age closure's deletion only where the lift
+    // beside it reopens (`reopens`) and only one that has not started; an
+    // account with none has nothing to cancel
     db
       .delete(accountDeletions)
       .where(
@@ -424,6 +428,9 @@ export function reopenDeletionWrites(
           reopens,
         ),
       ),
+    // batch-unguarded -- an account with no deletion link has none to cancel,
+    // and like the delete before it this is held to the lift's own condition
+    // (`reopens`)
     db
       .delete(emailVerifications)
       .where(sql`${deleteLinkOf(userId)} AND ${reopens}`),

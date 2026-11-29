@@ -1,6 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { anyShownRow, shownRowOf } from "../safety/helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,7 +10,7 @@ import {
   userProfiles,
   usernameHistory,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid, ulidSchema } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { rescreenHandles } from "../../src/modules/account/handles/handle-rescreen";
@@ -29,7 +28,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  * D-97: a handle the re-ask flagged gets Keep or Rename on its Desk
  * review row — never Remove.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 const REVIEWER = "desk-operator";
 
 beforeEach(async () => {

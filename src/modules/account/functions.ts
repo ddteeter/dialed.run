@@ -103,7 +103,7 @@ export const claimUsernameFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return claimUsername(
-      db(),
+      primaryCoreDb(),
       userId,
       data.username,
       handleScreenFromEnv(captureException),
@@ -229,7 +229,7 @@ export const confirmDeletionLinkFn = createServerFn({ method: "POST" })
 export const confirmEmailFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => confirmInput.parse(data))
   .handler(async ({ data }) =>
-    confirmEmail(db(), data.token, {
+    confirmEmail(primaryCoreDb(), data.token, {
       report: captureException,
       currentSessionId: await currentSessionId(),
     }),
@@ -243,7 +243,7 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => changeEmailInput.parse(data))
   .handler(async ({ data }) =>
     requestEmailChange(
-      db(),
+      primaryCoreDb(),
       {
         // Trusts the address, so it waits for a confirmed one (D-113).
         userId: await verifiedUserId(),
@@ -351,7 +351,7 @@ export const inviteFromRequestFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => deskRowInput.parse(data))
   .handler(async ({ data }) =>
     inviteFromRequest(
-      db(),
+      primaryCoreDb(),
       {
         operatorId: requireAdmin(await verifiedUserId()),
         requestId: data.id,
@@ -441,7 +441,7 @@ export const requestDeletionFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => accountDeletionInput.parse(data))
   .handler(async ({ data }) =>
     requestAccountDeletion(
-      db(),
+      primaryCoreDb(),
       {
         ...(await requireSignedInSince()),
         currentPassword: data.currentPassword,

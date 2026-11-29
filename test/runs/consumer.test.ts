@@ -10,7 +10,7 @@ import {
   outbox,
   stravaRevocations,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { coreDb } from "../../src/modules/runs/core-db";
 import {
@@ -133,7 +133,7 @@ function makeDeps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps & {
 } {
   const exceptions: { error: unknown; context: Record<string, string> }[] = [];
   return {
-    db: coreDb(),
+    db: primaryCoreDb(),
     importBucket: env.IMPORTS,
     captureException: (error, context) => {
       exceptions.push({ error, context });
@@ -863,7 +863,7 @@ describe("the import consumer's quieter paths", () => {
     // The only path that retries: an unexpected failure, where redelivery
     // is the retry mechanism (law 3). A parse failure is not one of these
     // — that is a conclusion, and it acks.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const importId = await seedImport(db, userId, validTcx, "tcx");
     const deps = makeDeps({
@@ -1101,7 +1101,7 @@ describe("what the consumer tells the runner", () => {
     // D-33: the body carries no distance, pace or time, and the deep link
     // is /runs/new rather than a pre-created run. The sentence is pinned
     // because it is the whole notification.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const athleteId = String(Date.now());
     const userId = await connectAthlete(db, athleteId);
 
@@ -1203,7 +1203,7 @@ describe("claim, then work", () => {
     // double-processing, so it has to land before the work starts — and it
     // has to write the exact status the claim's own WHERE accepts, or a
     // consumer that dies mid-job leaves a row nothing can ever reclaim.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const importId = await seedImport(db, userId, validTcx, "tcx");
     const statusWhenOpened: (string | undefined)[] = [];
@@ -1922,7 +1922,7 @@ async function expiryOf(userId: string, key: string) {
 }
 
 function drainExpiries(anomalies: string[], now: number) {
-  return drainOutbox(coreDb(), anomalies, {
+  return drainOutbox(primaryCoreDb(), anomalies, {
     handlers: outboxHandlers,
     now,
     kinds: ["import_file_expire"],
@@ -2089,7 +2089,7 @@ describe("a read file goes once its run is in the log (D-116)", () => {
       payload: JSON.stringify({ userId, key }),
     });
 
-    await drainOutbox(coreDb(), [], {
+    await drainOutbox(primaryCoreDb(), [], {
       handlers: outboxHandlers,
       now: nowSeconds() + 3600,
       kinds: ["import_file_delete"],

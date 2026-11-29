@@ -22,7 +22,7 @@ import {
   stravaConnections,
   userProfiles,
 } from "../../../db/schema-core";
-import { coreDb, env } from "../../../env";
+import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
 import { clockLabel, monthDayLabel } from "../../../lib/dates";
@@ -269,7 +269,7 @@ export async function gaveUpJobs(
  * deps, handed in so a test can watch what is sent.
  */
 export interface RetryDeps {
-  readonly db: Db;
+  readonly db: PrimaryCoreDb;
   readonly enrichmentQueue: Parameters<
     typeof retryFailedEnrichment
   >[2]["queue"];
@@ -285,7 +285,7 @@ export interface RetryDeps {
 
 function liveRetryDeps(): RetryDeps {
   return {
-    db: coreDb(),
+    db: primaryCoreDb(),
     enrichmentQueue: env.ENRICHMENT_QUEUE,
     importsQueue: env.IMPORTS_QUEUE,
     reextract: (productId) => reextract(enrichmentDeps(), productId),

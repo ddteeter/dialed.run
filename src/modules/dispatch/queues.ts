@@ -1,4 +1,4 @@
-import { coreDb, env } from "../../env";
+import { coreDb, env, primaryCoreDb } from "../../env";
 import {
   exportConsumersFromEnv,
   type ExportConsumers,
@@ -41,7 +41,7 @@ export async function handleQueueBatch(
   switch (batch.queue) {
     case "dialed-imports": {
       await handleImportsBatch(batch, {
-        db: coreDb(),
+        db: primaryCoreDb(),
         importBucket: env.IMPORTS,
         captureException,
         stravaApi: stravaApiFromEnv(),
@@ -60,7 +60,7 @@ export async function handleQueueBatch(
       await handleImportsDlqBatch(
         batch,
         {
-          db: coreDb(),
+          db: primaryCoreDb(),
           importBucket: env.IMPORTS,
           captureException,
           owe: oweInCore,

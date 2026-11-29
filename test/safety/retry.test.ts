@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { entryPhotos, wardrobeItems } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
 import {
@@ -31,7 +30,7 @@ import {
 const GARMENT_BYTES = new Uint8Array(await tinyJpeg());
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function scores(overrides: Partial<CategoryScores> = {}): CategoryScores {

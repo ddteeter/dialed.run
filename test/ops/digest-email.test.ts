@@ -1,10 +1,9 @@
 import { eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import { cronCheckpoints, outbox } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { dayLabel } from "../../src/lib/dates";
 import { nowSeconds } from "../../src/lib/now";
 import { handleScheduled } from "../../src/modules/dispatch";
@@ -26,7 +25,7 @@ import { fakeMail, seedUser } from "../email/helpers";
  * The morning digest by email (task 125 · OPS-11; Operator Screens D5):
  * Today's three numbers to every operator, every day, even at zero.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 const DIGEST = { cron: "0 12 * * *" } as ScheduledController;
 const HOUR = 3600;
 

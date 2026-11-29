@@ -70,6 +70,8 @@ export async function blockRunner(
         sql`select ${blockerId}, ${blockedId}, ${nowSeconds()} where ${runnerExists}`,
       )
       .onConflictDoNothing(),
+    // batch-unguarded -- a pair with no follow between them has none to end,
+    // and they end only where the block before it stands (`blockStands`)
     database.delete(follows).where(and(pairFollows, blockStands)),
   ]);
 }

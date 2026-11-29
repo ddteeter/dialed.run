@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -9,7 +8,7 @@ import { z } from "zod";
 // built-in "Data" module type. Generated once via sharp (see git history);
 // not a real photo, but real enough to decode/resize/encode for real.
 import samplePhotoBytes from "../fixtures/sample-photo.bin";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createItem,
@@ -60,7 +59,7 @@ The drains' registry, as production assembles it (no linker).
 const outboxHandlers = registryWith(undefined);
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const byText = (a: string, b: string) => a.localeCompare(b);

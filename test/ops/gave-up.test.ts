@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,7 +12,7 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { gaveUpUpsert } from "../../src/modules/ops/gave-up/gave-up";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import type { GaveUpKind } from "../../src/lib/contracts/gave-up";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -40,7 +39,7 @@ import { importMessageFor } from "../queue-fakes";
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function gaveUpFor(

@@ -1,7 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { forgetMaker } from "../../src/modules/products";
 import { shownRowOf } from "./helpers";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
@@ -20,7 +19,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -32,6 +31,8 @@ import {
   uploadItemPhoto,
 } from "../../src/modules/closet/photos";
 import { createItem, deleteItem } from "../../src/modules/closet/service";
+import { NotFoundError } from "../../src/lib/errors";
+import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { moderateGarmentPhoto } from "../../src/modules/feed/moderation/garment-moderation";
 import {
   decideReview,
@@ -79,7 +80,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  */
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function quiet(): void {
@@ -693,6 +694,41 @@ describe("a garment photo that copies a removed image is held (D-147, design 157
     // The Review row says what it is a copy of.
     const [row] = await pendingReviewQueue();
     expect(row?.removedMatches).toMatchObject([{ distance: 0 }]);
+  });
+
+  it("writes nothing, and keeps no stored photo, for a garment that is no longer the runner's as the batch runs", async () => {
+    const bytes = await sceneJpeg(3);
+    await core()
+      .insert(removedFingerprints)
+      .values({
+        id: newUlid(),
+        fingerprint: await fingerprintOfBytes(bytes),
+        moderationActionId: await anIntimateRemoval(),
+        createdAt: nowSeconds(),
+      });
+    const garment = await closetGarment();
+    // The garment goes after the upload read it, just before its batch.
+    const landing = firstBatchAfter(() =>
+      deleteItem(core(), garment.userId, garment.itemId),
+    );
+
+    const upload = uploadItemPhoto(
+      landing,
+      garment.userId,
+      garment.itemId,
+      bytes,
+      "image/jpeg",
+      neverAsked(),
+      quiet,
+    );
+
+    // What a garment that is not there answers.
+    await expect(upload).rejects.toBeInstanceOf(NotFoundError);
+    await expect(upload).rejects.toHaveProperty("message", "Item not found.");
+    expect(await queueRowsFor(garment.itemId)).toStrictEqual([]);
+    expect(
+      await stored(photoKeyFor(garment.userId, garment.itemId)),
+    ).toStrictEqual([]);
   });
 
   it("screens a copy past the fingerprint breaker's ceiling instead (design 164)", async () => {

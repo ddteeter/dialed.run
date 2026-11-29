@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeaders } from "@tanstack/react-start/server";
 
-import { coreDb } from "../../env";
+import { coreDb, primaryCoreDb } from "../../env";
 import { optionalUserId, requireUserId, verifiedUserId } from "../auth";
 import {
   attachKitInput,
@@ -369,7 +369,7 @@ export const retractEntryAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     await retractEntry(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       data.entryId,
       captureException,
@@ -382,7 +382,7 @@ export const deleteEntryPhotoAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     await deleteEntryPhoto(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       data.photoId,
       captureException,
@@ -412,7 +412,7 @@ export const decideReviewAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const reviewerId = requireAdmin(await verifiedUserId());
     return {
-      outcome: await decideReview(coreDb(), reviewerId, data),
+      outcome: await decideReview(primaryCoreDb(), reviewerId, data),
     };
   });
 
@@ -426,7 +426,10 @@ export const decideGarmentMatchAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {
-      outcome: await moderateGarmentPhoto(coreDb(), { actorId, ...data }),
+      outcome: await moderateGarmentPhoto(primaryCoreDb(), {
+        actorId,
+        ...data,
+      }),
     };
   });
 
@@ -438,7 +441,7 @@ export const takedownAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {
-      outcome: await moderateContent(coreDb(), {
+      outcome: await moderateContent(primaryCoreDb(), {
         actorId,
         action: "takedown",
         subjectType: data.subjectType,
@@ -457,7 +460,7 @@ export const caseOverDeleteAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => copyrightHoldInput.parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
-    return deleteAfterCase(coreDb(), actorId, data.holdId);
+    return deleteAfterCase(primaryCoreDb(), actorId, data.holdId);
   });
 
 /**
@@ -469,7 +472,7 @@ export const decideRemovalRequestAction = createServerFn({ method: "POST" })
     const actorId = requireAdmin(await verifiedUserId());
     return {
       outcome: await decideRemovalRequest(
-        coreDb(),
+        primaryCoreDb(),
         actorId,
         data.requestId,
         data,

@@ -3,17 +3,16 @@
  * handler its owner exports, and the product link to the linker the
  * firing passes.
  */
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { outboxKinds } from "../../src/lib/sql/outbox";
 import { outboxHandlers } from "../../src/modules/dispatch/outbox-handlers";
 import { storageHandlers } from "../../src/modules/ops/outbox";
 import { owedEmailHandlers } from "../../src/modules/ops/owed-email";
 import { manualConditionsHandler } from "../../src/modules/weather";
 
-const db = () => drizzle(env.DIALED_CORE);
+const db = () => primaryCoreDb();
 
 describe("the outbox registry", () => {
   it("has a handler for every kind the build drains, and no other", () => {

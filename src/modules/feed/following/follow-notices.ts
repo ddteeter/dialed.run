@@ -135,6 +135,9 @@ export async function ringFollow(
     ringUpsert(db, { ...ring, groupId: unread.groupId }),
     // A group has no one follower to open (R48·131c), so no link id. Still
     // unread, or the runner read it in between and the ring joins nothing.
+    // batch-unguarded -- by design a group the runner read in between keeps its
+    // body: the ring before it still lands, so the same follower stays quiet
+    // for the thirty days, and joins nothing
     db
       .update(notifications)
       .set({ body, linkId: sql`NULL`, createdAt: now })

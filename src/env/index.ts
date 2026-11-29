@@ -16,4 +16,5 @@
 
 export { cache, env, waitUntil } from "cloudflare:workers";
 export { coreDb, opsDb, primaryCoreDb, weatherDb } from "./d1";
+export type { PrimaryCoreDb } from "../lib/sql/d1-session";
 export { isQueryTallyEnabled } from "./flags";

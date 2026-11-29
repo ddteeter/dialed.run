@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { countedKeys } from "../rate-limit-rows";
@@ -15,7 +14,7 @@ import {
   termsAcceptances,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { EMAIL_SENDS_PER_HOUR } from "../../src/lib/contracts/email";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -56,7 +55,7 @@ function codeOf(answer: InviteAnswer): string {
  * Invite codes and access requests (task 126, ACC-5) on real D1: a code's
  * standing, the claim that spends it, Desk D7's writes, and Au5.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 /**
 A real `null`, not the literal — unicorn/no-null forbids the keyword, and

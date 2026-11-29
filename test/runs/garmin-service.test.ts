@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { imports, runs } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { coreDb } from "../../src/modules/runs/core-db";
@@ -314,7 +314,7 @@ describe("importGarminActivity", () => {
         fakeMessage("m", { type: "import", importId }),
       ]),
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         importBucket: env.IMPORTS,
         captureException: ignoreException,
         owe: oweInCore,

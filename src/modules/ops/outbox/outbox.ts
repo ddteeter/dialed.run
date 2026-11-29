@@ -14,6 +14,7 @@
  *   their attempts, rows of a kind this build cannot read, and rows still
  *   due once the drain has run — debt the cap could not reach (law 6).
  */
+import type { PrimaryCoreDb } from "../../../env";
 import {
   and,
   asc,
@@ -236,7 +237,7 @@ function takeOver(row: ReturnType<typeof outboxRow>) {
  * stays for the drainer.
  */
 export async function settleOutbox<K extends OutboxKind>(
-  db: Db,
+  db: PrimaryCoreDb,
   debt: OutboxDebt & {
     readonly message: { readonly kind: K; readonly payload: PayloadOf<K> };
   },
@@ -332,6 +333,9 @@ async function claimDue(
 ): Promise<ClaimedRow[]> {
   const due = await dueRowsOf(db, kind, now);
   const [first, ...rest] = due.map((row) =>
+    // batch-unguarded -- each row's claim stands alone: a row another drain
+    // claimed first comes back empty, and this drain works only the rows that
+    // came back (law 2)
     db
       .update(outbox)
       .set({
@@ -357,7 +361,7 @@ async function claimDue(
  * failing. Throws what the handler throws.
  */
 async function runToSettle(
-  db: Db,
+  db: PrimaryCoreDb,
   handler: BoundHandler,
   rowId: string,
 ): Promise<Refused | undefined> {
@@ -409,7 +413,7 @@ async function refusedRow(
  * row's ids and never its payload.
  */
 async function workRow(
-  db: Db,
+  db: PrimaryCoreDb,
   row: ClaimedRow,
   report: Report,
   handlers: OutboxHandlers,
@@ -455,7 +459,7 @@ async function workRow(
  * Work a kind's claimed rows in turn, and count what became of them.
  */
 async function workClaimed(
-  db: Db,
+  db: PrimaryCoreDb,
   claimed: readonly ClaimedRow[],
   report: Report,
   handlers: OutboxHandlers,
@@ -483,7 +487,7 @@ async function workClaimed(
  * did not settle.
  */
 export async function drainOutbox(
-  db: Db,
+  db: PrimaryCoreDb,
   anomalies: string[],
   options: DrainOptions,
 ): Promise<void> {

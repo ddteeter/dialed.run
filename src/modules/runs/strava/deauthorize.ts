@@ -16,6 +16,7 @@
  * for a genuine deauthorization the revoke is a harmless no-op, and for a
  * forged one it closes the grant. The daily digest drains it.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -94,7 +95,7 @@ export type Owe = (
  * An athlete nobody here has connected is acknowledged and ignored.
  */
 export async function deauthorizeAthlete(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   athleteId: string,
   eventTime: number,
   owe: Owe,

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { coreDb } from "../../src/modules/runs/core-db";
 import { handleImportsBatch } from "../../src/modules/runs/consumer";
@@ -103,7 +103,7 @@ describe("a stored run carries the rounded point", () => {
 
   it("rounds an imported file's start point", async () => {
     // The GPX starts at 44.977800, -93.265000.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const importId = newUlid();
     const r2Key = `imports/${userId}/${importId}.gpx`;

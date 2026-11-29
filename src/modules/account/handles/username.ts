@@ -7,6 +7,7 @@
  * form. What is here is what only the server can know: whether a handle is
  * free, and whether it is one nobody may have.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import {
   and,
   desc,
@@ -438,7 +439,7 @@ function ensureProfile(db: Db, userId: string) {
  * — and settles a moderator's owed re-pick, as Keep does.
  */
 export async function claimUsername(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   typed: string,
   screen: ScreenHandle,
@@ -509,6 +510,12 @@ export async function claimUsername(
       ensureProfile(db, userId),
       // The verdict beside the handle it is about, so the two cannot
       // disagree; and a moderator's re-pick, if one was owed, is done.
+      // batch-unguarded -- the claim, set only where D-56 and the rename cap
+      // still allow it: on a refusal `retireCurrent` before it wrote nothing
+      // either (the same conditions), the history delete after it is held to
+      // the claim having landed (`stillHolds`), and the read that ends the
+      // batch notices. Each statement carries its own hold, so nothing has to
+      // fail
       db
         .update(userProfiles)
         .set({
@@ -518,6 +525,9 @@ export async function claimUsername(
           usernameResetReason: CLEARED,
         })
         .where(mayTake),
+      // batch-unguarded -- only a runner taking back a handle from their own
+      // history has a row here, and it goes only where the claim before it
+      // landed (`stillHolds`)
       db.delete(usernameHistory).where(takenBack),
       holdersNow(db, holdsTyped),
     ]);
@@ -629,7 +639,13 @@ async function lockOwnHistoryHandle(
   const rowsOpening = followRowsOpeningWith(db, userId, handles.shown);
   await db.batch([
     request.recordedAs(handles.shown, stillTheirs, handles.current),
+    // batch-unguarded -- another runner's bell holds such a row only if they
+    // were followed under this handle; held to the handle still being theirs to
+    // lock (`stillTheirs`), as the record before it is
     db.delete(notifications).where(and(rowsOpening, stillTheirs)),
+    // batch-unguarded -- last in its batch: a handle not in their own history,
+    // unlocked, locks nothing, and the record and the bell rows before it asked
+    // the same thing (`stillTheirs`)
     db.update(usernameHistory).set({ lockedAt: nowSeconds() }).where(unlocked),
   ]);
 }
@@ -656,7 +672,7 @@ async function lockOwnHistoryHandle(
  * rename that did not happen.
  */
 export async function forceRename(
-  db: Db,
+  db: PrimaryCoreDb,
   request: ForceRenameRequest,
   purge: PurgeTags = purgePublicPages,
 ): Promise<ForcedRename> {
@@ -696,12 +712,21 @@ export async function forceRename(
           target: usernameHistory.username,
           set: { lockedAt: now },
         }),
+      // batch-unguarded -- only a runner whose own unlocked history holds the
+      // new handle has a row here, and it goes only while they still hold the
+      // old one (`held`)
       db.delete(usernameHistory).where(ownUnlockedWhile),
       request.recordedAs(previous, held),
       // The follow rows on others' bells that name the handle taken away.
+      // batch-unguarded -- no bell names a handle nobody was followed under;
+      // held to the runner still holding the old handle (`held`), as every
+      // statement before the rename is
       db.delete(notifications).where(ringsNaming),
       ...(request.also?.(held) ?? []),
       // Last, so every statement above reads the handle before it changes.
+      // batch-unguarded -- the rename itself, last: a handle that moved since
+      // the read is not replaced (R-121), every statement before it is held to
+      // the same `held`, and the read after the batch answers `moved`
       db
         .update(userProfiles)
         // The placeholder is ours, not the runner's words: nothing for the

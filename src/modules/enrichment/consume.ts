@@ -1,3 +1,4 @@
+import { type PrimaryCoreDb } from "../../env";
 import { and, desc, eq, exists, gt, gte, or, sql, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -83,7 +84,7 @@ type Db = DrizzleD1Database & { $client: D1Database };
 const REUSE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface EnrichmentDeps {
-  db: Db;
+  db: PrimaryCoreDb;
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
   Injected so the workers pool can hand the consumer a page without a
@@ -160,6 +161,8 @@ async function markFailed(
       nowSeconds(),
       whilePending(db, product.id),
     ),
+    // batch-unguarded -- a product another message finished is not failed, and
+    // the Gave-up row before it is held to the same `pending` (`whilePending`)
     db.update(products).set({ extractionStatus: "failed" }).where(failed),
   ]);
 }
@@ -567,6 +570,9 @@ export async function handleEnrichmentDlqBatch(
         subject: { kind: "enrichment", subjectId: productId },
         onlyIf: whilePending(deps.db, productId),
         writes: [
+          // batch-unguarded -- a product no longer pending is not failed, and
+          // the Gave-up row this write rides with is held to the same condition
+          // (`onlyIf`)
           deps.db
             .update(products)
             .set({ extractionStatus: "failed" })

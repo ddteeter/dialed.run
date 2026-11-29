@@ -18,6 +18,7 @@
  * recorded for this request, so of two opposite decisions sent together
  * only one acts. Each answers `decided` only where its own claim landed.
  */
+import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, like, notExists, sql } from "drizzle-orm";
 
 import { moderationActions, takedownRequests } from "../../../db/schema-core";
@@ -51,7 +52,7 @@ export interface RemovalDecision {
 export type RemovalDecisionResult = "decided" | "already_decided" | "not_found";
 
 export async function decideRemovalRequest(
-  db: Db,
+  db: PrimaryCoreDb,
   actorId: string,
   requestId: string,
   decision: RemovalDecision,
@@ -110,6 +111,10 @@ export async function decideRemovalRequest(
     { dedupeKey: `removal_request_decided:${request.id}` },
   );
   await db.batch([
+    // batch-unguarded -- a request another decision settled first is not
+    // claimed here; the email and the give-back after it each ask that this
+    // very decision landed (`decided`), and the answer is read back from the
+    // row
     requestDecidedWrite(db, { ...decision, now, actorId }, claimable),
     outboxInsertWhere(
       db,

@@ -136,6 +136,9 @@ function deletedBefore(
   clock: SQLiteColumn,
   cutoff: number,
 ) {
+  // batch-unguarded -- a sweep by one clock: a table with no row past
+  // its cutoff has nothing to delete, and no delete beside it waits on
+  // this one having found any
   return db.delete(table).where(lt(clock, cutoff));
 }
 
@@ -154,8 +157,17 @@ export function moderationRecordDeletes(db: Db, cutoff: number) {
     // A request's decision is its `resolved_at`, written only by Remove or
     // Decline; a pending one has none and is never swept.
     deletedBefore(db, takedownRequests, takedownRequests.resolvedAt, cutoff),
+    // batch-unguarded -- a sweep: with no report past its clock there is
+    // nothing to delete; the deletes after it read what is left for themselves,
+    // so a report that stays keeps its review row
     db.delete(reports).where(expiredReports(db, cutoff)),
+    // batch-unguarded -- a sweep: a review row goes only once its subject has
+    // no report left, which it asks for itself after the delete before it; with
+    // none decided that long ago there is nothing to delete
     db.delete(reviewQueue).where(expiredReviews(db, cutoff)),
+    // batch-unguarded -- a sweep: with no hold settled past the cutoff there is
+    // nothing to delete, and a hold that stays keeps its audit row, which the
+    // delete below asks for itself
     db.delete(copyrightHolds).where(expiredHolds(cutoff)),
     // A removed image's kept fingerprint (D-147, design 152), on its
     // Remove's clock: kept and swept with the audit row that names it.
@@ -165,6 +177,9 @@ export function moderationRecordDeletes(db: Db, cutoff: number) {
       removedFingerprints.createdAt,
       cutoff,
     ),
+    // batch-unguarded -- a sweep: an audit row goes only once no hold,
+    // quarantine record or held take-down names it, which it asks for itself;
+    // with none that old there is nothing to delete
     db.delete(moderationActions).where(expiredActions(db, cutoff)),
     // The Desk's record of an operator opening a review's reporters, on
     // its own clock: it is the record whether or not its review is kept.
