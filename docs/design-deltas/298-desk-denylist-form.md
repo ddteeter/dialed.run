@@ -27,6 +27,10 @@ unless marked below.
 - **Status.** A MONO.xs line under the form shows "spam.example denied."
   or "spam.example undenied.". After an Undeny, whose row leaves, focus
   goes to the page heading.
+- **Try again** after a failed Deny goes through the confirm again when
+  it was cancelled or a field changed since, so it never resends a site
+  the operator no longer sees.
 - **Marked as the lane's words**, not the owner's: the errors "That isn't
-  a domain or an https link." and "Say why.", the pending labels
+  a domain or an https link." and "Say why." (a link over 2048 says the
+  product link's own sentence), the pending labels
   "Denying" and "Undenying", and the band's kicker "Still denied".

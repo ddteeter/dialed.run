@@ -489,6 +489,16 @@ describe("the Desk's list of denied domains (#1166)", () => {
   });
 });
 
+/**
+When spam.example's row was added, as the Desk lists it.
+*/
+async function spamListedAt(): Promise<number> {
+  const listed = await deniedDomains();
+  const row = listed.find(({ domain }) => domain === "spam.example");
+  if (row === undefined) throw new Error("spam.example is not listed");
+  return row.createdAt;
+}
+
 describe("undenying a domain (#1166)", () => {
   beforeEach(resetSafetyTables);
 
@@ -496,7 +506,7 @@ describe("undenying a domain (#1166)", () => {
     await denyDomain("spam.example", await makeUser(), "spam");
     await denyDomain("other.example", await makeUser(), "spam");
 
-    await undenyDomain("spam.example");
+    await undenyDomain("spam.example", await spamListedAt());
 
     expect(await isDeniedLink("https://spam.example/x")).toBe(false);
     expect(await isDeniedLink("https://shop.spam.example/x")).toBe(false);
@@ -505,7 +515,44 @@ describe("undenying a domain (#1166)", () => {
 
   it("leaves a parent's denial standing", async () => {
     await denyDomain("spam.example", await makeUser(), "spam");
-    await undenyDomain("shop.spam.example");
+    await undenyDomain("shop.spam.example", await spamListedAt());
     expect(await isDeniedLink("https://shop.spam.example/x")).toBe(true);
+  });
+
+  it("leaves a newer denial of the same domain, which a retried Undeny did not see", async () => {
+    // The first Undeny went through; another operator denied the domain
+    // again since, for a new reason. The retry names the old row.
+    await core()
+      .insert(domainDenylist)
+      .values({
+        domain: "spam.example",
+        addedBy: await makeUser(),
+        reason: "again",
+        createdAt: 500,
+      });
+
+    await undenyDomain("spam.example", 400);
+
+    expect(await isDeniedLink("https://spam.example/x")).toBe(true);
+    await undenyDomain("spam.example", 500);
+    expect(await isDeniedLink("https://spam.example/x")).toBe(false);
+  });
+});
+
+describe("what denyDomain stores (#1166)", () => {
+  beforeEach(resetSafetyTables);
+
+  it("takes the site once from what was typed, so www.www. loses one www.", async () => {
+    // The form's confirm names `typedSite` of the same value; a second
+    // pass would have stored example.com, a broader host than confirmed.
+    await denyDomain(
+      "https://www.www.example.com/item",
+      await makeUser(),
+      "spam",
+    );
+    const listed = await deniedDomains();
+    expect(listed.map(({ domain }) => domain)).toStrictEqual([
+      "www.example.com",
+    ]);
   });
 });

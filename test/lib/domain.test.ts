@@ -134,12 +134,15 @@ describe("what an operator typed into the denylist (#1166)", () => {
     expect(isSiteName("spam.example")).toBe(true);
     expect(isSiteName("shop.spam-1.example")).toBe(true);
     expect(isSiteName("xn--bcher-kva.example")).toBe(true);
+    // A product link may carry one, and the Desk must deny that host alone.
+    expect(isSiteName("shop_one.hosting.example")).toBe(true);
     expect(isSiteName("example")).toBe(false);
     expect(isSiteName("spam.example/page")).toBe(false);
     expect(isSiteName("spam..example")).toBe(false);
     expect(isSiteName(".spam.example")).toBe(false);
     expect(isSiteName("spam.example.")).toBe(false);
-    expect(isSiteName("spam_x.example")).toBe(false);
+    expect(isSiteName("spam!x.example")).toBe(false);
+    expect(isSiteName("é.example")).toBe(false);
     expect(isSiteName("x spam.example")).toBe(false);
     expect(isSiteName("spam.example x")).toBe(false);
   });

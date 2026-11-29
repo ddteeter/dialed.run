@@ -32,14 +32,19 @@ it.
   with **Undeny** (no confirm). Done: "spam.example undenied." The list
   reads the whole table with no index: a few dozen rows, an operator's
   page, and an index would be a schema change.
-- **One normalizer.** `lib/domain.ts` gains `typedSite` (today's
-  `domainOf(x) ?? siteOf(x.trim())`, moved from `denylist.ts`).
-  `denyDomainInput` transforms through it and refuses anything that is not
-  a host of two or more labels: an `http:` link, a path, a TLD. Until now
-  those were stored as typed. `denyDomain` keeps calling it, so its tests
-  stand.
+- **One normalizer, applied once.** `lib/domain.ts` gains `typedSite`
+  (today's `domainOf(x) ?? siteOf(x.trim())`, moved from `denylist.ts`)
+  and `isSiteName` (two or more labels of letters, digits, hyphens and
+  underscores). `denyDomainInput` refuses what `typedSite` leaves unshaped
+  (an `http:` link, a path, a TLD, which were stored as typed) and caps a
+  pasted link at the product link's 2048. It does not replace the value:
+  `typedSite` is not idempotent (`www.www.`), and client and server both
+  parse. `denyDomain` takes the site once, and the confirm names the same
+  `typedSite` of the same value.
 - **Server** (`safety/functions.ts`, edited after #1301 merges):
-  `deskDomainsQuery` (GET) and `undenyDomainAction` (POST), both
+  `deskDomainsQuery` (GET) and `undenyDomainAction` (POST, by the row's
+  domain and `created_at`, so a retried Undeny cannot delete a newer
+  denial), both
   `requireAdmin(await verifiedUserId())`, plus `denyDomainAction` as it is.
   Each gets a row in `verification-class.test.ts`. `denylist.ts` joins
   `user_profiles` for the handle, so it gets an `operator` row in
@@ -76,7 +81,8 @@ it.
 ## Issues
 
 - Closes: #1166
-- Opens: none yet
+- Opens: #1312 (a public suffix passes), #1313 (`DeskForm` submits by GET
+  before hydration); both from the second-model review
 
 ## Open questions
 

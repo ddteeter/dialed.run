@@ -102,11 +102,13 @@ export function typedSite(value: string): string {
 }
 
 /**
- * Two or more labels of letters, digits and hyphens: what `typedSite`
- * leaves of a real host. Not of an `http:` link, a path or a lone TLD,
- * which it leaves as typed.
+ * Two or more labels of letters, digits, hyphens and underscores: what
+ * `typedSite` leaves of a real host. Not of an `http:` link, a path or a
+ * lone TLD, which it leaves as typed. The underscore because a product
+ * link may carry one (`shop_one.hosting.example`), and the Desk must be
+ * able to deny that host alone.
  */
-const SITE_NAME = /^[\da-z-]+(?:\.[\da-z-]+)+$/u;
+const SITE_NAME = /^[\w-]+(?:\.[\w-]+)+$/u;
 
 /**
 Whether `typedSite` found a site worth a denylist row.

@@ -188,6 +188,69 @@ describe("Deny domain", () => {
   });
 });
 
+describe("what Deny sends", () => {
+  it("names the site denyDomain will store, and sends what was typed", async () => {
+    // The server takes the site once, from the typed value: were the
+    // parsed site sent, www.www. would lose a second www. there.
+    const { deny, user } = await renderDomains();
+    await fillIn(user, "https://www.www.example.com/item", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny www.example.com" }),
+    );
+    await waitFor(() => {
+      expect(deny).toHaveBeenCalledOnce();
+    });
+    expect(deny).toHaveBeenCalledWith({
+      data: { domain: "https://www.www.example.com/item", reason: "fraud" },
+    });
+  });
+
+  it("asks again on Try again after a Cancel, rather than resend the failed Deny", async () => {
+    const deny = vi.fn(() => Promise.reject(new Error("down")));
+    const { user } = await renderDomains({ deny });
+    await fillIn(user, "first.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+    const again = await screen.findByRole("button", { name: "Try again" });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.clear(screen.getByLabelText("Domain"));
+    await user.type(screen.getByLabelText("Domain"), "second.example");
+
+    await user.click(again);
+
+    expect(deny).toHaveBeenCalledOnce();
+    expect(
+      screen.getByText(
+        "Deny second.example? New links to it are refused, and saved ones stop showing.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("resends on Try again while the confirmed site still stands", async () => {
+    const deny = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ denied: true });
+    const { user } = await renderDomains({ deny });
+    await fillIn(user, "first.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(deny).toHaveBeenCalledTimes(2);
+    });
+    expect(deny).toHaveBeenLastCalledWith({
+      data: { domain: "first.example", reason: "fraud" },
+    });
+  });
+});
+
 describe("the list of denied domains", () => {
   it("shows each domain with its reason, who added it and the day", async () => {
     await renderDomains();
@@ -226,7 +289,9 @@ describe("the list of denied domains", () => {
     await waitFor(() => {
       expect(screen.getAllByText("bit.ly undenied.")).toHaveLength(2);
     });
-    expect(undeny).toHaveBeenCalledWith({ data: { domain: "bit.ly" } });
+    expect(undeny).toHaveBeenCalledWith({
+      data: { domain: "bit.ly", createdAt: DAY - 86_400 },
+    });
     expect(
       screen.getByRole("heading", { level: 1, name: "Denied domains" }),
     ).toHaveFocus();

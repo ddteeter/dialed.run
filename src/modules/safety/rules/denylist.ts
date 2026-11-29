@@ -9,7 +9,7 @@
  * anchor, not here — a function that returns a domain has no business
  * knowing about HTML attributes.
  */
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -193,12 +193,24 @@ export async function denyDomain(
 }
 
 /**
- * Takes a domain off the denylist (#1166; owner, 2026-11-29). Nothing
- * references the row, and every surface asks `deniedLinksOf` at each read,
- * so a link the denial hid shows again at its next read.
+ * Takes a domain off the denylist (#1166; owner, 2026-11-29): the row the
+ * Desk showed, by its domain and when it was added, so a retried Undeny
+ * cannot delete a newer denial of the same domain. Nothing references
+ * the row, and every surface asks `deniedLinksOf` at each read, so a link
+ * the denial hid shows again at its next read.
  */
-export async function undenyDomain(domain: string): Promise<void> {
-  await db().delete(domainDenylist).where(eq(domainDenylist.domain, domain));
+export async function undenyDomain(
+  domain: string,
+  createdAt: number,
+): Promise<void> {
+  await db()
+    .delete(domainDenylist)
+    .where(
+      and(
+        eq(domainDenylist.domain, domain),
+        eq(domainDenylist.createdAt, createdAt),
+      ),
+    );
 }
 
 /**

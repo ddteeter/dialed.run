@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../lib/dates";
+import { typedSite } from "../../../lib/domain";
 import {
   ControlFailureBand,
   DeskForm,
@@ -28,17 +29,20 @@ type Deny = (input: {
   data: { domain: string; reason: string };
 }) => Promise<unknown>;
 
-type Undeny = (input: { data: { domain: string } }) => Promise<unknown>;
+type Undeny = (input: {
+  data: { domain: string; createdAt: number };
+}) => Promise<unknown>;
 
 /**
- * The site the form would deny, as the schema will store it, or
- * `undefined` while what is typed would be refused.
+ * The site the form would deny, as `denyDomain` will store it from what
+ * was typed, or `undefined` while what is typed would be refused.
  */
 function siteToDeny(values: {
   domain: string;
   reason: string;
 }): string | undefined {
-  return denyDomainInput.safeParse(values).data?.domain;
+  const parsed = denyDomainInput.safeParse(values);
+  return parsed.success ? typedSite(parsed.data.domain) : undefined;
 }
 
 /**
@@ -61,7 +65,7 @@ function DenyDomainForm({
     schema: denyDomainInput,
     action: async (values) => {
       await deny({ data: values });
-      return values.domain;
+      return typedSite(values.domain);
     },
     successMessage: (site) => `${site} denied.`,
     labels: LABELS,
@@ -73,17 +77,20 @@ function DenyDomainForm({
     },
   });
   const values = { domain, reason };
+  // Refused fields go to the form, which says why; a site not yet asked
+  // about is asked about first, and only a site asked about is sent.
+  const askOrSend = () => {
+    const site = siteToDeny(values);
+    if (site === undefined || site === asked) void form.submit(values);
+    else setAsked(site);
+  };
   return (
     <DeskForm
-      form={form}
+      // Try again goes the same way: after a Cancel or an edit it asks
+      // again, rather than resend what the failed submit held.
+      form={{ ...form, retry: askOrSend }}
       className="flex flex-col gap-3"
-      onSubmit={() => {
-        const site = siteToDeny(values);
-        // Refused fields go to the form, which says why; a site not yet
-        // asked about is asked about first.
-        if (site === undefined || site === asked) void form.submit(values);
-        else setAsked(site);
-      }}
+      onSubmit={askOrSend}
       submit={{
         label: asked === undefined ? "Deny domain" : `Deny ${asked}`,
         pendingLabel: "Denying",
@@ -161,7 +168,8 @@ function DomainRow({
 }>): JSX.Element {
   const control = useControlAction<[]>({
     kicker: "Still denied",
-    action: () => undeny({ data: { domain: row.domain } }),
+    action: () =>
+      undeny({ data: { domain: row.domain, createdAt: row.createdAt } }),
     onSuccess: () => onUndenied(row.domain),
   });
   return (

@@ -329,7 +329,7 @@ export const undenyDomainAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => undenyDomainInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await undenyDomain(data.domain);
+    await undenyDomain(data.domain, data.createdAt);
     return { undenied: true };
   });
 

@@ -18,6 +18,10 @@ import { isoDayOf } from "../../lib/contracts/age";
 import { HOLD_CAUSES, REVIEW_SOURCES } from "../../lib/contracts/hold-causes";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
+import {
+  MAX_PRODUCT_LINK_LENGTH,
+  PRODUCT_LINK_TOO_LONG,
+} from "../../lib/contracts/common";
 import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
@@ -310,21 +314,30 @@ export const banUserInput = z.object({
 });
 
 /**
- * The Desk's Deny domain (#1166). What the operator typed becomes the site
- * `denyDomain` will store (`typedSite`), so the form's confirm names the
- * row, and anything that is not a site is refused here rather than stored
- * as typed: an http link, a path, a lone TLD. Still loose about the shape
- * of the input: a reviewer most often has a whole link in the clipboard.
+ * The Desk's Deny domain (#1166). It checks that what the operator typed
+ * names a site (`typedSite`) and refuses anything that does not, rather
+ * than store it as typed: an http link, a path, a lone TLD. It does not
+ * replace the value with the site: the client parses before it sends and
+ * the server parses again, and `typedSite` is not idempotent
+ * (`www.www.example.com` loses one `www.` each time), so the site is
+ * taken once, by `denyDomain`, from what was typed. The form's confirm
+ * names the same `typedSite` of the same value. Still loose about the
+ * shape of the input: a reviewer most often has a whole link in the
+ * clipboard.
  */
 export const denyDomainInput = z.object({
   domain: z
     .string()
     .trim()
     .min(1, "Enter a domain.")
-    .transform((value) => typedSite(value))
-    .refine((site) => isSiteName(site), "That isn't a domain or an https link.")
+    // A pasted link is held to the product link's own cap (SA-M17).
+    .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
     .refine(
-      (site) => site.length <= 253,
+      (value) => isSiteName(typedSite(value)),
+      "That isn't a domain or an https link.",
+    )
+    .refine(
+      (value) => typedSite(value).length <= 253,
       "That is longer than any real domain.",
     ),
   /**
@@ -339,10 +352,13 @@ export const denyDomainInput = z.object({
 });
 
 /**
- * The Desk's Undeny (#1166): the row's own domain, as the list shows it.
+ * The Desk's Undeny (#1166): the row as the list showed it, its domain and
+ * when it was added, so a retried Undeny cannot delete a newer denial of
+ * the same domain that another operator made since.
  */
 export const undenyDomainInput = z.object({
   domain: z.string().trim().min(1).max(253),
+  createdAt: z.number().int().nonnegative(),
 });
 
 /**
