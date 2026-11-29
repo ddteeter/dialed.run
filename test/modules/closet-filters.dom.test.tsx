@@ -602,6 +602,143 @@ describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
   });
 });
 
+/**
+ * A rail whose closet's span changes under the mounted bar, as it does
+ * when a piece's range is added or edited (#1255): each press moves the
+ * span to the next one in the list, and the search stays as it was.
+ */
+function SpanMoves({
+  search,
+  spans,
+}: Readonly<{
+  search: ClosetSearch;
+  spans: readonly { lowC: number; highC: number }[];
+}>) {
+  const [at, setAt] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAt(at + 1);
+        }}
+      >
+        Move the span
+      </button>
+      {filters({ search, span: spans[at], tempUnit: "c", onSearch: vi.fn() })}
+    </>
+  );
+}
+
+const slider = (name: "Lowest" | "Highest"): HTMLElement =>
+  screen.getByRole("slider", { name });
+
+/**
+A thumb as it reads: its value, and the track it runs on.
+*/
+function thumbOf(name: "Lowest" | "Highest"): string[] {
+  const thumb = slider(name);
+  return ["value", "min", "max"].map((attribute) =>
+    attribute === "value"
+      ? (thumb as HTMLInputElement).value
+      : (thumb.getAttribute(attribute) ?? ""),
+  );
+}
+
+const headerValue = (): string =>
+  document.querySelector("[data-part='works-at-value']")?.textContent ?? "";
+
+const moveSpan = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole("button", { name: "Move the span" }));
+
+describe("ClosetFilters: the span bar when the closet's span changes (#1255)", () => {
+  it("moves an open end with the span, wider and then narrower, and reads Any", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+          { lowC: 5, highC: 10 },
+        ]}
+      />,
+    );
+    expect(thumbOf("Lowest")).toEqual(["2", "2", "14"]);
+    expect(thumbOf("Highest")).toEqual(["14", "2", "14"]);
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["0", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("Any");
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["5", "5", "10"]);
+    expect(thumbOf("Highest")).toEqual(["10", "5", "10"]);
+    expect(headerValue()).toContain("Any");
+    // The whole track filled, from both ends, as with nothing asked.
+    expect(spanFill().style.left).toMatch(/^calc\(0% /u);
+    expect(spanFill().style.right).toMatch(/^calc\(0% /u);
+  });
+
+  it("keeps an asked end where it was asked while the open one moves", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{ from: 6 }}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    expect(headerValue()).toContain("6°C+");
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["6", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("6°C+");
+    expect(headerValue()).not.toContain("under");
+  });
+
+  it("keeps a dragged end through a change of span, and lets go of one dragged to its bound", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    fireEvent.change(slider("Highest"), { target: { value: "10" } });
+    fireEvent.change(slider("Lowest"), { target: { value: "4" } });
+    fireEvent.change(slider("Lowest"), { target: { value: "2" } });
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["0", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["10", "0", "20"]);
+    expect(headerValue()).toContain("under 10°C");
+  });
+
+  it("lets go of an upper end dragged back to its bound, too", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    fireEvent.change(slider("Lowest"), { target: { value: "4" } });
+    fireEvent.change(slider("Highest"), { target: { value: "10" } });
+    fireEvent.change(slider("Highest"), { target: { value: "14" } });
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["4", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("4°C+");
+  });
+});
+
 describe("ClosetFilters: the span bar", () => {
   it("fills the whole track while nothing is asked", async () => {
     await rail({ span: { lowC: 0, highC: 20 }, onSearch: vi.fn() });

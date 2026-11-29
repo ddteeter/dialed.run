@@ -345,24 +345,6 @@ function boundsOf(
 }
 
 /**
-The asked ends in the runner's unit, an open end at the closet's bound.
-*/
-function endsOf(
-  search: ClosetSearch,
-  bounds: { low: number; high: number },
-  tempUnit: TempUnit,
-): { low: number; high: number } {
-  return {
-    low:
-      search.from === undefined
-        ? bounds.low
-        : tempInUnit(search.from, tempUnit),
-    high:
-      search.to === undefined ? bounds.high : tempInUnit(search.to, tempUnit),
-  };
-}
-
-/**
 The ends the search asks for, in the runner's unit; an unasked end is open.
 */
 function askedOf(search: ClosetSearch, tempUnit: TempUnit): AskedEnds {
@@ -398,7 +380,15 @@ function SpanBar({
   labelRef: RefObject<HTMLHeadingElement | null>;
 }>): JSX.Element {
   const bounds = boundsOf(span, tempUnit);
-  const [ends, setEnds] = useState(endsOf(search, bounds, tempUnit));
+  // Only the asked ends are held: an open end is the closet's bound, read
+  // from the span on every draw, so a span that moves under the mounted
+  // bar moves its open ends with it (#1255). Held whole, the thumbs kept
+  // the bounds the bar was drawn with.
+  const [asked, setAsked] = useState(askedOf(search, tempUnit));
+  const ends = {
+    low: asked.low ?? bounds.low,
+    high: asked.high ?? bounds.high,
+  };
   const commit = (): void => {
     onSearch({
       ...search,
@@ -450,7 +440,9 @@ function SpanBar({
           bounds={bounds}
           shift={`translateX(calc(${shift.lower} * -1))`}
           onValue={(value) => {
-            setEnds({ ...ends, low: Math.min(value, ends.high) });
+            const low = Math.min(value, ends.high);
+            // Back at its bound, the end is let go of.
+            setAsked({ ...asked, low: low > bounds.low ? low : undefined });
           }}
           onCommit={commit}
         />
@@ -460,7 +452,8 @@ function SpanBar({
           bounds={bounds}
           shift={`translateX(calc(${shift.upper}))`}
           onValue={(value) => {
-            setEnds({ ...ends, high: Math.max(value, ends.low) });
+            const high = Math.max(value, ends.low);
+            setAsked({ ...asked, high: high < bounds.high ? high : undefined });
           }}
           onCommit={commit}
         />
