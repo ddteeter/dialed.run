@@ -651,10 +651,11 @@ column `user_profiles.system_account`, which no app code writes. These
 steps set it before the address is confirmed, because an unconfirmed
 account is already unfindable, so there is no moment anyone could find it.
 
-1. **An invite code.** While sign-up is invite-only, issue one from the
-   Desk (Access) to the smoke address (owner, 2026-11-10).
-2. **Sign up** with it, at a plus-address on a mailbox on the owner's
-   domain (owner, 2026-11-10). Don't confirm the address yet.
+1. **An invite code.** While sign-up is invite-only, make one in
+   Desk › Codes, with one use (owner, 2026-11-10).
+2. **Sign up** with it, at an address on the owner's domain:
+   `smoke@dialed.run`, which the catch-all delivers (owner, 2026-11-29).
+   Don't confirm the address yet.
 3. **O0:** claim the handle `smoke_test`. This creates the profile row the
    next step marks.
 4. **Mark it**, and check that exactly one row says so:
@@ -673,7 +674,9 @@ account is already unfindable, so there is no moment anyone could find it.
    never writes one, so the setting is the second guard.
 7. **Add one garment** named exactly **`Smoke test shirt`**, with **no
    brand**. A brand would create a shared product row other runners could
-   meet in autocomplete. The spec looks for this name.
+   meet in autocomplete. The spec looks for this name. If a brand was made
+   by mistake, clear it on the garment, then delete the product and brand
+   rows once no garment points at them.
 8. Put its address and password in the GitHub environment `production` as
    **`SMOKE_EMAIL`** and **`SMOKE_PASSWORD`** (§7's rules: environment, not
    repository).
