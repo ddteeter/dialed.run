@@ -31,6 +31,8 @@ import {
   uploadItemPhoto,
 } from "../../src/modules/closet/photos";
 import { createItem, deleteItem } from "../../src/modules/closet/service";
+import { NotFoundError } from "../../src/lib/errors";
+import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { moderateGarmentPhoto } from "../../src/modules/feed/moderation/garment-moderation";
 import {
   decideReview,
@@ -692,6 +694,41 @@ describe("a garment photo that copies a removed image is held (D-147, design 157
     // The Review row says what it is a copy of.
     const [row] = await pendingReviewQueue();
     expect(row?.removedMatches).toMatchObject([{ distance: 0 }]);
+  });
+
+  it("writes nothing, and keeps no stored photo, for a garment that is no longer the runner's as the batch runs", async () => {
+    const bytes = await sceneJpeg(3);
+    await core()
+      .insert(removedFingerprints)
+      .values({
+        id: newUlid(),
+        fingerprint: await fingerprintOfBytes(bytes),
+        moderationActionId: await anIntimateRemoval(),
+        createdAt: nowSeconds(),
+      });
+    const garment = await closetGarment();
+    // The garment goes after the upload read it, just before its batch.
+    const landing = firstBatchAfter(() =>
+      deleteItem(core(), garment.userId, garment.itemId),
+    );
+
+    const upload = uploadItemPhoto(
+      landing,
+      garment.userId,
+      garment.itemId,
+      bytes,
+      "image/jpeg",
+      neverAsked(),
+      quiet,
+    );
+
+    // What a garment that is not there answers.
+    await expect(upload).rejects.toBeInstanceOf(NotFoundError);
+    await expect(upload).rejects.toHaveProperty("message", "Item not found.");
+    expect(await queueRowsFor(garment.itemId)).toStrictEqual([]);
+    expect(
+      await stored(photoKeyFor(garment.userId, garment.itemId)),
+    ).toStrictEqual([]);
   });
 
   it("screens a copy past the fingerprint breaker's ceiling instead (design 164)", async () => {

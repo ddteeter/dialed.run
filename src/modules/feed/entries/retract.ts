@@ -50,6 +50,7 @@ import {
   runnerCacheTag,
   type PurgeTags,
 } from "../../../lib/cache-tags";
+import { runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import {
   type OutboxDebtOf,
@@ -214,6 +215,10 @@ export function mediaDebts(userId: string, scope: Scope): Debt[] {
  * The batch, then the fast path for each debt. Given a `held` check (the
  * runner's own deletes), the batch opens with it, so a live hold refuses
  * the delete as the batch runs.
+ *
+ * Not `ok` when a `guarded` statement among `statements` missed
+ * (`lib/sql/batch-guard.ts`): nothing was written then, and no debt is
+ * worked. A batch with no guard lands or throws.
  */
 export async function commit(
   db: PrimaryCoreDb,
@@ -221,14 +226,16 @@ export async function commit(
   debts: readonly Debt[],
   report: Report,
   held?: HeldCheck,
-): Promise<void> {
+): Promise<{ readonly ok: boolean }> {
   const owed = debts.map((d) => outboxInsert(db, d));
   if (held === undefined) {
-    await db.batch([...statements, ...owed]);
+    const written = await runGuarded(db, [...statements, ...owed]);
+    if (!written.ok) return written;
   } else {
     await batchUnlessHeld(db, held, [...statements, ...owed]);
   }
   for (const debt of debts) await settleOutbox(db, debt, settledHere, report);
+  return { ok: true };
 }
 
 /**

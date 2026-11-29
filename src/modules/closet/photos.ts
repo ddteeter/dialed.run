@@ -19,7 +19,7 @@ import {
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
-import { env, primaryCoreDb } from "../../env";
+import { env, primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import {
   fitWithin,
   photoRefusal,
@@ -29,9 +29,10 @@ import { garmentOriginalKey, photoKeyFor } from "../../lib/garment-photo-key";
 import { nowSeconds } from "../../lib/now";
 import { fingerprintOf } from "../../lib/photo-fingerprint";
 import { ownedBy } from "../../lib/sql/owned";
+import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { doesConditionHold } from "../../lib/sql/condition";
 import { claimLimit } from "../ops/limits";
-import { getOwnedItem } from "./service";
+import { getOwnedItem, itemNotFound } from "./service";
 import {
   outboxInsert,
   oweOutbox,
@@ -92,8 +93,27 @@ export interface PhotoUploadResult {
   photoKey: string;
 }
 
+/**
+ * What refused an upload's batch, to throw once its stored objects are
+ * gone, or nothing when it landed. Two things refuse it: another of the
+ * runner's uploads took the last of their held photos' room while this
+ * one was being stored, or the garment is no longer theirs to point at
+ * the photo.
+ */
+async function refusalOf(
+  run: () => Promise<{ readonly ok: boolean }>,
+): Promise<Error | undefined> {
+  try {
+    const written = await run();
+    return written.ok ? undefined : itemNotFound();
+  } catch (error: unknown) {
+    if (!isHeldPhotosRefusal(error)) throw error;
+    return new PhotoValidationError(PHOTOS_STILL_HELD);
+  }
+}
+
 export async function uploadItemPhoto(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   bytes: Uint8Array,
@@ -224,12 +244,14 @@ export async function uploadItemPhoto(
     userId,
     itemId,
   );
-  try {
-    await db.batch([
+  const refused = await refusalOf(() =>
+    runGuarded(db, [
       forgetVerdicts,
       ...kept,
       settleReview,
-      pointAtNewVersion,
+      // Held to the garment still being the runner's as the batch runs:
+      // on a miss nothing here is written.
+      ...guarded(db, pointAtNewVersion, "garment-still-theirs"),
       ...(isCopyOfRemoved
         ? [
             enqueueForReview(db, {
@@ -240,14 +262,13 @@ export async function uploadItemPhoto(
           ]
         : []),
       outboxInsert(db, debt),
-    ]);
-  } catch (error: unknown) {
-    if (!isHeldPhotosRefusal(error)) throw error;
-    // Another of the runner's uploads took the last of their held photos'
-    // room while this one was being stored: its objects go, and the
-    // garment keeps the photo it had.
+    ]),
+  );
+  if (refused !== undefined) {
+    // Nothing was written, so the objects just stored go, and a garment
+    // still there keeps the photo it had.
     await env.MEDIA.delete(versionKeys(keyPrefix));
-    throw new PhotoValidationError(PHOTOS_STILL_HELD);
+    throw refused;
   }
   await settleOutbox(db, debt, storageHandlers, report);
   // A held photo waits for a person, not the classifier.
@@ -336,7 +357,7 @@ function sizeKey(keyPrefix: string, size: PhotoSize): string {
  * repeated Remove leaves a no-photo row's visibility alone.
  */
 export async function removeItemPhoto(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   report: typeof captureException = captureException,
@@ -347,6 +368,9 @@ export async function removeItemPhoto(
     ownedBy(wardrobeItems, { id: itemId, userId }),
     isNotNull(wardrobeItems.photoKey),
   );
+  // batch-unguarded -- a repeated Remove finds no photo to clear; the review's
+  // settle and the photo debt beside it then find nothing either, and the
+  // debt's handler clears only what the row no longer names
   const clearPhoto = photoOff(db, stillNamesAPhoto);
   // Kept under review (design 232), asked in the batch.
   const kept = withdrawnGarmentUnderReview(db, userId, itemId);
@@ -423,7 +447,7 @@ export type UploadPhotoResult =
  * test (R-41).
  */
 export async function uploadPhotoFromForm(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   form: FormData,
 ): Promise<UploadPhotoResult> {

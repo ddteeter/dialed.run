@@ -221,8 +221,16 @@ export async function getOwnedItem(
     .from(wardrobeItems)
     .where(ownedBy(wardrobeItems, { id: itemId, userId }))
     .limit(1);
-  if (!row) throw new NotFoundError("Item not found.");
+  if (!row) throw itemNotFound();
   return row;
+}
+
+/**
+ * What a garment that is not there, or not the runner's, answers: the
+ * same words for both, so one cannot be told from the other.
+ */
+export function itemNotFound(): NotFoundError {
+  return new NotFoundError("Item not found.");
 }
 
 /**

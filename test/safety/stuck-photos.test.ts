@@ -44,6 +44,7 @@ import {
 
 import { beforeNextWriteBatch } from "../before-write-batch";
 import {
+  firstBatchAfter,
   makeEntry,
   makeItem,
   makeRun,
@@ -813,6 +814,41 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
     expect(outcome).toBe("not_found");
     expect(await garmentRow(itemId)).toMatchObject({ photoKey: fresh });
     expect(await missingNotices(userId)).toEqual([]);
+  });
+
+  it("clears nothing, and leaves the row and the owner alone, when the photo is another version as the batch runs", async () => {
+    const now = nowSeconds();
+    const itemId = await garmentPhoto(now, 2 * DAY, false);
+    await retryPendingScreenings(clean, [], now);
+    const { userId } = await garmentRow(itemId);
+    const fresh = `items/${userId}/${itemId}/${mintedAgo(now, 60)}`;
+    // Another version lands after the clear read the stuck one, just
+    // before its batch.
+    const landing = firstBatchAfter(() =>
+      core()
+        .update(wardrobeItems)
+        .set({ photoKey: fresh })
+        .where(eq(wardrobeItems.id, itemId)),
+    );
+
+    const outcome = await clearMissingPhoto(
+      landing,
+      "op",
+      await queueIdOf(itemId),
+      undefined,
+      now,
+    );
+
+    expect(outcome).toBe("not_found");
+    expect(await garmentRow(itemId)).toMatchObject({
+      photoKey: fresh,
+      visibility: "pending",
+    });
+    expect(await queueRows()).toEqual([
+      expect.objectContaining({ status: "pending" }),
+    ]);
+    expect(await missingNotices(userId)).toEqual([]);
+    expect(await core().select().from(outbox)).toEqual([]);
   });
 
   it("clears nothing on a photo the classifier never answered for", async () => {
