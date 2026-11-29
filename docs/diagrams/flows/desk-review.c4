@@ -110,10 +110,12 @@ views {
     opt 'Quarantine' {
       // source: src/modules/feed/moderation/moderation.ts takeDownOf, moderateContent
       operator -> cf.app.feed.decideReview 'presses Quarantine'
-      // source: src/modules/feed/moderation/moderation.ts preservation, copyBytes; src/modules/feed/moderation/garment-moderation.ts preserveObject; src/lib/entry-photo-key.ts quarantineKeyFor
+      // source: src/modules/feed/moderation/moderation.ts preservation, copyBytes; src/modules/feed/moderation/garment-moderation.ts preserveObject, bytesOf, copyVersion; src/modules/ops/daily/media-backup.ts backedUpCopyOf; src/lib/entry-photo-key.ts quarantineKeyFor
       cf.app.feed.decideReview -> cf.mediaBucket 'copies the photo\'s bytes under the quarantine prefix, before anything is deleted' {
         notes '''
           **Not atomic with the batch.** R2 and D1 are two systems.
+
+          A photo the media bucket no longer has is copied from the photo backup\'s copy, under its key or under gone/, and the record says which.
 
           **If it fails:** the decision errors and deletes nothing. Losing the evidence is the one outcome worse than a retry.
         '''
@@ -133,6 +135,15 @@ views {
           **Degrade, don\'t fail.** The copies are under another prefix, so the delete leaves them.
         '''
         navigateTo outboxRecovery
+      }
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, dropKeptFromBackup; src/modules/feed/moderation/garment-moderation.ts moderateGarmentPhoto, dropFromBackup; src/modules/ops/daily/media-backup.ts dropBackupCopies
+      cf.app.feed.decideReview -> cf.mediaBackupBucket 'deletes the photo backup\'s copies of what it took, under their keys and under gone/' {
+        notes '''
+          **Not atomic with the batch.** It runs once the record has landed, so a refused quarantine deletes nothing here.
+
+          **Degrade, don\'t fail.** A failure is reported, the quarantine stands, and the next daily backup deletes the copies.
+        '''
+        navigateTo deskReviewRecovery
       }
     }
   }
@@ -159,7 +170,7 @@ views {
       // source: src/modules/feed/moderation/garment-moderation.ts passedOn, wasSettledByOwner
       cf.app.feed.decideReview -[recovery]-> cf.coreDb 'for a quarantine the owner\'s delete beat, writes its record all the same' {
         notes '''
-          The copies were made before the batch, so the record that lists them is written, and nothing else.
+          The copies were made before the batch, so the record that lists them is written, and nothing else in the database. The photo backup\'s copies are deleted after it, as for any quarantine.
         '''
       }
     }
@@ -167,6 +178,16 @@ views {
       // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox), drainOwedEmail
       cf.app.cronDaily1200 -[recovery]-> cf.app.ops.outbox 'drains the owed photo deletes, and the hourly firings the email' {
         navigateTo outboxRecovery
+      }
+    }
+    opt 'a quarantine\'s delete of the photo backup\'s copies fails' {
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, quarantinedScopes; src/modules/ops/daily/media-backup.ts backUpMedia, backUpPrefix, expireGone; src/modules/safety/takedowns/quarantine.ts quarantinedScopes
+      cf.app.cronDaily1200 -[recovery]-> cf.mediaBackupBucket 'reads every quarantine record first, copies nothing one covers, and deletes the copies one does' {
+        notes '''
+          **Guard: the record is the marker.** While it lasts, a photo it covers is never copied, even while the original\'s delete is still owed, and a copy it covers is deleted, under gone/ at any age.
+
+          **If it fails:** when the records cannot be read, the backup copies nothing and the firing\'s check-in closes as an error. A failed delete joins the digest\'s line for failed copies and deletes, and the next firing retries it.
+        '''
       }
     }
     opt 'a quarantine\'s copy was made and its batch failed' {
