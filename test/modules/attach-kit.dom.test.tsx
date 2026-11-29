@@ -156,7 +156,9 @@ function candidate(
   return {
     entryId: "01PREV",
     itemIds: [HOUDINI, TIGHTS],
-    conditions: { ...conditions, tempC: 6 },
+    // Feels 4°C, 39°F: what the card says it is from (#1256), never the
+    // 43°F air.
+    conditions: { ...conditions, tempC: 6, feelsLikeC: 4 },
     // 2026-08-14T12:00Z — a Friday in Chicago.
     createdAt: Math.floor(Date.UTC(2026, 7, 14, 12) / 1000),
     feelsLikeDeltaC: 1.4,
@@ -590,7 +592,7 @@ describe("AttachKit: most likely", () => {
     expect(waiting).toHaveAttribute("aria-busy", "true");
     expect(within(waiting).getByText("Most likely")).toBeVisible();
     expect(
-      within(waiting).getByText("Checking what you wore at 41°"),
+      within(waiting).getByText("Checking what you wore at feels 37°"),
     ).toBeVisible();
     expect(waiting.querySelectorAll(".breathe")).toHaveLength(2);
 
@@ -668,7 +670,7 @@ describe("AttachKit: most likely", () => {
     // "One line, no card: an empty card is a promise we're not keeping."
     await renderWithRouter(attach());
 
-    const none = await screen.findByText("No usual kit at 41° yet.");
+    const none = await screen.findByText("No usual kit at feels 37° yet.");
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "none");
     expect(block).toContainElement(none);
@@ -700,7 +702,9 @@ describe("AttachKit: most likely", () => {
       attach({ prefillFor: () => Promise.reject(new Error("D1 down")) }),
     );
 
-    expect(await screen.findByText("No usual kit at 41° yet.")).toBeVisible();
+    expect(
+      await screen.findByText("No usual kit at feels 37° yet."),
+    ).toBeVisible();
   });
 
   it("offers the suggestion: where it is from, the pieces, and one tap", async () => {
@@ -709,7 +713,7 @@ describe("AttachKit: most likely", () => {
     );
 
     const card = await screen.findByText(
-      "Most likely · from 43° damp, Fri Aug 14",
+      "Most likely · from feels 39° damp, Fri Aug 14",
     );
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "suggestion");
@@ -766,7 +770,7 @@ describe("AttachKit: most likely", () => {
     const from = screen.getByText(/Most likely · from/);
     expect(change).toHaveAttribute("aria-describedby", from.id);
     expect(change).toHaveAccessibleDescription(
-      "Most likely · from 43° damp, Fri Aug 14",
+      "Most likely · from feels 39° damp, Fri Aug 14",
     );
     await user.click(change);
     expect(screen.getByText("6.2 mi · 41°F damp · 1 piece")).toBeVisible();
@@ -836,7 +840,7 @@ describe("AttachKit: the closet picker", () => {
     const list = region("kit-list");
     expect(within(list).getByText("Tops · 2 of 3 match")).toBeVisible();
     expect(within(list).getByText("Bottoms · 1 of 1 match")).toBeVisible();
-    // The conditions filter is on: the singlet has no history at 41°.
+    // The conditions filter is on: the singlet has no history at feels 37°.
     expect(within(list).queryByRole("button", { name: "Singlet" })).toBeNull();
     // Hands and head are a chip, not a row.
     expect(within(list).queryByRole("button", { name: "Gloves" })).toBeNull();
@@ -869,7 +873,7 @@ describe("AttachKit: the closet picker", () => {
 
     // The drawn conditions first, then the sheet's own words for it.
     const filter = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "Feels like 37 degrees, damp, matches conditions",
     });
     expect(filter).toHaveAttribute("aria-pressed", "true");
     await user.click(filter);
@@ -1091,7 +1095,9 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     // The hairline pill, control-height, as the pushed page's Done is
     // (R58·302): one Done for both.
     expect(done).toHaveClass("min-h-control");
-    expect(within(sheet).getByText("2 of 3 match 41° damp")).toBeVisible();
+    expect(
+      within(sheet).getByText("2 of 3 match feels 37° damp"),
+    ).toBeVisible();
     expect(within(sheet).getByText("0 selected")).toBeVisible();
     expect(within(sheet).getByText("Hidden by the filter · 1")).toBeVisible();
     expect(
@@ -2081,7 +2087,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
     await renderWithRouter(attach());
 
     const chip = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "Feels like 37 degrees, damp, matches conditions",
     });
     // A pill sized to its words, hit at 44 by the seam.
     expect(chip).toHaveClass("target-seam", "h-8", "rounded-pill");
@@ -2101,7 +2107,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
       name: "Or pick from the closet",
     });
     const chip = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "Feels like 37 degrees, damp, matches conditions",
     });
     expect(heading.nextElementSibling).toBe(chip.parentElement);
     expect(chip.parentElement?.firstElementChild).toBe(chip);
@@ -2172,7 +2178,7 @@ describe("AttachKit: the suggestion and waiting cards (Round 55 · 240)", () => 
     await renderWithRouter(attach({ prefillFor: neverSettles }));
 
     const words = within(region("most-likely")).getByText(
-      "Checking what you wore at 41°",
+      "Checking what you wore at feels 37°",
     );
     const label = words.parentElement;
     expect(label).toHaveClass("justify-items-start");
@@ -2225,7 +2231,7 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
     expect(title).toHaveClass("font-display", "text-title");
     // Rule 04: the page's h1 is the only one exposed; A2's is hidden under it.
     expect(screen.getAllByRole("heading", { level: 1 })).toStrictEqual([title]);
-    expect(within(page).getByText("2 of 3 match 41° damp")).toBeVisible();
+    expect(within(page).getByText("2 of 3 match feels 37° damp")).toBeVisible();
     const card = within(page).getByRole("list");
     expect(card).toHaveClass("rounded-card", "border", "bg-panel");
     expect(within(card).getAllByRole("checkbox")).toHaveLength(2);

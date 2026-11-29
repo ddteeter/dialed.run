@@ -124,8 +124,9 @@ weight           text     -- enum: light | mid | heavy, NULLABLE
 fabric           text     -- enum: synthetic | merino | cotton | blend | down, NULLABLE
 wind_resistant   int      -- 0/1, NULLABLE
 water_resistant  int      -- 0/1, NULLABLE
-est_temp_low_c   real     -- attribute-derived guess, NULLABLE
-est_temp_high_c  real     -- NULLABLE
+est_temp_low_c   real     -- attribute-derived guess, NULLABLE. A FEELS-LIKE
+est_temp_high_c  real     -- range, NULLABLE: A2's picker matches the run's
+                          -- feels-like against it, never its air (#1256)
 brand            text     -- NULLABLE
 name             text     -- required; the only required descriptive field
 size, color      text     -- NULLABLE. `color` is the COLOURWAY the runner
