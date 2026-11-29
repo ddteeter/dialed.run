@@ -441,10 +441,11 @@ jobs:
 
       - name: Deploy it at 0%, reachable only by the override
         run: >
-          npx wrangler versions deploy
-          ${{ steps.upload.outputs.new }}@0% ${{ steps.current.outputs.old }}@100%
+          npx wrangler versions deploy "$NEW@0%" "$OLD@100%"
           --yes --message "smoke ${GITHUB_SHA::12}"
         env:
+          NEW: ${{ steps.upload.outputs.new }}
+          OLD: ${{ steps.current.outputs.old }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -558,9 +559,10 @@ jobs:
       - name: Take the failed version out again
         if: needs.deploy.result != 'success' || needs.smoke.result != 'success'
         run: >
-          npx wrangler versions deploy ${{ needs.deploy.outputs.old }}@100%
+          npx wrangler versions deploy "$OLD@100%"
           --yes --message "smoke failed ${GITHUB_SHA::12}"
         env:
+          OLD: ${{ needs.deploy.outputs.old }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -570,9 +572,10 @@ jobs:
       - name: Shift to 100%
         if: needs.deploy.result == 'success' && needs.smoke.result == 'success'
         run: >
-          npx wrangler versions deploy ${{ needs.deploy.outputs.new }}@100%
+          npx wrangler versions deploy "$NEW@100%"
           --yes --message "100% ${GITHUB_SHA::12}"
         env:
+          NEW: ${{ needs.deploy.outputs.new }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
