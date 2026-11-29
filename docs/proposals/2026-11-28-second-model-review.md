@@ -23,65 +23,77 @@ Codex as an adversarial second reviewer, with these calls:
 ## 1 · The pilot
 
 Each PR's head was checked out in a worktree and reviewed against its
-merge base. The command and prompt are §3.1's. Every finding was then
-read against `main` at 81b633a1b.
+merge base. The command and prompt are §3.1's, at high reasoning. Every
+finding was then read against `main` (81b633a1b; 1176a02b0 for the 6.2
+runs).
 
-| PR                                         | size            | known bug found after merge                                            | caught | other findings | real | noise | time  |
-| ------------------------------------------ | --------------- | ---------------------------------------------------------------------- | ------ | -------------- | ---- | ----- | ----- |
-| #1232 deletion link                        | 56 files, +8.4k | #1237: a spent link with no deletion scheduled can never be sent again | yes    | 3              | 3    | 0     | 144 s |
-| #969 access requests, purge, operator mail | 68 files, +6.8k | #1220: the operators' morning email can be sent twice                  | no     | 2              | 2    | 0     | 164 s |
-| #1231 runner purges                        | 23 files, +1.0k | none (the control)                                                     | —      | 0              | —    | 0     | 62 s  |
+**Round 1: the older models.** The CLI was then 0.154, and the server
+offers the newest models only to newer clients (§3.1). So round 1 ran
+`gpt-6-astra` on all three PRs, plus `gpt-5.6-sol` on the two PRs with a
+known bug.
 
-That makes six findings and all six are real, with no noise. Five were
-new and still on `main`. Four are filed as #1277–#1280, and one is
-tracked privately under D-204 until it is fixed. One finding was real
-but described with the wrong trigger (#1279: Codex blamed a second token;
-the cause is one token opened twice), so each finding still needs reading
-before it is fixed. No run warned about usage limits. The model
-comparison below added one more real finding, #1282.
+| PR                                         | size            | known bug found after merge                                            | 6-astra             | 5.6-sol             |
+| ------------------------------------------ | --------------- | ---------------------------------------------------------------------- | ------------------- | ------------------- |
+| #1232 deletion link                        | 56 files, +8.4k | #1237: a spent link with no deletion scheduled can never be sent again | caught; 4, all real | caught; 4, all real |
+| #969 access requests, purge, operator mail | 68 files, +6.8k | #1220: the operators' morning email can be sent twice                  | missed; 2, all real | missed; 2, 0 new    |
+| #1231 runner purges                        | 23 files, +1.0k | none (the control)                                                     | no findings         | —                   |
 
-**What it missed.** #1220 is an interaction across files. #969 switched
-the morning digest to the `operator_email` kind, a 15-line change in a
-68-file PR. The rule that a scheduled kind gets no outbox grace lives in
-`src/modules/ops/outbox/outbox.ts`, and that file is outside the diff.
-Here the diagram audit was what caught it, and that stays true. The
-second review comes on top of the audit; it does not replace it.
+**Round 2: the current models.** On CLI 0.172, both PRs with a known
+bug were run on `gpt-6.2-astra` and `gpt-6.2-sol`.
 
-**What the findings have in common.** Each is a law-2 or law-8b gap in
-code that claims, spends or counts something:
+| PR    | 6.2-astra                                                                  | 6.2-sol                                                             |
+| ----- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| #1232 | caught #1237; 11 findings: 10 real, 1 a design gap the owner then ruled on | caught #1237; 8 findings: 7 real, 1 already fixed on `main` (#1271) |
+| #969  | **caught #1220**; 7 findings: 5 real, 2 deliberate trade-offs              | **caught #1220**; 4 findings: 3 real, 1 by design                   |
 
-- a claim with the work it authorises left outside the claim's batch (#1237);
-- a fallible read placed between a claim and its recovery (#1277);
+Both 6.2 models caught #1220, the bug neither round-1 model found. It is
+an interaction across files: #969 moved the morning digest to the
+`operator_email` kind, a 15-line change in a 68-file PR, and the rule
+that a scheduled kind gets no outbox grace sits in
+`src/modules/ops/outbox/outbox.ts`, outside the diff. The diagram audit
+also found it, and the review comes on top of the audit, never in place
+of it.
+
+**What was found.** Across both rounds, the pilot turned up 14 problems
+still on `main`, on top of the known #1237 and #1220:
+
+- 10 are filed: #1277–#1280, #1282 and #1284–#1288;
+- 4 are tracked privately under D-204 until they are fixed.
+
+One finding was real but gave the wrong trigger (#1279: Codex blamed a
+second token, when the cause is one token opened twice), so each finding
+still needs reading before anyone fixes it. Noise was low: one finding
+(on `main` it was already fixed), plus three calls that the code's own
+comments or history show were deliberate.
+
+**What the findings have in common.** Nearly all are law-2, law-8b or
+law-6 gaps in code that claims, spends, counts or schedules something:
+
+- a claim whose work sits outside the claim's batch (#1237);
+- a fallible read between a claim and its recovery (#1277);
 - a cleanup keyed wider than the claim it undoes (#1278);
 - a count with no guard on the confirm (#1279);
-- a create with no idempotency key (#1280).
+- a create or an operator action with no idempotency key (#1280, #1286);
+- a read that authorises a write it isn't part of (#1282);
+- an owed email that outlives the state it describes (#1284);
+- a refusal the UI reads as success (#1285).
 
-The self-review list asks about all of these, so the second review
-earns its place by checking the code itself instead of the author's own
-account of it.
+`docs/pr-self-review.md` already asks about most of these. The second
+review earns its place because it checks the code itself, not the
+author's account of it.
 
 ### Which model
 
-The workspace offers `gpt-6-astra` and the `gpt-5.6` models. The pilot
-ran `gpt-6-astra` at high reasoning, then ran `gpt-5.6-sol` at high on
-both PRs with a known bug.
+| per review, large PR | 5-hour window  | weekly     | time      |
+| -------------------- | -------------- | ---------- | --------- |
+| `gpt-6.2-astra`      | 12–16 points   | 2–3 points | 154–179 s |
+| `gpt-6.2-sol`        | about 4 points | 0–1 point  | 157–184 s |
 
-- **#1232.** Sol caught #1237 too, and three of its four findings match
-  astra's. Its fourth is new, real and minor (#1282: a send that races a
-  Reopen leaves a link the Reopen was meant to cancel). It missed the
-  finding astra alone made.
-- **#969.** Sol also missed #1220 and found nothing new. One finding
-  half-repeats #1279. The other half reads the cap's designed answer as a
-  bug, though the doc comment says an ask past the cap "changes nothing
-  and answers the same receipt". Its second finding asks for a rate-limit
-  count to be refunded when a later write fails. A rate limit counts
-  attempts, so that is by design.
-
-Sol used roughly a quarter less of the seat's usage per review and took
-two to three times as long (283–365 s). The owner chose astra (2026-11-28):
-its unique catch mattered more, and the usage floor (§3.1) protects
-the seat's other work whichever model runs. The script pins `gpt-6-astra`,
-so it does not depend on the machine's Codex config.
+Sol 6.2 caught every known bug, including the one tracked privately,
+for about a quarter of astra's window. Astra 6.2 found more than sol on
+#1232, including the design gap. The owner chose (2026-11-28) **sol
+6.2 by default, and astra 6.2 on a PR its coordinator flags** (§2). The
+script pins both, so it does not depend on the machine's Codex config.
 
 ## 2 · Which PRs are risky
 
@@ -114,7 +126,10 @@ touches. A PR is risky when either of these holds:
    a known bug and leaves out the control.
 
 2. **Its coordinator flags it** in the lane brief: a security fix, a
-   module API change or a cross-module change the pattern doesn't see.
+   change to auth, account or deletion code, a module API change, or a
+   cross-module change the pattern doesn't see. A flagged PR is
+   reviewed by `gpt-6.2-astra`, and every other risky PR by
+   `gpt-6.2-sol`.
 
 The coordinator may also exempt a PR the pattern matches, saying why in
 the brief. For example, #1185 squashed the migrations into one baseline
@@ -125,10 +140,10 @@ reason the owner skips reviewing one.
 
 ### 3.1 `npm run review:codex`
 
-A script in `scripts/review/`. It runs:
+A script in `scripts/review/`. It runs, with `--astra` for a flagged PR:
 
 ```sh
-codex exec -m <model> -c model_reasoning_effort="high" --disable hooks \
+codex exec -m <gpt-6.2-sol|gpt-6.2-astra> -c model_reasoning_effort="high" --disable hooks \
   -s read-only -C <worktree> --color never -o <out> - < <prompt>
 ```
 
@@ -142,12 +157,17 @@ to them is reviewed). The instructions:
 - rule out style, naming and coverage nits;
 - keep Codex inside the worktree, with no writes and no network.
 
-Three facts from the pilot shape the command:
+Four facts from the pilot shape the command:
 
 - **`codex exec`, not `codex review`.** `codex review --base <b>` refuses
   a custom prompt, and the laws have to be in the prompt. That also makes
   a `## Code Review Rules` section in AGENTS.md unnecessary, so this
   proposal drops it.
+- **Codex CLI 0.172 or later.** The server offers each client only the
+  models it supports. CLI 0.154 was offered only `gpt-6-astra` and the
+  `gpt-5.6` models, and it was refused the 6.2 models with "not
+  supported". The script checks `codex --version` and stops, saying to
+  run `codex update`, when the CLI is older.
 - **`--disable hooks`.** The repo's `.codex/hooks.json` Stop hook runs
   guardrails. In a worktree without `node_modules` it blocks, and Codex's
   last message turns into an answer to the hook, losing the findings.
@@ -207,13 +227,14 @@ missed, and proposes whether to keep it, widen it or drop it.
 - **Quota:** the seat also runs production monitoring, and monitoring
   comes first. Of the seat's limits, the weekly allowance is the one that
   binds, not the 5-hour window. At last week's rate of about ten matching
-  PRs, reviews take a minority of the week and leave monitoring the rest.
+  PRs, sol reviews take a small share of the week, and the few flagged PRs
+  that get astra take a few points each. Monitoring keeps the rest. A
+  large review takes a big share of the 5-hour window (§1, "Which
+  model"), so a lane doesn't run two reviews back to back.
   The usage measured for each run is in the private pilot record. When a
   week runs short, the usage floor (§3.1) skips reviews, never
   monitoring, and the PR sections record each skip. The §3.4 tally
   counts the skips too.
-- **Open: medium reasoning.** A re-run at medium would show whether the
-  #1237 catch survives at a lower cost. It isn't needed to start.
 - **No CI change and no forbidden-zone change.** The script and the two
   skill edits are Process, an approved category.
 - **One external tool.** The lane's machine needs the Codex CLI logged in.
