@@ -9,7 +9,7 @@ heading, What did you wear?, level 1
 link, Weather data provided by Visual Crossing
 status
 Most likely · from
-#° damp
+feels #° damp
 ,
 :day :month #
 list
@@ -21,14 +21,14 @@ Conformance tights
 end of listitem, level 1, position 2, set size 2
 end of list
 button, That’s it
-button, Change, Most likely · from #° damp, :day :month #
+button, Change, Most likely · from feels #° damp, :day :month #
 region, Or pick from the closet
 heading, Or pick from the closet, level 2
 Or pick from the closet
 end of heading, Or pick from the closet, level 2
-button, #° damp, matches conditions, pressed
-#° damp
-end of button, #° damp, matches conditions, pressed
+button, feels #° damp, matches conditions, pressed
+feels #° damp
+end of button, feels #° damp, matches conditions, pressed
 Showing # of #
 Tops · # of # match
 button, All Tops, has popup dialog
