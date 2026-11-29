@@ -174,12 +174,13 @@ export async function isDeniedOnLanding(
  *
  * The stored form is `typedSite`'s, the one the Desk's confirm shows, so
  * a reviewer pasting a full URL and a reviewer typing a bare host both
- * land on the same row.
+ * land on the same row. The reason is required (owner, 2026-11-29): the
+ * row is the only record of why, and an undeny reads it first.
  */
 export async function denyDomain(
   domainOrUrl: string,
   addedBy: string,
-  reason?: string,
+  reason: string,
 ): Promise<void> {
   await db()
     .insert(domainDenylist)

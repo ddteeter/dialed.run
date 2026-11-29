@@ -195,7 +195,7 @@ describe("a link pasted for a product made without one (design 163, Q1)", () => 
 describe("a denied link never becomes a product's source", () => {
   it("refuses the save before the product takes the link", async () => {
     const userId = await runner(true);
-    await denyDomain("spam-source.example", userId);
+    await denyDomain("spam-source.example", userId, "spam");
     const brand = unique("Brand");
     const name = unique("Tee");
     await withResolvedProduct(db(), { category: "top", name, brand }, userId);
@@ -231,7 +231,7 @@ describe("a denied link never becomes a product's source", () => {
       brand,
       productUrl,
     });
-    await denyDomain(domain, userId);
+    await denyDomain(domain, userId, "spam");
     const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send");
 
     await confirm(userId);

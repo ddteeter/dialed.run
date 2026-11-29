@@ -1015,7 +1015,7 @@ describe("D's kit list carries each piece's link through closet's one read (roun
       .update(wardrobeItems)
       .set({ productUrl: "https://shop.spam.example/x" })
       .where(eq(wardrobeItems.id, denied));
-    await denyDomain("spam.example", owner);
+    await denyDomain("spam.example", owner, "spam");
     const entryId = await makeEntry({
       userId: owner,
       runId,

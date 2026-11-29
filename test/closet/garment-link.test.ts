@@ -52,7 +52,7 @@ describe("allowedLinksOf, the one read of a garment's link", () => {
         productUrl: "https://shop.spam.example/x",
       }),
     );
-    await denyDomain("spam.example", userId);
+    await denyDomain("spam.example", userId, "spam");
 
     const links = await allowedLinksOf(core(), [item]);
     expect(links).toEqual(new Map());
@@ -68,7 +68,7 @@ describe("allowedLinksOf, the one read of a garment's link", () => {
   });
 
   it("answers each garment of a mixed batch on its own", async () => {
-    await denyDomain("spam.example", await makeUser());
+    await denyDomain("spam.example", await makeUser(), "spam");
     const links = await allowedLinksOf(core(), [
       { id: "denied", productUrl: "https://spam.example/x" },
       { id: "kept", productUrl: "https://janji.com/p" },
@@ -228,7 +228,7 @@ describe("linkDetailOf: E's link and its one line (round 43 #94-95)", () => {
 
   it("names no site when the page that was read is on a denied domain", async () => {
     const userId = await runner(true);
-    await denyDomain("rabbit.run", userId);
+    await denyDomain("rabbit.run", userId, "spam");
     const detail = await linkDetailOf(core(), garment(userId), extraction());
     expect(detail).toEqual({
       link: "https://janji.com/p/rover",
@@ -239,7 +239,7 @@ describe("linkDetailOf: E's link and its one line (round 43 #94-95)", () => {
 
   it("shows no link and no line for a link denied since it was saved", async () => {
     const userId = await runner(true);
-    await denyDomain("janji.com", userId);
+    await denyDomain("janji.com", userId, "spam");
     const detail = await linkDetailOf(core(), garment(userId), extraction());
     // The composition kicker still names its source: that is the product's,
     // not this garment's link.
@@ -364,7 +364,7 @@ describe("a link denied by where it lands (R-176)", () => {
 
   async function landedOnDenied(userId: string): Promise<void> {
     await isDeniedOnLanding(SHORT, "https://spam.example/rover");
-    await denyDomain("spam.example", userId);
+    await denyDomain("spam.example", userId, "spam");
   }
 
   it("is dropped from a kit's links, and its neighbours are not", async () => {

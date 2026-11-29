@@ -393,7 +393,7 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
   });
 
   it("throws away a read that landed on a denied site, and lets the link go", async () => {
-    await denyDomain("spam.example", newUlid());
+    await denyDomain("spam.example", newUlid(), "spam");
     const productId = await pendingProduct({
       extractionError: "earlier",
       extractionTries: 2,
@@ -455,7 +455,7 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
 
     // Denied later: the link goes too, though its read has been kept.
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(false);
-    await denyDomain("spam.example", newUlid());
+    await denyDomain("spam.example", newUlid(), "spam");
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
   });
 });
