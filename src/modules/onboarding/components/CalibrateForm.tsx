@@ -204,7 +204,7 @@ export function CalibrateForm({
       <SubmitButton
         // O1's step ends the step; the settings sub-page's is a Save like
         // every other sub-page's.
-        label={start.from === "locale" ? "Start running" : "Save"}
+        label={start.from === "profile" ? "Save" : "Start running"}
         pendingLabel="Saving"
         pending={form.pending}
       />

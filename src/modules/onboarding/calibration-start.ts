@@ -81,14 +81,14 @@ export function calibrationPayload(
     stamp: place?.stamp,
   };
   const thermalLevel = Number(answers.thermalLevel);
-  if (start.from === "locale") {
-    return { thermalLevel, ...placeFields, tempUnit, distanceUnit };
+  if (start.from === "profile") {
+    const isPlaceKept = place === start.place && typedCity(typed) === undefined;
+    return {
+      thermalLevel,
+      ...(!isPlaceKept && placeFields),
+      ...(tempUnit !== start.units.temp && { tempUnit }),
+      ...(distanceUnit !== start.units.distance && { distanceUnit }),
+    };
   }
-  const isPlaceKept = place === start.place && typedCity(typed) === undefined;
-  return {
-    thermalLevel,
-    ...(!isPlaceKept && placeFields),
-    ...(tempUnit !== start.units.temp && { tempUnit }),
-    ...(distanceUnit !== start.units.distance && { distanceUnit }),
-  };
+  return { thermalLevel, ...placeFields, tempUnit, distanceUnit };
 }

@@ -723,6 +723,32 @@ describe("from settings", () => {
     });
   });
 
+  it("sends the browser's location in place of the saved place", async () => {
+    const { user, save } = renderForm({
+      start: SAVED,
+      locate: () => Promise.resolve({ lat: 44.98, lng: -93.27 }),
+    });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Remove Duluth, MN, United States",
+      }),
+    );
+    await user.click(locateButton());
+    await screen.findByRole("button", { name: "Remove your location" });
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({
+      data: {
+        thermalLevel: 1,
+        cityLabel: undefined,
+        lat: 44.98,
+        lng: -93.27,
+        stamp: undefined,
+      },
+    });
+  });
+
   it("refuses a typed city nobody found, where no place was saved", async () => {
     const { user, save } = renderForm({
       start: { ...SAVED, place: undefined },
