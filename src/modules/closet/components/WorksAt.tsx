@@ -356,6 +356,42 @@ function askedOf(search: ClosetSearch, tempUnit: TempUnit): AskedEnds {
 }
 
 /**
+ * A thumb being moved: the ends it asks for, and the search it was moved
+ * from.
+ */
+interface Moving {
+  readonly from: ClosetSearch["from"];
+  readonly to: ClosetSearch["to"];
+  readonly asked: AskedEnds;
+}
+
+/**
+ * The ends the bar asks for: the search's, or those of a thumb being
+ * moved, for as long as the search it was moved from is the one drawn.
+ * Each key a thumb is let go on is a search, and the bar was once keyed
+ * on the search to start its thumbs again from a new one. That drew a
+ * new thumb under the runner's finger, and focus fell to the page after
+ * every key (#1309). Read this way, a new search reaches the thumbs with
+ * the same elements on screen.
+ */
+function useAskedEnds(
+  search: ClosetSearch,
+  tempUnit: TempUnit,
+): [AskedEnds, (next: AskedEnds) => void] {
+  const [moving, setMoving] = useState<Moving | undefined>(undefined);
+  const isCurrent =
+    moving !== undefined &&
+    moving.from === search.from &&
+    moving.to === search.to;
+  return [
+    isCurrent ? moving.asked : askedOf(search, tempUnit),
+    (next) => {
+      setMoving({ from: search.from, to: search.to, asked: next });
+    },
+  ];
+}
+
+/**
  * #109h with script: the bar is the control. Its value sits in the header
  * row (Round 55 · 192) and moves with the thumbs, and the search changes
  * when a thumb is let go — one history entry for one drag, replaced
@@ -380,11 +416,11 @@ function SpanBar({
   labelRef: RefObject<HTMLHeadingElement | null>;
 }>): JSX.Element {
   const bounds = boundsOf(span, tempUnit);
-  // Only the asked ends are held: an open end is the closet's bound, read
-  // from the span on every draw, so a span that moves under the mounted
-  // bar moves its open ends with it (#1255). Held whole, the thumbs kept
-  // the bounds the bar was drawn with.
-  const [asked, setAsked] = useState(askedOf(search, tempUnit));
+  const [asked, setAsked] = useAskedEnds(search, tempUnit);
+  // An open end is the closet's bound, read from the span on every draw,
+  // so a span that moves under the mounted bar moves its open ends with
+  // it (#1255). Held as a thumb's value, it kept the bound the bar was
+  // drawn with.
   const ends = {
     low: asked.low ?? bounds.low,
     high: asked.high ?? bounds.high,
@@ -552,10 +588,9 @@ function WorksAtHeading({
 }
 
 /**
- * Clear puts focus on the label (round 46 #109f), but the label it was
- * pressed beside is gone by then: a changed search draws the span bar
- * anew (its `key`), heading and all. So Clear asks, and the label is
- * focused once the cleared search has drawn the new one.
+ * Clear puts focus on the label (round 46 #109f) once the cleared search
+ * has drawn, when Clear itself has gone: it shows only while an end is
+ * asked. So Clear asks, and the label is focused after the draw.
  */
 function useFocusOnceDrawn(
   labelRef: RefObject<HTMLHeadingElement | null>,
@@ -591,8 +626,6 @@ export function WorksAt({
     return (
       <section className="flex flex-col gap-2">
         <SpanBar
-          // A changed search starts the thumbs from it.
-          key={`${String(search.from)}-${String(search.to)}`}
           search={search}
           span={span}
           tempUnit={tempUnit}

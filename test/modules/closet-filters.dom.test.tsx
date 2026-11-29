@@ -12,6 +12,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { UiGroup, VerdictCoverage } from "../../src/lib/contracts";
+import { unitToC } from "../../src/lib/contracts/temperature";
 import {
   ClosetFilters,
   chipValues,
@@ -107,6 +108,30 @@ function DrivenWithSpan() {
         }}
       >
         Set a span
+      </button>
+      {filters({ search, onSearch: setSearch })}
+    </>
+  );
+}
+
+/**
+ * A rail whose search the route changes from outside the bar, as another
+ * control or a navigation would: one press sets `next`.
+ */
+function Steered({
+  start,
+  next,
+}: Readonly<{ start: ClosetSearch; next: ClosetSearch }>) {
+  const [search, setSearch] = useState<ClosetSearch>(start);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setSearch(next);
+        }}
+      >
+        Steer
       </button>
       {filters({ search, onSearch: setSearch })}
     </>
@@ -560,17 +585,19 @@ describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
     });
   });
 
-  it("focuses the label Clear's new search draws, and not before", async () => {
-    // The cleared search draws the span bar anew, heading and all, so the
-    // label beside the pressed Clear is not the one focused (#109f).
+  it("focuses the label once Clear's new search draws, and not before", async () => {
+    // Clear goes with the ends it let go of, so focus goes to the label,
+    // the same one: the bar keeps its elements through a search (#109f,
+    // #1309).
     const user = userEvent.setup();
     await renderWithRouter(<Driven />);
     const before = screen.getByRole("heading", { name: "Works at" });
     expect(before).not.toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Clear" }));
     const label = screen.getByRole("heading", { name: "Works at" });
-    expect(label).not.toBe(before);
+    expect(label).toBe(before);
     expect(label).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     // Focusable by Clear alone, never a stop in the tab order.
     expect(label).toHaveAttribute("tabindex", "-1");
   });
@@ -599,6 +626,57 @@ describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
   it("offers no Clear button while no span is set", async () => {
     await rail({ onSearch: vi.fn() });
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("keeps the thumb and its focus through each key's search, so a keyboard moves it on (#1309)", async () => {
+    await renderWithRouter(<DrivenWithSpan />);
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    lowest.focus();
+    for (const value of ["35", "36", "37"]) {
+      fireEvent.change(lowest, { target: { value } });
+      fireEvent.keyUp(lowest, { key: "ArrowRight" });
+      expect(screen.getByRole("slider", { name: "Lowest" })).toBe(lowest);
+      expect(lowest).toHaveFocus();
+      expect(lowest).toHaveValue(value);
+    }
+    expect(screen.getByText(/^37°F\+$/u)).toBeVisible();
+  });
+
+  it("lets a new search's lower end replace a thumb being moved", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Steered start={{}} next={{ from: 5 }} />);
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    fireEvent.change(lowest, { target: { value: "40" } });
+    await user.click(screen.getByRole("button", { name: "Steer" }));
+    expect(lowest).toHaveValue("41");
+  });
+
+  it("lets a new search's upper end replace a thumb being moved", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <Steered start={{ from: 5 }} next={{ from: 5, to: 7.8 }} />,
+    );
+    const highest = screen.getByRole("slider", { name: "Highest" });
+    fireEvent.change(highest, { target: { value: "50" } });
+    await user.click(screen.getByRole("button", { name: "Steer" }));
+    expect(highest).toHaveValue("46");
+  });
+
+  it("holds a thumb being moved against a search that has not caught up", async () => {
+    // The route's search changes only once the navigation lands, so a
+    // second key can come before the first one's search.
+    const onSearch = vi.fn();
+    await rail({ onSearch });
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    fireEvent.change(lowest, { target: { value: "36" } });
+    fireEvent.keyUp(lowest, { key: "ArrowRight" });
+    fireEvent.change(lowest, { target: { value: "37" } });
+    expect(lowest).toHaveValue("37");
+    fireEvent.keyUp(lowest, { key: "ArrowRight" });
+    expect(onSearch).toHaveBeenLastCalledWith({
+      from: unitToC(37, "f"),
+      to: undefined,
+    });
   });
 });
 
