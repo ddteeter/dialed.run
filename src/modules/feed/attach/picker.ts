@@ -3,8 +3,10 @@
  * confident prefill. Groups the user's non-retired items by UI group with
  * a per-group match count; "match" means the item's own estimated temp
  * range (`est_temp_low_c`/`est_temp_high_c`) contains the run's feels-like
- * temperature. Items with no range recorded are `[UNTESTED]` — shown, not
- * hidden, per the packet.
+ * temperature, never its air (#1256; the owner, 2026-11-28: "Everyone is
+ * going to be perceiving everything through perceived temp"), so a piece's
+ * range reads as feels-like, as the runner enters it. Items with no range
+ * recorded are `[UNTESTED]` — shown, not hidden, per the packet.
  */
 import { and, eq } from "drizzle-orm";
 
@@ -66,7 +68,8 @@ export async function pickerGroups(
       conditions === undefined ||
       estTempLowC === null ||
       estTempHighC === null ||
-      (estTempLowC <= conditions.tempC && conditions.tempC <= estTempHighC);
+      (estTempLowC <= conditions.feelsLikeC &&
+        conditions.feelsLikeC <= estTempHighC);
     const list = byGroup.get(group) ?? [];
     list.push({
       id: item.id,
