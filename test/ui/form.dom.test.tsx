@@ -2940,7 +2940,13 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
     await waitFor(() => {
       expect(status).toHaveTextContent("Saved.");
     });
+    // The form holds its fields until it is done (#1254), so the typing
+    // waits for rest, and the letter landing shows an input event fired.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).not.toHaveAttribute("readonly");
+    });
     await user.type(screen.getByLabelText("Name"), "s");
+    expect(screen.getByLabelText("Name")).toHaveValue("Houdinis");
     expect(status).toHaveTextContent("Saved.");
   });
 
