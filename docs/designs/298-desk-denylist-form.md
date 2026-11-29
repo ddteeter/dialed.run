@@ -55,6 +55,19 @@ it.
 - `knip-doors.json` drops its last pin, since the route now calls
   `denyDomainAction`. This is a protected path, so the PR needs the label.
 
+- **`DeskForm` posts (#1313).** Before hydration a press is the
+  browser's own submit, and with no `method` that was a GET: every field
+  of every Desk form (a ban's reason, a pasted link) went into the URL and
+  the operator's history. It now says `method="post"`. What a POST to a
+  Desk page does, read and measured on 2026-11-29: Start sends a page
+  route with no `server.handlers` through the same router render as a GET
+  (`createStartHandler`), and no Desk page with a form has a handler
+  (`review-photo` answers GET alone). Signed out, GET and POST
+  `/desk/domains` both answer the same 404 not-found page. As the
+  operator with JavaScript off, Deny is `POST /desk/domains` → 200: the
+  page renders again, the URL carries no query, and no row is written.
+  No route work.
+
 ## Contract touches
 
 - Schema changes: **none** (`domain_denylist` already holds everything; an
@@ -81,8 +94,9 @@ it.
 ## Issues
 
 - Closes: #1166
-- Opens: #1312 (a public suffix passes), #1313 (`DeskForm` submits by GET
-  before hydration); both from the second-model review
+- Closes: #1313 too (`DeskForm` submits by GET before hydration), taken
+  into this PR by the coordinator
+- Opens: #1312 (a public suffix passes), from the second-model review
 
 ## Open questions
 
