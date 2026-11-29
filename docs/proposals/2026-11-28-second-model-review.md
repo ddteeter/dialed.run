@@ -37,7 +37,8 @@ new and still on `main`. Four are filed as #1277–#1280, and one is
 tracked privately under D-204 until it is fixed. One finding was real
 but described with the wrong trigger (#1279: Codex blamed a second token;
 the cause is one token opened twice), so each finding still needs reading
-before it is fixed. No run warned about usage limits.
+before it is fixed. No run warned about usage limits. The model
+comparison below added one more real finding, #1282.
 
 **What it missed.** #1220 is an interaction across files. #969 switched
 the morning digest to the `operator_email` kind, a 15-line change in a
@@ -63,18 +64,24 @@ account of it.
 
 The workspace offers `gpt-6-astra` and the `gpt-5.6` models. The pilot
 ran `gpt-6-astra` at high reasoning, then ran `gpt-5.6-sol` at high on
-#969 for comparison. Sol also missed #1220, took 283 s against astra's
-164 s, and found nothing new:
+both PRs with a known bug.
 
-- One finding half-repeats #1279. The other half reads the cap's
-  designed answer as a bug: the doc comment says an ask past the cap
-  "changes nothing and answers the same receipt".
-- The other finding asks a rate-limit count to be refunded when a later
-  write fails. A rate limit counts attempts, so that is by design.
+- **#1232.** Sol caught #1237 too, and three of its four findings match
+  astra's. Its fourth is new, real and minor (#1282: a send that races a
+  Reopen leaves a link the Reopen was meant to cancel). It missed the
+  finding astra alone made.
+- **#969.** Sol also missed #1220 and found nothing new. One finding
+  half-repeats #1279. The other half reads the cap's designed answer as a
+  bug, though the doc comment says an ask past the cap "changes nothing
+  and answers the same receipt". Its second finding asks for a rate-limit
+  count to be refunded when a later write fails. A rate limit counts
+  attempts, so that is by design.
 
-The script pins `gpt-6-astra` (§3.1), so it does not depend on the
-machine's Codex config. Whether medium reasoning keeps the catch while
-costing less is still open (§4).
+Sol used roughly a quarter less of the seat's usage per review and took
+two to three times as long (283–365 s). The owner chose astra (2026-11-28):
+its unique catch mattered more, and the usage floor (§3.1) protects
+the seat's other work whichever model runs. The script pins `gpt-6-astra`,
+so it does not depend on the machine's Codex config.
 
 ## 2 · Which PRs are risky
 
@@ -148,6 +155,16 @@ Three facts from the pilot shape the command:
   and the script prints its path. On a D-204 fix they describe the gap,
   so they must not land in the repo (`.claude/rules/publishing.md`).
 
+**A usage floor.** Production monitoring comes first on this seat, and a
+review takes only what is left. Codex reports the seat's usage on the
+first turn of a run, before it runs any tool. The script runs with
+`--json`, reads that first reading, and stops the run when the week is
+60% used or the 5-hour window is 70% used. A stopped run costs one turn.
+The lane writes `skipped: budget (<week>% / <window>%)` in the PR's
+section and ships without the review. The two floors are constants at
+the top of the script, and the owner moves them once monitoring's usage
+is known.
+
 `--check` prints whether the branch is risky (§2) and runs nothing.
 
 ### 3.2 `pr-ready`: a step after self-review
@@ -187,15 +204,16 @@ missed, and proposes whether to keep it, widen it or drop it.
 
 - **Lane time:** one to three minutes in the background, plus the time to
   fix what it finds, which is time a later bug would have cost anyway.
-- **Quota:** the seat's weekly allowance is the limit, not its short
-  window. At last week's rate of about ten matching PRs, the reviews fit
-  that allowance with room to spare. The private pilot record has the
-  usage measured for each run. If a week runs over, the coordinator
-  reviews the matched PRs largest first, and the PR sections record which
-  ones were skipped.
-- **Open: medium reasoning.** A re-run of #1232 at medium would show
-  whether the #1237 catch survives at a lower cost. That's one more run,
-  if the owner wants it before approving.
+- **Quota:** the seat also runs production monitoring, and monitoring
+  comes first. Of the seat's limits, the weekly allowance is the one that
+  binds, not the 5-hour window. At last week's rate of about ten matching
+  PRs, reviews take a minority of the week and leave monitoring the rest.
+  The usage measured for each run is in the private pilot record. When a
+  week runs short, the usage floor (§3.1) skips reviews, never
+  monitoring, and the PR sections record each skip. The §3.4 tally
+  counts the skips too.
+- **Open: medium reasoning.** A re-run at medium would show whether the
+  #1237 catch survives at a lower cost. It isn't needed to start.
 - **No CI change and no forbidden-zone change.** The script and the two
   skill edits are Process, an approved category.
 - **One external tool.** The lane's machine needs the Codex CLI logged in.
