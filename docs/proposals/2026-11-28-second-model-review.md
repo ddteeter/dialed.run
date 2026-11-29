@@ -1,8 +1,9 @@
 # Second-model review — proposal
 
-**Status:** proposed, 2026-11-28, for the owner's approval. Nothing in §3
-is built yet. Once it is approved, §3's items land in this PR, each as
-its own commit.
+**Status:** approved by the owner, 2026-11-28, and built in this PR:
+`scripts/review/`, `pr-ready` step 2 and the lane-brief item in
+`coordinating-a-wave`. §2's threshold was set after the approval (see
+there).
 
 ## Why
 
@@ -107,9 +108,9 @@ The pilot's findings sit in the lines that write, claim, count or parse.
 So the trigger reads the lines a PR adds instead of the folders it
 touches. A PR is risky when either of these holds:
 
-1. **Its added lines write or claim, in shipped code.** These are lines
-   added under `src/`, outside tests, stories, styles and `src/routes/`,
-   that match one of these:
+1. **It adds 20 or more risky lines to shipped code.** A risky line is
+   a line added under `src/`, outside tests, stories, styles and
+   `src/routes/`, that matches one of these:
    - a D1 write: `.insert(`, `.update(`, `.delete(`, `onConflict`;
    - a batch or guard: `db.batch(`, `guarded(`, `runGuarded`;
    - the outbox or a limit: `oweOutbox`, `outboxInsert`, `countLimit`,
@@ -117,23 +118,33 @@ touches. A PR is risky when either of these holds:
    - a trust boundary: `z.object`, `.parse(`, `safeParse`;
    - a server function: `createServerFn`.
 
-   Any change to `src/db/schema*` or a migration also counts. Git reads a
-   moved file as a rename, so a move adds no lines and doesn't trigger.
-   The pattern lives in the script, and `npm run review:codex -- --check`
-   prints whether the branch matches and on which lines. Over the same
-   week it matches 10 of the 110 PRs: #949, #969, #976, #1032, #1033,
-   #1130, #1185, #1224, #1232 and #1246. It catches both pilot PRs with
-   a known bug and leaves out the control.
+   Git reads a moved file as a rename, so a move adds no lines. The
+   pattern and the threshold (`MIN_LINES`) are in
+   `scripts/review/plan.ts`, and `npm run review:codex -- --check` prints
+   the count and each line.
+
+   **Why 20, and no schema trigger.** A first count of the week said one
+   risky line would match 10 PRs. That count was wrong: a shell loop
+   passed the file list to git as one argument. The script's own scanner
+   matches 40 of the 110, and narrowing the patterns gets only to 35. So
+   the owner set a threshold (2026-11-28). The PRs that add 20 or more
+   are #1182 (33), #1158 (27), #1232 (26) and #969 (24), which includes
+   both pilot PRs with a known bug, and the control has 1. Eight PRs
+   touched the schema or a migration, often trivially (#1185, a squash,
+   adds none). Migrations already stop for the owner under the schema
+   protocol, so a schema change alone doesn't trigger; the coordinator
+   flags a risky one. The §3.4 tally records the count of any later bug
+   found in a PR the review skipped, so the threshold can come down if
+   small PRs turn out to hide bugs.
 
 2. **Its coordinator flags it** in the lane brief: a security fix, a
-   change to auth, account or deletion code, a module API change, or a
-   cross-module change the pattern doesn't see. A flagged PR is
+   change to auth, account or deletion code, a risky migration, a module
+   API change, or a cross-module change the count doesn't see. A flagged PR is
    reviewed by `gpt-6.2-astra`, and every other risky PR by
    `gpt-6.2-sol`.
 
-The coordinator may also exempt a PR the pattern matches, saying why in
-the brief. For example, #1185 squashed the migrations into one baseline
-and wrote no new SQL. A behaviour-neutral refactor is exempt for the same
+The coordinator may also exempt a PR that reaches the threshold, saying
+why in the brief. A behaviour-neutral refactor is exempt for the same
 reason the owner skips reviewing one.
 
 ## 3 · What changes
@@ -209,16 +220,18 @@ rejected"), and the details go in the private design doc.
 
 ### 3.3 `coordinating-a-wave`: the lane brief
 
-There is one new brief item: "second-model review: required (path) |
-required (flagged: <reason>) | not required". The coordinator sets it from
-`npm run review:codex -- --check` on the lane's expected files, plus its
-own flag. A lane whose diff turns risky partway through runs it anyway.
+There is one new brief item: `required (flagged: <reason>)`, `by the
+check` or `exempt: <reason>`. A flagged lane runs the review with
+`--astra`. A lane marked `by the check` runs `--check` once its diff is
+in, and reviews if the count reaches the threshold.
 
 ### 3.4 Measuring it
 
 The PR sections are the record. After ten risky PRs, a coordinator tallies
-the findings fixed, rejected and deferred, and any later bug the review
-missed, and proposes whether to keep it, widen it or drop it.
+the findings fixed, rejected and deferred, the skips, and any later bug
+the review missed. For a later bug in a PR the review never ran on, it
+records that PR's risky-line count. It then proposes whether to keep the
+review, lower or raise the threshold, or drop it.
 
 ## 4 · What this costs
 
@@ -226,8 +239,8 @@ missed, and proposes whether to keep it, widen it or drop it.
   fix what it finds, which is time a later bug would have cost anyway.
 - **Quota:** the seat also runs production monitoring, and monitoring
   comes first. Of the seat's limits, the weekly allowance is the one that
-  binds, not the 5-hour window. At last week's rate of about ten matching
-  PRs, sol reviews take a small share of the week, and the few flagged PRs
+  binds, not the 5-hour window. At last week's rate of about four PRs over
+  the threshold, plus the flagged ones, sol reviews take a small share of the week, and the few flagged PRs
   that get astra take a few points each. Monitoring keeps the rest. A
   large review takes a big share of the 5-hour window (§1, "Which
   model"), so a lane doesn't run two reviews back to back.
