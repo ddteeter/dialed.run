@@ -879,7 +879,7 @@ describe("a runner-wide withdrawal drains (SA-L09)", () => {
     expect(await bucketKeys()).toHaveLength(0);
   });
 
-  it("makes no bucket call, and no further read, when nothing is stale", async () => {
+  it("makes no bucket call, no row delete and no further read, when nothing is stale", async () => {
     const { userId } = await kit();
     const report = vi.fn();
     const remove = vi.fn().mockResolvedValue(undefined);
@@ -888,14 +888,23 @@ describe("a runner-wide withdrawal drains (SA-L09)", () => {
       delete: remove,
       list: vi.fn(),
     };
+    // An empty page would still cost a D1 `DELETE … WHERE false`.
+    let rowDeletes = 0;
+    const counting = new Proxy(core(), {
+      get(target, property, receiver): unknown {
+        if (property === "delete") rowDeletes += 1;
+        return Reflect.get(target, property, receiver);
+      },
+    });
 
     expect(
-      await syncPublicPhotos(deps({ bucket, report, isPublishing: false }), {
-        entryIds: [],
-        runnerIds: [userId],
-      }),
+      await syncPublicPhotos(
+        deps({ db: counting, bucket, report, isPublishing: false }),
+        { entryIds: [], runnerIds: [userId] },
+      ),
     ).toBe(0);
     expect(remove).not.toHaveBeenCalled();
+    expect(rowDeletes).toBe(0);
     expect(report).not.toHaveBeenCalled();
   });
 
