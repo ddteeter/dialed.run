@@ -12,14 +12,24 @@
 import { eq } from "drizzle-orm";
 
 import { domainDenylist } from "../../src/db/schema-core";
-import { newUlid } from "../../src/lib/ids";
 import { expect, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 import { signInAsOperator } from "./operator";
 
+/**
+Takes the journey's site off the denylist, whatever state it is in.
+*/
+async function clearSite(site: string): Promise<void> {
+  await withLocalDb(async ({ core }) => {
+    await core.delete(domainDenylist).where(eq(domainDenylist.domain, site));
+  });
+}
+
 test("an operator denies a domain and undenies it", async ({ page }) => {
-  // Unique per run, so a run that failed partway cannot collide with this one.
-  const site = `shop.journey-${newUlid().toLowerCase()}.example`;
+  // Fixed, so the page's transcript is the same on every run; cleared
+  // first, in case a run that failed partway left it.
+  const site = "shop.journey-deny.example";
+  await clearSite(site);
   try {
     await signInAsOperator(page);
     await page.goto("/desk");
@@ -81,8 +91,6 @@ test("an operator denies a domain and undenies it", async ({ page }) => {
   } finally {
     // A walk that fails partway would leave the row for every later spec
     // that saves a link (design 238), so it goes whatever happens.
-    await withLocalDb(async ({ core }) => {
-      await core.delete(domainDenylist).where(eq(domainDenylist.domain, site));
-    });
+    await clearSite(site);
   }
 });
