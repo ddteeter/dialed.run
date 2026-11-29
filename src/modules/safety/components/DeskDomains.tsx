@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../lib/dates";
@@ -77,11 +77,13 @@ function DenyDomainForm({
     },
   });
   const values = { domain, reason };
-  // Refused fields go to the form, which says why; a site not yet asked
-  // about is asked about first, and only a site asked about is sent.
+  // Only the site asked about is sent, and a site not yet asked about is
+  // asked about first. Refused fields are sent too, so the form says why:
+  // they have no site, and nor has `asked` then, since it only ever holds
+  // a site and every edit clears it.
   const askOrSend = () => {
     const site = siteToDeny(values);
-    if (site === undefined || site === asked) void form.submit(values);
+    if (site === asked) void form.submit(values);
     else setAsked(site);
   };
   return (
@@ -228,12 +230,16 @@ export function DeskDomains({
   const router = useRouter();
   const [said, setSaid] = useState("");
   const [undenied, setUndenied] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null);
+  // Each Undeny's row leaves, so focus goes to the heading: a new key
+  // mounts it again, and the ref focuses it as it mounts.
+  const [undenies, setUndenies] = useState(0);
+  const focusHeading = useFocusWhen(undenies > 0);
   return (
     <section aria-labelledby="desk-domains" className="flex flex-col gap-4">
       <h1
+        key={undenies}
         id="desk-domains"
-        ref={heading}
+        ref={focusHeading}
         tabIndex={-1}
         className="m-0 font-display text-title uppercase"
       >
@@ -261,7 +267,7 @@ export function DeskDomains({
               const sentence = `${domain} undenied.`;
               setSaid(sentence);
               setUndenied(sentence);
-              heading.current?.focus();
+              setUndenies((count) => count + 1);
             }}
           />
         ))}

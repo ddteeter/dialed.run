@@ -9,6 +9,12 @@ import {
 } from "../../src/modules/safety/components/DeskDomains";
 import type { DeniedDomain } from "../../src/modules/safety/rules";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { carriedSince } from "../ui/carry-spy";
+
+vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
+  const { spyOnCarry } = await import("../ui/carry-spy");
+  return spyOnCarry(await importOriginal());
+});
 
 /**
  * Desk · Denied domains (#1166): Deny domain with its confirm, and the
@@ -145,6 +151,14 @@ describe("Deny domain", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue("");
     });
+    // The form's own region says it too, for a screen reader.
+    const form = screen
+      .getByLabelText("Domain", { exact: true })
+      .closest("form");
+    if (form === null) throw new Error("no form");
+    expect(within(form).getByRole("status")).toHaveTextContent(
+      "spam.example denied.",
+    );
     expect(
       screen.getByText("spam.example denied.", {
         selector: "[data-part='status-line'] *",
@@ -199,6 +213,38 @@ describe("Deny domain", () => {
       "spam.example",
     );
     expect(deny).not.toHaveBeenCalled();
+  });
+});
+
+describe("the page before anything happens", () => {
+  it("says nothing yet, and leaves focus where the page put it", async () => {
+    await renderDomains();
+    expect(
+      screen.getByText("", { selector: "[data-part='status-line'] *" }),
+    ).toBeEmptyDOMElement();
+    for (const region of screen.getAllByRole("status")) {
+      expect(region).toBeEmptyDOMElement();
+    }
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Denied domains" }),
+    ).not.toHaveFocus();
+  });
+
+  it("keeps the heading out of the tab order, though focus can land on it", async () => {
+    const { user } = await renderDomains();
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Denied domains",
+    });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    await user.tab();
+    expect(heading).not.toHaveFocus();
+  });
+
+  it("carries a lapsed Deny to log-in as the page (Au7, D-155)", async () => {
+    carriedSince();
+    await renderDomains();
+    expect(carriedSince()).toEqual(["page"]);
   });
 });
 
@@ -312,6 +358,21 @@ describe("the list of denied domains", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Denied domains" }),
     ).toHaveFocus();
+  });
+
+  it("puts focus on the heading again at the next Undeny", async () => {
+    const { user } = await renderDomains();
+    await user.click(within(rowAt(1)).getByRole("button", { name: "Undeny" }));
+    const heading = () =>
+      screen.getByRole("heading", { level: 1, name: "Denied domains" });
+    await waitFor(() => {
+      expect(heading()).toHaveFocus();
+    });
+    await user.click(within(rowAt(0)).getByRole("button", { name: "Undeny" }));
+    await waitFor(() => {
+      expect(heading()).toHaveFocus();
+    });
+    expect(screen.getAllByText("spam.example undenied.")).toHaveLength(2);
   });
 
   it("says on its row when an Undeny fails", async () => {
