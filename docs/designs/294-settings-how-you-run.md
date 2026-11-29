@@ -38,9 +38,8 @@ average" (SHELL-03). U1 draws "Currently average".
   `/onboarding/settings` (announce, then move: `onSaved`). O1 still goes
   on to the taplist.
 - **SHELL-03.** `thermalScale` gains a `short` word per option, and the
-  row reads `Currently {short}, {offset} offset`. The words wait on the
-  owner (Open questions). Until then I build with my proposal, marked as
-  a guess.
+  row reads `Currently {short}, {offset} offset`, with the words the
+  owner approved (below).
 
 ## Contract touches
 
@@ -74,15 +73,14 @@ average" (SHELL-03). U1 draws "Currently average".
 - Closes: #1134.
 - Opens: none so far.
 
-## Open questions
+## Owner rulings (2026-11-28, through the coordinator)
 
-- **SHELL-03 wording (asked through the coordinator).** Proposed: Always
-  freezing → "very cold", Run a little cold → "a little cold", About
-  average → "average" (drawn), Run a little warm → "a little warm",
-  Sweating in a t-shirt at 40° → "very warm".
-- **A guess I'm building on: clearing the place.** Removing the chip and
-  saving with the field blank keeps the stored place, as O1 does today. A
-  real "forget my place" would be a new control, so it is not in this
-  lane.
-- **A guess I'm building on: "Calibrated."** It stays the save's status
-  line in both modes, so there is no new sentence.
+- **SHELL-03 words, approved as proposed:** Always freezing → "very
+  cold", Run a little cold → "a little cold", About average → "average"
+  (as drawn), Run a little warm → "a little warm", Sweating in a t-shirt
+  at 40° → "very warm".
+- **The sub-page's words, approved:** the title "How you run", the button
+  "Save" / "Saving", and the status line "Calibrated." in both modes.
+- **Clearing the place, approved:** removing the chip and saving with the
+  field blank keeps the stored place, as O1 does today. A real "forget my
+  place" would be a new control, so it is not in this lane.

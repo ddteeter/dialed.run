@@ -87,8 +87,8 @@ export function thermalOffsetLabel(level: number, unit: TempUnit): string {
 /**
  * The five answers. `label` is how O1 offers each one, and `short` is how
  * Settings' How you run row says it mid-sentence: "Currently {short},
- * {offset} offset" (U1 draws "Currently average"). The other four `short`
- * words are a proposal waiting on the owner (design 294).
+ * {offset} offset" (U1 draws "Currently average"; the other four are the
+ * owner's, 2026-11-28, design 294).
  */
 export const thermalScale = [
   {
