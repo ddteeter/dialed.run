@@ -45,8 +45,11 @@ file explains them and does not restate them.
    It runs Claude Code's `opus` alias on the Claude Code version the
    workflow pins, so a new Opus model arrives with a reviewed bump of that
    pin. A claude-code-action bump moves the Bun and Claude Code versions
-   and their SHA-256 sums in `dependabot-pr.yml` and `a11y-review.yml` by
-   hand, as their comments say. The review
+   and their SHA-256 sums in `dependabot-pr.yml` and `a11y-review.yml`:
+   `npm run pins:claude-code` rewrites them (each sum from one source,
+   checked against a second), and the `Claude Code pins` job in
+   `supply-chain.yml` fails a PR that touches a workflow while they differ
+   (`npm run pins:claude-code:check`). The review
    runs once, when the PR opens; a push to the branch does not rerun it.
    A review that failed (before the key existed, say) needs its failed
    job re-run.

@@ -339,10 +339,10 @@ jobs:
       # SHA-256, so the action installs neither itself. The versions are
       # the ones claude-code-action v1.0.286 names. A bump of that action
       # moves BUN_VERSION, CLAUDE_CODE_VERSION and both sums here and in
-      # a11y-review.yml, by hand: Bun's from its release's SHASUMS256.txt,
-      # Claude Code's from its manifest.json, each checked against a
-      # second source (the release's asset digest; the npm package
-      # @anthropic-ai/claude-code-linux-x64 at that version).
+      # a11y-review.yml: run `npm run pins:claude-code` and commit the
+      # result. supply-chain.yml fails a PR that touches a workflow while
+      # they differ (`npm run pins:claude-code:check`). The script takes
+      # each sum from one source and checks it against a second.
       - name: Fetch Bun and Claude Code, checked
         id: bin
         env:

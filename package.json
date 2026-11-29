@@ -7,6 +7,8 @@
     "generate-routes": "tsr generate",
     "stage:mediapipe": "tsx scripts/stage-mediapipe.ts",
     "generate:open-source": "tsx scripts/open-source-list.ts",
+    "pins:claude-code": "tsx scripts/claude-code-pin.ts --write",
+    "pins:claude-code:check": "tsx scripts/claude-code-pin.ts --check",
     "prebuild": "npm run stage:mediapipe",
     "build": "vite build",
     "postbuild": "npm run generate:open-source && npm run check:bundle",
