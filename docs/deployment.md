@@ -105,7 +105,7 @@ The same region hint as the databases (§1), for the same reason.
 | `dialed-media`         | `MEDIA`                | Garment photos, entry photos                                                          | Indefinite — the app renders these; deleting one breaks a page                                                                                       |
 | `dialed-imports`       | `IMPORTS`              | Uploaded `.fit`/`.gpx`/`.tcx`; data export ZIPs                                       | Run files: **until read** (D-116), or until the run or account is deleted; a file whose import failed, 30 days. Export ZIPs under `exports/`: 8 days |
 | `dialed-public-photos` | `PUBLIC_PHOTOS`        | Copies of the screened photos on `world` (PUBLIC) kits, served at `photos.dialed.run` | Only while the kit is public: deleted on any retraction (D-153, design 163 step 8)                                                                   |
-| `dialed-media-backup`  | `MEDIA_BACKUP`         | Daily copies of `MEDIA`'s garment and entry photos (D-172, design 186)                | A copy while its photo exists; a deleted photo's copy, 30 days (#529). Never `quarantine/` (#530). See §10                                           |
+| `dialed-media-backup`  | `MEDIA_BACKUP`         | Daily copies of `MEDIA`'s garment and entry photos (D-172, design 186)                | A copy while its photo exists; a deleted photo's copy, 30 days (#529). Never `quarantine/` (#530), nor a photo a quarantine took. See §10            |
 | `dialed-guides`        | (R-134, not yet bound) | `guide-artifact/v1.json`, the nightly anonymous totals                                | Overwritten nightly; read by the marketing site's CI with a read-only token scoped to this bucket                                                    |
 
 **No rule expires a run file.** A file is deleted once it has been read
@@ -769,6 +769,16 @@ photo is gone moves to `gone/<key>`, and the firing deletes any `gone/`
 object more than 30 days old. Without that, the backup would keep every
 photo a runner ever deleted, which the privacy policy does not allow.
 
+**A quarantined photo is never in the backup** (D-70). A quarantine
+deletes the backup's copies of what it took, under their keys and under
+`gone/`, once its record lands. Each firing reads every quarantine
+record's scope first (the photo's key, the kit's prefix or the garment
+photo's version). It never copies a photo a record covers, even while the
+original's delete is still owed. It deletes a covered copy instead of
+moving it to `gone/`, and a covered `gone/` copy at any age, so a
+quarantine's failed delete is retried the next day. If the records cannot
+be read, the firing copies nothing and its check-in closes as an error.
+
 **What the daily digest says** (kind `media-backup`): nothing when every
 photo is backed up; "N photos left for the next firing" when the cap was
 reached; and "N copies or deletes failed" (the next firing retries them).
@@ -790,13 +800,13 @@ reached; and "N copies or deletes failed" (the next firing retries them).
 **What is in `dialed-media` (`MEDIA`), by key prefix, and what losing it
 costs:**
 
-| Prefix                               | What                                                                            | If it is lost                                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items/<user>/<item>/…`              | Garment photos (the original and its variants)                                  | **From the backup** (below). Without it, unrecoverable: the garment row keeps a `photo_key` pointing at nothing, and only the runner has the original.          |
-| `entries/<user>/<entry>/<photo>`     | Entry photos                                                                    | **From the backup.** Without it, unrecoverable the same way: the entry, its kit and verdict survive, and the photo is a missing image.                          |
-| `quarantine/entries/…`               | Photos copied aside by a suspected-CSAM quarantine, preserved for a year (D-70) | **Not in the backup** (#530). The original was deleted in the same step, so this copy is the only one; the bucket lock (step 3) is what stops it being deleted. |
-| `products/<product>/snapshot-*.html` | The product page enrichment fetched                                             | Re-fetchable. The extracted fields are already in D1; a lost snapshot only means re-running extraction has to fetch the page again.                             |
-| `health-probe`                       | `/api/health`'s probe (a `head`, never written)                                 | Nothing.                                                                                                                                                        |
+| Prefix                                       | What                                                                                              | If it is lost                                                                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items/<user>/<item>/…`                      | Garment photos (the original and its variants)                                                    | **From the backup** (below). Without it, unrecoverable: the garment row keeps a `photo_key` pointing at nothing, and only the runner has the original.                                                                       |
+| `entries/<user>/<entry>/<photo>`             | Entry photos                                                                                      | **From the backup.** Without it, unrecoverable the same way: the entry, its kit and verdict survive, and the photo is a missing image.                                                                                       |
+| `quarantine/entries/…`, `quarantine/items/…` | Entry and garment photos copied aside by a suspected-CSAM quarantine, preserved for a year (D-70) | **Not in the backup** (#530), and the backup holds no copy of the original either (above). The original was deleted in the same step, so this copy is the only one; the bucket lock (step 2) is what stops it being deleted. |
+| `products/<product>/snapshot-*.html`         | The product page enrichment fetched                                                               | Re-fetchable. The extracted fields are already in D1; a lost snapshot only means re-running extraction has to fetch the page again.                                                                                          |
+| `health-probe`                               | `/api/health`'s probe (a `head`, never written)                                                   | Nothing.                                                                                                                                                                                                                     |
 
 **`dialed-imports` (`IMPORTS`)** holds uploaded `.fit`/`.gpx`/`.tcx` files
 under `imports/<user>/<import>.<ext>`, for as long as the run (§2, D-110),
