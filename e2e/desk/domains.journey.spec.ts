@@ -50,7 +50,9 @@ test("an operator denies a domain and undenies it", async ({ page }) => {
     await expect(row("bit.ly")).toContainText("seed");
 
     await scene(page, "A pasted link is asked about as the site it will store");
-    await page.getByLabel("Domain").fill(`https://www.${site}/page?x=1`);
+    await page
+      .getByLabel("Domain", { exact: true })
+      .fill(`https://www.${site}/page?x=1`);
     await page.getByLabel("Why · for you only").fill("journey: fake shop");
     await page.getByRole("button", { name: "Deny domain" }).click();
     await expect(
