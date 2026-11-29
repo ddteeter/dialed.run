@@ -43,7 +43,7 @@ describe("the firings and the queue get their jobs from the dispatch", () => {
       /const liveUpkeep: Upkeep = \{\s*purgeAccounts: \(anomalies\) =>\s*purgeDueAccounts\(anomalies, livePurgeDeps\(\{ forgetMaker \}\)\),\s*sweepExports,\s*rescreenHandles: rescreenHandlesFromEnv,\s*linkProducts: linkTypedGarments,\s*sweepAuthRows: sweepExpiredAuthRows,\s*forgetAnsweredRequests,\s*sweepCopyrightHolds,\s*\};/u,
     );
     expect(code).toContain(
-      "const upkeep: Upkeep = { ...liveUpkeep, ...handedIn };",
+      "const upkeep: Upkeep = { ...liveUpkeep, ...options?.upkeep };",
     );
   });
 
@@ -68,7 +68,7 @@ describe("the firings and the queue get their jobs from the dispatch", () => {
       /import \{[^}]*\bdailySpeed,\s*hourlySpeed,[^}]*\} from "\.\/modules\/ops\/speed";/u,
     );
     expect(code).toMatch(
-      /handleScheduled\(controller, undefined, \{\s*speed: \(today, anomalies\) =>\s*dailySpeed\(today, anomalies, speedDigestDepsFromEnv\(isKnownRoute\)\),\s*speedHourly: \(now, report\) =>\s*hourlySpeed\(now, report, hourlySpeedDepsFromEnv\(isKnownRoute\)\),\s*\}\)/u,
+      /handleScheduled\(controller, \{\s*upkeep: \{\s*speed: \(today, anomalies\) =>\s*dailySpeed\(today, anomalies, speedDigestDepsFromEnv\(isKnownRoute\)\),\s*speedHourly: \(now, report\) =>\s*hourlySpeed\(now, report, hourlySpeedDepsFromEnv\(isKnownRoute\)\),\s*\},\s*\}\)/u,
     );
     expect(code).toContain(
       "const isKnownRoute = knownRoutes(() => createRouter({ routeTree }));",
