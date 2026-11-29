@@ -13,7 +13,6 @@ import {
 } from "../../../../lib/photo-constraints";
 import {
   bandFloorC,
-  formatTemp,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
@@ -777,10 +776,15 @@ function MostLikely({
   onChange: (itemIds: readonly string[]) => void;
 }>): JSX.Element | undefined {
   const fromId = useId();
+  // Feels-like, the number the suggestion is matched on (#1256; the
+  // owner's words, 2026-11-29): "No usual kit at feels 37° yet."
   const temp =
     conditions === undefined
       ? undefined
-      : formatTemp(conditions.tempC, units.temp);
+      : measuredLine(
+          [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
+          units,
+        ).shown;
 
   if (suggestion === undefined) {
     return (
@@ -837,6 +841,7 @@ function MostLikely({
   // since, or gone — is not drawn, so it is not sent either. The server
   // refuses a retired one regardless.
   const shown = suggestion.itemIds.filter((itemId) => names.has(itemId));
+  const from = conditionsWords(suggestion.conditions, units);
 
   return (
     <div
@@ -848,7 +853,7 @@ function MostLikely({
       className="flex flex-col gap-3 rounded-card bg-hi-viz p-4 text-accent-ink"
     >
       <Mono step="xs" id={fromId}>
-        Most likely · from {conditionsWords(suggestion.conditions, units)},{" "}
+        Most likely · from {from},{" "}
         {dayLabel(suggestion.createdAt, suggestion.conditions.timeZone)}
       </Mono>
       {/* The pieces as outlined mono pills, and Change as the outlined

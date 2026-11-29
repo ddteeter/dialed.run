@@ -156,7 +156,9 @@ function candidate(
   return {
     entryId: "01PREV",
     itemIds: [HOUDINI, TIGHTS],
-    conditions: { ...conditions, tempC: 6 },
+    // Feels 4°C, 39°F: what the card says it is from (#1256), never the
+    // 43°F air.
+    conditions: { ...conditions, tempC: 6, feelsLikeC: 4 },
     // 2026-08-14T12:00Z — a Friday in Chicago.
     createdAt: Math.floor(Date.UTC(2026, 7, 14, 12) / 1000),
     feelsLikeDeltaC: 1.4,
@@ -590,7 +592,7 @@ describe("AttachKit: most likely", () => {
     expect(waiting).toHaveAttribute("aria-busy", "true");
     expect(within(waiting).getByText("Most likely")).toBeVisible();
     expect(
-      within(waiting).getByText("Checking what you wore at 41°"),
+      within(waiting).getByText("Checking what you wore at feels 37°"),
     ).toBeVisible();
     expect(waiting.querySelectorAll(".breathe")).toHaveLength(2);
 
@@ -668,7 +670,7 @@ describe("AttachKit: most likely", () => {
     // "One line, no card: an empty card is a promise we're not keeping."
     await renderWithRouter(attach());
 
-    const none = await screen.findByText("No usual kit at 41° yet.");
+    const none = await screen.findByText("No usual kit at feels 37° yet.");
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "none");
     expect(block).toContainElement(none);
@@ -700,7 +702,9 @@ describe("AttachKit: most likely", () => {
       attach({ prefillFor: () => Promise.reject(new Error("D1 down")) }),
     );
 
-    expect(await screen.findByText("No usual kit at 41° yet.")).toBeVisible();
+    expect(
+      await screen.findByText("No usual kit at feels 37° yet."),
+    ).toBeVisible();
   });
 
   it("offers the suggestion: where it is from, the pieces, and one tap", async () => {
@@ -709,7 +713,7 @@ describe("AttachKit: most likely", () => {
     );
 
     const card = await screen.findByText(
-      "Most likely · from 43° damp, Fri Aug 14",
+      "Most likely · from feels 39° damp, Fri Aug 14",
     );
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "suggestion");
@@ -766,7 +770,7 @@ describe("AttachKit: most likely", () => {
     const from = screen.getByText(/Most likely · from/);
     expect(change).toHaveAttribute("aria-describedby", from.id);
     expect(change).toHaveAccessibleDescription(
-      "Most likely · from 43° damp, Fri Aug 14",
+      "Most likely · from feels 39° damp, Fri Aug 14",
     );
     await user.click(change);
     expect(screen.getByText("6.2 mi · 41°F damp · 1 piece")).toBeVisible();
@@ -836,7 +840,7 @@ describe("AttachKit: the closet picker", () => {
     const list = region("kit-list");
     expect(within(list).getByText("Tops · 2 of 3 match")).toBeVisible();
     expect(within(list).getByText("Bottoms · 1 of 1 match")).toBeVisible();
-    // The conditions filter is on: the singlet has no history at 41°.
+    // The conditions filter is on: the singlet has no history at feels 37°.
     expect(within(list).queryByRole("button", { name: "Singlet" })).toBeNull();
     // Hands and head are a chip, not a row.
     expect(within(list).queryByRole("button", { name: "Gloves" })).toBeNull();
@@ -869,7 +873,7 @@ describe("AttachKit: the closet picker", () => {
 
     // The drawn conditions first, then the sheet's own words for it.
     const filter = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     expect(filter).toHaveAttribute("aria-pressed", "true");
     await user.click(filter);
@@ -1091,7 +1095,9 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     // The hairline pill, control-height, as the pushed page's Done is
     // (R58·302): one Done for both.
     expect(done).toHaveClass("min-h-control");
-    expect(within(sheet).getByText("2 of 3 match 41° damp")).toBeVisible();
+    expect(
+      within(sheet).getByText("2 of 3 match feels 37° damp"),
+    ).toBeVisible();
     expect(within(sheet).getByText("0 selected")).toBeVisible();
     expect(within(sheet).getByText("Hidden by the filter · 1")).toBeVisible();
     expect(
@@ -1237,6 +1243,146 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     expect(
       within(sheet).getByRole("checkbox", { name: "Tights" }),
     ).toBeVisible();
+  });
+});
+
+/**
+ * Pick the singlet, which the filter hides, from A2b's Tops with the
+ * sheet's filter off, and come back to A2.
+ */
+async function pickTheSingletUnderAll(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<void> {
+  await user.click(screen.getByRole("button", { name: "All Tops" }));
+  const sheet = await screen.findByRole("dialog", { name: "Tops" });
+  await user.click(
+    within(sheet).getByRole("button", { name: "Matches conditions" }),
+  );
+  await user.click(within(sheet).getByRole("checkbox", { name: "Singlet" }));
+  await user.click(within(sheet).getByRole("button", { name: "Done" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+}
+
+describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
+  it("draws a piece picked under ALL › as a pressed tile after the matches, with the filter still on", async () => {
+    // Design 376 (#1305) is open: a plain pressed tile is the guess.
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+
+    await pickTheSingletUnderAll(user);
+
+    const list = region("kit-list");
+    const singlet = within(list).getByRole("button", { name: "Singlet" });
+    expect(singlet).toHaveAttribute("aria-pressed", "true");
+    // The row's tiles, in order: the matches, then the picked piece.
+    expect(
+      [...(singlet.parentElement?.children ?? [])].map(
+        (tile) => tile.textContent,
+      ),
+    ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier", "TopSinglet"]);
+    expect(
+      screen.getByRole("button", {
+        name: "feels 37° damp, matches conditions",
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    // The row still says what matches; the count of what shows grows.
+    expect(within(list).getByText("Tops · 2 of 3 match")).toBeVisible();
+    expect(screen.getByText("Showing 5 of 5")).toBeVisible();
+  });
+
+  it("keeps a piece unpicked on A2 in its row, so it never vanishes under the finger", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+    await pickTheSingletUnderAll(user);
+
+    const singlet = screen.getByRole("button", { name: "Singlet" });
+    await user.click(singlet);
+
+    expect(singlet).toBeVisible();
+    expect(singlet).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Showing 5 of 5")).toBeVisible();
+  });
+
+  it("hides a piece the filter hides once it has left the kit in A2b", async () => {
+    // Only a press on A2 keeps a piece there: unpicked in the sheet, it
+    // goes back behind the filter.
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+    await pickTheSingletUnderAll(user);
+
+    await user.click(screen.getByRole("button", { name: "All Tops" }));
+    const sheet = await screen.findByRole("dialog", { name: "Tops" });
+    await user.click(
+      within(sheet).getByRole("button", { name: "Matches conditions" }),
+    );
+    await user.click(within(sheet).getByRole("checkbox", { name: "Singlet" }));
+    await user.click(within(sheet).getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    expect(screen.queryByRole("button", { name: "Singlet" })).toBeNull();
+    expect(screen.getByText("Showing 4 of 5")).toBeVisible();
+  });
+
+  it("counts a picked piece in what the filter shows, as it turns off and on", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+    await pickTheSingletUnderAll(user);
+
+    const filter = screen.getByRole("button", {
+      name: "feels 37° damp, matches conditions",
+    });
+    await user.click(filter);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
+    await user.click(filter);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
+    expect(screen.getByRole("button", { name: "Singlet" })).toBeVisible();
+  });
+
+  it("counts a picked piece the filter hides on its + CATEGORY chip", async () => {
+    // Design 377 (#1306) is open: the chip's count is the guess.
+    const mittens = "01HQA00000000000000000000F";
+    const withMittens = context({
+      groups: [
+        {
+          group: "hands_head",
+          items: [
+            piece(GLOVES, "Gloves", { category: "gloves", typeWord: "Gloves" }),
+            piece(mittens, "Mittens", {
+              category: "gloves",
+              typeWord: "Gloves",
+              matches: false,
+            }),
+          ],
+          matchCount: 1,
+          hiddenByFilterCount: 1,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    await renderWithRouter(attach({ context: withMittens }));
+    expect(
+      screen.getByRole("button", { name: "+ Hands / head 1" }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "+ Hands / head 1" }));
+    const sheet = await screen.findByRole("dialog", { name: "Hands / head" });
+    await user.click(
+      within(sheet).getByRole("button", { name: "Matches conditions" }),
+    );
+    await user.click(within(sheet).getByRole("checkbox", { name: "Mittens" }));
+    await user.click(within(sheet).getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    expect(
+      screen.getByRole("button", { name: "+ Hands / head 2" }),
+    ).toBeVisible();
+    expect(screen.getByText("Showing 2 of 2")).toBeVisible();
   });
 });
 
@@ -2081,7 +2227,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
     await renderWithRouter(attach());
 
     const chip = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     // A pill sized to its words, hit at 44 by the seam.
     expect(chip).toHaveClass("target-seam", "h-8", "rounded-pill");
@@ -2101,7 +2247,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
       name: "Or pick from the closet",
     });
     const chip = screen.getByRole("button", {
-      name: "41° damp, matches conditions",
+      name: "feels 37° damp, matches conditions",
     });
     expect(heading.nextElementSibling).toBe(chip.parentElement);
     expect(chip.parentElement?.firstElementChild).toBe(chip);
@@ -2172,7 +2318,7 @@ describe("AttachKit: the suggestion and waiting cards (Round 55 · 240)", () => 
     await renderWithRouter(attach({ prefillFor: neverSettles }));
 
     const words = within(region("most-likely")).getByText(
-      "Checking what you wore at 41°",
+      "Checking what you wore at feels 37°",
     );
     const label = words.parentElement;
     expect(label).toHaveClass("justify-items-start");
@@ -2225,7 +2371,7 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
     expect(title).toHaveClass("font-display", "text-title");
     // Rule 04: the page's h1 is the only one exposed; A2's is hidden under it.
     expect(screen.getAllByRole("heading", { level: 1 })).toStrictEqual([title]);
-    expect(within(page).getByText("2 of 3 match 41° damp")).toBeVisible();
+    expect(within(page).getByText("2 of 3 match feels 37° damp")).toBeVisible();
     const card = within(page).getByRole("list");
     expect(card).toHaveClass("rounded-card", "border", "bg-panel");
     expect(within(card).getAllByRole("checkbox")).toHaveLength(2);

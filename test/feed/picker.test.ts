@@ -19,14 +19,21 @@ import { makeItem, makeUser, resetTables } from "./helpers";
  * offering half the closet.
  */
 
+/**
+ * The filter reads the run's **feels-like** (#1256; the owner,
+ * 2026-11-28: "Everyone is going to be perceiving everything through
+ * perceived temp"). The air is set well away from it, so every range test
+ * below fails if the air reaches the match instead: 12° is outside 0–10
+ * and inside 10–20.
+ */
 const CONDITIONS: Conditions = {
-  tempC: 5,
-  feelsLikeC: 3,
+  tempC: 12,
+  feelsLikeC: 5,
   precipMm: 0,
   windKph: 10,
   condition: "clear",
   source: "visualcrossing",
-  span: { minTempC: 5, maxTempC: 5, minFeelsLikeC: 3, maxFeelsLikeC: 3 },
+  span: { minTempC: 12, maxTempC: 12, minFeelsLikeC: 5, maxFeelsLikeC: 5 },
 };
 
 function db() {
@@ -69,8 +76,27 @@ describe("pickerGroups", () => {
     });
   });
 
+  it("matches on the run's feels-like, never its air temperature", async () => {
+    // A piece for the 12° air and a piece for the 5° feels-like: only the
+    // second is the run's kit.
+    const userId = await makeUser();
+    const forTheAir = await makeItem({ userId, name: "For the air" });
+    const forTheFeel = await makeItem({ userId, name: "For the feel" });
+    await withRange(forTheAir, 11, 14);
+    await withRange(forTheFeel, 4, 6);
+
+    const [group] = await pickerGroups(userId, CONDITIONS);
+    const matches = new Map(
+      group?.items.map((item) => [item.name, item.matches]),
+    );
+
+    expect(matches.get("For the feel")).toBe(true);
+    expect(matches.get("For the air")).toBe(false);
+    expect(group?.matchCount).toBe(1);
+  });
+
   it("takes both ends of the range as matching", async () => {
-    // 5°C against a 5–10 garment and against a 0–5 one: a runner looking
+    // Feels 5°C against a 5–10 garment and against a 0–5 one: a runner looking
     // at exactly the boundary temperature should see both.
     const userId = await makeUser();
     const atLow = await makeItem({ userId, name: "Low bound" });
@@ -144,7 +170,7 @@ describe("pickerGroups", () => {
   });
 
   it("does not match an item whose range starts above the conditions", async () => {
-    // Both ends have to be checked: a 10-20 garment is wrong for 5 degrees
+    // Both ends have to be checked: a 10-20 garment is wrong for feels 5 degrees
     // even though its upper bound is comfortably above.
     const userId = await makeUser();
     const tooWarm = await makeItem({ userId, name: "Summer only" });

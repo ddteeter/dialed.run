@@ -66,6 +66,18 @@ function plain(rows: readonly (readonly string[])[]): string[][] {
 
 const MOST_LIKELY = '[data-slot="most-likely"]';
 
+/**
+ * The board's Most likely words with design 295's recorded change (#1256;
+ * docs/design-deltas/295-kit-picker.md): the card names the run's
+ * feels-like, where round 22 drew its air. The fixtures' morning is 41°F
+ * air and feels 36°F.
+ */
+function asRecorded(rows: readonly (readonly string[])[]): string[][] {
+  return rows.map((row) =>
+    row.map((cell) => cell.replace("AT 41°", "AT FEELS 36°")),
+  );
+}
+
 test.describe("A2 · before a suggestion", () => {
   let seeded: Seeded;
   let runId: string;
@@ -123,7 +135,9 @@ test.describe("A2 · before a suggestion", () => {
     const waiting = page.locator(MOST_LIKELY);
     await expect(waiting).toHaveAttribute("data-state", "waiting");
     await expect(waiting).toHaveAttribute("aria-busy", "true");
-    expect(await signatureOf(page, MOST_LIKELY)).toEqual(drawnWaiting);
+    expect(await signatureOf(page, MOST_LIKELY)).toEqual(
+      asRecorded(drawnWaiting),
+    );
     const look = await lookOf(page, MOST_LIKELY);
     expect(colorRole(look.fill)).toBe(colorRole(drawnWaitingLook.fill));
     expect(look.borderStyle).toBe(drawnWaitingLook.borderStyle);
@@ -164,7 +178,7 @@ test.describe("A2 · before a suggestion", () => {
       timeout: 15_000,
     });
     expect(plain(await signatureOf(page, MOST_LIKELY))).toEqual(
-      plain(drawnNone),
+      plain(asRecorded(drawnNone)),
     );
     const look = await lookOf(page, MOST_LIKELY);
     expect(colorRole(look.fill)).toBe(colorRole(drawnNoneLook.fill));

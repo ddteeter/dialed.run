@@ -2,10 +2,8 @@ import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
-import {
-  formatTemp,
-  precipClassOf,
-} from "../../../../lib/contracts/temperature";
+import { measuredLine } from "../../../../lib/contracts/measures";
+import { precipClassOf } from "../../../../lib/contracts/temperature";
 import { Bracketed, FieldMessage, Icon, Mono, Sheet } from "../../../../ui";
 import type { Conditions } from "../../../../lib/contracts";
 import { uiGroupLabels } from "../../groups";
@@ -42,6 +40,38 @@ function everything(group: PickerGroup): readonly PickerItem[] {
 }
 
 /**
+ * What A2 shows with the filter on: the matches, and **every piece in the
+ * kit**, whether or not it matches (#1257; the owner, 2026-11-28: a piece
+ * picked under ALL › gave no sign on A2, "That seems confusing"). A piece
+ * pressed on A2 stays too after it leaves the kit, until the page is left,
+ * so a tile never vanishes under the finger that unpicked it. Each keeps
+ * its place in `pickerGroups`' order, so a picked piece the filter hides
+ * comes after the matches.
+ *
+ * **A marked guess** until Design answers: drawn as a pressed tile, with
+ * no mark of its own (Design 376, #1305), and counted on its `+ CATEGORY`
+ * chip (Design 377, #1306).
+ */
+function useMatchingOrKept(selected: ReadonlySet<string>): {
+  matchingOrKept: Shown;
+  keep: (itemId: string) => void;
+} {
+  const [pressedHere, setPressedHere] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  return {
+    matchingOrKept: (group) =>
+      group.items.filter(
+        (item) =>
+          item.matches || selected.has(item.id) || pressedHere.has(item.id),
+      ),
+    keep: (itemId) => {
+      setPressedHere((before) => new Set(before).add(itemId));
+    },
+  };
+}
+
+/**
  * "Tops · 4 of 14 match" with the filter on; "Tops · 14" with it off or
  * with nothing to match against — the count is the sentence, and it says
  * how much the filter is hiding.
@@ -55,10 +85,21 @@ function totalLine(group: PickerGroup): string {
 }
 
 /**
-The conditions as the filter chip names them — "41° damp".
-*/
+ * The conditions as the filter chip names them — "feels 37° damp".
+ * Feels-like, because it is the number the filter matches on (#1256; the
+ * owner's words, 2026-11-29), in `measuredLine`'s own feels-like form, as
+ * the This run card draws it.
+ */
 export function conditionsWords(conditions: Conditions, units: Units): string {
-  return `${formatTemp(conditions.tempC, units.temp)} ${precipClassOf(conditions.precipMm)}`;
+  return measuredLine(
+    [
+      [
+        { kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" },
+        { kind: "word", word: precipClassOf(conditions.precipMm) },
+      ],
+    ],
+    units,
+  ).shown;
 }
 
 /**
@@ -225,14 +266,15 @@ export function KitList({
 }>): JSX.Element {
   const rows = groups.filter((group) => ROW_GROUPS.has(group.group));
   const chips = groups.filter((group) => !ROW_GROUPS.has(group.group));
-  const shown: Shown = isFiltered ? matchingOnly : everything;
+  const { matchingOrKept, keep } = useMatchingOrKept(selected);
+  const shown: Shown = isFiltered ? matchingOrKept : everything;
   // What a press does at this width, said before it is pressed: a sheet
   // below the desk, a push at it (Round 54 · 164.3).
   const opens = useIsAtDesk() ? undefined : "dialog";
   const countLine = isFiltered ? matchLine : totalLine;
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   const showingLine = (isOn: boolean): string => {
-    const showOf = isOn ? matchingOnly : everything;
+    const showOf = isOn ? matchingOrKept : everything;
     const count = groups.reduce((sum, group) => sum + showOf(group).length, 0);
     return `Showing ${String(count)} of ${String(total)}`;
   };
@@ -299,6 +341,7 @@ export function KitList({
                   item={item}
                   pressed={selected.has(item.id)}
                   onToggle={() => {
+                    keep(item.id);
                     onToggle(item.id);
                   }}
                 />

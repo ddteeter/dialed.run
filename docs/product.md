@@ -81,7 +81,9 @@ call-epic screens.
 2. **Attach the kit** (A2): pre-filled from the nearest-conditions previous
    entry ("MOST LIKELY · FROM 43° DAMP, AUG 14"); "That's it" is the whole
    interaction on a normal day. Otherwise the condition-filtered picker with
-   the A2b category sheet. Optional photos (≤4). Picker chips show brand +
+   the A2b category sheet: it filters on the run's feels-like temperature
+   and says so ("feels 37° damp", #1256), and a piece in the kit always
+   shows on A2, filtered or not (#1257). Optional photos (≤4). Picker chips show brand +
    model where known, category noun where generic (D-28).
 3. **Verdict** (A3): one tap on the 5-point scale, optional tags, optional
    per-item flags. The "noted" confirmation shows the updated band count —
