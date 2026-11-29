@@ -49,7 +49,11 @@ working, so dropping that resubmit is the guard doing its job.
 `useAuthForm` passes through and inherits the change. Every navigating
 `onSuccess` must hand back the navigation's promise. The onboarding routes do
 `{ void navigate(...) }`, so they become `() => navigate(...)`, with their
-prop types widened to `() => void | Promise<void>`.
+prop types widened to `() => void | Promise<void>`. `HandleForm`'s `settle`
+returns its `onClaimed`. An `onSuccess` that waits on other work stays pending
+through it too. VerdictForm's waits on Noted's stat, and the button now says
+Logging until the receipt is up, where before it rested for a moment first.
+`useControlAction` already held pending through its `onSuccess`.
 
 ## Contract touches
 
@@ -71,9 +75,14 @@ prop types widened to `() => void | Promise<void>`.
   guard refuses, it shows the new line and Reload, which reloads.
 - `test/ui/submit-pending.dom.test.tsx` (new file, because `form.dom.test.tsx`
   is held): pending holds until `onSuccess` settles, a resubmit during it is
-  dropped, and pending rests after a staying success. One existing
-  `form.dom.test.tsx` assertion ("came to rest") has to wait for the grace,
-  so this PR edits the held file and its push waits on #1301.
+  dropped, pending rests after a staying success, and `useAuthForm` and
+  `HandleForm` hand their navigation through. Two tests in the held
+  `form.dom.test.tsx` checked for rest straight after "Saved.", and now
+  wait out the grace, so this PR's push waits on #1301.
+  `verdict-form.dom.test.tsx` now expects Logging while the stat is out.
+  In `takedown-pages.dom.test.tsx`, a test pressed Decline in the gap
+  before its row settled. It drops that press (Enter had already sent the
+  decision).
 - e2e: none new. The journeys already cross sign-up and log-in. The demo
   video shows log-in's button pending through the navigation.
 

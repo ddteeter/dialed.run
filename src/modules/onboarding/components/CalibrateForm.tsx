@@ -86,9 +86,10 @@ export type CalibrateFormProps = Readonly<{
   /**
    * Where the form goes once saved. A prop rather than a `navigate`
    * inside the action, because the contract is announce-*then*-move
-   * (R-44).
+   * (R-44). It returns the navigation, so Save keeps working until the
+   * page has gone (#1254).
    */
-  onSaved: () => void;
+  onSaved: () => void | Promise<void>;
 }>;
 
 /**

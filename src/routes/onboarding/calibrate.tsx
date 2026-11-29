@@ -41,9 +41,7 @@ function CalibratePage() {
           locate={geolocate}
           lookUpCity={lookUpCityFn}
           saveCalibration={saveCalibrationFn}
-          onSaved={() => {
-            void navigate({ to: "/onboarding/taplist" });
-          }}
+          onSaved={() => navigate({ to: "/onboarding/taplist" })}
         />
       </Page>
     </OnboardingShell>

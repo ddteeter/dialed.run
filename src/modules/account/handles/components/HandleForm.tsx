@@ -93,9 +93,10 @@ export function HandleForm({
   successMessage: string;
   /**
    * Where the form goes next, handed the handle now held. A prop, because
-   * the contract is announce-then-move.
+   * the contract is announce-then-move. It returns the navigation, so the
+   * button keeps working until the page has gone (#1254).
    */
-  onClaimed?: ((username: string) => void) | undefined;
+  onClaimed?: ((username: string) => void | Promise<void>) | undefined;
   /**
    * Au7's noun, should the session lapse (D-155): Settings › Username is
    * a settings form, O0 is not one of the three and carries the page.
@@ -115,9 +116,9 @@ export function HandleForm({
    * a held handle moves on, and the cap's answer is kept for its band.
    * One handler for both, so neither branch is one the hook never takes.
    */
-  function settle(result: HandleClaim): void {
-    if (result.kind === "claimed") onSuccess(result.username);
-    else setLimited(result);
+  function settle(result: HandleClaim): void | Promise<void> {
+    if (result.kind === "claimed") return onSuccess(result.username);
+    setLimited(result);
   }
   const form = useFormSubmit({
     schema: usernameInput,
@@ -136,7 +137,10 @@ export function HandleForm({
     // and nothing is announced as saved.
     refusal: {
       matches: (result) => capRefusal(result) !== undefined,
-      answer: settle,
+      // A refusal's answer is not awaited; only a save's move is (#1254).
+      answer: (result) => {
+        void settle(result);
+      },
       said: capSaid,
     },
     carry,

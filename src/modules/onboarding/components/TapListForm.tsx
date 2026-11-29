@@ -106,7 +106,10 @@ export function TapListForm({
   */
   fold: number;
   saveTapList: (input: { data: TapListSelection }) => Promise<unknown>;
-  onSaved: () => void;
+  /**
+  Where it goes once saved, returning the navigation so Save keeps working until the page has gone (#1254).
+  */
+  onSaved: () => void | Promise<void>;
   /**
    * Every step past O1 is skippable and a runner who bails still has a
    * working app (packet requirement 4). Skip writes nothing — it is not a

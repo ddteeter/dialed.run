@@ -24,8 +24,11 @@ function TapListPage() {
   const navigate = useNavigate();
   // Both Next and Skip land on P2.5, which is itself skippable — the flow
   // is a chain of offers, not a funnel with a gate in it.
+  // Saved hands back the navigation, so Save keeps working until P2.5 is
+  // up (#1254); Skip is a press with nothing to wait on.
+  const next = () => navigate({ to: "/onboarding/name" });
   const done = () => {
-    void navigate({ to: "/onboarding/name" });
+    void next();
   };
 
   return (
@@ -39,7 +42,7 @@ function TapListPage() {
           entries={starter.entries}
           fold={starter.fold}
           saveTapList={addFromTapListFn}
-          onSaved={done}
+          onSaved={next}
           onSkip={done}
         />
       </Page>

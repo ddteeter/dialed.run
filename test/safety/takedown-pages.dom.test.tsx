@@ -1033,10 +1033,12 @@ describe("Review · removal requests", () => {
       expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
     });
     await user.click(screen.getByRole("button", { name: "Decline" }));
-    // A key that is not Esc leaves the question up.
+    // A key that is not Esc leaves the question up, and Enter is the
+    // answer's own submit: it sends the reason that was kept. (A press of
+    // Decline after it used to land in the gap before the row settled;
+    // the form now stays pending until it has, #1254.)
     await user.keyboard("{Enter}");
     expect(part("decline")).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: "Decline" }));
     expect(decide).toHaveBeenCalledWith({
       data: {
         requestId: "01JREQUEST0000000000000001",

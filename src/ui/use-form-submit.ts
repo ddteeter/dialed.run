@@ -335,6 +335,12 @@ export interface UseFormSubmitOptions<TSchema extends z.ZodType, TResult> {
    */
   schema: TSchema;
   action: (values: z.output<TSchema>) => Promise<TResult>;
+  /**
+   * Runs after the success is announced, with the form still pending. One
+   * that navigates **returns the navigation's promise**, so the button
+   * keeps working until the page has gone (#1254); a `void navigate(…)`
+   * brings it to rest under a page that is leaving.
+   */
   onSuccess?: (data: TResult) => void | Promise<void>;
   /**
    * The live-region sentence on success, e.g. "Run logged.", or one read
@@ -620,14 +626,12 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
             ? successMessage
             : successMessage(result),
         );
-        // The submission is over at this point, and the guard is
-        // per-submission rather than a latch — so release it before the
-        // announce-and-move below, which is aftermath rather than part of
-        // the attempt. Leaving it held made a resubmit land inside the
-        // grace period and be silently dropped.
-        setPending(false);
-        inFlight.current = false;
-        // Announce, then move — see `announced` above (R-44).
+        // Announce, then move — see `announced` above (R-44). Still
+        // pending, guard held, until `onSuccess` settles (#1254): one that
+        // navigates hands back the navigation, and the form unmounts with
+        // its button still working; one that stays settles at once, and
+        // the `finally` brings the form to rest. A press meanwhile is
+        // dropped, as any press is while the button says it is working.
         await announced();
         await onSuccess?.(result);
       } catch (error: unknown) {

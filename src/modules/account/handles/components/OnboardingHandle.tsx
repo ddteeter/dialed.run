@@ -23,7 +23,7 @@ function KeepPlaceholder({
 }: Readonly<{
   current: string;
   keep: () => Promise<unknown>;
-  onKept: () => void;
+  onKept: () => void | Promise<void>;
 }>): JSX.Element {
   const keeping = useControlAction<[]>({
     kicker: "Not kept",
@@ -72,13 +72,13 @@ export function OnboardingHandle({
   claim: (input: { data: { username: string } }) => Promise<HandleClaim>;
   keep: () => Promise<unknown>;
   /**
-  After the first pick: on to O1.
+  After the first pick: on to O1. Each returns its navigation, so the button keeps working until the page has gone (#1254).
   */
-  onFirstHandle: () => void;
+  onFirstHandle: () => void | Promise<void>;
   /**
   After Save username or Keep: home.
   */
-  onRepicked: () => void;
+  onRepicked: () => void | Promise<void>;
 }>): JSX.Element {
   return (
     <HandleStep notice={notice}>
