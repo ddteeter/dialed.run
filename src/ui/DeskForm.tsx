@@ -66,6 +66,13 @@ export function DeskForm({
     <form
       ref={form.formRef}
       noValidate
+      // Before hydration a press is the browser's own submit, and a GET
+      // would put every field, a ban's reason or a pasted link, in the
+      // URL and the operator's history (#1313). A POST to a Desk page
+      // renders the page again and does nothing with its body: no Desk
+      // page with a form has a server handler (review-photo answers GET
+      // alone), and the writes are server functions at their own URLs.
+      method="post"
       aria-labelledby={title === undefined ? undefined : headingId}
       // A Desk form keeps the 620 column, on Review's and Runners' wide
       // pages too (168.3); on a column page it is already that wide.

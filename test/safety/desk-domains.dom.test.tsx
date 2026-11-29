@@ -61,7 +61,8 @@ async function fillIn(
   domain: string,
   reason: string,
 ) {
-  if (domain !== "") await user.type(screen.getByLabelText("Domain"), domain);
+  if (domain !== "")
+    await user.type(screen.getByLabelText("Domain", { exact: true }), domain);
   if (reason !== "") {
     await user.type(screen.getByLabelText("Why · for you only"), reason);
   }
@@ -73,10 +74,12 @@ describe("Deny domain", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Denied domains" }),
     ).toBeVisible();
-    expect(screen.getByLabelText("Domain")).toHaveAccessibleDescription(
+    expect(
+      screen.getByLabelText("Domain", { exact: true }),
+    ).toHaveAccessibleDescription(
       "A link or a host. Every host under it is denied too.",
     );
-    expect(screen.getByLabelText("Domain")).toHaveAttribute(
+    expect(screen.getByLabelText("Domain", { exact: true })).toHaveAttribute(
       "autocomplete",
       "off",
     );
@@ -87,6 +90,15 @@ describe("Deny domain", () => {
     expect(
       screen.getByRole("button", { name: "Deny domain" }),
     ).toBeInTheDocument();
+  });
+
+  it("posts, so an unhydrated press never puts the reason in a URL (#1313)", async () => {
+    await renderDomains();
+    const form = screen
+      .getByLabelText("Domain", { exact: true })
+      .closest("form");
+    expect(form).toHaveAttribute("method", "post");
+    expect(form).not.toHaveAttribute("action");
   });
 
   it("says what is missing, and denies nothing", async () => {
@@ -131,7 +143,7 @@ describe("Deny domain", () => {
     sent.resolve({ denied: true });
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Domain")).toHaveValue("");
+      expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue("");
     });
     expect(
       screen.getByText("spam.example denied.", {
@@ -142,7 +154,7 @@ describe("Deny domain", () => {
     expect(deny).toHaveBeenCalledWith({
       data: { domain: "spam.example", reason: "fraud" },
     });
-    expect(screen.getByLabelText("Domain")).toHaveValue("");
+    expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue("");
     expect(screen.getByLabelText("Why · for you only")).toHaveValue("");
     expect(screen.queryByText(/New links to it/u)).toBeNull();
     expect(
@@ -154,7 +166,7 @@ describe("Deny domain", () => {
     const { deny, user } = await renderDomains();
     await fillIn(user, "spam.example", "fraud");
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
-    await user.type(screen.getByLabelText("Domain"), "s");
+    await user.type(screen.getByLabelText("Domain", { exact: true }), "s");
 
     expect(screen.queryByText(/New links to it/u)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
@@ -183,7 +195,9 @@ describe("Deny domain", () => {
 
     expect(screen.queryByText(/New links to it/u)).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-    expect(screen.getByLabelText("Domain")).toHaveValue("spam.example");
+    expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue(
+      "spam.example",
+    );
     expect(deny).not.toHaveBeenCalled();
   });
 });
@@ -216,8 +230,11 @@ describe("what Deny sends", () => {
     );
     const again = await screen.findByRole("button", { name: "Try again" });
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    await user.clear(screen.getByLabelText("Domain"));
-    await user.type(screen.getByLabelText("Domain"), "second.example");
+    await user.clear(screen.getByLabelText("Domain", { exact: true }));
+    await user.type(
+      screen.getByLabelText("Domain", { exact: true }),
+      "second.example",
+    );
 
     await user.click(again);
 
