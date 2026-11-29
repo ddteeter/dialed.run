@@ -6,6 +6,7 @@ import { FormStatus, Icon, Page } from "../../../ui";
 import type { CurrentSettings } from "../profile";
 import type { SettingsSection } from "../route-decisions";
 import type { PublicProfileState } from "../public-profile";
+import { CalibrateForm, type CalibrateFormProps } from "./CalibrateForm";
 import { NoHandleYet, type PickUsernameForm } from "./PickUsername";
 import {
   DEFAULT_MOVED_LINE,
@@ -93,6 +94,7 @@ export function SettingsSubPage({
 const SECTION_TITLES: Readonly<Record<SettingsSection, string>> = {
   units: "Units",
   sharing: "Privacy",
+  calibration: "How you run",
 };
 
 /**
@@ -133,13 +135,18 @@ type SectionPageProps = Readonly<{
    * waits for: if it fails the tag stays, and the page works the same.
    */
   markPrivacySeen: () => Promise<unknown>;
+  /**
+   * How you run's form: O1's question, started on what is saved (#1134).
+   * Everything but the start, which this page reads from `current`.
+   */
+  calibrate: Omit<CalibrateFormProps, "start">;
 }>;
 
 /**
  * One sub-page: its title, the way back, and its own small form.
  */
 export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
-  const { section, current, saveUnits } = props;
+  const { section, current, saveUnits, calibrate } = props;
   return (
     <PickedSubPage
       section={section}
@@ -147,6 +154,17 @@ export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
       pages={{
         units: <UnitsForm current={current} saveUnits={saveUnits} />,
         sharing: <PrivacySections {...props} />,
+        calibration: (
+          <CalibrateForm
+            {...calibrate}
+            start={{
+              from: "profile",
+              units: { temp: current.tempUnit, distance: current.distanceUnit },
+              thermalLevel: current.thermalLevel,
+              place: current.place,
+            }}
+          />
+        ),
       }}
     />
   );

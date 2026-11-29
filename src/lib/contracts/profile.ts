@@ -84,12 +84,38 @@ export function thermalOffsetLabel(level: number, unit: TempUnit): string {
   return `${sign}${String(degrees).replace("-", "\u{2212}")}°`;
 }
 
+/**
+ * The five answers. `label` is how O1 offers each one, and `short` is how
+ * Settings' How you run row says it mid-sentence: "Currently {short},
+ * {offset} offset" (U1 draws "Currently average"). The other four `short`
+ * words are a proposal waiting on the owner (design 294).
+ */
 export const thermalScale = [
-  { value: 2, token: "always_freezing", label: "Always freezing" },
-  { value: 1, token: "little_cold", label: "Run a little cold" },
-  { value: 0, token: "average", label: "About average" },
-  { value: -1, token: "little_warm", label: "Run a little warm" },
-  { value: -2, token: "sweating_at_40", label: "Sweating in a t-shirt at 40°" },
+  {
+    value: 2,
+    token: "always_freezing",
+    label: "Always freezing",
+    short: "very cold",
+  },
+  {
+    value: 1,
+    token: "little_cold",
+    label: "Run a little cold",
+    short: "a little cold",
+  },
+  { value: 0, token: "average", label: "About average", short: "average" },
+  {
+    value: -1,
+    token: "little_warm",
+    label: "Run a little warm",
+    short: "a little warm",
+  },
+  {
+    value: -2,
+    token: "sweating_at_40",
+    label: "Sweating in a t-shirt at 40°",
+    short: "very warm",
+  },
 ] as const;
 export type ThermalLevel = (typeof thermalScale)[number]["value"];
 

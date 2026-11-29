@@ -36,6 +36,11 @@ async function profileOf(userId: string) {
   return row;
 }
 
+async function placeOf(userId: string) {
+  const { place } = await currentSettings(coreDb(), userId);
+  return place;
+}
+
 beforeEach(async () => {
   await resetTables();
 });
@@ -146,6 +151,26 @@ describe("saveCalibration", () => {
     const row = await profileOf(userId);
     expect(row?.cityLabel).toBeNull();
     expect(row).toMatchObject({ lat: 30.27, lng: -97.74 });
+  });
+
+  it("keeps the stored units when a recalibration sends none (#1134)", async () => {
+    // Settings › How you run sends units only when the runner changed
+    // them, so a Celsius runner who saves stays Celsius.
+    const userId = newUlid();
+    await saveCalibration(
+      coreDb(),
+      userId,
+      { thermalLevel: 0, tempUnit: "c", distanceUnit: "km" },
+      NO_ZONE,
+    );
+
+    await saveCalibration(coreDb(), userId, { thermalLevel: 2 }, NO_ZONE);
+
+    expect(await profileOf(userId)).toMatchObject({
+      thermalLevel: 2,
+      tempUnit: "c",
+      distanceUnit: "km",
+    });
   });
 
   it("keeps the stored place when a recalibration names none", async () => {
@@ -673,7 +698,52 @@ describe("savePreferences and currentSettings", () => {
       publicProfile: false,
       publicCloset: false,
       username: undefined,
+      place: undefined,
     });
+  });
+
+  it("reads the saved place, with its name or without one (#1134)", async () => {
+    // Settings › How you run starts on it, as the chip.
+    const named = newUlid();
+    await saveCalibration(
+      coreDb(),
+      named,
+      { thermalLevel: 0, cityLabel: "Duluth, MN", lat: 46.79, lng: -92.1 },
+      NO_ZONE,
+    );
+    const located = newUlid();
+    await saveCalibration(
+      coreDb(),
+      located,
+      { thermalLevel: 0, lat: 44.98, lng: -93.27 },
+      NO_ZONE,
+    );
+
+    expect(await placeOf(named)).toEqual({
+      label: "Duluth, MN",
+      lat: 46.79,
+      lng: -92.1,
+    });
+    expect(await placeOf(located)).toEqual({
+      label: undefined,
+      lat: 44.98,
+      lng: -93.27,
+    });
+  });
+
+  it("reads no place for a row with none, or with only one coordinate", async () => {
+    const none = newUlid();
+    await saveCalibration(coreDb(), none, { thermalLevel: 0 }, NO_ZONE);
+    expect(await placeOf(none)).toBeUndefined();
+
+    // Nothing writes half a place, but a row is read as it is.
+    for (const half of [{ lat: 46.79 }, { lng: -92.1 }]) {
+      const userId = newUlid();
+      await coreDb()
+        .insert(userProfiles)
+        .values({ userId, cityLabel: "Duluth, MN", ...half });
+      expect(await placeOf(userId)).toBeUndefined();
+    }
   });
 
   it("reports no thermal level rather than a made-up one", async () => {

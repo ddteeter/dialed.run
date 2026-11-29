@@ -233,7 +233,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await page.goto("/onboarding/settings");
   await hydrated(page);
   await expect(
-    page.getByRole("link", { name: /^How you run.*Run a little cold/u }),
+    page.getByRole("link", { name: /^How you run.*a little cold/u }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /^Units.*Fahrenheit, miles/u }),
@@ -250,6 +250,35 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await expect(
     page.getByRole("link", { name: /^Units.*Celsius, miles/u }),
   ).toBeVisible({ timeout: 15_000 });
+
+  // How you run (#1134) is a settings sub-page too: the tab bar and its
+  // way back, started on what is saved, and saving goes back to Settings
+  // with the units left as they are.
+  await scene(page, "How you run starts on what is saved");
+  await page.getByRole("link", { name: /^How you run/u }).click();
+  await expect(page).toHaveURL(/\/onboarding\/settings\/calibration$/u);
+  await hydrated(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "How you run" }),
+  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 3 · Optional")).toHaveCount(0);
+  await expect(page.getByLabel(/^Run a little cold/u)).toBeChecked();
+  await expect(page.getByRole("radio", { name: "°C" })).toBeChecked();
+  await expect(page.locator("[data-part='city-chip']")).toContainText(
+    "Minneapolis",
+    { ignoreCase: true },
+  );
+  await page.getByLabel(/^Run a little warm/u).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/onboarding\/settings$/u, {
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByRole("link", { name: /^How you run.*a little warm/u }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Units.*Celsius, miles/u }),
+  ).toBeVisible();
 
   // Privacy (round 38 #61): one name, a row that states both settings, and
   // a sub-page whose two controls save two ways — the default with its

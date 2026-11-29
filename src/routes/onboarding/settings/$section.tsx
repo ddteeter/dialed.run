@@ -1,23 +1,28 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { HandleForm } from "../../../modules/account/handles/components/HandleForm";
 import { claimUsernameFn } from "../../../modules/account/functions";
 import { requireSession } from "../../../modules/auth/functions";
+import {
+  geolocate,
+  settingsSectionOrNotFound,
+} from "../../../modules/onboarding/client";
 import { BelledLayout } from "../../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../../modules/notifications/functions";
 import { SettingsSectionPage } from "../../../modules/onboarding/components/SettingsSubPage";
 import {
+  lookUpCityFn,
   markPrivacySeenFn,
+  saveCalibrationFn,
   saveSharingFn,
   saveUnitsFn,
   setCountInTotalsFn,
   setPublicProfileFn,
   settingsSubPageData,
 } from "../../../modules/onboarding/functions";
-import { settingsSectionOrNotFound } from "../../../modules/onboarding/client";
 
 /**
- * A settings sub-page — Units or Privacy — each its own small form with
+ * A settings sub-page — Units, Privacy or How you run — each its own small form with
  * its own Save (round 22, item 20). An unknown section is X1.
  */
 export const Route = createFileRoute("/onboarding/settings/$section")({
@@ -39,6 +44,7 @@ export const Route = createFileRoute("/onboarding/settings/$section")({
 
 function SectionPage() {
   const { section, current, isVerified, bell } = Route.useLoaderData();
+  const navigate = useNavigate();
 
   return (
     <BelledLayout {...bell}>
@@ -51,6 +57,15 @@ function SectionPage() {
         saveCountInTotals={setCountInTotalsFn}
         savePublicProfile={setPublicProfileFn}
         markPrivacySeen={() => markPrivacySeenFn({ data: {} })}
+        calibrate={{
+          locate: geolocate,
+          lookUpCity: lookUpCityFn,
+          saveCalibration: saveCalibrationFn,
+          // Back to Settings, never on into onboarding (#1134).
+          onSaved: () => {
+            void navigate({ to: "/onboarding/settings" });
+          },
+        }}
         pickUsername={(onClaimed) => (
           // Settings › Username's form and words, in Privacy's sheet
           // (round 42 #92).

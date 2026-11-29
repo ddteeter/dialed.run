@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CalibrateForm } from "../../src/modules/onboarding/components/CalibrateForm";
 import type { Calibration } from "../../src/modules/onboarding/inputs";
+import type { CalibrationStart } from "../../src/modules/onboarding/calibration-start";
 import type { CityLookup } from "../../src/lib/contracts/city-lookup";
 import { carriedSince } from "../ui/carry-spy";
 
@@ -38,6 +39,7 @@ function renderForm(
     locate?: () => Promise<{ lat: number; lng: number } | undefined>;
     lookUpCity?: (input: { data: { label: string } }) => Promise<CityLookup>;
     defaults?: { temp: "f" | "c"; distance: "mi" | "km" };
+    start?: CalibrationStart;
   } = {},
 ) {
   // Typed and echoing its input, so `mock.calls[0]` has a shape.
@@ -49,7 +51,12 @@ function renderForm(
   );
   render(
     <CalibrateForm
-      defaults={overrides.defaults ?? DEFAULTS}
+      start={
+        overrides.start ?? {
+          from: "locale",
+          units: overrides.defaults ?? DEFAULTS,
+        }
+      }
       locate={overrides.locate ?? (() => Promise.resolve(undefined))}
       lookUpCity={lookUpCity}
       saveCalibration={save}
@@ -60,6 +67,7 @@ function renderForm(
 }
 
 const submit = () => screen.getByRole("button", { name: "Start running" });
+const saveButton = () => screen.getByRole("button", { name: "Save" });
 const locateButton = () =>
   screen.getByRole("button", { name: "Use my location" });
 
@@ -600,5 +608,143 @@ describe("CalibrateForm: a lapsed session (Au7, D-155)", () => {
     renderForm();
 
     expect(carriedSince()).toEqual(["page"]);
+  });
+});
+
+/**
+ * Settings › How you run (#1134): the same question, started on what is
+ * saved, sending back only what the runner changed.
+ */
+describe("from settings", () => {
+  const SAVED: CalibrationStart = {
+    from: "profile",
+    units: { temp: "c", distance: "km" },
+    thermalLevel: 1,
+    place: { label: "Duluth, MN, United States", lat: 46.79, lng: -92.1 },
+  };
+
+  it("starts on the saved answer, units and place, under a Save", () => {
+    renderForm({ start: SAVED });
+
+    expect(screen.getByLabelText(/^Run a little cold/u)).toBeChecked();
+    expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "km" })).toBeChecked();
+    expect(document.querySelector("[data-part='city-chip']")).toHaveTextContent(
+      "Duluth, MN, United States",
+    );
+    // The offsets are in the saved unit, not the locale's.
+    expect(
+      screen.getByLabelText(/^Always freezing/u).closest("label"),
+    ).toHaveTextContent("+4°");
+    expect(saveButton()).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Start running" })).toBeNull();
+  });
+
+  it("sends only the answer when nothing else changed, so the saved units and place stay", async () => {
+    const { user, save, onSaved } = renderForm({ start: SAVED });
+
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({ data: { thermalLevel: 1 } });
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("sends a changed answer and a changed unit, and nothing it did not change", async () => {
+    const { user, save } = renderForm({ start: SAVED });
+
+    await user.click(screen.getByLabelText(/^Run a little warm/u));
+    await user.click(screen.getByRole("radio", { name: "°F" }));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({
+      data: { thermalLevel: -1, tempUnit: "f" },
+    });
+  });
+
+  it("sends a changed distance unit alone", async () => {
+    const { user, save } = renderForm({ start: SAVED });
+
+    await user.click(screen.getByRole("radio", { name: "mi" }));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({
+      data: { thermalLevel: 1, distanceUnit: "mi" },
+    });
+  });
+
+  it("sends a new place found in place of the saved one", async () => {
+    const { user, save } = renderForm({
+      start: SAVED,
+      lookUpCity: () => Promise.resolve(FOUND),
+    });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Remove Duluth, MN, United States",
+      }),
+    );
+    await user.type(screen.getByLabelText("Where you run"), "Minneapolis");
+    await user.click(screen.getByRole("button", { name: "Find" }));
+    await user.click(await screen.findByRole("button", { name: "Use this" }));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({
+      data: {
+        thermalLevel: 1,
+        cityLabel: "Minneapolis, MN, United States",
+        lat: 44.98,
+        lng: -93.27,
+        stamp: "a-stamp",
+      },
+    });
+  });
+
+  it("keeps the saved place when the chip is removed and the field left blank", async () => {
+    const { user, save } = renderForm({ start: SAVED });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Remove Duluth, MN, United States",
+      }),
+    );
+    await user.click(saveButton());
+
+    // Every place field is empty, so nothing of the place is sent.
+    expect(save).toHaveBeenCalledWith({
+      data: {
+        thermalLevel: 1,
+        cityLabel: undefined,
+        lat: undefined,
+        lng: undefined,
+        stamp: undefined,
+      },
+    });
+  });
+
+  it("refuses a typed city nobody found, where no place was saved", async () => {
+    const { user, save } = renderForm({
+      start: { ...SAVED, place: undefined },
+    });
+
+    await user.type(screen.getByLabelText("Where you run"), "Duluth");
+    await user.click(saveButton());
+
+    expect(save).not.toHaveBeenCalled();
+    expect(
+      await screen.findAllByText("Press Find, or clear the field to skip."),
+    ).not.toHaveLength(0);
+  });
+
+  it("starts on no answer for a runner who never gave one", () => {
+    renderForm({ start: { ...SAVED, thermalLevel: undefined } });
+
+    for (const radio of screen.getAllByRole("radio")) {
+      if (radio.getAttribute("name") === "thermalLevel") {
+        expect(radio).not.toBeChecked();
+      }
+    }
+    expect(screen.getByLabelText(/^Run a little cold/u)).not.toBeChecked();
   });
 });

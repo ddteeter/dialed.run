@@ -37,7 +37,7 @@ function CalibratePage() {
         width="step"
       >
         <CalibrateForm
-          defaults={defaults}
+          start={{ from: "locale", units: defaults }}
           locate={geolocate}
           lookUpCity={lookUpCityFn}
           saveCalibration={saveCalibrationFn}

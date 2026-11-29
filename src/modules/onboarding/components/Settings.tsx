@@ -365,11 +365,17 @@ export function SettingsIndex(
 }
 
 /**
+ * The How you run sub-page: a settings page with the tab bar and its way
+ * back, never onboarding's O1 step (#1134).
+ */
+const CALIBRATION_SECTION = { section: "calibration" } as const;
+
+/**
  * Unanswered, "How you run" · "Not answered", the state in the subtitle
  * and the row ending in its chevron like every index row (R55·182.1, which
  * dropped "Answer ›"). Answered, it states the answer and its offset, as
- * U1 draws it — a runner is never made to open O1 to find out what they
- * picked.
+ * U1 draws it — a runner is never made to open the sub-page to find out
+ * what they picked.
  */
 function CalibrationRow({
   thermalLevel,
@@ -382,8 +388,8 @@ function CalibrationRow({
   if (answer === undefined) {
     return (
       <SettingsRow
-        to="/onboarding/calibrate"
-        params={{}}
+        to="/onboarding/settings/$section"
+        params={CALIBRATION_SECTION}
         label="How you run"
         value="Not answered"
       />
@@ -391,12 +397,12 @@ function CalibrationRow({
   }
   return (
     <SettingsRow
-      to="/onboarding/calibrate"
-      params={{}}
+      to="/onboarding/settings/$section"
+      params={CALIBRATION_SECTION}
       label="How you run"
       value={
         <>
-          Currently {answer.label},{" "}
+          Currently {answer.short},{" "}
           <Mono>{thermalOffsetLabel(answer.value, tempUnit)}</Mono> offset
         </>
       }
