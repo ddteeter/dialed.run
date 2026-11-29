@@ -9,16 +9,44 @@ description: Use before opening a pull request in dialed.run, before pushing a b
 
 1. **Work through `docs/pr-self-review.md`.** It is the residue of the PR
    #2–#5 review: the findings no rule could catch, written as questions.
-2. **Demo what a user would see change.** If a reviewer opening the app would
+2. **Second-model review, when the PR is risky.** `npm run review:codex --
+--check` says whether it is: 20 or more added lines in shipped code
+   that write, batch, claim, owe, limit or parse (the pattern is in
+   `scripts/review/plan.ts`). A PR your brief flags is risky too, and
+   runs with `--astra`. Run `npm run review:codex` (plus `--astra` when
+   flagged) with `run_in_background` and end your turn. It needs Codex CLI
+   0.172 or later, logged in, and it prints one last line:
+   - `review: <file>`: the findings, in a file under the OS temp folder.
+     Never copy them into the repo. Treat each finding as a review comment,
+     that is, a change request (§Review comments are change requests).
+     Either **fix it**, with a test that fails without the fix, or
+     **reject it with evidence**: the line, test or guard that makes the
+     failure scenario impossible. "It's unlikely" is not evidence. A real
+     but out-of-scope finding is an issue you open (§Deferring is a
+     write). Check each scenario before acting on it: Codex can name the
+     wrong trigger for a real bug.
+   - `skipped: budget (…)`: the seat is past its usage floor, because
+     production monitoring comes first. Ship without the review.
+   - an error saying `codex update`: update the CLI and run it again.
+
+   It runs once, before the first push, not again after its own fixes.
+   The PR body gets a **"Second-model review"** section with one line per
+   finding (`fixed`, `rejected: <evidence>` or `deferred: #N`), or the
+   `skipped:` line, or "not risky" with the count `--check` printed. On a
+   D-204 security fix, the section gives counts only ("3 findings: 2
+   fixed, 1 rejected"), and the details go in the private design doc.
+   Why and how it was chosen: `docs/proposals/2026-11-28-second-model-review.md`.
+
+3. **Demo what a user would see change.** If a reviewer opening the app would
    see anything different from `main` — including a screen whose behaviour
    changed behind an unchanged UI — invoke the `pr-demo-video` skill: a
    throwaway spec in `e2e/scratch/`, scoped to the change. Work with no
    user-visible effect needs no video.
-3. **Test kinds.** Check every test the branch adds against the table in
+4. **Test kinds.** Check every test the branch adds against the table in
    `.claude/rules/testing.md` §Which kind of test. A new e2e spec that a
    dom test could replace gets rewritten as one. A flow the branch changed
    has its journey updated in the same branch.
-4. **Design deltas.** Every undesigned surface you shipped is a Design ask:
+5. **Design deltas.** Every undesigned surface you shipped is a Design ask:
    an issue with `kind:design-ask` in status Needs Design
    (`docs/agents/issue-tracker.md`), listed by number under a
    **"Design deltas"** heading in the PR body (`.claude/rules/ui.md`,
@@ -26,12 +54,12 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    deploy step you add, goes in a file of your own: `docs/design-deltas/`
    and `docs/launch/deployment-plan/`, each named for your design doc,
    never the shared documents (#875; each folder's README says how).
-5. **Issues.** The PR body says `Closes #N` for every issue the PR
+6. **Issues.** The PR body says `Closes #N` for every issue the PR
    finishes, one per line. Merging closes them and the Project marks them
    Done.
-6. **Schema.** A migration is named in the PR body; a destructive one says so
+7. **Schema.** A migration is named in the PR body; a destructive one says so
    explicitly (D-139). An additive column another lane may want is called out.
-7. **Architecture.** If you changed module boundaries, a cross-module
+8. **Architecture.** If you changed module boundaries, a cross-module
    import or a queue/cron/binding, run `npm run diagrams:generate` and
    commit the result; if you changed a drawn flow's steps, guards or
    timing, its story in `docs/diagrams/` changes in the same PR (skill
@@ -53,7 +81,7 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    **"Diagrams"**. It needs ffmpeg and macOS, as the demo does. When it says no
    view changed (a comment or formatting edit), there is nothing to
    attach.
-8. **The push runs CI's first job for you.** `ship.preflight` in
+9. **The push runs CI's first job for you.** `ship.preflight` in
    `guardrails.config.json` runs `npm run build`, `npm test` and
    `npm run diagrams:check` under one hold of the gate lock (owner,
    2026-11-23 and 2026-11-24), and the gate runs lint, typecheck and the
