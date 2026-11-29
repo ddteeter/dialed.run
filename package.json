@@ -51,6 +51,7 @@
     "worktrees:prune": "sh scripts/worktrees-prune.sh",
     "generate:grafana": "tsx scripts/grafana-vitals.ts",
     "track": "tsx scripts/track.ts",
+    "review:codex": "tsx scripts/review/codex.ts",
     "diagrams": "likec4 start docs/diagrams",
     "diagrams:audit": "sh scripts/diagram-audit.sh",
     "diagrams:check": "tsx scripts/diagram-structure.ts --check && likec4 validate --max-warnings 0 docs/diagrams && likec4 format --check docs/diagrams",
