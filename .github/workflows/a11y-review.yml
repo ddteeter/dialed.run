@@ -106,7 +106,8 @@ jobs:
 
       # The two programs the action runs, fetched here and held to a
       # SHA-256, so the action installs neither itself. Same versions and
-      # sums as dependabot-pr.yml, which says how a bump moves them.
+      # sums as dependabot-pr.yml, which says how a bump moves them
+      # (`npm run pins:claude-code`).
       - name: Fetch Bun and Claude Code, checked
         id: bin
         if: steps.diff.outputs.reviewed == 'true'
