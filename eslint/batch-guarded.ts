@@ -29,8 +29,10 @@
  * An opt-out on the line before nothing the rule holds is reported too,
  * so a reason cannot outlive its write.
  *
- * Not checked yet: `insert … select … where` and
- * `onConflictDoUpdate({ where })`.
+ * Not checked yet: `insert … select … where`,
+ * `onConflictDoUpdate({ where })`, and a WHERE chained onto a builder
+ * that another function returned without one (the rule reads the WHERE
+ * where the builder is made).
  */
 import type { Rule } from "eslint";
 import ts from "typescript";
