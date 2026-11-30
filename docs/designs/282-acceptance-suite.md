@@ -46,17 +46,20 @@ and the handle screen (clear). **No spec claims cover for a gate**: P1's
 HTTP driver and P2's web driver carry those. Runs carry no place, so no
 weather is fetched.
 
-## Deep imports (debt; re-pointed at rebase, all cleared by P1's `ops.ts`)
+## Deep imports (debt, all cleared by P1's `ops.ts`)
 
 Doors first. A sub-module's door counts (`feed/entries`, `feed/following`,
-`account/verification`).
+`account/access`, `account/verification`, `ops/public-web`, `ops/sentry`).
+Design 261 merged before this suite did, and its door rows dropped every
+name no source file imported, so at the rebase onto main the drivers
+reach those names through their files.
 
-| adapter      | deep import                                                                                                   | clears |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
-| `closet.ts`  | `closet/inputs.ts:29,41,132`; `closet/service.ts:1013` (`withResolvedProduct`)                                | C1     |
-| `runs.ts`    | `runs/service.ts:228,503`; `runs/inputs.ts:38,189`; `runs/run-months.ts:7`; `feed/inputs.ts:32,72`            | C3     |
-| `feed.ts`    | `feed/inputs.ts:154,156,168`                                                                                  | C3     |
-| `account.ts` | `auth/create-auth.ts:304`; `account/access/invites.ts:408` (`createInviteCode`); `lib/contracts/{access,age}` | C2     |
+| adapter      | deep import                                                                                                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `closet.ts`  | `closet/inputs.ts`; `closet/service.ts:266,375,1025` (`createItem`, `retireItem`, `withResolvedProduct`)                                                                                                                        |
+| `runs.ts`    | `runs/service.ts:233,508`; `runs/inputs.ts`; `runs/run-months.ts:7`; `feed/inputs.ts`                                                                                                                                           |
+| `feed.ts`    | `feed/inputs.ts`                                                                                                                                                                                                                |
+| `account.ts` | `auth/create-auth.ts:304`; `account/access/invites.ts:432` (`createInviteCode`); `account/handles/username.ts:441` (`claimUsername`); `account/verification/verification.ts:414` (`confirmEmail`); `lib/contracts/{access,age}` |
 
 ## Contract touches
 

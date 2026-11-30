@@ -5,8 +5,7 @@
  * `followingFeedQuery`. Through `feed/following`'s door.
  *
  * Deep imports (design 282's debt): `handleInput`, `userIdInput` and
- * `feedInput` (`src/modules/feed/inputs.ts`), clearing at 261's C3 or at
- * P1's `ops.ts`.
+ * `feedInput` (`src/modules/feed/inputs.ts`), clearing at P1's `ops.ts`.
  */
 import {
   attempt,

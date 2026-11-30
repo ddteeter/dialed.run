@@ -7,11 +7,11 @@
  * schema, then calls the same service function, as the signed-up runner.
  *
  * Deep imports (design 282's debt): `saveManualRun` and `listRunPage`
- * (`src/modules/runs/service.ts:228`, `:503`), `manualRunInput` and
+ * (`src/modules/runs/service.ts:233`, `:508`), `manualRunInput` and
  * `runListInput` (`src/modules/runs/inputs.ts`), `RUNS_LISTED`
  * (`src/modules/runs/run-months.ts:7`), and `attachKitInput` and
  * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
- * 261's C3 or at P1's `ops.ts`.
+ * P1's `ops.ts`.
  */
 import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
 import { coreDb, waitUntil } from "../../../src/env";
@@ -21,10 +21,8 @@ import {
   attachKitInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
-import {
-  captureException,
-  purgePublicPagesFor,
-} from "../../../src/modules/ops";
+import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
+import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
 import { RUNS_LISTED } from "../../../src/modules/runs/run-months";
 import {

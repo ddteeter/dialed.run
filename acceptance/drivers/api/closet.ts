@@ -6,23 +6,24 @@
  *
  * Deep imports (design 282's debt): `newItemInput`, `itemIdInput` and
  * `closetFiltersInput` (`src/modules/closet/inputs.ts`), and
- * `withResolvedProduct` (`src/modules/closet/service.ts:1013`), none of
- * which the door holds. They clear at 261's C1 or at P1's `ops.ts`.
+ * `createItem`, `retireItem` and `withResolvedProduct`
+ * (`src/modules/closet/service.ts:266`, `:375`, `:1025`), none of which
+ * the door holds since 261's C1 dropped the names no source file imports.
+ * They clear at P1's `ops.ts`.
  */
 import { attempt, type ClosetPort, type PieceView } from "../../dsl";
 import { coreDb } from "../../../src/env";
-import {
-  type ClosetItemView,
-  createItem,
-  listItems,
-  retireItem,
-} from "../../../src/modules/closet";
+import { type ClosetItemView, listItems } from "../../../src/modules/closet";
 import {
   closetFiltersInput,
   itemIdInput,
   newItemInput,
 } from "../../../src/modules/closet/inputs";
-import { withResolvedProduct } from "../../../src/modules/closet/service";
+import {
+  createItem,
+  retireItem,
+  withResolvedProduct,
+} from "../../../src/modules/closet/service";
 import { refusalOf } from "./refusals";
 
 const METRES_PER_KM = 1000;

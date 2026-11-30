@@ -9,22 +9,25 @@
  * so nothing here proves a gate (design 282, the P0 tier's limits).
  *
  * Deep imports (design 282's debt, one file): `createAuth`
- * (`src/modules/auth/create-auth.ts:304`) and `createInviteCode`
- * (`src/modules/account/access/invites.ts:408`), both clearing at 261's
- * C2 or at P1's `ops.ts`.
+ * (`src/modules/auth/create-auth.ts:304`), `createInviteCode`
+ * (`src/modules/account/access/invites.ts:432`), `claimUsername`
+ * (`src/modules/account/handles/username.ts:441`) and `confirmEmail`
+ * (`src/modules/account/verification/verification.ts:414`), the last two
+ * dropped from their doors by 261's C2 since no source file imports them.
+ * All clear at P1's `ops.ts`.
  */
 import { env, primaryCoreDb } from "../../../src/env";
 import { usernameInput } from "../../../src/lib/contracts";
 import { ACCESS_HEADERS } from "../../../src/lib/contracts/access";
 import { BIRTH_DATE_HEADER } from "../../../src/lib/contracts/age";
 import { newUlid } from "../../../src/lib/ids";
-import { accessGate, claimUsername } from "../../../src/modules/account";
+import { accessGate } from "../../../src/modules/account/access";
 import { createInviteCode } from "../../../src/modules/account/access/invites";
-import {
-  authMail,
-  confirmEmail,
-} from "../../../src/modules/account/verification";
+import { claimUsername } from "../../../src/modules/account/handles/username";
+import { authMail } from "../../../src/modules/account/verification";
+import { confirmEmail } from "../../../src/modules/account/verification/verification";
 import { createAuth } from "../../../src/modules/auth/create-auth";
+import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 
 export interface Account {
   readonly userId: string;
@@ -114,8 +117,12 @@ export async function signUp(): Promise<Account> {
     throw new Error(`the confirm link landed ${landing.state}`);
   }
   const { username } = usernameInput.parse({ username: handle });
-  const claim = await claimUsername(db, user.id, username, () =>
-    Promise.resolve("clear"),
+  const claim = await claimUsername(
+    db,
+    user.id,
+    username,
+    () => Promise.resolve("clear"),
+    purgePublicPagesFor(user.id),
   );
   if (claim.kind !== "claimed") {
     throw new Error(`the handle claim answered ${claim.kind}`);
