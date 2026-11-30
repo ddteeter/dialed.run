@@ -6,7 +6,7 @@ import { env } from "../../../src/env";
 import { estimateTempRange } from "../../../src/lib/contracts/thermal";
 import { newUlid } from "../../../src/lib/ids";
 import { callRequestFor } from "../../../src/modules/call/request";
-import { createItem, retireItem } from "../../../src/modules/closet";
+import { createItem, retireItem } from "../../../src/modules/closet/service";
 import {
   aGarment,
   aLoggedRun,

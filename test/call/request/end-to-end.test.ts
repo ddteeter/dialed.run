@@ -11,9 +11,10 @@ import {
   homeConditions,
 } from "../../../src/modules/call/request";
 import { score } from "../../../src/modules/call/scorer";
-import { createItem } from "../../../src/modules/closet";
+import { createItem } from "../../../src/modules/closet/service";
 import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
 import { saveCalibration } from "../../../src/modules/onboarding/profile";
+import { purgePublicPages } from "../../../src/modules/ops/public-web";
 import { createManualRun } from "../../../src/modules/runs/service";
 import {
   attachObservation,
@@ -99,14 +100,17 @@ async function logged(userId: string, outing: Outing): Promise<void> {
     runId,
     itemIds: outing.worn.map((piece) => piece.itemId),
   });
-  await submitVerdict({
-    userId,
-    entryId,
-    verdict: outing.verdict,
-    audience: "private",
-    tags: [],
-    itemFlags: outing.worn,
-  });
+  await submitVerdict(
+    {
+      userId,
+      entryId,
+      verdict: outing.verdict,
+      audience: "private",
+      tags: [],
+      itemFlags: outing.worn,
+    },
+    purgePublicPages,
+  );
 }
 
 /**
