@@ -43,15 +43,20 @@ changes, during render, the way `saved-switch.tsx` does.
 
 **#1352.** The two tests await the status text (`findByRole("status")`).
 
-**#1364.** `test/architecture/one-h1-per-component.node.test.ts` parses each
-`.tsx` with the TypeScript compiler. A component is a top-level function or
-arrow with a capital name. Its headings are its own `<h1>` and
+**#1364.** `test/architecture/one-h1-per-component.node.test.ts` parses
+`src/` with the TypeScript compiler. A component is a top-level function
+or arrow with a capital name. Its headings are its own `<h1>` and
 `<Page title>`, plus those of every component it renders, resolved within
-its file, through relative imports, and through `index.ts` barrels. Two or
-more fails. It works per component, not per file: on main, a per-file count
-flags `SystemState.tsx`, whose three components each have one h1. The route
-test keeps "exactly one per screen", and `PushPage` stays exempt, from one
-shared list.
+its file, through relative imports, and through `index.ts` barrels. Where
+it draws one thing or another (a ternary, an `if`, two `return`s, a table
+of screens), it holds the largest, not the sum. Two or more fails. A
+per-file count flags `SystemState.tsx`, whose three components have one h1
+each, and a sum flags `LoaderFailed`'s early return, so the check counts
+per component and per branch. Two routes pass one component two slots that
+it draws one or the other of: signup's `SignUpClosedHere` and account's
+`AccountUnlessBehindOnTerms`. They are named exceptions with their reason,
+and each must still count two. The `PushPage` exemption moves to a shared
+`headings.ts`.
 
 ## Contract touches
 
