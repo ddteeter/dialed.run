@@ -89,6 +89,11 @@ export async function blockedCount(blockerId: string): Promise<number> {
   return counted(rows);
 }
 
+// The block row running from `blockerId` to `blockedId`, if there is one.
+function blockBetween(blockerId: string, blockedId: string) {
+  return and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId));
+}
+
 // The follow row running from `followerId` to `followeeId`, if there is one.
 function followBetween(followerId: string, followeeId: string) {
   return and(
@@ -106,11 +111,7 @@ export async function unblockRunner(
   blockerId: string,
   blockedId: string,
 ): Promise<void> {
-  await db()
-    .delete(blocks)
-    .where(
-      and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId)),
-    );
+  await db().delete(blocks).where(blockBetween(blockerId, blockedId));
 }
 
 /**
