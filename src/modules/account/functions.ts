@@ -423,7 +423,7 @@ export const requestExportFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => exportRequestInput.parse(data))
   .handler(async ({ data }) =>
     requestExport(
-      db(),
+      primaryCoreDb(),
       {
         userId: await requireUserIdBeforeTerms(),
         idempotencyKey: data.idempotencyKey,

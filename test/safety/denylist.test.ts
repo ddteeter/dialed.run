@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/d1";
 
 import { domainDenylist, linkLandings } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import {
   createItem,
@@ -25,7 +25,7 @@ import { makeUser, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function garmentWith(url?: string) {

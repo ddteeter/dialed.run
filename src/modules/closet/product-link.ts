@@ -27,6 +27,8 @@
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
+
+import type { PrimaryCoreDb } from "../../env";
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 
 import { wardrobeItems } from "../../db/schema-core";
@@ -137,7 +139,7 @@ interface LinkedColumns {
  * answer is linked here, by the same `linkedColumns`, in the same write.
  */
 export async function nameItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   identity: { brand: string; model?: string | undefined },
@@ -214,7 +216,7 @@ export const LINK_BATCH = 25;
  * unlinked.
  */
 export async function linkTypedGarments(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   report: Report = captureException,
 ): Promise<LinkRun> {
@@ -276,7 +278,7 @@ export type LinkRun = "linked" | "more" | OverSharedRows;
  * What links a newly confirmed runner's typed garments: `linkTypedGarments`
  * in production, and a test's own where it hands the firing one.
  */
-type ProductLinker = (db: Db, userId: string) => Promise<LinkRun>;
+type ProductLinker = (db: PrimaryCoreDb, userId: string) => Promise<LinkRun>;
 
 /**
  * The `product_link` handler, bound to the linker it is given. With none, it

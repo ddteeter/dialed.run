@@ -194,7 +194,7 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   // it reads the primary (D-123, design 143); outside a request it is
   // the primary anyway.
   pinPrimary("weather");
-  const [run] = await coreDb()
+  const [run] = await primaryCoreDb()
     .select()
     .from(runs)
     .where(eq(runs.id, runId))

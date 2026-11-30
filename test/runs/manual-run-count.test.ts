@@ -1,3 +1,4 @@
+import { primaryCoreDb } from "../../src/env";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -5,7 +6,6 @@ import { rateLimits, runs } from "../../src/db/schema-core";
 import { controlRefusalMessage } from "../../src/lib/control-refusal";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { coreDb } from "../../src/modules/runs/core-db";
 import {
   MANUAL_RUNS_PER_DAY,
   MANUAL_RUN_REFUSALS,
@@ -24,13 +24,13 @@ const draft = {
 };
 
 async function usedToday(userId: string, count: number) {
-  await coreDb()
+  await primaryCoreDb()
     .insert(rateLimits)
     .values(countRow("manual-run-runner", userId, count, nowSeconds()));
 }
 
 async function countOf(userId: string): Promise<number | undefined> {
-  const [row] = await coreDb()
+  const [row] = await primaryCoreDb()
     .select({ count: rateLimits.count })
     .from(rateLimits)
     .where(
@@ -57,7 +57,7 @@ describe("a runner's day of manual runs", () => {
   });
 
   it("takes the day's last run and refuses the one after, storing nothing", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await usedToday(userId, MANUAL_RUNS_PER_DAY - 1);
 
@@ -70,10 +70,10 @@ describe("a runner's day of manual runs", () => {
   });
 
   it("holds the count for a day from its first run", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const held = newUlid();
     const lapsed = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(rateLimits)
       .values([
         countRow(
@@ -99,7 +99,7 @@ describe("a runner's day of manual runs", () => {
   });
 
   it("counts every new run, with or without a key", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await createManualRun(db, userId, draft, newUlid());
     await createManualRun(db, userId, draft);
@@ -107,11 +107,11 @@ describe("a runner's day of manual runs", () => {
   });
 
   it("returns a repeat's run at the limit without counting it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const key = newUlid();
     const first = await createManualRun(db, userId, draft, key);
-    await coreDb()
+    await primaryCoreDb()
       .update(rateLimits)
       .set({ count: MANUAL_RUNS_PER_DAY })
       .where(eq(rateLimits.subject, userId));
@@ -121,7 +121,7 @@ describe("a runner's day of manual runs", () => {
   });
 
   it("counts each runner's day apart", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const full = newUlid();
     await usedToday(full, MANUAL_RUNS_PER_DAY);
     const refused = createManualRun(db, full, draft, newUlid());
@@ -135,7 +135,7 @@ describe("a runner's day of manual runs", () => {
 
 async function failedOutdoorRun(userId: string): Promise<string> {
   const id = newUlid();
-  await coreDb().insert(runs).values({
+  await primaryCoreDb().insert(runs).values({
     id,
     userId,
     source: "manual",
@@ -153,7 +153,7 @@ async function failedOutdoorRun(userId: string): Promise<string> {
 
 describe("Try again on a run's weather spends the same count", () => {
   it("refuses past the day's count and leaves the run as it was", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const runId = await failedOutdoorRun(userId);
     await usedToday(userId, MANUAL_RUNS_PER_DAY);
@@ -180,7 +180,7 @@ describe("Try again on a run's weather spends the same count", () => {
   });
 
   it("counts one try within the day", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const runId = await failedOutdoorRun(userId);
     const weather = { attach: () => Promise.resolve("attached") };
@@ -190,7 +190,7 @@ describe("Try again on a run's weather spends the same count", () => {
   });
 
   it("counts nothing for a run it may not be offered for", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const weather = { attach: () => Promise.resolve("attached") };
 

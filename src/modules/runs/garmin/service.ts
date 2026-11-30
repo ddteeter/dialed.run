@@ -11,6 +11,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { imports } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
+import type { PrimaryCoreDb } from "../../../env";
 import type { CoreDb } from "../core-db";
 import { startImport } from "../imports";
 import type { ImportsQueueProducer, ReportException } from "../imports";
@@ -34,7 +35,7 @@ export type GarminPicker =
   { status: "ready"; rows: GarminPickerRow[] } | { status: "unreachable" };
 
 export interface GarminDeps {
-  db: CoreDb;
+  db: PrimaryCoreDb;
   /**
   Undefined unless this runner is the one the key is for.
   */

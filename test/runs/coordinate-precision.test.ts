@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userProfiles } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
-import { coreDb } from "../../src/modules/runs/core-db";
 import { handleImportsBatch } from "../../src/modules/runs/consumer";
 import {
   createManualRun,
@@ -66,7 +65,7 @@ describe("storedStart", () => {
 
 describe("a stored run carries the rounded point", () => {
   it("rounds a manual run's own point", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
 
     const created = await createManualRun(db, userId, {
@@ -84,7 +83,7 @@ describe("a stored run carries the rounded point", () => {
   });
 
   it("rounds the profile's fallback point where the run keeps it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await db.insert(userProfiles).values({ userId, ...PRECISE });
 
@@ -144,7 +143,7 @@ describe("a stored run carries the rounded point", () => {
 
 describe("the weather provider is asked about the rounded point", () => {
   it("sends Visual Crossing two decimal places", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")

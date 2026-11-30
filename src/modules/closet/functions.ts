@@ -63,8 +63,9 @@ export const createItemFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     // Resolved here rather than in the browser: it is a rule about what a
     // garment *is*, so it belongs where the garment is written and not
-    // somewhere a caller can forget to go.
-    const client = db();
+    // somewhere a caller can forget to go. The primary, because whether
+    // the runner is confirmed decides a shared product row (#1324).
+    const client = primaryCoreDb();
     const garment = await withResolvedProduct(client, data.garment, userId);
     return createItem(client, userId, garment, "manual", data.idempotencyKey);
   });
@@ -76,21 +77,26 @@ export const updateItemFn = createServerFn({ method: "POST" })
     // Same rule as create: editing a garment into a brand + model is how a
     // generic piece becomes a specific one (P2.5), and that is exactly when
     // it should gain a product and a type.
-    return updateItemWithProduct(db(), userId, data.itemId, data.garment);
+    return updateItemWithProduct(
+      primaryCoreDb(),
+      userId,
+      data.itemId,
+      data.garment,
+    );
   });
 
 export const retireItemFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => itemIdInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return retireItem(db(), userId, data.itemId);
+    return retireItem(primaryCoreDb(), userId, data.itemId);
   });
 
 export const unretireItemFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => itemIdInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return unretireItem(db(), userId, data.itemId);
+    return unretireItem(primaryCoreDb(), userId, data.itemId);
   });
 
 export const deleteItemFn = createServerFn({ method: "POST" })
@@ -104,7 +110,7 @@ export const addFromTapListFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => tapListSelectionSchema.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return addFromTapList(db(), userId, data);
+    return addFromTapList(primaryCoreDb(), userId, data);
   });
 
 export const uploadPhotoFn = createServerFn({ method: "POST" })

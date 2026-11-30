@@ -1,7 +1,6 @@
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nameItem } from "../../src/modules/closet";
 import { getOwnedItem } from "../../src/modules/closet/service";
@@ -20,7 +19,7 @@ import { addAccount, resetTables } from "../feed/helpers";
 import { uniqueName } from "../unique-name";
 
 function coreDb() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 /**

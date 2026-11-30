@@ -1,9 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import { products } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import type { ExtractedProduct } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import {
@@ -24,7 +23,7 @@ import {
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function freshProduct(): Promise<string> {

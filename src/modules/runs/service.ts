@@ -14,6 +14,7 @@ import {
   notInArray,
 } from "drizzle-orm";
 
+import type { PrimaryCoreDb } from "../../env";
 import { outfitEntries, runs, userProfiles } from "../../db/schema-core";
 import { roundCoordinate } from "../../lib/coords";
 import { ControlRefusal } from "../../lib/control-refusal";
@@ -150,7 +151,7 @@ still resolve conditions. Within `MANUAL_RUNS_PER_DAY` a runner; past
 it, a `ControlRefusal` the form shows, and nothing is stored.
 */
 export async function createManualRun(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   userId: string,
   draft: RunDraft,
   idempotencyKey?: string,
@@ -231,7 +232,7 @@ export interface WeatherOnSave {
  * marker stays.
  */
 export async function saveManualRun(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   userId: string,
   draft: RunDraft,
   idempotencyKey: string | undefined,
@@ -739,7 +740,7 @@ function isMoveKept(outcome: string): boolean {
  * about to undo.
  */
 export async function retimeRun(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   weather: Pick<WeatherWrites, "attach">,
   userId: string,
   request: { runId: string; startedAt: number },

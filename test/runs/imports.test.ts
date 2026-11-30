@@ -7,8 +7,7 @@ import {
   rateLimits,
   runs,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
-import { coreDb } from "../../src/modules/runs/core-db";
+import { env, primaryCoreDb } from "../../src/env";
 import { IMPORT_BYTE_CAPS } from "../../src/modules/runs/upload-limits";
 import {
   ImportUploadError,
@@ -29,7 +28,7 @@ import { importMessageFor } from "../queue-fakes";
 The stored row, read the way the module reads it — owner-scoped.
 */
 async function importRow(userId: string, importId: string) {
-  return selectOwnedRow(coreDb(), imports, { id: importId, userId });
+  return selectOwnedRow(primaryCoreDb(), imports, { id: importId, userId });
 }
 
 /**
@@ -52,7 +51,7 @@ function fakeQueue() {
 
 describe("startImport (102 §2)", () => {
   it("rejects an unsupported extension", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeQueue();
     await expect(
       startImport(
@@ -70,7 +69,7 @@ describe("startImport (102 §2)", () => {
   });
 
   it("rejects an empty file", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeQueue();
     await expect(
       startImport(
@@ -88,7 +87,7 @@ describe("startImport (102 §2)", () => {
   });
 
   it("rejects a file over the 25 MB cap", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeQueue();
     await expect(
       startImport(
@@ -106,7 +105,7 @@ describe("startImport (102 §2)", () => {
   });
 
   it("stores the file to R2, records a pending import, and enqueues the job", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeQueue();
     const userId = newUlid();
     const bytes = new TextEncoder().encode("<gpx></gpx>").buffer;
@@ -134,7 +133,7 @@ describe("startImport (102 §2)", () => {
   });
 
   it("reads an import's outcome back only for the user who started it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const queue = fakeQueue();
     const userId = newUlid();
     const otherUserId = newUlid();
@@ -166,7 +165,7 @@ async function landed(
   status: "done" | "duplicate",
   options: { withEntry?: boolean } = {},
 ) {
-  const db = coreDb();
+  const db = primaryCoreDb();
   const userId = newUlid();
   const runId = newUlid();
   const importId = newUlid();
@@ -234,7 +233,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
   });
 
   it("carries the reason for a file that would not parse, and no run", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const importId = newUlid();
     await db.insert(imports).values({
@@ -272,7 +271,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     // registered under.
     await expect(
       startImport(
-        coreDb(),
+        primaryCoreDb(),
         env.IMPORTS,
         fakeQueue(),
         {
@@ -296,7 +295,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     const queue = fakeQueue();
     await expect(
       startImport(
-        coreDb(),
+        primaryCoreDb(),
         env.IMPORTS,
         queue,
         {
@@ -310,7 +309,7 @@ describe("startImport: the rules, in the words the user reads", () => {
 
     await expect(
       startImport(
-        coreDb(),
+        primaryCoreDb(),
         env.IMPORTS,
         queue,
         {
@@ -329,7 +328,7 @@ describe("startImport: the rules, in the words the user reads", () => {
 
     await expect(
       startImport(
-        coreDb(),
+        primaryCoreDb(),
         env.IMPORTS,
         queue,
         {
@@ -349,7 +348,7 @@ describe("startImport: the rules, in the words the user reads", () => {
   it("says an empty file is empty rather than that it is the wrong type", async () => {
     await expect(
       startImport(
-        coreDb(),
+        primaryCoreDb(),
         env.IMPORTS,
         fakeQueue(),
         {
@@ -367,7 +366,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     // a contract between the two halves.
     const userId = newUlid();
     const { importId } = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       fakeQueue(),
       {
@@ -391,7 +390,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     const queue = fakeQueue();
 
     const first = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -403,7 +402,7 @@ describe("startImport: the rules, in the words the user reads", () => {
       noReport,
     );
     const second = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -425,7 +424,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     const queue = fakeQueue();
 
     const mine = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -437,7 +436,7 @@ describe("startImport: the rules, in the words the user reads", () => {
       noReport,
     );
     const theirs = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -458,7 +457,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     const queue = fakeQueue();
 
     const first = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -469,7 +468,7 @@ describe("startImport: the rules, in the words the user reads", () => {
       noReport,
     );
     const second = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -489,7 +488,7 @@ describe("startImport: the rules, in the words the user reads", () => {
     const before = nowSeconds();
 
     const { importId } = await startImport(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       {
@@ -512,7 +511,7 @@ describe("startImport: the rules, in the words the user reads", () => {
 A database whose insert fails, as D1 being down would fail it.
 */
 function failingInsert() {
-  const db = coreDb();
+  const db = primaryCoreDb();
   vi.spyOn(db, "insert").mockImplementation(() => {
     throw new Error("D1 is down");
   });
@@ -594,7 +593,7 @@ describe("startImport: an upload whose row could not be written (D-110)", () => 
 A runner whose day already holds `count` uploads, counted at `startedAt`.
 */
 async function usedToday(userId: string, count: number, startedAt: number) {
-  await coreDb()
+  await primaryCoreDb()
     .insert(rateLimits)
     .values(countRow("upload-runner", userId, count, startedAt));
 }
@@ -609,7 +608,7 @@ describe("startFileUpload: a runner's day of uploads (SA-M29)", () => {
     idempotencyKey: string = newUlid(),
   ) {
     return startFileUpload(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       queue,
       { userId, filename: "run.gpx", bytes, idempotencyKey },
@@ -640,7 +639,7 @@ describe("startFileUpload: a runner's day of uploads (SA-M29)", () => {
       refusal: "That's 30 run files today. You can upload more tomorrow.",
     });
     expect(queue.sent).toHaveLength(1);
-    const rows = await coreDb()
+    const rows = await primaryCoreDb()
       .select()
       .from(imports)
       .where(eq(imports.userId, userId));
@@ -654,14 +653,14 @@ describe("startFileUpload: a runner's day of uploads (SA-M29)", () => {
     const queue = fakeQueue();
     const idempotencyKey = newUlid();
     const first = await upload(userId, queue, idempotencyKey);
-    await coreDb()
+    await primaryCoreDb()
       .update(rateLimits)
       .set({ count: UPLOADS_PER_DAY })
       .where(eq(rateLimits.subject, userId));
 
     // At the day's limit, the same submission still answers with its import.
     expect(await upload(userId, queue, idempotencyKey)).toStrictEqual(first);
-    const [count] = await coreDb()
+    const [count] = await primaryCoreDb()
       .select({ count: rateLimits.count })
       .from(rateLimits)
       .where(eq(rateLimits.subject, userId));

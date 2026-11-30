@@ -103,7 +103,7 @@ const REFUSED: SendResult = { status: "refused" };
  * see.
  */
 export async function sendDeletionLink(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   deps: EmailDeps,
   now = nowSeconds(),

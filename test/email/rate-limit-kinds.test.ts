@@ -1,8 +1,7 @@
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { rateLimits } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import {
   GLOBAL_SUBJECT,
   RATE_LIMIT_KINDS,
@@ -40,7 +39,7 @@ import { countedKeys } from "../rate-limit-rows";
  * written by something.
  */
 
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 const NOW = 1_800_000_000;
 
 beforeEach(async () => {

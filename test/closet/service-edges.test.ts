@@ -1,8 +1,7 @@
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
@@ -49,7 +48,7 @@ function sqlNull(): number | null {
 }
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 afterEach(() => {

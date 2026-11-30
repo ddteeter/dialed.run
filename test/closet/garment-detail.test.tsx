@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -10,7 +9,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { wardrobeItems } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { GarmentDetail } from "../../src/modules/closet/components/GarmentDetail";
 import {
@@ -26,7 +25,7 @@ import {
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function renderedMarkup(isRetired = false): Promise<string> {

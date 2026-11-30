@@ -12,6 +12,7 @@
 import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
+import type { PrimaryCoreDb } from "../../env";
 import { user } from "../../db/schema-auth";
 import type { EmailPreferenceKind } from "../../lib/contracts/email";
 import { firstColumnWhere } from "../../lib/sql/keyed-read";
@@ -106,7 +107,7 @@ export async function readByLink(
  * lands on "That link doesn't work."
  */
 export async function switchByLink(
-  db: Db,
+  db: PrimaryCoreDb,
   secret: string | undefined,
   search: unknown,
   isOn: boolean,
@@ -124,7 +125,7 @@ export async function switchByLink(
  * body is not read.
  */
 export async function oneClickUnsubscribe(
-  db: Db,
+  db: PrimaryCoreDb,
   secret: string | undefined,
   request: Request,
 ): Promise<Response> {

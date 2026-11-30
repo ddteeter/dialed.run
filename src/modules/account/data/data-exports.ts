@@ -11,6 +11,7 @@
 import { and, count, desc, eq, gt, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
+import type { PrimaryCoreDb } from "../../../env";
 import { dataExports } from "../../../db/schema-core";
 import {
   EXPORT_EVERY_S,
@@ -205,7 +206,7 @@ export interface ExportEffects {
  * insert makes nothing and reads back the first's.
  */
 export async function requestExport(
-  db: Db,
+  db: PrimaryCoreDb,
   request: Readonly<{ userId: string; idempotencyKey: string }>,
   effects: ExportEffects,
   now: number,

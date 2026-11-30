@@ -8,6 +8,7 @@
 
 import { and, eq } from "drizzle-orm";
 
+import type { PrimaryCoreDb } from "../../../env";
 import { imports, runs } from "../../../db/schema-core";
 import { importFileKeyFor } from "../../../lib/import-file-key";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
@@ -64,7 +65,7 @@ and enqueues the parse job. Never throws on a parseable-later problem — only
 on inputs the upload step itself can reject outright (size, extension).
 */
 export async function startImport(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   importBucket: R2Bucket,
   queue: ImportsQueueProducer,
   input: StartImportInput,
@@ -189,7 +190,7 @@ export type FileUpload =
  * as "Our end failed", and this is the runner's to read.
  */
 export async function startFileUpload(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   importBucket: R2Bucket,
   queue: ImportsQueueProducer,
   input: Omit<StartImportInput, "garminActivityId">,

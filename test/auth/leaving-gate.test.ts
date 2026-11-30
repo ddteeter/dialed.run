@@ -1,11 +1,10 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import type { BetterAuthPlugin } from "better-auth";
 import { describe, expect, it } from "vitest";
 
 import { session } from "../../src/db/schema-auth";
 import { accountDeletions, userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { keepAccount } from "../../src/modules/account/data/deletion";
 import { AUTH_REQUIRED_CODE } from "../../src/modules/auth/auth-error";
@@ -24,7 +23,7 @@ import { OPEN_ACCESS } from "./open-access";
  * runner whose account is set to be deleted, rather than trusting the
  * root route's redirect to keep them on "Keep your account?".
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 const CLEAN_SCREEN = {
   verdict: () => Promise.resolve("clean" as const),

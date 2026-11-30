@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { drizzle } from "drizzle-orm/d1";
-
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import {
@@ -169,7 +167,7 @@ async function storedItem(
   garment: Parameters<typeof createItem>[2],
 ): Promise<WardrobeItemRow> {
   const userId = newUlid();
-  return createItem(drizzle(env.DIALED_CORE), userId, garment, "manual");
+  return createItem(primaryCoreDb(), userId, garment, "manual");
 }
 
 const BRANDED = {
@@ -315,7 +313,7 @@ describe("storedLinkErrors: Edit's opening error for a stored link (round 43 #93
 
   it("opens on the contract's words for a stored link on a scheme it refuses", async () => {
     const item = await storedItem(BRANDED);
-    const database = drizzle(env.DIALED_CORE);
+    const database = primaryCoreDb();
     const [legacy] = await database
       .update(wardrobeItems)
       .set({ productUrl: ["ftp:", "//janji.com/rover"].join("") })

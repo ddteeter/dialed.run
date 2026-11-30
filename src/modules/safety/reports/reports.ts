@@ -184,7 +184,7 @@ export async function fileReport(
 ): Promise<FileReportResult> {
   const repeat = await repeatOf(input);
   if (repeat !== undefined) return repeat;
-  const refused = await reportRefusalOf(db(), input, nowSeconds());
+  const refused = await reportRefusalOf(primaryCoreDb(), input, nowSeconds());
   if (refused !== undefined) return { status: refused };
   const database = db();
   const reportedAt = nowSeconds();
@@ -262,7 +262,7 @@ async function repeatOf(
   input: FileReportInput,
 ): Promise<FileReportResult | undefined> {
   const isRepeat = await hasRowWhere(
-    db(),
+    primaryCoreDb(),
     reports,
     reports.id,
     and(
@@ -403,7 +403,7 @@ async function filedReasonsOf(
     subjectId,
   );
   return columnWhere(
-    db(),
+    primaryCoreDb(),
     reports,
     reports.reason,
     and(onSubject, sinceLastApproved()),

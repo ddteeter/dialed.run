@@ -1,7 +1,6 @@
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { allGarmentTypes } from "../../src/lib/contracts/garment-fields";
 import { newUlid } from "../../src/lib/ids";
 import { createItem } from "../../src/modules/closet/service";
@@ -106,7 +105,7 @@ describe("typeOf", () => {
     // see the header note on modules/closet/service.ts), and it also means
     // this exercises the exact value `typeOf` receives from a caller
     // reading a row, not a stand-in for it.
-    const client = drizzle(env.DIALED_CORE);
+    const client = primaryCoreDb();
     const item = await createItem(client, newUlid(), {
       category: "top",
       name: "No type",
@@ -125,7 +124,7 @@ describe("typeWordOf (round 42 #90, #91)", () => {
   it("is the category's word with no type, or one the category does not allow", async () => {
     // The no-type value is the stored column's own `null`, read from a real
     // row as in the `typeOf` test above, not a hand-written literal.
-    const client = drizzle(env.DIALED_CORE);
+    const client = primaryCoreDb();
     const item = await createItem(client, newUlid(), {
       category: "headwear",
       name: "No type",

@@ -5,7 +5,6 @@ import { imports, runs } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { coreDb } from "../../src/modules/runs/core-db";
 import { handleImportsBatch } from "../../src/modules/runs";
 import type { GarminConfig } from "../../src/modules/runs/garmin/config";
 import {
@@ -100,7 +99,7 @@ function importDeps(userId: string, stub: Stub) {
     reported,
     sent: queue(),
     deps: (sent = queue()) => ({
-      db: coreDb(),
+      db: primaryCoreDb(),
       config,
       report: reported.report,
       fetchImpl: stub.fetchImpl,
@@ -148,7 +147,7 @@ describe("garminPicker", () => {
     expect(
       await garminPicker(
         {
-          db: coreDb(),
+          db: primaryCoreDb(),
           config: undefined,
           report: reports().report,
           fetchImpl: stub.fetchImpl,
@@ -161,7 +160,7 @@ describe("garminPicker", () => {
   it("lists the recent runs and marks the ones already here", async () => {
     const userId = newUlid();
     const runId = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(imports)
       .values([
         {
@@ -199,7 +198,7 @@ describe("garminPicker", () => {
 
     const picker = await garminPicker(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: configFor(userId),
         report: reports().report,
         fetchImpl: stub.fetchImpl,
@@ -223,7 +222,7 @@ describe("garminPicker", () => {
     const userId = newUlid();
     const picker = await garminPicker(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: configFor(userId),
         report: reports().report,
         fetchImpl: garminStub({}).fetchImpl,
@@ -238,7 +237,7 @@ describe("garminPicker", () => {
     const reported = reports();
     const picker = await garminPicker(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: configFor(userId),
         report: reported.report,
         fetchImpl: garminStub({ listStatus: 503 }).fetchImpl,
@@ -261,7 +260,7 @@ describe("garminPicker", () => {
     await expect(
       garminPicker(
         {
-          db: coreDb(),
+          db: primaryCoreDb(),
           config: configFor(userId),
           report: reported.report,
           fetchImpl: brokenBody,
@@ -302,7 +301,7 @@ describe("importGarminActivity", () => {
     const importId = started?.status === "started" ? started.importId : "";
     expect(stub.downloads).toEqual(["/download-service/files/activity/20123"]);
     expect(sent.sent).toEqual([importMessageFor(importId)]);
-    const [row] = await coreDb()
+    const [row] = await primaryCoreDb()
       .select()
       .from(imports)
       .where(eq(imports.id, importId));
@@ -322,7 +321,7 @@ describe("importGarminActivity", () => {
         attachObservation: weatherLater,
       },
     );
-    const [run] = await coreDb()
+    const [run] = await primaryCoreDb()
       .select()
       .from(runs)
       .innerJoin(imports, eq(imports.runId, runs.id))
@@ -371,7 +370,7 @@ describe("importGarminActivity", () => {
     ]);
 
     expect(one).toEqual(two);
-    const rows = await coreDb()
+    const rows = await primaryCoreDb()
       .select({ id: imports.id })
       .from(imports)
       .where(eq(imports.userId, userId));
@@ -384,7 +383,7 @@ describe("importGarminActivity", () => {
 
     const result = await importGarminActivity(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: configFor(userId),
         report: reported.report,
         fetchImpl: downloadFails,
@@ -401,7 +400,7 @@ describe("importGarminActivity", () => {
       userId,
       reason: "download: HTTP 500",
     });
-    const rows = await coreDb()
+    const rows = await primaryCoreDb()
       .select()
       .from(imports)
       .where(eq(imports.userId, userId));

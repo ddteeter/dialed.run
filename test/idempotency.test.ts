@@ -1,9 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { follows, outfitEntries } from "../src/db/schema-core";
-import { env } from "../src/env";
+import { primaryCoreDb } from "../src/env";
 import { newUlid } from "../src/lib/ids";
 import { createItem } from "../src/modules/closet/service";
 import { attachKit } from "../src/modules/feed/entries/entries";
@@ -42,7 +41,7 @@ import {
  *   scoped, and a repeat that returns the first row rather than erroring.
  */
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 beforeEach(async () => {

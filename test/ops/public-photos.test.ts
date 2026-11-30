@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,7 +8,7 @@ import {
   publicPhotos,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import {
@@ -44,7 +43,7 @@ import {
  * screened photo on a PUBLIC kit, under an unguessable key, and none of
  * anything else. Run against the test pool's real D1 and R2.
  */
-const core = () => drizzle(env.DIALED_CORE);
+const core = () => primaryCoreDb();
 
 type Status = (typeof entryPhotos.$inferSelect)["screenStatus"];
 

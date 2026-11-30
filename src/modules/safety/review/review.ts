@@ -37,7 +37,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import {
   columnWhere,
   firstRowWhere,
@@ -1040,8 +1040,9 @@ export async function openRow(
   queueId: string,
   shown?: ShownRow,
 ): Promise<OpenRow> {
+  // The primary: the row's state decides the decision's batch (#1362).
   const row = await firstRowWhere(
-    db(),
+    primaryCoreDb(),
     reviewQueue,
     eq(reviewQueue.id, queueId),
   );
@@ -1330,7 +1331,7 @@ async function decisionNotices(
   if (subjectType === "garment") return [];
   if (decision === "approve") {
     const reporters = await reporterNotices(
-      db(),
+      primaryCoreDb(),
       subjectType,
       subjectId,
       "kept",
@@ -1349,7 +1350,7 @@ async function decisionNotices(
     return [...reporters, ...author];
   }
   return decision === "remove" && subjectType === "product"
-    ? reporterNotices(db(), subjectType, subjectId, "removed", here)
+    ? reporterNotices(primaryCoreDb(), subjectType, subjectId, "removed", here)
     : [];
 }
 
@@ -1367,10 +1368,10 @@ async function authorKeptNotice(
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
   if (source === "reports") {
-    return keptNotice(db(), subjectType, subjectId, onlyIf);
+    return keptNotice(primaryCoreDb(), subjectType, subjectId, onlyIf);
   }
   return automaticSources.has(source)
-    ? screeningNotice(db(), subjectId, "kept", onlyIf)
+    ? screeningNotice(primaryCoreDb(), subjectId, "kept", onlyIf)
     : [];
 }
 

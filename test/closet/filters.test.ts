@@ -1,9 +1,8 @@
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { TempRange } from "../../src/lib/contracts/thermal";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createItem,
@@ -207,7 +206,7 @@ function itemWith(
   } = {},
 ): ReturnType<typeof createItem> {
   return createItem(
-    drizzle(env.DIALED_CORE),
+    primaryCoreDb(),
     newUlid(),
     { category: "top", name: "Merge test shirt", ...attributes },
     "manual",

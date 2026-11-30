@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
+import type { PrimaryCoreDb } from "../../env";
 import { products, type productSnapshots } from "../../db/schema-core";
 import {
   extractedProductSchema,
@@ -10,7 +10,6 @@ import {
   type ExtractedProduct,
 } from "../../lib/contracts";
 
-type Db = ReturnType<typeof drizzle>;
 type ProductRow = typeof products.$inferSelect;
 type Patch = Partial<typeof products.$inferInsert>;
 type Rung = typeof productSnapshots.$inferInsert.rung;
@@ -259,7 +258,7 @@ export function hasWrittenSpecs(extracted: string | null): boolean {
 }
 
 export async function applyExtraction(
-  db: Db,
+  db: PrimaryCoreDb,
   productId: string,
   answer: ExtractedProduct,
   rung: Rung,

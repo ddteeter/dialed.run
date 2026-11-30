@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { drizzle } from "drizzle-orm/d1";
 
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { allowedLinksOf } from "../../src/modules/closet";
 import { linkDetailOf } from "../../src/modules/closet/garment-link";
@@ -18,7 +17,7 @@ import { addAccount } from "../feed/helpers";
 import { makeUser, resetSafetyTables } from "../safety/helpers";
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 describe("allowedLinksOf, the one read of a garment's link", () => {
