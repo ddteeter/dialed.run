@@ -177,6 +177,7 @@ export function AskPanel({
       }
     >
       <form
+        method="post"
         ref={form.formRef}
         noValidate
         data-part="landing"

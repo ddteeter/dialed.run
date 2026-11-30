@@ -220,6 +220,7 @@ function DeleteSheet({
   return (
     <Sheet open onClose={onClose} label="Delete your account?">
       <form
+        method="post"
         ref={form.formRef}
         noValidate
         data-part="sheet"

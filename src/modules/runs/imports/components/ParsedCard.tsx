@@ -302,6 +302,7 @@ function StartTimeRow({
   const field = form.field("time");
   return (
     <form
+      method="post"
       ref={form.formRef}
       noValidate
       data-slot="start-time"

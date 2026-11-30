@@ -112,7 +112,11 @@ export function UnsubscribeLanding({
           </Mono>
         }
       >
+        {/* A press before hydration posts this URL, link and all, which is
+            RFC 8058's one-click handler on this route: the same switch the
+            hydrated button makes, with an empty 200 for its answer. */}
         <form
+          method="post"
           ref={form.formRef}
           noValidate
           data-part="unsubscribe"

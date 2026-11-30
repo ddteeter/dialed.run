@@ -33,6 +33,7 @@ export function ShellForm({
 }>): JSX.Element {
   return (
     <form
+      method="post"
       ref={form.formRef}
       noValidate
       data-part="form"
