@@ -125,6 +125,8 @@ export function withdrawnUnderReview(
   const recordId = sql`(select ${into.id} from ${into} where ${recordOfThisPhoto} limit 1)`;
   const recorded = sql`exists (select 1 from ${into} where ${recordOfThisPhoto})`;
   return [
+    // batch-unguarded -- it records only the photos still under review, and
+    // what follows keeps fingerprints only of the photos it recorded
     db.insert(moderationActions).select(records),
     // Scoped as the records are, so the read seeks the photos in scope
     // rather than scanning every photo for a record.

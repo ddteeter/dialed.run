@@ -747,6 +747,8 @@ function keptIfClosed(
       .from(accountDeletions)
       .where(ageClosureOf(userId)),
   );
+  // batch-unguarded -- it keeps nothing exactly when the account is not
+  // closed, or was closed for age, and then sign-up is to refuse nothing
   return db
     .insert(closedAddresses)
     .select(
@@ -917,6 +919,8 @@ async function deleteAccountRows(
     ...(handle === undefined
       ? []
       : [
+          // batch-unguarded -- a handle already in the history stays given
+          // up, which is all this is for, and nothing after reads it
           db
             .insert(usernameHistory)
             .values({ username: handle, userId, retiredAt: now })

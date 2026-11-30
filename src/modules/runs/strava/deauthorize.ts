@@ -155,5 +155,7 @@ export function revocationOf(
     })
     .from(stravaConnections)
     .where(which);
+  // batch-unguarded -- it revokes nothing exactly when no connection row
+  // matches `which`, and then there is no grant to revoke
   return db.insert(stravaRevocations).select(revoked);
 }

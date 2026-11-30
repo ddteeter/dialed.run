@@ -50,7 +50,12 @@ import {
 import type { StravaApi } from "./strava";
 import { deauthorizeAthlete, type Owe } from "./strava";
 import { owedReminderEmail, reminderHistory } from "./strava";
-import { pairRunWith, pairWithReminder, unpairedUploadFor } from "./strava";
+import {
+  pairRunWith,
+  pairWithReminder,
+  unpairedUploadFor,
+  unpairedUploadsWhere,
+} from "./strava";
 import {
   duplicateRunWhere,
   findDuplicateRun,
@@ -118,8 +123,6 @@ a run's weather.
 */
 type DeadLetterDeps = Omit<ConsumerDeps, "attachObservation" | "oweFileDelete">;
 
-const IMPORT_TERMINAL_STATUSES = ["done", "failed", "duplicate"] as const;
-
 /**
  * How many deliveries of one import job may parse its file (SA-M29, owner
  * 2026-11-15: one recovery). A row a delivery finds still `processing`
@@ -131,36 +134,17 @@ const IMPORT_TERMINAL_STATUSES = ["done", "failed", "duplicate"] as const;
 export const MAX_PARSE_DELIVERIES = 2;
 
 /**
- * Whether `job`'s message is the one holding a row it reads `processing`
- * (#841). Several messages can carry one import (the upload's, the daily
- * sweep's, the Desk's Retry), each with a `claimId` of its own, and a
- * claim writes the claimant's to `claimed_by`. A message that carries none
- * (one sent before messages did, law 9) writes NULL, so its claim is the
- * absence of one: it holds only a row no `claimId` is on.
- */
-function isHolder(
-  importRow: { claimedBy: string | null },
-  job: ImportJob,
-): boolean {
-  return (importRow.claimedBy ?? undefined) === job.claimId;
-}
-
-/**
  * What a delivery may claim. The first only a `pending` row: one already
  * `processing` is a message still at work. A redelivery may also take
  * back the row its own earlier delivery left, and only that one: a row
- * another message holds is that message's (`isHolder`, said in SQL so the
- * claim decides it at write time).
+ * another message holds is that message's (`heldBy`, so the claim decides
+ * it at write time).
  */
 async function didClaimImport(
   db: CoreDb,
   job: ImportJob,
   attempts: number,
 ): Promise<boolean> {
-  const held =
-    job.claimId === undefined
-      ? isNull(imports.claimedBy)
-      : eq(imports.claimedBy, job.claimId);
   return await didClaim(
     db,
     imports,
@@ -168,8 +152,23 @@ async function didClaimImport(
     job.importId,
     attempts > 1 ? ["pending", "processing"] : ["pending"],
     { status: "processing", claimedBy: job.claimId ?? sql`NULL` },
-    or(eq(imports.status, "pending"), held),
+    or(eq(imports.status, "pending"), heldBy(job)),
   );
+}
+
+/**
+ * Whether `job`'s message is the one holding a row (#841), said in SQL so
+ * a write decides it when it runs rather than from a read that may be
+ * stale. Several messages can carry one import (the upload's, the daily
+ * sweep's, the Desk's Retry), each with a `claimId` of its own, and a
+ * claim writes the claimant's to `claimed_by`. A message that carries none
+ * (one sent before messages did, law 9) writes NULL, so its claim is the
+ * absence of one: it holds only a row no `claimId` is on.
+ */
+function heldBy(job: ImportJob) {
+  return job.claimId === undefined
+    ? isNull(imports.claimedBy)
+    : eq(imports.claimedBy, job.claimId);
 }
 
 /**
@@ -222,18 +221,35 @@ function fileGoes(
  * `FAILED_IMPORT_FILE_DAYS` from now — one batch, so a failure is never
  * recorded without the date its file goes (law 8c: the outbox row is the
  * only thing that will ever remember it). The daily drain deletes it.
+ *
+ * Only while the row is still `job`'s to fail, as the batch runs (#1327):
+ * `pending`, or `processing` under its claim. The caller decided from a
+ * read, and another message for the import (the sweep's, the Desk's
+ * Retry) can claim or conclude the row before the batch. Then the guard
+ * misses and nothing here lands: that message owns the row now. Run the
+ * batch with `runGuarded`.
  */
 function failImportWrites(
   deps: Pick<ConsumerDeps, "db" | "owe">,
   importRow: { id: string; userId: string; r2Key: string },
+  job: ImportJob,
   reason: string,
 ) {
   const { db } = deps;
+  const heldHere = and(eq(imports.status, "processing"), heldBy(job));
+  const stillOurs = and(
+    eq(imports.id, importRow.id),
+    or(eq(imports.status, "pending"), heldHere),
+  );
   return [
-    db
-      .update(imports)
-      .set({ status: "failed", failureReason: reason })
-      .where(eq(imports.id, importRow.id)),
+    ...guarded(
+      db,
+      db
+        .update(imports)
+        .set({ status: "failed", failureReason: reason })
+        .where(stillOurs),
+      "import-failure",
+    ),
     notificationInsert(db, {
       userId: importRow.userId,
       kind: "import_failed",
@@ -250,12 +266,17 @@ function failImportWrites(
   ] as const;
 }
 
+/**
+ * `failImportWrites`, run. A missed guard is not an error: the row went
+ * to another message between the read and the batch, and is its to end.
+ */
 async function failImport(
   deps: Pick<ConsumerDeps, "db" | "owe">,
   importRow: { id: string; userId: string; r2Key: string },
+  job: ImportJob,
   reason: string,
 ): Promise<void> {
-  await deps.db.batch(failImportWrites(deps, importRow, reason));
+  await runGuarded(deps.db, failImportWrites(deps, importRow, job, reason));
 }
 
 /**
@@ -311,21 +332,17 @@ async function processImportJob(
   // redelivery of completed work claims nothing and stops here.
   //
   // Past the parse limit, only the message holding the row fails it: one
-  // another message holds is that message's to conclude, and the claim
-  // below refuses it.
-  if (
-    importRow.status === "processing" &&
-    isHolder(importRow, job) &&
-    attempts > MAX_PARSE_DELIVERIES
-  ) {
-    await failImport(deps, importRow, DEAD_IMPORT_REASON);
+  // another message holds is that message's to conclude, and
+  // `failImport`'s guard refuses it.
+  if (importRow.status === "processing" && attempts > MAX_PARSE_DELIVERIES) {
+    await failImport(deps, importRow, job, DEAD_IMPORT_REASON);
     return;
   }
   const didClaim = await didClaimImport(deps.db, job, attempts);
   if (!didClaim) return; // already concluded, in flight, or lost the race
 
   await withPendingOnThrow(deps.db, importRow.id, () =>
-    parseAndSave(deps, importRow),
+    parseAndSave(deps, importRow, job),
   );
 }
 
@@ -439,10 +456,11 @@ async function didSettle(
 async function parseAndSave(
   deps: ConsumerDeps,
   importRow: typeof imports.$inferSelect,
+  job: ImportJob,
 ): Promise<void> {
   const object = await deps.importBucket.get(importRow.r2Key);
   if (object === null) {
-    await failImport(deps, importRow, PARSE_FAILURE_MESSAGE);
+    await failImport(deps, importRow, job, PARSE_FAILURE_MESSAGE);
     return;
   }
 
@@ -458,7 +476,7 @@ async function parseAndSave(
         importId: importRow.id,
       });
     }
-    await failImport(deps, importRow, importFailureReason(error));
+    await failImport(deps, importRow, job, importFailureReason(error));
     return;
   }
 
@@ -528,19 +546,10 @@ async function processReminderJob(
     .where(eq(stravaConnections.athleteId, job.athleteId))
     .limit(1);
 
-  const claim = deps.db
-    .insert(processedWebhookEvents)
-    .values({
-      objectId: job.objectId,
-      aspectType: job.aspectType,
-      eventTime: job.eventTime,
-    })
-    .onConflictDoNothing();
-
   // An athlete nobody has connected: record the event so it is not
   // reconsidered, and stop.
   if (connected === undefined) {
-    await claim;
+    await eventClaim(deps.db, job);
     return;
   }
 
@@ -566,7 +575,10 @@ async function processReminderJob(
         pairRunWith(deps.db, uploaded, pairedAt),
         "reminder-pairing",
       ),
-      claim,
+      // batch-unguarded -- last in its batch, so nothing hangs on it; a
+      // claim another message landed first leaves the guarded pairing as
+      // this event's answer
+      eventClaim(deps.db, job),
     ]);
     // Decided again either way: a claim that landed stops it at its
     // first read.
@@ -592,8 +604,20 @@ async function processReminderJob(
           }),
           { userId: connected.userId, at: landedAt, zone },
         );
-  await deps.db.batch([
-    claim,
+  //
+  // The claim is guarded, and held to what the reads above decided. Two
+  // messages for one event can both pass `isClaimed`, and the other may
+  // pair the run and claim while this one reads (#1331); or the run's own
+  // import may land in that time, with no reminder yet to pair with
+  // (#1372). Either way the claim writes nothing, nor do the bell row and
+  // the email that hang on it, and the job is decided again from what is
+  // there now: a claim stops it at its first read, an import pairs.
+  await runGuarded(deps.db, [
+    ...guarded(
+      deps.db,
+      reminderClaim(deps.db, job, connected.userId),
+      "reminder-claim",
+    ),
     // D-33: zero activity data in the body — no distance, no time, no
     // name. Round 25's words: Strava tells us a run happened, we remind,
     // the runner adds the file.
@@ -606,6 +630,42 @@ async function processReminderJob(
     }),
     ...(email === undefined ? [] : [deps.owe(email.message, email.notBefore)]),
   ]);
+  // Decided again either way, as a pairing is: a claim that landed stops
+  // it at its first read.
+  await processReminderJob(deps, job);
+}
+
+/**
+ * The event's claim for a reminder: `eventClaim`, written only while the
+ * runner has no unpaired import the reminder would be about, asked as the
+ * statement runs. In `webhook_events_pk`'s column order.
+ */
+function reminderClaim(db: CoreDb, job: ReminderJob, userId: string) {
+  const uploaded = db
+    .select({ one: sql`1` })
+    .from(runs)
+    .where(unpairedUploadsWhere(userId, job.eventTime));
+  return db
+    .insert(processedWebhookEvents)
+    .select(
+      sql`select ${job.objectId}, ${job.aspectType}, ${job.eventTime} where ${notExists(uploaded)}`,
+    )
+    .onConflictDoNothing();
+}
+
+/**
+ * The event's claim, on `webhook_events_pk`: a statement for the batch
+ * that decides the event. A second claim of one event writes nothing.
+ */
+function eventClaim(db: CoreDb, job: ReminderJob) {
+  return db
+    .insert(processedWebhookEvents)
+    .values({
+      objectId: job.objectId,
+      aspectType: job.aspectType,
+      eventTime: job.eventTime,
+    })
+    .onConflictDoNothing();
 }
 
 /**
@@ -787,17 +847,12 @@ const DEAD_IMPORT_REASON =
  */
 async function deadImportWrites(deps: DeadLetterDeps, job: ImportJob) {
   const importRow = await importById(deps.db, job.importId);
-  if (
-    importRow === undefined ||
-    (IMPORT_TERMINAL_STATUSES as readonly string[]).includes(
-      importRow.status,
-    ) ||
-    (importRow.status === "processing" && !isHolder(importRow, job))
-  ) {
-    return;
-  }
+  if (importRow === undefined) return;
+  // Whether it is still this message's to fail is not read here:
+  // `failImportWrites`'s guard asks it as the batch runs, and a miss is a
+  // no-op (`giveUpEach`).
   return {
     subject: { kind: "import", subjectId: job.importId } as const,
-    writes: failImportWrites(deps, importRow, DEAD_IMPORT_REASON),
+    writes: failImportWrites(deps, importRow, job, DEAD_IMPORT_REASON),
   };
 }

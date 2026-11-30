@@ -33,6 +33,21 @@ describe("blocking", () => {
     expect(await isBlocked(me, them)).toBe(false);
   });
 
+  it("unblocks only the pair it names", async () => {
+    const me = await makeUser();
+    const them = await makeUser();
+    const other = await makeUser();
+    await blockRunner(me, them);
+    await blockRunner(me, other);
+    await blockRunner(them, me);
+
+    await unblockRunner(me, them);
+
+    expect(await isBlocked(me, them)).toBe(false);
+    expect(await isBlocked(me, other)).toBe(true);
+    expect(await isBlocked(them, me)).toBe(true);
+  });
+
   it("is idempotent, because the UI offers no way to tell", async () => {
     const me = await makeUser();
     const them = await makeUser();

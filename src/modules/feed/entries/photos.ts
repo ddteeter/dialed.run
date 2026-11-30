@@ -316,6 +316,9 @@ export async function storeRow(
     return written.length === 0 ? await whyRefused(uploaderId) : undefined;
   }
   const [written] = await database.batch([
+    // batch-unguarded -- a row refused for want of room takes its Review
+    // row and notice back in the batch below, which `written` decides
+    // (#1373: one guarded batch instead)
     insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
     enqueueForReview(database, {
       subjectType: "photo",

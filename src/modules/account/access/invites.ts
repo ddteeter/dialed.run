@@ -130,6 +130,8 @@ export async function redeemInvite(
 ): Promise<InviteClaim> {
   const email = claim.email.toLowerCase();
   const results = await db.batch([
+    // batch-unguarded -- only a read follows it, and that read is how this
+    // function learns whether the claim landed
     claimUse(db, { ...claim, email }, now),
     claimFor(db, claim.userId),
   ]);
@@ -440,6 +442,8 @@ export async function createInviteCode(
   now = nowSeconds(),
 ): Promise<{ code: string }> {
   const results = await db.batch([
+    // batch-unguarded -- only a read follows it, and that read finds the
+    // code this key made, whichever submit made it
     db
       .insert(inviteCodes)
       .values({
@@ -521,6 +525,8 @@ export async function inviteFromRequest(
     ),
   );
   const results = await db.batch([
+    // batch-unguarded -- what follows is held to the same `pending` request
+    // or takes back its email when no code was stored, so a miss lands none
     codeForRequest(db, input, code, now),
     // batch-unguarded -- a request another press already answered is not marked
     // again: the code before it was held to the same `pending`, and

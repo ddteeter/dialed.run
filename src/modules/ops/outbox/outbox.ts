@@ -190,6 +190,9 @@ export function outboxInsertWhere(
   // select gives each one: the row's values, then a fresh row's defaults
   // (no attempts, never sent). A column added to the table fails this
   // loudly, as a count mismatch, on the first test that owes an export.
+  //
+  // batch-unguarded -- it owes nothing exactly when `where` says the
+  // change it pays for did not land, which is what it is for
   return db
     .insert(outbox)
     .select(

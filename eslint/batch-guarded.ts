@@ -1,38 +1,42 @@
 /**
- * `dialed/batch-guarded`: an update or delete that goes into a `db.batch()`
- * with a WHERE beyond its row's key is wrapped in `guarded()`
- * (`src/lib/sql/batch-guard.ts`), or says why not (design 277 §4).
+ * `dialed/batch-guarded`: a write that goes into a `db.batch()` and can
+ * change no row is wrapped in `guarded()` (`src/lib/sql/batch-guard.ts`),
+ * or says why not (design 277 §4, design 308).
  *
- * A batch commits whatever each statement did. A WHERE that asks for more
- * than the row (`status = 'pending'`, an owner, a subquery) is a guard, and
- * a guard that misses changes no rows without an error while the
- * statements after it still land. So each such write either stops the
- * batch on a miss (`guarded()`), or carries, on the line before it,
+ * A batch commits whatever each statement did. A write that can miss
+ * changes no rows without an error while the statements after it still
+ * land. So each such write either stops the batch on a miss (`guarded()`),
+ * or carries, on the line before it,
  *
  *     // batch-unguarded -- <why a miss here is a correct no-op>
  *
  * with a reason of at least `MIN_REASON` characters, about that site.
  *
- * Beyond the key: the WHERE is anything but `eq`/`inArray`/`and` over the
- * columns of one key of the table (`eslint/table-keys.ts`). Into a batch:
- * the builder is not run where it is written. It sits in an array, is
- * handed to a function, or is held in a `const` that is. A write awaited
- * on its own, or alone in its batch, is one statement and is not checked.
+ * Can miss: an update or delete whose WHERE is anything but
+ * `eq`/`inArray`/`and` over the columns of one key of the table
+ * (`eslint/table-keys.ts`) asks for more than the row (`status =
+ * 'pending'`, an owner, a subquery). An insert can miss when it inserts
+ * what a `.select()` finds, when its conflict does nothing
+ * (`onConflictDoNothing()`, the shape of a claim), or when its
+ * `onConflictDoUpdate` has a `setWhere`. Into a batch: the builder is not
+ * run where it is written. It sits in an array, is handed to a function,
+ * or is held in a `const` that is. A write awaited on its own, or alone
+ * in its batch, is one statement and is not checked.
  *
  * A named function that returns such a builder is not reported; each call
  * of it is, where the batch it joins can be read. An opt-out on the
  * builder inside the function settles it for every caller, so it is for a
- * write whose miss is a no-op in any batch (a sweep, a cleanup). A
- * callback written in place has no caller to follow, so its builder is
- * reported where it is.
+ * write whose miss is a no-op in any batch (a sweep, a cleanup, a write
+ * held to its caller's condition). A callback written in place has no
+ * caller to follow, so its builder is reported where it is.
+ *
+ * A `.where()` put on an update or delete built somewhere else (returned
+ * by a function, or held in a variable) is reported wherever it is: the
+ * rule reads a WHERE where its builder is made, so it cannot read that
+ * one, and no opt-out settles it.
  *
  * An opt-out on the line before nothing the rule holds is reported too,
  * so a reason cannot outlive its write.
- *
- * Not checked yet: `insert … select … where`,
- * `onConflictDoUpdate({ where })`, and a WHERE chained onto a builder
- * that another function returned without one (the rule reads the WHERE
- * where the builder is made).
  */
 import type { Rule } from "eslint";
 import ts from "typescript";
@@ -56,11 +60,24 @@ export const MIN_REASON = 20;
 
 const MARKER = "batch-unguarded";
 
-type Kind = "update" | "delete";
+type Kind = "update" | "delete" | "insert";
 
-const KINDS: ReadonlySet<string> = new Set(["update", "delete"]);
+const KINDS: ReadonlySet<string> = new Set(["update", "delete", "insert"]);
 
 const GUARD_FILE = "/src/lib/sql/batch-guard.ts";
+
+/**
+ * The `onConflictDoUpdate` fields that hold a condition on the update:
+ * drizzle writes `where` (deprecated) and `setWhere` after the SET. A
+ * `targetWhere` names a partial index, and decides nothing about the row.
+ */
+const CONFLICT_WHERE = ["where", "setWhere"] as const;
+
+/**
+The declarations of drizzle's update and delete builders, for `.where()`.
+*/
+const WRITE_BUILDERS =
+  /\/drizzle-orm\/sqlite-core\/query-builders\/(?:update|delete)\.d\.c?ts$/u;
 
 const LOGICAL: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
@@ -214,11 +231,19 @@ function isReturn(parent: ts.Node, value: ts.Node): boolean {
 }
 
 /**
-The whole chain a builder's first call starts, and its `.where()`.
+A method called on a builder: its name, and what it is given.
+*/
+interface Link {
+  readonly name: string;
+  readonly arguments: readonly ts.Expression[];
+}
+
+/**
+The whole chain a builder's first call starts, and each call made on it.
 */
 function chainOf(root: ts.CallExpression) {
   let outer: ts.Expression = root;
-  let where: ts.Expression | undefined;
+  const links: Link[] = [];
   for (;;) {
     const access = outer.parent;
     if (
@@ -226,11 +251,15 @@ function chainOf(root: ts.CallExpression) {
       !ts.isCallExpression(access.parent) ||
       access.parent.expression !== access
     ) {
-      return { outer, where };
+      return { outer, links };
     }
-    if (access.name.text === "where") where = access.parent.arguments[0];
+    links.push({ name: access.name.text, arguments: access.parent.arguments });
     outer = access.parent;
   }
+}
+
+function linkNamed(links: readonly Link[], name: string): Link | undefined {
+  return links.find((link) => link.name === name);
 }
 
 function createChecks(program: ts.Program) {
@@ -359,22 +388,57 @@ function createChecks(program: ts.Program) {
   }
 
   /**
-  An `.update(t)` or `.delete(t)` whose WHERE goes beyond `t`'s key.
+   * Whether an `onConflictDoUpdate` config holds a condition on its update
+   * (`setWhere`, or the `where` drizzle still takes for it), read from its
+   * type, so a config a function builds is read too.
+   */
+  function hasConflictWhere(config: ts.Expression): boolean {
+    const type = checker.getTypeAtLocation(config);
+    return CONFLICT_WHERE.some(
+      (name) => checker.getPropertyOfType(type, name) !== undefined,
+    );
+  }
+
+  /**
+   * Why an insert can write no row while its batch goes on, or undefined
+   * for one that writes its row or fails (design 308).
+   */
+  function insertMiss(links: readonly Link[]): string | undefined {
+    if (linkNamed(links, "select") !== undefined) {
+      return "it inserts what a select finds, which may be no row";
+    }
+    if (linkNamed(links, "onConflictDoNothing") !== undefined) {
+      return "its conflict does nothing, so it can write no row";
+    }
+    const [config] = linkNamed(links, "onConflictDoUpdate")?.arguments ?? [];
+    return config !== undefined && hasConflictWhere(config)
+      ? "its conflict update has a `setWhere`, so a conflict can change no row"
+      : undefined;
+  }
+
+  /**
+  Why an update or delete can change no row: a WHERE beyond the key.
   */
+  function whereMiss(links: readonly Link[], table: string | undefined) {
+    return table === undefined
+      ? "which table it writes cannot be read from its type"
+      : beyondKey(linkNamed(links, "where")?.arguments[0], table);
+  }
+
+  /**
+   * An `.update(t)` or `.delete(t)` whose WHERE goes beyond `t`'s key, or
+   * an `.insert(t)` that can write no row.
+   */
   function directWrite(call: ts.CallExpression): Found | undefined {
     const built = tables.tableCall(call);
     if (built === undefined || !isKind(built.method)) return undefined;
     const kind = built.method;
-    const { outer, where } = chainOf(call);
+    const { outer, links } = chainOf(call);
     const table = tableName(built.table);
-    if (table === undefined) {
-      const why = "which table it writes cannot be read from its type";
-      return { write: { kind, table: "a table", why }, outer };
-    }
-    const why = beyondKey(where, table);
+    const why = kind === "insert" ? insertMiss(links) : whereMiss(links, table);
     return why === undefined
       ? undefined
-      : { write: { kind, table, why }, outer };
+      : { write: { kind, table: table ?? "a table", why }, outer };
   }
 
   /**
@@ -514,7 +578,38 @@ function createChecks(program: ts.Program) {
     return shouldSettle || isReturned ? { ...found, shouldSettle } : undefined;
   }
 
-  return { siteAt };
+  /**
+   * The update or delete a chain is built on, if the chain itself builds
+   * it: `db.update(t).set(…)`, not `helper(db).set(…)` or `held.set(…)`.
+   */
+  function isBuiltInChain(expression: ts.Expression): boolean {
+    let current = unwrap(expression);
+    while (
+      ts.isCallExpression(current) &&
+      ts.isPropertyAccessExpression(current.expression)
+    ) {
+      const built = tables.tableCall(current);
+      if (built !== undefined && isKind(built.method)) return true;
+      current = unwrap(current.expression.expression);
+    }
+    return false;
+  }
+
+  /**
+   * A `.where()` put on an update or delete built somewhere else: a
+   * function returned it, or a variable holds it. The rule reads a WHERE
+   * where its builder is made, so it cannot read this one (#1281).
+   */
+  function isLateWhere(call: ts.CallExpression): boolean {
+    const callee = call.expression;
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "where")
+      return false;
+    const declaration = checker.getResolvedSignature(call)?.getDeclaration();
+    const file = declaration?.getSourceFile().fileName ?? "";
+    return WRITE_BUILDERS.test(file) && !isBuiltInChain(callee.expression);
+  }
+
+  return { siteAt, isLateWhere };
 }
 
 interface Site extends Found {
@@ -540,10 +635,12 @@ function linesOf(sourceFile: ts.SourceFile): readonly string[] {
 }
 
 /**
-What a line says if it is a `//` comment and nothing else.
-*/
+ * What a line says if it is a `//` comment and nothing else, or the `?`
+ * or `:` of a conditional and then one, where prettier puts the comment
+ * on a branch: `? // batch-unguarded -- …`.
+ */
 function commentOn(line: string | undefined): string | undefined {
-  const trimmed = line?.trim();
+  const trimmed = line?.trim().replace(/^[?:]\s*/u, "");
   return trimmed?.startsWith("//") === true
     ? trimmed.slice(2).trim()
     : undefined;
@@ -587,7 +684,7 @@ const meta: Rule.RuleMetaData = {
   type: "problem",
   docs: {
     description:
-      "A batched update or delete whose WHERE goes beyond the row's key is wrapped in guarded(), or says why not (design 277).",
+      "A batched write that can change no row is wrapped in guarded(), or says why not (designs 277 and 308).",
   },
   schema: [],
   messages: {
@@ -597,6 +694,8 @@ const meta: Rule.RuleMetaData = {
       "This {{kind}} of `{{table}}` goes into a batch and can change no rows while the rest still commits: {{why}}. If a miss must stop the batch, wrap it in `guarded()` (src/lib/sql/batch-guard.ts). If a miss is a correct no-op, say why on the line before it: `// batch-unguarded -- <reason>`.",
     shortReason:
       "A `batch-unguarded` opt-out gives its reason after `--`, in at least {{min}} characters: why a miss at this site is a correct no-op.",
+    lateWhere:
+      "This `.where()` is put on an update or delete built somewhere else, so dialed/batch-guarded cannot read it. Build the WHERE where the builder is made: pass the condition to the function that builds it.",
     unused:
       "This `batch-unguarded` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the write.",
   },
@@ -634,10 +733,11 @@ function checkFile(
     }
   };
   const visit = (current: ts.Node): void => {
-    const site = ts.isCallExpression(current)
-      ? checks.siteAt(current)
-      : undefined;
-    if (site !== undefined) settle(site);
+    if (ts.isCallExpression(current)) {
+      const site = checks.siteAt(current);
+      if (site !== undefined) settle(site);
+      if (checks.isLateWhere(current)) report(current, "lateWhere");
+    }
     ts.forEachChild(current, visit);
   };
   visit(sourceFile);

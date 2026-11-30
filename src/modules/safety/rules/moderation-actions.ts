@@ -70,6 +70,8 @@ export function moderationActionInsertWhere(
   onlyIf: SQL,
 ) {
   const id = record.id ?? newUlid();
+  // batch-unguarded -- it records nothing exactly when `onlyIf` says the
+  // action did not happen, which is what it is for
   return db
     .insert(moderationActions)
     .select(

@@ -133,6 +133,8 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
   // the row is open.
   const keepsOpening = input.hid === 1 ? stillCountedHide : stillOpen;
   return (
+    // batch-unguarded -- it writes nothing only when the caller's `onlyIf`
+    // or `reopenOnlyIf` says no review is owed, and then none is
     database
       .insert(reviewQueue)
       .select(

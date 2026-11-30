@@ -190,6 +190,8 @@ async function isAskKept(
   const allowed = limitAllowed("access-confirm-to", ask.email);
   const [counted] = await db.batch([
     countLimit(db, "access-confirm-to", ask.email, now),
+    // batch-unguarded -- an ask the limit refuses is not kept, and the
+    // count beside it is the limit's own record of the try either way
     db
       .insert(accessAsks)
       .select(
@@ -306,6 +308,8 @@ function upsertRequest(
   const note = orSqlNull(ask.note ?? undefined);
   const blockedRegion = orSqlNull(ask.blockedRegion ?? undefined);
   const declinedBefore = sql`${accessRequests.status} = 'declined'`;
+  // batch-unguarded -- it writes nothing only when `allowed` refuses the
+  // address, and a refused request is meant not to queue
   return db
     .insert(accessRequests)
     .select(

@@ -53,20 +53,24 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   batch back and comes back as `{ ok: false, missed }`. Never guard a write
   that may miss on its own (a cleanup that found nothing), and remember
   the guard is one more statement in the results.
-- **A batched write beyond its key is guarded, or says why not**
-  (`dialed/batch-guarded`, design 277 §4). An `update` or `delete` that
-  goes into a batch with other statements, with a WHERE that is more than
-  `eq`/`inArray` on the columns of one key of its table, either goes
-  through `guarded()` or carries, on the line before it,
-  `// batch-unguarded -- <reason>`: why a miss at that site is a correct
-  no-op in that batch, in 20 characters or more, about that site. The
-  keys are read from the table's `sqliteTable(...)` call
+- **A batched write that can change no row is guarded, or says why not**
+  (`dialed/batch-guarded`, designs 277 §4 and 308): an `update` or
+  `delete` whose WHERE is more than `eq`/`inArray` on the columns of one
+  key of its table, and an `insert` from a `.select()`, one with
+  `onConflictDoNothing()` (a claim is this shape), or one whose
+  `onConflictDoUpdate` has a `setWhere`. Such a write, in a batch with
+  other statements, either goes through `guarded()` or carries, on the
+  line before it, `// batch-unguarded -- <reason>`: why a miss at that
+  site is a correct no-op in that batch, in 20 characters or more, about
+  that site. The keys are read from the table's `sqliteTable(...)` call
   (`eslint/table-keys.ts`). A named function that returns such a builder
   is checked at each call; an opt-out on the builder inside it settles
   every caller, so it is for a write whose miss is a no-op in any batch
-  (a sweep, a cleanup). An opt-out on nothing the rule holds is an error
-  too. Don't build the UPDATE in one function and add its `.where()` in
-  another: the rule reads the WHERE where the builder is made.
+  (a sweep, a cleanup, a write held to its caller's condition). An
+  opt-out on nothing the rule holds is an error too. Don't build the
+  UPDATE in one function and add its `.where()` in another: the rule
+  reads the WHERE where the builder is made, and reports a `.where()`
+  put on a builder made elsewhere.
 - **What a function reads before a batch that writes, it reads from the
   primary** (`dialed/batch-primary-reads`, design 277 §1b). Type the
   function's handle `PrimaryCoreDb` (from `src/env`); only

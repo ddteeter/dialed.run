@@ -62,6 +62,8 @@ export async function reportersFor(
     eq(reports.subjectId, reviewQueue.subjectId),
   );
   const [, reporters] = await db.batch([
+    // batch-unguarded -- only a read follows it, and a review row that is
+    // gone records no opening and lists no reporters either
     db.insert(reviewAudit).select(record),
     db
       .select({

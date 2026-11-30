@@ -83,6 +83,8 @@ export function acceptanceOf(
   now: number,
   how: AcceptanceWay,
 ) {
+  // batch-unguarded -- an acceptance of this version already there is the
+  // one that counts (law 8b), and nothing beside it needs it to be new
   return db
     .insert(termsAcceptances)
     .values({ userId, version, acceptedAt: now, how })

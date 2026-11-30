@@ -102,7 +102,9 @@ export async function setUsefulReaction(
   // change of audience since the check above leaves no mark. The columns
   // in the table's order: entry, runner, kind, time.
   const write = isUseful
-    ? database
+    ? // batch-unguarded -- only reads follow it, and they count the marks
+      // that are there, whether this one landed or not
+      database
         .insert(reactions)
         .select(
           sql`SELECT ${entryId}, ${userId}, 'useful', ${nowSeconds()} WHERE ${entrySeenBy(entryId, userId)}`,
