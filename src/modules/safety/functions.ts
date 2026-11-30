@@ -64,13 +64,13 @@ import {
   unblockRunner,
 } from "./reports/blocks";
 import { deniedDomains, denyDomain, undenyDomain } from "./rules/denylist";
-import { denyDomainServerInput } from "./deny-domain-input";
 import {
   banUserInput,
   blockRunnerInput,
   copyrightHoldInput,
   deskKitInput,
   counterNoticeInput,
+  denyDomainInput,
   undenyDomainInput,
   fileReportInput,
   takedownRequestInput,
@@ -319,7 +319,7 @@ export const banUserAction = createServerFn({ method: "POST" })
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => denyDomainServerInput.parse(input))
+  .validator((input: unknown) => denyDomainInput.parse(input))
   .handler(async ({ data }) => {
     const addedBy = requireAdmin(await verifiedUserId());
     await denyDomain(data.domain, addedBy, data.reason);
@@ -448,6 +448,10 @@ export const deskRunnersQuery = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     const db = coreDb();
+    // The load's time, so the panel's link states and the page agree.
+    // Taken before the reads: Close account is held to it (#1286), and a
+    // close and reopen landing while the reads ran must count as since.
+    const now = nowSeconds();
     const accounts = await listAccounts(db, {
       query: data.query,
       only: runnersWhere(data.filter),
@@ -456,8 +460,7 @@ export const deskRunnersQuery = createServerFn({ method: "GET" })
       runners: await deskRunners(db, accounts, async (chunk) =>
         deletionLinksOf(db, chunk),
       ),
-      // The load's time, so the panel's link states and the page agree.
-      now: nowSeconds(),
+      now,
       // Round 28 #8 and R47·124: every filter's count, Flagged's at 0 too.
       counts: await runnerCounts(async (only) => accountCount(db, only)),
     };

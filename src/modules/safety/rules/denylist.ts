@@ -23,6 +23,8 @@ import { inJsonList } from "../../../lib/sql/json-list";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 
+import { isPublicSuffix, PublicSuffixError } from "./public-suffix";
+
 type Db = ReturnType<typeof drizzle>;
 
 // Primary: the denylist is read to refuse a save, and an operator's new
@@ -175,17 +177,20 @@ export async function isDeniedOnLanding(
  * The stored form is `typedSite`'s, the one the Desk's confirm shows, so
  * a reviewer pasting a full URL and a reviewer typing a bare host both
  * land on the same row. The reason is required (owner, 2026-11-29): the
- * row is the only record of why, and an undeny reads it first.
+ * row is the only record of why, and an undeny reads it first. A site
+ * that is itself a public suffix is refused on the Domain field (#1312).
  */
 export async function denyDomain(
   domainOrUrl: string,
   addedBy: string,
   reason: string,
 ): Promise<void> {
+  const domain = typedSite(domainOrUrl);
+  if (isPublicSuffix(domain)) throw new PublicSuffixError(domain);
   await db()
     .insert(domainDenylist)
     .values({
-      domain: typedSite(domainOrUrl),
+      domain,
       addedBy,
       reason,
       createdAt: nowSeconds(),
