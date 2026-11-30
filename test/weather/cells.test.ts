@@ -5,10 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { manualConditions } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
-import {
-  forgetManualBands,
-  newestObservationAt,
-} from "../../src/modules/weather";
+import { forgetManualBands } from "../../src/modules/weather";
 import { observationsAtCells } from "../../src/modules/weather/read";
 import type { CacheKey } from "../../src/modules/weather/store";
 import { upsertRealObservation } from "../../src/modules/weather/store";
@@ -74,31 +71,6 @@ describe("observationsAtCells", () => {
     const rows = await observationsAtCells([...keys, never]);
 
     expect(temps(rows)).toStrictEqual(keys.map((_key, index) => index));
-  });
-});
-
-describe("newestObservationAt", () => {
-  it("is undefined when none of the cells was fetched", async () => {
-    expect(
-      await newestObservationAt([
-        { latR: 63.11, lngR: 23.11, hourBucket: 493_000 },
-      ]),
-    ).toBeUndefined();
-  });
-
-  it("answers the latest hour among the cells, whatever order they come in", async () => {
-    const place = { latR: 64.11, lngR: 24.11 };
-    await plant({ ...place, hourBucket: 494_000 }, 1);
-    await plant({ ...place, hourBucket: 494_001 }, 2);
-    // Newer still, but not asked about.
-    await plant({ ...place, hourBucket: 494_002 }, 3);
-
-    const newest = await newestObservationAt([
-      { ...place, hourBucket: 494_000 },
-      { ...place, hourBucket: 494_001 },
-    ]);
-
-    expect(newest).toMatchObject({ hourBucket: 494_001, tempC: 2 });
   });
 });
 

@@ -219,7 +219,22 @@ export function bandObservation(band: ManualBandRow): WeatherObservation {
   };
 }
 
-export function toWeatherObservation(row: ObservationRow): WeatherObservation {
+/**
+ * A cached reading's columns, whichever cache it came from: the observation
+ * cache and the forecast cache (`./forecast`) store the same reading.
+ */
+export function toWeatherObservation(
+  row: Pick<
+    ObservationRow,
+    | "tempC"
+    | "feelsLikeC"
+    | "humidity"
+    | "windKph"
+    | "precipMm"
+    | "condition"
+    | "timeZone"
+  >,
+): WeatherObservation {
   return {
     tempC: row.tempC,
     feelsLikeC: row.feelsLikeC,

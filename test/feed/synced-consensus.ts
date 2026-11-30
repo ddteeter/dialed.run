@@ -25,4 +25,4 @@ export const yourConditionsConsensus = synced(
   consensus.yourConditionsConsensus,
 );
 export const consensusAt = synced(consensus.consensusAt);
-export const feedConditions = synced(compact.feedConditions);
+export const compactConditions = synced(compact.compactConditions);

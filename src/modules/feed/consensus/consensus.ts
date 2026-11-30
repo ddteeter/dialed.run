@@ -52,6 +52,8 @@ import type { PrecipClass } from "../../../lib/contracts/temperature";
 import {
   type Conditions,
   conditionsAt,
+  type NowReading,
+  nowReadingFor,
   outfitEntriesSelect,
 } from "../conditions";
 import { garmentTypeOf } from "../../../lib/contracts/garment-fields";
@@ -541,17 +543,22 @@ export async function yourConditionsConsensus(
  * The consensus for a place, or nothing when its conditions cannot be
  * resolved.
  *
- * Law 5: the weather lane owns fetching a fresh observation, so a viewer
- * whose conditions are unknown gets no block rather than an error or an
- * empty one — an empty block claims nobody ran in these conditions, which
+ * Law 5: a viewer whose conditions are unknown — no reading for now, a
+ * spent budget, a provider down — gets no block rather than an error or an
+ * empty one. An empty block claims nobody ran in these conditions, which
  * is a different statement from "we do not know what they are".
+ *
+ * The reading for now is the viewer's to pay for (design 306): one
+ * provider call a cell an hour, counted against their budget. `now` is a
+ * parameter so a test can hand in the reading.
  */
 export async function consensusAt(
   lat: number,
   lng: number,
   nowEpochSeconds: number,
-  viewerId?: string,
+  viewerId: string,
+  now: NowReading = nowReadingFor(viewerId),
 ): Promise<ConsensusResult | undefined> {
-  const viewer = await conditionsAt(lat, lng, nowEpochSeconds);
+  const viewer = await conditionsAt(lat, lng, nowEpochSeconds, now);
   return viewer && yourConditionsConsensus(viewer, nowEpochSeconds, viewerId);
 }

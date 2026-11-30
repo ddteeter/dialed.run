@@ -22,7 +22,7 @@ import {
   removeSeeded,
   seedEntry,
   seeded,
-  seedObservation,
+  seedNowReading,
   seedRunner,
   unfollowEveryone,
 } from "./feed-support";
@@ -131,7 +131,7 @@ test.describe("with the location granted", () => {
     await freshRunner();
     const rows = seeded();
     // A reading here and now, in a band nothing else in the suite logs.
-    await seedObservation(rows, HERE, nowSeconds(), { feelsLikeC: 33 });
+    await seedNowReading(rows, HERE, nowSeconds(), { feelsLikeC: 33 });
     try {
       await openConditions(page);
 
@@ -180,7 +180,7 @@ test.describe("with the location granted", () => {
     const rows = seeded();
     const now = nowSeconds();
     const there = { lat: 23.46, lng: 67.89 };
-    await seedObservation(rows, there, now, { feelsLikeC: 40 });
+    await seedNowReading(rows, there, now, { feelsLikeC: 40 });
     await page.context().setGeolocation({
       latitude: there.lat,
       longitude: there.lng,

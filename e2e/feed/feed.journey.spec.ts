@@ -33,7 +33,7 @@ import {
   forgetPlace,
   removeSeeded,
   seedEntry,
-  seedObservation,
+  seedNowReading,
   seedRunner,
   seeded,
 } from "../conformance/feed-support";
@@ -88,7 +88,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
   const consensus = seeded();
   const consensusFeelsC = 47;
   const now = nowSeconds();
-  await seedObservation(consensus, RUNNER_PLACE, now, {
+  await seedNowReading(consensus, RUNNER_PLACE, now, {
     feelsLikeC: consensusFeelsC,
   });
   for (let index = 0; index < 5; index += 1) {

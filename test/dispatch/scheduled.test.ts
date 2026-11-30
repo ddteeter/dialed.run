@@ -23,6 +23,7 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { rateLimit, verification } from "../../src/db/schema-auth";
+import { weatherForecasts } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
 import { configuredDeployment } from "../ops/configured-deployment";
 import type { RateLimitKind } from "../../src/lib/contracts/rate-limits";
@@ -2669,6 +2670,36 @@ describe("the daily firing sweeps rows kept past any use", () => {
     expect(await isReportKept(report)).toBe(true);
     expect(await isClaimKept(claim)).toBe(true);
     expect(swept).toBe(0);
+  });
+
+  it("sweeps the readings for hours that have ended on the hourly firing (design 306)", async () => {
+    const weather = drizzle(env.DIALED_WEATHER);
+    const nowBucket = Math.floor(nowSeconds() / HOUR);
+    const reading = {
+      latR: 71.11,
+      lngR: 31.11,
+      tempC: 5,
+      feelsLikeC: 3,
+      humidity: 50,
+      windKph: 10,
+      precipMm: 0,
+      condition: "clear",
+      fetchedAt: nowSeconds(),
+    };
+    await weather.insert(weatherForecasts).values([
+      { ...reading, hourBucket: nowBucket - 2 },
+      { ...reading, hourBucket: nowBucket },
+    ]);
+
+    await handleScheduled({ cron: "0 * * * *" } as ScheduledController, {
+      reporter: recordingReporter().reporter,
+    });
+
+    const kept = await weather
+      .select({ hourBucket: weatherForecasts.hourBucket })
+      .from(weatherForecasts)
+      .where(eq(weatherForecasts.latR, 71.11));
+    expect(kept).toStrictEqual([{ hourBucket: nowBucket }]);
   });
 
   it("runs every sweep when one throws, then throws what it did", async () => {

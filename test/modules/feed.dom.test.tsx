@@ -1,7 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConfirmEmailBand } from "../../src/modules/account/verification/components/ConfirmEmailBand";
@@ -10,6 +10,7 @@ import {
   defaultFeedTab,
   Feed,
 } from "../../src/modules/feed/following/components/Feed";
+import { lineOrNothing } from "../../src/modules/feed/consensus/components/CompactConditions";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
 import type { FeedItem } from "../../src/modules/feed/following/feed";
 import {
@@ -41,7 +42,7 @@ function feed(
     conditionsFor?: () => Promise<undefined>;
     confirmBand?: ReactNode;
     setUseful?: SetUsefulFn;
-    compact?: CompactConditionsResult;
+    compact?: CompactConditionsResult | Promise<CompactConditionsResult>;
   } = {},
 ) {
   return (
@@ -53,7 +54,7 @@ function feed(
       unjudgedCount={overrides.unjudgedCount ?? 0}
       setUseful={overrides.setUseful ?? useful}
       confirmBand={overrides.confirmBand}
-      compact={overrides.compact}
+      compact={Promise.resolve(overrides.compact)}
       conditions={{
         home: { coords: undefined, cityLabel: undefined },
         locate: () => Promise.resolve(undefined),
@@ -64,6 +65,17 @@ function feed(
       }}
     />
   );
+}
+
+/**
+ * The screen, rendered inside an awaited `act`, so React can retry what
+ * suspended on the compact line's promise once it settles. A render outside
+ * one never sees the line arrive in this environment.
+ */
+async function renderWithLine(element: ReactElement): Promise<void> {
+  await act(async () => {
+    await renderFeedScreen(element);
+  });
 }
 
 describe("defaultFeedTab", () => {
@@ -250,7 +262,7 @@ describe("Feed: Following", () => {
         unjudgedCount={0}
         setUseful={() => Promise.reject(new TypeError("offline"))}
         confirmBand={undefined}
-        compact={undefined}
+        compact={Promise.resolve(undefined)}
         conditions={{
           home: { coords: undefined, cityLabel: undefined },
           locate: () => Promise.resolve(undefined),
@@ -309,9 +321,9 @@ describe("Feed: Visual Crossing's credit is heard once (R-179)", () => {
     );
   });
 
-  it("is heard on the compact line when it shows, and on no card", async () => {
+  it("stays on the first credited card when the line arrives, and the line's is drawn, unheard", async () => {
     const reading = pointConditions({ tempC: 8, feelsLikeC: 6 });
-    await renderFeedScreen(
+    await renderWithLine(
       feed({
         items: [
           feedItem({ entryId: "01A", conditions: reading }),
@@ -321,20 +333,30 @@ describe("Feed: Visual Crossing's credit is heard once (R-179)", () => {
       }),
     );
 
-    const posts = [
-      ...document.querySelectorAll<HTMLElement>('[data-part="post"]'),
-    ];
-    for (const post of posts) {
-      const credit = post.querySelector<HTMLElement>(
-        "a[href='https://www.visualcrossing.com/']",
-      );
-      expect(credit).toBeVisible();
-      expect(credit).toHaveAttribute("aria-hidden", "true");
-      expect(credit).toHaveAttribute("tabindex", "-1");
-    }
+    const line = await waitFor(() => {
+      const found = document.querySelector("[data-part='compact-conditions']");
+      expect(found).not.toBeNull();
+      return found;
+    });
+    const lineCredit = line?.parentElement?.querySelector<HTMLElement>(
+      "a[href='https://www.visualcrossing.com/']",
+    );
+    expect(lineCredit).toBeVisible();
+    expect(lineCredit).toHaveAttribute("aria-hidden", "true");
+    expect(lineCredit).toHaveAttribute("tabindex", "-1");
     // getByRole throws on two: exactly one credit is heard, and it is the
-    // line's, under its band in the line's own wrapper.
+    // first card's, which never waited on the line.
     const heard = screen.getByRole("link", { name: WEATHER_CREDIT });
+    const [first] = document.querySelectorAll('[data-part="post"]');
+    expect(first).toContainElement(heard);
+  });
+
+  it("is heard on the line when no card has a provider's reading", async () => {
+    await renderWithLine(
+      feed({ items: [feedItem({ entryId: "01A" })], compact: matched(3) }),
+    );
+
+    const heard = await screen.findByRole("link", { name: WEATHER_CREDIT });
     const line = document.querySelector("[data-part='compact-conditions']");
     expect(line?.parentElement).toContainElement(heard);
   });
@@ -531,10 +553,21 @@ function matched(windowDays: 3 | 14): CompactConditionsResult {
   };
 }
 
+/**
+The line, once it has arrived.
+*/
+async function arrivedLine(): Promise<Element | null> {
+  return waitFor(() => {
+    const line = document.querySelector("[data-part='compact-conditions']");
+    expect(line).not.toBeNull();
+    return line;
+  });
+}
+
 describe("E1's compact line (FEED-9)", () => {
   it("tops Following with how many runners logged the viewer's conditions", async () => {
-    await renderFeedScreen(feed({ items: [feedItem()], compact: matched(3) }));
-    const line = document.querySelector("[data-part='compact-conditions']");
+    await renderWithLine(feed({ items: [feedItem()], compact: matched(3) }));
+    const line = await arrivedLine();
     expect(line).toHaveTextContent(
       "18 runners logged 44° and damp in the last 3 days.",
     );
@@ -553,17 +586,46 @@ describe("E1's compact line (FEED-9)", () => {
   });
 
   it("says two weeks when the match had to widen", async () => {
-    await renderFeedScreen(feed({ items: [feedItem()], compact: matched(14) }));
-    expect(
-      document.querySelector("[data-part='compact-conditions']"),
-    ).toHaveTextContent("18 runners logged 44° and damp in the last 2 weeks.");
+    await renderWithLine(feed({ items: [feedItem()], compact: matched(14) }));
+    expect(await arrivedLine()).toHaveTextContent(
+      "18 runners logged 44° and damp in the last 2 weeks.",
+    );
   });
 
-  it("draws nothing without a match", async () => {
-    await renderFeedScreen(feed({ items: [feedItem()] }));
+  it("draws the posts first, and the line when it arrives (owner, 2026-11-30)", async () => {
+    const { promise: late, resolve: arrive } =
+      Promise.withResolvers<CompactConditionsResult>();
+    await renderWithLine(feed({ items: [feedItem()], compact: late }));
+
+    expect(document.querySelector('[data-part="post"]')).not.toBeNull();
     expect(
       document.querySelector("[data-part='compact-conditions']"),
     ).toBeNull();
+
+    await act(async () => {
+      arrive(matched(3));
+      await late;
+    });
+    expect(await arrivedLine()).toHaveTextContent("18 runners logged");
+  });
+
+  it("draws nothing without a match", async () => {
+    await renderWithLine(feed({ items: [feedItem()] }));
+    expect(
+      document.querySelector("[data-part='compact-conditions']"),
+    ).toBeNull();
+  });
+});
+
+describe("lineOrNothing", () => {
+  it("passes the line through", async () => {
+    const line = matched(3);
+    expect(await lineOrNothing(Promise.resolve(line))).toBe(line);
+  });
+
+  it("answers nothing for a dropped request rather than rejecting", async () => {
+    const dropped = Promise.reject(new TypeError("offline"));
+    expect(await lineOrNothing(dropped)).toBeUndefined();
   });
 });
 

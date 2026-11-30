@@ -17,7 +17,10 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { user } from "../../src/db/schema-auth";
-import { weatherObservations } from "../../src/db/schema-weather";
+import {
+  weatherForecasts,
+  weatherObservations,
+} from "../../src/db/schema-weather";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { withLocalDb } from "../support/local-db";
@@ -75,6 +78,10 @@ export interface Seeded {
   items: string[];
   photos: string[];
   observations: string[];
+  /**
+  The cells a viewer's reading for now was seeded at (design 306).
+  */
+  nowReadings: { latR: number; lngR: number; hourBucket: number }[];
   notifications: string[];
 }
 
@@ -86,6 +93,7 @@ export function seeded(): Seeded {
     items: [],
     photos: [],
     observations: [],
+    nowReadings: [],
     notifications: [],
   };
 }
@@ -150,6 +158,79 @@ export async function removeSeeded(rows: Seeded): Promise<void> {
       weatherObservations.id,
       rows.observations,
     );
+    for (const cell of rows.nowReadings) await forgetNowReading(weather, cell);
+  });
+}
+
+/**
+The reading for now at one cell, gone.
+*/
+async function forgetNowReading(
+  weather: DrizzleD1Database,
+  cell: Seeded["nowReadings"][number],
+): Promise<void> {
+  await weather.delete(weatherForecasts).where(cellIs(weatherForecasts, cell));
+}
+
+/**
+The rows of a weather cache at one cell.
+*/
+function cellIs(
+  cache: typeof weatherForecasts | typeof weatherObservations,
+  cell: Seeded["nowReadings"][number],
+) {
+  return and(
+    eq(cache.latR, cell.latR),
+    eq(cache.lngR, cell.lngR),
+    eq(cache.hourBucket, cell.hourBucket),
+  );
+}
+
+/**
+The columns both weather caches store for one seeded reading.
+*/
+function seededReadingColumns(reading: {
+  feelsLikeC: number;
+  precipMm?: number;
+  condition?: string;
+}) {
+  return {
+    tempC: reading.feelsLikeC + 1,
+    feelsLikeC: reading.feelsLikeC,
+    humidity: 60,
+    windKph: 10,
+    precipMm: reading.precipMm ?? 0,
+    condition: reading.condition ?? "clear",
+  };
+}
+
+/**
+ * The viewer's reading for now at a place, as the forecast path stores one
+ * (design 306): fetched a moment ago, so Conditions serves it rather than
+ * asking the provider. `lat`/`lng` are taken as already rounded to the
+ * cache's two places.
+ */
+export async function seedNowReading(
+  rows: Seeded,
+  place: { lat: number; lng: number },
+  at: number,
+  reading: { feelsLikeC: number; precipMm?: number; condition?: string },
+): Promise<void> {
+  const cell = {
+    latR: place.lat,
+    lngR: place.lng,
+    hourBucket: Math.floor(at / 3600),
+  };
+  rows.nowReadings.push(cell);
+  await withLocalDb(async ({ weather }) => {
+    // A run killed mid-spec leaves its reading behind, and the key is the
+    // primary key: take the cell back before claiming it.
+    await forgetNowReading(weather, cell);
+    await weather.insert(weatherForecasts).values({
+      ...cell,
+      ...seededReadingColumns(reading),
+      fetchedAt: nowSeconds(),
+    });
   });
 }
 
@@ -170,12 +251,7 @@ export async function seedObservation(
     latR: place.lat,
     lngR: place.lng,
     hourBucket: Math.floor(at / 3600),
-    tempC: reading.feelsLikeC + 1,
-    feelsLikeC: reading.feelsLikeC,
-    humidity: 60,
-    windKph: 10,
-    precipMm: reading.precipMm ?? 0,
-    condition: reading.condition ?? "clear",
+    ...seededReadingColumns(reading),
     source: "visualcrossing" as const,
     fetchedAt: nowSeconds(),
   };
@@ -184,13 +260,7 @@ export async function seedObservation(
     // is unique: take the cell back before claiming it.
     await weather
       .delete(weatherObservations)
-      .where(
-        and(
-          eq(weatherObservations.latR, observation.latR),
-          eq(weatherObservations.lngR, observation.lngR),
-          eq(weatherObservations.hourBucket, observation.hourBucket),
-        ),
-      );
+      .where(cellIs(weatherObservations, observation));
     await weather.insert(weatherObservations).values(observation);
   });
 }

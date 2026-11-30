@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { feedConditions } from "../../src/modules/feed/consensus/compact-conditions";
+import { compactConditions } from "../../src/modules/feed/consensus/compact-conditions";
 import {
   consensusAt,
   matchTally,
@@ -16,6 +16,7 @@ import { pointConditions } from "./conditions-fixture";
 import {
   makeEntry,
   makeItem,
+  makeForecast,
   makeObservation,
   makeRun,
   makeUser,
@@ -149,12 +150,12 @@ describe("yourConditionsConsensus: the same queries for 1 runner or 25", () => {
 
 /**
  * The viewer's own reading at `PLACE` now: what `conditionsAt` finds, one
- * weather read (`newestObservationAt`) before the consensus.
+ * weather read (the forecast cache, design 306) before the consensus.
  */
 async function viewerReading(): Promise<void> {
-  await makeObservation({
+  await makeForecast({
     ...PLACE,
-    startedAt: NOW,
+    at: NOW,
     tempC: 8,
     feelsLikeC: FEELS_LIKE_C,
   });
@@ -163,7 +164,7 @@ async function viewerReading(): Promise<void> {
 describe("consensusAt: the same queries for 1 runner or 25", () => {
   it("adds the viewer's one reading to both windows", async () => {
     const { one, twentyFive } = await oneThenTwentyFive(
-      () => consensusAt(PLACE.lat, PLACE.lng, NOW),
+      () => consensusAt(PLACE.lat, PLACE.lng, NOW, "01VIEWER"),
       FIVE_DAYS,
       viewerReading,
     );
@@ -176,7 +177,7 @@ describe("consensusAt: the same queries for 1 runner or 25", () => {
   });
 });
 
-describe("feedConditions: the same queries for 1 runner or 25", () => {
+describe("compactConditions: the same queries for 1 runner or 25", () => {
   it("adds the viewer's saved place to consensusAt's count", async () => {
     const viewer = { id: "" };
     const before = async () => {
@@ -188,12 +189,12 @@ describe("feedConditions: the same queries for 1 runner or 25", () => {
         .where(eq(userProfiles.userId, viewer.id));
     };
     const { one, twentyFive } = await oneThenTwentyFive(
-      () => feedConditions(viewer.id, NOW),
+      () => compactConditions(viewer.id, NOW),
       FIVE_DAYS,
       before,
     );
-    expect(one.result?.compact).toBeUndefined();
-    expect(twentyFive.result?.compact).toMatchObject({ runners: 25 });
+    expect(one.result).toBeUndefined();
+    expect(twentyFive.result).toMatchObject({ runners: 25 });
     expect(twentyFive.counts.core).toBe(one.counts.core);
     expect(one.counts.core).toBe(1 + bothWindows(1).core);
     expect(one.counts.weather).toBe(1 + bothWindows(1).weather);

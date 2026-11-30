@@ -1,7 +1,8 @@
 /**
  * Public API (docs/tasks/103-weather.md). `attachObservation` and
  * `recordManualObservation` are two of the packet's four. The third,
- * `forecast`, left this door in design 261 (C3): only `./zone` calls it.
+ * `forecast`, comes back through this door as `forecastFor` (design 306):
+ * bound to a runner's budget, so no caller reaches the provider uncounted.
  * The fourth, `WeatherAttribution`, moved to `src/ui/` in task 115 — it is
  * a presentational anchor with no weather dependency, and reaching it
  * through this barrel pulled `cloudflare:workers` into the client bundle.
@@ -28,8 +29,6 @@ export { timeZoneAtFor } from "./zone";
 // Each runner's day's budget of provider calls (SA-M13): whether a refusal
 // was the budget rather than the provider.
 export { isWeatherBudgetSpent } from "./budget";
-// The cache key itself, so no other module has to restate its rounding.
-export { cacheKeyFor } from "./store";
 // The outbox handler for a deleted run's band, which `feed`'s run delete
 // owes (C1): this module is the only one that writes `dialed-weather`.
 export { manualConditionsHandler } from "./store";
@@ -37,8 +36,10 @@ export { manualConditionsHandler } from "./store";
 // table (design 173).
 export { forgetManualBands } from "./store";
 export { manualReadingsForRuns, observationsForRuns } from "./read";
-export { conditionsForRuns, zoneField } from "./run-conditions";
-// The cache reads feed's conditions are assembled from (design 173): feed
-// used to read `weather_observations` itself.
-export { newestObservationAt } from "./read";
+export { conditionsForRuns } from "./run-conditions";
 export type { WeatherReading } from "./read";
+// The reading for a place now or an hour to come, from its own cache and
+// counted against the runner's budget (design 306), and the hourly sweep
+// of the hours that have ended, for `dispatch`'s `weather-retry` step.
+export { forecastFor, sweepForecasts } from "./forecast";
+export type { ForecastFetch } from "./forecast";

@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { compactConditions } from "../../src/modules/feed/consensus/compact-conditions";
+import { compactConditions as compactConditionsUnsynced } from "../../src/modules/feed/consensus/compact-conditions";
 import { conditionsHomeStatement } from "../../src/modules/feed/consensus/home";
 import { setCountInTotals } from "../../src/modules/onboarding/aggregate-prefs";
 import { newUlid } from "../../src/lib/ids";
@@ -18,14 +18,15 @@ import {
   WINDOW_DAYS,
 } from "../../src/modules/feed/consensus/consensus";
 import {
+  compactConditions,
   consensusAt,
-  feedConditions,
   matchTally,
   yourConditionsConsensus,
 } from "./synced-consensus";
 import {
   makeEntry,
   makeItem,
+  makeForecast,
   makeManualBand,
   makeObservation,
   makeRun,
@@ -38,6 +39,10 @@ import {
 // one D1 instance across the `it()` blocks in a file, so every test starts
 // from a clean slate.
 const HOUR = 3600;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 const DAY = 24 * HOUR;
 const THREE_DAYS_AGO = NOW - 3 * DAY;
 const VIEWER = pointConditions({ tempC: 8, feelsLikeC: 7 });
@@ -619,81 +624,85 @@ describe("consensusAt", () => {
   it("shows no block at all when the viewer's conditions are unknown", async () => {
     // Law 5: an empty consensus claims nobody nearby ran in these
     // conditions. "We do not know what they are" is a different statement.
-    expect(await consensusAt(80, 80, NOW)).toBeUndefined();
+    const viewerId = await runner();
+    await runners(5);
+    const unknown = {
+      fetch: () => Promise.reject(new Error("provider down")),
+      report: vi.fn(),
+    };
+
+    expect(await consensusAt(80, 80, NOW, viewerId, unknown)).toBeUndefined();
   });
 
-  it("answers once the viewer's conditions resolve, leaving the viewer out", async () => {
-    await makeObservation({
-      lat: 81,
-      lng: 81,
-      startedAt: NOW,
-      tempC: 8,
-      feelsLikeC: 7,
-    });
+  it("answers once the viewer's reading for now resolves, leaving the viewer out", async () => {
+    await makeForecast({ lat: 81, lng: 81, at: NOW, tempC: 8, feelsLikeC: 7 });
     const viewerId = await runner();
     await runners(4);
 
     expect(await consensusAt(81, 81, NOW, viewerId)).toMatchObject({
       status: "too-few",
     });
-    expect(await consensusAt(81, 81, NOW)).toMatchObject({
+    expect(await consensusAt(81, 81, NOW, "01SOMEONE")).toMatchObject({
       status: "matched",
       runners: 5,
     });
   });
+
+  it("never matches on a settled observation where no reading for now is", async () => {
+    // The newest hour the observation cache can hold (D-156); the owner
+    // declined reading it as "now" (#1354).
+    await makeObservation({
+      lat: 79,
+      lng: 79,
+      startedAt: NOW - 3 * HOUR,
+      tempC: 8,
+      feelsLikeC: 7,
+    });
+    await runners(5);
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response("down", { status: 503 })),
+      );
+
+    expect(await consensusAt(79, 79, NOW, "01SOMEONE")).toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
-describe("feedConditions: the saved place, and E1's line from it (FEED-9)", () => {
+describe("compactConditions: E1's line at the saved place (FEED-9)", () => {
   beforeEach(resetTables);
 
   it("is the matched consensus at the profile's place, leaving the viewer out", async () => {
-    await makeObservation({
-      lat: 82,
-      lng: 82,
-      startedAt: NOW,
-      tempC: 8,
-      feelsLikeC: 7,
-    });
+    await makeForecast({ lat: 82, lng: 82, at: NOW, tempC: 8, feelsLikeC: 7 });
     const viewerId = await viewerAt(82, 82);
     await runners(5);
 
-    expect(await feedConditions(viewerId, NOW)).toMatchObject({
-      home: { coords: { lat: 82, lng: 82 } },
-      compact: { status: "matched", runners: 5, windowDays: 3 },
+    expect(await compactConditions(viewerId, NOW)).toMatchObject({
+      status: "matched",
+      runners: 5,
+      windowDays: 3,
     });
   });
 
-  it("is nothing with too few runners, no reading there, or no saved place", async () => {
-    await makeObservation({
-      lat: 83,
-      lng: 83,
-      startedAt: NOW,
-      tempC: 8,
-      feelsLikeC: 7,
-    });
+  it("is nothing with too few runners, or no saved place", async () => {
+    await makeForecast({ lat: 83, lng: 83, at: NOW, tempC: 8, feelsLikeC: 7 });
     await runners(4);
-    const lineFor = async (viewerId: string) => {
-      const { compact } = await feedConditions(viewerId, NOW);
-      return compact;
-    };
-    expect(await lineFor(await viewerAt(83, 83))).toBeUndefined();
-    await runner();
-    expect(await lineFor(await viewerAt(84, 84))).toBeUndefined();
-    expect(await feedConditions(await viewerAt(), NOW)).toStrictEqual({
-      home: { coords: undefined, cityLabel: undefined },
-      compact: undefined,
-    });
+
+    expect(
+      await compactConditions(await viewerAt(83, 83), NOW),
+    ).toBeUndefined();
+    expect(await compactConditions(await viewerAt(), NOW)).toBeUndefined();
   });
 
   it("draws no line, and reports, when the conditions read fails", async () => {
-    const viewerId = await viewerAt();
+    const viewerId = await viewerAt(85, 85);
     const failure = new Error("weather down");
     const report = vi.fn();
 
     expect(
       await compactConditions(
         viewerId,
-        { lat: 85, lng: 85 },
         NOW,
         () => Promise.reject(failure),
         report,
@@ -705,12 +714,21 @@ describe("feedConditions: the saved place, and E1's line from it (FEED-9)", () =
     });
   });
 
+  it("asks the consensus at the saved place, for the viewer", async () => {
+    const viewerId = await viewerAt(87, 88);
+    const consensus = vi.fn(() => Promise.resolve(undefined));
+
+    await compactConditions(viewerId, NOW, consensus);
+
+    expect(consensus).toHaveBeenCalledExactlyOnceWith(87, 88, NOW, viewerId);
+  });
+
   it("asks nothing and reports nothing when there is no saved place", async () => {
     const consensus = vi.fn();
     const report = vi.fn();
 
     expect(
-      await compactConditions("01VIEWER", undefined, NOW, consensus, report),
+      await compactConditions(await viewerAt(), NOW, consensus, report),
     ).toBeUndefined();
     expect(consensus).not.toHaveBeenCalled();
     expect(report).not.toHaveBeenCalled();
@@ -721,14 +739,31 @@ describe("feedConditions: the saved place, and E1's line from it (FEED-9)", () =
 
     expect(
       await compactConditions(
-        "01VIEWER",
-        { lat: 86, lng: 86 },
+        await viewerAt(86, 86),
         NOW,
         () => Promise.resolve(undefined),
         report,
       ),
     ).toBeUndefined();
     expect(report).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed read of the saved place too, and never rejects", async () => {
+    const report = vi.fn();
+    const consensus = vi.fn();
+    vi.spyOn(env.DIALED_CORE, "prepare").mockImplementation(() => {
+      throw new Error("core down");
+    });
+
+    expect(
+      await compactConditionsUnsynced("01VIEWER", NOW, consensus, report),
+    ).toBeUndefined();
+    vi.restoreAllMocks();
+    expect(consensus).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      userId: "01VIEWER",
+      surface: "compact-conditions",
+    });
   });
 
   it("reads the saved place by the profile's primary key", async () => {

@@ -4,9 +4,11 @@
  */
 export {
   conditionsAt,
+  nowReadingFor,
   observationsForEntries,
   observationsForRuns,
   type Conditions,
+  type NowReading,
 } from "./conditions";
 export { countOf, countWhere } from "./count-where";
 export { outfitEntriesSelect } from "./entries-query";
