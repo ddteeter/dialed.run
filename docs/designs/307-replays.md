@@ -2,13 +2,13 @@
 
 ## Problem
 
-Six small gaps on the Desk and on the email links. A late duplicate of
-Reopen or Restore undoes a closure or a revocation made since (#1346,
-#1347). An age closure can take the date of a deletion the runner just
+Eight small gaps on the Desk and on the email links. A late duplicate of
+Close account, Reopen or Restore undoes a reopen, a closure or a
+revocation made since (#1286, #1346, #1347). An age closure can take the date of a deletion the runner just
 withdrew (#1345). Confirming an email spends its link before the work it
 authorises (#1344). A deletion link whose send never finished blocks the
-next one for 7 days (#1359). The Desk can deny a public suffix such as
-`co.uk` (#1312).
+next one for 7 days (#1359), and a failed send can withdraw a newer link
+(#1278). The Desk can deny a public suffix such as `co.uk` (#1312).
 
 ## Approach
 
@@ -18,6 +18,14 @@ next one for 7 days (#1359). The Desk can deny a public suffix such as
   `stillBanned` adds `banned_at = <seen>`. A later closure doesn't match,
   so nothing is lifted, recorded, owed or undone. Keep account already
   works this way (`flaggedAt`).
+- **Close account holds to the open account it saw (#1286).** "Open"
+  recurs after a Reopen, so `banned_at IS NULL` alone would let a replay
+  through. The ban form sends the page's load time (`seenAt`), and
+  `banUser` closes only while the account is open and no `ban` or
+  `unban` has been recorded on it since (`created_at >= seenAt`, on the
+  `moderation_actions_subject` index). The profile upsert is guarded
+  (`runGuarded`), so a miss writes nothing else: no email, no deletion,
+  no purge.
 - **Restore holds to the revocation it saw (#1347).** `DeskCode` carries
   `revokedAt`. Undo sends `{ id, revokedAt }`, and `restoreInviteCode`
   matches `revoked_at = <seen>`. Like Undeny domain's `createdAt`.
@@ -35,8 +43,10 @@ next one for 7 days (#1359). The Desk can deny a public suffix such as
   this press's token hash and to the link being unspent. If the Worker
   stops mid-send, the next press is refused for 10 minutes, not 7 days.
   The claim still holds through the send, so two presses never both send.
-  A failed send withdraws this press's link by its hash (#1278's fix, if
-  that comes to this lane).
+  A failed send withdraws this press's link by its hash, never a newer
+  one (#1278). **The tradeoff** (coordinator, 2026-11-30): a stop mid-send
+  blocks the next press for 10 minutes. The issue's other fix, a sent
+  mark, needs a column, and would let two presses at once both send.
 - **Public suffix (#1312).** The dependency is `tldts` (`getPublicSuffix`
   with private domains on, so `github.io` is a suffix too). It is
   maintained with releases that track the Public Suffix List, it has one
@@ -58,7 +68,8 @@ next one for 7 days (#1359). The Desk can deny a public suffix such as
   their wiring; only the payloads change.
 - New bindings/queues/crons: **none**. New dependency: `tldts`.
 - Screens: D8 (Reopen), D7 (Undo), Desk · Domains. No visual change.
-  One new sentence: the public-suffix refusal (owner wording).
+  One new sentence (owner, 2026-11-30): "{site} is an ending many sites
+  share. Enter the site's own domain."
 
 ## Test plan
 
@@ -82,8 +93,7 @@ All vitest (`worker` unless named). No Playwright: no flow changes.
 
 ## Issues
 
-- Closes: #1312, #1346, #1347, #1345, #1344, #1359 (+ #1286, #1278 if
-  the coordinator assigns them).
+- Closes: #1312, #1346, #1347, #1345, #1344, #1359, #1286, #1278.
 - Opens: the `replay` column (below), and anything deferred.
 
 ## Open questions
