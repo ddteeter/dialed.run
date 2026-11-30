@@ -31,10 +31,10 @@ views {
         Fanout on read: there is no feed table, and at most a page is read for each author. One row more than the page is read, to know whether there is a next one.
       '''
     }
-    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/safety/rules/visibility.ts publicPhotoStatus
+    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/safety/rules/visibility.ts publicPhotoStatus, heldPhotoStatus
     cf.app.feed.following -> cf.coreDb 'reads the page\'s runs, authors, kits, photos, tags and Useful counts, in one batch' {
       notes '''
-        A photo that has not passed screening is shown to its author only.
+        A photo that has not passed screening is shown to its author only, except one a copyright takedown holds: its author was told it was removed, so it is shown to nobody.
       '''
     }
     // source: src/modules/weather/read.ts observationsForRuns; src/modules/feed/following/feed.ts hydrateEntries, conditionsOrNone
@@ -45,12 +45,14 @@ views {
         The weather is in its own database, so the two are joined in code, by each run\'s place and hour.
       '''
     }
-    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/router.tsx defaultErrorComponent, RouteFailedPage
+    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/router.tsx defaultErrorComponent, RouteFailedPage; src/modules/feed/following/components/ShowMore.tsx useFeedPages, ShowMore
     runner <- cf.app.feed.followingQuery 'answers with the page and the next cursor' {
       notes '''
         **Timing boundary: the request ends here.**
 
-        **If it fails:** the route\'s error page is shown, and a reload reads the page again.
+        While there is a next cursor, Show more after the last card asks for the page after it, by the same steps, and appends it.
+
+        **If it fails:** on opening, the route\'s error page is shown, and a reload reads the page again. On Show more, the cards stay, and the band under it says the page did not load, with Try again.
       '''
     }
   }
