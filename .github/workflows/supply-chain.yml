@@ -106,6 +106,9 @@ jobs:
       #
       # @garmin/fitsdk carries its publisher's own licence, which is not an
       # SPDX one and no list can classify, so it is exempted by name.
+      # @sentry/cli and its platform binaries are FSL-1.1-MIT, exempted by
+      # name rather than adding the licence (owner, 2026-11-30, #1244): the
+      # tool runs only in CI to upload source maps, and never ships.
       - uses: actions/dependency-review-action@v5.0.1
         with:
           allow-licenses: >-
@@ -116,7 +119,17 @@ jobs:
             GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later,
             OFL-1.1,
             Python-2.0, CC-BY-3.0, CC-BY-4.0, WTFPL
-          allow-dependencies-licenses: pkg:npm/%40garmin/fitsdk
+          allow-dependencies-licenses: >-
+            pkg:npm/%40garmin/fitsdk,
+            pkg:npm/%40sentry/cli,
+            pkg:npm/%40sentry/cli-darwin,
+            pkg:npm/%40sentry/cli-linux-arm,
+            pkg:npm/%40sentry/cli-linux-arm64,
+            pkg:npm/%40sentry/cli-linux-i686,
+            pkg:npm/%40sentry/cli-linux-x64,
+            pkg:npm/%40sentry/cli-win32-arm64,
+            pkg:npm/%40sentry/cli-win32-i686,
+            pkg:npm/%40sentry/cli-win32-x64
 
   # The job runs on every PR, for the reason above; its steps run only when
   # the PR touches .github/workflows/, which is where Dependabot's action
