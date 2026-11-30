@@ -275,6 +275,12 @@ describe("what Deny sends", () => {
       screen.getByRole("button", { name: "Deny first.example" }),
     );
     const again = await screen.findByRole("button", { name: "Try again" });
+    // The failure moves focus to Try again a beat after the band shows
+    // (use-form-submit's DURATION.instant). Typing before that lands loses
+    // every key pressed after it to the button (#1375).
+    await waitFor(() => {
+      expect(again).toHaveFocus();
+    });
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.clear(screen.getByLabelText("Domain", { exact: true }));
     await user.type(
