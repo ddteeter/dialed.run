@@ -49,12 +49,26 @@ stopgap.
   than retired, because it is the path. It stops reading and writing
   `weather_observations`. (Nothing in `src/` calls it today: #1163 moved
   the zone lookup to the provider directly.)
-- **Conditions.** `currentConditions(lat, lng, at, fetchNow)` asks
-  `fetchNow` for `at`, replacing `FRESH_BUCKETS` and
+- **Conditions.** `currentConditions(lat, lng, at, now)` asks
+  `now.fetch` for `at`, replacing `FRESH_BUCKETS` and
   `newestObservationAt`; both are deleted. A throw is caught and returns
   `undefined` (law 5). A provider failure is reported to Sentry with the
   viewer, and a spent budget is not reported. `conditionsAt` passes the
-  fetch through, and `consensusAt` wires in `forecastFor(viewerId)`.
+  reading through, and `consensusAt` wires in `nowReadingFor(viewerId)`,
+  which is `forecastFor(viewerId)` plus the report.
+- **The compact line loads late** (owner, 2026-11-30). The Following
+  feed's loader no longer awaits it: `feedConditionsQuery` answers the
+  saved place only, and a new `compactConditionsQuery` answers the line.
+  The loader hands its promise over unawaited (`lineOrNothing`, which
+  never rejects), TanStack Start streams it, and `LateCompactConditions`
+  draws it under `Suspense` when it settles, or nothing. There is no
+  placeholder and no new wording; how the line enters is a Design ask.
+  `compactConditions` reads the place and the consensus inside one
+  `try`, so any failure is reported and draws no line.
+- **The credit (R-179)** is heard once per feed, on the first post with a
+  provider's reading, so it never waits on the late line. The line's
+  credit is drawn and unheard, except when no post has a reading, and
+  then the line's is the one heard.
 - **What the runner sees.** While the fetch is in flight, the tab shows its
   existing "Finding weather" state (`aria-busy`). A miss now adds one
   provider round trip to that wait, up to the 10 s timeout. A failure or a
@@ -80,12 +94,14 @@ stopgap.
   `docs/contracts.md` §dialed-weather gains its lines.
 - New bindings/queues/crons: **none**. The sweep runs inside the existing
   `weather-retry` cron.
-- Outside the lane's paths, each one an ask: `feed/consensus/consensus.ts`
-  (wiring `forecastFor(viewerId)`), `dispatch/scheduled.ts` (the sweep
-  step), `eslint/table-owners.ts` (`weather_forecasts: { owner: "weather" }`),
-  `docs/contracts.md`, and the e2e seeders that put the viewer's reading
-  in `weather_observations` at now (`e2e/conformance/feed-support.ts`,
-  `e2e/feed/`).
+- Outside the lane's paths, each granted by the coordinator:
+  `feed/consensus/consensus.ts` and `compact-conditions.ts`,
+  `dispatch/scheduled.ts` (the sweep step), `eslint/table-owners.ts`,
+  `docs/contracts.md`, the e2e seeders (`e2e/conformance/feed-support.ts`,
+  `e2e/feed/`), the feed route, `Feed.tsx`, `CompactConditions.tsx`,
+  `feed/functions.ts` and the new server function's row in
+  `test/architecture/verification-class.test.ts` (`unconfirmed`, like
+  `feedConditionsQuery`).
 - Screens: Conditions (E2-lite) and the E1 compact line. The behaviour
   changes, and the look does not.
 
@@ -102,11 +118,12 @@ All `worker` vitest unless marked.
   - an older write never replaces a newer row;
   - a spent budget throws before any fetch;
   - a provider failure throws and writes nothing.
-- `test/weather/forecast-budget.test.ts`: `forecastFor(userId)` counts one
+- `test/weather/budget.test.ts`: `forecastFor(userId)` counts one
   `weather-runner` call on a miss, none on a hit, and refuses past
   `WEATHER_CALLS_PER_DAY`.
-- `test/weather/forecast-sweep.test.ts`: ended hours go, while the current
-  and future hours stay; the sweep is re-runnable and bounded.
+- `test/weather/forecast.test.ts`, `sweepForecasts`: ended hours go, while
+  the current and future hours stay; the sweep is re-runnable and bounded.
+  `test/dispatch/scheduled.test.ts`: the hourly firing runs it.
 - `test/weather/attach.test.ts`: a forecast row at a run's key is not
   attached as its observation.
 - `test/feed/conditions.test.ts`:
@@ -115,6 +132,11 @@ All `worker` vitest unless marked.
   - a failure or spent budget gives `undefined`, and only the failure is
     reported;
   - a half-located viewer fetches nothing.
+- `test/feed/consensus.test.ts`: the line at the saved place, a failure
+  reported and never rejected.
+- `test/modules/feed.dom.test.tsx` (`ui`): the posts draw before the line,
+  the line fills in when it settles, and the credit is heard once in both
+  cases (a post with a reading, or none).
 - The migration chain test covers `0001`. The feed journey and the feed-e2
   conformance spec seed `weather_forecasts`, which needs the e2e ask
   above. A demo video records the change.
@@ -124,14 +146,17 @@ All `worker` vitest unless marked.
 - Closes: #1167, #1354.
 - Opens: none yet.
 
+## Decisions
+
+- **Schema approved as designed** (owner, 2026-11-30): `weather_forecasts`
+  in weather migration 0001, the one-hour refresh with the newer-wins
+  upsert, the miss charging the budget first, the sweep in the existing
+  `weather-retry` cron, and `forecast()` repointed behind `forecastFor`.
+- **The compact line fetches, late** (owner, 2026-11-30): not cache-only.
+  The feed loader streams it rather than awaiting it.
+- **The zone lookup** stays out of this lane (owner, 2026-11-30).
+
 ## Open questions
 
-- **Should the compact line fetch?** It runs in the Following feed's SSR
-  loader, so a miss would hold the feed's first paint for one provider
-  round trip, and up to 10 s on a hang. The recommendation is a cache-only
-  read for the line (a `peekForecast` beside the door). The line would then
-  appear once anyone in the cell has opened Conditions that hour. The
-  proposal proceeds with that unless the owner says the line fetches too.
-- **The zone lookup** (`zone.ts`) could go through the same path and warm
-  the cache, which would save one call when a runner saves a city and
-  Conditions opens. That is not in this lane unless asked.
+- How the late line enters is with Design; it appears when ready until
+  that ruling lands.
