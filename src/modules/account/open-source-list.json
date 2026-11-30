@@ -961,6 +961,12 @@
       "project": "https://playwright.dev"
     },
     {
+      "name": "@sentry/cli",
+      "version": "3.8.2",
+      "licence": "FSL-1.1-MIT",
+      "project": "https://docs.sentry.io/hosted/learn/cli/"
+    },
+    {
       "name": "@stryker-mutator/core",
       "version": "10.1.1",
       "licence": "Apache-2.0",
