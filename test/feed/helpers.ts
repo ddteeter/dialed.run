@@ -22,14 +22,16 @@ import {
 } from "../../src/db/schema-core";
 import {
   manualConditions,
+  weatherForecasts,
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
 import { entryHalfStatement } from "../../src/modules/feed/conditions/run-conditions-entry";
-import { cacheKeyFor } from "../../src/modules/weather";
+import { cacheKeyFor } from "../../src/modules/weather/store";
 import { weatherHalfStatements } from "../../src/modules/weather/run-conditions-copy";
 import type { Audience, ManualSky } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 
 export const NOW = 1_757_000_000;
 
@@ -252,7 +254,11 @@ export async function resetTables(): Promise<void> {
     follows,
     userProfiles,
   ]);
-  await deleteAllFrom(weatherDb(), [weatherObservations, manualConditions]);
+  await deleteAllFrom(weatherDb(), [
+    weatherObservations,
+    weatherForecasts,
+    manualConditions,
+  ]);
 }
 
 /**
@@ -268,35 +274,57 @@ export async function makeManualBand(
     .values({ runId, tempC, setAt: NOW, sky });
 }
 
-export async function makeObservation(params: {
+/**
+ * The reading for a place now (design 306), as `weather`'s forecast path
+ * stores it: in `weather_forecasts`, fetched a moment ago by the real
+ * clock, so the path serves it rather than asking the provider. `at` is
+ * the hour it is for, in the test's own time.
+ */
+export async function makeForecast(
+  params: CachedReading & { at: number },
+): Promise<void> {
+  await weatherDb()
+    .insert(weatherForecasts)
+    .values({
+      ...cachedReadingRow(params, params.at),
+      fetchedAt: nowSeconds(),
+    });
+}
+
+interface CachedReading {
   lat: number;
   lng: number;
-  startedAt: number;
   tempC: number;
   feelsLikeC: number;
   precipMm?: number;
   timeZone?: string;
-}): Promise<void> {
-  const key = cacheKeyFor(
-    params.lat,
-    params.lng,
-    new Date(params.startedAt * 1000),
-  );
+}
+
+/**
+The cache key and the columns both weather caches store for one reading.
+*/
+function cachedReadingRow(params: CachedReading, at: number) {
+  return {
+    ...cacheKeyFor(params.lat, params.lng, new Date(at * 1000)),
+    tempC: params.tempC,
+    feelsLikeC: params.feelsLikeC,
+    humidity: 50,
+    windKph: 10,
+    precipMm: params.precipMm ?? 0,
+    condition: "clear",
+    timeZone: params.timeZone,
+  };
+}
+
+export async function makeObservation(
+  params: CachedReading & { startedAt: number },
+): Promise<void> {
   await weatherDb()
     .insert(weatherObservations)
     .values({
       id: newUlid(),
-      latR: key.latR,
-      lngR: key.lngR,
-      hourBucket: key.hourBucket,
-      tempC: params.tempC,
-      feelsLikeC: params.feelsLikeC,
-      humidity: 50,
-      windKph: 10,
-      precipMm: params.precipMm ?? 0,
-      condition: "clear",
+      ...cachedReadingRow(params, params.startedAt),
       source: "visualcrossing",
-      timeZone: params.timeZone,
       fetchedAt: NOW,
     });
 }

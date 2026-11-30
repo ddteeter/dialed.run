@@ -1,43 +1,46 @@
 /**
  * E1's compact line (FEED-9; round 25, "Elsewhere": *"E1's compact line
  * becomes '18 runners logged 44° and damp in the last 3 days.'"*): how many
- * runners logged the viewer's conditions, read in the Following feed's
- * loader so the line is in the first paint.
+ * runners logged the viewer's conditions.
  *
  * The same match as Your conditions — the one consensus, not a second
  * count — from the place the profile saved. E1 never asks for a location:
- * a runner with no saved place, no fresh observation there, or too few
- * runners gets no line, which is what an absent line already says.
+ * a runner with no saved place, no reading there, or too few runners gets
+ * no line, which is what an absent line already says.
+ *
+ * **Late, on purpose** (owner, 2026-11-30). The reading for now can cost a
+ * provider call (design 306), so the Following feed's loader hands this
+ * over unawaited and the line fills in when it arrives; the posts never
+ * wait for it.
  *
  * Index-backed: the profile by its primary key (`conditionsHomeStatement`),
- * the observation by the weather cache's key, and the entries on
+ * the reading by the forecast cache's key, and the entries on
  * `entries_shared_created` (`test/feed/consensus.test.ts` holds the
  * profile's plan and the entries').
  */
 import { captureException } from "../../ops/sentry";
 import { consensusAt, type ConsensusResult } from "./consensus";
-import { conditionsHome, type ConditionsHome } from "./home";
+import { conditionsHome } from "./home";
 
 export type CompactConditions = Extract<ConsensusResult, { status: "matched" }>;
 
 /**
- * The line, or none. **Degrades rather than fails** (law 5): the count
- * reads the weather cache — another database — in the Following feed's
- * loader, so a weather read that throws would otherwise take the whole
- * feed down with it. The failure goes to Sentry with the runner, and the
- * feed draws no line, which is what an absent line already says.
+ * The line at the viewer's saved place, or none. **Never rejects** (law
+ * 5): the loader streams it after the feed, and a rejection there would
+ * reach the screen's error boundary over a line that only adds. A failure
+ * goes to Sentry with the runner, and the feed draws no line.
  * `consensus` and `report` are parameters so a test can make the read
  * fail and see the report.
  */
 export async function compactConditions(
   userId: string,
-  coords: ConditionsHome["coords"],
   nowEpochSeconds: number,
   consensus: typeof consensusAt = consensusAt,
   report: typeof captureException = captureException,
 ): Promise<CompactConditions | undefined> {
-  if (coords === undefined) return undefined;
   try {
+    const { coords } = await conditionsHome(userId);
+    if (coords === undefined) return undefined;
     const result = await consensus(
       coords.lat,
       coords.lng,
@@ -49,23 +52,4 @@ export async function compactConditions(
     report(error, { userId, surface: "compact-conditions" });
     return undefined;
   }
-}
-
-/**
- * What the Following feed's loader needs of the viewer's place: where the
- * Conditions tab looks, and E1's line from the same place — one profile
- * read for both.
- */
-export async function feedConditions(
-  userId: string,
-  nowEpochSeconds: number,
-): Promise<{
-  home: ConditionsHome;
-  compact: CompactConditions | undefined;
-}> {
-  const home = await conditionsHome(userId);
-  return {
-    home,
-    compact: await compactConditions(userId, home.coords, nowEpochSeconds),
-  };
 }

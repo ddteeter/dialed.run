@@ -8,6 +8,7 @@ import {
 import { getSession } from "../../modules/auth/functions";
 import { Feed } from "../../modules/feed/following/components/Feed";
 import {
+  compactConditionsQuery,
   feedConditionsQuery,
   followingFeedQuery,
   setUsefulAction,
@@ -15,7 +16,7 @@ import {
   viewerUnitsQuery,
   yourConditionsQuery,
 } from "../../modules/feed/functions";
-import { requireSignedIn } from "../../modules/feed/client";
+import { lineOrNothing, requireSignedIn } from "../../modules/feed/client";
 import { geolocate } from "../../modules/onboarding/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -31,7 +32,11 @@ export const Route = createFileRoute("/feed/")({
     requireSignedIn(await getSession(), location);
   },
   loader: async () => {
-    const [page, units, unjudgedCount, bell, { home, compact }, account] =
+    // E1's compact line is not awaited (owner, 2026-11-30): the reading
+    // for now can cost a provider call (design 306), so the feed renders
+    // without it and the line streams in.
+    const compact = lineOrNothing(compactConditionsQuery());
+    const [page, units, unjudgedCount, bell, { home }, account] =
       await Promise.all([
         followingFeedQuery({ data: { cursor: undefined } }),
         viewerUnitsQuery(),

@@ -4,7 +4,7 @@
  * touches `dialed-weather` (docs/architecture.md), so any other module
  * needs a read path through here.
  */
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 
 import { runs } from "../../db/schema-core";
 import { weatherObservations } from "../../db/schema-weather";
@@ -182,21 +182,4 @@ export async function observationsAtCells(
     );
   }
   return found;
-}
-
-/**
- * The newest cached observation among these cells, by hour — "what is it
- * like here now", when the caller hands over the last few hours of one
- * place. Undefined when none of them has been fetched.
- */
-export async function newestObservationAt(
-  keys: readonly CacheKey[],
-): Promise<ObservationRow | undefined> {
-  const [newest] = await weatherDb()
-    .select()
-    .from(weatherObservations)
-    .where(or(...keys.map((key) => matchesKey(key))))
-    .orderBy(desc(weatherObservations.hourBucket))
-    .limit(1);
-  return newest;
 }

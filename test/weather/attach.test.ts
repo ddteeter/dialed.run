@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { rateLimits, runs } from "../../src/db/schema-core";
 import {
   manualConditions,
+  weatherForecasts,
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
@@ -150,6 +151,44 @@ describe("attachObservation (103)", () => {
     expect(await attachObservation(runId)).toBe("attached");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await statusOf(runId)).toBe("attached");
+  });
+
+  it("never attaches a reading for now as a run's observation (D-156)", async () => {
+    // The forecast cache holds the hour's reading while it was still in
+    // progress (design 306): a run's weather is only ever the settled hour.
+    const runId = await insertRun({ lat: 50.75, lng: 12.75 });
+    const key = cacheKeyFor(
+      50.75,
+      12.75,
+      new Date(OBSERVATION_HOUR_EPOCH * 1000),
+    );
+    await drizzle(env.DIALED_WEATHER)
+      .insert(weatherForecasts)
+      .values({
+        ...key,
+        tempC: 30,
+        feelsLikeC: 30,
+        humidity: 1,
+        windKph: 1,
+        precipMm: 0,
+        condition: "Forecast",
+        fetchedAt: nowSeconds(),
+      });
+    const fetchSpy = mockVisualCrossing();
+
+    expect(await attachObservation(runId)).toBe("attached");
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const observations = await observationsForRuns([
+      {
+        id: runId,
+        lat: 50.75,
+        lng: 12.75,
+        startedAt: OBSERVATION_HOUR_EPOCH,
+        durationS: 1800,
+      },
+    ]);
+    expect(observations.get(runId)?.condition).toBe("Overcast");
   });
 
   it("a cache miss fetches, writes through, and attaches", async () => {

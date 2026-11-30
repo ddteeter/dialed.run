@@ -1,3 +1,4 @@
+import { Suspense, use } from "react";
 import type { JSX } from "react";
 
 import type { Units } from "../../../../lib/contracts";
@@ -15,7 +16,15 @@ import { matchedConditions, SameConditionsEyebrow } from "./ConditionsTab";
 export function CompactConditions({
   result,
   units,
-}: Readonly<{ result: Matched; units: Units }>): JSX.Element {
+  isCreditRepeated,
+}: Readonly<{
+  result: Matched;
+  units: Units;
+  /**
+  A post already carries the heard credit, so this one is drawn, unheard (R-179).
+  */
+  isCreditRepeated: boolean;
+}>): JSX.Element {
   // Round 25's "in the last 3 days"; two weeks when the match had to widen,
   // as Your conditions says it ("looks back two weeks").
   const when =
@@ -34,7 +43,53 @@ export function CompactConditions({
           {`${String(result.runners)} runners logged ${matchedConditions(result.band, units)} ${when}.`}
         </p>
       </div>
-      <WeatherAttribution />
+      <WeatherAttribution isRepeat={isCreditRepeated} />
     </div>
+  );
+}
+
+/**
+ * The line as the Following feed's loader hands it over: a promise it did
+ * not wait for (owner, 2026-11-30), because the reading for now can cost a
+ * provider call (design 306). Nothing is drawn until it settles, and
+ * nothing after when there is no match; it appears when ready. The
+ * promise never rejects (`compactConditions`).
+ */
+export function LateCompactConditions({
+  line,
+  units,
+  isCreditRepeated,
+}: Readonly<{
+  line: Promise<Matched | undefined>;
+  units: Units;
+  isCreditRepeated: boolean;
+}>): JSX.Element {
+  return (
+    <Suspense>
+      <SettledLine
+        line={line}
+        units={units}
+        isCreditRepeated={isCreditRepeated}
+      />
+    </Suspense>
+  );
+}
+
+function SettledLine({
+  line,
+  units,
+  isCreditRepeated,
+}: Readonly<{
+  line: Promise<Matched | undefined>;
+  units: Units;
+  isCreditRepeated: boolean;
+}>) {
+  const result = use(line);
+  return result === undefined ? undefined : (
+    <CompactConditions
+      result={result}
+      units={units}
+      isCreditRepeated={isCreditRepeated}
+    />
   );
 }

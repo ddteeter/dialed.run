@@ -2,7 +2,9 @@
  * The door of `feed/consensus` (design 240, 249): the names the rest of
  * `feed` and `src/server.ts` import from it.
  */
-export { feedConditions } from "./compact-conditions";
+export { compactConditions } from "./compact-conditions";
+export type { CompactConditions } from "./compact-conditions";
+export { conditionsHome } from "./home";
 export { consensusAt } from "./consensus";
 export { bandsAscending, tallyCoverage, type CoverageBand } from "./coverage";
 export { garmentBandCountOrNone, garmentBandsInput } from "./garment-bands";

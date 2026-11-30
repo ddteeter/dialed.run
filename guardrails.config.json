@@ -184,11 +184,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/feed/conditions/conditions.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression,LogicalOperator",
-      "reason": "Equivalent mutant, with the reason worth writing down: `roundCoord(undefined)` is NaN rather than 0, so a half-located lookup keys to a cell nothing can match and answers undefined anyway. The guard states the intent \u2014 we do not know where you are \u2014 and saves the query.",
-      "count": 1
-    },
-    {
       "key": "src/modules/runs/parsers/gpx.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
       "reason": "Equivalent mutant on this guard alone: a non-record node has no attributes to read, so every field below comes back undefined and the point is dropped anyway. The guard is what narrows `unknown`.",
       "count": 1

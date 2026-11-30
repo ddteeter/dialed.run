@@ -2,7 +2,9 @@
 dialed-weather schema (isolated DB — see docs/architecture.md).
 */
 import {
+  index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -63,3 +65,40 @@ export const manualConditions = /*#__PURE__*/ sqliteTable("manual_conditions", {
   // set before the sheet asked for one.
   sky: text("sky", { enum: manualSkies }),
 });
+
+/**
+ * The reading for a place now, or for an hour still to come (design 306):
+ * one row per cell and hour, refreshed once it is an hour old.
+ *
+ * **Not in `weather_observations`, on purpose** (D-156). That cache holds
+ * an hour only once it has settled and is never refreshed, because a run
+ * keeps its hour's weather for good. A reading for an hour still in
+ * progress, or not yet begun, is a forecast the provider will revise.
+ * Stored there, it would stand as that hour's weather for every run in
+ * the cell. Nothing that settles a run's conditions reads this table.
+ *
+ * Same key as the observation cache (`cacheKeyFor`), so one provider call
+ * serves every runner in the cell for that hour. Hours that have ended are
+ * swept every hour (`sweepForecasts`), by the `hour_bucket` index.
+ */
+export const weatherForecasts = /*#__PURE__*/ sqliteTable(
+  "weather_forecasts",
+  {
+    latR: real("lat_r").notNull(),
+    lngR: real("lng_r").notNull(),
+    hourBucket: integer("hour_bucket").notNull(),
+    tempC: real("temp_c").notNull(),
+    feelsLikeC: real("feels_like_c").notNull(),
+    humidity: real("humidity").notNull(),
+    windKph: real("wind_kph").notNull(),
+    precipMm: real("precip_mm").notNull(),
+    condition: text("condition").notNull(),
+    // The place's IANA zone as the provider names it, when it named one.
+    timeZone: text("time_zone"),
+    fetchedAt: integer("fetched_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.latR, t.lngR, t.hourBucket] }),
+    index("forecasts_hour_bucket").on(t.hourBucket),
+  ],
+);

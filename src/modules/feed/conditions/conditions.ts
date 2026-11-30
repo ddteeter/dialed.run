@@ -23,13 +23,14 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { runs } from "../../../db/schema-core";
 import { readInChunks } from "../../../lib/chunked";
 import { pointSpan } from "../../../lib/contracts";
-import type { Conditions } from "../../../lib/contracts";
+import type { Conditions, WeatherObservation } from "../../../lib/contracts";
+import { captureException } from "../../ops/sentry";
 import {
-  cacheKeyFor,
   conditionsForRuns,
-  newestObservationAt,
-  zoneField,
+  forecastFor,
+  isWeatherBudgetSpent,
 } from "../../weather";
+import type { ForecastFetch } from "../../weather";
 
 /** The core D1 handle. Callers hold their own — consensus takes one as
  * an argument so the cron can pass a non-request binding. */
@@ -79,60 +80,71 @@ export async function observationsForEntries(
 }
 
 /**
- * How many hour-buckets back "now" is allowed to reach.
- *
- * Was 3 (up to three hours stale), which is long enough for a front to come
- * through: the consensus surface would show kit chosen for conditions that
- * no longer existed, and do it silently, because a stale reading looks
- * exactly like a fresh one on screen.
- *
- * 2 is the closest expressible thing to the 60 minutes we actually want.
- * Observations are keyed by whole hour, so a bucket describes an hour, not
- * an instant: the current bucket plus one gives "this hour or last hour",
- * which is ~0-60 minutes stale in the common case and up to ~120 at the
- * pathological edge. Reaching only the current bucket would be tighter but
- * returns nothing at all for the first minutes after the hour turns.
- *
- * Tightening this to a true 30 or 60 minutes needs sub-hour buckets, which
- * is a weather-lane change to the cache key, not a constant here.
+ * Where the viewer's reading for now comes from: `weather`'s forecast path
+ * under their own budget (design 306), and where a failure is told. A
+ * parameter rather than an import, so a test can hand in a fetch that
+ * fails and see what is reported.
  */
-const FRESH_BUCKETS = 2;
+export interface NowReading {
+  fetch: ForecastFetch;
+  report: (error: unknown) => void;
+}
 
 /**
- * The viewer's current conditions from the shared cache: the freshest
- * observation at their rounded location, within
- * FRESH_BUCKETS hour-buckets. Undefined degrades to the widened/empty
- * consensus state (law 5) — fetching a fresh observation is the weather
- * lane's job.
+ * The viewer's reading, each provider call counted against their budget,
+ * and a provider that fails reported with who was looking (law 7).
+ * `report` is a parameter so a test can see what is told.
+ */
+export function nowReadingFor(
+  viewerId: string,
+  report: typeof captureException = captureException,
+): NowReading {
+  return {
+    fetch: forecastFor(viewerId),
+    report: (error) => {
+      report(error, { userId: viewerId, surface: "conditions-now" });
+    },
+  };
+}
+
+/**
+ * The viewer's conditions now at their place: the reading for this hour
+ * from `weather`'s forecast cache, or one provider call when it has none
+ * under an hour old (design 306). Never the observation cache, which only
+ * holds an hour two hours after it ends (D-156).
+ *
+ * **Degrade, don't fail** (law 5). A spent budget or a provider that fails
+ * answers undefined, which the screen already says as "No weather yet":
+ * not knowing the weather is a different statement from nobody running in
+ * it. Only the provider's failure is reported; a spent budget is the
+ * budget working.
  */
 export async function currentConditions(
   lat: number,
   lng: number,
   nowEpochSeconds: number,
+  now: NowReading,
 ): Promise<Conditions | undefined> {
-  const nowBucket = Math.floor(nowEpochSeconds / 3600);
-  const buckets = Array.from(
-    { length: FRESH_BUCKETS },
-    (_unused, index) => nowBucket - index,
-  );
-  const here = cacheKeyFor(lat, lng, new Date());
-  const best = await newestObservationAt(
-    buckets.map((bucket) => ({ ...here, hourBucket: bucket })),
-  );
-  if (!best) return;
+  let reading: WeatherObservation;
+  try {
+    reading = await now.fetch(lat, lng, new Date(nowEpochSeconds * 1000));
+  } catch (error) {
+    if (!isWeatherBudgetSpent(error)) now.report(error);
+    return undefined;
+  }
   return {
-    tempC: best.tempC,
-    feelsLikeC: best.feelsLikeC,
-    precipMm: best.precipMm,
-    condition: best.condition,
-    windKph: best.windKph,
-    source: best.source,
-    ...zoneField(best.timeZone),
+    tempC: reading.tempC,
+    feelsLikeC: reading.feelsLikeC,
+    precipMm: reading.precipMm,
+    condition: reading.condition,
+    windKph: reading.windKph,
+    source: "visualcrossing",
+    ...(reading.timeZone !== undefined && { timeZone: reading.timeZone }),
     // A live reading is one hour by construction — this answers "what is
     // it like there now", not "what was a run like". The span is that one
     // hour, so a viewer's conditions compare against a runner's the same
     // way whichever side they are on.
-    span: pointSpan(best.tempC, best.feelsLikeC),
+    span: pointSpan(reading.tempC, reading.feelsLikeC),
   };
 }
 
@@ -149,13 +161,9 @@ export async function conditionsAt(
   lat: number | undefined,
   lng: number | undefined,
   nowEpochSeconds: number,
+  now: NowReading,
 ): Promise<Conditions | undefined> {
-  // Equivalent mutant, and worth writing down why:
-  // `roundCoordinate(undefined)` is `NaN`, not 0, so a half-located lookup
-  // keys to a cell nothing can match and answers undefined anyway. The guard says the intent — "we do
-  // not know where you are" — and saves the query.
-  // Stryker disable next-line ConditionalExpression,LogicalOperator
   return lat === undefined || lng === undefined
     ? undefined
-    : currentConditions(lat, lng, nowEpochSeconds);
+    : currentConditions(lat, lng, nowEpochSeconds, now);
 }

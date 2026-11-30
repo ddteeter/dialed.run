@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -7,9 +7,13 @@ import { env } from "../../src/env";
 import {
   conditionsAt,
   currentConditions,
+  nowReadingFor,
   observationsForEntries,
   observationsForRuns,
 } from "../../src/modules/feed/conditions/conditions";
+import type { NowReading } from "../../src/modules/feed/conditions/conditions";
+import type { WeatherObservation } from "../../src/lib/contracts";
+import { WeatherBudgetSpentError } from "../../src/modules/weather/budget";
 import {
   follow,
   followerCount,
@@ -17,6 +21,7 @@ import {
 import { pointConditions } from "./conditions-fixture";
 import {
   makeEntry,
+  makeForecast,
   makeManualBand,
   makeObservation,
   makeRun,
@@ -374,20 +379,6 @@ describe("the run's own zone (R-96)", () => {
 
     expect(observations.get(run)).not.toHaveProperty("timeZone");
   });
-
-  it("gives current conditions the zone of the place observed", async () => {
-    await makeObservation({
-      lat: 52.22,
-      lng: -93.27,
-      startedAt: NOW,
-      tempC: 6,
-      feelsLikeC: 4,
-      timeZone: "America/Chicago",
-    });
-
-    const now = await currentConditions(52.22, -93.27, NOW);
-    expect(now?.timeZone).toBe("America/Chicago");
-  });
 });
 
 describe("observationsForEntries", () => {
@@ -414,75 +405,118 @@ describe("observationsForEntries", () => {
   });
 });
 
+/**
+ * A reading for now, as `weather`'s forecast path answers it (design 306).
+ */
+const READING: WeatherObservation = {
+  tempC: 6,
+  feelsLikeC: 4,
+  humidity: 50,
+  windKph: 12,
+  precipMm: 2,
+  condition: "Light rain",
+};
+
+/**
+A reading for now that answers `answer`, and records what it was asked and told.
+*/
+function nowReading(answer: () => Promise<WeatherObservation>) {
+  const fetch = vi.fn(answer);
+  const report = vi.fn();
+  const now: NowReading = { fetch, report };
+  return { now, fetch, report };
+}
+
 describe("currentConditions", () => {
-  it("answers with nothing when nothing has been observed nearby", async () => {
-    expect(await currentConditions(48.11, -93.27, NOW)).toBeUndefined();
+  it("is the reading for now at the place, asked for this moment", async () => {
+    const { now, fetch } = nowReading(() => Promise.resolve(READING));
+
+    expect(await currentConditions(48.11, -93.27, NOW, now)).toStrictEqual({
+      ...pointConditions({
+        tempC: 6,
+        feelsLikeC: 4,
+        precipMm: 2,
+        windKph: 12,
+        condition: "Light rain",
+      }),
+    });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      48.11,
+      -93.27,
+      new Date(NOW * 1000),
+    );
   });
 
-  it("takes the most recent observation within the fresh window", async () => {
-    // Looking backwards, not forwards: an observation an hour old is the
-    // best available answer, and one from the future does not exist.
+  it("carries the zone of the place when the reading names one", async () => {
+    const { now } = nowReading(() =>
+      Promise.resolve({ ...READING, timeZone: "America/Chicago" }),
+    );
+
+    const conditions = await currentConditions(49.11, -93.27, NOW, now);
+
+    expect(conditions?.timeZone).toBe("America/Chicago");
+  });
+
+  it("never matches on a settled observation: with no reading there is none", async () => {
+    // The observation cache holds this place's hour from three hours ago,
+    // the newest it can hold (D-156). The owner declined serving it as
+    // "now" (#1354): only the forecast path answers.
     await makeObservation({
-      lat: 49.11,
+      lat: 50.11,
       lng: -93.27,
-      startedAt: NOW - HOUR,
+      startedAt: NOW - 3 * HOUR,
       tempC: 3,
       feelsLikeC: 1,
     });
-    await makeObservation({
-      lat: 49.11,
-      lng: -93.27,
-      startedAt: NOW,
-      tempC: 6,
-      feelsLikeC: 4,
-    });
+    const failure = new Error("provider down");
+    const { now, report } = nowReading(() => Promise.reject(failure));
 
-    const conditions = await currentConditions(49.11, -93.27, NOW);
-
-    expect(conditions?.tempC).toBe(6);
+    expect(await currentConditions(50.11, -93.27, NOW, now)).toBeUndefined();
+    expect(report).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
-  it("looks backwards from now, not forwards", async () => {
-    // The only observation is an hour old, which is exactly what the fresh
-    // window is for. Counting hours the other way makes it invisible.
-    await makeObservation({
-      lat: 54.11,
-      lng: -93.27,
-      startedAt: NOW - HOUR,
-      tempC: 8,
-      feelsLikeC: 6,
-    });
+  it("answers nothing on a spent budget, and does not report it", async () => {
+    const { now, report } = nowReading(() =>
+      Promise.reject(new WeatherBudgetSpentError()),
+    );
 
-    const conditions = await currentConditions(54.11, -93.27, NOW);
-
-    expect(conditions?.tempC).toBe(8);
+    expect(await currentConditions(51.11, -93.27, NOW, now)).toBeUndefined();
+    expect(report).not.toHaveBeenCalled();
   });
+});
 
-  it("ignores an observation older than the fresh window", async () => {
-    await makeObservation({
-      lat: 51.11,
-      lng: -93.27,
-      startedAt: NOW - 24 * HOUR,
-      tempC: 3,
-      feelsLikeC: 1,
-    });
+describe("nowReadingFor", () => {
+  beforeEach(resetTables);
 
-    expect(await currentConditions(51.11, -93.27, NOW)).toBeUndefined();
-  });
-
-  it("carries every field the card shows", async () => {
-    await makeObservation({
+  it("reads the forecast cache for the viewer", async () => {
+    const at = nowSeconds();
+    await makeForecast({
       lat: 52.11,
       lng: -93.27,
-      startedAt: NOW,
+      at,
       tempC: 6,
       feelsLikeC: 4,
-      precipMm: 2,
     });
 
-    expect(await currentConditions(52.11, -93.27, NOW)).toStrictEqual(
-      pointConditions({ tempC: 6, feelsLikeC: 4, precipMm: 2, windKph: 10 }),
+    const reading = await nowReadingFor("01VIEWER").fetch(
+      52.11,
+      -93.27,
+      new Date(at * 1000),
     );
+
+    expect(reading).toMatchObject({ tempC: 6, feelsLikeC: 4 });
+  });
+
+  it("tells Sentry who was looking", () => {
+    const report = vi.fn();
+    const failure = new Error("provider down");
+
+    nowReadingFor("01VIEWER", report).report(failure);
+
+    expect(report).toHaveBeenCalledExactlyOnceWith(failure, {
+      userId: "01VIEWER",
+      surface: "conditions-now",
+    });
   });
 });
 
@@ -513,47 +547,21 @@ describe("follow", () => {
 describe("conditionsAt", () => {
   it("asks for nothing when either coordinate is missing", async () => {
     // A browser can refuse geolocation, and the picker still has to show
-    // the closet. The planted observations are what make the refusal
-    // visible: `cacheKeyFor` rounds, so a missing coordinate keys to 0 —
-    // half a location would silently be answered with the weather at that
-    // half-key rather than with "unknown".
-    await makeObservation({
-      lat: 0,
-      lng: -93.27,
-      startedAt: NOW,
-      tempC: 30,
-      feelsLikeC: 33,
-    });
-    await makeObservation({
-      lat: 55.11,
-      lng: 0,
-      startedAt: NOW,
-      tempC: 30,
-      feelsLikeC: 33,
-    });
-    await makeObservation({
-      lat: 0,
-      lng: 0,
-      startedAt: NOW,
-      tempC: 30,
-      feelsLikeC: 33,
-    });
+    // the closet. Half a location is no location: `cacheKeyFor` rounds a
+    // missing coordinate to NaN, and asking the provider about it would
+    // spend the viewer's budget on nowhere.
+    const { now, fetch } = nowReading(() => Promise.resolve(READING));
 
-    expect(await conditionsAt(undefined, -93.27, NOW)).toBeUndefined();
-    expect(await conditionsAt(55.11, undefined, NOW)).toBeUndefined();
-    expect(await conditionsAt(undefined, undefined, NOW)).toBeUndefined();
+    expect(await conditionsAt(undefined, -93.27, NOW, now)).toBeUndefined();
+    expect(await conditionsAt(55.11, undefined, NOW, now)).toBeUndefined();
+    expect(await conditionsAt(undefined, undefined, NOW, now)).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("resolves the conditions when both are known", async () => {
-    await makeObservation({
-      lat: 56.11,
-      lng: -93.27,
-      startedAt: NOW,
-      tempC: 4,
-      feelsLikeC: 2,
-    });
+    const { now } = nowReading(() => Promise.resolve(READING));
 
-    const conditions = await conditionsAt(56.11, -93.27, NOW);
-    expect(conditions?.tempC).toBe(4);
+    const conditions = await conditionsAt(56.11, -93.27, NOW, now);
+    expect(conditions?.tempC).toBe(6);
   });
 });

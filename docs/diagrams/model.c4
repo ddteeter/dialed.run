@@ -300,7 +300,7 @@ model {
   runner -> cf.app.feed.conditionsQuery 'opens Conditions at a place'
   cf.app.feed.conditionsQuery -> cf.app.feed.consensus 'asks for the consensus'
   cf.app.feed.consensus -> cf.app.feed.conditions 'asks for the conditions now'
-  cf.app.feed.conditions -> cf.app.weather 'reads the newest cached observation'
+  cf.app.feed.conditions -> cf.app.weather 'asks for the reading here this hour'
   cf.app.feed.consensus -> cf.coreDb 'reads matching entries and what was worn'
 
   runner -> cf.app.feed.verdict 'logs a verdict'

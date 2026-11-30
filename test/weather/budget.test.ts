@@ -16,6 +16,8 @@ import {
 import { climateNormalsFor } from "../../src/modules/weather/normals";
 import { resolvePlaceFor } from "../../src/modules/weather/place";
 import { timeZoneAtFor } from "../../src/modules/weather/zone";
+import { forecastFor } from "../../src/modules/weather";
+import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
 import { countRow } from "../rate-limit-rows";
 
 /**
@@ -137,5 +139,38 @@ describe("the runner's lookups, past the budget", () => {
     );
     await resolvePlaceFor(userId)("Portland, OR");
     expect(await spentBy(userId)).toBe(1);
+  });
+});
+
+/**
+ * The reading for now (design 306): the door other modules reach it by
+ * counts a call that reaches the provider against the asking runner, and
+ * a stored reading against nobody.
+ */
+describe("forecastFor", () => {
+  it("spends one of the runner's calls on a miss and none on a hit", async () => {
+    const userId = newUlid();
+    const fetchSpy = mockVisualCrossing();
+    const now = new Date();
+
+    await forecastFor(userId)(66.11, 26.11, now);
+    expect(await spentBy(userId)).toBe(1);
+
+    // Another runner in the same place and hour is served the stored one.
+    const neighbour = newUlid();
+    await forecastFor(neighbour)(66.11, 26.11, now);
+    expect(await spentBy(neighbour)).toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing once the runner's budget is spent", async () => {
+    const userId = newUlid();
+    await spendAll(userId);
+    const fetchSpy = mockVisualCrossing();
+
+    await expect(
+      forecastFor(userId)(66.12, 26.12, new Date()),
+    ).rejects.toBeInstanceOf(WeatherBudgetSpentError);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

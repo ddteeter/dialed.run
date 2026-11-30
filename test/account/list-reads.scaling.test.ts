@@ -25,7 +25,7 @@ import {
   deskRunners,
   runnersWhere,
 } from "../../src/modules/safety/runners/runners";
-import { cacheKeyFor } from "../../src/modules/weather";
+import { cacheKeyFor } from "../../src/modules/weather/store";
 
 import { queryCounts, type QueryCounts } from "../d1-spy";
 import { makeEntry, makeItem, makeRun, makeUser, NOW } from "../feed/helpers";

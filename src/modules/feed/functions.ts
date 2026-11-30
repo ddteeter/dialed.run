@@ -34,7 +34,8 @@ import {
   verdictBacklog,
 } from "./attach";
 import {
-  feedConditions,
+  compactConditions,
+  conditionsHome,
   consensusAt,
   coverageLadder,
   garmentBandCountOrNone,
@@ -269,13 +270,22 @@ export const yourConditionsQuery = createServerFn({ method: "GET" })
   });
 
 /**
- * For the Following feed's loader, from one profile read: where the
- * Conditions tab looks without asking — the saved location, and the city
- * label if one was typed (round 22, E2-lite) — and E1's compact line
- * (FEED-9), the viewer's conditions matched there, or nothing.
+ * For the Following feed's loader: where the Conditions tab looks without
+ * asking — the saved location, and the city label if one was typed (round
+ * 22, E2-lite).
  */
 export const feedConditionsQuery = createServerFn({ method: "GET" }).handler(
-  async () => feedConditions(await requireUserId(), nowSeconds()),
+  async () => ({ home: await conditionsHome(await requireUserId()) }),
+);
+
+/**
+ * E1's compact line (FEED-9): the viewer's conditions matched at their
+ * saved place, or nothing. The loader streams it rather than awaiting it,
+ * because the reading for now can cost a provider call (design 306). It
+ * never rejects: a failure is reported and answers nothing.
+ */
+export const compactConditionsQuery = createServerFn({ method: "GET" }).handler(
+  async () => compactConditions(await requireUserId(), nowSeconds()),
 );
 
 /**

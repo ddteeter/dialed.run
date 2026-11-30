@@ -16,7 +16,7 @@ import { isProvidersReading } from "../../conditions/strip";
 import type { FeedItem } from "../feed";
 import { isBacklogWorthOpening } from "../../route-decisions";
 import type { CompactConditions as CompactConditionsResult } from "../../consensus/compact-conditions";
-import { CompactConditions } from "../../consensus/components/CompactConditions";
+import { LateCompactConditions } from "../../consensus/components/CompactConditions";
 import { ConditionsTab } from "../../consensus/components/ConditionsTab";
 import { PostCard } from "./PostCard";
 import type { SetUsefulFn } from "../../entries/components/useful-reaction";
@@ -78,10 +78,11 @@ export interface FeedProps {
   */
   confirmBand: ReactNode;
   /**
-  E1's compact line (FEED-9): the viewer's conditions matched, from the
-  loader, or nothing — no saved place, no reading there, too few runners.
+  E1's compact line (FEED-9): the viewer's conditions matched, or nothing —
+  no saved place, no reading there, too few runners. A promise the loader
+  did not wait for (owner, 2026-11-30): the line fills in when it settles.
   */
-  compact: CompactConditionsResult | undefined;
+  compact: Promise<CompactConditionsResult | undefined>;
 }
 
 export function Feed(props: Readonly<FeedProps>) {
@@ -196,7 +197,7 @@ function FollowingTab({
   setUseful,
   onConditions,
 }: Readonly<{
-  compact: CompactConditionsResult | undefined;
+  compact: Promise<CompactConditionsResult | undefined>;
   items: FeedItem[];
   followeeCount: number;
   now: number;
@@ -207,14 +208,13 @@ function FollowingTab({
   // One status region for the screen, however many cards (Accessibility
   // Contract rule 08) — each card's Useful reports its sentence here.
   const [status, setStatus] = useState("");
-  // Visual Crossing's credit is heard once per feed (R-179): on the compact
-  // line when it shows (it always draws one, above every card), otherwise on
-  // the first card with a provider's reading. Every later card draws it,
-  // unheard. -1 makes every card a repeat.
-  const firstCredited =
-    compact === undefined
-      ? items.findIndex((item) => isProvidersReading(item.conditions))
-      : -1;
+  // Visual Crossing's credit is heard once per feed (R-179): on the first
+  // card with a provider's reading, and every later credit is drawn,
+  // unheard. The compact line arrives late, so it never holds the heard
+  // one while a card can; it keeps it only when no card has a reading.
+  const firstCredited = items.findIndex((item) =>
+    isProvidersReading(item.conditions),
+  );
 
   if (items.length === 0) {
     return (
@@ -227,9 +227,11 @@ function FollowingTab({
   return (
     <div data-part="feed" className="flex flex-col gap-5">
       <FormStatus>{status}</FormStatus>
-      {compact === undefined ? undefined : (
-        <CompactConditions result={compact} units={units} />
-      )}
+      <LateCompactConditions
+        line={compact}
+        units={units}
+        isCreditRepeated={firstCredited !== -1}
+      />
       {/* R55·205: posts are split by an 8 --tint band, stronger than any
           rule inside one. On a phone the list steps out of the column's
           gutter and each post puts it back (PostCard's `px-5`), so the

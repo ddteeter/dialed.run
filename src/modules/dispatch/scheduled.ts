@@ -23,7 +23,7 @@ import { forgetMaker } from "../products";
 import { pruneStravaIds } from "../runs";
 import { redispatchStalledImports } from "../runs/imports";
 import { redispatchStrandedRevocations } from "../runs/strava";
-import { retryPendingWeather, timeZoneAtFor } from "../weather";
+import { retryPendingWeather, sweepForecasts, timeZoneAtFor } from "../weather";
 import { checkWeatherBacklog } from "../weather/backlog";
 import {
   backUpMedia,
@@ -288,6 +288,9 @@ async function runCron(
         // every hour, a bounded number of batches each.
         () => sweepRateLimits(coreDb()),
         () => sweepExpiredCounts(),
+        // Readings for hours that have ended (design 306): nothing asks
+        // for one, a bounded number of batches each hour.
+        () => sweepForecasts(),
         // Then the steps whose work grows with what runners have queued:
         // the export sweep, owed email, the product links, and the
         // pending-observation retry (docs/tasks/103-weather.md
