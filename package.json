@@ -139,7 +139,7 @@
     "eslint-plugin-sonarjs": "^4.2.2",
     "eslint-plugin-unicorn": "^80.0.0",
     "fallow": "^3.46.0",
-    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.19.1/guardrails-core-0.19.1.tgz",
+    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.21.0/guardrails-core-0.21.0.tgz",
     "happy-dom": "^21.0.4",
     "knip": "^6.47.0",
     "likec4": "1.61.0",
