@@ -8,7 +8,8 @@
  * SAF-3; round 27 #26) — `/feed/u/old` saying the runner changed their
  * name (FEED-10) and a never-held `/feed/u/<handle>` saying "This runner
  * isn't here." (round 28 #11), and the shell at both widths (task 115).
- * The unconfirmed runner is `feed-unconfirmed.spec.ts`'s.
+ * Show more reaching the 21st kit past the first page (#1355). The
+ * unconfirmed runner is `feed-unconfirmed.spec.ts`'s.
  *
  * Each test seeds the rows it reads, with ids it generated, and removes
  * exactly those: the feed account is the journey's too.
@@ -22,6 +23,7 @@ import {
   feedUserId,
   removeSeeded,
   seedEntry,
+  seedFollow,
   seedRunner,
   seeded,
 } from "../conformance/feed-support";
@@ -151,6 +153,49 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
     );
     await expect(hiddenBand).toContainText("You can still edit or delete it.");
     await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
+  } finally {
+    await removeSeeded(rows);
+  }
+});
+
+test("Show more reaches the kits past the first page (#1355)", async ({
+  page,
+}) => {
+  const rows = seeded();
+  const viewerId = await feedUserId();
+  try {
+    const runnerId = await seedRunner(rows, `pages_${newUlid().slice(-8)}`);
+    await seedFollow(viewerId, runnerId);
+    // One more than a page, a minute apart and newer than anything else
+    // the feed holds, so the oldest is the one the first page leaves out.
+    const entryIds: string[] = [];
+    for (let minute = 1; minute <= 21; minute += 1) {
+      const { entryId } = await seedEntry(rows, {
+        userId: runnerId,
+        place: RUNNER_PLACE,
+        startedAt: nowSeconds() - minute * 60,
+        verdict: 0,
+      });
+      entryIds.push(entryId);
+    }
+    const cardOf = (entryId: string) =>
+      page.locator('[data-part="posts"] > [data-part="post"]').filter({
+        has: page.locator(`a[href="/feed/entry/${entryId}"]`),
+      });
+    const [newest] = entryIds;
+    const oldest = entryIds.at(-1);
+    if (newest === undefined || oldest === undefined) {
+      throw new Error("no kits seeded");
+    }
+
+    await page.goto("/feed");
+    await hydrated(page);
+    await expect(cardOf(newest)).toBeVisible();
+    await expect(cardOf(oldest)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Show more" }).click();
+
+    await expect(cardOf(oldest)).toBeVisible();
   } finally {
     await removeSeeded(rows);
   }

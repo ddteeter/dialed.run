@@ -12,7 +12,11 @@ import {
 } from "../../src/modules/feed/following/components/Feed";
 import { lineOrNothing } from "../../src/modules/feed/late-line";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
-import type { FeedItem } from "../../src/modules/feed/following/feed";
+import type {
+  FeedCursor,
+  FeedItem,
+} from "../../src/modules/feed/following/feed";
+import type { LoadFeedPage } from "../../src/modules/feed/following/components/ShowMore";
 import {
   feedItem,
   MILES,
@@ -34,6 +38,12 @@ import { expectTheColumn } from "../ui/the-column";
 const useful: SetUsefulFn = () =>
   Promise.resolve({ status: "set", useful: true, count: 1 });
 
+/**
+A feed with one page: nothing asks for a second.
+*/
+const noPage: LoadFeedPage = () =>
+  Promise.reject(new Error("no page after the first"));
+
 function feed(
   overrides: {
     items?: FeedItem[];
@@ -43,11 +53,15 @@ function feed(
     confirmBand?: ReactNode;
     setUseful?: SetUsefulFn;
     compact?: CompactConditionsResult | Promise<CompactConditionsResult>;
+    nextCursor?: FeedCursor;
+    loadPage?: LoadFeedPage;
   } = {},
 ) {
   return (
     <Feed
       items={overrides.items ?? []}
+      nextCursor={overrides.nextCursor}
+      loadPage={overrides.loadPage ?? noPage}
       followeeCount={overrides.followeeCount ?? 1}
       now={NOW}
       units={MILES}
@@ -251,11 +265,65 @@ describe("Feed: Following", () => {
     }
   });
 
+  it("appends the next page's cards to the posts after Show more (#1355)", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.resolve({
+        items: [feedItem({ entryId: "01C", authorUsername: "Lee" })],
+        nextCursor: undefined,
+      }),
+    );
+    await renderFeedScreen(
+      feed({
+        items: [
+          feedItem({ entryId: "01A", authorUsername: "Dana" }),
+          feedItem({ entryId: "01B", authorUsername: "Mark" }),
+        ],
+        nextCursor: { createdAt: NOW, id: "01B" },
+        loadPage,
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-part="post"]')).toHaveLength(3);
+    });
+    const list = document.querySelector('[data-part="posts"]');
+    expect(list?.lastElementChild).toHaveTextContent("Lee");
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith({
+      data: { cursor: { createdAt: NOW, id: "01B" } },
+    });
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("announces a failed Show more in the screen's one region", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      feed({
+        items: [feedItem()],
+        nextCursor: { createdAt: NOW, id: "01ENTRY" },
+        loadPage: () => Promise.reject(new TypeError("offline")),
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Couldn't load more. Your connection dropped.",
+      );
+    });
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
   it("announces a card's failed Useful in the screen's one region", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(
       <Feed
         items={[feedItem()]}
+        nextCursor={undefined}
+        loadPage={noPage}
         followeeCount={1}
         now={NOW}
         units={MILES}

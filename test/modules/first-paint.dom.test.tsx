@@ -25,6 +25,10 @@ describe("the status region on first paint", () => {
         confirmBand={undefined}
         compact={Promise.resolve(undefined)}
         items={[feedItem()]}
+        // A cursor, so Show more is on the page too: it reports into the
+        // region only once pressed.
+        nextCursor={{ createdAt: NOW, id: "01ENTRY" }}
+        loadPage={() => Promise.reject(new Error("not pressed"))}
         followeeCount={1}
         now={NOW}
         units={MILES}

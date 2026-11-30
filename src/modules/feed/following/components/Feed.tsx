@@ -13,12 +13,14 @@ import {
 } from "../../../../ui";
 import { FlushBand } from "./FlushBand";
 import { isProvidersReading } from "../../conditions/strip";
-import type { FeedItem } from "../feed";
+import type { FeedCursor, FeedItem } from "../feed";
 import { isBacklogWorthOpening } from "../../route-decisions";
 import type { CompactConditions as CompactConditionsResult } from "../../consensus/compact-conditions";
 import { LateCompactConditions } from "../../consensus/components/CompactConditions";
 import { ConditionsTab } from "../../consensus/components/ConditionsTab";
 import { PostCard } from "./PostCard";
+import { ShowMore, useFeedPages } from "./ShowMore";
+import type { LoadFeedPage } from "./ShowMore";
 import type { SetUsefulFn } from "../../entries/components/useful-reaction";
 
 type FeedTab = "following" | "conditions";
@@ -52,6 +54,14 @@ const TAB_LABEL: Readonly<Record<FeedTab, string>> = {
  */
 export interface FeedProps {
   items: FeedItem[];
+  /**
+  Where the page after the loader's starts, or nothing when it was the last.
+  */
+  nextCursor: FeedCursor | undefined;
+  /**
+  Asks for the page after a cursor: Show more's (#1355).
+  */
+  loadPage: LoadFeedPage;
   followeeCount: number;
   /**
   The loader's clock, so the server and the browser say the same "2h ago".
@@ -171,7 +181,11 @@ export function Feed(props: Readonly<FeedProps>) {
       {tab === "following" ? (
         <FollowingTab
           compact={props.compact}
-          items={items}
+          page={{
+            items,
+            nextCursor: props.nextCursor,
+            loadPage: props.loadPage,
+          }}
           followeeCount={followeeCount}
           now={now}
           units={units}
@@ -190,7 +204,7 @@ export function Feed(props: Readonly<FeedProps>) {
 // fallow-ignore-next-line code-duplication -- a many-prop signature that matches runs/imports/components/ParsedCard.tsx only by destructuring one prop per line; one is the Following tab, the other a parsed run, and they share nothing to extract
 function FollowingTab({
   compact,
-  items,
+  page,
   followeeCount,
   now,
   units,
@@ -198,7 +212,14 @@ function FollowingTab({
   onConditions,
 }: Readonly<{
   compact: Promise<CompactConditionsResult | undefined>;
-  items: FeedItem[];
+  /**
+  The loader's page, and how to ask for the ones after it.
+  */
+  page: {
+    items: FeedItem[];
+    nextCursor: FeedCursor | undefined;
+    loadPage: LoadFeedPage;
+  };
   followeeCount: number;
   now: number;
   units: Units;
@@ -206,8 +227,11 @@ function FollowingTab({
   onConditions: () => void;
 }>) {
   // One status region for the screen, however many cards (Accessibility
-  // Contract rule 08) — each card's Useful reports its sentence here.
+  // Contract rule 08) — each card's Useful reports its sentence here, and
+  // so does Show more.
   const [status, setStatus] = useState("");
+  const pages = useFeedPages({ ...page, onStatus: setStatus });
+  const { items } = pages;
   // Visual Crossing's credit is heard once per feed (R-179): on the first
   // card with a provider's reading, and every later credit is drawn,
   // unheard. The compact line arrives late, so it never holds the heard
@@ -253,6 +277,7 @@ function FollowingTab({
           />
         ))}
       </div>
+      <ShowMore pages={pages} />
     </div>
   );
 }
