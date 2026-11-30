@@ -27,8 +27,11 @@ next one for 7 days (#1359), and a failed send can withdraw a newer link
   (`runGuarded`), so a miss writes nothing else: no email, no deletion,
   no purge.
 - **Restore holds to the revocation it saw (#1347).** `DeskCode` carries
-  `revokedAt`. Undo sends `{ id, revokedAt }`, and `restoreInviteCode`
-  matches `revoked_at = <seen>`. Like Undeny domain's `createdAt`.
+  `revokedAt` in place of `isRevoked`. Undo sends `{ id, revokedAt }`, and
+  `restoreInviteCode` matches `revoked_at = <seen>`, like Undeny domain's
+  `createdAt`. The row holds its Undo from the press of Revoke, before
+  the revoke is back, so until the reload brings the time the Undo is
+  busy (`inFlight`), and a press does nothing.
 - **Age closure (#1345).** The insert always writes `now + grace`. The
   conflict update still sets only `closed_under_18_at`, so a pending row
   that still exists keeps its own date, decided in the statement. The
@@ -94,17 +97,18 @@ All vitest (`worker` unless named). No Playwright: no flow changes.
 ## Issues
 
 - Closes: #1312, #1346, #1347, #1345, #1344, #1359, #1286, #1278.
-- Opens: the `replay` column (below), and anything deferred.
+- Opens: #1376 (the `replay` column, below) and #1377 (the age email's
+  date, below).
 
 ## Open questions
 
 - **The `replay` column isn't cheap.** About 100 POST rows, each needing a
   judgement (key, claim, expected state, idempotent because). Proposed as
-  its own issue, not built here.
-- Guess: #1345's email still states the date the early read saw. If Keep
-  lands in the window, it names the withdrawn date, while the row (now
-  right) says `now + grace`. Fixing that means two conditional debts on
-  one key. Left out unless asked.
+  its own issue, #1376, not built here.
+- #1345's email still states the date the early read saw. If Keep lands
+  in the window, it names the withdrawn date, while the row (now right)
+  says `now + grace`. Fixing that means two conditional debts on one key:
+  deferred to #1377.
 - Guess: ban/reopen in the same second as an earlier one, or revoke →
   restore → revoke in one second, can't be told apart (seconds
   resolution). Not worth a column.
