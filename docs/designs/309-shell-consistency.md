@@ -12,19 +12,14 @@ mounts it (#1364). One PR: each fix comes with the check that keeps it fixed.
 
 ## Approach
 
-**#1348.** One `counted(n, one, many)` in `src/lib/counted.ts`. It replaces
-`ui/counted.ts`, `modules/feed/counted.ts` and the private ones in
-`lib/contracts/measures.ts` (which keeps its "nothing for none") and
-`modules/email/content.ts`. `runsLabel` and PhotoMatches' `bits` call it.
-Every site says "1 piece", "1 account" and "1 verdict", the tap list's
-"Closet: 1 pieces" included (owner, 2026-11-30). CompactConditions'
-swap waits for #1370 (coordinator).
-Check: `test/architecture/counted-plurals.node.test.ts` parses `src/` with
-the TypeScript compiler. It fails a count followed by a fixed plural, which
-is a template `${String(x)} <word>s` or JSX `{x} <word>s`. A tagged template
-(`sql`), an all-caps constant (`String(PHOTO_UPLOADS_PER_DAY)`) and the
-"N of M" form are exempt. It is fed probes, so a check that matches nothing
-still fails.
+**#1348.** One `counted(n, one, many)` in `src/lib/counted.ts` replaces
+the four helpers (`ui/`, `feed/`, `measures.ts`, `email/content.ts`). Every
+count says the singular for one, the tap list included (owner, 2026-11-30).
+Check: `counted-plurals.node.test.ts` type-checks `src/` and fails a number
+followed by a fixed plural, in a template or JSX. Exempt: tagged templates,
+all-caps constants, number-literal types without 1 (`WindowDays`, the
+correction limits), "N of M", words under three letters, and a count its
+function compares with 1 or 2 (a sentence of its own for one).
 
 **#1349 + #1266.** `src/styles.css` gains `@layer base { button:not([aria-disabled="true"]), [role="button"]:not([aria-disabled="true"]) { cursor: pointer } }`.
 A utility still wins, so SubmitButton's `cursor-default` while pending
@@ -43,20 +38,13 @@ changes, during render, the way `saved-switch.tsx` does.
 
 **#1352.** The two tests await the status text (`findByRole("status")`).
 
-**#1364.** `test/architecture/one-h1-per-component.node.test.ts` parses
-`src/` with the TypeScript compiler. A component is a top-level function
-or arrow with a capital name. Its headings are its own `<h1>` and
-`<Page title>`, plus those of every component it renders, resolved within
-its file, through relative imports, and through `index.ts` barrels. Where
-it draws one thing or another (a ternary, an `if`, two `return`s, a table
-of screens), it holds the largest, not the sum. Two or more fails. A
-per-file count flags `SystemState.tsx`, whose three components have one h1
-each, and a sum flags `LoaderFailed`'s early return, so the check counts
-per component and per branch. Two routes pass one component two slots that
-it draws one or the other of: signup's `SignUpClosedHere` and account's
-`AccountUnlessBehindOnTerms`. They are named exceptions with their reason,
-and each must still count two. The `PushPage` exemption moves to a shared
-`headings.ts`.
+**#1364.** `one-h1-per-component.node.test.ts` parses `src/` with the
+TypeScript compiler and counts, for each top-level component, its `<h1>`
+and `<Page title>` plus those of what it renders (same file, relative
+imports, barrels). A ternary, an `if`, two `return`s or a table of screens
+counts its largest branch, not the sum. Two or more fails. Two routes hand
+one component two slots it draws one of (`SignUpClosedHere`,
+`AccountUnlessBehindOnTerms`): named exceptions that must still count two.
 
 ## Contract touches
 
@@ -66,16 +54,11 @@ and each must still count two. The `PushPage` exemption moves to a shared
 
 ## Test plan
 
-- node: `counted-plurals.node` (no hits, probes for each form and each
-  exemption) and `one-h1-per-component.node` (no hits, a two-h1 probe, a
-  barrel probe, and SystemState's three passing).
-- unit: `test/lib/counted.test.ts` replaces `test/ui/counted.test.ts`. The
-  measures and email tests keep their own cases.
-- dom: `cursor-css.dom` (the rule, and that the selector excludes
-  `aria-disabled`), `use-is-hydrated.dom` (first render `true` once the root
-  is stamped), and the Desk runners dom test (the field follows a new
-  `filter.query`). The plural sites' dom tests gain a one-count case.
-- e2e: the walk's cursor finding rides on every spec. No new spec.
+- node: both scans, each with probes for what it catches and lets through.
+- unit and dom: `lib/counted`, `cursor-css.dom`, `use-is-hydrated.dom`, the
+  Desk search after a new `filter.query`, and a count of one (and of two)
+  at each site the swap gave a new singular or plural.
+- e2e: the walk's `button-cursor` finding rides on every spec.
 
 ## Issues
 
