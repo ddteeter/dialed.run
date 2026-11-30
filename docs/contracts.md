@@ -519,7 +519,20 @@ weather_observations: id, run_id (nullable), lat_r, lng_r, hour_bucket,
 UNIQUE(lat_r, lng_r, hour_bucket)   -- the cache key: lat/lng rounded to 2dp
 
 manual_conditions: run_id (PK), temp_c, set_at, sky NULLABLE -- R2b's band and sky (dry|damp|rain|snow), one run's own
+
+weather_forecasts: lat_r, lng_r, hour_bucket, temp_c, feels_like_c, humidity,
+  wind_kph, precip_mm, condition, time_zone NULLABLE, fetched_at
+PRIMARY KEY(lat_r, lng_r, hour_bucket)   -- the same cache key
+INDEX(hour_bucket)                       -- the hourly sweep of ended hours
 ```
+
+`weather_forecasts` holds the reading for a place now, or for an hour still
+to come (design 306): what the Conditions consensus matches on and what the
+Call will ask for. It is never the observation cache (D-156): a run's
+conditions, and every aggregate over them, read only `weather_observations`.
+A row is served while it is under an hour old and fetched again after that,
+the fetch counted against the asking runner's budget; the hourly
+`weather-retry` cron deletes rows whose hour has ended.
 
 `weather_observations` is a shared cache and holds real observations only.
 A band a runner sets in R2b belongs to that run and lives in
