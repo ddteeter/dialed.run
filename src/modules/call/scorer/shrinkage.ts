@@ -18,7 +18,7 @@ import { DIALED, type BandCount, type PieceRecord } from "./personal";
  * Each pull is the same shape: `(successes + anchor × strength) /
  * (trials + strength)`, a strength being how many runs of evidence the
  * anchor is worth. Every number below is a first proposal for the replay
- * harness to tune (design sprint-a1, Q10).
+ * harness to tune (design 279, Q10).
  */
 
 /**
@@ -74,7 +74,7 @@ export const LEAN_STEP_C = THERMAL_LEVEL_C;
  *
  * Used against estimate ranges only. The runner's own runs already carry
  * how the hour felt to them, so this offset never moves the band a run or
- * a Call is counted in (design sprint-a1, Q4).
+ * a Call is counted in (design 279, Q4).
  */
 export function effectiveFeelC(feelsLikeC: number, thermalLevel = 0): number {
   return feelsLikeC - thermalLevel * THERMAL_LEVEL_C;

@@ -6,8 +6,8 @@
  *
  * The scorer, the evidence lines and the replay harness are all built
  * against it, so a change here is a change to all three. A part that
- * needs one writes it in QUESTIONS.md and keeps any new type in its own
- * sub-module until the owner approves it.
+ * needs one asks for it in its design doc and keeps any new type in its
+ * own sub-module until the owner approves it.
  */
 import type { z } from "zod";
 

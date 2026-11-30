@@ -5,7 +5,7 @@ import type { Confidence } from "../contract";
  * The runs in band at which a Call stops being `probable`: twice
  * `PERSONAL_PRIOR_STRENGTH`, the point where the runner's own runs
  * outweigh everything borrowed two to one. The board's "CONFIDENT · 11
- * RUNS IN BAND" is an example, not a rule (design sprint-a1, Q6).
+ * RUNS IN BAND" is an example, not a rule (design 279, Q6).
  */
 export const CONFIDENT_RUNS_IN_BAND = 6;
 

@@ -12,7 +12,7 @@ import { feelAtEffortC } from "./effort";
  *
  * The band is the 5 °C `bandFloorC` band of the feel at the run's effort
  * (`feelAtEffortC`), and the class is `PrecipClass`. Both are readings of
- * design 194's "feels-like band × condition class" (design sprint-a1,
+ * design 194's "feels-like band × condition class" (design 279,
  * Q1 and Q2).
  */
 export interface CallScope {
