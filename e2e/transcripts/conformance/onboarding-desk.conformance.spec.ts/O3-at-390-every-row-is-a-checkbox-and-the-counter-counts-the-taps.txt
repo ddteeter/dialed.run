@@ -42,8 +42,7 @@ Long sleeve quarter-zip
 button, Everything else · # more, not expanded
 end of group, Common in your climate · tap to add
 Closet:
-#
-pieces
+# pieces
 Tap what you own
 button, Next
 Next

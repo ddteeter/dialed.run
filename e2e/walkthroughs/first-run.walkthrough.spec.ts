@@ -5,6 +5,7 @@
  * taking the walkthrough fixture's runner; the auth and onboarding
  * journeys (`e2e/auth/`, `e2e/onboarding/`) carry the edge cases.
  */
+import { counted } from "../../src/lib/counted";
 import { expect, hydrated, scene, test, typeSlowly } from "../support/demo";
 import { confirmAddress } from "../support/email-links";
 import { ensureInviteCode, turnstileAnswered } from "../support/invites";
@@ -149,7 +150,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   for (const [index, piece] of tapped.entries()) {
     await page.getByRole("checkbox", { name: piece }).check();
     await expect(
-      page.getByText(`Closet: ${String(index + 1)} pieces`),
+      page.getByText(`Closet: ${counted(index + 1, "piece", "pieces")}`),
     ).toBeVisible();
   }
   await scene(page, "Three taps · three pieces", {
