@@ -42,6 +42,13 @@ four issues) and the infra PR (the last two).
   If it reports many reads that decide nothing, narrow it to reads feeding a
   branch that guards the write. The fixtures are #1324's two sites, before
   and after.
+  - **Measured (2026-11-30):** 30 sites, about 20 of them reads that decide
+    their write. The coordinator ruled that all of them get fixed in this
+    PR. Each fix is the `PrimaryCoreDb` type plus `primaryCoreDb()` in the
+    handler; in other lanes' files the edits go no further.
+  - A hand-off to a same-file function is read rather than assumed, so a
+    function given the handle only to build a statement reads nothing
+    (`emailLinkWrite`).
 
 **Infra PR**, under the owner's one-time grant on `ci.yml`,
 `protected-paths.yml` and `vite.config.ts`:
@@ -54,11 +61,17 @@ four issues) and the infra PR (the last two).
     build. It needs no secret.
   - The `deploy` job runs `sentry-cli sourcemaps upload --release $GITHUB_SHA`
     before `wrangler deploy`, with only `SENTRY_AUTH_TOKEN`.
-  - Toucan's `release` comes from a vite `define` of `GITHUB_SHA`.
-  - The server build already emits a map for every chunk (315 of them).
-    `check:bundle` asserts that each Worker chunk has a map.
-  - `@sentry/cli` would be a pinned devDependency, which waits on the
-    coordinator (open question 1).
+  - Toucan's `release` is the build flag `VITE_SENTRY_RELEASE`
+    (`src/env/flags.ts`), which the bundle job sets to the commit. So
+    `vite.config.ts` is unchanged.
+  - The server build already maps every chunk that names a map (315). The
+    7 that name none have nothing of ours to map: the bundler runtime, the
+    Start manifest, and bare re-exports. `check:bundle` fails if the entry
+    names no map, or if a chunk names a map that isn't there.
+  - The upload step is `continue-on-error`: a Sentry outage, or the token
+    not existing yet, leaves traces minified and doesn't block the deploy.
+  - `@sentry/cli` 3.8.2 is pinned, with `"@sentry/cli": false` in
+    `allowScripts` (owner's grant extended, 2026-11-30, on #1244).
   - The new secret is a row in
     `docs/launch/deployment-plan/310-sentry-source-maps.md`.
 - **#1304**: add `wrangler\.jsonc` to `PROTECTED` and the header comment, and
@@ -92,7 +105,7 @@ four issues) and the infra PR (the last two).
 - e2e: the feed journey reaches a second page (a server function newly wired
   to a screen), by extending the existing feed journey.
 - `protected-paths.node.test.ts`: `wrangler.jsonc` fails without the label.
-- `check:bundle`: every `dist/server` chunk has its `.map`. A sentry test
+- `check:bundle`: the Worker entry and every chunk that names a map have it. A sentry test
   checks that `release` reaches Toucan.
 
 ## Issues
@@ -102,10 +115,5 @@ four issues) and the infra PR (the last two).
 
 ## Open questions
 
-1. Coordinator: `@sentry/cli` as a pinned devDependency, with
-   `"@sentry/cli": false` in `allowScripts` (its postinstall would fail
-   `strict-allow-scripts`, and the binary comes through
-   optionalDependencies). It's also the second package to run in the
-   `deploy` job beside Wrangler, holding only its own token.
-2. Coordinator: the map assertion goes in `scripts/check-bundle.ts`, which is
-   a protected path outside the three granted files.
+None open. The owner granted the `@sentry/cli` pin and the
+`check-bundle.ts` edit on #1244 (2026-11-30).
