@@ -1,0 +1,277 @@
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import type { JSX } from "react";
+
+import { monthDayLabel } from "../../../lib/dates";
+import { typedSite } from "../../../lib/domain";
+import {
+  ControlFailureBand,
+  DeskForm,
+  FormStatus,
+  inFlight,
+  Mono,
+  PendingLabel,
+  SECONDARY_PILL,
+  TextField,
+  useControlAction,
+  useFormSubmit,
+} from "../../../ui";
+import { useFocusWhen } from "./use-focus-when";
+import { denyDomainInput } from "../inputs";
+import type { DeniedDomain } from "../rules";
+
+/**
+ * The form's labels, which the error summary names each field by.
+ */
+const LABELS = { domain: "Domain", reason: "Why · for you only" } as const;
+
+type Deny = (input: {
+  data: { domain: string; reason: string };
+}) => Promise<unknown>;
+
+type Undeny = (input: {
+  data: { domain: string; createdAt: number };
+}) => Promise<unknown>;
+
+/**
+ * The site the form would deny, as `denyDomain` will store it from what
+ * was typed, or `undefined` while what is typed would be refused.
+ */
+function siteToDeny(values: {
+  domain: string;
+  reason: string;
+}): string | undefined {
+  const parsed = denyDomainInput.safeParse(values);
+  return parsed.success ? typedSite(parsed.data.domain) : undefined;
+}
+
+/**
+ * Deny domain, with its confirm (#1166; owner, 2026-11-29). The first
+ * press checks the fields and, once they pass, asks about the site the
+ * schema will store, so the operator confirms the row and not their
+ * keystrokes. The second sends it. Editing a field drops the question,
+ * and Cancel, where focus lands, drops it too.
+ */
+function DenyDomainForm({
+  deny,
+  onDenied,
+}: Readonly<{ deny: Deny; onDenied: (site: string) => Promise<void> }>) {
+  const [domain, setDomain] = useState("");
+  const [reason, setReason] = useState("");
+  const [asked, setAsked] = useState<string | undefined>();
+  const focusCancel = useFocusWhen(true);
+  const form = useFormSubmit({
+    carry: "page",
+    schema: denyDomainInput,
+    action: async (values) => {
+      await deny({ data: values });
+      return typedSite(values.domain);
+    },
+    successMessage: (site) => `${site} denied.`,
+    labels: LABELS,
+    onSuccess: async (site) => {
+      setDomain("");
+      setReason("");
+      setAsked(undefined);
+      await onDenied(site);
+    },
+  });
+  const values = { domain, reason };
+  // Only the site asked about is sent, and a site not yet asked about is
+  // asked about first. Refused fields are sent too, so the form says why:
+  // they have no site, and nor has `asked` then, since it only ever holds
+  // a site and every edit clears it.
+  const askOrSend = () => {
+    const site = siteToDeny(values);
+    if (site === asked) void form.submit(values);
+    else setAsked(site);
+  };
+  return (
+    <DeskForm
+      // Try again goes the same way: after a Cancel or an edit it asks
+      // again, rather than resend what the failed submit held.
+      form={{ ...form, retry: askOrSend }}
+      className="flex flex-col gap-3"
+      onSubmit={askOrSend}
+      submit={{
+        label: asked === undefined ? "Deny domain" : `Deny ${asked}`,
+        pendingLabel: "Denying",
+      }}
+      also={
+        asked === undefined ? undefined : (
+          <button
+            type="button"
+            ref={focusCancel}
+            onClick={() => {
+              setAsked(undefined);
+            }}
+            className={`target ${SECONDARY_PILL}`}
+          >
+            Cancel
+          </button>
+        )
+      }
+    >
+      <TextField
+        name="domain"
+        label={LABELS.domain}
+        value={domain}
+        onChange={(value) => {
+          setDomain(value);
+          setAsked(undefined);
+        }}
+        field={form.field}
+        error={form.fieldErrors.domain}
+        hint="A link or a host. Every host under it is denied too."
+        autoComplete="off"
+      />
+      <TextField
+        name="reason"
+        label={LABELS.reason}
+        value={reason}
+        onChange={(value) => {
+          setReason(value);
+          setAsked(undefined);
+        }}
+        field={form.field}
+        error={form.fieldErrors.reason}
+        autoComplete="off"
+      />
+      {asked === undefined ? undefined : (
+        <p data-part="deny-confirm" className="m-0">
+          {`Deny ${asked}? New links to it are refused, and saved ones stop showing.`}
+        </p>
+      )}
+    </DeskForm>
+  );
+}
+
+/**
+ * A row's foot: who added it and the day, each only when known.
+ */
+export function addedLine(row: DeniedDomain): string {
+  return [row.who, monthDayLabel(row.createdAt)]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+/**
+ * One denied domain, with Undeny: no confirm, since it is the safe
+ * direction (owner, 2026-11-29). A failed Undeny says so on its row.
+ */
+function DomainRow({
+  row,
+  undeny,
+  onUndenied,
+}: Readonly<{
+  row: DeniedDomain;
+  undeny: Undeny;
+  onUndenied: (domain: string) => Promise<void>;
+}>): JSX.Element {
+  const control = useControlAction<[]>({
+    kicker: "Still denied",
+    action: () =>
+      undeny({ data: { domain: row.domain, createdAt: row.createdAt } }),
+    onSuccess: () => onUndenied(row.domain),
+  });
+  return (
+    <li
+      data-part="denied-domain"
+      className="flex flex-col gap-1 border-b border-hairline py-3"
+    >
+      <span className="flex flex-wrap items-baseline justify-between gap-3">
+        <Mono step="sm" className="wrap-anywhere">
+          {row.domain}
+        </Mono>
+        <button
+          type="button"
+          {...inFlight(control.pending)}
+          onClick={() => {
+            void control.run();
+          }}
+          className="target text-quiet underline"
+        >
+          <PendingLabel
+            label="Undeny"
+            pendingLabel="Undenying"
+            pending={control.pending}
+          />
+        </button>
+      </span>
+      {row.reason === undefined ? undefined : (
+        <span className="wrap-anywhere">{row.reason}</span>
+      )}
+      <Mono step="xs" className="text-muted">
+        {addedLine(row)}
+      </Mono>
+      <ControlFailureBand
+        failure={control.failure}
+        onRetry={control.retry}
+        retryRef={control.retryRef}
+      />
+    </li>
+  );
+}
+
+/**
+ * Desk · Denied domains (#1166; placement is Design 379, #1310, built on a
+ * marked guess): Deny domain at the top, and every denied domain under it,
+ * newest first, each with Undeny. The page's line under the form shows
+ * what last changed; after an Undeny, whose row is gone, focus goes to
+ * the heading.
+ */
+export function DeskDomains({
+  domains,
+  actions: { deny, undeny },
+}: Readonly<{
+  domains: readonly DeniedDomain[];
+  actions: Readonly<{ deny: Deny; undeny: Undeny }>;
+}>): JSX.Element {
+  const router = useRouter();
+  const [said, setSaid] = useState("");
+  const [undenied, setUndenied] = useState("");
+  // Each Undeny's row leaves, so focus goes to the heading: a new key
+  // mounts it again, and the ref focuses it as it mounts.
+  const [undenies, setUndenies] = useState(0);
+  const focusHeading = useFocusWhen(undenies > 0);
+  return (
+    <section aria-labelledby="desk-domains" className="flex flex-col gap-4">
+      <h1
+        key={undenies}
+        id="desk-domains"
+        ref={focusHeading}
+        tabIndex={-1}
+        className="m-0 font-display text-title uppercase"
+      >
+        Denied domains
+      </h1>
+      <DenyDomainForm
+        deny={deny}
+        onDenied={async (site) => {
+          await router.invalidate();
+          setSaid(`${site} denied.`);
+        }}
+      />
+      <p data-part="status-line" className="m-0">
+        <Mono step="xs">{said}</Mono>
+      </p>
+      <FormStatus>{undenied}</FormStatus>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {domains.map((row) => (
+          <DomainRow
+            key={row.domain}
+            row={row}
+            undeny={undeny}
+            onUndenied={async (domain) => {
+              await router.invalidate();
+              const sentence = `${domain} undenied.`;
+              setSaid(sentence);
+              setUndenied(sentence);
+              setUndenies((count) => count + 1);
+            }}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}

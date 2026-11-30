@@ -9,11 +9,16 @@
  * anchor, not here — a function that returns a domain has no business
  * knowing about HTML attributes.
  */
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
-import { domainDenylist, linkLandings } from "../../../db/schema-core";
+import {
+  domainDenylist,
+  linkLandings,
+  userProfiles,
+} from "../../../db/schema-core";
 import { primaryCoreDb } from "../../../env";
-import { domainOf, siteOf } from "../../../lib/domain";
+import { domainOf, typedSite } from "../../../lib/domain";
 import { inJsonList } from "../../../lib/sql/json-list";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
@@ -164,21 +169,23 @@ export async function isDeniedOnLanding(
 
 /**
  * Adds a domain to the denylist. Seeded with link shorteners and
- * redirectors (R-176, core's seed migration); the review flow adds the rest.
+ * redirectors (R-176, core's seed migration); the Desk adds the rest
+ * (#1166).
  *
- * The stored form is whatever `domainOf` produces, so a reviewer pasting a
- * full URL and a reviewer typing a bare host both land on the same row.
+ * The stored form is `typedSite`'s, the one the Desk's confirm shows, so
+ * a reviewer pasting a full URL and a reviewer typing a bare host both
+ * land on the same row. The reason is required (owner, 2026-11-29): the
+ * row is the only record of why, and an undeny reads it first.
  */
 export async function denyDomain(
   domainOrUrl: string,
   addedBy: string,
-  reason?: string,
+  reason: string,
 ): Promise<void> {
-  const domain = domainOf(domainOrUrl) ?? normalizeBareDomain(domainOrUrl);
   await db()
     .insert(domainDenylist)
     .values({
-      domain,
+      domain: typedSite(domainOrUrl),
       addedBy,
       reason,
       createdAt: nowSeconds(),
@@ -187,8 +194,69 @@ export async function denyDomain(
 }
 
 /**
- * A host typed without a scheme, in the same shape `domainOf` returns.
+ * Takes a domain off the denylist (#1166; owner, 2026-11-29): the row the
+ * Desk showed, by its domain and when it was added, so a retried Undeny
+ * cannot delete a newer denial of the same domain. Nothing references
+ * the row, and every surface asks `deniedLinksOf` at each read, so a link
+ * the denial hid shows again at its next read.
  */
-function normalizeBareDomain(value: string): string {
-  return siteOf(value.trim());
+export async function undenyDomain(
+  domain: string,
+  createdAt: number,
+): Promise<void> {
+  await db()
+    .delete(domainDenylist)
+    .where(
+      and(
+        eq(domainDenylist.domain, domain),
+        eq(domainDenylist.createdAt, createdAt),
+      ),
+    );
+}
+
+/**
+ * One row of the Desk's list: who added it is their handle, "seed" for
+ * the seed migration's rows, or nobody when the adder has no handle.
+ */
+export interface DeniedDomain {
+  domain: string;
+  reason: string | undefined;
+  who: string | undefined;
+  createdAt: number;
+}
+
+/**
+ * The adder the seed migration names (core's `0001_seed.sql`).
+ */
+const SEED_ADDER = "seed";
+
+/**
+ * Every denied domain, newest first, for the Desk. The whole table: it is
+ * an operator's list, a few dozen rows. Read from the primary, like the
+ * rest of this file, so the list the Desk re-reads straight after a Deny
+ * or an Undeny already shows it.
+ */
+export async function deniedDomains(): Promise<DeniedDomain[]> {
+  const rows = await db()
+    .select({
+      domain: domainDenylist.domain,
+      reason: domainDenylist.reason,
+      addedBy: domainDenylist.addedBy,
+      handle: userProfiles.username,
+      createdAt: domainDenylist.createdAt,
+    })
+    .from(domainDenylist)
+    .leftJoin(userProfiles, eq(userProfiles.userId, domainDenylist.addedBy))
+    .orderBy(desc(domainDenylist.createdAt), asc(domainDenylist.domain));
+  return rows.map(({ domain, reason, addedBy, handle, createdAt }) => ({
+    domain,
+    reason: reason ?? undefined,
+    who: whoAdded(addedBy, handle),
+    createdAt,
+  }));
+}
+
+function whoAdded(addedBy: string, handle: string | null): string | undefined {
+  if (addedBy === SEED_ADDER) return SEED_ADDER;
+  return handle === null ? undefined : `@${handle}`;
 }

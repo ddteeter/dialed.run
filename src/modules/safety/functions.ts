@@ -63,7 +63,7 @@ import {
   blockedRunners,
   unblockRunner,
 } from "./reports/blocks";
-import { denyDomain } from "./rules/denylist";
+import { deniedDomains, denyDomain, undenyDomain } from "./rules/denylist";
 import {
   banUserInput,
   blockRunnerInput,
@@ -71,6 +71,7 @@ import {
   deskKitInput,
   counterNoticeInput,
   denyDomainInput,
+  undenyDomainInput,
   fileReportInput,
   takedownRequestInput,
   takedownConfirmInput,
@@ -322,6 +323,28 @@ export const denyDomainAction = createServerFn({ method: "POST" })
     await denyDomain(data.domain, addedBy, data.reason);
     return { denied: true };
   });
+
+/**
+ * Desk · Domains (#1166): takes a domain off the denylist. Admin-only.
+ */
+export const undenyDomainAction = createServerFn({ method: "POST" })
+  .validator((input: unknown) => undenyDomainInput.parse(input))
+  .handler(async ({ data }) => {
+    requireAdmin(await verifiedUserId());
+    await undenyDomain(data.domain, data.createdAt);
+    return { undenied: true };
+  });
+
+/**
+ * Desk · Domains (#1166): every denied domain, for the list under the
+ * form. Admin-only.
+ */
+export const deskDomainsQuery = createServerFn({ method: "GET" }).handler(
+  async () => {
+    requireAdmin(await verifiedUserId());
+    return deniedDomains();
+  },
+);
 
 export const unbanUserAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => unbanUserInput.parse(input))

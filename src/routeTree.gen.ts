@@ -44,6 +44,7 @@ import { Route as DeskIndexRouteImport } from './routes/desk/index'
 import { Route as DeskAccessRouteImport } from './routes/desk/access'
 import { Route as DeskCodesRouteImport } from './routes/desk/codes'
 import { Route as DeskCorrectionsRouteImport } from './routes/desk/corrections'
+import { Route as DeskDomainsRouteImport } from './routes/desk/domains'
 import { Route as DeskDuplicatesRouteImport } from './routes/desk/duplicates'
 import { Route as DeskReviewRouteImport } from './routes/desk/review'
 import { Route as DeskRunnersRouteImport } from './routes/desk/runners'
@@ -259,6 +260,11 @@ const DeskCodesRoute = DeskCodesRouteImport.update({
 const DeskCorrectionsRoute = DeskCorrectionsRouteImport.update({
   id: '/corrections',
   path: '/corrections',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskDomainsRoute = DeskDomainsRouteImport.update({
+  id: '/domains',
+  path: '/domains',
   getParentRoute: () => DeskRouteRoute,
 } as any)
 const DeskDuplicatesRoute = DeskDuplicatesRouteImport.update({
@@ -501,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/desk/access': typeof DeskAccessRoute
   '/desk/codes': typeof DeskCodesRoute
   '/desk/corrections': typeof DeskCorrectionsRoute
+  '/desk/domains': typeof DeskDomainsRoute
   '/desk/duplicates': typeof DeskDuplicatesRoute
   '/desk/review': typeof DeskReviewRoute
   '/desk/runners': typeof DeskRunnersRoute
@@ -578,6 +585,7 @@ export interface FileRoutesByTo {
   '/desk/access': typeof DeskAccessRoute
   '/desk/codes': typeof DeskCodesRoute
   '/desk/corrections': typeof DeskCorrectionsRoute
+  '/desk/domains': typeof DeskDomainsRoute
   '/desk/duplicates': typeof DeskDuplicatesRoute
   '/desk/review': typeof DeskReviewRoute
   '/desk/runners': typeof DeskRunnersRoute
@@ -657,6 +665,7 @@ export interface FileRoutesById {
   '/desk/access': typeof DeskAccessRoute
   '/desk/codes': typeof DeskCodesRoute
   '/desk/corrections': typeof DeskCorrectionsRoute
+  '/desk/domains': typeof DeskDomainsRoute
   '/desk/duplicates': typeof DeskDuplicatesRoute
   '/desk/review': typeof DeskReviewRoute
   '/desk/runners': typeof DeskRunnersRoute
@@ -737,6 +746,7 @@ export interface FileRouteTypes {
     | '/desk/access'
     | '/desk/codes'
     | '/desk/corrections'
+    | '/desk/domains'
     | '/desk/duplicates'
     | '/desk/review'
     | '/desk/runners'
@@ -814,6 +824,7 @@ export interface FileRouteTypes {
     | '/desk/access'
     | '/desk/codes'
     | '/desk/corrections'
+    | '/desk/domains'
     | '/desk/duplicates'
     | '/desk/review'
     | '/desk/runners'
@@ -892,6 +903,7 @@ export interface FileRouteTypes {
     | '/desk/access'
     | '/desk/codes'
     | '/desk/corrections'
+    | '/desk/domains'
     | '/desk/duplicates'
     | '/desk/review'
     | '/desk/runners'
@@ -1255,6 +1267,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskCorrectionsRouteImport
       parentRoute: typeof DeskRouteRoute
     }
+    '/desk/domains': {
+      id: '/desk/domains'
+      path: '/domains'
+      fullPath: '/desk/domains'
+      preLoaderRoute: typeof DeskDomainsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
     '/desk/duplicates': {
       id: '/desk/duplicates'
       path: '/duplicates'
@@ -1549,6 +1568,7 @@ interface DeskRouteRouteChildren {
   DeskAccessRoute: typeof DeskAccessRoute
   DeskCodesRoute: typeof DeskCodesRoute
   DeskCorrectionsRoute: typeof DeskCorrectionsRoute
+  DeskDomainsRoute: typeof DeskDomainsRoute
   DeskDuplicatesRoute: typeof DeskDuplicatesRoute
   DeskReviewRoute: typeof DeskReviewRoute
   DeskRunnersRoute: typeof DeskRunnersRoute
@@ -1561,6 +1581,7 @@ const DeskRouteRouteChildren: DeskRouteRouteChildren = {
   DeskAccessRoute: DeskAccessRoute,
   DeskCodesRoute: DeskCodesRoute,
   DeskCorrectionsRoute: DeskCorrectionsRoute,
+  DeskDomainsRoute: DeskDomainsRoute,
   DeskDuplicatesRoute: DeskDuplicatesRoute,
   DeskReviewRoute: DeskReviewRoute,
   DeskRunnersRoute: DeskRunnersRoute,

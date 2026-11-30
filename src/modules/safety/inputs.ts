@@ -13,10 +13,16 @@
  */
 import { z } from "zod";
 
+import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { isoDayOf } from "../../lib/contracts/age";
 import { HOLD_CAUSES, REVIEW_SOURCES } from "../../lib/contracts/hold-causes";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
+import {
+  MAX_PRODUCT_LINK_LENGTH,
+  PRODUCT_LINK_TOO_LONG,
+} from "../../lib/contracts/common";
+import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 
@@ -307,18 +313,52 @@ export const banUserInput = z.object({
   rule: closureRuleSchema,
 });
 
+/**
+ * The Desk's Deny domain (#1166). It checks that what the operator typed
+ * names a site (`typedSite`) and refuses anything that does not, rather
+ * than store it as typed: an http link, a path, a lone TLD. It does not
+ * replace the value with the site: the client parses before it sends and
+ * the server parses again, and `typedSite` is not idempotent
+ * (`www.www.example.com` loses one `www.` each time), so the site is
+ * taken once, by `denyDomain`, from what was typed. The form's confirm
+ * names the same `typedSite` of the same value. Still loose about the
+ * shape of the input: a reviewer most often has a whole link in the
+ * clipboard.
+ */
 export const denyDomainInput = z.object({
   domain: z
     .string()
     .trim()
     .min(1, "Enter a domain.")
-    .max(253, "That is longer than any real domain.")
-    // Deliberately loose: the review flow pastes whatever it has, and
-    // `domainOf` normalises a full URL or a bare host to the same stored
-    // value. A strict pattern here would reject the URL a reviewer is
-    // most likely to have in their clipboard.
-    .refine((value) => !value.includes(" "), "A domain has no spaces in it."),
-  reason: z.string().trim().max(500).optional(),
+    // A pasted link is held to the product link's own cap (SA-M17).
+    .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
+    .refine(
+      (value) => isSiteName(typedSite(value)),
+      "That isn't a domain or an https link.",
+    )
+    .refine(
+      (value) => typedSite(value).length <= 253,
+      "That is longer than any real domain.",
+    ),
+  /**
+   * Required (owner, 2026-11-29): an undeny reads it first, and it is the
+   * only record of why the domain was denied.
+   */
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Say why.")
+    .max(500, "Keep it under 500 characters."),
+});
+
+/**
+ * The Desk's Undeny (#1166): the row as the list showed it, its domain and
+ * when it was added, so a retried Undeny cannot delete a newer denial of
+ * the same domain that another operator made since.
+ */
+export const undenyDomainInput = z.object({
+  domain: z.string().trim().min(1).max(253),
+  createdAt: z.number().int().nonnegative(),
 });
 
 /**
@@ -326,7 +366,7 @@ export const denyDomainInput = z.object({
  * Turnstile answer riding beside it, as Au5's request carries one.
  */
 export const takedownRequestInput = takedownRequestSchema.extend({
-  turnstileToken: z.string().max(2048).optional(),
+  turnstileToken: turnstileTokenSchema,
 });
 
 /**

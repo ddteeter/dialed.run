@@ -108,6 +108,8 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/safety/limits/breakers.ts": "machinery",
   "src/modules/safety/takedowns/copyright-holds.ts": "operator",
   "src/modules/safety/review/desk-kit.ts": "operator",
+  // The Desk's list of denied domains names who added each (#1166).
+  "src/modules/safety/rules/denylist.ts": "operator",
   "src/modules/safety/review/held-photos.ts": "own",
   "src/modules/safety/rules/kit-cache-tags.ts": "machinery",
   // A notice tells a runner about their own kit, or a reporter about

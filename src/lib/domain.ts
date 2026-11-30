@@ -89,3 +89,30 @@ export function linkDomainOf(url: string | undefined): string | undefined {
   const domain = domainOf(url);
   return domain === undefined || isOwnHost(domain) ? undefined : domain;
 }
+
+/**
+ * The site an operator means by what they typed into the denylist
+ * (#1166): the domain of an https link, or a bare host as `siteOf` shapes
+ * it. The Desk's form shows it in the confirm and `denyDomain` stores it,
+ * so the operator confirms the row that will be written, not their
+ * keystrokes.
+ */
+export function typedSite(value: string): string {
+  return domainOf(value) ?? siteOf(value.trim());
+}
+
+/**
+ * Two or more labels of letters, digits, hyphens and underscores: what
+ * `typedSite` leaves of a real host. Not of an `http:` link, a path or a
+ * lone TLD, which it leaves as typed. The underscore because a product
+ * link may carry one (`shop_one.hosting.example`), and the Desk must be
+ * able to deny that host alone.
+ */
+const SITE_NAME = /^[\w-]+(?:\.[\w-]+)+$/u;
+
+/**
+Whether `typedSite` found a site worth a denylist row.
+*/
+export function isSiteName(site: string): boolean {
+  return SITE_NAME.test(site);
+}

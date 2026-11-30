@@ -1,0 +1,332 @@
+document
+banner
+dialed.run
+Desk
+@desk_operator ·
+Operator ·
+button, Sign out
+Sign out
+end of button, Sign out
+end of banner
+navigation, Desk
+list
+listitem, level 1, position 1, set size 8
+link, :when
+:when
+end of link, :when
+end of listitem, level 1, position 1, set size 8
+listitem, level 1, position 2, set size 8
+link, Review
+Review
+end of link, Review
+end of listitem, level 1, position 2, set size 8
+listitem, level 1, position 3, set size 8
+link, Corrections
+Corrections
+end of link, Corrections
+end of listitem, level 1, position 3, set size 8
+listitem, level 1, position 4, set size 8
+link, Access
+Access
+end of link, Access
+end of listitem, level 1, position 4, set size 8
+listitem, level 1, position 5, set size 8
+link, Duplicates
+Duplicates
+end of link, Duplicates
+end of listitem, level 1, position 5, set size 8
+listitem, level 1, position 6, set size 8
+link, Codes
+Codes
+end of link, Codes
+end of listitem, level 1, position 6, set size 8
+listitem, level 1, position 7, set size 8
+link, Runners
+Runners
+end of link, Runners
+end of listitem, level 1, position 7, set size 8
+listitem, level 1, position 8, set size 8
+link, Domains, current page
+Domains
+end of link, Domains, current page
+end of listitem, level 1, position 8, set size 8
+end of list
+Screening · :state
+Last digest
+Not yet
+end of navigation, Desk
+main
+region, Denied domains
+heading, Denied domains, level 1
+form
+status
+shop.journey-deny.example denied.
+end of status
+Domain
+textbox, Domain, A link or a host. Every host under it is denied too.
+A link or a host. Every host under it is denied too.
+Why · for you only
+textbox, Why · for you only
+button, Deny domain
+Deny domain
+end of button, Deny domain
+end of form
+paragraph
+shop.journey-deny.example undenied.
+end of paragraph
+status
+shop.journey-deny.example undenied.
+end of status
+list
+listitem, level 1, position 1, set size 31
+adf.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 1, set size 31
+listitem, level 1, position 2, set size 31
+anon.to
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 2, set size 31
+listitem, level 1, position 3, set size 31
+bit.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 3, set size 31
+listitem, level 1, position 4, set size 31
+bitly.com
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 4, set size 31
+listitem, level 1, position 5, set size 31
+bl.ink
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 5, set size 31
+listitem, level 1, position 6, set size 31
+buff.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 6, set size 31
+listitem, level 1, position 7, set size 31
+cutt.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 7, set size 31
+listitem, level 1, position 8, set size 31
+dereferer.org
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 8, set size 31
+listitem, level 1, position 9, set size 31
+fb.me
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 9, set size 31
+listitem, level 1, position 10, set size 31
+goo.gl
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 10, set size 31
+listitem, level 1, position 11, set size 31
+href.li
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 11, set size 31
+listitem, level 1, position 12, set size 31
+is.gd
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 12, set size 31
+listitem, level 1, position 13, set size 31
+l.facebook.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 13, set size 31
+listitem, level 1, position 14, set size 31
+l.instagram.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 14, set size 31
+listitem, level 1, position 15, set size 31
+l.messenger.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 15, set size 31
+listitem, level 1, position 16, set size 31
+lm.facebook.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 16, set size 31
+listitem, level 1, position 17, set size 31
+lnkd.in
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 17, set size 31
+listitem, level 1, position 18, set size 31
+nullrefer.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 18, set size 31
+listitem, level 1, position 19, set size 31
+out.reddit.com
+button, Undeny
+Undeny
+end of button, Undeny
+link redirector (R-#)
+seed · :month #
+end of listitem, level 1, position 19, set size 31
+listitem, level 1, position 20, set size 31
+ow.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 20, set size 31
+listitem, level 1, position 21, set size 31
+qr.ae
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 21, set size 31
+listitem, level 1, position 22, set size 31
+rb.gy
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 22, set size 31
+listitem, level 1, position 23, set size 31
+rebrand.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 23, set size 31
+listitem, level 1, position 24, set size 31
+s.id
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 24, set size 31
+listitem, level 1, position 25, set size 31
+shorte.st
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 25, set size 31
+listitem, level 1, position 26, set size 31
+shorturl.at
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 26, set size 31
+listitem, level 1, position 27, set size 31
+t.co
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 27, set size 31
+listitem, level 1, position 28, set size 31
+t.ly
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 28, set size 31
+listitem, level 1, position 29, set size 31
+tiny.cc
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 29, set size 31
+listitem, level 1, position 30, set size 31
+tinyurl.com
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 30, set size 31
+listitem, level 1, position 31, set size 31
+v.gd
+button, Undeny
+Undeny
+end of button, Undeny
+link shortener (R-#)
+seed · :month #
+end of listitem, level 1, position 31, set size 31
+end of list
+end of region, Denied domains
+end of main
+end of document

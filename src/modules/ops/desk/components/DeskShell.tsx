@@ -25,6 +25,8 @@ import { DeskSignOut } from "./DeskSignOut";
  * Every destination the rail names, in Round 55 · 194's order: the board's
  * seven, with Codes its own page beside Access (Requests). Gave up is not
  * one: it is a section of Today, and Today's rail count is its count.
+ * Domains (#1166) is undrawn: its place after Runners is Design 379's
+ * marked guess (#1310).
  */
 const DESK_PAGES = [
   "today",
@@ -34,6 +36,7 @@ const DESK_PAGES = [
   "duplicates",
   "codes",
   "runners",
+  "domains",
 ] as const;
 
 export type DeskPage = (typeof DESK_PAGES)[number];
@@ -53,6 +56,7 @@ const COLUMN_PAGES: Readonly<Record<DeskPage, boolean>> = {
   duplicates: true,
   codes: false,
   runners: false,
+  domains: true,
 };
 
 /**
@@ -68,6 +72,7 @@ const LABEL: Readonly<Record<DeskPage, string>> = {
   duplicates: "Duplicates",
   codes: "Codes",
   runners: "Runners",
+  domains: "Domains",
 };
 
 /**
@@ -85,6 +90,7 @@ const HREF: Readonly<
     | "/desk/access"
     | "/desk/codes"
     | "/desk/duplicates"
+    | "/desk/domains"
   >
 > = {
   today: "/desk",
@@ -94,6 +100,7 @@ const HREF: Readonly<
   duplicates: "/desk/duplicates",
   codes: "/desk/codes",
   runners: "/desk/runners",
+  domains: "/desk/domains",
 };
 
 /**

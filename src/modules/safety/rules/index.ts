@@ -24,7 +24,12 @@ export {
   type ReportSubjectType,
   STORED_REPORT_REASONS,
 } from "./contracts";
-export { deniedLinksOf, isDeniedLink, isDeniedOnLanding } from "./denylist";
+export {
+  type DeniedDomain,
+  deniedLinksOf,
+  isDeniedLink,
+  isDeniedOnLanding,
+} from "./denylist";
 export { subjectCacheTagsOf } from "./kit-cache-tags";
 export { kitPiecesSelect } from "./kit-pieces";
 export {
