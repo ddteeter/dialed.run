@@ -723,9 +723,13 @@ describe("EntryDetail: Useful and Report", () => {
     await user.click(screen.getByRole("button", { name: /Useful/u }));
 
     expect(await screen.findByText("Not marked")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Not marked. Your connection dropped.",
-    );
+    // The status follows the band by one effect (#897's shape), so its
+    // text is awaited in its own right, not read once the band is up.
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Not marked. Your connection dropped.",
+      );
+    });
   });
 
   it("is named as drawn on one entry, count first and no owner", async () => {

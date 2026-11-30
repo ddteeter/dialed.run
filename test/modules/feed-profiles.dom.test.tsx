@@ -1097,9 +1097,13 @@ describe("Follow, on the control-failure pattern", () => {
     await user.click(screen.getByRole("button", { name: "Follow" }));
 
     expect(await screen.findByText("Not following")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Not following. Your connection dropped.",
-    );
+    // The status follows the band by one effect (#897's shape), so its
+    // text is awaited in its own right, not read once the band is up.
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Not following. Your connection dropped.",
+      );
+    });
     expect(screen.getByRole("button", { name: "Follow" })).toBeVisible();
   });
 
