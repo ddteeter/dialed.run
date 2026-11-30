@@ -87,11 +87,14 @@ function openSince(userId: string, seenAt: number | undefined): SQL {
  * after a Reopen, writes nothing at all — no session dropped, no email
  * owed, no deletion scheduled, no purge — and `isClosed` says so. A
  * moderator clicking twice sees no error: the first click closed it.
+ * `settle` runs only after a close that landed: the fast path for what
+ * `also` owed in its batch.
  */
 export async function banUser(
   input: BanInput,
   purge: PurgeTags,
   also: (database: ReturnType<typeof db>) => BatchItem<"sqlite">[] = () => [],
+  settle?: () => Promise<void>,
 ): Promise<{ readonly isClosed: boolean }> {
   const bannedAt = nowSeconds();
   // The runner's reporters are told it went (C8, D-132), read before the
@@ -158,6 +161,7 @@ export async function banUser(
   // Design 163: everything the runner had on the open web carries their
   // tag, so one purge takes it all down, never one per kit.
   purge([runnerCacheTag(input.userId)]);
+  await settle?.();
   return { isClosed: true };
 }
 

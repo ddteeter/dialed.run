@@ -353,14 +353,19 @@ describe("banning", () => {
         createdAt: seenAt - 1,
       });
     const closed = purgeSpy();
+    const settle = vi.fn(() => Promise.resolve());
     expect(
       await banUser(
         { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
         closed.purge,
+        () => [],
+        settle,
       ),
     ).toStrictEqual({ isClosed: true });
     expect(await banStateOf(userId)).toMatchObject({ banned: true });
     expect(closed.calls).toHaveLength(1);
+    // The close landed, so what it owed is settled.
+    expect(settle).toHaveBeenCalledOnce();
   });
 
   it("closes nothing on a late duplicate that arrives after a Reopen (#1286)", async () => {
@@ -381,11 +386,16 @@ describe("banning", () => {
     // The first close's duplicate, owing its email in its batch.
     const late = purgeSpy();
     const debt = oweOutbox(banEmail(close));
+    const settle = vi.fn(() => Promise.resolve());
     expect(
-      await banUser(close, late.purge, (database) => [
-        outboxInsert(database, debt),
-      ]),
+      await banUser(
+        close,
+        late.purge,
+        (database) => [outboxInsert(database, debt)],
+        settle,
+      ),
     ).toStrictEqual({ isClosed: false });
+    expect(settle).not.toHaveBeenCalled();
 
     expect(await banStateOf(userId)).toMatchObject({ banned: false });
     expect(await core().select().from(outbox)).toStrictEqual([]);
