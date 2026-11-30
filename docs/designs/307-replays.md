@@ -57,11 +57,13 @@ next one for 7 days (#1359), and a failed send can withdraw a newer link
   update path. `psl` was last released in 2024, and `parse-domain` needs a
   build step to refresh its list. **It stays out of the client.**
   `lib/domain.ts` and `safety/inputs.ts` both ship to the browser
-  (`ProductLink`, `DeskDomains`), so the check is a server-side
-  refinement of `denyDomainInput`, in `safety/rules/`, run by the server
-  function's validator. The form already turns a thrown zod error into
-  the Domain field's error. `scripts/check-bundle.ts` gets a marker so the
-  list can't reach a chunk.
+  (`ProductLink`, `DeskDomains`), so `denyDomain` asks it, from
+  `safety/rules/public-suffix.ts` (outside the rules barrel), and throws a
+  field refusal (`lib/field-refusal`) on the Domain field, as
+  `DeniedLinkError` does. A refinement in the validator would not do: a
+  thrown zod error crosses the response as a bare `Error`, which reads
+  "Our end failed". `scripts/check-bundle.ts` gets a marker so the list
+  can't reach a chunk.
 
 ## Contract touches
 
@@ -90,7 +92,8 @@ All vitest (`worker` unless named). No Playwright: no flow changes.
 - `deletion-link`: a send that never returns leaves a link that runs out
   in the window, and the next press after it sends. A sent link lives 7
   days. A failed send withdraws only its own link.
-- `deny-domain` input: `co.uk`, `github.io` and `www.co.uk` refused;
+- `public-suffix` and `denylist`: `co.uk`, `github.io` and a pasted
+  `www.` link refused on the Domain field, with nothing stored;
   `example.co.uk`, `shop.github.io` and an underscore host accepted.
 - `ui`: DeskRunners' Reopen and DeskCodes' Undo send the seen time.
 
