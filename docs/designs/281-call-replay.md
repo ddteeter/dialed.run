@@ -1,7 +1,7 @@
-# Design: sprint-a3 the Call's replay harness
+# Design: 281 the Call's replay harness
 
-> Sprint lane A3 (Epic 200, design 194). The coordinator numbers this doc
-> before any PR. Siblings: A1 the scorer, A2 the evidence lines.
+> Sprint lane A3 of Epic 200 (#1102, design 194), issue #1105. Siblings: A1
+> the scorer (design 279), A2 the evidence lines (design 280).
 
 ## Problem
 
@@ -105,8 +105,7 @@ All vitest `worker`, `test/call/replay/*.test.ts`; no Playwright (no screen).
 
 ## Issues
 
-- Closes: none (the sprint's issues are the coordinator's).
-- Opens: none from a cloud lane; questions are in `QUESTIONS.md`.
+- Closes: #1105. Opens: none.
 
 ## Requirements on the call-log and rollup designs (owner, 2026-11-26)
 
@@ -126,15 +125,40 @@ No code here; these bind the designs that build the export.
   Until then one snapshot serves every case; the synthetic cells are random,
   not rolled up from the runs, so they leak nothing.
 
-## Open questions
+## Owner decisions
 
-All eight were answered (owner, 2026-11-26, issue #1105); `QUESTIONS.md`
-keeps the record. Still open here:
+The owner answered all eight on 2026-11-26 (#1105). Numbered as the lane
+asked them.
 
-- `CONFIDENCES` lands in `call/contract` in the scorer's PR (#1103); replay
-  keeps its compiler-checked rank record until it switches at rebase.
-- Climate zone names are parked with the cohort cells table; `Cfb` is
-  synthetic only.
+- **Q1, the release bar:** all three measures gate (dialed agreement,
+  direction on misses, and coverage), each at tolerance 0. Gating coverage
+  stops a scorer that "improves" by answering `below-threshold` on the hard
+  cases. A tolerance is revisited once logged Calls make noise matter. A
+  measure either side could not judge (no cases) is `unmeasured` and
+  fails.
+- **Q2, the pseudonymised export:** a requirement on the call-log design,
+  above (inputs by reference, stamped; edited cases reported apart,
+  deleted cases dropped). No code.
+- **Q3, v1 history against logged Calls:** replay over v1's history is the
+  release check until the call log has verdicts on served Calls; then the
+  gate moves to logged Calls, with v1 history as a second report. The
+  report's `source` says which ran.
+- **Q4, typed-weather runs** (following design 279, Q3): they stay in each
+  case's history, as the scorer's personal layer counts them, but are never
+  cases (`isCaseRun`).
+- **Q5, the forecast rebuilt for a historic run:** kept for v1 history
+  (the judged feel as both `tempC` and `feelsLikeC`, wind 0, a millimetre
+  figure inside the class), with a guard: a scorer that declares a
+  `tempC` or `windKph` read cannot pass the release gate on rebuilt cases
+  alone. The wiring PR supplies the scorer's declaration.
+- **Q6, climate zone names:** parked with the cohort cells table, as
+  design 279's Q9 is. `Cfb` is synthetic only.
+- **Q7, a runtime list of `Confidence`:** `CONFIDENCES` is a const tuple in
+  `call/contract`, landed once in the scorer's PR, and replay ranks the
+  confidences in its order.
+- **Q8, the cohort snapshot and leakage:** a requirement on the rollup and
+  call-log designs, above (keep each generation, log which one a Call
+  read). No code.
 
 The flagged persona flags the long sleeve above 10°: in the seeded closet
 the shell, not the jacket, is what the persona wears above 3°.
