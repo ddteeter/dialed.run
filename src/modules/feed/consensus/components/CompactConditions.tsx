@@ -57,11 +57,13 @@ export function CompactConditions({
 export async function lineOrNothing(
   line: Promise<Matched | undefined>,
 ): Promise<Matched | undefined> {
+  let settled: Matched | undefined;
   try {
-    return await line;
+    settled = await line;
   } catch {
-    return undefined;
+    // Dropped: no line, which is what an absent line already says.
   }
+  return settled;
 }
 
 /**
