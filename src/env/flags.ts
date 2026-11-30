@@ -13,3 +13,14 @@
 export function isQueryTallyEnabled(): boolean {
   return import.meta.env.VITE_D1_QUERY_TALLY === "1";
 }
+
+/**
+ * The commit this Worker was built from, which Sentry calls its `release`
+ * (#1244). CI's bundle job builds with `VITE_SENTRY_RELEASE` set to the
+ * commit, and the deploy uploads the source maps under the same one, so
+ * an event groups by the deploy that made it. A local build has none.
+ */
+export function sentryRelease(): string | undefined {
+  const release = import.meta.env.VITE_SENTRY_RELEASE;
+  return release === "" ? undefined : release;
+}

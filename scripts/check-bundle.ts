@@ -165,3 +165,45 @@ for (const name of entry) {
 }
 
 console.log("client bundle clean");
+
+/**
+ * Sentry reads a production stack trace through the Worker's source maps
+ * (#1244): CI's bundle job injects a debug id into each chunk and its map,
+ * and the deploy uploads them. A build that stopped writing them would
+ * leave every trace unreadable, and nothing else would say so until one
+ * was needed. Only the Worker's chunks are checked: the browser does not
+ * report to Sentry, and the client's assets ship without maps.
+ *
+ * Every chunk that names its map has it, and the Worker's entry names
+ * one. A chunk with nothing of ours to map names none and is left alone:
+ * the bundler's runtime, the Start manifest, a chunk of bare re-exports.
+ */
+const SERVER = path.join("dist", "server");
+const WORKER_ENTRY = path.join(SERVER, "index.js");
+const MAP_LINE = /^\/\/# sourceMappingURL=(\S+)$/m;
+
+const workerChunks = readdirSync(SERVER, { recursive: true, encoding: "utf8" })
+  .filter((name) => name.endsWith(".js"))
+  .map((name) => path.join(SERVER, name));
+
+function mapOf(file: string): string | undefined {
+  const named = MAP_LINE.exec(readFileSync(file, "utf8"))?.[1];
+  return named === undefined ? undefined : path.join(path.dirname(file), named);
+}
+
+if (mapOf(WORKER_ENTRY) === undefined) {
+  throw new Error(
+    `${WORKER_ENTRY} names no source map: the Worker build stopped writing them`,
+  );
+}
+
+const unmapped = workerChunks.filter((file) => {
+  const map = mapOf(file);
+  return map !== undefined && !existsSync(map);
+});
+if (unmapped.length > 0) {
+  const listed = unmapped.map((file) => "  " + file).join("\n");
+  throw new Error(
+    `Worker chunks whose source map is missing, which Sentry could not read:\n${listed}`,
+  );
+}

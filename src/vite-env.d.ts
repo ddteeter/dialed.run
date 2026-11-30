@@ -8,4 +8,7 @@ interface ImportMetaEnv {
   /** "1" counts each request's D1 queries into a response header (design
    *  182) — set by playwright.config.ts for the e2e dev server only. */
   readonly VITE_D1_QUERY_TALLY?: string;
+  /** The commit a deploy's build was made from, set by CI's bundle job:
+   *  Sentry's `release`, the one the source maps are uploaded under (#1244). */
+  readonly VITE_SENTRY_RELEASE?: string;
 }

@@ -110,6 +110,7 @@
     "@eslint/js": "^10.0.1",
     "@guidepup/virtual-screen-reader": "^0.33.0",
     "@playwright/test": "^1.65.1",
+    "@sentry/cli": "3.8.2",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/typography": "^0.5.16",
@@ -156,6 +157,7 @@
     "wrangler": "^4.129.0"
   },
   "allowScripts": {
+    "@sentry/cli": false,
     "canvas": true,
     "esbuild": true,
     "fsevents": true,

@@ -743,7 +743,12 @@ describe("the deploy (SA-L10)", () => {
 
   it("builds in a job that holds no secret", () => {
     const bundle = job("bundle");
-    expect(runsOf(bundle)).toStrictEqual(["npm ci", "npm run build"]);
+    expect(runsOf(bundle)).toStrictEqual([
+      "npm ci",
+      "npm run build",
+      // #1244: the debug ids Sentry matches a frame by. No secret.
+      "npx sentry-cli sourcemaps inject dist/server",
+    ]);
     expect(bundle).not.toMatch(/environment:|secrets\./u);
   });
 
@@ -764,12 +769,29 @@ describe("the deploy (SA-L10)", () => {
       "|",
       "npm ci --ignore-scripts",
       "|",
+      `npx sentry-cli sourcemaps upload --org dialedrun --project dialed-run --release "$GITHUB_SHA" dist/server`,
       "|",
       "|",
       ">",
     ]);
     expect(deploy).toContain("environment: production");
-    expect(secretsOf(deploy)).toStrictEqual(TOKEN);
+    expect(secretsOf(deploy)).toStrictEqual([...TOKEN, "SENTRY_AUTH_TOKEN"]);
+  });
+
+  it("hands sentry-cli Sentry's token and nothing else, before the version upload (#1244)", () => {
+    const deploy = job("deploy");
+    const upload = stepText(deploy, "Upload source maps to Sentry");
+    expect(upload).toContain(
+      "SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}",
+    );
+    expect(upload.match(/secrets\./gu)).toHaveLength(1);
+    // Degrade, don't fail: unreadable traces never hold a deploy back.
+    expect(upload).toContain("continue-on-error: true");
+    const steps = stepLinesOf(deploy);
+    expect(steps.indexOf("      - name: Upload source maps to Sentry")).toBe(
+      steps.indexOf("      - name: Upload the new version (serves nothing)") -
+        1,
+    );
   });
 
   it("smoke-tests on a runner given the smoke account and no Cloudflare secret", () => {
