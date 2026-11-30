@@ -9,15 +9,18 @@ import {
 import { PROBE } from "../../../src/modules/call/replay/probe";
 import { replayCase, request, result } from "./fixtures";
 
-function forecastCase(
-  overrides: Partial<CallRequest> = {},
-  conditions: Partial<{
+function forecastCase({
+  overrides = {},
+  conditions = {},
+}: {
+  readonly overrides?: Partial<CallRequest>;
+  readonly conditions?: Partial<{
     tempC: number;
     feelsLikeC: number;
     precipMm: number;
     windKph: number;
-  }> = {},
-): ReplayCase {
+  }>;
+} = {}): ReplayCase {
   return replayCase([], 0, {
     request: request({
       conditions: {
@@ -78,8 +81,8 @@ describe("observedReads", () => {
   });
 
   it("counts a field read on any one case", () => {
-    const early = forecastCase({ hourStart: 1 });
-    const late = forecastCase({ hourStart: 2 });
+    const early = forecastCase({ overrides: { hourStart: 1 } });
+    const late = forecastCase({ overrides: { hourStart: 2 } });
     expect(observedReads(onlyLate, [early])).toEqual([]);
     expect(observedReads(onlyLate, [early, late])).toEqual(["tempC"]);
     expect(observedReads(onlyLate, [late, early])).toEqual(["tempC"]);
@@ -94,7 +97,7 @@ describe("observedReads", () => {
   });
 
   it("finds no read where the case already sits at the probe value", () => {
-    const atProbe = forecastCase({}, { tempC: PROBE.tempC });
+    const atProbe = forecastCase({ conditions: { tempC: PROBE.tempC } });
     expect(observedReads(reading("tempC"), [atProbe])).toEqual([]);
   });
 
