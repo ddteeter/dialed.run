@@ -90,6 +90,8 @@ function ringUpsert(
     followerId: ring.followerId,
     ...set,
   };
+  // batch-unguarded -- every write in the ring's batch carries the same
+  // `onlyIf`, so when it misses here it misses there, and nothing is rung
   return db
     .insert(followNotices)
     .select(rowWhere(followNotices, row, onlyIf))
