@@ -112,30 +112,39 @@ const MAX_RUN_S = 48 * 60 * 60;
 const UPLOADED_SOURCES = ["file", "garmin"] as const;
 
 /**
+ * The imported runs a reminder landing at `landedAt` could be about: this
+ * runner's file or Garmin runs, not yet paired, that ended within the
+ * window before it landed. A condition on `runs`, so a statement can ask
+ * it as it runs (#1372).
+ */
+export function unpairedUploadsWhere(userId: string, landedAt: number) {
+  const earliestEnd = landedAt - REMINDER_MATCH_WINDOW_S;
+  const ended = sql`${runs.startedAt} + ${runs.durationS}`;
+  return and(
+    eq(runs.userId, userId),
+    inArray(runs.source, UPLOADED_SOURCES),
+    isNull(runs.reminderMatchedAt),
+    lte(runs.startedAt, landedAt),
+    gte(runs.startedAt, earliestEnd - MAX_RUN_S),
+    gte(ended, earliestEnd),
+    lte(ended, landedAt),
+  );
+}
+
+/**
  * The imported run a reminder landing at `landedAt` would be about, when
- * this runner already has it in the log: the oldest file or Garmin run,
- * not yet paired, that ended within the window before the reminder landed.
+ * this runner already has it in the log: the oldest of
+ * `unpairedUploadsWhere`.
  */
 export async function unpairedUploadFor(
   db: CoreDb,
   userId: string,
   landedAt: number,
 ): Promise<string | undefined> {
-  const earliestEnd = landedAt - REMINDER_MATCH_WINDOW_S;
-  const ended = sql`${runs.startedAt} + ${runs.durationS}`;
-  const endedInWindow = and(gte(ended, earliestEnd), lte(ended, landedAt));
-  const candidates = and(
-    eq(runs.userId, userId),
-    inArray(runs.source, UPLOADED_SOURCES),
-    isNull(runs.reminderMatchedAt),
-    lte(runs.startedAt, landedAt),
-    gte(runs.startedAt, earliestEnd - MAX_RUN_S),
-    endedInWindow,
-  );
   const [oldest] = await db
     .select({ id: runs.id })
     .from(runs)
-    .where(candidates)
+    .where(unpairedUploadsWhere(userId, landedAt))
     .orderBy(asc(runs.startedAt))
     .limit(1);
   return oldest?.id;

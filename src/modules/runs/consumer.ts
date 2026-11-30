@@ -50,7 +50,12 @@ import {
 import type { StravaApi } from "./strava";
 import { deauthorizeAthlete, type Owe } from "./strava";
 import { owedReminderEmail, reminderHistory } from "./strava";
-import { pairRunWith, pairWithReminder, unpairedUploadFor } from "./strava";
+import {
+  pairRunWith,
+  pairWithReminder,
+  unpairedUploadFor,
+  unpairedUploadsWhere,
+} from "./strava";
 import {
   duplicateRunWhere,
   findDuplicateRun,
@@ -616,12 +621,19 @@ async function processReminderJob(
           { userId: connected.userId, at: landedAt, zone },
         );
   //
-  // The claim is guarded (#1331): two messages for one event can both pass
-  // `isClaimed`, and the other may pair the run and claim while this one
-  // reads. A claim that conflicts then writes nothing, and nor do the bell
-  // row and email that hang on it: the other message decided the event.
-  await runGuarded(deps.db, [
-    ...guarded(deps.db, eventClaim(deps.db, job), "reminder-claim"),
+  // The claim is guarded, and held to what the reads above decided. Two
+  // messages for one event can both pass `isClaimed`, and the other may
+  // pair the run and claim while this one reads (#1331); or the run's own
+  // import may land in that time, with no reminder yet to pair with
+  // (#1372). Either way the claim writes nothing, nor do the bell row and
+  // the email that hang on it, and the job is decided again from what is
+  // there now: a claim stops it at its first read, an import pairs.
+  const reminded = await runGuarded(deps.db, [
+    ...guarded(
+      deps.db,
+      reminderClaim(deps.db, job, connected.userId),
+      "reminder-claim",
+    ),
     // D-33: zero activity data in the body — no distance, no time, no
     // name. Round 25's words: Strava tells us a run happened, we remind,
     // the runner adds the file.
@@ -634,6 +646,25 @@ async function processReminderJob(
     }),
     ...(email === undefined ? [] : [deps.owe(email.message, email.notBefore)]),
   ]);
+  if (!reminded.ok) await processReminderJob(deps, job);
+}
+
+/**
+ * The event's claim for a reminder: `eventClaim`, written only while the
+ * runner has no unpaired import the reminder would be about, asked as the
+ * statement runs. In `webhook_events_pk`'s column order.
+ */
+function reminderClaim(db: CoreDb, job: ReminderJob, userId: string) {
+  const uploaded = db
+    .select({ one: sql`1` })
+    .from(runs)
+    .where(unpairedUploadsWhere(userId, job.eventTime));
+  return db
+    .insert(processedWebhookEvents)
+    .select(
+      sql`select ${job.objectId}, ${job.aspectType}, ${job.eventTime} where ${notExists(uploaded)}`,
+    )
+    .onConflictDoNothing();
 }
 
 /**

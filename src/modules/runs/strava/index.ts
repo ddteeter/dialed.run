@@ -23,6 +23,7 @@ export {
   pairRunWith,
   pairWithReminder,
   unpairedUploadFor,
+  unpairedUploadsWhere,
 } from "./reminder-match";
 export { redispatchStrandedRevocations } from "./stranded";
 export { stravaDeliveryResponse, stravaHandshakeResponse } from "./webhook";

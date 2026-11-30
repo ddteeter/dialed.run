@@ -446,6 +446,53 @@ describe("two messages for one event (#1331)", () => {
   });
 });
 
+describe("a reminder whose run is imported while it reads (#1372)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("pairs the run instead, and writes no reminder and owes no email", async () => {
+    const userId = newUlid();
+    const athleteId = await connect(userId);
+    const landedAt = 1_800_560_000;
+    const objectId = newUlid();
+    let runId = "";
+    // The import lands after this reminder found no unpaired run, and
+    // before its batch: it had no reminder to pair with.
+    const gap = beforeNextWriteBatch(async () => {
+      runId = await seedFileRun(userId, landedAt - HOUR, 3000);
+    });
+    receivedAt(landedAt + 300);
+
+    await deliver({
+      type: "strava_reminder",
+      athleteId,
+      objectId,
+      aspectType: "create",
+      eventTime: landedAt,
+    });
+
+    expect(gap.fired()).toBe(true);
+    expect(await reminders(userId)).toStrictEqual([]);
+    expect(await emailsOwedTo(userId)).toStrictEqual([]);
+    expect(await pairedAt(runId)).toBe(landedAt + 300);
+    expect(await claimsOf(objectId)).toHaveLength(1);
+  });
+
+  it("still reminds when the run that landed is one it cannot be about", async () => {
+    const userId = newUlid();
+    const athleteId = await connect(userId);
+    const landedAt = 1_800_570_000;
+    beforeNextWriteBatch(() =>
+      seedFileRun(userId, landedAt - HOUR, 3000, "manual"),
+    );
+
+    await landReminder(athleteId, landedAt);
+
+    expect(await reminders(userId)).toHaveLength(1);
+  });
+});
+
 describe("unpairedUploadFor and pairRunWith", () => {
   it("finds a long run that ended at the window's early edge", async () => {
     // Started well before the window opened; what matters is its end.
