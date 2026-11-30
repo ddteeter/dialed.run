@@ -12,6 +12,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { UiGroup, VerdictCoverage } from "../../src/lib/contracts";
+import { unitToC } from "../../src/lib/contracts/temperature";
 import {
   ClosetFilters,
   chipValues,
@@ -107,6 +108,30 @@ function DrivenWithSpan() {
         }}
       >
         Set a span
+      </button>
+      {filters({ search, onSearch: setSearch })}
+    </>
+  );
+}
+
+/**
+ * A rail whose search the route changes from outside the bar, as another
+ * control or a navigation would: one press sets `next`.
+ */
+function Steered({
+  start,
+  next,
+}: Readonly<{ start: ClosetSearch; next: ClosetSearch }>) {
+  const [search, setSearch] = useState<ClosetSearch>(start);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setSearch(next);
+        }}
+      >
+        Steer
       </button>
       {filters({ search, onSearch: setSearch })}
     </>
@@ -560,17 +585,19 @@ describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
     });
   });
 
-  it("focuses the label Clear's new search draws, and not before", async () => {
-    // The cleared search draws the span bar anew, heading and all, so the
-    // label beside the pressed Clear is not the one focused (#109f).
+  it("focuses the label once Clear's new search draws, and not before", async () => {
+    // Clear goes with the ends it let go of, so focus goes to the label,
+    // the same one: the bar keeps its elements through a search (#109f,
+    // #1309).
     const user = userEvent.setup();
     await renderWithRouter(<Driven />);
     const before = screen.getByRole("heading", { name: "Works at" });
     expect(before).not.toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Clear" }));
     const label = screen.getByRole("heading", { name: "Works at" });
-    expect(label).not.toBe(before);
+    expect(label).toBe(before);
     expect(label).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     // Focusable by Clear alone, never a stop in the tab order.
     expect(label).toHaveAttribute("tabindex", "-1");
   });
@@ -599,6 +626,194 @@ describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
   it("offers no Clear button while no span is set", async () => {
     await rail({ onSearch: vi.fn() });
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("keeps the thumb and its focus through each key's search, so a keyboard moves it on (#1309)", async () => {
+    await renderWithRouter(<DrivenWithSpan />);
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    lowest.focus();
+    for (const value of ["35", "36", "37"]) {
+      fireEvent.change(lowest, { target: { value } });
+      fireEvent.keyUp(lowest, { key: "ArrowRight" });
+      expect(screen.getByRole("slider", { name: "Lowest" })).toBe(lowest);
+      expect(lowest).toHaveFocus();
+      expect(lowest).toHaveValue(value);
+    }
+    expect(screen.getByText(/^37°F\+$/u)).toBeVisible();
+  });
+
+  it("lets a new search's lower end replace a thumb being moved", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Steered start={{}} next={{ from: 5 }} />);
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    fireEvent.change(lowest, { target: { value: "40" } });
+    await user.click(screen.getByRole("button", { name: "Steer" }));
+    expect(lowest).toHaveValue("41");
+  });
+
+  it("lets a new search's upper end replace a thumb being moved", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <Steered start={{ from: 5 }} next={{ from: 5, to: 7.8 }} />,
+    );
+    const highest = screen.getByRole("slider", { name: "Highest" });
+    fireEvent.change(highest, { target: { value: "50" } });
+    await user.click(screen.getByRole("button", { name: "Steer" }));
+    expect(highest).toHaveValue("46");
+  });
+
+  it("holds a thumb being moved against a search that has not caught up", async () => {
+    // The route's search changes only once the navigation lands, so a
+    // second key can come before the first one's search.
+    const onSearch = vi.fn();
+    await rail({ onSearch });
+    const lowest = screen.getByRole("slider", { name: "Lowest" });
+    fireEvent.change(lowest, { target: { value: "36" } });
+    fireEvent.keyUp(lowest, { key: "ArrowRight" });
+    fireEvent.change(lowest, { target: { value: "37" } });
+    expect(lowest).toHaveValue("37");
+    fireEvent.keyUp(lowest, { key: "ArrowRight" });
+    expect(onSearch).toHaveBeenLastCalledWith({
+      from: unitToC(37, "f"),
+      to: undefined,
+    });
+  });
+});
+
+/**
+ * A rail whose closet's span changes under the mounted bar, as it does
+ * when a piece's range is added or edited (#1255): each press moves the
+ * span to the next one in the list, and the search stays as it was.
+ */
+function SpanMoves({
+  search,
+  spans,
+}: Readonly<{
+  search: ClosetSearch;
+  spans: readonly { lowC: number; highC: number }[];
+}>) {
+  const [at, setAt] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAt(at + 1);
+        }}
+      >
+        Move the span
+      </button>
+      {filters({ search, span: spans[at], tempUnit: "c", onSearch: vi.fn() })}
+    </>
+  );
+}
+
+const slider = (name: "Lowest" | "Highest"): HTMLElement =>
+  screen.getByRole("slider", { name });
+
+/**
+A thumb as it reads: its value, and the track it runs on.
+*/
+function thumbOf(name: "Lowest" | "Highest"): string[] {
+  const thumb = slider(name);
+  return ["value", "min", "max"].map((attribute) =>
+    attribute === "value"
+      ? (thumb as HTMLInputElement).value
+      : (thumb.getAttribute(attribute) ?? ""),
+  );
+}
+
+const headerValue = (): string =>
+  document.querySelector("[data-part='works-at-value']")?.textContent ?? "";
+
+const moveSpan = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole("button", { name: "Move the span" }));
+
+describe("ClosetFilters: the span bar when the closet's span changes (#1255)", () => {
+  it("moves an open end with the span, wider and then narrower, and reads Any", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+          { lowC: 5, highC: 10 },
+        ]}
+      />,
+    );
+    expect(thumbOf("Lowest")).toEqual(["2", "2", "14"]);
+    expect(thumbOf("Highest")).toEqual(["14", "2", "14"]);
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["0", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("Any");
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["5", "5", "10"]);
+    expect(thumbOf("Highest")).toEqual(["10", "5", "10"]);
+    expect(headerValue()).toContain("Any");
+    // The whole track filled, from both ends, as with nothing asked.
+    expect(spanFill().style.left).toMatch(/^calc\(0% /u);
+    expect(spanFill().style.right).toMatch(/^calc\(0% /u);
+  });
+
+  it("keeps an asked end where it was asked while the open one moves", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{ from: 6 }}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    expect(headerValue()).toContain("6°C+");
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["6", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("6°C+");
+    expect(headerValue()).not.toContain("under");
+  });
+
+  it("keeps a dragged end through a change of span, and lets go of one dragged to its bound", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    fireEvent.change(slider("Highest"), { target: { value: "10" } });
+    fireEvent.change(slider("Lowest"), { target: { value: "4" } });
+    fireEvent.change(slider("Lowest"), { target: { value: "2" } });
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["0", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["10", "0", "20"]);
+    expect(headerValue()).toContain("under 10°C");
+  });
+
+  it("lets go of an upper end dragged back to its bound, too", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SpanMoves
+        search={{}}
+        spans={[
+          { lowC: 2, highC: 14 },
+          { lowC: 0, highC: 20 },
+        ]}
+      />,
+    );
+    fireEvent.change(slider("Lowest"), { target: { value: "4" } });
+    fireEvent.change(slider("Highest"), { target: { value: "10" } });
+    fireEvent.change(slider("Highest"), { target: { value: "14" } });
+    await moveSpan(user);
+    expect(thumbOf("Lowest")).toEqual(["4", "0", "20"]);
+    expect(thumbOf("Highest")).toEqual(["20", "0", "20"]);
+    expect(headerValue()).toContain("4°C+");
   });
 });
 

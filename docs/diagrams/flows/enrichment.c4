@@ -118,7 +118,7 @@ views {
         **If it fails:** the try is failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
       '''
     }
-    opt 'the shop refuses a Worker (401, 403, 429 or 503), a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
+    opt 'the shop refuses a Worker (401, 403, 429, 503 or 520), a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
       // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, fetchProductPage (proxyApiKey); src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/consume.ts canSpendProxyFor; src/modules/enrichment/spend-limit.ts canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), canSpendProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall
       cf.app.enrichment.consumer -> firecrawl 'fetches the page through the proxy' {
         notes '''

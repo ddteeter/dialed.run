@@ -680,7 +680,7 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
     // A refusal is worth a credit; a page that does not exist is not — it
     // does not exist from a residential address either. Every member of
     // the set, and the nearest non-members on each side of each one.
-    for (const code of [401, 403, 429, 503]) {
+    for (const code of [401, 403, 429, 503, 520]) {
       const fetchImpl = refusingShop(code);
       const page = await fetchProductPage("https://shop.example.com/p", {
         fetchImpl,
@@ -688,7 +688,12 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
       });
       expect(page.via, String(code)).toBe("proxy");
     }
-    for (const code of [400, 402, 404, 410, 428, 430, 500, 502, 504]) {
+    // Of Cloudflare's 52x only 520 (#1263): the others fail the proxy's
+    // request on the same path from the shop's edge to its origin.
+    for (const code of [
+      400, 402, 404, 410, 428, 430, 500, 502, 504, 519, 521, 522, 523, 524, 525,
+      526, 530,
+    ]) {
       const fetchImpl = refusingShop(code);
       await expect(
         fetchProductPage("https://shop.example.com/p", {
