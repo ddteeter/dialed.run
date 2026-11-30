@@ -164,7 +164,10 @@ test("Show more reaches the kits past the first page (#1355)", async ({
   const rows = seeded();
   const viewerId = await feedUserId();
   try {
-    const runnerId = await seedRunner(rows, `pages_${newUlid().slice(-8)}`);
+    const runnerId = await seedRunner(
+      rows,
+      `pages_${String(Date.now()).slice(-8)}`,
+    );
     await seedFollow(viewerId, runnerId);
     // One more than a page, a minute apart and newer than anything else
     // the feed holds, so the oldest is the one the first page leaves out.
