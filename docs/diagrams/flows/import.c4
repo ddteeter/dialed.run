@@ -196,12 +196,12 @@ views {
       }
     }
     opt 'a third delivery finds the row still processing, and its own' {
-      // source: src/modules/runs/consumer.ts processImportJob, isHolder, MAX_PARSE_DELIVERIES, DEAD_IMPORT_REASON, failImportWrites, FAILED_IMPORT_FILE_DAYS
+      // source: src/modules/runs/consumer.ts processImportJob, isHolder, heldBy, MAX_PARSE_DELIVERIES, DEAD_IMPORT_REASON, failImportWrites, failImport, FAILED_IMPORT_FILE_DAYS
       cf.app.runs.consumer -[recovery]-> cf.coreDb 'fails the import instead of parsing it again' {
         notes '''
           A file whose parse ends the invocation twice is not given a third. This is read before any claim, so this delivery claims nothing.
 
-          One batch: the import is `failed` with a sentence the runner reads, they get an import-failed notification, and the file\'s deletion is owed in 30 days.
+          One batch: the import is `failed` with a sentence the runner reads, they get an import-failed notification, and the file\'s deletion is owed in 30 days. **Guard: the row is still this message\'s as the batch runs**, as the dead letter\'s is below; one another message concluded since the read keeps its conclusion, and nothing here lands.
 
           It writes no Gave up row, so the Desk has no Retry for an import failed here.
         '''
