@@ -29,7 +29,9 @@
  * subquery inside the batch), and anything after the write.
  *
  * What it cannot see: a decision read by the caller and passed in as a
- * value, and a race on the primary itself. Only a condition in the SQL
+ * value, a function in another file that reads through a handle of its
+ * own (only one given the handle is followed, by its type), and a race on
+ * the primary itself. Only a condition in the SQL
  * stops those (`guarded()`, `.claude/rules/server.md`).
  */
 import type { Rule } from "eslint";
