@@ -123,8 +123,6 @@ a run's weather.
 */
 type DeadLetterDeps = Omit<ConsumerDeps, "attachObservation" | "oweFileDelete">;
 
-const IMPORT_TERMINAL_STATUSES = ["done", "failed", "duplicate"] as const;
-
 /**
  * How many deliveries of one import job may parse its file (SA-M29, owner
  * 2026-11-15: one recovery). A row a delivery finds still `processing`
@@ -136,26 +134,11 @@ const IMPORT_TERMINAL_STATUSES = ["done", "failed", "duplicate"] as const;
 export const MAX_PARSE_DELIVERIES = 2;
 
 /**
- * Whether `job`'s message is the one holding a row it reads `processing`
- * (#841). Several messages can carry one import (the upload's, the daily
- * sweep's, the Desk's Retry), each with a `claimId` of its own, and a
- * claim writes the claimant's to `claimed_by`. A message that carries none
- * (one sent before messages did, law 9) writes NULL, so its claim is the
- * absence of one: it holds only a row no `claimId` is on.
- */
-function isHolder(
-  importRow: { claimedBy: string | null },
-  job: ImportJob,
-): boolean {
-  return (importRow.claimedBy ?? undefined) === job.claimId;
-}
-
-/**
  * What a delivery may claim. The first only a `pending` row: one already
  * `processing` is a message still at work. A redelivery may also take
  * back the row its own earlier delivery left, and only that one: a row
- * another message holds is that message's (`isHolder`, said in SQL so the
- * claim decides it at write time).
+ * another message holds is that message's (`heldBy`, so the claim decides
+ * it at write time).
  */
 async function didClaimImport(
   db: CoreDb,
@@ -174,8 +157,13 @@ async function didClaimImport(
 }
 
 /**
- * `isHolder`, said in SQL: the row's claim is `job`'s, so a write decides
- * it when it runs rather than from a read that may be stale.
+ * Whether `job`'s message is the one holding a row (#841), said in SQL so
+ * a write decides it when it runs rather than from a read that may be
+ * stale. Several messages can carry one import (the upload's, the daily
+ * sweep's, the Desk's Retry), each with a `claimId` of its own, and a
+ * claim writes the claimant's to `claimed_by`. A message that carries none
+ * (one sent before messages did, law 9) writes NULL, so its claim is the
+ * absence of one: it holds only a row no `claimId` is on.
  */
 function heldBy(job: ImportJob) {
   return job.claimId === undefined
@@ -344,13 +332,9 @@ async function processImportJob(
   // redelivery of completed work claims nothing and stops here.
   //
   // Past the parse limit, only the message holding the row fails it: one
-  // another message holds is that message's to conclude, and the claim
-  // below refuses it.
-  if (
-    importRow.status === "processing" &&
-    isHolder(importRow, job) &&
-    attempts > MAX_PARSE_DELIVERIES
-  ) {
+  // another message holds is that message's to conclude, and
+  // `failImport`'s guard refuses it.
+  if (importRow.status === "processing" && attempts > MAX_PARSE_DELIVERIES) {
     await failImport(deps, importRow, job, DEAD_IMPORT_REASON);
     return;
   }
@@ -628,7 +612,7 @@ async function processReminderJob(
   // (#1372). Either way the claim writes nothing, nor do the bell row and
   // the email that hang on it, and the job is decided again from what is
   // there now: a claim stops it at its first read, an import pairs.
-  const reminded = await runGuarded(deps.db, [
+  await runGuarded(deps.db, [
     ...guarded(
       deps.db,
       reminderClaim(deps.db, job, connected.userId),
@@ -646,7 +630,9 @@ async function processReminderJob(
     }),
     ...(email === undefined ? [] : [deps.owe(email.message, email.notBefore)]),
   ]);
-  if (!reminded.ok) await processReminderJob(deps, job);
+  // Decided again either way, as a pairing is: a claim that landed stops
+  // it at its first read.
+  await processReminderJob(deps, job);
 }
 
 /**
@@ -861,15 +847,10 @@ const DEAD_IMPORT_REASON =
  */
 async function deadImportWrites(deps: DeadLetterDeps, job: ImportJob) {
   const importRow = await importById(deps.db, job.importId);
-  if (
-    importRow === undefined ||
-    (IMPORT_TERMINAL_STATUSES as readonly string[]).includes(
-      importRow.status,
-    ) ||
-    (importRow.status === "processing" && !isHolder(importRow, job))
-  ) {
-    return;
-  }
+  if (importRow === undefined) return;
+  // Whether it is still this message's to fail is not read here:
+  // `failImportWrites`'s guard asks it as the batch runs, and a miss is a
+  // no-op (`giveUpEach`).
   return {
     subject: { kind: "import", subjectId: job.importId } as const,
     writes: failImportWrites(deps, importRow, job, DEAD_IMPORT_REASON),
