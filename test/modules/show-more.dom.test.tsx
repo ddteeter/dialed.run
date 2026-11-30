@@ -209,6 +209,10 @@ describe("Show more", () => {
     expect(shown()).toStrictEqual(["01N", "01A"]);
     await user.click(showMore());
     expect(loadPage).toHaveBeenLastCalledWith({ data: { cursor: refreshed } });
+    // The page it answers lands after the refreshed one.
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01N", "01A", "01C"]);
+    });
   });
 
   it("keeps the first page when the loader hands back the same one", async () => {
