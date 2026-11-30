@@ -212,10 +212,10 @@ views {
       cf.importsQueue -[recovery]-> cf.importsDlq 'dead-letters the job'
       // source: src/modules/dispatch/queues.ts handleQueueBatch, deliveries (dialed-imports-dlq)
       cf.importsDlq -[async]-> cf.app.runs.deadLetter 'delivers it'
-      // source: src/modules/runs/consumer.ts handleImportsDlqBatch, deadImportWrites, isHolder, failImportWrites; src/modules/ops/gave-up/gave-up.ts giveUpEach, gaveUpUpsert; wrangler.jsonc queues.consumers, max_retries (1 for dialed-imports-dlq, and no dead_letter_queue)
+      // source: src/modules/runs/consumer.ts handleImportsDlqBatch, deadImportWrites, isHolder, heldBy, failImportWrites; src/modules/ops/gave-up/gave-up.ts giveUpEach, gaveUpUpsert; src/lib/sql/batch-guard.ts guarded, runGuarded; wrangler.jsonc queues.consumers, max_retries (1 for dialed-imports-dlq, and no dead_letter_queue)
       cf.app.runs.deadLetter -[recovery]-> cf.coreDb 'fails the import, tells the runner, lists it on the Desk' {
         notes '''
-          **Guard: only a row that is its own to fail.** An import that already ended is left alone, and so is a `processing` row another message holds: that message finishes it, or is dead-lettered for it.
+          **Guard: only a row that is its own to fail, as the batch runs.** An import that already ended is left alone, and so is a `processing` row another message holds: that message finishes it, or is dead-lettered for it. The failure is guarded on the row still being `pending`, or `processing` under this message\'s claim, so a row another message claims or concludes after the read keeps what it says, and nothing in this batch lands.
 
           One batch: the import is `failed`, the runner gets an import-failed notification, the file\'s deletion is owed in 30 days, and the Desk\'s Gave up lists it with its 4 tries, where an operator can retry it.
 

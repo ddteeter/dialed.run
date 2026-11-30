@@ -275,6 +275,8 @@ function kitRowsOf(
     })
     .from(wardrobeItems)
     .where(inArray(wardrobeItems.id, itemIds));
+  // batch-unguarded -- it writes no row for a garment gone since the read,
+  // or for a bare kit, and the kit stands without them (#1091)
   return database.insert(outfitEntryItems).select(rows);
 }
 

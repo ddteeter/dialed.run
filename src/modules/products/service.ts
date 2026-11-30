@@ -112,6 +112,8 @@ export async function createOrGetBrand(
   }
   return insertThenRead(
     () =>
+      // batch-unguarded -- `insertThenRead` awaits it alone, then reads the
+      // brand whichever caller made it
       db
         .insert(brands)
         // `seeded` marks the curated list the data migration wrote; a brand

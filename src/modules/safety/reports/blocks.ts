@@ -64,6 +64,8 @@ export async function blockRunner(
   // a block that stands, so one of an invented id (design 232) ends nothing.
   await database.batch([
     // Drizzle names every column of `blocks`, in the table's order.
+    // batch-unguarded -- the delete after it is held to a block standing,
+    // so one that did not land ends no follows unless one already stood
     database
       .insert(blocks)
       .select(

@@ -44,6 +44,8 @@ export function entryHalfStatement(db: CoreDb, entryId: string) {
     ${outfitEntries.verdict}, ${outfitEntries.createdAt},
     ${sharedAudience(outfitEntries.audience)}
     from ${outfitEntries} where ${eq(outfitEntries.id, entryId)}`;
+  // batch-unguarded -- it writes nothing only when the entry is not
+  // there, and then the entry has no half of the copy to keep
   return db
     .insert(into)
     .select(fromEntry)

@@ -166,6 +166,8 @@ export async function requestAccountDeletion(
   );
   const mine = eq(accountDeletions.userId, userId);
   const written = await db.batch([
+    // batch-unguarded -- a runner who already asked keeps that row and its
+    // date, read above; what follows is owed again under the same key
     db
       .insert(accountDeletions)
       .values({ userId, requestedAt: now, purgeAfter })

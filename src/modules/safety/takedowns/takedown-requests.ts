@@ -191,6 +191,8 @@ export async function fileTakedownRequest<Attempt>(
   const row = rowOf(id);
   const acts = await rowActs(db, row, subject, now);
   await db.batch([
+    // batch-unguarded -- every statement after it is held to this row's id
+    // (`rowOf`), so a repeat whose key refused the row lands none of them
     db
       .insert(takedownRequests)
       .values({
@@ -1407,6 +1409,8 @@ export async function blockAndDeclineAll(
       : releaseHoldWrites(db, { id: row.id, declinedAt: now }, subject);
   });
   const block = (kind: "email" | "ip") =>
+    // batch-unguarded -- a key already blocked stays blocked, and none is
+    // blocked unless the pressed request is still open, as the decline asks
     db
       .insert(takedownBlocks)
       .select(

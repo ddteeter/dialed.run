@@ -266,6 +266,8 @@ export function reminderEmailSent(
   db: Parameters<typeof hasRowWhere>[0],
   reminder: ReminderEmailRef,
 ) {
+  // batch-unguarded -- a day already marked stays marked, which is all the
+  // batch needs of it beside the outbox row it goes with
   return db
     .insert(reminderEmailDays)
     .values({

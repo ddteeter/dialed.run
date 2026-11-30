@@ -130,6 +130,8 @@ function keptFrom(
         distinctive(photos.fingerprint),
       ),
     );
+  // batch-unguarded -- it keeps nothing exactly when no photo in scope has
+  // a distinctive fingerprint, and then there is nothing to keep
   return db.insert(removedFingerprints).select(kept);
 }
 

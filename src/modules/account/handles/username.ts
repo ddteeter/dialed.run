@@ -395,6 +395,8 @@ async function renameStanding(
  * either.
  */
 function retireCurrent(db: Db, userId: string, typed: string, at: number) {
+  // batch-unguarded -- it retires nothing only where the claim beside it is
+  // refused on the same conditions, or there is no handle to retire
   return db
     .insert(usernameHistory)
     .select(
@@ -408,6 +410,8 @@ function retireCurrent(db: Db, userId: string, typed: string, at: number) {
  * refuses changes nothing a runner can see.
  */
 function ensureProfile(db: Db, userId: string) {
+  // batch-unguarded -- a profile already there is the row this makes, and
+  // what follows needs only that one exists
   return db.insert(userProfiles).values({ userId }).onConflictDoNothing();
 }
 
@@ -703,6 +707,8 @@ export async function forceRename(
   );
   try {
     await db.batch([
+      // batch-unguarded -- it locks nothing only when the runner no longer
+      // holds `previous`, and every statement after it is held to `held`
       db
         .insert(usernameHistory)
         .select(

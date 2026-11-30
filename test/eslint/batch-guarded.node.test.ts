@@ -27,7 +27,7 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "../../../db/schema-core";
 import {
   dataExports,
-  follows, notifications, outfitEntries, productCorrections, rateLimits } from "../../../db/schema-core";
+  follows, notifications, outfitEntries, processedWebhookEvents, productCorrections, rateLimits } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 const db = coreDb();
@@ -388,5 +388,147 @@ function sweep(cutoff: number) {
 }
 await db.batch([sweep(1), notice]);`;
     expect(await idsIn(body)).toStrictEqual(["shortReason"]);
+  });
+});
+
+/**
+ * The Strava reminder's claim (#1331, #1333): a conflict that does
+ * nothing, batched with the bell row it decides.
+ */
+const EVENT_CLAIM = `db.insert(processedWebhookEvents).values({ objectId: "1", aspectType: "create", eventTime: 1 }).onConflictDoNothing()`;
+
+const FOLLOW_ROW = `{ followerId: "a", followeeId: "b", createdAt: 1 }`;
+
+const FOLLOW_KEY = `[follows.followerId, follows.followeeId]`;
+
+describe("an insert that can write no row", () => {
+  it("fails a claim whose conflict does nothing, beside what it decides", async () => {
+    const body = `
+const claim = ${EVENT_CLAIM};
+await db.batch([claim, notice]);`;
+    const [hit, ...rest] = await hitsIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(hit).toMatchObject({ id: "unguarded", line: 2 });
+    expect(hit?.message).toContain(
+      "This insert of `processed_webhook_events` goes into a batch",
+    );
+    expect(hit?.message).toContain(
+      "its conflict does nothing, so it can write no row",
+    );
+  });
+
+  it("fails an insert from a select", async () => {
+    const [hit, ...rest] = await hitsIn(
+      `await db.batch([db.insert(follows).select(sql\`select 'a', 'b', 1 where 0\`), notice]);`,
+    );
+    expect(rest).toStrictEqual([]);
+    expect(hit?.message).toContain("This insert of `follows`");
+    expect(hit?.message).toContain(
+      "it inserts what a select finds, which may be no row",
+    );
+  });
+
+  it.each([
+    ["a `setWhere`", "setWhere"],
+    ["the `where` drizzle still takes for it", "where"],
+  ])("fails a conflict update with %s", async (_what, field) => {
+    const body = `await db.batch([db.insert(follows).values(${FOLLOW_ROW}).onConflictDoUpdate({ target: ${FOLLOW_KEY}, set: { createdAt: 2 }, ${field}: sql\`1\` }), notice]);`;
+    const [hit, ...rest] = await hitsIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(hit?.message).toContain(
+      "its conflict update has a `setWhere`, so a conflict can change no row",
+    );
+  });
+
+  it("reads a conflict update's config that a function builds", async () => {
+    const body = `
+function onlyNewer() {
+  return { target: ${FOLLOW_KEY}, set: { createdAt: 2 }, setWhere: sql\`1\` };
+}
+await db.batch([db.insert(follows).values(${FOLLOW_ROW}).onConflictDoUpdate(onlyNewer()), notice]);`;
+    expect(await idsIn(body)).toStrictEqual(["unguarded"]);
+  });
+
+  it.each([
+    [
+      "a conflict update with no condition",
+      `await db.batch([db.insert(follows).values(${FOLLOW_ROW}).onConflictDoUpdate({ target: ${FOLLOW_KEY}, set: { createdAt: 2 } }), notice]);`,
+    ],
+    [
+      "a conflict update whose only condition names its index",
+      `await db.batch([db.insert(follows).values(${FOLLOW_ROW}).onConflictDoUpdate({ target: ${FOLLOW_KEY}, targetWhere: sql\`1\`, set: { createdAt: 2 } }), notice]);`,
+    ],
+    [
+      "a claim inside `guarded()`",
+      `await runGuarded(db, [...guarded(db, ${EVENT_CLAIM}, "claimed"), notice]);`,
+    ],
+    ["a claim awaited on its own", `await ${EVENT_CLAIM};`],
+    [
+      "a claim with its reason",
+      `await db.batch([
+  // batch-unguarded -- ${REASON}
+  ${EVENT_CLAIM},
+  notice,
+]);`,
+    ],
+  ])("passes %s", async (_what, body) => {
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+});
+
+describe("a WHERE put on a builder made elsewhere", () => {
+  it("fails one put on a builder a function returned, run alone and by its key", async () => {
+    const body = `
+function caption() {
+  return db.update(outfitEntries).set({ caption: "x" });
+}
+await caption().where(eq(outfitEntries.id, "e"));`;
+    const [hit, ...rest] = await hitsIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(hit).toMatchObject({ id: "lateWhere", line: 5 });
+    expect(hit?.message).toContain("Build the WHERE where the builder is made");
+  });
+
+  it("fails one put on a builder a variable holds", async () => {
+    const body = `
+const unfollow = db.delete(follows);
+await unfollow.where(eq(follows.followerId, "a"));`;
+    expect(await idsIn(body)).toStrictEqual(["lateWhere"]);
+  });
+
+  it("is not settled by an opt-out", async () => {
+    const body = `
+const unfollow = db.delete(follows);
+// batch-unguarded -- ${REASON}
+await unfollow.where(eq(follows.followerId, "a"));`;
+    expect(await idsIn(body)).toStrictEqual(["unused", "lateWhere"]);
+  });
+
+  it("passes a select's WHERE, and one in the chain that builds the write", async () => {
+    const body = `
+await db.select().from(follows).where(eq(follows.followerId, "a"));
+await db.update(outfitEntries).set({ caption: "x" }).where(eq(outfitEntries.id, "e"));`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+});
+
+function conditionalBatch(branches: string): string {
+  return `
+const write = Math.random() > 0.5
+  ${branches};
+await db.batch([write, notice]);`;
+}
+
+describe("an opt-out on a branch of a conditional", () => {
+  it.each([
+    ["`?`", `? // batch-unguarded -- ${REASON}\n  ${CLAIM}\n  : notice`],
+    ["`:`", `? notice\n  : // batch-unguarded -- ${REASON}\n  ${CLAIM}`],
+  ])("is read after the %s", async (_what, branches) => {
+    expect(await idsIn(conditionalBatch(branches))).toStrictEqual([]);
+  });
+
+  it("is what passes the branch", async () => {
+    const body = conditionalBatch(`? ${CLAIM}\n  : notice`);
+    expect(await idsIn(body)).toStrictEqual(["unguarded"]);
   });
 });

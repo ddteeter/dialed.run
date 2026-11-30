@@ -111,6 +111,8 @@ export function notificationInsert(
   db: NotificationsDb,
   draft: NotificationDraft,
 ) {
+  // batch-unguarded -- a notice already there (UNIQUE on runner, kind and
+  // subject) is this one, and nothing beside it hangs on its being new
   return db.insert(notifications).values(rowOf(draft)).onConflictDoNothing();
 }
 
@@ -168,6 +170,8 @@ export function notificationInsertWhere(
   draft: NotificationDraft,
   onlyIf: SQL,
 ) {
+  // batch-unguarded -- it writes nothing when `onlyIf` says the change it
+  // tells of did not happen, or when the same notice is already there
   return db
     .insert(notifications)
     .select(selectedRow(rowOf(draft), onlyIf))
@@ -183,6 +187,8 @@ export function notificationRaiseWhere(
   onlyIf: SQL,
 ) {
   const row = rowOf(draft);
+  // batch-unguarded -- it writes nothing only when `onlyIf` says the
+  // change it tells of did not happen, and then there is nothing to tell
   return db
     .insert(notifications)
     .select(selectedRow(row, onlyIf))

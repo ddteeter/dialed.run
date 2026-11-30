@@ -178,6 +178,8 @@ export async function screenPhoto(
   // told of, a photo that has gone.
   const told = await holdNoticeFor(photo, decision);
   await db().batch([
+    // batch-unguarded -- it writes nothing for a photo deleted while the
+    // classifier answered, and each statement after it holds to the photo
     screeningInsert(photo, result.scores, decision, now),
     // batch-unguarded -- only over `pending`: a photo a report or a removal
     // request hid while the classifier answered stays as they left it (C6), and
