@@ -47,9 +47,9 @@ function eitherBlocked(followerId: string, followeeId: string): SQL {
 /**
  * What decides the ring, read in one round trip from the primary: a
  * replica a second behind would ring twice for one double-tap. The
- * follower's row carries the rest as subqueries — whether either runner
- * blocked the other, and when this follower last rang — so a follower
- * with no profile answers nothing at all.
+ * follower's row carries when this follower last rang as a subquery, so
+ * a follower with no profile answers nothing at all. A block is not read
+ * here: each write in the ring's batch carries that rule itself.
  */
 async function ringState(db: Db, followerId: string, followeeId: string) {
   const unreadFollow = and(
@@ -61,7 +61,6 @@ async function ringState(db: Db, followerId: string, followeeId: string) {
     db
       .select({
         handle: userProfiles.username,
-        isBlocked: eitherBlocked(followerId, followeeId).mapWith(Boolean),
         rungAt: sql<
           number | null
         >`(select ${followNotices.rungAt} from ${followNotices} where ${followNotices.followeeId} = ${followeeId} and ${followNotices.followerId} = ${followerId})`,
@@ -113,11 +112,8 @@ export async function ringFollow(
   const db = primaryCoreDb();
   const now = nowSeconds();
   const { follower, unread } = await ringState(db, followerId, followeeId);
-  const handle = follower?.handle;
-  if (follower === undefined || follower.isBlocked || handle == undefined) {
-    return;
-  }
-  const { rungAt } = follower;
+  if (follower?.handle == undefined) return;
+  const { handle, rungAt } = follower;
   if (rungAt !== null && rungAt > now - RING_QUIET_SECONDS) return;
   const ring = { followerId, followeeId, at: now };
   const unblocked = not(eitherBlocked(followerId, followeeId));
