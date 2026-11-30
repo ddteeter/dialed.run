@@ -189,26 +189,46 @@ describe("banning", () => {
     );
   });
 
-  it("accepts one, with the rule it breaks", () => {
+  it("accepts one, with the rule it breaks and when the page was loaded", () => {
     expect(
       banUserInput.parse({
         userId: "u-1",
         reason: "harassment",
         rule: "harassment",
+        seenAt: 1000,
       }),
     ).toStrictEqual({
       userId: "u-1",
       reason: "harassment",
       rule: "harassment",
+      seenAt: 1000,
     });
   });
+
+  it.each([undefined, -1, 1.5])(
+    "requires a whole, non-negative seenAt, which the close is held to (#1286): %s",
+    (seenAt) => {
+      expect(
+        banUserInput.safeParse({
+          userId: "u-1",
+          reason: "harassment",
+          rule: "harassment",
+          seenAt,
+        }).success,
+      ).toBe(false);
+    },
+  );
 
   it("requires the rule, or suspected CSAM (C8, D-145)", () => {
     const result = banUserInput.safeParse({ userId: "u-1", reason: "x" });
     expect(result.error?.issues[0]?.message).toBe("Pick the rule it breaks.");
     expect(
-      banUserInput.parse({ userId: "u-1", reason: "x", rule: "suspected_csam" })
-        .rule,
+      banUserInput.parse({
+        userId: "u-1",
+        reason: "x",
+        rule: "suspected_csam",
+        seenAt: 0,
+      }).rule,
     ).toBe("suspected_csam");
   });
 
@@ -235,8 +255,12 @@ describe("banning", () => {
       }).success,
     ).toBe(false);
     expect(
-      banUserInput.parse({ userId: "u-1", reason: " Spam ", rule: "spam" })
-        .reason,
+      banUserInput.parse({
+        userId: "u-1",
+        reason: " Spam ",
+        rule: "spam",
+        seenAt: 0,
+      }).reason,
     ).toBe("Spam");
   });
 });

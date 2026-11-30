@@ -261,17 +261,26 @@ export const forceRenameInput = z.object({
 });
 
 /**
-Reopening a closed account from D8.
+An act on an account from D8, by id alone: Send deletion link.
 */
-export const unbanUserInput = z.object({
+export const accountInput = z.object({
   userId: rowIdSchema,
+});
+
+/**
+ * Reopen account (#1346): the account, and the closure the page showed,
+ * by its time. The lift is held to it, so a late duplicate after the
+ * account was closed again lifts nothing.
+ */
+export const unbanUserInput = accountInput.extend({
+  bannedAt: z.number().int().nonnegative(),
 });
 
 /**
  * Keep account on a flagged runner (D-161 1): the account by id, and the
  * time of the flag the page showed, which the Keep is held to.
  */
-export const keepAccountInput = unbanUserInput.extend({
+export const keepAccountInput = accountInput.extend({
   flaggedAt: z.number().int().nonnegative(),
 });
 
@@ -311,6 +320,12 @@ export const banUserInput = z.object({
    * CSAM, whose notice names none.
    */
   rule: closureRuleSchema,
+  /**
+   * When the page that showed the account open was loaded (#1286). The
+   * close is held to it: nothing decided on the account since, so a late
+   * duplicate after a Reopen closes nothing.
+   */
+  seenAt: z.number().int().nonnegative(),
 });
 
 /**

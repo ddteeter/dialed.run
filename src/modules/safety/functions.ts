@@ -85,6 +85,7 @@ import {
   runnersFilterInput,
   runRemovalsInput,
   unbanUserInput,
+  accountInput,
   keepAccountInput,
   reportersInput,
 } from "./inputs";
@@ -306,14 +307,15 @@ export const banUserAction = createServerFn({ method: "POST" })
       data.userId,
       isAgeClosure(data.rule),
     );
-    // The ban's email, owed in the ban's batch, then the fast path.
+    // The ban's email, owed in the ban's batch, then the fast path. A
+    // close the page's view no longer holds for writes nothing (#1286).
     const debt = oweOutbox(age.email ?? banEmail(ban));
-    await banUser(ban, purgePublicPages, (database) => [
+    const { isClosed } = await banUser(ban, purgePublicPages, (database) => [
       ...age.writes(database),
       outboxInsert(database, debt),
     ]);
-    await settleOwedEmail(primaryCoreDb(), debt);
-    return { banned: true };
+    if (isClosed) await settleOwedEmail(primaryCoreDb(), debt);
+    return { banned: isClosed };
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
@@ -355,6 +357,8 @@ export const unbanUserAction = createServerFn({ method: "POST" })
     // fast path only when the lift reopened it (`unbanUser`).
     const debt = oweOutbox(await reopenEmailFor(data.userId));
     const { isReopened } = await unbanUser(data.userId, unbannedBy, {
+      // The closure the page showed (#1346).
+      seenBannedAt: data.bannedAt,
       reopening: {
         owe: (database, stillBanned) =>
           outboxInsertWhere(database, debt, stillBanned),
@@ -377,7 +381,7 @@ export const unbanUserAction = createServerFn({ method: "POST" })
  * the read that allows it is the primary's.
  */
 export const sendDeletionLinkAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => unbanUserInput.parse(input))
+  .validator((input: unknown) => accountInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     return sendDeletionLink(primaryCoreDb(), data.userId, emailDepsFromEnv());

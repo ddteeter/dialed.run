@@ -54,13 +54,22 @@ import { useFocusWhen } from "../../components/use-focus-when";
 type Rename = (input: {
   data: { userId: string; nameReason: RenameReason };
 }) => Promise<RenameOutcome>;
+/**
+Close account: the page's load time rides along, and the close is held to it (#1286).
+*/
 type Ban = (input: {
-  data: { userId: string; reason: string; rule: ClosureRule };
+  data: { userId: string; reason: string; rule: ClosureRule; seenAt: number };
 }) => Promise<unknown>;
 /**
-Reopen account, and Send deletion link: an act on the account by id.
+Send deletion link: an act on the account by id.
 */
 type OnAccount = (input: { data: { userId: string } }) => Promise<unknown>;
+/**
+Reopen account names the closure the page showed, by its time (#1346).
+*/
+type OnReopen = (input: {
+  data: { userId: string; bannedAt: number };
+}) => Promise<unknown>;
 /**
 Keep account names the flag the page showed, by its time.
 */
@@ -480,7 +489,7 @@ function CloseAccountPanel({
       title="Close account"
       className="flex flex-col gap-3 border border-hairline p-4"
       onSubmit={() => {
-        void form.submit({ userId: runner.userId, reason, rule });
+        void form.submit({ userId: runner.userId, reason, rule, seenAt: now });
       }}
       submit={{ label: "Close account", pendingLabel: "Closing" }}
     >
@@ -606,7 +615,7 @@ function RunnerPanels({
   acts: Readonly<{
     rename: Rename;
     ban: Ban;
-    unban: OnAccount;
+    unban: OnReopen;
     keep: OnFlag;
     sendLink: OnAccount;
   }>;
@@ -618,7 +627,8 @@ function RunnerPanels({
   */
   onCleared: (userId: string) => void;
 }>): JSX.Element {
-  const isClosed = runner.state === "CLOSED";
+  const { bannedAt } = runner;
+  const isClosed = bannedAt !== undefined;
   const onDecided =
     runner.flaggedAt === undefined
       ? onDone
@@ -644,22 +654,23 @@ function RunnerPanels({
         act={acts.rename}
         onDone={onDone}
       />
-      {isClosed ? (
-        <ClosedAccountPanel
-          key={`closed-${runner.userId}`}
-          runner={runner}
-          now={now}
-          reopen={acts.unban}
-          sendLink={acts.sendLink}
-          onDone={onDecided}
-        />
-      ) : (
+      {bannedAt === undefined ? (
         <CloseAccountPanel
           key={`close-${runner.userId}`}
           runner={runner}
           act={acts.ban}
           onDone={onDecided}
           now={now}
+        />
+      ) : (
+        <ClosedAccountPanel
+          key={`closed-${runner.userId}`}
+          runner={runner}
+          bannedAt={bannedAt}
+          now={now}
+          reopen={acts.unban}
+          sendLink={acts.sendLink}
+          onDone={onDecided}
         />
       )}
     </>
@@ -685,7 +696,7 @@ export function DeskRunners({
   counts: RunnerCounts;
   rename: Rename;
   ban: Ban;
-  unban: OnAccount;
+  unban: OnReopen;
   keep: OnFlag;
   sendLink: OnAccount;
 }>): JSX.Element {

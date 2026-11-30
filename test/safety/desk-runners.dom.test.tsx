@@ -62,10 +62,16 @@ const ada: DeskRunner = {
   state: "ACTIVE",
   deletion: undefined,
   banReason: undefined,
+  bannedAt: undefined,
   maskedEmail: "ad•••@example.com",
   deletionLink: undefined,
   flaggedAt: undefined,
 };
+
+/**
+When bo's account was closed, which Reopen sends back (#1346).
+*/
+const BO_CLOSED_AT = 1_763_000_000;
 
 const bo: DeskRunner = {
   userId: "u-bo",
@@ -77,6 +83,7 @@ const bo: DeskRunner = {
   state: "CLOSED",
   deletion: undefined,
   banReason: "Spam accounts",
+  bannedAt: BO_CLOSED_AT,
   maskedEmail: "bo•••@example.com",
   deletionLink: undefined,
   flaggedAt: undefined,
@@ -781,7 +788,12 @@ describe("Close account (D3)", () => {
     await user.click(screen.getByRole("button", { name: "Close account" }));
 
     expect(ban).toHaveBeenCalledWith({
-      data: { userId: "u-ada", reason: "Spam", rule: "spam" },
+      data: {
+        userId: "u-ada",
+        reason: "Spam",
+        rule: "spam",
+        seenAt: NOW_S,
+      },
     });
   });
 
@@ -833,7 +845,12 @@ describe("Close account (D3)", () => {
     await user.type(screen.getByRole("textbox", { name: /Why/ }), "Says 15");
     await user.click(screen.getByRole("button", { name: "Close account" }));
     expect(ban).toHaveBeenCalledWith({
-      data: { userId: "u-ada", reason: "Says 15", rule: "under_18" },
+      data: {
+        userId: "u-ada",
+        reason: "Says 15",
+        rule: "under_18",
+        seenAt: NOW_S,
+      },
     });
     expect(await screen.findByText("Nothing saved")).toBeInTheDocument();
     expect(screen.getByText(line)).toBeInTheDocument();
@@ -852,7 +869,12 @@ describe("Close account (D3)", () => {
     await user.click(screen.getByRole("button", { name: "Close account" }));
 
     expect(ban).toHaveBeenCalledWith({
-      data: { userId: "u-ada", reason: "Closed", rule: "suspected_csam" },
+      data: {
+        userId: "u-ada",
+        reason: "Closed",
+        rule: "suspected_csam",
+        seenAt: NOW_S,
+      },
     });
   });
 
@@ -926,7 +948,9 @@ describe("Close account (D3)", () => {
     expect(reopen).not.toHaveClass("bg-ink");
     await user.click(reopen);
 
-    expect(unban).toHaveBeenCalledWith({ data: { userId: "u-bo" } });
+    expect(unban).toHaveBeenCalledWith({
+      data: { userId: "u-bo", bannedAt: BO_CLOSED_AT },
+    });
   });
 
   it("says a closed account is still closed when Reopen fails", async () => {
@@ -1120,7 +1144,9 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
       screen.queryByRole("button", { name: /Send deletion link|Send again/u }),
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Reopen account" }));
-    expect(unban).toHaveBeenCalledWith({ data: { userId: "u-bo" } });
+    expect(unban).toHaveBeenCalledWith({
+      data: { userId: "u-bo", bannedAt: BO_CLOSED_AT },
+    });
   });
 });
 
