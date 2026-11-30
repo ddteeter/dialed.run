@@ -135,29 +135,101 @@ async function freshLink(
 }
 
 /**
+ * How long a claimed link lives before its email is known to be sent
+ * (#1359): long enough for any send to finish, short enough that a Worker
+ * which stopped mid-send blocks the next press for minutes, not the link's
+ * week. `markLinkSent` gives it its full life once the send returns.
+ */
+export const LINK_SEND_WINDOW_S = 10 * 60;
+
+/**
+A link this press claimed: its token, and the row's hash that names this press's link alone.
+*/
+export interface ClaimedLink {
+  readonly userId: string;
+  readonly purpose: LinkPurpose;
+  readonly token: string;
+  readonly tokenHash: string;
+}
+
+/**
  * A fresh link only where none is live (law 2, claim then work): written
  * when the runner has no link for this purpose, or over one that ran out
- * unspent, and never over a live or a spent one. The token when this
+ * unspent, and never over a live or a spent one. The link when this
  * claim wrote the row, `undefined` when it did not — so a second press
  * sends nothing. The Desk's deletion link is one at a time (round 64
  * #372).
+ *
+ * **It lives only the send window** until `markLinkSent` (#1359). The
+ * row carries no mark of whether its email went, so a claim that lived
+ * its whole week from the start would hold the next press off for that
+ * week whenever the send never finished. A sent mark would need a column,
+ * and would let two presses at once both send; the window does neither.
  */
 export async function claimFreshEmailLink(
   db: Db,
   link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
   now = nowSeconds(),
-): Promise<string | undefined> {
+): Promise<ClaimedLink | undefined> {
   const { token, values } = await freshLink(link, now);
+  const unsent = { ...values, expiresAt: now + LINK_SEND_WINDOW_S };
   const written = await db
     .insert(emailVerifications)
-    .values({ userId: link.userId, purpose: link.purpose, ...values })
+    .values({ userId: link.userId, purpose: link.purpose, ...unsent })
     .onConflictDoUpdate({
       target: [emailVerifications.userId, emailVerifications.purpose],
-      set: values,
+      set: unsent,
       setWhere: sql`${lte(emailVerifications.expiresAt, now)} AND ${isNull(emailVerifications.usedAt)}`,
     })
     .returning({ userId: emailVerifications.userId });
-  return written.length === 0 ? undefined : token;
+  return written.length === 0
+    ? undefined
+    : {
+        userId: link.userId,
+        purpose: link.purpose,
+        token,
+        tokenHash: values.tokenHash,
+      };
+}
+
+/**
+This press's link and no other: a newer link written since is a different hash.
+*/
+function claimedRow(
+  claimed: Pick<ClaimedLink, "userId" | "purpose" | "tokenHash">,
+) {
+  return and(
+    eq(emailVerifications.userId, claimed.userId),
+    eq(emailVerifications.purpose, claimed.purpose),
+    eq(emailVerifications.tokenHash, claimed.tokenHash),
+  );
+}
+
+/**
+ * The claimed link's email went: it lives its purpose's whole life, from
+ * the claim. Held to this press's link: one withdrawn or replaced since
+ * is left as it is.
+ */
+export async function markLinkSent(
+  db: Db,
+  claimed: ClaimedLink,
+  claimedAt: number,
+): Promise<void> {
+  await db
+    .update(emailVerifications)
+    .set({ expiresAt: claimedAt + LINK_TTL_S[claimed.purpose] })
+    .where(claimedRow(claimed));
+}
+
+/**
+ * The claimed link, withdrawn, when its send failed: this press's own
+ * link only (#1278), never one a later press wrote over it.
+ */
+export async function withdrawClaimedLink(
+  db: Db,
+  claimed: ClaimedLink,
+): Promise<void> {
+  await db.delete(emailVerifications).where(claimedRow(claimed));
 }
 
 /**
@@ -234,12 +306,7 @@ export async function readEmailLink<Purpose extends LinkPurpose>(
  * secret it was read with — a newer link issued since is a different row.
  */
 function unspent(link: ReadLink) {
-  return and(
-    eq(emailVerifications.userId, link.userId),
-    eq(emailVerifications.purpose, link.purpose),
-    eq(emailVerifications.tokenHash, link.tokenHash),
-    isNull(emailVerifications.usedAt),
-  );
+  return and(claimedRow(link), isNull(emailVerifications.usedAt));
 }
 
 /**

@@ -43,7 +43,9 @@ import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import {
   claimFreshEmailLink,
   emailLinkSpend,
+  markLinkSent,
   readEmailLink,
+  withdrawClaimedLink,
   type ReadLink,
 } from "../verification";
 import {
@@ -100,7 +102,9 @@ const REFUSED: SendResult = { status: "refused" };
  * which would hold the live link (as the confirm links). A send that
  * fails withdraws this link, so the Desk's row reads NOT SENT and the
  * next press sends a fresh one (law 8c): the error is the operator's to
- * see.
+ * see. A send that never finished — the Worker stopped, or the withdrawal
+ * failed — leaves a link that lives only the send window (#1359), so the
+ * next press after it sends; one that went lives its week from the press.
  */
 export async function sendDeletionLink(
   db: Db,
@@ -115,12 +119,12 @@ export async function sendDeletionLink(
   ) {
     return REFUSED;
   }
-  const token = await claimFreshEmailLink(
+  const claimed = await claimFreshEmailLink(
     db,
     { userId, purpose: "delete", email: account.email },
     now,
   );
-  if (token === undefined) return REFUSED;
+  if (claimed === undefined) return REFUSED;
   const expiresAt = now + DELETION_LINK_TTL_S;
   const until = deletionDay(expiresAt, await viewerZone(db, userId));
   try {
@@ -130,7 +134,7 @@ export async function sendDeletionLink(
         to: { userId },
         template: {
           kind: "deletion_link",
-          url: deletionLinkUrl(deps.origin, token),
+          url: deletionLinkUrl(deps.origin, claimed.token),
           until,
           handle: account.handle,
         },
@@ -138,10 +142,12 @@ export async function sendDeletionLink(
       deps,
     );
   } catch (error) {
-    // This press's link: while it was live, no other could be written.
-    await db.delete(emailVerifications).where(deleteLinkOf(userId));
+    // This press's link, by its hash (#1278): a later press may have
+    // written its own over it once the send window ran out.
+    await withdrawClaimedLink(db, claimed);
     throw error;
   }
+  await markLinkSent(db, claimed, now);
   return { status: "sent", expiresAt };
 }
 
