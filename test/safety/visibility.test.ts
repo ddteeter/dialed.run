@@ -15,7 +15,10 @@ import { newUlid } from "../../src/lib/ids";
 import { recentPublicEntriesStatement } from "../../src/modules/feed/consensus/consensus";
 import { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
 import { followingFeed } from "../../src/modules/feed/following/feed";
-import { follow } from "../../src/modules/feed/following/follows";
+import {
+  follow,
+  isFollowing,
+} from "../../src/modules/feed/following/follows";
 import {
   isPhotoVisible,
   photoResponse,
@@ -319,6 +322,41 @@ describe("a block (SAF-12)", () => {
       await setUsefulReaction(posted.entryId, blocked, true),
     ).toStrictEqual({ status: "set", useful: false, count: 0 });
     expect(await usefulCount(posted.entryId)).toBe(0);
+  });
+
+  it("follows nobody when the block lands just before the follow's write", async () => {
+    const posted = await postedEntry();
+    const follower = await makeVerifiedUser();
+    const binding = env.DIALED_CORE;
+    const prepare: D1Database["prepare"] = binding.prepare.bind(binding);
+    // The block commits as the follow's insert is about to run: after
+    // anything follow() might have read, before its write.
+    let isBlockedFirst = false;
+    const spy = vi.spyOn(binding, "prepare").mockImplementation((query) => {
+      const statement = prepare(query);
+      if (!query.startsWith('insert into "follows"')) return statement;
+      spy.mockRestore();
+      const bind = statement.bind.bind(statement);
+      statement.bind = (...values) => {
+        const bound = bind(...values);
+        // Drizzle reads an insert's RETURNING through raw().
+        const raw = bound.raw.bind(bound);
+        vi.spyOn(bound, "raw").mockImplementation(async (options) => {
+          await blockRunner(posted.author, follower);
+          isBlockedFirst = true;
+          return raw(options);
+        });
+        return bound;
+      };
+      return statement;
+    });
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+
+    await follow(follower, posted.author);
+    expect(isBlockedFirst).toBe(true);
+    expect(await isFollowing(follower, posted.author)).toBe(false);
   });
 
   it("answers a blocked runner's take-back with no count", async () => {
