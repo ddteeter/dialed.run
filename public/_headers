@@ -1,3 +1,12 @@
+# The build's hashed files (#1250). Each name carries its content hash, so
+# a changed file is a new URL and a cached one never needs re-checking.
+# Without this the platform's default, max-age=0 and must-revalidate,
+# re-checks every chunk a screen needs on every navigation. Cloudflare
+# applies every rule that matches, so these files keep the headers below too.
+# Nothing else is hashed, and documents never come through this file: the
+# Worker answers them with private, no-store (ops/edge/secure-response.ts).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 # Security headers for the static assets (OPS-8). The assets layer answers
 # these files without running the Worker, so server.ts's wrapper never sees
 # them; Cloudflare applies this file instead, and to nothing the Worker

@@ -18,6 +18,7 @@ import type { BandRun } from "../../src/modules/feed/entries/band-runs";
 import type { BandSignals } from "../../src/modules/feed/entries/band-signals";
 import type { Units } from "../../src/lib/contracts";
 import { PUBLIC_PREVIEW_LINE } from "../../src/ui/audience";
+import { DURATION } from "../../src/ui/motion";
 import { verdictHue } from "../../src/ui/verdict-hue";
 import { VerdictForm } from "../../src/modules/feed/entries/components/VerdictForm";
 import type { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
@@ -1853,22 +1854,31 @@ describe("VerdictForm: the details that go missing silently", () => {
     // enough to assert in.
     const user = userEvent.setup();
     const stat = Promise.withResolvers<{ worn: number; total: number }>();
+    const submitted = vi.fn(() => Promise.resolve(undefined));
     await renderWithRouter(
       form({
         bandFloor: -5,
         entry: { items: [item("01JTEMA0000000000000000000", "Houdini")] },
         itemBandWearStat: () => stat.promise,
+        submitVerdict: submitted,
       }),
     );
 
     await user.click(screen.getByRole("radio", { name: "Dialed" }));
     await user.click(screen.getByRole("button", { name: "Log it" }));
 
+    // Saved, and still working while the receipt's stat is out: the form
+    // stays pending until `onSuccess` settles (#1254), and Noted is that.
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Log it" }),
-      ).not.toHaveAttribute("aria-busy");
+      expect(submitted).toHaveBeenCalledOnce();
     });
+    await new Promise((resolve) => {
+      globalThis.setTimeout(resolve, DURATION.instant * 3);
+    });
+    expect(screen.getByRole("button", { name: "Logging" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
 
     stat.resolve({ worn: 3, total: 7 });

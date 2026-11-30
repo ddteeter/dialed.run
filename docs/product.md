@@ -307,6 +307,10 @@ are, not the top of the form.
 - Kicker in `MONO.xs`, ink, caps: `NOTHING SAVED` (design round 30 #1).
 - One sentence naming what happened in the user's terms: `Your connection
 dropped.` / `Our end failed. Nothing about your run changed.`
+- A script that failed to load is neither: `The app needs a reload.` (owner,
+  2026-11-29, #1251). On a failed screen (X2) the app reloads once by itself
+  and, if that comes back failed too, the band says this with `Reload` in
+  place of `Try again`.
 - A `Try again` button that re-submits the same values. Values are never cleared
   on a form failure.
 - **Never a toast.** A toast takes the retry with it when it leaves.
@@ -322,6 +326,11 @@ page as a fresh form. What was typed is not kept, and Au7's notice says so
 - **Never the `disabled` attribute.** Disabled buttons drop focus and stop
   announcing. Use `aria-disabled="true"` + `aria-busy="true"` and a re-entry
   guard in the handler. Double-submit is prevented in the handler, not the DOM.
+- **Pending lasts until the page has gone, or the form is done.** A success
+  that navigates keeps the button pending until the next page is up, and one
+  that stays comes to rest once its aftermath settles (owner, 2026-11-28,
+  #1254). A form's `onSuccess` returns its navigation so the hook can wait on
+  it.
 - **The button does not resize.** Idle and pending labels are stacked in one
   grid cell, so width is fixed by the longer label.
 - **Pending = breathing brackets flanking the label** (`[ Logging ]`, 900ms

@@ -48,9 +48,9 @@ describe("classifyFailure", () => {
   });
 
   it("reads a control refusal by its code, as its own sentence", () => {
-    expect(classifyFailure(new ControlRefusal("This kit is held."))).toStrictEqual(
-      { kind: "refused", message: "This kit is held." },
-    );
+    expect(
+      classifyFailure(new ControlRefusal("This kit is held.")),
+    ).toStrictEqual({ kind: "refused", message: "This kit is held." });
     // Across the wire it is a plain object with the code.
     expect(
       classifyFailure({ code: "CONTROL_REFUSAL", message: "Held." }),
@@ -127,5 +127,37 @@ describe("classifyFailure", () => {
     goOffline();
 
     expect(classifyFailure({ code: AUTH_REQUIRED_CODE }).kind).toBe("session");
+  });
+});
+
+describe("a script that failed to load (#1251)", () => {
+  it("asks for a reload, not the runner's connection", () => {
+    // Safari's words at the first deploy. Every script had answered 200, so
+    // "Your connection dropped." blamed something that worked.
+    const failure = classifyFailure(
+      new TypeError("Importing a module script failed."),
+    );
+
+    expect(failure).toStrictEqual({
+      kind: "load",
+      message: "The app needs a reload.",
+    });
+  });
+
+  it("still calls any other TypeError a dropped connection", () => {
+    expect(classifyFailure(new TypeError("Load failed"))).toStrictEqual({
+      kind: "network",
+      message: "Your connection dropped.",
+    });
+  });
+
+  it("is a dropped connection while offline, since a reload would fail too", () => {
+    goOffline();
+
+    expect(
+      classifyFailure(
+        new TypeError("Failed to fetch dynamically imported module: /a.js"),
+      ),
+    ).toStrictEqual({ kind: "network", message: "Your connection dropped." });
   });
 });

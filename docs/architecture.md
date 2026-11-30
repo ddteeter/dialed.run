@@ -690,6 +690,9 @@ words.
   nosniff. Inline script runs on a per-request nonce (`lib/csp-nonce`:
   minted in `server.ts`, stamped on the framework's scripts through
   `router.tsx`'s `ssr.nonce`), never on `'unsafe-inline'`.
+- **Caching the build**: `public/_headers` also gives `/assets/*`, the
+  hashed build files, a year and `immutable` (#1250). Nothing else there is
+  hashed, and documents are the Worker's, `private, no-store`.
 - **A ceiling on every request body**, applied in `server.ts` before the
   framework reads it (`modules/ops/edge/body-cap.ts`, SA-L05): a multipart upload
   up to the largest file any upload takes plus a megabyte, anything else a

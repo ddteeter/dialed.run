@@ -11,7 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   LoaderFailedState,
@@ -25,6 +25,7 @@ import {
   AuthRequiredError,
   TermsNotAcceptedError,
 } from "../../src/modules/auth/auth-error";
+import { nowSeconds } from "../../src/lib/now";
 import { TermsRefusalAnswer } from "../../src/ui";
 
 /**
@@ -891,5 +892,89 @@ describe("X2 · root crash", () => {
 
     expect(state()).toHaveAttribute("data-state", "loader-failed");
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+});
+
+/**
+Safari's words at the first deploy, for a route's chunk that never ran.
+*/
+const importFailed = () => new TypeError("Importing a module script failed.");
+const band = () => document.querySelector("[data-part='failure-band']");
+
+function stubReload() {
+  return vi.spyOn(globalThis.location, "reload").mockImplementation(() => {
+    // Not in a test: there is no document to load again.
+  });
+}
+
+describe("X2 · a script that failed to load (#1251)", () => {
+  beforeEach(() => {
+    // The root crash's own spy on `reload` is still installed, calls and
+    // all, and a stubbed `sessionStorage` would outlive its test.
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+
+  it("reloads, once, and draws nothing meanwhile", async () => {
+    const reload = stubReload();
+    await routedApp({
+      signedIn: true,
+      path: "/closet",
+      failWith: importFailed(),
+    });
+
+    await waitFor(() => {
+      expect(reload).toHaveBeenCalledOnce();
+    });
+    // Let the commit after the decision land: a second decision would
+    // refuse inside the window and draw the band under a reloading page.
+    await new Promise((resolve) => {
+      globalThis.setTimeout(resolve, 20);
+    });
+    expect(reload).toHaveBeenCalledOnce();
+    expect(band()).toBeNull();
+    expect(screen.queryByText("Your connection dropped.")).toBeNull();
+  });
+
+  it("says the app needs a reload, with Reload, when the reload came back to it", async () => {
+    // The reload a moment ago is what loaded this page.
+    sessionStorage.setItem("dialed.run:reloaded-at", String(nowSeconds()));
+    const reload = stubReload();
+    const user = userEvent.setup();
+    await routedApp({
+      signedIn: true,
+      path: "/closet",
+      failWith: importFailed(),
+    });
+
+    expect(await screen.findByText("The app needs a reload.")).toBeVisible();
+    expect(screen.queryByText(/Your closet is fine/u)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    // Try again re-runs loaders, which cannot fetch a script the browser
+    // marked failed. Reload loads the document again.
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("draws the band where the tab refuses storage, since nothing could stop a loop", async () => {
+    vi.spyOn(globalThis, "sessionStorage", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    const reload = stubReload();
+    await routedApp({
+      signedIn: true,
+      path: "/closet",
+      failWith: importFailed(),
+    });
+
+    expect(await screen.findByText("The app needs a reload.")).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("is said in the Form Contract's words, whatever the tab", () => {
+    expect(loaderFailureMessage(importFailed(), "Closet")).toBe(
+      "The app needs a reload.",
+    );
   });
 });

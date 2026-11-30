@@ -34,12 +34,8 @@ function HandlePage() {
           notice={notice}
           claim={claimUsernameFn}
           keep={() => keepPlaceholderFn({ data: {} })}
-          onFirstHandle={() => {
-            void navigate({ to: "/onboarding/calibrate" });
-          }}
-          onRepicked={() => {
-            void navigate({ to: "/" });
-          }}
+          onFirstHandle={() => navigate({ to: "/onboarding/calibrate" })}
+          onRepicked={() => navigate({ to: "/" })}
         />
       </Page>
     </OnboardingShell>

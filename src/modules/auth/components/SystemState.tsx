@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import type { ComponentProps, JSX, ReactNode } from "react";
 import { z } from "zod";
 
+import { didReloadOnce } from "../../../lib/browser/reload-once";
+import { nowSeconds } from "../../../lib/now";
 import { returnPathOf } from "../../../lib/return-path";
 import {
   classifyFailure,
@@ -311,9 +313,10 @@ export function loaderFailureMessage(
   error: unknown,
   tabLabel: string | undefined,
 ): string {
-  if (classifyFailure(error).kind === "network") {
-    return "Your connection dropped.";
-  }
+  // A dropped connection and a script that failed to load are said in
+  // the Form Contract's own words: neither is our end.
+  const { kind, message } = classifyFailure(error);
+  if (kind === "network" || kind === "load") return message;
   const fine = STILL_FINE.get(tabLabel);
   return fine === undefined ? "Our end failed." : `Our end failed. ${fine}`;
 }
@@ -332,10 +335,15 @@ export function LoaderFailedState({
   loadBell,
   title,
   width,
+  retryLabel = "Try again",
 }: Readonly<{
   signedIn: boolean;
   message: string;
   onRetry: () => void;
+  /**
+  Reload, for a script that failed to load; Try again otherwise.
+  */
+  retryLabel?: "Try again" | "Reload";
   loadBell?: LoadBell | undefined;
   /**
   The title of the screen this replaces, from its route (`staticData.title`).
@@ -377,6 +385,7 @@ export function LoaderFailedState({
           kicker={LOADER_FAILED_KICKER}
           message={message}
           onRetry={onRetry}
+          retryLabel={retryLabel}
         />
       </section>
     </SystemFrame>
@@ -438,7 +447,50 @@ export function RouteFailed(
   if (kind === "terms") {
     return <TermsAgain error={props.error} loadBell={props.loadBell} />;
   }
+  if (kind === "load") {
+    return <ReloadOnce error={props.error} loadBell={props.loadBell} />;
+  }
   return <LoaderFailed error={props.error} loadBell={props.loadBell} />;
+}
+
+/**
+ * A script that failed to load (#1251): a tab open across a deploy asking
+ * for a chunk that is gone, or a browser holding on to a failed import.
+ * Reloading fetches the document, which names the current chunks, so the
+ * first answer is to reload, and nothing is drawn meanwhile. When the
+ * reload itself came back to this (`lib/browser/reload-once`'s window),
+ * the band says so, with Reload.
+ *
+ * Decided after mount, because `sessionStorage` is the browser's. A later
+ * failure mounts this again, and decides again.
+ */
+function ReloadOnce({
+  error,
+  loadBell,
+}: Readonly<{
+  error: unknown;
+  loadBell: LoadBell | undefined;
+}>): JSX.Element | undefined {
+  const [hasReloaded, setHasReloaded] = useState<boolean>();
+  // Once: a second call would land inside the window and refuse, drawing
+  // the band under a page that is already reloading.
+  useEffect(() => {
+    if (hasReloaded !== undefined) return;
+    setHasReloaded(
+      didReloadOnce({
+        storage: () => globalThis.sessionStorage,
+        now: nowSeconds(),
+        reload: reloadPage,
+      }),
+    );
+  });
+  return hasReloaded === false ? (
+    <LoaderFailed error={error} loadBell={loadBell} />
+  ) : undefined;
+}
+
+function reloadPage(): void {
+  globalThis.location.reload();
 }
 
 /**
@@ -517,9 +569,7 @@ function LoaderFailed({
     return (
       <RootCrashedState
         message={loaderFailureMessage(error, undefined)}
-        onReload={() => {
-          globalThis.location.reload();
-        }}
+        onReload={reloadPage}
       />
     );
   }
@@ -530,9 +580,15 @@ function LoaderFailed({
     <LoaderFailedState
       signedIn={useViewer().isSignedIn}
       message={loaderFailureMessage(error, label)}
-      onRetry={() => {
-        void router.invalidate();
-      }}
+      // Try again re-runs the loaders, which cannot fetch a script the
+      // browser has marked failed. Only loading the document again can.
+      {...(classifyFailure(error).kind === "load"
+        ? { onRetry: reloadPage, retryLabel: "Reload" }
+        : {
+            onRetry: () => {
+              void router.invalidate();
+            },
+          })}
       loadBell={loadBell}
       title={title}
       width={width}

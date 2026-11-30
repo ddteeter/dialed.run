@@ -62,9 +62,7 @@ function SectionPage() {
           lookUpCity: lookUpCityFn,
           saveCalibration: saveCalibrationFn,
           // Back to Settings, never on into onboarding (#1134).
-          onSaved: () => {
-            void navigate({ to: "/onboarding/settings" });
-          },
+          onSaved: () => navigate({ to: "/onboarding/settings" }),
         }}
         pickUsername={(onClaimed) => (
           // Settings › Username's form and words, in Privacy's sheet

@@ -290,6 +290,11 @@ describe("the double-submit guard", () => {
     await waitFor(() => {
       expect(action).toHaveBeenCalledTimes(1);
     });
+    // Finished is at rest: the form stays pending through the announce
+    // grace and `onSuccess` (#1254), and a press before then is dropped.
+    await waitFor(() => {
+      expect(button).not.toHaveAttribute("aria-busy");
+    });
     await user.click(button);
 
     await waitFor(() => {
@@ -1100,9 +1105,13 @@ describe("the state a submit leaves behind", () => {
     });
     expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
     // And it came to rest: a form left pending after a success is a button
-    // that says it is still saving something already saved.
-    const save = screen.getByRole("button", { name: /save/i });
-    expect(save).not.toHaveAttribute("aria-busy");
+    // that says it is still saving something already saved. Once the
+    // announce grace is over, since it stays pending through it (#1254).
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save/i })).not.toHaveAttribute(
+        "aria-busy",
+      );
+    });
     expect(screen.getByLabelText("Name")).not.toHaveAttribute("readonly");
   });
 
@@ -2942,7 +2951,13 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
     await waitFor(() => {
       expect(status).toHaveTextContent("Saved.");
     });
+    // The form holds its fields until it is done (#1254), so the typing
+    // waits for rest, and the letter landing shows an input event fired.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).not.toHaveAttribute("readonly");
+    });
     await user.type(screen.getByLabelText("Name"), "s");
+    expect(screen.getByLabelText("Name")).toHaveValue("Houdinis");
     expect(status).toHaveTextContent("Saved.");
   });
 
