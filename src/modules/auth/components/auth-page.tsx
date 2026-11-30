@@ -130,6 +130,7 @@ export function AuthPage(
               error system that fires before ours and says "Please fill in
               this field" — banned copy, and it would pre-empt the schema. */}
         <form
+          method="post"
           ref={form.formRef}
           noValidate
           className="flex flex-col gap-4"

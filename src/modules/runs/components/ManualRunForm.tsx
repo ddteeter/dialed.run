@@ -159,6 +159,7 @@ export function ManualRunForm({
   return (
     <FlowStep step={LOG_FLOW.intake}>
       <form
+        method="post"
         ref={form.formRef}
         noValidate
         className="flex flex-col gap-4"

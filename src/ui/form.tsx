@@ -65,6 +65,9 @@ export function FormStatus({ children }: Readonly<{ children?: string }>) {
  * unstyled error system that fires before ours and would pre-empt the
  * schema — the submit handler that turns the event into a call to
  * `form.submit`, and the one `FormStatus` region every form mounts.
+ * `method="post"`: a press before hydration is the browser's own submit,
+ * and it carries the fields in a body rather than the URL
+ * (`test/architecture/forms-declare-a-method.node.test.ts`).
  *
  * Lifted out of `RequestAccess` and `DeskAccess`'s `NewCodeForm`, which had
  * it duplicated line for line: the clone detector caught the same six
@@ -89,6 +92,7 @@ export function FormElement({
 }>): JSX.Element {
   return (
     <form
+      method="post"
       ref={form.formRef}
       noValidate
       data-part={dataPart}

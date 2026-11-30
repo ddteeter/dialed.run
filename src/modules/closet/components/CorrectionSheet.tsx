@@ -217,6 +217,7 @@ function CorrectionForm({
   const value = typed ?? sent?.value ?? NO_CHOICE;
   return (
     <form
+      method="post"
       ref={form.formRef}
       noValidate
       className="flex flex-col gap-4"

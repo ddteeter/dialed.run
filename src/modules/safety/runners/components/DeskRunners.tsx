@@ -160,6 +160,7 @@ function Search({
   const [query, setQuery] = useState(filter.query ?? "");
   return (
     <form
+      method="get"
       role="search"
       className="flex flex-col gap-3"
       onSubmit={(event) => {

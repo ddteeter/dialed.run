@@ -168,6 +168,7 @@ export function HandleForm({
 
   return (
     <form
+      method="post"
       noValidate
       ref={form.formRef}
       className="flex flex-col gap-6"

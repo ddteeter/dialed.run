@@ -88,6 +88,7 @@ export function NameRowForm({
 
   return (
     <form
+      method="post"
       ref={form.formRef}
       noValidate
       className="flex flex-col gap-3"

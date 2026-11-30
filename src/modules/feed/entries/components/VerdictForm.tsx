@@ -511,6 +511,7 @@ export function VerdictForm({
         }
       >
         <form
+          method="post"
           ref={form.formRef}
           noValidate
           // `pb-8`, as A2's column has: at the desk the shell has no tab bar

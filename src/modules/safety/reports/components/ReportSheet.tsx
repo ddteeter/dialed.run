@@ -283,6 +283,7 @@ export function ReportSheet({
   return (
     <Sheet open={open} onClose={onClose} label={title}>
       <form
+        method="post"
         ref={form.formRef}
         noValidate
         className="flex flex-col gap-4"
