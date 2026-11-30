@@ -63,6 +63,10 @@ model {
     auth = module 'auth' {
       expiredRows = module 'auth/expired-rows'
     }
+    call = module 'call' {
+      contract = module 'call/contract'
+      scorer = module 'call/scorer'
+    }
     closet = module 'closet'
     dispatch = module 'dispatch'
     email = module 'email'
@@ -203,6 +207,7 @@ model {
   cf.app.auth -[imports]-> cf.app.ops.outbox
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.call.scorer -[imports]-> cf.app.call.contract
   cf.app.closet -[imports]-> cf.app.account.verification
   cf.app.closet -[wiring]-> cf.app.auth
   cf.app.closet -[imports]-> cf.app.enrichment
