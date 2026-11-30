@@ -3,7 +3,7 @@
  * each is the text of a Round 62 or 63 ruling (`design/Round 62
  * Rulings.dc.html`, `design/Round 63 Rulings.dc.html`), named in the
  * comment above it. They belong in the evidence table once the
- * contract settles (QUESTIONS.md, A6).
+ * contract settles (design 302, Q5).
  *
  * Mono captions are typed in sentence case and drawn in capitals by `Mono`,
  * so a screen reader says a word and does not spell one.

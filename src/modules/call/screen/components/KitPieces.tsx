@@ -11,7 +11,7 @@ import { DrawnLine } from "./DrawnLine";
  * many pieces the kit has.
  *
  * A piece the lookup has no name for draws its line alone: the screen
- * writes no name of its own (QUESTIONS.md, A6). With no piece there is no
+ * writes no name of its own (design 302, Q11). With no piece there is no
  * list, since an empty one would be announced.
  */
 export function KitPieces({

@@ -1,7 +1,7 @@
 /**
  * What B2's boards need that `B2View` does not hold yet, derived from the
  * result and the view. Each belongs in `call/evidence` once the contract
- * settles (QUESTIONS.md, A6); until then the screen derives it here and
+ * settles (design 302, Q1 to Q5); until then the screen derives it here and
  * `call/evidence` is not edited.
  */
 import { CALL_VERDICT_THRESHOLD, uiGroups } from "../../../lib/contracts";

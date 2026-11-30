@@ -18,7 +18,7 @@ import {
 } from "./fixtures";
 
 /**
- * Screen B2 in its four states (design sprint-a6), each drawn from the
+ * Screen B2 in its four states (design 302), each drawn from the
  * real view model: what is present, what is absent, and what a screen
  * reader hears.
  */

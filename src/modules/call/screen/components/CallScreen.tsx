@@ -50,7 +50,7 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  *
  * Pure: no server function, loader, clock or binding. No route mounts it
  * yet. The feed's block sits between the paragraph and the why-nots, as
- * the Call Epic's B2 orders them (a guess: QUESTIONS.md, A6).
+ * the Call Epic's B2 orders them (the owner's call: design 302, Q9).
  */
 export function CallScreen({
   view,

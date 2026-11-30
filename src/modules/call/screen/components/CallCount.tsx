@@ -20,7 +20,7 @@ import { ScreenHeadline } from "./ScreenHeadline";
  * The count is the state's headline, so it is the screen's one `h1`
  * (`ScreenHeadline`; Accessibility Contract 04); the space between the number and its noun is
  * typed, so the heading is said "7 more verdicts". The meter's drawing is the Call tab's (K);
- * this draws its reading as a line (QUESTIONS.md, A6).
+ * this draws its reading as a line (design 302, Q7).
  *
  * `verdictsLogged` is every verdict the runner has given, counted or not.
  * No result carries it, so the route passes it; without it the line for
