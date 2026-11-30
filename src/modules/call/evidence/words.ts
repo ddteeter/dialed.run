@@ -10,8 +10,9 @@
  * - `said`: the spoken form of a drawn line, the brackets dropped and the
  *   measures said (D-150, `docs/product.md` §Bracket notation);
  * - `guess`: wording this lane wrote where no board draws one (a plural, a
- *   fact with no drawn line, every "why not" answer). Each is a question
- *   for the owner (QUESTIONS.md).
+ *   fact with no drawn line, every "why not" answer). The owner approved
+ *   them as v1 (design 280, Q1), and the copy review (#454) may revisit
+ *   them.
  *
  * A slot is `{name}`; `fill` types the slots from the text.
  */
