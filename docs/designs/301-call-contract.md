@@ -1,9 +1,8 @@
-# Design: sprint-a5 the Call's contract, three owner calls
+# Design: 301 the Call's contract, three owner calls
 
-> Sprint lane A5 of Epic 200 (#1102). The coordinator numbers this doc
-> before any PR. It sits on lane A4's stack
-> (`docs/designs/sprint-a4-call-integration.md`) and changes the contract
-> once more, so each of A4's four chunks goes up in its final shape.
+> Sprint lane A5 of Epic 200 (#1102). It sits on lane A4's stack (design
+> 300, `docs/designs/300-call-integration.md`) and changes the contract once
+> more, so each of A4's four chunks goes up in its final shape.
 
 ## Problem
 
@@ -27,7 +26,7 @@ read it.
    second, so the compiler keeps a band's fact off a piece. The scorer puts
    the band's record on the result once, zeros included, and nothing with
    no forecast. In `evidence/`, the paragraph reads the band's record from
-   the result, and a piece's line keeps the approved strength order (A2 Q9)
+   the result, and a piece's line keeps the approved strength order (design 280's Q9)
    over the facts a piece now has: its own record, its flags, the cohort's
    share, the estimate. `factLine` still renders the band's fact; no piece
    shows it. The result's fact reaches a runner in two places: the header's
@@ -65,8 +64,8 @@ This binds the cells table's design, as A3's requirements do.
   replay may tune. Cells banded by one table are the wrong cells for a
   scorer with another, so a generation records the engine version that
   banded it, and a scorer reads only its own.
-- Unchanged: typed-weather runs stay out (A1 Q3), the 5-runner floor holds
-  on both counts (A1 Q14), each generation is kept (A3 Q8).
+- Unchanged: typed-weather runs stay out (design 279's Q3), the 5-runner floor holds
+  on both counts (design 279's Q14), each generation is kept (design 281's Q8).
 
 ## Contract touches
 
@@ -96,8 +95,8 @@ All vitest `worker`; no Playwright (no screen, no server hop).
 
 ## Issues
 
-- Closes: none. Opens: none (the sprint's issues are the coordinator's).
-  Informs #457 and the Call's Ready issues #1150 to #1154 and #1109.
+- Closes: none. Opens: none. Informs #457 and the Call's Ready issues
+  #1150 to #1154 and #1109.
 
 ## Round 62 against this branch (a list; nothing here is built)
 
@@ -157,8 +156,8 @@ table as this lane leaves them.
 19. **366.3.** Agrees: no paragraph, and the two why-not answers left are
     the ones that read no band.
 20. **367.1, 367.2.** Nothing built, as ruled: the block is the feed's.
-    `QUESTIONS.md` (A2 Q5) and A2's design still call it the
-    followed-runners block; its title is not in the words table.
+    Design 280 (Q5) still calls it the followed-runners block; its title
+    is not in the words table.
 21. **367.3.** The words table's comment on `sourceClimate` cites the
     board sentence "mostly go long-sleeve…", which has no source.
 
@@ -168,20 +167,19 @@ Each commit is green, so a contract change and the readers it breaks land
 together; its body names the paths per chunk. A4's chunks: 1 the contract
 and the scorer, 2 evidence, 3 replay, 4 the wiring.
 
-| commit                       | 1   | 2   | 3   | 4   |
-| ---------------------------- | --- | --- | --- | --- |
-| the band's fact on a result  | yes | yes | yes | yes |
-| both bands                   | yes |     |     | yes |
-| no kit below the threshold   | yes | yes | yes | yes |
-| the owner's calls on Q16, 19 | yes |     |     |     |
-| this doc, and A5's questions |     |     |     | yes |
+| commit                      | 1   | 2   | 3   | 4   |
+| --------------------------- | --- | --- | --- | --- |
+| the band's fact on a result | yes | yes | yes | yes |
+| both bands                  | yes |     |     | yes |
+| no kit below the threshold  | yes | yes | yes | yes |
+| this doc                    |     |     |     | yes |
 
-By path: chunk 1 is `call/contract`, `call/scorer`, `test/call/scorer`,
-`test/call/contract` and the scorer lane's section of `QUESTIONS.md`;
-chunk 2 is `call/evidence` and `test/call/evidence`; chunk 3 is
-`call/replay` and `test/call/replay`; chunk 4 is `test/call/wiring`, this
-doc and the rest of `QUESTIONS.md`. No file is split between two chunks
-except `QUESTIONS.md`.
+By path: chunk 1 is `call/contract`, `call/scorer`, `test/call/scorer`
+and `test/call/contract`; chunk 2 is `call/evidence` and
+`test/call/evidence`; chunk 3 is `call/replay` and `test/call/replay`;
+chunk 4 is `test/call/wiring` and this doc. No file is split between two
+chunks. The owner's calls on the scorer's Q16 and Q19 are design 279's
+Owner decisions.
 
 ## Replay report
 
@@ -199,19 +197,32 @@ Every figure is the one in A4's report: no score moved, and replay
 already judged no kit below the threshold (89 cases). As there, the
 personas are synthetic and **these numbers tune nothing**.
 
-## Open questions
+## Owner decisions
 
-Four, in `QUESTIONS.md` under A5. Proceeding on each as built:
+The three changes this lane built are the owner's calls of 2026-11-27
+(#1102, #1103): result-level evidence (design 279's Q16, design 300's Q1),
+no kit below the threshold (design 300's Q2), and both bands (design 279's
+Q19). Building them raised four more; the lane proceeded on each as built,
+and none was put to the owner as a question of its own:
 
-1. With no forecast a fact carries no weather band (366.3 draws those
-   lines with no band at all).
-2. The band's line is kept in `factLine` and the words table though no
-   piece shows it; 366.3's "23 RUNS" on a piece wants a Design follow-up
-   (list items 10 and 18).
-3. A cohort generation is banded by one effort table, so it records the
-   engine version that banded it.
-4. `WarmRunsWorn` and `CohortCell` keep one band: neither is read by a
-   runner.
+1. **A fact carries no weather band when there is no forecast.** With a
+   forecast every fact is counted in the Call's band and carries its
+   weather band; with no forecast the facts are band by band, from runs at
+   different efforts, and there is no hour to take a weather band from.
+   `weatherBandFloorC` is absent on the result and on every fact of a Call
+   with no forecast (366.3 draws those lines with no band).
+2. **The band's line is on no piece now, and one board drew it there.**
+   Design 368 (#1170) took it: Round 63 confirmed the band's record is
+   shown in the header and paragraph only, and 364.1's third form leaves
+   the set. A no-forecast piece's line still names its band (Design 375,
+   #1178).
+3. **A cohort generation is banded by one effort table.** A requirement on
+   the cohort cells table's design, recorded on #1102: a generation records
+   the engine version that banded it, and a scorer reads only its own (the
+   nightly rollup section above).
+4. **`WarmRunsWorn` and `CohortCell` keep one band.** Neither is read by a
+   runner: `WarmRunsWorn.bandFloorC` only matches the fact to the Call's
+   band, and a cell's band is the rollup's key.
 
 Not changed here: `ENGINE_VERSION`. The kit below the threshold is now
 empty, which is not a score.

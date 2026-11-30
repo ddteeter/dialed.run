@@ -1,8 +1,8 @@
-# Design: sprint-a4 the Call's engine, integrated
+# Design: 300 the Call's engine, integrated
 
-> Sprint lane A4 of Epic 200 (#1102). The coordinator numbers this doc before
-> any PR. It stacks lanes A1 (scorer, #1103), A2 (evidence, #1104) and A3
-> (replay, #1105) into one linear history, cut into four reviewable chunks.
+> Sprint lane A4 of Epic 200 (#1102). It stacks lanes A1 (scorer, #1103,
+> design 279), A2 (evidence, #1104, design 280) and A3 (replay, #1105,
+> design 281) into one linear history, cut into four reviewable chunks.
 
 ## Problem
 
@@ -75,27 +75,26 @@ All vitest `worker`; no Playwright (no screen, no server hop).
 
 ## Issues
 
-- Closes: none (the sprint's issues are the coordinator's). Opens: none from
-  a cloud lane; this lane's questions are the A4 section of `QUESTIONS.md`.
+- Closes: none; #1102 stays open for what the Call still needs. Opens:
+  none.
 
-## Cut points
+## The pull requests
 
-The last commit of each chunk, where the four pull requests are cut. At each
-one `npx vitest run --project worker test/call/` and `tsc` pass and the
-structure diagram is current.
+The four chunks are the first four of the Call's stacked pull requests, each
+based on the one before, and each passes `tsc` and its Call tests at its
+head with the structure diagram current:
 
-| chunk | last commit | what it ends on                                   | Call tests |
-| ----- | ----------- | ------------------------------------------------- | ---------- |
-| 1     | `35b50a3`   | the result carries the count and the warm runs    | 172        |
-| 2     | `e1751e5`   | A2's questions in `QUESTIONS.md`, diagram redrawn | 240        |
-| 3     | `49dd04f`   | A3's questions in `QUESTIONS.md`, diagram redrawn | 330        |
-| 4     | branch head | this doc's numbers, after `7f932d7`               | 359        |
+| PR  | branch               | what it carries                                                      |
+| --- | -------------------- | -------------------------------------------------------------------- |
+| 1   | `feat/call-scorer`   | the skeleton, the scorer and the contract changes (design 279)       |
+| 2   | `feat/call-evidence` | the evidence lines and B2's view model (design 280)                  |
+| 3   | `feat/call-replay`   | the replay harness and its release check's tolerance (design 281)    |
+| 4   | `feat/call-wiring`   | the wiring, and the contract fold's design (this doc and design 301) |
 
-A lane's commits that touched `QUESTIONS.md` or the generated diagram were
-picked with this branch's side of those two files, so each pick was clean.
-Each chunk then ends on one commit that adds the lane's section and
-regenerates the diagram. A2's and A3's lane commits do not typecheck against
-the new contract until their chunk's adapting commit; the cut points do.
+The request (design 303), the screens (design 302) and the acceptance suite
+(design 282) follow on the same stack. A2's and A3's lane commits do not
+typecheck against the new contract until their chunk's adapting commit; the
+pull requests' heads do.
 
 ## Replay report
 
@@ -122,17 +121,28 @@ not a finding about the scorer. The report shows only that the scorer, the
 harness and the release check run end to end and are reproducible. Real
 numbers wait for the call log.
 
-## Open questions
+## Owner decisions
 
-Four, in `QUESTIONS.md` under A4:
+The owner answered the four on 2026-11-27 (#1102). Numbered as the lane
+asked them.
 
-1. A piece's line never reaches the cohort's share or the estimate: the
-   band's fact is on every piece and outranks both (A1 Q16 meets A2 Q9).
-2. Whether a result below the threshold offers a kit: the scorer fills one,
-   `b2View` lists it, replay counts none.
-3. What the warm-runs fact reads: the Call's own counted runs, the group a
-   piece was worn as, the closet's estimate today.
-4. The D-rows for #1103's Q14 and Q3 are owed with the scorer's PR.
+- **Q1, a piece's line never reached the cohort's share or the estimate**
+  (the band's fact on every piece outranked both: design 279's Q16 met
+  design 280's Q9): fix it now. The band's fact moves from every piece to
+  result-level evidence, so a piece's evidence holds only facts about the
+  piece or its group and the approved strength order falls through to the
+  cohort and the estimate. Built as design 301: a borrowed Call's pieces
+  read `CLIMATE COHORT · [90%] AT [77–86°]`, then `WORKS AT […]`, then
+  `NO VERDICTS YET`, and `test/call/wiring/evidence.test.ts` pins them.
+- **Q2, a result below the threshold:** ranking, no kit. The scorer keeps
+  ranking and returns no kit, so the scorer, the view model and replay
+  agree. What C0b's teaser shows is decided with the screen (#457).
+- **Q3, what the warm-runs fact reads:** stands as built. The runs are the
+  Call's own counted runs in its band and class; each piece is named once
+  with the group it was worn as; its estimate is the closet's today, and
+  absent for a piece the closet no longer holds.
+- **Q4, the D-rows for design 279's Q3 and Q14:** written with the
+  scorer's PR, as D-211.
 
 Not changed here: `ENGINE_VERSION` stays `scorer-1` (no version has served
 a Call, and no score moved). `eval/call/run.ts` now takes

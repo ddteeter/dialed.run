@@ -13,7 +13,7 @@ import {
 import { SCORER_READS, score } from "../../src/modules/call/scorer";
 
 /**
- * The Call's replay over the seeded personas (sprint lanes A3 and A4):
+ * The Call's replay over the seeded personas (designs 281 and 300):
  *
  *   npx tsx eval/call/run.ts [seed] [tolerance] [baseline]
  *
