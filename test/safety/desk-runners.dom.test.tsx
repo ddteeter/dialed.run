@@ -306,6 +306,21 @@ describe("D8's table", () => {
     expect(screen.getByRole("searchbox")).toHaveValue("ad");
   });
 
+  it("follows the URL's query when Back lands on another search (#1351)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<NextQuery queries={["ad", "bo"]} />);
+    const field = screen.getByRole("searchbox");
+    await user.clear(field);
+    await user.type(field, "typed");
+
+    // A render with the same query keeps what is being typed.
+    await user.click(screen.getByRole("button", { name: "Same query" }));
+    expect(field).toHaveValue("typed");
+
+    await user.click(screen.getByRole("button", { name: "Next query" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("bo");
+  });
+
   it("sets what the operator types in TYPE.field, at RADIUS.field", async () => {
     // tokens.js names the Desk search in both jobs (round 28 #1).
     await renderDesk({ filter: { filter: "all", query: "" } });
@@ -459,6 +474,46 @@ function NextList({
         ban={vi.fn<Props["ban"]>()}
         unban={vi.fn<Props["unban"]>()}
         keep={vi.fn<Props["keep"]>().mockResolvedValue({ kept: true })}
+        now={NOW_S}
+        sendLink={vi.fn<Props["sendLink"]>()}
+      />
+    </>
+  );
+}
+
+/**
+ * D8 under a URL whose query the test swaps, as Back between two searches
+ * does: "Next query" draws the next one, "Same query" draws this one again.
+ */
+function NextQuery({ queries }: Readonly<{ queries: readonly string[] }>) {
+  const [at, setAt] = useState(0);
+  const [, setDraws] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAt(at + 1);
+        }}
+      >
+        Next query
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setDraws((draws) => draws + 1);
+        }}
+      >
+        Same query
+      </button>
+      <DeskRunners
+        runners={[ada, bo]}
+        counts={COUNTS}
+        filter={{ filter: "all", query: queries[at] }}
+        rename={vi.fn<Props["rename"]>()}
+        ban={vi.fn<Props["ban"]>()}
+        unban={vi.fn<Props["unban"]>()}
+        keep={vi.fn<Props["keep"]>()}
         now={NOW_S}
         sendLink={vi.fn<Props["sendLink"]>()}
       />

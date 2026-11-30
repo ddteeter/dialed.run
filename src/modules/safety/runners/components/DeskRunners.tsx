@@ -157,7 +157,16 @@ function Search({
   counts,
 }: Readonly<{ filter: RunnersFilter; counts: RunnerCounts }>): JSX.Element {
   const navigate = useNavigate();
-  const [query, setQuery] = useState(filter.query ?? "");
+  const searched = filter.query ?? "";
+  const [query, setQuery] = useState(searched);
+  // Back between two searches keeps this mounted with a new `filter.query`
+  // (#1351): the field follows the URL's query, during render, rather
+  // than keeping the one it was first drawn with (`saved-switch.tsx`).
+  const [lastSearched, setLastSearched] = useState(searched);
+  if (searched !== lastSearched) {
+    setLastSearched(searched);
+    setQuery(searched);
+  }
   return (
     <form
       role="search"
