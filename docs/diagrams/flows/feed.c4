@@ -77,12 +77,30 @@ views {
     cf.app.feed.conditionsQuery -> cf.app.feed.consensus 'asks for the consensus there'
     // source: src/modules/feed/consensus/consensus.ts consensusAt (conditionsAt); src/modules/feed/conditions/conditions.ts conditionsAt, currentConditions
     cf.app.feed.consensus -> cf.app.feed.conditions 'asks for the conditions now'
-    // source: src/modules/feed/conditions/conditions.ts currentConditions, FRESH_BUCKETS (2); src/modules/weather/read.ts newestObservationAt
-    cf.app.feed.conditions -> cf.app.weather 'reads the newest cached observation, from this hour or the last' {
+    // source: src/modules/feed/conditions/conditions.ts currentConditions, nowReadingFor; src/modules/weather/forecast.ts forecastFor
+    cf.app.feed.conditions -> cf.app.weather 'asks for the reading here this hour, on the viewer\'s budget' {
       notes '''
-        It never calls the weather provider: it reads only the cache.
+        **Degrade, don\'t fail.** A spent budget or a provider that fails answers nothing, and there is no block at all, rather than an error or an empty block, which would say that nobody ran in these conditions. A provider failure goes to Sentry with the viewer; a spent budget does not.
+      '''
+    }
+    // source: src/modules/weather/forecast.ts forecast, freshForecastRow, FORECAST_MAX_AGE_S (3600)
+    cf.app.weather -> cf.weatherDb 'reads the stored reading, if it is under an hour old' {
+      notes '''
+        Never the observation cache: a reading for an hour in progress is partly forecast, and a run\'s weather is only cached once its hour has settled.
+      '''
+    }
+    // source: src/modules/weather/forecast.ts forecast; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
+    cf.app.weather -> provider 'asks for the reading now, when none is stored' {
+      notes '''
+        **It spends one of the viewer\'s 60 calls a day first.** A stored reading costs nothing, so one call serves every runner in the place for the hour.
 
-        **Degrade, don\'t fail.** With no observation, there is no block at all, rather than an error or an empty block, which would say that nobody ran in these conditions.
+        **Bounded.** The call times out after 10 seconds.
+      '''
+    }
+    // source: src/modules/weather/forecast.ts storeForecast
+    cf.app.weather -> cf.weatherDb 'stores the reading for the hour' {
+      notes '''
+        **Guard: the place and hour are the key.** A row already there is replaced only by a newer fetch, so two viewers asking at once leave the fresher reading.
       '''
     }
     // source: src/modules/feed/consensus/consensus.ts matchingEntriesStatement, bandBuckets, BAND_HALF_WIDTH_C (3), countableEntry, countsInTotals, WINDOW_DAYS (3 first); src/modules/safety/rules/visibility.ts publiclyVisibleEntry
