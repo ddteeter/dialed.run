@@ -52,14 +52,20 @@ describe("install scripts", () => {
     expect(manifest.engines.node).toBe("^24.20.0 || >=26");
   });
 
-  it("are allowed by bare name for exactly the locked packages that have one", () => {
+  it("are named by bare name for exactly the locked packages that have one", () => {
     const scripted = Object.entries(lock.packages)
       .filter(([, entry]) => entry.hasInstallScript === true)
       .map(([path]) => path.slice(path.lastIndexOf("node_modules/") + 13));
     expect(Object.keys(manifest.allowScripts).toSorted(byName)).toStrictEqual(
       [...new Set(scripted)].toSorted(byName),
     );
-    expect(Object.values(manifest.allowScripts).every(Boolean)).toBe(true);
+    // `false` refuses a package's script without failing the install.
+    // @sentry/cli's binary comes through its platform package, so its own
+    // script is refused (owner, 2026-11-30, #1244).
+    const refused = Object.entries(manifest.allowScripts)
+      .filter(([, isAllowed]) => !isAllowed)
+      .map(([name]) => name);
+    expect(refused).toStrictEqual(["@sentry/cli"]);
   });
 
   it("name no other package manager's allowlist", () => {
