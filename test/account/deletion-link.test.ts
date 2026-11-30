@@ -268,9 +268,8 @@ describe("sendDeletionLink, when a send does not finish (#1359, #1278)", () => {
     await vi.waitFor(async () => {
       expect(await linkRows()).toHaveLength(1);
     });
-    expect(await linkRows()).toMatchObject([
-      { expiresAt: NOW + LINK_SEND_WINDOW_S },
-    ]);
+    // Ten minutes from the press (design 307), not the link's week.
+    expect(await linkRows()).toMatchObject([{ expiresAt: NOW + 10 * 60 }]);
     expect(
       await sendDeletionLink(db, userId, mail, NOW + LINK_SEND_WINDOW_S - 1),
     ).toStrictEqual({ status: "refused" });
