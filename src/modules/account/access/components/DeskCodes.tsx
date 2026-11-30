@@ -8,6 +8,7 @@ import {
   FormElement,
   FormEnd,
   FormStatus,
+  inFlight,
   Mono,
   MONO_CASED_CLASS,
   TextField,
@@ -25,10 +26,17 @@ import { ageLabel, useRowAction, type RowAction } from "./desk-rows";
 export const UNDO_WINDOW_MS = 10_000;
 
 /**
+Whether a code was revoked: it carries when.
+*/
+function isRevoked(code: DeskCode): boolean {
+  return code.revokedAt !== undefined;
+}
+
+/**
 Whether a code can still let anyone in.
 */
 function isActive(code: DeskCode): boolean {
-  return !code.isRevoked && code.usedBy.length < code.maxUses;
+  return !isRevoked(code) && code.usedBy.length < code.maxUses;
 }
 
 /**
@@ -50,7 +58,7 @@ export function orderedCodes(
   codes: readonly DeskCode[],
   holding: string | undefined,
 ): DeskCode[] {
-  const isStaying = (code: DeskCode) => !code.isRevoked || code.id === holding;
+  const isStaying = (code: DeskCode) => !isRevoked(code) || code.id === holding;
   return [
     ...codes.filter((code) => isStaying(code)),
     ...codes.filter((code) => !isStaying(code)),
@@ -131,6 +139,25 @@ function useReleaseHold(
 }
 
 /**
+ * A held row's Undo (#1347): the restore carries the revoke the row shows,
+ * so a late duplicate cannot restore a code revoked again since. The row
+ * is held from the press of Revoke, before the revoke is back; until the
+ * reload brings its time there is nothing to hold the restore to, and the
+ * Undo is busy, which also keeps it from racing the revoke it undoes.
+ */
+function undoOf(
+  code: DeskCode,
+  run: (data: { id: string; revokedAt: number }) => void,
+): (() => void) | undefined {
+  const { id, revokedAt } = code;
+  return revokedAt === undefined
+    ? undefined
+    : () => {
+        run({ id, revokedAt });
+      };
+}
+
+/**
  * What a code's actions cell says: Undo while its revoke can still be
  * taken back, its two actions while it works, and why not once it does
  * not.
@@ -146,7 +173,10 @@ function CodeActions({
   isHeld: boolean;
   onCopy: () => void;
   onRevoke: () => void;
-  onUndo: () => void;
+  /**
+  `undefined` while the revoke is still on its way (`undoOf`).
+  */
+  onUndo: (() => void) | undefined;
 }>): JSX.Element {
   if (isHeld) {
     // D-92, round 29 #5: from T1 roles, never opacity — REVOKED in
@@ -160,6 +190,7 @@ function CodeActions({
           type="button"
           className="target font-semibold text-ink underline"
           onClick={onUndo}
+          {...inFlight(onUndo === undefined)}
         >
           Undo
         </button>
@@ -167,7 +198,7 @@ function CodeActions({
     );
   }
   // Round 29 #14: USED and REVOKED in `--quiet`, as the STATE column is.
-  if (code.isRevoked) {
+  if (isRevoked(code)) {
     return (
       <Mono step="xs" className="text-quiet">
         Revoked
@@ -267,7 +298,7 @@ function CodeRow({
   state: CodeRowState;
   onCopy: () => void;
   onRevoke: () => void;
-  onUndo: () => void;
+  onUndo: (() => void) | undefined;
   /**
   "+ N more": opens the code in the detail pane (R55·200).
   */
@@ -277,7 +308,7 @@ function CodeRow({
   */
   band: JSX.Element | undefined;
 }>): JSX.Element {
-  const isStruck = code.isRevoked || state.isHeld;
+  const isStruck = isRevoked(code) || state.isHeld;
   const tone = isActive(code) && !state.isHeld ? "text-ink" : "text-quiet";
   // Round 29 #5: a revoked code is struck through in `--quiet`, held or at
   // the foot — the strike carries the meaning without colour.
@@ -530,7 +561,10 @@ type CodeActions = Readonly<{
     data: { label: string; maxUses: number; idempotencyKey: string };
   }) => Promise<{ code: string }>;
   revoke: RowAction;
-  restore: RowAction;
+  /**
+  Undo carries the revoke it undoes (#1347).
+  */
+  restore: RowAction<{ id: string; revokedAt: number }>;
 }>;
 
 /**
@@ -657,11 +691,9 @@ function CodesSection({
               }}
               onRevoke={() => {
                 setHolding(code.id);
-                revoking.run(code.id);
+                revoking.run({ id: code.id });
               }}
-              onUndo={() => {
-                undoing.run(code.id);
-              }}
+              onUndo={undoOf(code, undoing.run)}
               onMore={() => {
                 setOpenId(code.id);
               }}
