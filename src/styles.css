@@ -250,6 +250,23 @@ body {
 }
 
 /*
+ * Every button that works shows the pointer (#1349), rather than each one
+ * opting in with `cursor-pointer`: Tailwind v4's preflight left `<button>`
+ * on the arrow, and about thirty of them never opted in (Import from
+ * Garmin's Import, #1266, among them). A button at rest says so with
+ * `aria-disabled`, never `disabled` (`.claude/rules/ui.md`), so that is
+ * what keeps the arrow. In `base`, so a utility still wins: a pending
+ * `SubmitButton`'s `cursor-default` holds. `test/ui/cursor-css.dom.test.tsx`
+ * pins this, and the e2e Tab walk reports a button it reaches without it.
+ */
+@layer base {
+  button:not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/*
  * The browser's own clear button on a search field (#632 E2-05), on every
  * `type="search"` input at once rather than per field: a glyph in a colour
  * the palette does not have, at a weight the icon pack does not draw, set

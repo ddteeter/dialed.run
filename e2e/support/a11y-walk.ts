@@ -169,6 +169,19 @@ export function installWalk(origin: string): void {
       );
     },
 
+    /*
+     * A button that works and does not look it (#1349): `styles.css`
+     * gives every enabled button the pointer, so one without it took it
+     * off. One at rest (`aria-disabled`) keeps the arrow.
+     */
+    lacksPointer(element: Element): boolean {
+      return (
+        element.matches("button, [role=button]") &&
+        !element.matches("[aria-disabled=true]") &&
+        getComputedStyle(element).cursor !== "pointer"
+      );
+    },
+
     hasRing(element: Element): boolean {
       const style = getComputedStyle(element);
       return (
@@ -287,6 +300,9 @@ export function installWalk(origin: string): void {
         : owners.slice(1).filter((owner) => geometry.isDrawn(owner));
       if (shown.every((owner) => !geometry.isUncovered(owner))) {
         state.findings.push(finding("focus-obscured", element));
+      }
+      if (geometry.lacksPointer(element)) {
+        state.findings.push(finding("button-cursor", element));
       }
     },
 

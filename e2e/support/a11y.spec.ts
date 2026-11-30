@@ -109,6 +109,7 @@ test("checks a state a spec only asserts on, once its expect passes (R-189)", as
 const END_RULES = new Set([
   "focus-ring",
   "focus-obscured",
+  "button-cursor",
   "focus-trap",
   "tab-order",
   "tab-unreached",
@@ -118,14 +119,16 @@ const END_RULES = new Set([
 
 const RING = `<style>
   :focus-visible { outline: 2px solid #000; outline-offset: 2px }
+  button:not([aria-disabled="true"]) { cursor: pointer }
   .field-box:has(:focus-visible) { outline: 2px solid #000 }
   .field-box :focus-visible, .noring:focus-visible { outline: none }
 </style>`;
 
 /*
  * The walk's problems, one each: a covered control, a ring taken off, a
- * positive tabindex, a mouse-only link and a clickable <div>. Around
- * them, what must pass: a radio group (Tab reaches one), a field-box
+ * positive tabindex, a button without the pointer, a mouse-only link and
+ * a clickable <div>. Around them, what must pass: a button at rest on the
+ * arrow, a radio group (Tab reaches one), a field-box
  * input whose box draws the ring, and a hidden file input.
  */
 const WALK = `<!doctype html>
@@ -138,6 +141,8 @@ const WALK = `<!doctype html>
     <button class="one">One</button>
     <button class="noring">Ringless</button>
     <button class="jump" tabindex="2">Jump</button>
+    <button class="arrow" style="cursor:default">Arrow</button>
+    <button class="resting" aria-disabled="true">Resting</button>
     <div class="fake" style="cursor:pointer">Fake</div>
     <a href="/x" tabindex="-1">Mouse only</a>
     <label><input type="radio" name="pick">A</label>
@@ -239,6 +244,7 @@ test("the Tab walk finds each planted problem, and only those", async ({
   a11y,
 }) => {
   expect(await endFindings(page, a11y, WALK)).toStrictEqual([
+    "button-cursor button.arrow",
     "focus-obscured button.under",
     "focus-ring button.noring",
     "tab-order button.jump",
