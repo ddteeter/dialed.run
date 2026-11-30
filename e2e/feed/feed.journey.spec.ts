@@ -240,14 +240,18 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     const card = theirs.first();
     await expect(card).toBeVisible();
     // FEED-9: the compact line tops Following — the Portland runners above
-    // matched at the city this runner just saved, in round 25's words.
+    // matched at the city this runner just saved, in round 25's words. It
+    // arrives after the posts (owner, 2026-11-30, design 306).
     const compact = page.locator('[data-part="compact-conditions"]');
     await expect(compact).toContainText("runners logged");
     await expect(compact).toContainText("in the last 3 days.");
-    // Its band is Visual Crossing's data, credited right under it (D-144).
-    await expect(
-      compact.locator("xpath=following-sibling::*[1]"),
-    ).toHaveAccessibleName("Weather data provided by Visual Crossing");
+    // Its band is Visual Crossing's data, credited right under it (D-144):
+    // drawn, and unheard, because the first post already said it (R-179).
+    const lineCredit = compact.locator("xpath=following-sibling::*[1]");
+    await expect(lineCredit).toHaveText(
+      "Weather data provided by Visual Crossing",
+    );
+    await expect(lineCredit).toHaveAttribute("aria-hidden", "true");
     // The author is their handle, "@" and all (FEED-10).
     await expect(card.locator('[data-part="author"]')).toContainText(
       `@${otherUsername}`,
@@ -260,14 +264,14 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     await expect(card.locator('[data-part="run-strip"]')).toContainText(
       "43–57° · light rain",
     );
-    // Visual Crossing's reading, credited beside it (FEED-8): drawn, as the
-    // licence asks, but unheard, because the compact line above already
-    // said it once for the feed (R-179).
+    // Visual Crossing's reading, credited beside it (FEED-8), and heard
+    // here: the first post with a reading carries the feed's one heard
+    // credit, so it never waits on the late line (R-179).
     const cardCredit = card.locator(
       "a[href='https://www.visualcrossing.com/']",
     );
     await expect(cardCredit).toBeVisible();
-    await expect(cardCredit).toHaveAttribute("aria-hidden", "true");
+    await expect(cardCredit).not.toHaveAttribute("aria-hidden");
     // ...their private entry never does (CLAUDE.md: private entries never
     // appear in feeds or consensus aggregates).
     await expect(theirs).toHaveCount(1);
