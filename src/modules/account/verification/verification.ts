@@ -13,12 +13,14 @@
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, ne } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { session, user, verification } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
 import { address } from "../../../lib/contracts/email-kinds";
 import { newUlid } from "../../../lib/ids";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import {
   firstColumnWhere,
   firstRowWhere,
@@ -40,11 +42,10 @@ import { type OutboxDebtOf, outboxInsert, oweOutbox } from "../../ops/outbox";
 import { settleOwedEmail } from "../../ops/owed-email";
 import {
   CONFIRM_PURPOSES,
-  didClaimEmailLink,
+  emailLinkSpend,
   emailLinkWrite,
   issueEmailLink,
   readEmailLink,
-  releaseEmailLink,
   type ConfirmPurpose,
   type ReadLink,
 } from "./email-links";
@@ -314,22 +315,23 @@ function otherSessionsOf(userId: string, keep: string | undefined) {
 }
 
 /**
- * The link's work, once it is claimed. A failure hands the link back, so
- * the runner's next tap tries again rather than reading "already used" for
- * a change that never landed.
+ * The link's spend and its work, in one batch (law 2, as #1271 did for the
+ * deletion link): the spend is guarded, so a link another press spent
+ * first writes nothing and reads used, and a batch that fails spends
+ * nothing, so the runner's next tap tries again rather than reading
+ * "already used" for a change that never landed.
  */
-async function spendClaimed(
+async function didSpendWith(
   db: Db,
   link: ReadLink,
   now: number,
-  work: () => Promise<unknown>,
-): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    await releaseEmailLink(db, link, now);
-    throw error;
-  }
+  work: readonly [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+): Promise<boolean> {
+  const written = await runGuarded(db, [
+    ...guarded(db, emailLinkSpend(db, link, now), "link-spent"),
+    ...work,
+  ]);
+  return written.ok;
 }
 
 export interface ConfirmOptions {
@@ -407,9 +409,9 @@ export async function readEmailLanding(
  * session is signed out — whoever else holds one was signed in to the old
  * address — and every reset or confirm link still open is withdrawn.
  *
- * Claim, then work (law 2): two tabs pressing one link's button both
- * read it unspent, and only the one whose claim lands acts on it. The other hears
- * it was used.
+ * Claim and work in one batch (law 2, `didSpendWith`): two tabs pressing one
+ * link's button both read it unspent, and only the one whose spend lands
+ * acts on it. The other hears it was used.
  */
 export async function confirmEmail(
   db: PrimaryCoreDb,
@@ -428,24 +430,20 @@ export async function confirmEmail(
   };
 
   if (link.purpose === "verify") {
-    if (!(await didClaimEmailLink(db, link, now))) return USED;
     const productLink = oweOutbox({
       kind: "product_link",
       payload: { userId: link.userId },
     });
-    await spendClaimed(db, link, now, () =>
-      db.batch([
-        db
-          .update(user)
-          .set({ emailVerified: true, updatedAt })
-          .where(eq(user.id, link.userId)),
-        outboxInsert(db, productLink, now),
-      ]),
-    );
-    return confirmed;
+    const isSpent = await didSpendWith(db, link, now, [
+      db
+        .update(user)
+        .set({ emailVerified: true, updatedAt })
+        .where(eq(user.id, link.userId)),
+      outboxInsert(db, productLink, now),
+    ]);
+    return isSpent ? confirmed : USED;
   }
 
-  if (!(await didClaimEmailLink(db, link, now))) return USED;
   const notice = oweOutbox(
     emailDebt(
       {
@@ -466,24 +464,23 @@ export async function confirmEmail(
     eq(emailVerifications.userId, link.userId),
     eq(emailVerifications.purpose, "verify"),
   );
-  await spendClaimed(db, link, now, () =>
-    db.batch([
-      db
-        .update(user)
-        .set({ email: link.email, emailVerified: true, updatedAt })
-        .where(eq(user.id, link.userId)),
-      // batch-unguarded -- a runner signed in on this device alone has no other
-      // session to end, and the move before it does not read them
-      db
-        .delete(session)
-        .where(otherSessionsOf(link.userId, options.currentSessionId)),
-      // batch-unguarded -- a runner with no reset link open has none to delete,
-      // and nothing beside it reads one
-      db.delete(verification).where(openResets),
-      db.delete(emailVerifications).where(openConfirm),
-      outboxInsert(db, notice, now),
-    ]),
-  );
+  const isSpent = await didSpendWith(db, link, now, [
+    db
+      .update(user)
+      .set({ email: link.email, emailVerified: true, updatedAt })
+      .where(eq(user.id, link.userId)),
+    // batch-unguarded -- a runner signed in on this device alone has no other
+    // session to end, and the move before it does not read them
+    db
+      .delete(session)
+      .where(otherSessionsOf(link.userId, options.currentSessionId)),
+    // batch-unguarded -- a runner with no reset link open has none to delete,
+    // and nothing beside it reads one
+    db.delete(verification).where(openResets),
+    db.delete(emailVerifications).where(openConfirm),
+    outboxInsert(db, notice, now),
+  ]);
+  if (!isSpent) return USED;
   await settleOwedEmail(db, notice, options.report);
   return confirmed;
 }

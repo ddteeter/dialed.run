@@ -243,55 +243,16 @@ function unspent(link: ReadLink) {
 }
 
 /**
- * Spend a link (law 2, claim then work): `true` only for the one caller
- * whose update claimed it. Two tabs opening the same link at once both
- * read it unspent; only one of them may then act on it.
- */
-export async function didClaimEmailLink(
-  db: Db,
-  link: ReadLink,
-  now = nowSeconds(),
-): Promise<boolean> {
-  const claimed = await emailLinkSpend(db, link, now).returning({
-    userId: emailVerifications.userId,
-  });
-  return claimed.length > 0;
-}
-
-/**
- * The spend itself, unsent, for a caller whose batch writes the work the
- * link authorises: guarded there, the claim and the work land together or
- * not at all, and nothing has to hand the link back.
+ * Spend a link (law 2), unsent, for the batch that writes the work it
+ * authorises: guarded there, the spend and the work land together or not
+ * at all, and nothing has to hand the link back. Two tabs opening one
+ * link both read it unspent; only one spend lands.
  */
 export function emailLinkSpend(db: Db, link: ReadLink, now: number) {
   return db
     .update(emailVerifications)
     .set({ usedAt: now })
     .where(unspent(link));
-}
-
-/**
- * Hand a claimed link back, when the work it authorised did not land —
- * so the runner's next tap tries again rather than reading "already
- * used" for a change that never happened. Only this claim's own stamp is
- * undone.
- */
-export async function releaseEmailLink(
-  db: Db,
-  link: ReadLink,
-  now: number,
-): Promise<void> {
-  await db
-    .update(emailVerifications)
-    .set({ usedAt: sql`NULL` })
-    .where(
-      and(
-        eq(emailVerifications.userId, link.userId),
-        eq(emailVerifications.purpose, link.purpose),
-        eq(emailVerifications.tokenHash, link.tokenHash),
-        eq(emailVerifications.usedAt, now),
-      ),
-    );
 }
 
 /**

@@ -625,7 +625,7 @@ describe("confirmEmail, when two open one link (law 2)", () => {
     expect(moved.email).toBe("twice@example.com");
   });
 
-  it("hands the link back when the change it authorised does not land", async () => {
+  it("spends nothing when the batch that moves the account fails", async () => {
     const { userId, email } = await seedUser();
     const token = await issueEmailLink(
       db,
@@ -639,6 +639,8 @@ describe("confirmEmail, when two open one link (law 2)", () => {
     await expect(confirmEmail(db, token, {}, NOW + 1)).rejects.toThrow(
       "D1 down",
     );
+    // One batch: the spend rode in it, so nothing ran on its own first.
+    expect(batch).toHaveBeenCalledTimes(1);
     batch.mockRestore();
 
     const unmoved = await emailOf(userId);
@@ -652,28 +654,22 @@ describe("confirmEmail, when two open one link (law 2)", () => {
     });
   });
 
-  it("hands a verify link back too, and only its own claim", async () => {
+  it("spends nothing when the batch that confirms the address fails (#1344)", async () => {
     const { userId, email } = await seedUser({ isVerified: false });
     const token = await issueEmailLink(
       db,
       { userId, purpose: "verify", email },
       NOW,
     );
-    const update = vi.spyOn(db, "update");
-    // The first update is the claim; the second, the confirm, fails.
-    update.mockImplementationOnce((table) => {
-      update.mockRestore();
-      const claim = db.update(table);
-      vi.spyOn(db, "update").mockImplementationOnce(() => {
-        throw new Error("D1 down");
-      });
-      return claim;
-    });
+    const batch = vi
+      .spyOn(db, "batch")
+      .mockRejectedValueOnce(new Error("D1 down"));
 
     await expect(confirmEmail(db, token, {}, NOW + 1)).rejects.toThrow(
       "D1 down",
     );
-    vi.restoreAllMocks();
+    expect(batch).toHaveBeenCalledTimes(1);
+    batch.mockRestore();
 
     expect(await emailOf(userId)).toMatchObject({ isVerified: false });
     expect(await readEmailLink(db, token, CONFIRM_PURPOSES)).toMatchObject({
@@ -683,6 +679,40 @@ describe("confirmEmail, when two open one link (law 2)", () => {
     expect(
       await db.select().from(outbox).where(eq(outbox.dedupeKey, userId)),
     ).toStrictEqual([]);
+    expect(await confirmEmail(db, token, {}, NOW + 2)).toMatchObject({
+      state: "confirmed",
+    });
+  });
+
+  it("does none of the work for a link spent since it was read", async () => {
+    const { userId } = await seedUser();
+    const token = await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "late@example.com" },
+      NOW,
+    );
+    // Another tab's spend lands between this press's read and its batch.
+    const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
+    const batch = vi.spyOn(db, "batch");
+    batch.mockImplementationOnce(async (items) => {
+      batch.mockRestore();
+      if (link === undefined) throw new Error("no link");
+      await db
+        .update(emailVerifications)
+        .set({ usedAt: NOW })
+        .where(eq(emailVerifications.tokenHash, link.tokenHash));
+      return db.batch(items);
+    });
+    const send = vi.spyOn(env.EMAIL, "send");
+
+    expect(await confirmEmail(db, token, {}, NOW + 1)).toStrictEqual({
+      state: "used",
+    });
+    expect(send).not.toHaveBeenCalled();
+    send.mockRestore();
+    const unmovedEmail = await emailOf(userId);
+    expect(unmovedEmail.email).not.toBe("late@example.com");
+    expect(await db.select().from(outbox)).toHaveLength(0);
   });
 });
 
