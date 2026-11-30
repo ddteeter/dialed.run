@@ -10,7 +10,7 @@ import {
   defaultFeedTab,
   Feed,
 } from "../../src/modules/feed/following/components/Feed";
-import { lineOrNothing } from "../../src/modules/feed/consensus/components/CompactConditions";
+import { lineOrNothing } from "../../src/modules/feed/late-line";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
 import type { FeedItem } from "../../src/modules/feed/following/feed";
 import {

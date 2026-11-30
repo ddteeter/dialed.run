@@ -49,24 +49,6 @@ export function CompactConditions({
 }
 
 /**
- * The line's request, as the loader hands it over: never rejecting. The
- * server function answers nothing for a weather or match failure already;
- * this covers the request itself being dropped, which would otherwise
- * reach the screen's error boundary over a line that only adds.
- */
-export async function lineOrNothing(
-  line: Promise<Matched | undefined>,
-): Promise<Matched | undefined> {
-  let settled: Matched | undefined;
-  try {
-    settled = await line;
-  } catch {
-    // Dropped: no line, which is what an absent line already says.
-  }
-  return settled;
-}
-
-/**
  * The line as the Following feed's loader hands it over: a promise it did
  * not wait for (owner, 2026-11-30), because the reading for now can cost a
  * provider call (design 306). Nothing is drawn until it settles, and

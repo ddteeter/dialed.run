@@ -6,7 +6,6 @@ import {
   resendConfirmationFn,
 } from "../../modules/account/functions";
 import { getSession } from "../../modules/auth/functions";
-import { lineOrNothing } from "../../modules/feed/consensus/components/CompactConditions";
 import { Feed } from "../../modules/feed/following/components/Feed";
 import {
   compactConditionsQuery,
@@ -17,7 +16,7 @@ import {
   viewerUnitsQuery,
   yourConditionsQuery,
 } from "../../modules/feed/functions";
-import { requireSignedIn } from "../../modules/feed/client";
+import { lineOrNothing, requireSignedIn } from "../../modules/feed/client";
 import { geolocate } from "../../modules/onboarding/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";

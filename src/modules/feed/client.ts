@@ -10,6 +10,7 @@ export { publicProfileSearch } from "./inputs";
 export { attachSearch, verdictSearch } from "./kit-push";
 export { entryReportLabel } from "./posted";
 export { kitOrNotFound, publicKitHead } from "./public-web/public-kit-shape";
+export { lineOrNothing } from "./late-line";
 export {
   profileOrNotFound,
   publicProfileHead,

@@ -3,6 +3,7 @@
  * `feed` and `src/server.ts` import from it.
  */
 export { compactConditions } from "./compact-conditions";
+export type { CompactConditions } from "./compact-conditions";
 export { conditionsHome } from "./home";
 export { consensusAt } from "./consensus";
 export { bandsAscending, tallyCoverage, type CoverageBand } from "./coverage";
