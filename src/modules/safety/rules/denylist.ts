@@ -209,14 +209,15 @@ export async function undenyDomain(
   domain: string,
   createdAt: number,
 ): Promise<void> {
-  await db()
-    .delete(domainDenylist)
-    .where(
-      and(
-        eq(domainDenylist.domain, domain),
-        eq(domainDenylist.createdAt, createdAt),
-      ),
-    );
+  await db().delete(domainDenylist).where(denialAt(domain, createdAt));
+}
+
+// The row a denial is: its domain, and when it was added.
+function denialAt(domain: string, createdAt: number) {
+  return and(
+    eq(domainDenylist.domain, domain),
+    eq(domainDenylist.createdAt, createdAt),
+  );
 }
 
 /**
