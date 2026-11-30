@@ -19,7 +19,7 @@ import {
   homeConditions,
 } from "../../../src/modules/call/request";
 import { score } from "../../../src/modules/call/scorer";
-import { captureException } from "../../../src/modules/ops";
+import { captureException } from "../../../src/modules/ops/sentry";
 
 const MS_PER_SECOND = 1000;
 

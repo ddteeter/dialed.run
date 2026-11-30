@@ -60,6 +60,7 @@ reach those names through their files.
 | `runs.ts`    | `runs/service.ts:233,508`; `runs/inputs.ts`; `runs/run-months.ts:7`; `feed/inputs.ts`                                                                                                                                           |
 | `feed.ts`    | `feed/inputs.ts`                                                                                                                                                                                                                |
 | `account.ts` | `auth/create-auth.ts:304`; `account/access/invites.ts:432` (`createInviteCode`); `account/handles/username.ts:441` (`claimUsername`); `account/verification/verification.ts:414` (`confirmEmail`); `lib/contracts/{access,age}` |
+| `home.ts`    | `onboarding/place-stamp-env.ts:7` (`placeStampsFromEnv`); `onboarding/profile.ts:130` (`saveFoundPlace`)                                                                                                                        |
 
 ## Contract touches
 
@@ -163,7 +164,7 @@ Known gaps, written down, not fixed:
 - The product's own zone fill after a place save asks `weather`'s
   `forecast()` (#1163), so it caches the hour of the save at the spec's
   place. No spec runs in that hour.
-- 282's deep-import table is unchanged: the binding adds none.
+- The binding adds one row to 282's deep-import table, `home.ts`.
 
 Traps met here:
 
