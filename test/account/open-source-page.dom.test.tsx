@@ -220,6 +220,15 @@ describe("OpenSourcePage", () => {
     ).toBe("P");
   });
 
+  it("counts one piece in the singular (#1348)", async () => {
+    await renderPage({
+      groups: [{ ...TYPE, pieces: TYPE.pieces.slice(0, 1) }],
+    });
+    expect(
+      screen.getByText(/Here are all 1 piece, grouped by licence/u),
+    ).toBeVisible();
+  });
+
   it("lists every group with its count in the contents, then the notices", async () => {
     await renderPage();
     const contents = screen.getByRole("navigation", { name: "Contents" });

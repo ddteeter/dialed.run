@@ -208,9 +208,22 @@ describe("when there is no key configured", () => {
 
     // Law 6: a failure has to land where a human eventually sees it. Two
     // photos, one line — a per-photo anomaly would bury the digest.
-    expect(anomalies).toHaveLength(1);
-    expect(anomalies[0]).toContain("OPENAI_API_KEY");
-    expect(anomalies[0]).toContain("2");
+    expect(anomalies).toStrictEqual([
+      "2 photos await screening; OPENAI_API_KEY is not set",
+    ]);
+  });
+
+  it("says one photo in the singular (#1348)", async () => {
+    const photoId = await pendingPhoto();
+    const anomalies: string[] = [];
+
+    const report = await retryPendingScreenings(undefined, anomalies);
+
+    expect(report).toMatchObject({ considered: 1, deferred: 1 });
+    expect(await statusOf(photoId)).toBe("pending");
+    expect(anomalies).toStrictEqual([
+      "1 photo awaits screening; OPENAI_API_KEY is not set",
+    ]);
   });
 
   it("says nothing at all when there is nothing waiting", async () => {

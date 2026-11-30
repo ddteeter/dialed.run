@@ -187,7 +187,7 @@ describe("a photo still pending a day after upload", () => {
     ]);
     expect(anomalies).toEqual([
       `1 of 1 photos still pending after a screening sweep: photo ${photoId}`,
-      `1 photos still pending a day after upload went to the Desk: photo ${photoId}`,
+      `1 photo still pending a day after upload went to the Desk: photo ${photoId}`,
     ]);
   });
 
@@ -214,7 +214,7 @@ describe("a photo still pending a day after upload", () => {
     ]);
     expect(anomalies).toEqual([
       `1 of 1 photos still pending after a screening sweep: photo ${photoId}`,
-      `1 photos still pending a day after upload went to the Desk: photo ${photoId}`,
+      `1 photo still pending a day after upload went to the Desk: photo ${photoId}`,
     ]);
   });
 
@@ -249,7 +249,7 @@ describe("a photo still pending a day after upload", () => {
     expect(row).toMatchObject({ subjectId: photoId, source: "missing_file" });
     expect(anomalies).toEqual([
       `1 of 1 photos still pending after a screening sweep: photo ${photoId} (missing)`,
-      `1 photos still pending a day after upload went to the Desk: photo ${photoId} (missing)`,
+      `1 photo still pending a day after upload went to the Desk: photo ${photoId} (missing)`,
     ]);
     // Ids only (law 7): never the storage key, which names the runner.
     expect(anomalies.join(" ")).not.toContain("entries/");

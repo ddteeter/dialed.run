@@ -1,3 +1,4 @@
+import { counted } from "../../../lib/counted";
 import type { JSX } from "react";
 import { useState } from "react";
 
@@ -173,9 +174,9 @@ export function TapListForm({
       <div className="flex items-center justify-between border-t border-hairline pt-3">
         {/* A count is a measured value, so it is mono — and the words are
             written in normal case because `Mono` uppercases in CSS, which
-            keeps the accessible name readable. "1 pieces" is design's copy
-            verbatim (rule 6); the whole-UI copy pass owns the plural. */}
-        <Mono>Closet: {ticked.size} pieces</Mono>
+            keeps the accessible name readable. One is "1 piece" (owner,
+            2026-11-30, #1348). */}
+        <Mono>Closet: {counted(ticked.size, "piece", "pieces")}</Mono>
         <Mono className="text-muted">
           {ticked.size >= ENOUGH_TO_START
             ? "Enough to start"

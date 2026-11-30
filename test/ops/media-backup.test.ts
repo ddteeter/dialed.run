@@ -215,12 +215,23 @@ describe("copying", () => {
     const copied = await backupBucket().list({ prefix });
     expect(copied.objects).toHaveLength(2);
     expect(anomalies).toStrictEqual([
-      "media-backup: 1 photos left for the next firing (2 a day)",
+      "media-backup: 1 photo left for the next firing (2 a day)",
     ]);
     // The next firing takes the rest.
     expect(await run(prefix, { maxCopies: 2 })).toStrictEqual([]);
     const all = await backupBucket().list({ prefix });
     expect(all.objects).toHaveLength(3);
+  });
+
+  it("says how many are left in the plural past one (#1348)", async () => {
+    const prefix = freshPrefix();
+    for (const name of ["a", "b", "c"]) {
+      await env.MEDIA.put(`${prefix}${name}`, name);
+    }
+
+    expect(await run(prefix, { maxCopies: 1 })).toStrictEqual([
+      "media-backup: 2 photos left for the next firing (1 a day)",
+    ]);
   });
 
   it("does not count a photo deleted between the listing and the copy", async () => {
@@ -279,7 +290,29 @@ describe("copying", () => {
 
     expect(await backupBucket().head(`${prefix}b`)).not.toBeNull();
     expect(anomalies).toStrictEqual([
-      "media-backup: 1 copies or deletes failed; the next firing retries them",
+      "media-backup: 1 copy or delete failed; the next firing retries it",
+    ]);
+  });
+
+  it("counts failures past one in the plural (#1348)", async () => {
+    const prefix = freshPrefix();
+    for (const name of ["a", "b"]) {
+      await env.MEDIA.put(`${prefix}${name}`, name);
+    }
+    const down: Pick<R2Bucket, "list" | "get"> = {
+      list: (options) => env.MEDIA.list(options),
+      get: () => Promise.reject(new Error("R2 is down")),
+    };
+    const anomalies: string[] = [];
+
+    await backUpMedia(
+      { source: down, backup: backupBucket(), quarantined: none },
+      anomalies,
+      { now: nowSeconds(), prefixes: [prefix] },
+    );
+
+    expect(anomalies).toStrictEqual([
+      "media-backup: 2 copies or deletes failed; the next firing retries them",
     ]);
   });
 });
@@ -388,7 +421,7 @@ describe("a photo deleted from MEDIA (#529)", () => {
 
     expect(await real.head(key)).not.toBeNull();
     expect(anomalies).toStrictEqual([
-      "media-backup: 1 copies or deletes failed; the next firing retries them",
+      "media-backup: 1 copy or delete failed; the next firing retries it",
     ]);
   });
 
@@ -413,7 +446,7 @@ describe("a photo deleted from MEDIA (#529)", () => {
     );
 
     expect(anomalies).toStrictEqual([
-      "media-backup: 1 copies or deletes failed; the next firing retries them",
+      "media-backup: 1 copy or delete failed; the next firing retries it",
     ]);
   });
 });
@@ -550,7 +583,7 @@ describe("a photo a quarantine record covers (D-70)", () => {
     };
 
     expect(await runCovering(prefix, [key], refusing)).toStrictEqual([
-      "media-backup: 1 copies or deletes failed; the next firing retries them",
+      "media-backup: 1 copy or delete failed; the next firing retries it",
     ]);
     expect(await heldUnder(prefix)).toStrictEqual([key]);
 

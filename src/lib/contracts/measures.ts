@@ -9,6 +9,7 @@
  * Unit choice is display-only and stays here: R-6 will make it a user
  * preference, and the contract keeps storing SI either way.
  */
+import { counted } from "../counted";
 import type { DistanceUnit, TempUnit, Units } from "./profile";
 import { bandLabel, formatTemp, tempInUnit } from "./temperature";
 import { formatTempRange as formatWorksAt } from "./thermal";
@@ -120,9 +121,9 @@ function clockParts(durationS: number): {
 export function spokenDuration(durationS: number): string {
   const { hours, minutes, seconds } = clockParts(durationS);
   const parts = [
-    counted(hours, "hour"),
-    counted(minutes, "minute"),
-    counted(seconds, "second"),
+    part(hours, "hour", "hours"),
+    part(minutes, "minute", "minutes"),
+    part(seconds, "second", "seconds"),
   ].filter((part) => part !== undefined);
   return parts.length === 0 ? "0 seconds" : parts.join(" ");
 }
@@ -130,9 +131,8 @@ export function spokenDuration(durationS: number): string {
 /**
  * "1 minute", "2 minutes"; nothing for none.
  */
-function counted(count: number, word: string): string | undefined {
-  if (count === 0) return undefined;
-  return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
+function part(count: number, one: string, many: string): string | undefined {
+  return count === 0 ? undefined : counted(count, one, many);
 }
 
 /**

@@ -14,6 +14,7 @@
  * And the case that never heals by itself (D-157, design 167): a photo
  * still pending a day after upload goes to the Desk (`stuck.ts`).
  */
+import { counted } from "../../../lib/counted";
 import { env } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 
@@ -80,7 +81,7 @@ export async function retryPendingScreenings(
     // owners keep seeing them; what would be wrong is screening them with
     // something that guesses. Said once, not once per photo.
     anomalies.push(
-      `${String(pending.length)} photos await screening; OPENAI_API_KEY is not set`,
+      `${counted(pending.length, "photo awaits", "photos await")} screening; OPENAI_API_KEY is not set`,
     );
   }
 
@@ -118,7 +119,7 @@ export async function retryPendingScreenings(
   report.escalated = escalated.length;
   if (escalated.length > 0) {
     anomalies.push(
-      `${String(escalated.length)} photos still pending a day after upload went to the Desk: ${namesOf(escalated)}`,
+      `${counted(escalated.length, "photo", "photos")} still pending a day after upload went to the Desk: ${namesOf(escalated)}`,
     );
   }
   return report;

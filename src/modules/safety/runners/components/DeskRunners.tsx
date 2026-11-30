@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
@@ -18,7 +19,6 @@ import {
   useFormSubmit,
   DeskForm,
   PickOne,
-  counted,
 } from "../../../../ui";
 import {
   CLOSURE_HAIRLINES,
@@ -136,7 +136,7 @@ export function metaLine(
 ): string {
   const query = filter.query ?? "";
   if (query === "" && filter.filter === "all") {
-    return `${String(counts.all)} accounts · newest first`;
+    return `${counted(counts.all, "account", "accounts")} · newest first`;
   }
   const matched = query === "" ? counts[filter.filter] : found;
   const among =
@@ -592,7 +592,7 @@ function RunnerHead({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
       </span>
       <StateTags runner={runner} />
       <Mono step="xs" className="text-muted">
-        {`${counted(runner.runs, "run")} · ${counted(runner.reports, "report")} on name · `}
+        {`${counted(runner.runs, "run", "runs")} · ${counted(runner.reports, "report", "reports")} on name · `}
         <span className="whitespace-nowrap">{`joined ${joinedLabel(runner.joinedAt)}`}</span>
       </Mono>
     </div>

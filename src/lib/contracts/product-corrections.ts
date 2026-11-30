@@ -98,7 +98,14 @@ const CORRECTION_COMPOSITION_MAX = 120;
 export const CORRECTION_NOTE_MAX = 280;
 export const CORRECTION_NOTE_COUNTER_FROM = 240;
 
-function textValue(max: number, noun: string) {
+/**
+ * Typed as the two limits rather than `number`, so the count in its
+ * message is one the compiler knows is never one (#1348).
+ */
+function textValue(
+  max: typeof CORRECTION_NAME_MAX | typeof CORRECTION_COMPOSITION_MAX,
+  noun: string,
+) {
   return z
     .string()
     .overwrite(withoutHiddenControls)

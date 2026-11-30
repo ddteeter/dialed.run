@@ -324,6 +324,14 @@ describe("coverage", () => {
     expect(rows[1]?.parentElement).toHaveClass("sr-only");
   });
 
+  it("says one verdict in the singular, in the head and in a band (#1114)", async () => {
+    await renderLadder(
+      <CallLadder ladder={ladderFrom([band(0), band(5, { cold: 1 })])} />,
+    );
+    expect(screen.getByText("1 verdict in all")).toBeVisible();
+    expect(bandRows()[1]).toHaveTextContent(/, 1 verdict$/u);
+  });
+
   it("labels coverage as text, never as a mark alone", async () => {
     // Design round 6 §AB gave coverage ink density, and the words stay:
     // "the counts are there so the reading never depends on the swatch".

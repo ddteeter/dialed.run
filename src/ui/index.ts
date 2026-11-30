@@ -17,7 +17,6 @@ export {
   RECORD_PANEL,
   RecordHead,
 } from "./DeskForm";
-export { counted } from "./counted";
 export { shortId } from "./short-id";
 export { DeskSplit, RailCard } from "./DeskSplit";
 export { Digits } from "./Digits";

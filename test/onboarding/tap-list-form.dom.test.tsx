@@ -200,7 +200,7 @@ describe("TapListForm", () => {
     renderForm();
 
     await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
-    expect(counter()).toHaveTextContent("Closet: 1 pieces");
+    expect(counter()).toHaveTextContent(/^Closet: 1 piece$/u);
 
     await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
     expect(screen.getByRole("checkbox", { name: "Beanie" })).not.toBeChecked();
@@ -219,7 +219,7 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("button", { name: "Fewer" }));
 
     expect(screen.queryByRole("checkbox", { name: "Singlet" })).toBeNull();
-    expect(counter()).toHaveTextContent("Closet: 1 pieces");
+    expect(counter()).toHaveTextContent(/^Closet: 1 piece$/u);
 
     await user.click(next());
     expect(save).toHaveBeenCalledWith({ data: { keys: ["singlet"] } });

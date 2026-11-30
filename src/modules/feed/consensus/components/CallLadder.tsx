@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
@@ -186,7 +187,7 @@ function Coverage({ ladder }: Readonly<{ ladder: Ladder }>): JSX.Element {
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="m-0 font-display text-heading">Your coverage</h2>
         <Mono step="xs" className="text-muted">
-          {`${String(ladder.verdictTotal)} verdicts in all`}
+          {`${counted(ladder.verdictTotal, "verdict", "verdicts")} in all`}
         </Mono>
       </div>
       <div aria-hidden="true" className="flex flex-col gap-1">
@@ -215,7 +216,7 @@ function Coverage({ ladder }: Readonly<{ ladder: Ladder }>): JSX.Element {
       <ul className="sr-only">
         {ladder.bands.map(({ band, coverage }) => (
           <li key={band.bandFloorC}>
-            {`${band.said}, ${coverage}, ${String(verdictsIn(band))} verdicts`}
+            {`${band.said}, ${coverage}, ${counted(verdictsIn(band), "verdict", "verdicts")}`}
           </li>
         ))}
       </ul>

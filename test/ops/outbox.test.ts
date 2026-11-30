@@ -936,6 +936,19 @@ describe("a listing's page cap", () => {
     await env.MEDIA.delete(await stored(prefix));
   });
 
+  it("says a cap of one page in the singular (#1348)", async () => {
+    const userId = newUlid();
+    const itemId = newUlid();
+    const prefix = `${photoKeyFor(userId, itemId)}/01V1/`;
+    await putUnder(prefix, 2);
+    await expect(
+      reconcileItemPhotos(db(), userId, itemId, 1, 1),
+    ).rejects.toStrictEqual(
+      new Error("listed 1 page under one prefix without reaching its end"),
+    );
+    await env.MEDIA.delete(await stored(prefix));
+  });
+
   it("reads a garment's listing to its end when it ends on the cap", async () => {
     const userId = newUlid();
     const itemId = newUlid();

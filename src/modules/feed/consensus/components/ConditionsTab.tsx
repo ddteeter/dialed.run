@@ -27,7 +27,7 @@ import {
   useControlAction,
   WeatherAttribution,
 } from "../../../../ui";
-import type { ConsensusBand, ConsensusResult } from "../consensus";
+import type { ConsensusBand, ConsensusResult, WindowDays } from "../consensus";
 import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
@@ -283,7 +283,7 @@ export function SameConditionsEyebrow({
   band,
   windowDays,
   units,
-}: Readonly<{ band: ConsensusBand; windowDays?: number; units: Units }>) {
+}: Readonly<{ band: ConsensusBand; windowDays?: WindowDays; units: Units }>) {
   // Drawn with the range in brackets, said in words (round 53 #162.3):
   // "38–46°" is read as a dash, a minus or nothing.
   const { said } = measuredLine(

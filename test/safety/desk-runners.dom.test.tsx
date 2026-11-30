@@ -242,6 +242,10 @@ describe("D8's table", () => {
     expect(metaLine({ filter: "all" }, 100, counts)).toBe(
       "412 accounts · newest first",
     );
+    // One account is one (#1348).
+    expect(metaLine({ filter: "all" }, 1, { ...counts, all: 1 })).toBe(
+      "1 account · newest first",
+    );
     expect(metaLine({ filter: "all", query: "" }, 100, counts)).toBe(
       "412 accounts · newest first",
     );

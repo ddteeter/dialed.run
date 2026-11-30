@@ -212,6 +212,32 @@ describe("a report cut at its limit (#390)", () => {
     expect(screen.queryByText(/Every product name/u)).toBeNull();
   });
 
+  it("says a cut at one product in the singular (#1348)", () => {
+    renderReport(duplicatesReport([], 1));
+    expect(
+      screen.getByText("No near-misses in the first 1 product."),
+    ).toBeVisible();
+  });
+
+  it("says a cut at one product in the singular when it found some", () => {
+    renderReport(
+      duplicatesReport(
+        [
+          candidate("Ciele", [
+            ["GoCap", 1],
+            ["Go Cap", 1],
+          ]),
+        ],
+        1,
+      ),
+    );
+    expect(
+      screen.getByText(
+        "Read the first 1 product only. Near-misses past them aren't shown.",
+      ),
+    ).toBeVisible();
+  });
+
   it("says nothing about a cut when the read was whole", () => {
     renderReport(duplicatesReport([]));
     expect(screen.queryByText(/products only/u)).toBeNull();

@@ -73,7 +73,9 @@ export const maxDecodedPixels = 4096 * 4096;
  * the size refusal beside it ("Photo must be 10 MB or smaller."), and in
  * megapixels, the unit a phone's camera settings use.
  */
-export const pixelBudgetRefusal = `Photo must be ${String(Math.floor(maxDecodedPixels / 1_000_000))} megapixels or smaller.`;
+const BUDGET_MEGAPIXELS = Math.floor(maxDecodedPixels / 1_000_000);
+
+export const pixelBudgetRefusal = `Photo must be ${String(BUDGET_MEGAPIXELS)} megapixels or smaller.`;
 
 /**
  * The long edge the browser scales a picked photo down to before upload
