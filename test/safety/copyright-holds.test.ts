@@ -22,6 +22,7 @@ import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { getEntryDetail } from "../../src/modules/feed/entries/entries";
+import { followingFeed } from "../../src/modules/feed/following/feed";
 import {
   deleteAfterCase,
   moderateContent,
@@ -257,6 +258,11 @@ describe("a copyright takedown hides (D-130)", () => {
     expect(await isPhotoVisible(key, author)).toBe(false);
     const detail = await getEntryDetail(entryId, author);
     expect(detail?.photoKeys).toStrictEqual([]);
+    // Their own Following card keeps the kit and drops the photo, as entry
+    // detail does: listing it would draw an image the photo route refuses.
+    const own = await followingFeed(author);
+    const card = own.items.find((item) => item.entryId === entryId);
+    expect(card?.photoKeys).toStrictEqual([]);
   });
 
   it("takes an entry out of every stranger's sight, and keeps its rows", async () => {
