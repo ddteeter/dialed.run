@@ -1,7 +1,7 @@
 /**
  * What the Call knows about the runner apart from their runs: the thermal
  * level they calibrated, and their home place for a forecast (design
- * sprint-a7). Read from `user_profiles`; a runner with no profile row has
+ * 303). Read from `user_profiles`; a runner with no profile row has
  * neither.
  */
 import { eq } from "drizzle-orm";
@@ -34,7 +34,7 @@ type RunnerRow = Awaited<ReturnType<typeof runnerRowOf>>[number];
 /**
  * The request's `runner`. The thermal level is absent until the runner
  * calibrates. `climateZone` is never set: nothing assigns a runner a zone
- * yet (QUESTIONS.md, A7 Q3), and the scorer backs off to the rung that
+ * yet (design 303, Q3), and the scorer backs off to the rung that
  * needs none.
  */
 export function runnerFrom(rows: readonly RunnerRow[]): CallRequest["runner"] {

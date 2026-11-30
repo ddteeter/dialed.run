@@ -7,7 +7,7 @@ import { aRunner, aStranger, resetTables } from "./fixtures";
 
 /**
  * The hour's conditions at the runner's home place. The fetch is handed
- * in (QUESTIONS.md, A7 Q2), so these tests hand in their own.
+ * in (design 303, Q2), so these tests hand in their own.
  */
 beforeEach(async () => {
   await resetTables();

@@ -15,7 +15,7 @@ import {
 
 /**
  * What a request costs to read. The statements do not grow with the
- * runner's history; the rows do (QUESTIONS.md, A7 Q5). And the weather
+ * runner's history; the rows do (design 303, Q5). And the weather
  * database is never asked: the copy in core holds each run's conditions.
  */
 beforeEach(async () => {

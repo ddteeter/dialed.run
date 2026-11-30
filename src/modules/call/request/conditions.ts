@@ -1,9 +1,9 @@
 /**
  * The hour's conditions at the runner's home place, as the Call takes
- * them (design sprint-a7).
+ * them (design 303).
  *
  * The fetch is handed in. `weather`'s `forecast` is not yet fit for the
- * Call (QUESTIONS.md, A7 Q2), so nothing here imports it: whoever wires a
+ * Call (design 303, Q2), so nothing here imports it: whoever wires a
  * route passes the fetch it may use, and where a failure is reported.
  */
 import { coreDb } from "../../../env";

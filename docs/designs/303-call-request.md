@@ -1,7 +1,7 @@
-# Design: sprint-a7 the Call's request, from the app's data
+# Design: 303 the Call's request, from the app's data
 
-> Sprint lane A7 of Epic 200 (#1102). The coordinator numbers this doc before
-> any PR. Built on the integrated stack (design sprint-a4).
+> Sprint lane A7 of Epic 200 (#1102). Built on the integrated stack (design
+> 300).
 
 ## Problem
 
@@ -89,21 +89,55 @@ All vitest `worker`, real D1, under `test/call/request/`; no Playwright
 
 ## Issues
 
-- Closes: none. Opens: none (a sprint lane opens no issues); the questions
-  are the A7 section of `QUESTIONS.md`.
+- Closes: none. Opens: none; the questions it raised are on #1164,
+  #1163, #1167, #1168 and #1169.
 
-## Open questions
+## Owner decisions
 
-1. The ladder counts a verdict as soon as its run's first hour is cached;
-   the copy holds it once the run settles. For that window the two counts
-   differ by one (#1164).
-2. `weather.forecast()` writes what it fetches into the shared observation
-   cache for good, and has no door for the runner's weather budget (#1163).
-3. Nothing assigns a climate zone (A1 Q9, parked).
-4. `listItems` also counts every piece's record, which the Call does not
-   read.
-5. The history has no cap: about 33 rows read for each judged run.
-6. A worn piece's group is the group its garment has today.
-7. Decided (owner, 2026-11-27): the two new readers are `own` in
-   `test/architecture/system-account.test.ts`, a protected path, so the PR
-   needs the owner's label.
+What reading the app's own data into a `CallRequest` raised, numbered as the
+lane asked them. Each is something another module, the schema or the owner
+settles; where it is still open, its issue is named.
+
+1. **The ladder and the Call count a verdict at different moments.** The
+   ladder (`coverageLadder`) counts a verdict once its run's first hour is
+   in the weather cache, over the runner's last 200 entries; the request
+   reads the copy in core (`run_conditions`, D-175), which holds a run once
+   every hour of it has settled (D-156). For a few hours after a run the
+   two can differ by one; for settled runs inside the ladder's window they
+   agree, and a test pins it. The Call stays on the copy, so it learns only
+   from settled weather and reads what the cohort rollup will count. Open
+   as #1164, decided with the wiring.
+2. **`weather.forecast()` is not yet fit for the Call.** It writes what it
+   fetches into the shared observation cache, and its daily budget has no
+   door outside `weather`. `homeConditions` takes the fetch as an argument,
+   imports nothing from `weather`, and answers no forecast when there is no
+   place or the fetch throws, which goes to the caller's `report`. The
+   cache half was #1163; a forecast path the Call can use is #1167.
+3. **Nothing assigns a climate zone.** Parked with the cohort cells table,
+   as design 279's Q9 is. `runner.climateZone` is absent on every request,
+   and a test pins it.
+4. **The closet's door reads more than the Call needs.** `listItems` also
+   runs `computeUserPerformance`, a second read of the runner's history the
+   Call does not use. It stays, through closet's door, so the estimate is
+   the closet's own; a lighter door is #1168.
+5. **The history has no cap.** Measured on local D1 with five pieces worn
+   on every run: five statements whatever the history, in three round
+   trips, and about 33 rows read for each judged run (20 by the request's
+   two history statements, 13 by the closet's record scan).
+   `test/call/request/request.scaling.test.ts` pins the statements. No cap
+   until a runner's history is large enough to matter, then an index and a
+   cap together: #1169.
+6. **The group a piece was worn as is the group it has today** (owner,
+   2026-11-27): as built. Nothing stores a piece's group with the run, so
+   re-filing a garment moves its past wears with it.
+7. **Two new readers of runner tables** (owner, 2026-11-27): both rows are
+   `own` in `test/architecture/system-account.test.ts`, in a commit of their
+   own. Each reads only rows whose `user_id` is the runner the request is
+   built for, as `feed/conditions/own-history.ts` does. The file is a
+   protected path, so the PR needs the owner's label.
+
+And one the owner ruled after a read-only review of the stack (2026-11-27,
+#1102): **a counted run whose copy fails its parse** is left out of the
+history and reported by its run id and failing fields, never their values,
+and the Call is built from the rest. The seam is `RequestDeps { report }`,
+`callRequestFor`'s third argument.

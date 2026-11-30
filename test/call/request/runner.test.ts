@@ -59,7 +59,7 @@ describe("the request's runner", () => {
     expect(await runnerOf(userId)).toStrictEqual({ thermalLevel: -1 });
   });
 
-  it("carries no climate zone: nothing assigns one yet (QUESTIONS.md, A7 Q3)", async () => {
+  it("carries no climate zone: nothing assigns one yet (design 303, Q3)", async () => {
     const userId = await aRunner({ thermalLevel: 1, lat: 44.98, lng: -93.27 });
 
     expect(await runnerOf(userId)).not.toHaveProperty("climateZone");

@@ -1,6 +1,6 @@
 /**
  * The runner's own runs, as the Call's personal layer reads them (design
- * sprint-a7): every run with a verdict and settled weather, each with what
+ * 303): every run with a verdict and settled weather, each with what
  * was worn on it.
  *
  * Read from `run_conditions`, the copy of each run's judged conditions in
@@ -8,8 +8,8 @@
  * `judged_feels_like_c` is the schema's own column: `judgedFeelsLikeC` in
  * SQL, pinned to the function by `test/feed/run-conditions-pin.test.ts`.
  * The copy holds a run's weather once every hour of it has settled
- * (D-156), which is later than the ladder first counts it (QUESTIONS.md,
- * A7 Q1).
+ * (D-156), which is later than the ladder first counts it (design 303,
+ * Q1).
  *
  * The runner's own layer: typed-weather runs count (owner, 2026-11-26,
  * #1103), private runs count, and nothing here reads an audience or a
@@ -81,7 +81,7 @@ export function countedRunsOf(db: CoreDb, runnerId: string) {
 
 /**
  * Every piece on every kit of the runner's, by run, with the garment's
- * category and layer as they are today (QUESTIONS.md, A7 Q6). Retired
+ * category and layer as they are today (design 303, Q6). Retired
  * garments are here: retiring a piece does not unwear it. A kit row whose
  * garment is gone joins to nothing and is left out.
  *
