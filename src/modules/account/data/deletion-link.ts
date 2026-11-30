@@ -343,8 +343,12 @@ export async function ageClosure(
   now = nowSeconds(),
 ): Promise<AgeClosure> {
   if (!isForAge) return { writes: () => [], email: undefined };
+  const fresh = now + DELETION_GRACE_S;
+  // The email's date only. The row's is decided in the statement (#1345):
+  // a pending row still there when the batch runs keeps its own, and one
+  // the runner withdrew since this read never lends it hers.
   const pending = await pendingDeletionOf(db, userId);
-  const purgeAfter = pending?.purgeAfter ?? now + DELETION_GRACE_S;
+  const purgeAfter = pending?.purgeAfter ?? fresh;
   const stored = await firstColumnWhere(
     db,
     userProfiles,
@@ -357,12 +361,13 @@ export async function ageClosure(
     writes: (database) => [
       // A runner who had asked keeps their cause and date: only the
       // marker is set, so the purge still knows the closure was for age.
+      // A fresh row is always a week on, whatever the read saw.
       database
         .insert(accountDeletions)
         .values({
           userId,
           requestedAt: now,
-          purgeAfter,
+          purgeAfter: fresh,
           cause: "under_18",
           closedUnder18At: now,
         })

@@ -577,6 +577,28 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
     ]);
   });
 
+  it("writes a week on when the runner withdrew their request since the read (#1345)", async () => {
+    const { userId } = await closedRunner();
+    await db
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW - 100, purgeAfter: NOW + 500 });
+    const closure = await ageClosure(db, userId, true, NOW);
+    // Keep lands between the read and the closure's batch.
+    await db
+      .delete(accountDeletions)
+      .where(eq(accountDeletions.userId, userId));
+    await run(closure.writes(db));
+    expect(await deletionRows()).toStrictEqual([
+      {
+        userId,
+        requestedAt: NOW,
+        purgeAfter: NOW + DELETION_GRACE_S,
+        cause: "under_18",
+        closedUnder18At: NOW,
+      },
+    ]);
+  });
+
   it("schedules and owes nothing for any other closure", async () => {
     const { userId } = await closedRunner();
     const closure = await ageClosure(db, userId, false, NOW);
