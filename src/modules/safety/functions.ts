@@ -64,13 +64,13 @@ import {
   unblockRunner,
 } from "./reports/blocks";
 import { deniedDomains, denyDomain, undenyDomain } from "./rules/denylist";
+import { denyDomainServerInput } from "./deny-domain-input";
 import {
   banUserInput,
   blockRunnerInput,
   copyrightHoldInput,
   deskKitInput,
   counterNoticeInput,
-  denyDomainInput,
   undenyDomainInput,
   fileReportInput,
   takedownRequestInput,
@@ -317,7 +317,7 @@ export const banUserAction = createServerFn({ method: "POST" })
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => denyDomainInput.parse(input))
+  .validator((input: unknown) => denyDomainServerInput.parse(input))
   .handler(async ({ data }) => {
     const addedBy = requireAdmin(await verifiedUserId());
     await denyDomain(data.domain, addedBy, data.reason);

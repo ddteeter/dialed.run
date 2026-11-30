@@ -1192,6 +1192,12 @@
       "project": "https://prettier.io"
     },
     {
+      "name": "tldts",
+      "version": "7.5.5",
+      "licence": "MIT",
+      "project": "https://github.com/remusao/tldts#readme"
+    },
+    {
       "name": "tsx",
       "version": "4.23.15",
       "licence": "MIT",
