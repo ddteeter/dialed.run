@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import {
 import { gaveUp, imports } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import { guarded } from "../../src/lib/sql/batch-guard";
 import { gaveUpRow } from "../gave-up-rows";
 import { batchOf, fakeMessage } from "../queue-fakes";
 
@@ -271,6 +272,32 @@ describe("giveUpEach", () => {
 
     expect(await db().select().from(gaveUp)).toStrictEqual([]);
     expect(message.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing, the Gave up row included, when a guard in the job's writes misses, and still acks", async () => {
+    // The job's row moved on between its read and this batch (#1327): the
+    // guarded write finds no `pending` import, as for one never there.
+    const h = handlers((job) => {
+      const pending = and(
+        eq(imports.id, job.id),
+        eq(imports.status, "pending"),
+      );
+      const failure = db()
+        .update(imports)
+        .set({ status: "failed" })
+        .where(pending);
+      return Promise.resolve({
+        subject: { kind: "import" as const, subjectId: job.id },
+        writes: [...guarded(db(), failure, "test-import-failure")],
+      });
+    });
+    const message = fakeMessage("d5", { id: newUlid() });
+
+    await giveUpEach(batchOf("q-dlq", [message]), jobSchema, h);
+
+    expect(await db().select().from(gaveUp)).toStrictEqual([]);
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledTimes(1);
   });
 
   it("asks nothing of a body that does not parse, and reports and acks it", async () => {

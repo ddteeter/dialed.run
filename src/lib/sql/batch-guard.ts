@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
-import type { drizzle } from "drizzle-orm/d1";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { isWriteStatement } from "./d1-session";
 
-type Db = ReturnType<typeof drizzle>;
+/**
+ * Any D1 handle: the guard needs only `select` and `batch`, so a handle
+ * typed without its `$client` (a dead-letter's, `lib/sql/gave-up.ts`)
+ * runs a guarded batch too.
+ */
+type Db = DrizzleD1Database<Record<string, unknown>>;
 
 /**
  * A guarded statement: a write that aborts its whole `db.batch()` when it

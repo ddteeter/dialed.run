@@ -688,6 +688,41 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     expect(await statusOf(importId)).toBe("failed");
   });
 
+  it.each([
+    ["concluded", { status: "done" as const, claimedBy: sql`NULL` }],
+    ["claimed", { status: "processing" as const, claimedBy: "another" }],
+  ])(
+    "leaves a row another message %s between its read and its batch to that message (#1327)",
+    async (_what, after) => {
+      const deps = makeDeps();
+      const userId = newUlid();
+      const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+      const raced = beforeNextWriteBatch(() =>
+        coreDb().update(imports).set(after).where(eq(imports.id, importId)),
+      );
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const { batch, wrapped } = fakeBatch([
+        { body: { type: "import", importId, claimId: newUlid() } },
+      ]);
+
+      await handleImportsDlqBatch(batch, deps, 4);
+
+      expect(raced.fired()).toBe(true);
+      const row = await importRowOf(importId);
+      expect(row?.status).toBe(after.status);
+      expect(row?.failureReason).toBeNull();
+      expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
+      expect(await gaveUpRow("import", importId)).toBeUndefined();
+      expect(
+        await expiryOf(userId, `imports/${userId}/${importId}.tcx`),
+      ).toBeUndefined();
+      // The end of the line for this message all the same: acked.
+      expect(wrapped[0]?.wasAcked).toBe(true);
+    },
+  );
+
   it("reports a dead-lettered reminder without inventing an import to fail", async () => {
     // A reminder has no user-visible entity to mark, so the DLQ handler's
     // import branch must not run for it — there is nothing to look up.
@@ -1308,6 +1343,31 @@ describe("claim, then work", () => {
     expect(row?.status).toBe("processing");
     expect(row?.failureReason).toBeNull();
     expect(reads).toBe(0);
+    expect(acked).toBe(true);
+    expect(await unreadNotificationCount(coreDb(), row?.userId ?? "")).toBe(0);
+  });
+
+  it("does not fail, past the parse limit, a row concluded between its read and its batch (#1327)", async () => {
+    const claimId = newUlid();
+    const importId = await leftProcessing(claimId);
+    beforeNextWriteBatch(() =>
+      coreDb()
+        .update(imports)
+        .set({ status: "done" })
+        .where(eq(imports.id, importId)),
+    );
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
+    const { row, acked } = await deliverAt(
+      importId,
+      MAX_PARSE_DELIVERIES + 1,
+      claimId,
+    );
+
+    expect(row?.status).toBe("done");
+    expect(row?.failureReason).toBeNull();
     expect(acked).toBe(true);
     expect(await unreadNotificationCount(coreDb(), row?.userId ?? "")).toBe(0);
   });

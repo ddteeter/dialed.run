@@ -19,7 +19,8 @@
  * - a file uploaded after its reminder marks the oldest unpaired reminder
  *   in its window read, and is paired with it;
  * - a reminder landing after its file was uploaded is not written, and the
- *   oldest unpaired file run in its window is paired with it.
+ *   oldest unpaired imported run in its window (a file, or Garmin's) is
+ *   paired with it.
  */
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 
@@ -104,9 +105,16 @@ export function pairWithReminder(
 const MAX_RUN_S = 48 * 60 * 60;
 
 /**
- * The file run a reminder landing at `landedAt` would be about, when this
- * runner already uploaded it: the oldest file run, not yet paired, that
- * ended within the window before the reminder landed.
+ * The runs a reminder can be about once they are in the log: a file the
+ * runner uploaded, or an activity read from Garmin (#1262). Both are
+ * imports, and an import pairs with a reminder that came first.
+ */
+const UPLOADED_SOURCES = ["file", "garmin"] as const;
+
+/**
+ * The imported run a reminder landing at `landedAt` would be about, when
+ * this runner already has it in the log: the oldest file or Garmin run,
+ * not yet paired, that ended within the window before the reminder landed.
  */
 export async function unpairedUploadFor(
   db: CoreDb,
@@ -116,26 +124,25 @@ export async function unpairedUploadFor(
   const earliestEnd = landedAt - REMINDER_MATCH_WINDOW_S;
   const ended = sql`${runs.startedAt} + ${runs.durationS}`;
   const endedInWindow = and(gte(ended, earliestEnd), lte(ended, landedAt));
+  const candidates = and(
+    eq(runs.userId, userId),
+    inArray(runs.source, UPLOADED_SOURCES),
+    isNull(runs.reminderMatchedAt),
+    lte(runs.startedAt, landedAt),
+    gte(runs.startedAt, earliestEnd - MAX_RUN_S),
+    endedInWindow,
+  );
   const [oldest] = await db
     .select({ id: runs.id })
     .from(runs)
-    .where(
-      and(
-        eq(runs.userId, userId),
-        eq(runs.source, "file"),
-        isNull(runs.reminderMatchedAt),
-        lte(runs.startedAt, landedAt),
-        gte(runs.startedAt, earliestEnd - MAX_RUN_S),
-        endedInWindow,
-      ),
-    )
+    .where(candidates)
     .orderBy(asc(runs.startedAt))
     .limit(1);
   return oldest?.id;
 }
 
 /**
- * Pair a file run with a reminder that arrived after it — the statement,
+ * Pair an imported run with a reminder that arrived after it — the statement,
  * for the reminder's claim batch. `pairedAt` is our own clock. Guarded on
  * the run still being unpaired, so two reminders racing for one run pair
  * it once.

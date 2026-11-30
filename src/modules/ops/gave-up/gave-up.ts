@@ -11,6 +11,7 @@ import {
   type GaveUpFact,
   type GiveUpHandlers,
 } from "../../../lib/sql/gave-up";
+import { runGuarded } from "../../../lib/sql/batch-guard";
 import { deadLetterEach, type Reporter } from "../../../lib/sql/queue-batch";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { gaveUp } from "../../../db/schema-core";
@@ -72,6 +73,8 @@ export function gaveUpUpsert(
 ) {
   const rawError =
     fact.rawError === undefined ? undefined : shortRawError(fact.rawError);
+  // batch-unguarded -- it writes nothing only when the caller's `onlyIf`
+  // says the job is no longer one to list, and then nothing is owed
   return db
     .insert(gaveUp)
     .select(
@@ -176,7 +179,10 @@ export function giveUpEach<Job>(
       const owed = await handlers.onJob(job);
       if (owed === undefined) return;
       const fact = { ...owed.subject, reason: DEAD_LETTER_REASON, tries };
-      await db.batch([
+      // A job's writes may hold a `guarded()` statement: one that misses
+      // means the job's row moved on between its read and this batch, so
+      // nothing lands, the Desk's row included, and that is not an error.
+      await runGuarded(db, [
         gaveUpUpsert(db, fact, nowSeconds(), owed.onlyIf),
         ...owed.writes,
       ]);
