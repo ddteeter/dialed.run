@@ -20,6 +20,7 @@ import {
 import { nowSeconds } from "../../src/lib/now";
 import { forceRename } from "../../src/modules/account/handles/username";
 import { banUser } from "../../src/modules/safety/runners/bans";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
 import {
   deleteAllFrom,
@@ -245,6 +246,42 @@ describe("following rings the bell (D-168)", () => {
     await ringFollow(ada, you);
     await ringFollow(bo, you);
     expect(await bellOf(you)).toHaveLength(0);
+  });
+
+  it("rings nothing, and records no ring, when a block lands just before the ring", async () => {
+    const you = await makeUser();
+    const ada = await makeUser({ username: "ada" });
+    const block = beforeNextWriteBatch(() =>
+      core()
+        .insert(blocks)
+        .values({ blockerId: you, blockedId: ada, createdAt: 1 }),
+    );
+    await ringFollow(ada, you);
+    expect(block.fired()).toBe(true);
+    expect(await bellOf(you)).toHaveLength(0);
+    expect(await core().select().from(followNotices)).toHaveLength(0);
+  });
+
+  it("leaves an unread group as it was when a block lands just before the ring joins it", async () => {
+    const you = await makeUser();
+    const bo = await makeUser({ username: "bo" });
+    const ada = await makeUser({ username: "ada" });
+    await ringFollow(bo, you);
+    const block = beforeNextWriteBatch(() =>
+      core()
+        .insert(blocks)
+        .values({ blockerId: ada, blockedId: you, createdAt: 1 }),
+    );
+    await ringFollow(ada, you);
+    expect(block.fired()).toBe(true);
+    const rows = await bellOf(you);
+    expect(rows.map(({ body, linkId }) => ({ body, linkId }))).toStrictEqual([
+      { body: "@bo followed you.", linkId: bo },
+    ]);
+    const rung = await core()
+      .select({ followerId: followNotices.followerId })
+      .from(followNotices);
+    expect(rung).toStrictEqual([{ followerId: bo }]);
   });
 
   it("rings nothing for a follower with no profile", async () => {

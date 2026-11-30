@@ -6,7 +6,7 @@
  * most once in 30 days, so an unfollow and refollow does not ring twice.
  * No email, and no setting (R48·131d).
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, not, sql, type SQL } from "drizzle-orm";
 
 import {
   blocks,
@@ -17,7 +17,8 @@ import {
 import { primaryCoreDb } from "../../../env";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
-import { notificationInsert } from "../../notifications";
+import { rowWhere } from "../../../lib/sql/row-where";
+import { notificationInsertWhere } from "../../notifications";
 import { captureException } from "../../ops/sentry";
 
 /**
@@ -37,6 +38,13 @@ export function followBody(handle: string, others: number): string {
 type Db = ReturnType<typeof primaryCoreDb>;
 
 /**
+ * Whether either runner blocked the other, as the statement runs.
+ */
+function eitherBlocked(followerId: string, followeeId: string): SQL {
+  return sql`exists (select 1 from ${blocks} where (${blocks.blockerId} = ${followeeId} and ${blocks.blockedId} = ${followerId}) or (${blocks.blockerId} = ${followerId} and ${blocks.blockedId} = ${followeeId}))`;
+}
+
+/**
  * What decides the ring, read in one round trip from the primary: a
  * replica a second behind would ring twice for one double-tap. The
  * follower's row carries the rest as subqueries — whether either runner
@@ -53,10 +61,7 @@ async function ringState(db: Db, followerId: string, followeeId: string) {
     db
       .select({
         handle: userProfiles.username,
-        isBlocked:
-          sql<number>`exists (select 1 from ${blocks} where (${blocks.blockerId} = ${followeeId} and ${blocks.blockedId} = ${followerId}) or (${blocks.blockerId} = ${followerId} and ${blocks.blockedId} = ${followeeId}))`.mapWith(
-            Boolean,
-          ),
+        isBlocked: eitherBlocked(followerId, followeeId).mapWith(Boolean),
         rungAt: sql<
           number | null
         >`(select ${followNotices.rungAt} from ${followNotices} where ${followNotices.followeeId} = ${followeeId} and ${followNotices.followerId} = ${followerId})`,
@@ -71,18 +76,24 @@ async function ringState(db: Db, followerId: string, followeeId: string) {
   return { follower: follower[0], unread: unread[0] };
 }
 
+/**
+ * The follower's ring on the followee's bell, landing only if `onlyIf`
+ * holds as it runs.
+ */
 function ringUpsert(
   db: Db,
   ring: { followerId: string; followeeId: string; groupId: string; at: number },
+  onlyIf: SQL,
 ) {
   const set = { notificationId: ring.groupId, rungAt: ring.at };
+  const row = {
+    followeeId: ring.followeeId,
+    followerId: ring.followerId,
+    ...set,
+  };
   return db
     .insert(followNotices)
-    .values({
-      followeeId: ring.followeeId,
-      followerId: ring.followerId,
-      ...set,
-    })
+    .select(rowWhere(followNotices, row, onlyIf))
     .onConflictDoUpdate({
       target: [followNotices.followeeId, followNotices.followerId],
       set,
@@ -91,7 +102,9 @@ function ringUpsert(
 
 /**
  * Rings the followee's bell for a follow that just landed, or does
- * nothing it should not. The ring and the row it joins go in one batch.
+ * nothing it should not. The ring and the row it joins go in one batch,
+ * and each write carries "neither runner blocked the other" in its own
+ * WHERE, so the rule holds as the batch runs, not only as it was read.
  */
 export async function ringFollow(
   followerId: string,
@@ -107,18 +120,23 @@ export async function ringFollow(
   const { rungAt } = follower;
   if (rungAt !== null && rungAt > now - RING_QUIET_SECONDS) return;
   const ring = { followerId, followeeId, at: now };
+  const unblocked = not(eitherBlocked(followerId, followeeId));
   if (unread?.groupId == undefined) {
     const groupId = newUlid();
     await db.batch([
-      ringUpsert(db, { ...ring, groupId }),
-      notificationInsert(db, {
-        userId: followeeId,
-        kind: "followed",
-        subjectId: groupId,
-        linkId: followerId,
-        body: followBody(handle, 0),
-        createdAt: now,
-      }),
+      ringUpsert(db, { ...ring, groupId }, unblocked),
+      notificationInsertWhere(
+        db,
+        {
+          userId: followeeId,
+          kind: "followed",
+          subjectId: groupId,
+          linkId: followerId,
+          body: followBody(handle, 0),
+          createdAt: now,
+        },
+        unblocked,
+      ),
     ]);
     return;
   }
@@ -132,16 +150,17 @@ export async function ringFollow(
     eq(notifications.read, false),
   );
   await db.batch([
-    ringUpsert(db, { ...ring, groupId: unread.groupId }),
+    ringUpsert(db, { ...ring, groupId: unread.groupId }, unblocked),
     // A group has no one follower to open (R48·131c), so no link id. Still
     // unread, or the runner read it in between and the ring joins nothing.
     // batch-unguarded -- by design a group the runner read in between keeps its
     // body: the ring before it still lands, so the same follower stays quiet
-    // for the thirty days, and joins nothing
+    // for the thirty days, and joins nothing. A block in between lands
+    // neither write: the ring carries the same rule
     db
       .update(notifications)
       .set({ body, linkId: sql`NULL`, createdAt: now })
-      .where(stillUnread),
+      .where(and(stillUnread, unblocked)),
   ]);
 }
 
