@@ -35,10 +35,13 @@ const MAIN_FACTS: SourceFacts = {
   mainEntries: ["fetch", "queue", "scheduled"],
 };
 
-function inputs(
-  overrides: Partial<Omit<StructureInputs, "sources">> = {},
-  sources: Partial<SourceFacts> = {},
-): StructureInputs {
+function inputs({
+  overrides = {},
+  sources = {},
+}: {
+  overrides?: Partial<Omit<StructureInputs, "sources">>;
+  sources?: Partial<SourceFacts>;
+} = {}): StructureInputs {
   return {
     wranglerJsonc: WRANGLER,
     crons: [],
@@ -52,11 +55,14 @@ function inputs(
   };
 }
 
-function lines(
-  overrides: Partial<Omit<StructureInputs, "sources">> = {},
-  sources: Partial<SourceFacts> = {},
-): string[] {
-  return generateStructure(inputs(overrides, sources))
+function lines({
+  overrides = {},
+  sources = {},
+}: {
+  overrides?: Partial<Omit<StructureInputs, "sources">>;
+  sources?: Partial<SourceFacts>;
+} = {}): string[] {
+  return generateStructure(inputs({ overrides, sources }))
     .split("\n")
     .map((line) => line.trim());
 }
@@ -100,20 +106,22 @@ describe("generateStructure: what is bound", () => {
   });
 
   it("refuses a config without the bindings it reads", () => {
-    expect(() => generateStructure(inputs({ wranglerJsonc: "{}" }))).toThrow(
-      Error,
-    );
+    expect(() =>
+      generateStructure(inputs({ overrides: { wranglerJsonc: "{}" } })),
+    ).toThrow(Error);
   });
 });
 
 describe("generateStructure: crons", () => {
   it("names a cron for its firing and keeps the registry's name beside it", () => {
     const out = lines({
-      crons: [
-        { schedule: "0 12 * * *", name: "daily-digest" },
-        { schedule: "30 * * * *", name: "enrichment-retry" },
-        { schedule: "5 7 * * *", name: "early" },
-      ],
+      overrides: {
+        crons: [
+          { schedule: "0 12 * * *", name: "daily-digest" },
+          { schedule: "30 * * * *", name: "enrichment-retry" },
+          { schedule: "5 7 * * *", name: "early" },
+        ],
+      },
     });
 
     expect(out).toContain(
@@ -131,7 +139,9 @@ describe("generateStructure: crons", () => {
     "throws on a shape it cannot name: %s",
     (schedule) => {
       expect(() =>
-        generateStructure(inputs({ crons: [{ schedule, name: "odd" }] })),
+        generateStructure(
+          inputs({ overrides: { crons: [{ schedule, name: "odd" }] } }),
+        ),
       ).toThrow(`cron shape not drawn: ${schedule}`);
     },
   );
@@ -194,10 +204,10 @@ const MODULES: Partial<SourceFacts> = {
 };
 
 describe("generateStructure: modules and their imports", () => {
-  const out = lines({}, MODULES);
+  const out = lines({ overrides: {}, sources: MODULES });
 
   it("draws a folder with its own index.ts as a module, nested where it sits", () => {
-    const text = generateStructure(inputs({}, MODULES));
+    const text = generateStructure(inputs({ overrides: {}, sources: MODULES }));
 
     expect(text).toContain(
       [
@@ -236,7 +246,7 @@ describe("generateStructure: modules and their imports", () => {
   });
 
   it("writes no views: overview.c4's modules view is the one map", () => {
-    const text = generateStructure(inputs({}, MODULES));
+    const text = generateStructure(inputs({ overrides: {}, sources: MODULES }));
 
     expect(text).not.toContain("views {");
     expect(text.endsWith("\n}\n")).toBe(true);
@@ -246,17 +256,19 @@ describe("generateStructure: modules and their imports", () => {
 describe("generateStructure: descriptions", () => {
   it("writes a description from the words file, escaped as the formatter does", () => {
     const out = lines({
-      words: { "cf.coreDb": "A runner's closet" },
+      overrides: {
+        words: { "cf.coreDb": "A runner's closet" },
+      },
     });
 
     expect(out).toContain(String.raw`description 'A runner\'s closet'`);
   });
 
   it("describes a nested module by its full id", () => {
-    const out = lines(
-      { words: { "cf.app.runs.parsers": "Reads a run file" } },
-      MODULES,
-    );
+    const out = lines({
+      overrides: { words: { "cf.app.runs.parsers": "Reads a run file" } },
+      sources: MODULES,
+    });
 
     expect(out).toContain("parsers = module 'runs/parsers' {");
     expect(out).toContain("description 'Reads a run file'");
@@ -265,7 +277,7 @@ describe("generateStructure: descriptions", () => {
   it("throws on a description for something it does not generate", () => {
     expect(() =>
       generateStructure(
-        inputs({ words: { "cf.gone": "x", "cf.coreDb": "y" } }),
+        inputs({ overrides: { words: { "cf.gone": "x", "cf.coreDb": "y" } } }),
       ),
     ).toThrow("structure.words.json describes what is not generated: cf.gone");
   });
@@ -279,9 +291,9 @@ describe("generateStructure: the ways in are closed lists", () => {
     (key) => {
       const wranglerJsonc = `{ "${key}": {},${WRANGLER.slice(1)}`;
 
-      expect(() => generateStructure(inputs({ wranglerJsonc }))).toThrow(
-        `wrangler.jsonc ${UNLISTED}: ${key}.`,
-      );
+      expect(() =>
+        generateStructure(inputs({ overrides: { wranglerJsonc } })),
+      ).toThrow(`wrangler.jsonc ${UNLISTED}: ${key}.`);
     },
   );
 
@@ -290,7 +302,10 @@ describe("generateStructure: the ways in are closed lists", () => {
     (entry) => {
       expect(() =>
         generateStructure(
-          inputs({}, { mainEntries: ["fetch", "queue", entry] }),
+          inputs({
+            overrides: {},
+            sources: { mainEntries: ["fetch", "queue", entry] },
+          }),
         ),
       ).toThrow(`src/server.ts ${UNLISTED}: ${entry}.`);
     },
@@ -299,15 +314,18 @@ describe("generateStructure: the ways in are closed lists", () => {
   it("throws when main is not among the sources", () => {
     const wranglerJsonc = WRANGLER.replace("src/server.ts", "src/worker.ts");
 
-    expect(() => generateStructure(inputs({ wranglerJsonc }))).toThrow(
-      "wrangler.jsonc's main, src/worker.ts, is not a source read",
-    );
+    expect(() =>
+      generateStructure(inputs({ overrides: { wranglerJsonc } })),
+    ).toThrow("wrangler.jsonc's main, src/worker.ts, is not a source read");
   });
 
   it("throws on code in a folder beside src/modules it does not list", () => {
     expect(() =>
       generateStructure(
-        inputs({}, { paths: ["src/lib/now.ts", "src/jobs/sweep.ts"] }),
+        inputs({
+          overrides: {},
+          sources: { paths: ["src/lib/now.ts", "src/jobs/sweep.ts"] },
+        }),
       ),
     ).toThrow(`src ${UNLISTED}: jobs.`);
   });
@@ -323,7 +341,10 @@ describe("generateStructure: everything is read", () => {
     (path) => {
       expect(() =>
         generateStructure(
-          inputs({}, { ...MODULES, paths: [...(MODULES.paths ?? []), path] }),
+          inputs({
+            overrides: {},
+            sources: { ...MODULES, paths: [...(MODULES.paths ?? []), path] },
+          }),
         ),
       ).toThrow(`${path} is in no module`);
     },
@@ -332,13 +353,13 @@ describe("generateStructure: everything is read", () => {
   it("throws on a server function outside functions.ts in a module", () => {
     expect(() =>
       generateStructure(
-        inputs(
-          {},
-          {
+        inputs({
+          overrides: {},
+          sources: {
             ...MODULES,
             serverFunctionFiles: ["src/modules/runs/imports.ts"],
           },
-        ),
+        }),
       ),
     ).toThrow(
       "src/modules/runs/imports.ts creates a server function outside functions.ts",
@@ -348,9 +369,9 @@ describe("generateStructure: everything is read", () => {
   it("accepts a server function in functions.ts, a component, or outside the modules", () => {
     expect(() =>
       generateStructure(
-        inputs(
-          {},
-          {
+        inputs({
+          overrides: {},
+          sources: {
             ...MODULES,
             serverFunctionFiles: [
               "src/modules/runs/functions.ts",
@@ -358,7 +379,7 @@ describe("generateStructure: everything is read", () => {
               "src/lib/now.ts",
             ],
           },
-        ),
+        }),
       ),
     ).not.toThrow();
   });
@@ -369,7 +390,9 @@ describe("generateStructure: everything is read", () => {
       { from: "src/lib/x.ts", text: "import(`../${name}`)" },
     ];
 
-    expect(() => generateStructure(inputs({}, { unread }))).toThrow(
+    expect(() =>
+      generateStructure(inputs({ overrides: {}, sources: { unread } })),
+    ).toThrow(
       "src/modules/feed/index.ts has an import the diagram cannot follow: @/modules/gone\n" +
         "src/lib/x.ts has an import the diagram cannot follow: import(`../${name}`)",
     );

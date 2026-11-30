@@ -100,16 +100,19 @@ function RefusedReport() {
   );
 }
 
-function detail(
-  overrides: Partial<Entry> = {},
-  options: {
+function detail({
+  overrides = {},
+  options = {},
+}: {
+  overrides?: Partial<Entry>;
+  options?: {
     viewerId?: string | undefined;
     shouldPrompt?: boolean;
     recordPrompted?: () => Promise<unknown>;
     setUseful?: SetUsefulFn;
     report?: boolean;
-  } = {},
-) {
+  };
+} = {}) {
   return (
     <EntryDetail
       noticeBand={NoticeBand}
@@ -152,7 +155,7 @@ function kitRule(): HTMLUListElement | null | undefined {
 
 describe("EntryDetail: Garmin's credit (G1)", () => {
   it("is the first line under the title on a Garmin run", async () => {
-    await renderFeedScreen(detail({ deviceName: "Garmin" }));
+    await renderFeedScreen(detail({ overrides: { deviceName: "Garmin" } }));
     expectTheColumn();
     const credit = part("garmin-attribution");
     expect(credit).toHaveTextContent(/^Garmin$/u);
@@ -162,7 +165,7 @@ describe("EntryDetail: Garmin's credit (G1)", () => {
   });
 
   it("is not there for any other run", async () => {
-    await renderFeedScreen(detail({}));
+    await renderFeedScreen(detail({ overrides: {} }));
     expect(part("garmin-attribution")).toBeNull();
   });
 });
@@ -172,10 +175,12 @@ describe("EntryDetail: the order, and what a sparse entry leaves out", () => {
     // No note: the caption is cut for v1 (D-167).
     await renderFeedScreen(
       detail({
-        photoKeys: ["a.jpg"],
-        items: [item()],
-        tags: ["hands_cold"],
-        verdict: 1,
+        overrides: {
+          photoKeys: ["a.jpg"],
+          items: [item()],
+          tags: ["hands_cold"],
+          verdict: 1,
+        },
       }),
     );
 
@@ -192,7 +197,9 @@ describe("EntryDetail: the order, and what a sparse entry leaves out", () => {
   });
 
   it("is the strip and Useful alone with nothing else — no placeholders", async () => {
-    await renderFeedScreen(detail({}, { report: false }));
+    await renderFeedScreen(
+      detail({ overrides: {}, options: { report: false } }),
+    );
 
     expect(partsInOrder()).toStrictEqual(["run-strip", "reactions"]);
     expect(document.querySelector("img")).toBeNull();
@@ -201,7 +208,9 @@ describe("EntryDetail: the order, and what a sparse entry leaves out", () => {
 
 describe("EntryDetail: the heading", () => {
   it("is Your run to its author", async () => {
-    await renderFeedScreen(detail({}, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({ overrides: {}, options: { viewerId: OWNER } }),
+    );
     expect(screen.getByRole("heading", { name: "Your run" })).toBeVisible();
   });
 
@@ -212,7 +221,10 @@ describe("EntryDetail: the heading", () => {
 
   it("falls back to A runner, and never calls a signed-out viewer the author", async () => {
     await renderFeedScreen(
-      detail({ authorUsername: undefined }, { viewerId: undefined }),
+      detail({
+        overrides: { authorUsername: undefined },
+        options: { viewerId: undefined },
+      }),
     );
     expect(screen.getByRole("heading", { name: "A runner" })).toBeVisible();
   });
@@ -253,9 +265,11 @@ describe("EntryDetail: the run strip", () => {
     // 6:30 UTC on Tue Aug 12 is 1:30 AM there in Chicago.
     await renderFeedScreen(
       detail({
-        indoor: true,
-        conditions: undefined,
-        runnerZone: "America/Chicago",
+        overrides: {
+          indoor: true,
+          conditions: undefined,
+          runnerZone: "America/Chicago",
+        },
       }),
     );
     expect(part("run-strip")).toHaveTextContent(/^Tue Aug 12 · 1:30 AM/u);
@@ -264,18 +278,20 @@ describe("EntryDetail: the run strip", () => {
   it("reads it in its observed zone over its runner's", async () => {
     await renderFeedScreen(
       detail({
-        conditions: {
-          ...pointConditions({ tempC: 8, feelsLikeC: 6, condition: "Wind" }),
-          timeZone: "Asia/Tokyo",
+        overrides: {
+          conditions: {
+            ...pointConditions({ tempC: 8, feelsLikeC: 6, condition: "Wind" }),
+            timeZone: "Asia/Tokyo",
+          },
+          runnerZone: "America/Chicago",
         },
-        runnerZone: "America/Chicago",
       }),
     );
     expect(part("run-strip")).toHaveTextContent(/^Tue Aug 12 · 3:30 PM/u);
   });
 
   it("leaves pace out of a run with no distance — no empty cell for it", async () => {
-    await renderFeedScreen(detail({ distanceM: 0 }));
+    await renderFeedScreen(detail({ overrides: { distanceM: 0 } }));
     expect(part("run-strip")).not.toHaveTextContent("/mi");
     expect(
       screen.getByText("0.0mi").parentElement?.parentElement?.children,
@@ -283,7 +299,7 @@ describe("EntryDetail: the run strip", () => {
   });
 
   it("carries the badge when there is a verdict, and loses it when there is none", async () => {
-    await renderFeedScreen(detail({ verdict: -1 }));
+    await renderFeedScreen(detail({ overrides: { verdict: -1 } }));
     expect(
       part("run-strip")?.querySelector('[data-part="verdict-badge"]'),
     ).toHaveTextContent("A bit cold");
@@ -297,9 +313,11 @@ describe("EntryDetail: the run strip", () => {
   it("gives the conditions in teal, in the run's own zone", async () => {
     await renderFeedScreen(
       detail({
-        conditions: {
-          ...pointConditions({ tempC: 8, feelsLikeC: 6, condition: "Wind" }),
-          timeZone: "America/Chicago",
+        overrides: {
+          conditions: {
+            ...pointConditions({ tempC: 8, feelsLikeC: 6, condition: "Wind" }),
+            timeZone: "America/Chicago",
+          },
         },
       }),
     );
@@ -312,7 +330,7 @@ describe("EntryDetail: the run strip", () => {
   });
 
   it("says Indoor when the run was, and nothing when it just has no weather", async () => {
-    await renderFeedScreen(detail({ indoor: true }));
+    await renderFeedScreen(detail({ overrides: { indoor: true } }));
     expect(screen.getByText("Indoor")).toHaveClass("text-muted");
   });
 
@@ -324,7 +342,9 @@ describe("EntryDetail: the run strip", () => {
 
   it("credits Visual Crossing in the strip, under its reading (FEED-8)", async () => {
     await renderFeedScreen(
-      detail({ conditions: pointConditions({ tempC: 8, feelsLikeC: 6 }) }),
+      detail({
+        overrides: { conditions: pointConditions({ tempC: 8, feelsLikeC: 6 }) },
+      }),
     );
 
     expect(part("run-strip")).toContainElement(credit());
@@ -334,9 +354,11 @@ describe("EntryDetail: the run strip", () => {
   it("credits nobody for a band the runner set", async () => {
     await renderFeedScreen(
       detail({
-        conditions: {
-          ...pointConditions({ tempC: 8, feelsLikeC: 6 }),
-          source: "manual",
+        overrides: {
+          conditions: {
+            ...pointConditions({ tempC: 8, feelsLikeC: 6 }),
+            source: "manual",
+          },
         },
       }),
     );
@@ -353,7 +375,10 @@ const credit = () =>
 describe("EntryDetail: the owner's verdict prompt", () => {
   it("takes the badge's place, directly under the strip, and opens A3", async () => {
     await renderFeedScreen(
-      detail({ verdict: 0 }, { viewerId: OWNER, shouldPrompt: true }),
+      detail({
+        overrides: { verdict: 0 },
+        options: { viewerId: OWNER, shouldPrompt: true },
+      }),
     );
 
     const prompt = screen.getByRole("link", { name: /didn’t log a verdict/u });
@@ -389,7 +414,10 @@ describe("EntryDetail: the owner's verdict prompt", () => {
           >
             The prompt arrives
           </button>
-          {detail({}, { shouldPrompt: prompt, recordPrompted })}
+          {detail({
+            overrides: {},
+            options: { shouldPrompt: prompt, recordPrompted },
+          })}
         </>
       );
     }
@@ -419,7 +447,9 @@ describe("EntryDetail: the owner's verdict prompt", () => {
 
 describe("EntryDetail: the photos", () => {
   it("pages them one at a time, each with its own counter", async () => {
-    await renderFeedScreen(detail({ photoKeys: ["a.jpg", "b.jpg"] }));
+    await renderFeedScreen(
+      detail({ overrides: { photoKeys: ["a.jpg", "b.jpg"] } }),
+    );
 
     const pager = part("photo");
     expect(pager).toHaveClass("snap-x", "snap-mandatory", "overflow-x-auto");
@@ -433,7 +463,7 @@ describe("EntryDetail: the photos", () => {
   });
 
   it("gives a lone photo no counter (round 35 #53c)", async () => {
-    await renderFeedScreen(detail({ photoKeys: ["a.jpg"] }));
+    await renderFeedScreen(detail({ overrides: { photoKeys: ["a.jpg"] } }));
 
     expect(document.querySelectorAll("img")).toHaveLength(1);
     expect(screen.queryByText(/\d \/ \d/u)).toBeNull();
@@ -441,7 +471,10 @@ describe("EntryDetail: the photos", () => {
 
   it("puts each photo's delete on that photo, top right, for the owner only (round 27 #26)", async () => {
     await renderFeedScreen(
-      detail({ photoKeys: ["a.jpg", "b.jpg"] }, { viewerId: OWNER }),
+      detail({
+        overrides: { photoKeys: ["a.jpg", "b.jpg"] },
+        options: { viewerId: OWNER },
+      }),
     );
 
     const photos = [...document.querySelectorAll("li")];
@@ -459,7 +492,9 @@ describe("EntryDetail: the photos", () => {
   });
 
   it("offers a stranger no photo delete", async () => {
-    await renderFeedScreen(detail({ photoKeys: ["a.jpg", "b.jpg"] }));
+    await renderFeedScreen(
+      detail({ overrides: { photoKeys: ["a.jpg", "b.jpg"] } }),
+    );
     expect(screen.queryByRole("button", { name: /Delete photo/u })).toBeNull();
   });
 });
@@ -468,10 +503,12 @@ describe("EntryDetail: the note, the kit and the tags", () => {
   it("lists the kit, brand first where there is one", async () => {
     await renderFeedScreen(
       detail({
-        items: [
-          item(),
-          item({ itemId: "01B", brand: undefined, name: "L/S crew" }),
-        ],
+        overrides: {
+          items: [
+            item(),
+            item({ itemId: "01B", brand: undefined, name: "L/S crew" }),
+          ],
+        },
       }),
     );
 
@@ -486,16 +523,18 @@ describe("EntryDetail: the note, the kit and the tags", () => {
   it("links a piece to its shop with the site beside it, as /kit does (round 43 #96)", async () => {
     await renderFeedScreen(
       detail({
-        items: [
-          item({ url: "https://www.patagonia.com/houdini" }),
-          item({
-            itemId: "01B",
-            brand: undefined,
-            name: "L/S crew",
-            url: "https://janji.com/crew",
-          }),
-          item({ itemId: "01C", name: "Capilene" }),
-        ],
+        overrides: {
+          items: [
+            item({ url: "https://www.patagonia.com/houdini" }),
+            item({
+              itemId: "01B",
+              brand: undefined,
+              name: "L/S crew",
+              url: "https://janji.com/crew",
+            }),
+            item({ itemId: "01C", name: "Capilene" }),
+          ],
+        },
       }),
     );
 
@@ -515,10 +554,12 @@ describe("EntryDetail: the note, the kit and the tags", () => {
   it("marks a generic piece [GENERIC], and only that one", async () => {
     await renderFeedScreen(
       detail({
-        items: [
-          item({ itemId: "01A", brand: undefined, name: "Tights" }),
-          item({ itemId: "01B" }),
-        ],
+        overrides: {
+          items: [
+            item({ itemId: "01A", brand: undefined, name: "Tights" }),
+            item({ itemId: "01B" }),
+          ],
+        },
       }),
     );
 
@@ -534,11 +575,13 @@ describe("EntryDetail: the note, the kit and the tags", () => {
   it("puts a flag at the row's end, in words, and Fine shows nothing", async () => {
     await renderFeedScreen(
       detail({
-        items: [
-          item({ itemId: "01A", flag: "too_much" }),
-          item({ itemId: "01B", name: "Gloves", flag: "not_enough" }),
-          item({ itemId: "01C", name: "Tights" }),
-        ],
+        overrides: {
+          items: [
+            item({ itemId: "01A", flag: "too_much" }),
+            item({ itemId: "01B", name: "Gloves", flag: "not_enough" }),
+            item({ itemId: "01C", name: "Tights" }),
+          ],
+        },
       }),
     );
 
@@ -557,7 +600,9 @@ describe("EntryDetail: the note, the kit and the tags", () => {
 
   it("drops the kit list's closing rule when YOURS follows, and only then (R58·284)", async () => {
     const items = [item({ itemId: "01A" })];
-    const own = await renderFeedScreen(detail({ items }, { viewerId: OWNER }));
+    const own = await renderFeedScreen(
+      detail({ overrides: { items }, options: { viewerId: OWNER } }),
+    );
     // Your own entry, no tags: YOURS is next, and its rule is the one.
     expect(kitRule()).toHaveClass("border-t", "border-hairline");
     expect(kitRule()).not.toHaveClass("border-y");
@@ -565,24 +610,29 @@ describe("EntryDetail: the note, the kit and the tags", () => {
 
     // Tags between them: the list closes as usual.
     const tagged = await renderFeedScreen(
-      detail({ items, tags: ["hands_cold"] }, { viewerId: OWNER }),
+      detail({
+        overrides: { items, tags: ["hands_cold"] },
+        options: { viewerId: OWNER },
+      }),
     );
     expect(kitRule()).toHaveClass("border-y");
     tagged.unmount();
 
     // Someone else's entry: Useful and Report follow, not YOURS.
-    await renderFeedScreen(detail({ items }));
+    await renderFeedScreen(detail({ overrides: { items } }));
     expect(kitRule()).toHaveClass("border-y");
   });
 
   it("rules the kit as the public kit does, the type word at the right (R55·212)", async () => {
     await renderFeedScreen(
       detail({
-        items: [
-          item({ itemId: "01A", kind: "Jacket", flag: "too_much" }),
-          item({ itemId: "01B", name: "Gloves", kind: "Gloves" }),
-          item({ itemId: "01C", name: "Gone" }),
-        ],
+        overrides: {
+          items: [
+            item({ itemId: "01A", kind: "Jacket", flag: "too_much" }),
+            item({ itemId: "01B", name: "Gloves", kind: "Gloves" }),
+            item({ itemId: "01C", name: "Gone" }),
+          ],
+        },
       }),
     );
     const list = part("kit")?.querySelector("ul");
@@ -619,7 +669,7 @@ describe("EntryDetail: the note, the kit and the tags", () => {
 
   it("reads the tags in A3's words on the track fill, and drops a stored word that is not one", async () => {
     await renderFeedScreen(
-      detail({ tags: ["hands_cold", "not_a_tag", "chafed"] }),
+      detail({ overrides: { tags: ["hands_cold", "not_a_tag", "chafed"] } }),
     );
 
     const chips = part("tags")?.querySelectorAll("li") ?? [];
@@ -633,7 +683,7 @@ describe("EntryDetail: the note, the kit and the tags", () => {
   });
 
   it("draws no tag row when no stored word is a tag", async () => {
-    await renderFeedScreen(detail({ tags: ["not_a_tag"] }));
+    await renderFeedScreen(detail({ overrides: { tags: ["not_a_tag"] } }));
     expect(part("tags")).toBeNull();
   });
 });
@@ -651,7 +701,9 @@ function drawnOnly(mark: ReturnType<typeof bracketed>): string[] {
 
 describe("EntryDetail: Useful and Report", () => {
   it("leaves both off the runner's own entry — they are what others say", async () => {
-    await renderFeedScreen(detail({ usefulCount: 3 }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({ overrides: { usefulCount: 3 }, options: { viewerId: OWNER } }),
+    );
 
     expect(screen.queryByRole("button", { name: /Useful/u })).toBeNull();
     expect(part("report")).toBeNull();
@@ -662,10 +714,10 @@ describe("EntryDetail: Useful and Report", () => {
   it("is Useful on the control-failure pattern, announced in the screen's region", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(
-      detail(
-        { usefulCount: 11 },
-        { setUseful: () => Promise.reject(new TypeError("offline")) },
-      ),
+      detail({
+        overrides: { usefulCount: 11 },
+        options: { setUseful: () => Promise.reject(new TypeError("offline")) },
+      }),
     );
 
     await user.click(screen.getByRole("button", { name: /Useful/u }));
@@ -677,13 +729,13 @@ describe("EntryDetail: Useful and Report", () => {
   });
 
   it("is named as drawn on one entry, count first and no owner", async () => {
-    await renderFeedScreen(detail({ usefulCount: 11 }));
+    await renderFeedScreen(detail({ overrides: { usefulCount: 11 } }));
     const useful = screen.getByRole("button", { name: "11 Useful" });
     expect(useful).not.toHaveAttribute("aria-describedby");
   });
 
   it("names no zero on one entry nobody has marked", async () => {
-    await renderFeedScreen(detail({ usefulCount: 0 }));
+    await renderFeedScreen(detail({ overrides: { usefulCount: 0 } }));
     expect(screen.getByRole("button", { name: "Useful" })).toBeVisible();
   });
 
@@ -708,7 +760,7 @@ describe("EntryDetail: Useful and report wait for a confirmed address (round 26 
   it("asks the server, and opens the confirm sheet on its refusal", async () => {
     const user = userEvent.setup();
     const setUseful = vi.fn<SetUsefulFn>(unconfirmed);
-    await renderFeedScreen(detail({}, { setUseful }));
+    await renderFeedScreen(detail({ overrides: {}, options: { setUseful } }));
     expect(sheet()).toBeNull();
 
     await user.click(screen.getByRole("button", { name: /Useful/u }));
@@ -743,7 +795,9 @@ describe("EntryDetail: Useful and report wait for a confirmed address (round 26 
 
   it("has one sheet for the screen, which says whether Useful or report opened it", async () => {
     const user = userEvent.setup();
-    await renderFeedScreen(detail({}, { setUseful: unconfirmed }));
+    await renderFeedScreen(
+      detail({ overrides: {}, options: { setUseful: unconfirmed } }),
+    );
 
     await user.click(screen.getByRole("button", { name: "Report this entry" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -769,7 +823,9 @@ function heardTags(): (string | null)[] {
 
 describe("EntryDetail: the owner meta (round 41 #86a)", () => {
   it("says who the runner's own kit is for, bracketed in ink, and nothing more unless it is public", async () => {
-    await renderFeedScreen(detail({}, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({ overrides: {}, options: { viewerId: OWNER } }),
+    );
     const meta = part("owner-meta");
     // SEEN BY, then all three tags in the board's order, in every state
     // (R55·172, R59·323).
@@ -797,22 +853,35 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
 
   it("reads PRIVATE for a private kit and for a groups one, which nothing writes yet", async () => {
     const { unmount } = await renderFeedScreen(
-      detail({ audience: "private" }, { viewerId: OWNER }),
+      detail({
+        overrides: { audience: "private" },
+        options: { viewerId: OWNER },
+      }),
     );
     expect(heardTags()).toStrictEqual(["Seen by", "[Private]"]);
     unmount();
-    await renderFeedScreen(detail({ audience: "groups" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "groups" },
+        options: { viewerId: OWNER },
+      }),
+    );
     expect(heardTags()).toStrictEqual(["Seen by", "[Private]"]);
   });
 
   it("is not on anyone else's view of the kit", async () => {
-    await renderFeedScreen(detail({ audience: "world" }));
+    await renderFeedScreen(detail({ overrides: { audience: "world" } }));
     expect(part("owner-meta")).toBeNull();
     expect(screen.queryByText(PUBLIC_KIT_LINE)).toBeNull();
   });
 
   it("gives a PUBLIC kit its line, Copy link and Change, which opens A3's picker", async () => {
-    await renderFeedScreen(detail({ audience: "world" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
     const meta = part("owner-meta");
     expect(meta).toHaveTextContent(
       "Seen by[Public][Shared][Private]Public: anyone with the link can see it.Copy linkCopiedNot copiedChange",
@@ -825,7 +894,12 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
 
   it("copies the kit's absolute /k address on the runner's host, and says so", async () => {
     const user = userEvent.setup();
-    await renderFeedScreen(detail({ audience: "world" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
 
     await user.click(screen.getByRole("button", { name: "Copy link" }));
 
@@ -839,7 +913,12 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
 
   it("says the link was not copied when the browser refuses the clipboard", async () => {
     const user = userEvent.setup();
-    await renderFeedScreen(detail({ audience: "world" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
     const refuse = vi
       .spyOn(navigator.clipboard, "writeText")
       .mockRejectedValue(new Error("denied"));
@@ -856,7 +935,12 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
   it("says what happened in the board's plain words: an outlined pill and a Change link", async () => {
     expect(LINK_COPIED).toBe("Link copied.");
     expect(LINK_NOT_COPIED).toBe("Link not copied.");
-    await renderFeedScreen(detail({ audience: "world" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
     const pill = screen.getByRole("button", { name: "Copy link" });
     expect(pill).toHaveAttribute("data-state", "rest");
     expect(pill).toHaveClass(
@@ -887,7 +971,10 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await renderFeedScreen(
-        detail({ audience: "world" }, { viewerId: OWNER }),
+        detail({
+          overrides: { audience: "world" },
+          options: { viewerId: OWNER },
+        }),
       );
       const pill = screen.getByRole("button", { name: "Copy link" });
       // Long after mount, so the hold is timed from the press, not the page.
@@ -914,7 +1001,12 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
 
   it("says Not copied on the pill, unfilled, when the browser refuses (R55·171)", async () => {
     const user = userEvent.setup();
-    await renderFeedScreen(detail({ audience: "world" }, { viewerId: OWNER }));
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
     const refuse = vi
       .spyOn(navigator.clipboard, "writeText")
       .mockRejectedValue(new Error("denied"));
@@ -939,7 +1031,10 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await renderFeedScreen(
-        detail({ audience: "world" }, { viewerId: OWNER }),
+        detail({
+          overrides: { audience: "world" },
+          options: { viewerId: OWNER },
+        }),
       );
       const pill = screen.getByRole("button", { name: "Copy link" });
       refuse.mockResolvedValueOnce(undefined);

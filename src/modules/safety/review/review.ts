@@ -390,10 +390,12 @@ export function firstReportHidingAtOnce(): SQL<number | null> {
  * read would: its order is an aggregate, so a `LIMIT` would still read
  * every pending row first.
  */
-export async function pendingReviewQueue(
-  limit = 100,
-  copies: CopiesEffects = {},
-): Promise<QueueRow[]> {
+export async function pendingReviewQueue(options?: {
+  readonly limit?: number | undefined;
+  readonly copies?: CopiesEffects | undefined;
+}): Promise<QueueRow[]> {
+  const limit = options?.limit ?? 100;
+  const copies = options?.copies ?? {};
   // Before the reads, so every report the page shows was filed by then.
   const readAt = nowSeconds();
   const oldestFirst = asc(reviewQueue.createdAt);

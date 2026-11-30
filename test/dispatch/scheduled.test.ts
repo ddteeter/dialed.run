@@ -861,7 +861,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     await insertImport({ createdAt: nowSeconds() - HOUR });
     const { reporter, events } = recordingReporter();
 
-    const outcome = await handleScheduled(DIGEST, reporter);
+    const outcome = await handleScheduled(DIGEST, { reporter });
 
     const day = new Date(nowSeconds() * 1000).toISOString().slice(0, 10);
     expect(outcome.anomalies).toHaveLength(2);
@@ -898,7 +898,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
   it("raises nothing on a quiet day", async () => {
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(DIGEST, reporter);
+    await handleScheduled(DIGEST, { reporter });
 
     expect(events).toStrictEqual([]);
   });
@@ -932,7 +932,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     vi.spyOn(console, "error").mockImplementation(nothing);
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(DIGEST, reporter);
+    await handleScheduled(DIGEST, { reporter });
 
     expect(events.map((event) => event.report.tags)).toContainEqual({
       digest: "daily",
@@ -944,7 +944,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     const { reporter, events } = recordingReporter();
     Reflect.deleteProperty(env, "TAKEDOWN_SECRET");
 
-    const outcome = await handleScheduled(DIGEST, reporter);
+    const outcome = await handleScheduled(DIGEST, { reporter });
 
     expect(outcome.anomalies).toStrictEqual([
       "TAKEDOWN_SECRET is not set (deployment plan §2: before public)",
@@ -977,11 +977,14 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     const { reporter, events } = recordingReporter();
     const asked: string[] = [];
 
-    const outcome = await handleScheduled(DIGEST, reporter, {
-      speed: (today, anomalies) => {
-        asked.push(today);
-        anomalies.push("speed rollup for 2026-10-30 failed: answered 503");
-        return Promise.resolve();
+    const outcome = await handleScheduled(DIGEST, {
+      reporter,
+      upkeep: {
+        speed: (today, anomalies) => {
+          asked.push(today);
+          anomalies.push("speed rollup for 2026-10-30 failed: answered 503");
+          return Promise.resolve();
+        },
       },
     });
 
@@ -1000,7 +1003,10 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     const key = `items/${newUlid()}/${newUlid()}/original.jpg`;
     await env.MEDIA.put(key, "photo bytes");
 
-    await handleScheduled(DIGEST, recordingReporter().reporter, {});
+    await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+      upkeep: {},
+    });
 
     const copy = await env.MEDIA_BACKUP.get(key);
     expect(await copy?.text()).toBe("photo bytes");
@@ -1014,7 +1020,10 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
     try {
-      await handleScheduled(DIGEST, recordingReporter().reporter, {});
+      await handleScheduled(DIGEST, {
+        reporter: recordingReporter().reporter,
+        upkeep: {},
+      });
     } finally {
       vi.useRealTimers();
     }
@@ -1051,7 +1060,10 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     });
 
     try {
-      await handleScheduled(DIGEST, recordingReporter().reporter, {});
+      await handleScheduled(DIGEST, {
+        reporter: recordingReporter().reporter,
+        upkeep: {},
+      });
     } finally {
       await coreDb()
         .delete(quarantinedContent)
@@ -1069,16 +1081,19 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     // Stryker's slower dry run it did (#303).
     const before = nowSeconds();
 
-    await handleScheduled(ENRICHMENT_RETRY, reporter, {
-      speedHourly: (now, report) => {
-        asked.push(now);
-        report({
-          check: "drift",
-          route: "/closet/",
-          metric: "LCP",
-          line: "LCP p75 on /closet/ (narrow) has been slow",
-        });
-        return Promise.resolve();
+    await handleScheduled(ENRICHMENT_RETRY, {
+      reporter,
+      upkeep: {
+        speedHourly: (now, report) => {
+          asked.push(now);
+          report({
+            check: "drift",
+            route: "/closet/",
+            metric: "LCP",
+            line: "LCP p75 on /closet/ (narrow) has been slow",
+          });
+          return Promise.resolve();
+        },
       },
     });
 
@@ -1111,13 +1126,16 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
   it(`sends at most ${String(SPEED_EVENTS_PER_CHECK)} findings a check as their own events, the rest as one (SA-M34)`, async () => {
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(ENRICHMENT_RETRY, reporter, {
-      speedHourly: (_now, report) => {
-        for (let index = 0; index < 500; index += 1) {
-          report(speedFinding("deploy-regression", index));
-        }
-        report(speedFinding("drift", 0));
-        return Promise.resolve();
+    await handleScheduled(ENRICHMENT_RETRY, {
+      reporter,
+      upkeep: {
+        speedHourly: (_now, report) => {
+          for (let index = 0; index < 500; index += 1) {
+            report(speedFinding("deploy-regression", index));
+          }
+          report(speedFinding("drift", 0));
+          return Promise.resolve();
+        },
       },
     });
 
@@ -1182,15 +1200,18 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
   it("still sends what one check found when the speed step throws", async () => {
     const { reporter, events } = recordingReporter();
     const failure = new Error("SQL API down");
-    const firing = handleScheduled(ENRICHMENT_RETRY, reporter, {
-      speedHourly: (_now, report) => {
-        report({
-          check: "drift",
-          route: "/closet/",
-          metric: "LCP",
-          line: "slow",
-        });
-        return Promise.reject(failure);
+    const firing = handleScheduled(ENRICHMENT_RETRY, {
+      reporter,
+      upkeep: {
+        speedHourly: (_now, report) => {
+          report({
+            check: "drift",
+            route: "/closet/",
+            metric: "LCP",
+            line: "slow",
+          });
+          return Promise.reject(failure);
+        },
       },
     });
     await expect(firing).rejects.toBe(failure);
@@ -1201,8 +1222,11 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
 
   it("does not run the hourly speed checks on the other firings", async () => {
     const speedHourly = vi.fn(() => Promise.resolve());
-    await handleScheduled(DIGEST, recordingReporter().reporter, {
-      speedHourly,
+    await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+      upkeep: {
+        speedHourly,
+      },
     });
     expect(speedHourly).not.toHaveBeenCalled();
   });
@@ -1212,8 +1236,11 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     const { reporter, events, checkIns } = recordingReporter();
     const failure = new Error("ops database unavailable");
 
-    const firing = handleScheduled(DIGEST, reporter, {
-      speed: () => Promise.reject(failure),
+    const firing = handleScheduled(DIGEST, {
+      reporter,
+      upkeep: {
+        speed: () => Promise.reject(failure),
+      },
     });
 
     await expect(firing).rejects.toBe(failure);
@@ -1228,11 +1255,14 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     const { reporter, events } = recordingReporter();
     const purged: string[][] = [];
 
-    const outcome = await handleScheduled(DIGEST, reporter, {
-      purgeAccounts: (anomalies) => {
-        purged.push(anomalies);
-        anomalies.push("1 account deletion failed and is retried tomorrow");
-        return Promise.resolve();
+    const outcome = await handleScheduled(DIGEST, {
+      reporter,
+      upkeep: {
+        purgeAccounts: (anomalies) => {
+          purged.push(anomalies);
+          anomalies.push("1 account deletion failed and is retried tomorrow");
+          return Promise.resolve();
+        },
       },
     });
 
@@ -1261,7 +1291,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
         purgeAfter: nowSeconds() - 86_400,
       });
 
-    await handleScheduled(DIGEST, recordingReporter().reporter);
+    await handleScheduled(DIGEST, { reporter: recordingReporter().reporter });
 
     const [kept] = await coreDb()
       .select({ createdBy: products.createdBy })
@@ -1278,10 +1308,12 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
 
   it("purges only on the daily firing", async () => {
     let calls = 0;
-    await handleScheduled(ENRICHMENT_RETRY, undefined, {
-      purgeAccounts: () => {
-        calls += 1;
-        return Promise.resolve();
+    await handleScheduled(ENRICHMENT_RETRY, {
+      upkeep: {
+        purgeAccounts: () => {
+          calls += 1;
+          return Promise.resolve();
+        },
       },
     });
     expect(calls).toBe(0);
@@ -1324,13 +1356,16 @@ describe("hourly firings report what they find (design 162)", () => {
   it("sends a firing's lines as one event, fingerprinted by cron and day", async () => {
     const { reporter, events } = recordingReporter();
 
-    const outcome = await handleScheduled(WEATHER_RETRY, reporter, {
-      sweepExports: (anomalies) => {
-        anomalies.push(
-          "2 data export(s) stalled and were re-sent",
-          "1 failed data export(s) could not be deleted",
-        );
-        return Promise.resolve();
+    const outcome = await handleScheduled(WEATHER_RETRY, {
+      reporter,
+      upkeep: {
+        sweepExports: (anomalies) => {
+          anomalies.push(
+            "2 data export(s) stalled and were re-sent",
+            "1 failed data export(s) could not be deleted",
+          );
+          return Promise.resolve();
+        },
       },
     });
 
@@ -1365,10 +1400,9 @@ describe("hourly firings report what they find (design 162)", () => {
       await seedDueEmail();
       const { reporter, events } = recordingReporter();
 
-      const outcome = await handleScheduled(
-        { cron } as ScheduledController,
+      const outcome = await handleScheduled({ cron } as ScheduledController, {
         reporter,
-      );
+      });
 
       expect(outcome.anomalies).toContain(
         "1 of 1 email outbox row(s) did not settle",
@@ -1382,7 +1416,7 @@ describe("hourly firings report what they find (design 162)", () => {
   it("raises nothing for an hour with nothing to say", async () => {
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(WEATHER_RETRY, reporter);
+    await handleScheduled(WEATHER_RETRY, { reporter });
 
     expect(events).toStrictEqual([]);
   });
@@ -1392,10 +1426,13 @@ describe("hourly firings report what they find (design 162)", () => {
     const { reporter, events } = recordingReporter();
 
     await expect(
-      handleScheduled(WEATHER_RETRY, reporter, {
-        sweepExports: (anomalies) => {
-          anomalies.push("1 expired data export(s) could not be deleted");
-          return Promise.reject(boom);
+      handleScheduled(WEATHER_RETRY, {
+        reporter,
+        upkeep: {
+          sweepExports: (anomalies) => {
+            anomalies.push("1 expired data export(s) could not be deleted");
+            return Promise.reject(boom);
+          },
         },
       }),
     ).rejects.toBe(boom);
@@ -1424,10 +1461,9 @@ describe("a hold breaker at its ceiling (design 164)", () => {
     await opened("fingerprint", FINGERPRINT_HOLDS_PER_HOUR, nowSeconds() - 60);
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
       reporter,
-    );
+    });
 
     const breakers = events.filter((event) =>
       event.report.fingerprint?.includes("breaker"),
@@ -1453,10 +1489,9 @@ describe("a hold breaker at its ceiling (design 164)", () => {
     await opened("fingerprint", 2, nowSeconds() - HOUR + 60);
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
       reporter,
-    );
+    });
 
     expect(
       events
@@ -1471,20 +1506,18 @@ describe("a hold breaker at its ceiling (design 164)", () => {
     await opened("fingerprint", 5, nowSeconds() - 2 * HOUR - 60);
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
       reporter,
-    );
+    });
     expect(
       events.filter((event) => event.report.fingerprint?.includes("breaker")),
     ).toStrictEqual([]);
 
     await opened("fingerprint", 5, nowSeconds() - 2 * HOUR + 60);
     const later = recordingReporter();
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
-      later.reporter,
-    );
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
+      reporter: later.reporter,
+    });
     expect(
       later.events.filter((event) =>
         event.report.fingerprint?.includes("breaker"),
@@ -1496,10 +1529,9 @@ describe("a hold breaker at its ceiling (design 164)", () => {
     await opened("fingerprint", FINGERPRINT_HOLDS_PER_HOUR - 1, nowSeconds());
     const { reporter, events } = recordingReporter();
 
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
       reporter,
-    );
+    });
 
     expect(
       events.filter((event) => event.report.fingerprint?.includes("breaker")),
@@ -1530,7 +1562,9 @@ describe("the digest's breaker lines (design 164)", () => {
     await opened("reports", 4, nowSeconds() - HOUR);
     await coreDb().update(reviewQueue).set({ status: "approved" });
 
-    const outcome = await handleScheduled(DIGEST, recordingReporter().reporter);
+    const outcome = await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+    });
 
     expect(outcome.anomalies).toContain(
       "fingerprint breaker's busiest hour in the last day reached 60% of its ceiling",
@@ -1542,7 +1576,9 @@ describe("the digest's breaker lines (design 164)", () => {
     await opened("reports", 5, nowSeconds() - HOUR);
     await coreDb().update(reviewQueue).set({ status: "approved" });
 
-    const outcome = await handleScheduled(DIGEST, recordingReporter().reporter);
+    const outcome = await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+    });
 
     expect(outcome.anomalies).toContain(
       "reports breaker's busiest hour in the last day reached 50% of its ceiling",
@@ -1552,7 +1588,9 @@ describe("the digest's breaker lines (design 164)", () => {
   it("says a week of screenings flagged and queued nothing", async () => {
     await screened("pass", QUIET_FEWEST_SCREENED, nowSeconds() - HOUR);
 
-    const outcome = await handleScheduled(DIGEST, recordingReporter().reporter);
+    const outcome = await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+    });
 
     expect(outcome.anomalies).toContain(
       "The classifier flagged or queued none of 50 photos screened this week; check its model has not changed",
@@ -1574,7 +1612,7 @@ describe("the digest runs every check, whichever throw (design 162)", () => {
     });
     const { reporter, events, checkIns } = recordingReporter();
 
-    await expect(handleScheduled(DIGEST, reporter)).rejects.toBe(boom);
+    await expect(handleScheduled(DIGEST, { reporter })).rejects.toBe(boom);
 
     expect(await attemptsOf(id)).toBe(1);
     expect(events.map((event) => event.report.tags)).toStrictEqual([
@@ -1593,10 +1631,13 @@ describe("the digest runs every check, whichever throw (design 162)", () => {
     const { reporter, events } = recordingReporter();
 
     await expect(
-      handleScheduled(DIGEST, reporter, {
-        purgeAccounts: (anomalies) => {
-          anomalies.push("1 account deletion failed and is retried tomorrow");
-          return Promise.reject(boom);
+      handleScheduled(DIGEST, {
+        reporter,
+        upkeep: {
+          purgeAccounts: (anomalies) => {
+            anomalies.push("1 account deletion failed and is retried tomorrow");
+            return Promise.reject(boom);
+          },
         },
       }),
     ).rejects.toBe(boom);
@@ -1619,8 +1660,11 @@ describe("the digest runs every check, whichever throw (design 162)", () => {
       return prepare(query);
     });
 
-    const firing = handleScheduled(DIGEST, recordingReporter().reporter, {
-      purgeAccounts: () => Promise.reject(purge),
+    const firing = handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+      upkeep: {
+        purgeAccounts: () => Promise.reject(purge),
+      },
     });
 
     await expect(firing).rejects.toMatchObject({
@@ -1653,17 +1697,14 @@ describe("every hourly step runs, whichever fail (law 5)", () => {
 
     const quarter = await handleScheduled(
       { cron: "15 * * * *" } as ScheduledController,
-      undefined,
-      { rescreenHandles },
+      { upkeep: { rescreenHandles } },
     );
-    await handleScheduled(
-      { cron: "0 * * * *" } as ScheduledController,
-      undefined,
-      {
+    await handleScheduled({ cron: "0 * * * *" } as ScheduledController, {
+      upkeep: {
         rescreenHandles,
       },
-    );
-    await handleScheduled(ENRICHMENT_RETRY, undefined, { rescreenHandles });
+    });
+    await handleScheduled(ENRICHMENT_RETRY, { upkeep: { rescreenHandles } });
 
     expect(asked).toStrictEqual(["asked"]);
     expect(quarter.anomalies).toContain("1 handle(s) still unscreened");
@@ -1676,11 +1717,9 @@ describe("every hourly step runs, whichever fail (law 5)", () => {
       attemptsWhenAsked.push(await attemptsOf(id));
     };
 
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
-      undefined,
-      { rescreenHandles },
-    );
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
+      upkeep: { rescreenHandles },
+    });
 
     expect(attemptsWhenAsked).toStrictEqual([1]);
   });
@@ -1692,8 +1731,11 @@ describe("every hourly step runs, whichever fail (law 5)", () => {
     const { reporter, checkIns } = recordingReporter();
 
     await expect(
-      handleScheduled({ cron: "0 * * * *" } as ScheduledController, reporter, {
-        sweepExports: () => Promise.reject(boom),
+      handleScheduled({ cron: "0 * * * *" } as ScheduledController, {
+        reporter,
+        upkeep: {
+          sweepExports: () => Promise.reject(boom),
+        },
       }),
     ).rejects.toBe(boom);
 
@@ -1723,11 +1765,13 @@ describe("every hourly step runs, whichever fail (law 5)", () => {
 
     const firing = handleScheduled(
       { cron: "0 * * * *" } as ScheduledController,
-      recordingReporter().reporter,
       {
-        sweepExports: () => {
-          swept += 1;
-          return Promise.reject(sweep);
+        reporter: recordingReporter().reporter,
+        upkeep: {
+          sweepExports: () => {
+            swept += 1;
+            return Promise.reject(sweep);
+          },
         },
       },
     );
@@ -1767,7 +1811,7 @@ describe("every cron checks in (OPS-3)", () => {
   ])("%s opens and closes one firing of %s", async (cron, slug) => {
     const { reporter, checkIns } = recordingReporter();
 
-    await handleScheduled({ cron } as ScheduledController, reporter);
+    await handleScheduled({ cron } as ScheduledController, { reporter });
 
     expect(checkIns).toStrictEqual([
       { slug, schedule: cron, status: "in_progress" },
@@ -1791,7 +1835,7 @@ describe("every cron checks in (OPS-3)", () => {
       return prepare(query);
     });
 
-    await expect(handleScheduled(DIGEST, reporter)).rejects.toBe(boom);
+    await expect(handleScheduled(DIGEST, { reporter })).rejects.toBe(boom);
 
     // Rethrown, so the platform records the failed invocation as well.
     expect(checkIns.map((checkIn) => checkIn.status)).toStrictEqual([
@@ -1804,10 +1848,9 @@ describe("every cron checks in (OPS-3)", () => {
     const { reporter, checkIns } = recordingReporter();
     vi.spyOn(console, "error").mockImplementation(nothing);
 
-    await handleScheduled(
-      { cron: "*/7 * * * *" } as ScheduledController,
+    await handleScheduled({ cron: "*/7 * * * *" } as ScheduledController, {
       reporter,
-    );
+    });
 
     expect(checkIns).toStrictEqual([]);
   });
@@ -2401,11 +2444,12 @@ describe("the product link a confirmation owes (design 133, D-113 Q1)", () => {
 
     const outcome = await handleScheduled(
       { cron: "0 * * * *" } as ScheduledController,
-      undefined,
       {
-        linkProducts: (_db, owed) => {
-          linked.push(owed);
-          return Promise.resolve("linked" as const);
+        upkeep: {
+          linkProducts: (_db, owed) => {
+            linked.push(owed);
+            return Promise.resolve("linked" as const);
+          },
         },
       },
     );
@@ -2422,8 +2466,7 @@ describe("the product link a confirmation owes (design 133, D-113 Q1)", () => {
 
     const outcome = await handleScheduled(
       { cron: "0 * * * *" } as ScheduledController,
-      undefined,
-      { linkProducts: undefined },
+      { upkeep: { linkProducts: undefined } },
     );
 
     expect(await attemptsOf(id)).toBe(1);
@@ -2450,12 +2493,10 @@ describe("the product link a confirmation owes (design 133, D-113 Q1)", () => {
     const id = await seedDueProductLink(newUlid());
     const linkProducts = vi.fn(() => Promise.resolve("linked" as const));
 
-    await handleScheduled(ENRICHMENT_RETRY, undefined, { linkProducts });
-    await handleScheduled(
-      { cron: "15 * * * *" } as ScheduledController,
-      undefined,
-      { linkProducts },
-    );
+    await handleScheduled(ENRICHMENT_RETRY, { upkeep: { linkProducts } });
+    await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
+      upkeep: { linkProducts },
+    });
 
     expect(linkProducts).not.toHaveBeenCalled();
     expect(await attemptsOf(id)).toBe(0);
@@ -2466,8 +2507,11 @@ describe("the product link a confirmation owes (design 133, D-113 Q1)", () => {
     const id = await seedDueProductLink(userId);
     const linkProducts = vi.fn(() => Promise.resolve("linked" as const));
 
-    await handleScheduled(DIGEST, recordingReporter().reporter, {
-      linkProducts,
+    await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+      upkeep: {
+        linkProducts,
+      },
     });
 
     expect(linkProducts).toHaveBeenCalledWith(expect.anything(), userId);
@@ -2562,18 +2606,21 @@ describe("the daily firing sweeps rows kept past any use", () => {
     const claim = await deadClaim();
     const swept: string[] = [];
 
-    await handleScheduled(DIGEST, recordingReporter().reporter, {
-      sweepAuthRows: () => {
-        swept.push("auth");
-        return Promise.resolve();
-      },
-      forgetAnsweredRequests: () => {
-        swept.push("requests");
-        return Promise.resolve();
-      },
-      sweepCopyrightHolds: () => {
-        swept.push("copyright holds");
-        return Promise.resolve();
+    await handleScheduled(DIGEST, {
+      reporter: recordingReporter().reporter,
+      upkeep: {
+        sweepAuthRows: () => {
+          swept.push("auth");
+          return Promise.resolve();
+        },
+        forgetAnsweredRequests: () => {
+          swept.push("requests");
+          return Promise.resolve();
+        },
+        sweepCopyrightHolds: () => {
+          swept.push("copyright holds");
+          return Promise.resolve();
+        },
       },
     });
 
@@ -2606,11 +2653,10 @@ describe("the daily firing sweeps rows kept past any use", () => {
       return Promise.resolve();
     };
 
-    await handleScheduled(
-      { cron: "0 * * * *" } as ScheduledController,
-      recordingReporter().reporter,
-      { sweepAuthRows: sweep, forgetAnsweredRequests: sweep },
-    );
+    await handleScheduled({ cron: "0 * * * *" } as ScheduledController, {
+      reporter: recordingReporter().reporter,
+      upkeep: { sweepAuthRows: sweep, forgetAnsweredRequests: sweep },
+    });
 
     expect(await isCountKept(key)).toBe(false);
     expect(await isCountKept(enrichmentKey)).toBe(false);
@@ -2635,11 +2681,14 @@ describe("the daily firing sweeps rows kept past any use", () => {
     let forgot = 0;
 
     await expect(
-      handleScheduled(DIGEST, reporter, {
-        sweepAuthRows: () => Promise.reject(boom),
-        forgetAnsweredRequests: () => {
-          forgot += 1;
-          return Promise.resolve();
+      handleScheduled(DIGEST, {
+        reporter,
+        upkeep: {
+          sweepAuthRows: () => Promise.reject(boom),
+          forgetAnsweredRequests: () => {
+            forgot += 1;
+            return Promise.resolve();
+          },
         },
       }),
     ).rejects.toBe(boom);

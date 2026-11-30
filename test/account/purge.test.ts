@@ -2493,10 +2493,12 @@ describe("purgeDueAccounts — a closed account's addresses", () => {
     const [write, ...more] = closure.writes(core);
     expect(write).toBeDefined();
     if (write !== undefined) await core.batch([write, ...more]);
-    const reopen = await unbanUser(runner.userId, "desk-operator", undefined, {
-      heldBy: reopenHeldBy(runner.userId),
-      writes: (database, stillBanned) =>
-        reopenDeletionWrites(database, runner.userId, stillBanned),
+    const reopen = await unbanUser(runner.userId, "desk-operator", {
+      deletion: {
+        heldBy: reopenHeldBy(runner.userId),
+        writes: (database, stillBanned) =>
+          reopenDeletionWrites(database, runner.userId, stillBanned),
+      },
     });
     expect(reopen).toStrictEqual({ isReopened: false });
     expect(await claimOf(runner.userId)).toMatchObject([

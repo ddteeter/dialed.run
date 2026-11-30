@@ -26,17 +26,20 @@ vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
  * O0 and Settings › Username (round 26 #7): one field, checked on Next,
  * lowercased as typed, and the server's "taken" landing on the field.
  */
-function renderForm(
-  answer: (username: string) => HandleClaim = (username) => ({
+function renderForm({
+  answer = (username) => ({
     kind: "claimed",
     username,
   }),
-  options: {
+  options = {},
+}: {
+  answer?: (username: string) => HandleClaim;
+  options?: {
     initial?: string;
     withNext?: boolean;
     carry?: "page" | "settings";
-  } = {},
-) {
+  };
+} = {}) {
   const claim = vi.fn((input: { data: { username: string } }) =>
     Promise.resolve(answer(input.data.username)),
   );
@@ -60,7 +63,7 @@ const next = () => screen.getByRole("button", { name: "Next" });
 
 describe("the field", () => {
   it("is labelled, hinted as the board words it, and starts from what is saved", () => {
-    renderForm(undefined, { initial: "maya_runs" });
+    renderForm({ options: { initial: "maya_runs" } });
     expect(field()).toHaveValue("maya_runs");
     // Drawn as the board words it, said in words: "3–20 … or _" reads
     // as "3 dash 20 … or underscore", or loses the mark.
@@ -82,7 +85,7 @@ describe("the field", () => {
   });
 
   it("leaves off where to change it on Settings › Username, which is that place (B-16)", () => {
-    renderForm(undefined, { initial: "maya_runs", carry: "settings" });
+    renderForm({ options: { initial: "maya_runs", carry: "settings" } });
     expect(field()).toHaveAccessibleDescription(
       "3 to 20 letters, numbers or underscores. It's on everything you share.",
     );
@@ -130,9 +133,11 @@ describe("Next", () => {
   });
 
   it("stays put when there is nowhere to go (Settings › Username)", async () => {
-    const { claim, onClaimed, user } = renderForm(undefined, {
-      initial: "dee",
-      withNext: false,
+    const { claim, onClaimed, user } = renderForm({
+      options: {
+        initial: "dee",
+        withNext: false,
+      },
     });
     await user.click(next());
     await waitFor(() => {
@@ -143,11 +148,13 @@ describe("Next", () => {
   });
 
   it("lands a taken handle on the field with the one suggestion", async () => {
-    const { onClaimed, user } = renderForm((username) => ({
-      kind: "taken",
-      username,
-      suggestion: "maya_runs_pdx",
-    }));
+    const { onClaimed, user } = renderForm({
+      answer: (username) => ({
+        kind: "taken",
+        username,
+        suggestion: "maya_runs_pdx",
+      }),
+    });
     await user.type(field(), "maya_runs");
     await user.click(next());
     expect(
@@ -160,11 +167,13 @@ describe("Next", () => {
   });
 
   it("says taken without a suggestion when there is none", async () => {
-    const { user } = renderForm((username) => ({
-      kind: "taken",
-      username,
-      suggestion: undefined,
-    }));
+    const { user } = renderForm({
+      answer: (username) => ({
+        kind: "taken",
+        username,
+        suggestion: undefined,
+      }),
+    });
     await user.type(field(), "admin");
     await user.click(next());
     expect(
@@ -175,11 +184,13 @@ describe("Next", () => {
   it("bands the rename cap above Save, naming the day, with no Try again (R60, #820)", async () => {
     // Dec 14 2026 at noon UTC: still Dec 14 on a Chicago clock.
     const until = Date.UTC(2026, 11, 14, 12) / 1000;
-    const { onClaimed, user } = renderForm(() => ({
-      kind: "too_often",
-      until,
-      viewer: { homeZone: "America/Chicago" },
-    }));
+    const { onClaimed, user } = renderForm({
+      answer: () => ({
+        kind: "too_often",
+        until,
+        viewer: { homeZone: "America/Chicago" },
+      }),
+    });
     await user.type(field(), "fifth_name");
     await user.click(next());
 
@@ -203,11 +214,13 @@ describe("Next", () => {
   });
 
   it("bands the hour's claims above Save, naming the time, as the rename cap", async () => {
-    const { onClaimed, user } = renderForm(() => ({
-      kind: "busy",
-      until: Date.UTC(2026, 11, 14, 12) / 1000,
-      viewer: { homeZone: "America/Chicago" },
-    }));
+    const { onClaimed, user } = renderForm({
+      answer: () => ({
+        kind: "busy",
+        until: Date.UTC(2026, 11, 14, 12) / 1000,
+        viewer: { homeZone: "America/Chicago" },
+      }),
+    });
     await user.type(field(), "sixth_name");
     await user.click(next());
 
@@ -233,7 +246,7 @@ describe("Next", () => {
         viewer: { homeZone: "America/Chicago" },
       })
       .mockImplementation((username) => ({ kind: "claimed", username }));
-    const { onClaimed, user } = renderForm(claim);
+    const { onClaimed, user } = renderForm({ answer: claim });
     await user.type(field(), "fifth_name");
     await user.click(next());
     // The band and the status region both say it.
@@ -273,7 +286,7 @@ describe("Next", () => {
 
 describe("the submit", () => {
   it("stays on the page: the browser's own submit is prevented", async () => {
-    const { claim } = renderForm(undefined, { initial: "dee" });
+    const { claim } = renderForm({ options: { initial: "dee" } });
     const form = field().closest("form");
     if (form === null) throw new Error("no form");
     const submit = createEvent.submit(form);

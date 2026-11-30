@@ -23,8 +23,13 @@ import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 
 function list(
   runs: readonly RunSummary[],
-  actions: Partial<ConditionsActions> = {},
-  page: Partial<Omit<RunListPage, "runs">> & { show?: number } = {},
+  {
+    actions = {},
+    page = {},
+  }: {
+    actions?: Partial<ConditionsActions>;
+    page?: Partial<Omit<RunListPage, "runs">> & { show?: number };
+  } = {},
 ) {
   return (
     <RunList
@@ -296,7 +301,7 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
     const many = Array.from({ length: RUNS_LISTED }, (_, index) =>
       runSummary({ id: `01R${String(index)}`, startedAt: NOV_12 - index }),
     );
-    await renderWithRouter(list(many, {}, { total: 130 }));
+    await renderWithRouter(list(many, { actions: {}, page: { total: 130 } }));
 
     expect(rows()).toHaveLength(RUNS_LISTED);
     expect(screen.queryByText(/every run/u)).toBeNull();
@@ -314,7 +319,9 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
     const many = Array.from({ length: 100 }, (_, index) =>
       runSummary({ id: `01R${String(index)}`, startedAt: NOV_12 - index }),
     );
-    await renderWithRouter(list(many, {}, { total: 103, show: 100 }));
+    await renderWithRouter(
+      list(many, { actions: {}, page: { total: 103, show: 100 } }),
+    );
 
     expect(screen.getByRole("link", { name: "Show 3 more" })).toHaveAttribute(
       "href",
@@ -329,7 +336,7 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
       runSummary({ id: `01R${String(index)}`, startedAt: NOV_12 - index }),
     );
     const { router } = await renderWithRouter(
-      list(many, {}, { total: 53, show: RUNS_LISTED }),
+      list(many, { actions: {}, page: { total: 53, show: RUNS_LISTED } }),
       { scrollRestoration: true },
     );
     const scrollTo = vi.spyOn(globalThis, "scrollTo").mockImplementation(() => {
@@ -363,8 +370,10 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
           runSummary({ id: "01A", startedAt: NOV_12 }),
           runSummary({ id: "01B", startedAt: OCT_30 }),
         ],
-        {},
-        { total: 40, cutMonth: { month: "October 2026", count: 38 } },
+        {
+          actions: {},
+          page: { total: 40, cutMonth: { month: "October 2026", count: 38 } },
+        },
       ),
     );
 
@@ -622,7 +631,7 @@ describe("R: R2b from the list", () => {
             canSetConditions: true,
           }),
         ],
-        { setConditions: didSetConditions },
+        { actions: { setConditions: didSetConditions } },
       ),
     );
     const invalidate = vi.spyOn(router, "invalidate");

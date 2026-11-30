@@ -123,11 +123,13 @@ export default {
       // 253). The speed checks are handed in because they read the route
       // names this tree could have written, and only this file builds the
       // router (design 165).
-      await handleScheduled(controller, undefined, {
-        speed: (today, anomalies) =>
-          dailySpeed(today, anomalies, speedDigestDepsFromEnv(isKnownRoute)),
-        speedHourly: (now, report) =>
-          hourlySpeed(now, report, hourlySpeedDepsFromEnv(isKnownRoute)),
+      await handleScheduled(controller, {
+        upkeep: {
+          speed: (today, anomalies) =>
+            dailySpeed(today, anomalies, speedDigestDepsFromEnv(isKnownRoute)),
+          speedHourly: (now, report) =>
+            hourlySpeed(now, report, hourlySpeedDepsFromEnv(isKnownRoute)),
+        },
       });
     } catch (error) {
       captureException(error, { surface: "scheduled", cron: controller.cron });

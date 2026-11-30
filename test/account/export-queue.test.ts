@@ -184,11 +184,14 @@ describe("the export sweep's firing", () => {
 
   it("runs on the hourly :00 firing, and its anomalies are the firing's", async () => {
     const swept: string[] = [];
-    const outcome = await handleScheduled(firing("0 * * * *"), reporter, {
-      sweepExports: (anomalies) => {
-        swept.push("swept");
-        anomalies.push("1 data export(s) stalled and were re-sent");
-        return Promise.resolve();
+    const outcome = await handleScheduled(firing("0 * * * *"), {
+      reporter,
+      upkeep: {
+        sweepExports: (anomalies) => {
+          swept.push("swept");
+          anomalies.push("1 data export(s) stalled and were re-sent");
+          return Promise.resolve();
+        },
       },
     });
     expect(swept).toStrictEqual(["swept"]);
@@ -204,7 +207,10 @@ describe("the export sweep's firing", () => {
       return Promise.resolve();
     };
     for (const cron of ["30 * * * *", "15 * * * *"]) {
-      await handleScheduled(firing(cron), reporter, { sweepExports });
+      await handleScheduled(firing(cron), {
+        reporter,
+        upkeep: { sweepExports },
+      });
     }
     expect(swept).toStrictEqual([]);
   });

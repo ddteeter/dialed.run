@@ -45,8 +45,13 @@ function db() {
 async function gaveUpFor(
   kind: GaveUpKind,
   subjectId: string,
-  at = nowSeconds(),
-  overrides: { rawError?: string; tries?: number } = {},
+  {
+    at = nowSeconds(),
+    overrides = {},
+  }: {
+    at?: number;
+    overrides?: { rawError?: string; tries?: number };
+  } = {},
 ): Promise<string> {
   await gaveUpUpsert(
     db(),
@@ -175,10 +180,10 @@ describe("gaveUpJobs", () => {
       refreshToken: "r",
     });
     const now = nowSeconds();
-    await gaveUpFor("weather", runId, now - 40);
-    await gaveUpFor("enrichment", shoe.id, now - 10);
-    await gaveUpFor("import", upload.id, now - 20);
-    await gaveUpFor("reminder", reminderSubject(REMINDER), now - 30);
+    await gaveUpFor("weather", runId, { at: now - 40 });
+    await gaveUpFor("enrichment", shoe.id, { at: now - 10 });
+    await gaveUpFor("import", upload.id, { at: now - 20 });
+    await gaveUpFor("reminder", reminderSubject(REMINDER), { at: now - 30 });
 
     const jobs = await gaveUpJobs();
 
@@ -195,7 +200,10 @@ describe("gaveUpJobs", () => {
 
   it("carries the row as stored: reason, raw error, tries and both times", async () => {
     const runId = await failedRun(await runner());
-    await gaveUpFor("weather", runId, 1000, { rawError: "boom", tries: 5 });
+    await gaveUpFor("weather", runId, {
+      at: 1000,
+      overrides: { rawError: "boom", tries: 5 },
+    });
 
     const [found] = await gaveUpJobs();
 
@@ -221,8 +229,8 @@ describe("gaveUpJobs", () => {
       rung: "none",
       fetchedAt: Date.now(),
     });
-    await gaveUpFor("enrichment", stored.id, 2);
-    await gaveUpFor("enrichment", bare.id, 1);
+    await gaveUpFor("enrichment", stored.id, { at: 2 });
+    await gaveUpFor("enrichment", bare.id, { at: 1 });
 
     const jobs = await gaveUpJobs();
 
@@ -232,11 +240,11 @@ describe("gaveUpJobs", () => {
   it("names a runner with no handle, and a subject that is gone", async () => {
     const nameless = await namelessRunner();
     const runId = await failedRun(nameless);
-    await gaveUpFor("weather", runId, 6);
-    await gaveUpFor("weather", newUlid(), 5);
-    await gaveUpFor("enrichment", newUlid(), 4);
-    await gaveUpFor("import", newUlid(), 3);
-    await gaveUpFor("reminder", "not a job", 2);
+    await gaveUpFor("weather", runId, { at: 6 });
+    await gaveUpFor("weather", newUlid(), { at: 5 });
+    await gaveUpFor("enrichment", newUlid(), { at: 4 });
+    await gaveUpFor("import", newUlid(), { at: 3 });
+    await gaveUpFor("reminder", "not a job", { at: 2 });
 
     const jobs = await gaveUpJobs();
 
@@ -272,7 +280,7 @@ describe("gaveUpJobs", () => {
 
   it(`lists the newest ${String(GAVE_UP_LIST_LIMIT)} of a kind and no more`, async () => {
     for (let index = 1; index <= GAVE_UP_LIST_LIMIT + 1; index += 1) {
-      await gaveUpFor("weather", `run-${String(index)}`, index);
+      await gaveUpFor("weather", `run-${String(index)}`, { at: index });
     }
 
     const jobs = await gaveUpJobs();
@@ -284,10 +292,10 @@ describe("gaveUpJobs", () => {
 
   it("lists every kind's newest, however many newer rows another kind has", async () => {
     const upload = await failedImport(await runner());
-    await gaveUpFor("import", upload.id, 1);
-    await gaveUpFor("reminder", reminderSubject(REMINDER), 2);
+    await gaveUpFor("import", upload.id, { at: 1 });
+    await gaveUpFor("reminder", reminderSubject(REMINDER), { at: 2 });
     for (let index = 0; index <= GAVE_UP_LIST_LIMIT; index += 1) {
-      await gaveUpFor("weather", `run-${String(index)}`, 100 + index);
+      await gaveUpFor("weather", `run-${String(index)}`, { at: 100 + index });
     }
 
     const jobs = await gaveUpJobs();
@@ -306,10 +314,12 @@ describe("gaveUpJobs", () => {
 describe("gaveUpJobs past a hundred rows", () => {
   it("names every row's subject, the last kind's too, when three kinds list more than a hundred", async () => {
     const upload = await failedImport(await runner());
-    await gaveUpFor("import", upload.id, 1);
+    await gaveUpFor("import", upload.id, { at: 1 });
     for (let index = 0; index < GAVE_UP_LIST_LIMIT; index += 1) {
-      await gaveUpFor("weather", `run-${String(index)}`, 100 + index);
-      await gaveUpFor("enrichment", `product-${String(index)}`, 200 + index);
+      await gaveUpFor("weather", `run-${String(index)}`, { at: 100 + index });
+      await gaveUpFor("enrichment", `product-${String(index)}`, {
+        at: 200 + index,
+      });
     }
 
     const jobs = await gaveUpJobs();
@@ -328,10 +338,10 @@ describe("todayCounts' Gave up", () => {
   });
 
   it("counts every row, and dates the longest-standing by its first failure", async () => {
-    await gaveUpFor("weather", "a", 500);
-    await gaveUpFor("weather", "b", 300);
+    await gaveUpFor("weather", "a", { at: 500 });
+    await gaveUpFor("weather", "b", { at: 300 });
     // Failed first at 300, again at 900: still the oldest.
-    await gaveUpFor("weather", "b", 900);
+    await gaveUpFor("weather", "b", { at: 900 });
 
     const counts = await todayCounts();
 

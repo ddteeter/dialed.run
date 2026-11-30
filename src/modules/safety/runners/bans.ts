@@ -220,9 +220,13 @@ export interface ReopenDeletion {
 export async function unbanUser(
   userId: string,
   unbannedBy: string,
-  reopening?: Reopening,
-  deletion?: ReopenDeletion,
+  options?: {
+    readonly reopening?: Reopening | undefined;
+    readonly deletion?: ReopenDeletion | undefined;
+  },
 ): Promise<{ readonly isReopened: boolean }> {
+  const reopening = options?.reopening;
+  const deletion = options?.deletion;
   // This runner, while still banned and nothing holds it: what the lift
   // changes, and what every statement ahead of it in the batch reads.
   const banned = sql`${userProfiles.userId} = ${userId} AND ${userProfiles.bannedAt} IS NOT NULL`;

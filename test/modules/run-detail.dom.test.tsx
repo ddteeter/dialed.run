@@ -34,8 +34,10 @@ async function openSheet(
 
 function detail(
   run: RunSummary,
-  actions: Partial<ConditionsActions> = {},
-  units: Units = MILES,
+  {
+    actions = {},
+    units = MILES,
+  }: { actions?: Partial<ConditionsActions>; units?: Units } = {},
 ) {
   return (
     <RunDetail
@@ -360,7 +362,10 @@ describe("R2b: no weather saved", () => {
   it("offers two picks — never a number to type — in the runner's unit, nothing preselected", async () => {
     const user = userEvent.setup();
     await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), {}, { temp: "c", distance: "km" }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: {},
+        units: { temp: "c", distance: "km" },
+      }),
     );
     const sheet = await openSheet(user);
 
@@ -424,7 +429,9 @@ describe("R2b: no weather saved", () => {
     const user = userEvent.setup();
     const didSetConditions = vi.fn<SetConditions>(() => Promise.resolve(true));
     await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { setConditions: didSetConditions }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { setConditions: didSetConditions },
+      }),
     );
     const sheet = await openSheet(user);
     await user.click(
@@ -459,7 +466,9 @@ describe("R2b: no weather saved", () => {
     const user = userEvent.setup();
     const didSetConditions = vi.fn<SetConditions>(() => Promise.resolve(true));
     const { router } = await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { setConditions: didSetConditions }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { setConditions: didSetConditions },
+      }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
     const sheet = await openSheet(user);
@@ -500,7 +509,9 @@ describe("R2b: no weather saved", () => {
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce(true);
     await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { setConditions: didSetConditions }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { setConditions: didSetConditions },
+      }),
     );
     const sheet = await openSheet(user);
     await user.click(
@@ -540,7 +551,9 @@ describe("R2b: no weather saved", () => {
     const user = userEvent.setup();
     const didRetryWeather = vi.fn<RetryWeather>(() => Promise.resolve(true));
     const { router } = await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { retryWeather: didRetryWeather }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { retryWeather: didRetryWeather },
+      }),
     );
     const invalidate = vi.spyOn(router, "invalidate");
     const sheet = await openSheet(user);
@@ -564,7 +577,9 @@ describe("R2b: no weather saved", () => {
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce(true);
     await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { retryWeather: didRetryWeather }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { retryWeather: didRetryWeather },
+      }),
     );
     const sheet = await openSheet(user);
 
@@ -596,7 +611,9 @@ describe("R2b: no weather saved", () => {
     const user = userEvent.setup();
     const didSetConditions = vi.fn<SetConditions>();
     await renderWithRouter(
-      detail(runSummary(UNAVAILABLE), { setConditions: didSetConditions }),
+      detail(runSummary(UNAVAILABLE), {
+        actions: { setConditions: didSetConditions },
+      }),
     );
     const sheet = await openSheet(user);
 

@@ -199,6 +199,10 @@ export interface FetchOptions {
    * is a failed fetch, exactly as with no key.
    */
   claimProxy?: (() => Promise<boolean>) | undefined;
+  /**
+   * The fetch to use. Absent means the platform's.
+   */
+  fetchImpl?: typeof fetch | undefined;
 }
 
 /**
@@ -291,9 +295,9 @@ async function fetchHop(
  */
 export async function fetchProductPage(
   rawUrl: string,
-  fetchImpl: typeof fetch = fetch,
   options: FetchOptions = {},
 ): Promise<FetchedPage> {
+  const { fetchImpl = fetch } = options;
   const parsed = URL.parse(rawUrl);
   if (parsed === null) throw new PageFetchError("Unparseable URL");
 

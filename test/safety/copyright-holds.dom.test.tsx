@@ -67,9 +67,15 @@ const part = (name: string) =>
 
 function renderHolds(
   hold: CopyrightHoldSummary,
-  counterNotice: CounterFn = vi.fn<CounterFn>(),
-  courtAction: CourtFn = vi.fn<CourtFn>(),
-  caseOver: Readonly<{ remove?: CaseOverFn; restore?: CaseOverFn }> = {},
+  {
+    counterNotice = vi.fn<CounterFn>(),
+    courtAction = vi.fn<CourtFn>(),
+    caseOver = {},
+  }: {
+    counterNotice?: CounterFn;
+    courtAction?: CourtFn;
+    caseOver?: Readonly<{ remove?: CaseOverFn; restore?: CaseOverFn }>;
+  } = {},
 ) {
   render(
     <CopyrightHolds
@@ -211,7 +217,7 @@ describe("CopyrightHolds", () => {
       counterNoticeAt: OCT_23,
       restoreAt: NOV_10,
     });
-    renderHolds(held(), counterNotice);
+    renderHolds(held(), { counterNotice });
 
     await userEvent
       .setup()
@@ -251,11 +257,10 @@ describe("CopyrightHolds", () => {
       outcome: "recorded",
       courtActionAt: NOV_10,
     });
-    renderHolds(
-      held({ counterNoticeAt: OCT_23, restoreAt: NOV_10 }),
-      vi.fn<CounterFn>(),
+    renderHolds(held({ counterNoticeAt: OCT_23, restoreAt: NOV_10 }), {
+      counterNotice: vi.fn<CounterFn>(),
       courtAction,
-    );
+    });
 
     await userEvent
       .setup()
@@ -290,7 +295,7 @@ describe("CopyrightHolds", () => {
       .fn<CounterFn>()
       .mockResolvedValueOnce({ outcome: "already" })
       .mockResolvedValueOnce({ outcome: "gone" });
-    renderHolds(held(), counterNotice);
+    renderHolds(held(), { counterNotice });
     const user = userEvent.setup();
     const button = screen.getByRole("button", {
       name: "Counter-notice received",
@@ -316,11 +321,10 @@ describe("CopyrightHolds", () => {
       .mockResolvedValueOnce({ outcome: "already" })
       .mockResolvedValueOnce({ outcome: "no_counter_notice" })
       .mockResolvedValueOnce({ outcome: "gone" });
-    renderHolds(
-      held({ counterNoticeAt: OCT_23, restoreAt: NOV_10 }),
-      vi.fn<CounterFn>(),
+    renderHolds(held({ counterNoticeAt: OCT_23, restoreAt: NOV_10 }), {
+      counterNotice: vi.fn<CounterFn>(),
       courtAction,
-    );
+    });
     const user = userEvent.setup();
     const button = screen.getByRole("button", { name: "Court action filed" });
 
@@ -359,8 +363,12 @@ describe("CopyrightHolds", () => {
       const act = vi
         .fn<CaseOverFn>()
         .mockResolvedValue({ outcome: "recorded" });
-      renderHolds(inCourt(), vi.fn<CounterFn>(), vi.fn<CourtFn>(), {
-        [which === "delete" ? "remove" : "restore"]: act,
+      renderHolds(inCourt(), {
+        counterNotice: vi.fn<CounterFn>(),
+        courtAction: vi.fn<CourtFn>(),
+        caseOver: {
+          [which === "delete" ? "remove" : "restore"]: act,
+        },
       });
       const user = userEvent.setup();
 
@@ -429,9 +437,13 @@ describe("CopyrightHolds", () => {
     "puts the pair back on Not yet, with focus on %s",
     async (label, question) => {
       const act = vi.fn<CaseOverFn>();
-      renderHolds(inCourt(), vi.fn<CounterFn>(), vi.fn<CourtFn>(), {
-        remove: act,
-        restore: act,
+      renderHolds(inCourt(), {
+        counterNotice: vi.fn<CounterFn>(),
+        courtAction: vi.fn<CourtFn>(),
+        caseOver: {
+          remove: act,
+          restore: act,
+        },
       });
       const user = userEvent.setup();
 
@@ -510,9 +522,13 @@ describe("CopyrightHolds", () => {
       .fn<CaseOverFn>()
       .mockResolvedValueOnce({ outcome: "not_held" })
       .mockResolvedValueOnce({ outcome: "gone" });
-    renderHolds(inCourt(), vi.fn<CounterFn>(), vi.fn<CourtFn>(), {
-      remove: act,
-      restore: act,
+    renderHolds(inCourt(), {
+      counterNotice: vi.fn<CounterFn>(),
+      courtAction: vi.fn<CourtFn>(),
+      caseOver: {
+        remove: act,
+        restore: act,
+      },
     });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: label }));
@@ -534,7 +550,7 @@ describe("CopyrightHolds", () => {
     const counterNotice = vi
       .fn<CounterFn>()
       .mockResolvedValue({ outcome: "before_hidden" });
-    renderHolds(held(), counterNotice);
+    renderHolds(held(), { counterNotice });
     const field = screen.getByLabelText<HTMLInputElement>("Received on");
     expect(field).toHaveAttribute("type", "date");
     expect(field.value).toBe(isoDayOf(nowSeconds()));
@@ -560,7 +576,7 @@ describe("CopyrightHolds", () => {
     [isoDayOf(nowSeconds() + 24 * 60 * 60), "Pick today or an earlier day."],
   ])("refuses RECEIVED ON %s, sending nothing", async (day, sentence) => {
     const counterNotice = vi.fn<CounterFn>();
-    renderHolds(held(), counterNotice);
+    renderHolds(held(), { counterNotice });
 
     fireEvent.change(screen.getByLabelText("Received on"), {
       target: { value: day },
@@ -580,7 +596,7 @@ describe("CopyrightHolds", () => {
         // Never settles.
       }),
     );
-    renderHolds(held(), counterNotice);
+    renderHolds(held(), { counterNotice });
 
     await userEvent
       .setup()

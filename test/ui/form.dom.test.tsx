@@ -2134,9 +2134,15 @@ describe("ChoiceList", () => {
 
   function renderList(
     onChange: (value: "hot" | "mild" | "cold") => void,
-    value?: "hot" | "mild" | "cold",
-    error?: string,
-    extras: { notes?: typeof NOTES; hint?: string } = {},
+    {
+      value,
+      error,
+      extras = {},
+    }: {
+      value?: "hot" | "mild" | "cold";
+      error?: string;
+      extras?: { notes?: typeof NOTES; hint?: string };
+    } = {},
   ) {
     return render(
       <ChoiceList
@@ -2260,7 +2266,7 @@ describe("ChoiceList", () => {
   });
 
   it("marks the current answer, and only that one", () => {
-    renderList(vi.fn(), "mild");
+    renderList(vi.fn(), { value: "mild" });
 
     expect(screen.getByLabelText("About average")).toBeChecked();
     expect(screen.getByLabelText("Runs hot")).not.toBeChecked();
@@ -2277,7 +2283,7 @@ describe("ChoiceList", () => {
   });
 
   it("shows the field's error in the hi-viz band, not in colour alone", () => {
-    renderList(vi.fn(), undefined, "Pick one to carry on.");
+    renderList(vi.fn(), { error: "Pick one to carry on." });
 
     const message = screen.getByText("Pick one to carry on.");
     expect(message).toBeVisible();
@@ -2296,7 +2302,7 @@ describe("ChoiceList", () => {
     // cold plus 8 degrees" rather than skipping a number design put there
     // on purpose; mono, because it is a measured value and that is what
     // mono means in this system.
-    renderList(vi.fn(), undefined, undefined, { notes: NOTES });
+    renderList(vi.fn(), { extras: { notes: NOTES } });
 
     const cold = screen.getByLabelText(/^Runs cold/);
     expect(cold).toHaveAccessibleName("Runs cold +8\u{00B0}");
@@ -2402,8 +2408,10 @@ describe("ChoiceList", () => {
     // Same rule `FormField` follows: a hint explains, a message corrects,
     // and showing both at once makes the reader decide which one is
     // addressed to them.
-    const { unmount } = renderList(vi.fn(), undefined, undefined, {
-      hint: "The offset is visible on purpose.",
+    const { unmount } = renderList(vi.fn(), {
+      extras: {
+        hint: "The offset is visible on purpose.",
+      },
     });
     expect(screen.getByText("The offset is visible on purpose.")).toBeVisible();
     // Every radio in the group is described by it (M6).
@@ -2414,8 +2422,11 @@ describe("ChoiceList", () => {
     }
     unmount();
 
-    renderList(vi.fn(), undefined, "Pick one to carry on.", {
-      hint: "The offset is visible on purpose.",
+    renderList(vi.fn(), {
+      error: "Pick one to carry on.",
+      extras: {
+        hint: "The offset is visible on purpose.",
+      },
     });
     expect(screen.queryByText("The offset is visible on purpose.")).toBeNull();
     expect(screen.getByText("Pick one to carry on.")).toBeVisible();

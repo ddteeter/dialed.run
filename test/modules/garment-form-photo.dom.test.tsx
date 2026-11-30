@@ -27,10 +27,10 @@ type Photo = GarmentFormProps["photo"];
 type Upload = Photo["upload"];
 type RemovePhoto = Photo["remove"];
 
-function renderForm(
-  photo: Partial<Photo> = {},
-  overrides: Partial<GarmentFormProps> = {},
-) {
+function renderForm({
+  photo = {},
+  overrides = {},
+}: { photo?: Partial<Photo>; overrides?: Partial<GarmentFormProps> } = {}) {
   const calls: string[] = [];
   const save = vi.fn<GarmentFormProps["save"]>(() => {
     calls.push("save");
@@ -106,7 +106,7 @@ describe("GarmentForm: the photo well at rest", () => {
   });
 
   it("previews a stored photo under the garment's name, with Replace and Remove", () => {
-    renderForm({ url: "/closet/photo/01ITEM/card" });
+    renderForm({ photo: { url: "/closet/photo/01ITEM/card" } });
 
     expect(well()).toHaveAttribute("data-state", "filled");
     expect(screen.getByRole("img", { name: "Harrier" })).toHaveAttribute(
@@ -165,7 +165,7 @@ describe("GarmentForm: a picked photo", () => {
 
   it("opens no step when the picker is dismissed", () => {
     const step = vi.fn<NonNullable<Photo["renderStep"]>>();
-    renderForm({ renderStep: step });
+    renderForm({ photo: { renderStep: step } });
 
     fileInput().dispatchEvent(new Event("change", { bubbles: true }));
 
@@ -213,18 +213,20 @@ describe("GarmentForm: a picked photo", () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:blurred");
     let hand: ((ready: File) => void) | undefined;
     const { uploadPhoto, onSaved } = renderForm({
-      renderStep: (file, onReady, announce) => {
-        hand = onReady;
-        return (
-          <button
-            type="button"
-            onClick={() => {
-              announce("Blurred 1 face.");
-            }}
-          >
-            Step for {file.name}
-          </button>
-        );
+      photo: {
+        renderStep: (file, onReady, announce) => {
+          hand = onReady;
+          return (
+            <button
+              type="button"
+              onClick={() => {
+                announce("Blurred 1 face.");
+              }}
+            >
+              Step for {file.name}
+            </button>
+          );
+        },
       },
     });
 
@@ -263,9 +265,11 @@ describe("GarmentForm: a picked photo", () => {
       .mockReturnValue("blob:blurred");
     let cancel: (() => void) | undefined;
     const { uploadPhoto, onSaved } = renderForm({
-      renderStep: (file, _onReady, _announce, onCancel) => {
-        cancel = onCancel;
-        return <p>Step for {file.name}</p>;
+      photo: {
+        renderStep: (file, _onReady, _announce, onCancel) => {
+          cancel = onCancel;
+          return <p>Step for {file.name}</p>;
+        },
       },
     });
 
@@ -301,7 +305,9 @@ describe("GarmentForm: a picked photo", () => {
   it("shows W3 as a sheet named for its head, and a close from the sheet keeps nothing (round 28 #5)", async () => {
     const user = userEvent.setup();
     const { uploadPhoto, onSaved } = renderForm({
-      renderStep: (file) => <p>Step for {file.name}</p>,
+      photo: {
+        renderStep: (file) => <p>Step for {file.name}</p>,
+      },
     });
     const closed = document.querySelector("dialog");
     expect(closed).not.toHaveAttribute("open");
@@ -335,9 +341,11 @@ describe("GarmentForm: a picked photo", () => {
     try {
       let cancel: (() => void) | undefined;
       renderForm({
-        renderStep: (file, _onReady, _announce, onCancel) => {
-          cancel = onCancel;
-          return <p>Step for {file.name}</p>;
+        photo: {
+          renderStep: (file, _onReady, _announce, onCancel) => {
+            cancel = onCancel;
+            return <p>Step for {file.name}</p>;
+          },
         },
       });
       // `fireEvent` rather than `userEvent`: the latter moves the clock,
@@ -381,7 +389,7 @@ describe("GarmentForm: a picked photo", () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
     const pending = Promise.withResolvers<{ ok: true }>();
-    renderForm({ upload: () => pending.promise });
+    renderForm({ photo: { upload: () => pending.promise } });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -398,7 +406,7 @@ describe("GarmentForm: a picked photo", () => {
   it("leaves the well at rest while a save with no photo is in flight", async () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<{ id: string }>();
-    renderForm({}, { save: () => pending.promise });
+    renderForm({ photo: {}, overrides: { save: () => pending.promise } });
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -413,16 +421,16 @@ describe("GarmentForm: a picked photo", () => {
     // Round 26 #4. The save is not undone and not repeated.
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
-    const { onSaved, save } = renderForm(
-      {
+    const { onSaved, save } = renderForm({
+      photo: {
         upload: () =>
           Promise.resolve({
             ok: false,
             error: "IMG_2231.HEIC isn't a JPG, PNG or WebP.",
           }),
       },
-      { initial: { name: "Rover Half-zip", brand: "Janji" } },
-    );
+      overrides: { initial: { name: "Rover Half-zip", brand: "Janji" } },
+    });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -468,8 +476,10 @@ describe("GarmentForm: a picked photo", () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
     renderForm({
-      upload: () =>
-        Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      photo: {
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
     });
 
     await user.upload(fileInput(), png());
@@ -496,7 +506,7 @@ describe("GarmentForm: a picked photo", () => {
       .fn<Upload>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce({ ok: true });
-    const { onSaved, save } = renderForm({ upload });
+    const { onSaved, save } = renderForm({ photo: { upload } });
 
     await user.upload(fileInput(), png("kit.png"));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -533,7 +543,9 @@ describe("GarmentForm: a picked photo", () => {
   it("offers no Try again when our end failed rather than the connection", async () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
-    renderForm({ upload: () => Promise.reject(new Error("R2 down")) });
+    renderForm({
+      photo: { upload: () => Promise.reject(new Error("R2 down")) },
+    });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -563,7 +575,7 @@ describe("GarmentForm: a picked photo", () => {
       .fn<Upload>()
       .mockResolvedValueOnce({ ok: false, error: "Photo file is empty." })
       .mockResolvedValueOnce({ ok: true });
-    const { onSaved, save } = renderForm({ upload });
+    const { onSaved, save } = renderForm({ photo: { upload } });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -587,7 +599,7 @@ describe("GarmentForm: a picked photo", () => {
       .fn<Upload>()
       .mockResolvedValueOnce({ ok: false, error: "Photo file is empty." })
       .mockResolvedValueOnce({ ok: true });
-    const { onSaved } = renderForm({ upload });
+    const { onSaved } = renderForm({ photo: { upload } });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -610,7 +622,7 @@ describe("GarmentForm: a picked photo", () => {
         ok: false,
         error: "Photo must be 10 MB or smaller.",
       });
-    const { onSaved } = renderForm({ upload });
+    const { onSaved } = renderForm({ photo: { upload } });
 
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -628,8 +640,10 @@ describe("GarmentForm: a picked photo", () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
     const { onSaved } = renderForm({
-      upload: () =>
-        Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      photo: {
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
     });
 
     await user.upload(fileInput(), png());
@@ -668,7 +682,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
     const remove = vi.fn<RemovePhoto>(() => pending.promise);
-    renderForm({ url: "/closet/photo/01ITEM/card", remove });
+    renderForm({ photo: { url: "/closet/photo/01ITEM/card", remove } });
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -686,7 +700,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
   it("removes the stored photo on Save, after the row is written", async () => {
     const user = userEvent.setup();
     const { calls, removePhoto, onSaved } = renderForm({
-      url: "/closet/photo/01ITEM/card",
+      photo: {
+        url: "/closet/photo/01ITEM/card",
+      },
     });
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
@@ -707,8 +723,10 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       .mockRejectedValueOnce(new Error("R2 down"))
       .mockResolvedValueOnce(undefined);
     const { onSaved, save } = renderForm({
-      url: "/closet/photo/01ITEM/card",
-      remove,
+      photo: {
+        url: "/closet/photo/01ITEM/card",
+        remove,
+      },
     });
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
@@ -741,7 +759,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
   it("keeps the stored photo when nothing was changed", async () => {
     const user = userEvent.setup();
     const { calls, onSaved } = renderForm({
-      url: "/closet/photo/01ITEM/card",
+      photo: {
+        url: "/closet/photo/01ITEM/card",
+      },
     });
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -756,7 +776,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:new");
     const revoked = vi.spyOn(URL, "revokeObjectURL");
     const { calls, onSaved } = renderForm({
-      url: "/closet/photo/01ITEM/card",
+      photo: {
+        url: "/closet/photo/01ITEM/card",
+      },
     });
 
     await user.upload(screen.getByLabelText("Replace"), png("new.png"));
