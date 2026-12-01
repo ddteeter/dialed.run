@@ -17,8 +17,7 @@ import {
   canSpendProxyFor,
   isModelCallSpent,
 } from "../spend-limit";
-import { applyReadTo } from "./attach";
-import { isWithinDeadline } from "./state";
+import { applyIfOwed } from "./attach";
 
 type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
@@ -33,7 +32,9 @@ interface Page {
  *
  * **Only a `pending` read is work**, as only a `pending` product is: the
  * paste's claim made it so, and a message for a read already `done` or
- * `failed` is a redelivery and is acked.
+ * `failed` is a redelivery and is acked. A `done` one first applies what
+ * it owes (`applyIfOwed`), for a delivery whose apply threw after the
+ * read was marked `done`.
  *
  * **A redelivery does not fetch again.** The page's key is on the row as
  * soon as it is stored, so a try that stored it and failed after reads
@@ -57,6 +58,11 @@ export async function processReadJob(
     linkReads,
     eq(linkReads.id, job.readId),
   );
+  if (row?.status === "done") {
+    // A redelivery: the apply after `done` threw, or this is a duplicate.
+    await applyIfOwed(deps.db, row, nowSeconds());
+    return;
+  }
   if (row?.status !== "pending") return;
   try {
     const page = await pageFor(deps, row);
@@ -138,12 +144,7 @@ async function finishRead(
     })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")))
     .returning();
-  if (
-    done?.productId == undefined ||
-    !isWithinDeadline(done.claimedAt, nowSeconds())
-  )
-    return;
-  await applyReadTo(deps.db, done, done.productId);
+  if (done !== undefined) await applyIfOwed(deps.db, done, nowSeconds());
 }
 
 /**

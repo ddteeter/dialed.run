@@ -265,7 +265,7 @@ function claimOf(rows: CountRows, limit: number, windowS: number): SendClaim {
  * is not, when the window ends: for a refusal the runner or visitor is
  * told about ("You can try again at {time}").
  */
-async function claimRateLimit(
+export async function claimRateLimit(
   db: Db,
   kind: RateLimitKind,
   subject: string,

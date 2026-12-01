@@ -212,13 +212,16 @@ describe("the first step", () => {
 
 describe("F from the first step", () => {
   it.each([
-    ["over the day's count", "over-limit"],
-    ["a failed read", "failed"],
-    ["a link the read refused", "not-a-link"],
+    [
+      "over the day's count",
+      { state: "unread", reason: "over-limit", until: 1_800_000_000 },
+    ],
+    ["a failed read", { state: "unread", reason: "failed" }],
+    ["a link the read refused", { state: "unread", reason: "not-a-link" }],
   ] as const)(
     "opens on %s with the link kept and the miss band",
-    async (_case, reason) => {
-      renderAdd(reading({ state: "unread", reason }));
+    async (_case, answer) => {
+      renderAdd(reading(answer));
 
       await paste("https://shop.example.com/p");
 

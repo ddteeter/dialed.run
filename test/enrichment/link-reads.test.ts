@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -278,10 +278,11 @@ describe("readProductLink: the paste", () => {
     expect(rows).toStrictEqual([]);
   });
 
-  it("past the runner's day, answers over-limit and writes no read", async () => {
+  it("past the runner's day, answers over-limit with when it ends, and writes no read", async () => {
     const runner = newUlid();
+    const first = nowSeconds() - 3600;
     for (let i = 0; i < ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY; i += 1) {
-      await readProductLink(db(), aLink(), runner, pasteDeps().deps);
+      await readProductLink(db(), aLink(), runner, pasteDeps().deps, first);
     }
     const link = aLink();
     const { sent, deps } = pasteDeps();
@@ -289,6 +290,8 @@ describe("readProductLink: the paste", () => {
     expect(await readProductLink(db(), link, runner, deps)).toStrictEqual({
       state: "unread",
       reason: "over-limit",
+      // A day from the first read, not from this one or from midnight.
+      until: first + 24 * 60 * 60,
     });
     expect(sent).toStrictEqual([]);
     const rows = await db()
@@ -593,6 +596,79 @@ describe("the read-link job", () => {
     ]);
   });
 
+  it("applies on a redelivery what an apply that threw after `done` owed, once", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+    await consume(readId, serving(PAGE));
+    // As if the apply had thrown: done, with nothing on the product.
+    await db()
+      .delete(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    await db()
+      .update(products)
+      .set({
+        type: sql`NULL`,
+        layer: sql`NULL`,
+        fabric: sql`NULL`,
+        fabricComposition: sql`NULL`,
+        extracted: sql`NULL`,
+        extractionStatus: "none",
+      })
+      .where(eq(products.id, productId));
+    const fetchImpl = serving(PAGE);
+
+    await consume(readId, fetchImpl);
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await productRow(productId)).toMatchObject({
+      type: "tee",
+      extractionStatus: "done",
+    });
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    expect(snapshots).toHaveLength(1);
+  });
+
+  it("applies nothing on a redelivery of a done read with no page kept", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({
+      productId,
+      status: "done",
+      rung: "llm",
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+
+    await consume(readId, serving(PAGE));
+
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "none",
+    });
+  });
+
+  it("applies nothing on a redelivery past the deadline", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+    await consume(readId, serving(PAGE));
+    await db()
+      .delete(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    await db()
+      .update(linkReads)
+      .set({ claimedAt: nowSeconds() - READ_DEADLINE_S })
+      .where(eq(linkReads.id, readId));
+
+    await consume(readId, serving(PAGE));
+
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    expect(snapshots).toStrictEqual([]);
+  });
+
   it("past the deadline, keeps the answer on the read and fills no product", async () => {
     const productId = await aProduct();
     const readId = await insertRead({
@@ -656,21 +732,45 @@ describe("a save with a link that was read first", () => {
     });
   });
 
-  it("keeps the product a read named first", async () => {
+  it("keeps the product a running read named first, and asks another product's own enrichment", async () => {
     const link = aLink();
     const first = await aProduct();
     const readId = await insertRead({ url: link, productId: first });
     const second = await aProduct({ sourceUrl: link });
 
-    await enqueueEnrichment(
-      db(),
-      await productRow(second),
-      newUlid(),
-      vi.fn(),
-      link,
-    );
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(second),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("queued");
 
     expect(await readRow(readId)).toMatchObject({ productId: first });
+    expect(await productRow(second)).toMatchObject({
+      extractionStatus: "pending",
+    });
+  });
+
+  it("waits on a running read that already names this product", async () => {
+    const link = aLink();
+    const productId = await aProduct({ sourceUrl: link });
+    await insertRead({ url: link, productId });
+
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(productId),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("skipped");
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "none",
+    });
   });
 
   it("asks the product's own enrichment when the read found nothing to apply", async () => {

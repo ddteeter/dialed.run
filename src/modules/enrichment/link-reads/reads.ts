@@ -10,7 +10,7 @@ import { didClaim } from "../../../lib/sql/claim";
 import { readInChunks } from "../../../lib/chunked";
 import { abandonedBefore } from "../abandon";
 import type { EnrichmentMessage } from "../queue-messages";
-import { canSpendRunnerRequest } from "../spend-limit";
+import { claimRunnerRequest } from "../spend-limit";
 import {
   fillFromExtracted,
   fillFromProduct,
@@ -33,16 +33,23 @@ export interface StartingValues {
 
 /**
  * A pasted link, answered (design 318). `unread` is a link that was not
- * read and will not be: not a link, denied, over the runner's count for
- * the day, or a failure here. F stays hand-entry, and nothing was claimed
- * or written.
+ * read and will not be: not a link, denied, over the runner's count, or a
+ * failure here. F stays hand-entry, and nothing was claimed or written.
+ * Over the count, `until` is when the runner's window ends, in epoch
+ * seconds: when their reads come back.
  */
 export type LinkRead =
   | (StartingValues & { readId: string })
   | {
       readId?: undefined;
       state: "unread";
-      reason: "not-a-link" | "denied" | "over-limit" | "failed";
+      reason: "not-a-link" | "denied" | "failed";
+    }
+  | {
+      readId?: undefined;
+      state: "unread";
+      reason: "over-limit";
+      until: number;
     };
 
 export interface ReadLinkDeps {
@@ -62,7 +69,7 @@ export interface ReadLinkDeps {
  * Read a pasted link (Design 390.1). A link whose read named a product is
  * a catalogue hit and fills from the product; a finished read fills from
  * what it found; a miss claims a read, counted against the runner's day
- * (`canSpendRunnerRequest`), and queues it.
+ * (`claimRunnerRequest`), and queues it.
  *
  * **Never throws** (law 5): a read is a convenience over a form the runner
  * can always fill by hand, so a failure here answers `unread`.
@@ -88,8 +95,9 @@ export async function readProductLink(
     if (existing !== undefined && !isOwedAgain(existing, now)) {
       return { readId: existing.id, ...(await answerOf(db, existing, now)) };
     }
-    if (!(await canSpendRunnerRequest(db, userId, now))) {
-      return { state: "unread", reason: "over-limit" };
+    const allowance = await claimRunnerRequest(db, userId, now);
+    if (!allowance.isAllowed) {
+      return { state: "unread", reason: "over-limit", until: allowance.until };
     }
     const readId = await claimRead(db, link.data, existing, now);
     if (readId === undefined) {
@@ -111,8 +119,10 @@ export async function readProductLink(
 
 /**
  * A failed read is asked again only once its first day is over, as a
- * failed product is (`requestEnrichment`): inside the day the sweep owns
- * its retry, and a paste would only fetch the same page sooner.
+ * failed product is (`requestEnrichment`). It failed on a page that
+ * refused or answered nothing readable, or landed somewhere it should not
+ * have, so a paste inside the day would only fetch the same page sooner:
+ * the queue's retries were its retries, and nothing re-sends it.
  */
 function isOwedAgain(row: ReadRow, now: number): boolean {
   return row.status === "failed" && row.createdAt <= abandonedBefore(now);
