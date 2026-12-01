@@ -53,7 +53,7 @@ export const TAKEDOWN_VALVE_PER_HOUR = 10;
  * the valve's own number (owner, 2026-11-21), which is the one its
  * hourly alert names.
  */
-const TAKEDOWN_ALERTS_PER_HOUR = TAKEDOWN_VALVE_PER_HOUR;
+export const TAKEDOWN_ALERTS_PER_HOUR = TAKEDOWN_VALVE_PER_HOUR;
 
 const HOUR_S = 60 * 60;
 
@@ -154,6 +154,16 @@ function subjectKitOf(subject: TakedownSubject | undefined): SQL {
  */
 export function alertRoomSql(now: number): SQL {
   return sql`(select count(*) from ${takedownRequests} where ${gte(takedownRequests.alertedAt, now - HOUR_S)}) < ${TAKEDOWN_ALERTS_PER_HOUR}`;
+}
+
+/**
+ * Whether a request other than `id` was filed in the hour before `now`,
+ * whatever became of it (owner, 2026-12-01), by `created_at`'s index:
+ * the busy-hour email's count (R62·349), which adds `id` itself once,
+ * whether it is still to be written or was filed before the hour.
+ */
+export function filedInHourBesidesSql(now: number, id: string): SQL {
+  return sql`${gte(takedownRequests.createdAt, now - HOUR_S)} and ${takedownRequests.id} <> ${id}`;
 }
 
 /**

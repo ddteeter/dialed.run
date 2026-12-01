@@ -458,11 +458,30 @@ describe("emailContent", () => {
       },
     ],
     [
-      // Design 137: the valve, once an hour while it lasts.
+      // Design 137: the valve, once an hour while it lasts, in R62·349's
+      // words. The limits differ here so each lands in its own sentence.
+      {
+        kind: "takedown_valve",
+        perHour: 10,
+        count: 23,
+        hideLimit: 12,
+        emailLimit: 15,
+      },
+      {
+        subject: "Removal requests paused: possible abuse",
+        body: "Removal requests are coming in faster than usual: 23 in the last hour. Past 12, new requests stop hiding anything. Past 15, we stop emailing you about each one. Every request still waits in Review with its 48 hours.",
+        button: { label: "Open Review", href: `${ORIGIN}/desk/review` },
+        foot: "Sent to every operator, once an hour while it lasts.",
+        footer: LEGAL,
+      },
+    ],
+    [
+      // A valve row written before R62·349 (law 9): no count, and
+      // `perHour` names both limits.
       { kind: "takedown_valve", perHour: 10 },
       {
         subject: "Removal requests paused: possible abuse",
-        body: "More removal requests than usual in the last hour. Past 10 that hide something, new requests hide nothing; past 10 that hide nothing, they stop emailing one by one. Every one still waits in Review with its 48 hours.",
+        body: "Removal requests are coming in faster than usual. Past 10, new requests stop hiding anything. Past 10, we stop emailing you about each one. Every request still waits in Review with its 48 hours.",
         button: { label: "Open Review", href: `${ORIGIN}/desk/review` },
         foot: "Sent to every operator, once an hour while it lasts.",
         footer: LEGAL,

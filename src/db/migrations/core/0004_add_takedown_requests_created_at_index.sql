@@ -1,0 +1,1 @@
+CREATE INDEX `takedown_requests_created_at` ON `takedown_requests` (`created_at`);

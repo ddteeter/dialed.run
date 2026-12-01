@@ -1649,6 +1649,9 @@ export const takedownRequests = /*#__PURE__*/ sqliteTable(
     index("takedown_requests_hid_at").on(t.hidAt),
     // The alerts of requests that hid nothing, in the last hour.
     index("takedown_requests_alerted_at").on(t.alertedAt),
+    // The busy-hour email's count: every request filed in the last hour
+    // (R62·349; owner, 2026-12-01).
+    index("takedown_requests_created_at").on(t.createdAt),
     // The confirm link's lookup.
     uniqueIndex("takedown_requests_confirm_token").on(t.confirmTokenHash),
     // The 3-year sweep (D-131, design 150): requests decided before its
