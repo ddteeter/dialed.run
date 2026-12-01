@@ -2,7 +2,12 @@ import { and, count, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
-import { brands, products, rateLimits } from "../../src/db/schema-core";
+import {
+  brands,
+  linkReads,
+  products,
+  rateLimits,
+} from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
@@ -118,6 +123,64 @@ describe("the day's count of new shared rows", () => {
     expect(garment.name).toBe(name);
     expect(await brandCount(brand)).toBe(0);
     expect(await spentBy(userId)).toBe(NEW_SHARED_ROWS_PER_RUNNER_PER_DAY + 1);
+  });
+
+  it("saves a piece filled from its link past it: the fill and the runner's edits on the garment, and no product", async () => {
+    const userId = await runner();
+    await atTheCount(userId);
+    const link = `https://shop.example.com/products/${newUlid().toLowerCase()}`;
+    const now = nowSeconds();
+    const readId = newUlid();
+    await db()
+      .insert(linkReads)
+      .values({
+        id: readId,
+        url: link,
+        status: "done",
+        extracted: JSON.stringify({ layer: "base", fabric: "merino" }),
+        rung: "llm",
+        claimedAt: now,
+        createdAt: now,
+      });
+    const brand = uniqueName("Linked brand");
+    const name = uniqueName("Linked model");
+    // F's values at the save: the read's fill (type, layer, fabric, wind),
+    // one the runner changed (weight) and their own size.
+    const submitted = garmentSchema.parse({
+      category: "top",
+      type: "halfZip",
+      brand,
+      name,
+      layer: "base",
+      weight: "mid",
+      fabric: "merino",
+      windResistant: true,
+      size: "M",
+      productUrl: link,
+    });
+
+    const garment = await withResolvedProduct(db(), submitted, userId);
+    const saved = await createItem(db(), userId, garment);
+
+    expect(saved.productId).toBeNull();
+    expect(saved).toMatchObject({
+      productUrl: link,
+      type: "halfZip",
+      layer: "base",
+      weight: "mid",
+      fabric: "merino",
+      windResistant: true,
+      size: "M",
+    });
+    expect(await productsMadeBy(userId)).toBe(0);
+    expect(await brandCount(brand)).toBe(0);
+    // The read names no product: none was made to name.
+    const [read] = await db()
+      .select()
+      .from(linkReads)
+      .where(eq(linkReads.id, readId));
+    expect(read?.status).toBe("done");
+    expect(read?.productId).toBeNull();
   });
 
   it("costs nothing for a brand and model already in the catalogue, even past it", async () => {
