@@ -1,0 +1,96 @@
+# Design: 321 consent and kit replays (wave 24, lane 24d)
+
+## Problem
+
+A late duplicate of a runner's own press (a retry, a replayed POST, a stale
+tab) can undo what they did since: put their runs back in the totals, make
+`/@handle` public again, turn an email back on (#1403), re-share a kit made
+PRIVATE, revert its verdict, or bring back a retracted kit or a deleted
+photo (#1404). And Change pieces draws a retired piece with no mark (#1429).
+
+## Approach
+
+The owner's shape (2026-12-01): an update carries the state the screen saw
+and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
+`idempotencyKey` whose row outlives the entry as a tombstone.
+
+- **The seen field is a revision, not the value.** A switch is a boolean,
+  so "seen on" is just "asked off", and the issue's own case is an ABA:
+  off → on (A) → off (B), then A's duplicate (seen off) matches and turns
+  totals back on. The same holds for a kit's (verdict, audience). So each
+  fact gets an integer revision that every writer of it bumps
+  (`SET x = ?, x_revision = x_revision + 1 WHERE x_revision = <seen>`).
+  Seconds timestamps (design 307's choice) would let three presses in one
+  second through; a counter costs the same column.
+  - `user_profiles`: `count_in_totals_revision`, `public_profile_revision`,
+    `public_closet_revision`, `default_audience_revision`. One per switch,
+    not one per row, so two switches on Privacy never refuse each other.
+    Profile-off's move of a PUBLIC default bumps the default's revision too.
+  - `notification_preferences.revision`; `outfit_entries.revision`.
+  - A missing profile or preference row is revision 0, so the upsert's
+    insert runs only for a seen 0 (`INSERT … SELECT … WHERE` with a
+    `setWhere` on the conflict).
+- **A miss is refused** with a `ControlRefusal`: "This changed since the
+  page loaded." The switches show it in their `Not changed` band (guess:
+  same band, cause line, Try again reloads). A switch whose stored value
+  already equals what it asked for answers success (a retry of a press
+  that landed is not "changed"). Each write returns the new revision and
+  the screen keeps it as its next seen.
+- **Creates take a key with a tombstone.** New core table `create_keys`
+  (`user_id`, `kind` ∈ `entry` | `entry_photo`, `idempotency_key`,
+  `target_id`, `created_at`; unique on the first three), written by a
+  guarded insert in the same batch as the entry or photo, and never deleted
+  by Retract or Delete photo. A repeat answers the first call's target and
+  writes nothing. `attachKitAction` (key minted when A2 mounts) and a
+  backlog row with no kit use it; `uploadPhoto` moves its key check from
+  `entry_photos.idempotency_key` to this table (the column stays; its drop
+  is a later contract step, an issue).
+- **The verdict** (`submitVerdict`) and **a backlog row over a kit**
+  update by `id AND revision = <seen>`, guarded with `runGuarded`, so a miss
+  writes no tag, flag or effort either. The backlog's one POST splits in
+  two, one class each in the replay column: `saveBacklogRowAction` (no kit
+  yet: `{ runId, itemIds, verdict, idempotencyKey }`) and a new
+  `judgeBacklogKitAction` (a kit: `{ entryId, seenRevision, verdict }`).
+  `attachKit` loses its bare-id verdict write.
+- **#1429:** `pickerGroups` puts a retired piece on the kit at its group's
+  end; `KitPicker` marks it `RETIRED` (MONO.xs); taking it off keeps it
+  shown until leave, and the save ask adds "It's retired, so it can't go
+  back on." after its flag sentence.
+
+## Contract touches
+
+- Schema (additive, core **0005**): table `create_keys`, six revision
+  columns (`integer NOT NULL DEFAULT 0`). Owner of `create_keys`: feed.
+- `account/purge/purge.ts` must delete `create_keys` rows (purge-coverage
+  reads every `user_id`): **not my file, asked of the coordinator.**
+- Bindings/queues/crons: **none**. Routes: wiring only (A2, A3, backlog,
+  Settings, Notifications, unsubscribe).
+- Screens: Privacy, Notifications, A3's totals sheet, unsubscribe landing,
+  A3, backlog (refusal band); A2 Change pieces (#1429).
+
+## Test plan
+
+All vitest `worker` unless named; no new Playwright spec (no new flow).
+
+- Each switch writer: a duplicate holding an older revision after an ABA
+  writes nothing and is refused; a retry of a landed press succeeds; a
+  missing row inserts only for seen 0; profile-off bumps the default's.
+- `submitVerdict`, backlog over a kit: a stale revision writes no verdict,
+  audience, tag, flag or effort. Attach, backlog create, photo: a repeat
+  key after Retract or Delete photo makes nothing and answers the target.
+- `purge`: no `create_keys` row is left. `ui`: each switch sends its
+  revision, keeps the returned one, shows the refusal; A3 and backlog
+  send theirs; KitPicker's RETIRED mark and order; the save ask's line.
+- `verification-class`: the nine rows move off `{ open }` (after #1376's
+  column lands from lane 23d).
+
+## Issues
+
+- Closes: #1403, #1404, #1429. Opens: the `entry_photos.idempotency_key`
+  drop.
+
+## Open questions
+
+- Guess: the refusal sits in each control's existing failure band, Try
+  again reloads the page's data. (Coordinator: design.)
+- Asked: the purge line in `account/purge/purge.ts`.
