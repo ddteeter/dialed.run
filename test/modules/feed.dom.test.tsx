@@ -2,7 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmEmailBand } from "../../src/modules/account/verification/components/ConfirmEmailBand";
 import type { CompactConditions as CompactConditionsResult } from "../../src/modules/feed/consensus/compact-conditions";
@@ -52,7 +52,8 @@ function feed(
     conditionsFor?: () => Promise<undefined>;
     confirmBand?: ReactNode;
     setUseful?: SetUsefulFn;
-    compact?: CompactConditionsResult | Promise<CompactConditionsResult>;
+    compact?:
+      CompactConditionsResult | Promise<CompactConditionsResult | undefined>;
     nextCursor?: FeedCursor;
     loadPage?: LoadFeedPage;
   } = {},
@@ -613,7 +614,7 @@ describe("Feed: an unconfirmed runner (round 26 #11; FEED-11)", () => {
 });
 
 /**
-Eighteen runners matched in the viewer's 44° and damp.
+Eighteen runners matched in the viewer's feels 44° damp.
 */
 function matched(windowDays: 3 | 14): CompactConditionsResult {
   return {
@@ -643,15 +644,15 @@ describe("E1's compact line (FEED-9)", () => {
       feed({ items: [feedItem()], compact: { ...matched(3), runners: 1 } }),
     );
     expect(await arrivedLine()).toHaveTextContent(
-      "1 runner logged 44° and damp in the last 3 days.",
+      "1 runner logged feels 44° damp in the last 3 days.",
     );
   });
 
-  it("tops Following with how many runners logged the viewer's conditions", async () => {
+  it("tops Following with how many runners logged the viewer's conditions, feels-like (R65·383)", async () => {
     await renderWithLine(feed({ items: [feedItem()], compact: matched(3) }));
     const line = await arrivedLine();
     expect(line).toHaveTextContent(
-      "18 runners logged 44° and damp in the last 3 days.",
+      "18 runners logged feels 44° damp in the last 3 days.",
     );
     expect(line).toHaveTextContent(/^Same conditions · Feels/u);
     expect(line).toHaveClass("bg-teal");
@@ -670,7 +671,7 @@ describe("E1's compact line (FEED-9)", () => {
   it("says two weeks when the match had to widen", async () => {
     await renderWithLine(feed({ items: [feedItem()], compact: matched(14) }));
     expect(await arrivedLine()).toHaveTextContent(
-      "18 runners logged 44° and damp in the last 2 weeks.",
+      "18 runners logged feels 44° damp in the last 2 weeks.",
     );
   });
 
@@ -696,6 +697,176 @@ describe("E1's compact line (FEED-9)", () => {
     expect(
       document.querySelector("[data-part='compact-conditions']"),
     ).toBeNull();
+  });
+});
+
+/**
+ * A line the loader has not had back yet, and its arrival, inside `act`.
+ */
+function pendingLine() {
+  const { promise, resolve } = Promise.withResolvers<
+    CompactConditionsResult | undefined
+  >();
+  return {
+    promise,
+    arrive: async (result: CompactConditionsResult | undefined) => {
+      await act(async () => {
+        resolve(result);
+        await promise;
+      });
+    },
+  };
+}
+
+function theLine(): Element | null {
+  return document.querySelector("[data-part='compact-conditions']");
+}
+
+/**
+ * The route handing over a second load's line, as a loader refresh does
+ * under a mounted screen.
+ */
+function Reloading({
+  first,
+  second,
+}: Readonly<{
+  first: Promise<CompactConditionsResult | undefined>;
+  second: Promise<CompactConditionsResult | undefined>;
+}>) {
+  const [compact, setCompact] = useState(first);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCompact(second);
+        }}
+      >
+        Reload
+      </button>
+      {feed({ items: [feedItem()], compact })}
+    </>
+  );
+}
+
+describe("E1's late line enters only at the top, with nothing focused (R65·383)", () => {
+  afterEach(() => {
+    globalThis.scrollTo(0, 0);
+  });
+
+  it("is inserted when it arrives at the top, with no space held for it before, and is not announced", async () => {
+    const late = pendingLine();
+    await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
+    // Before: the status region, then the posts. No placeholder.
+    const list = document.querySelector("[data-part='feed']");
+    expect(list?.children[1]).toHaveAttribute("data-part", "posts");
+
+    await late.arrive(matched(3));
+
+    const line = await arrivedLine();
+    expect(list?.children[1]).toContainElement(line as HTMLElement);
+    // Not announced: outside every live region, and the screen's one
+    // status region says nothing about it.
+    expect(
+      line?.closest(
+        "[aria-live], [role='status'], [role='alert'], [role='log']",
+      ),
+    ).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("is dropped when it arrives with the page scrolled, and stays dropped back at the top", async () => {
+    const user = userEvent.setup();
+    const late = pendingLine();
+    await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
+    globalThis.scrollTo(0, 1);
+
+    await late.arrive(matched(3));
+    expect(theLine()).toBeNull();
+
+    // Back at the top, and the list drawn again: that load is decided.
+    globalThis.scrollTo(0, 0);
+    await user.click(screen.getByRole("button", { name: "Your conditions" }));
+    await user.click(screen.getByRole("button", { name: "Following" }));
+    expect(document.querySelector("[data-part='post']")).not.toBeNull();
+    expect(theLine()).toBeNull();
+  });
+
+  it("is dropped when it arrives with a post focused", async () => {
+    const late = pendingLine();
+    await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
+    act(() => {
+      screen.getByRole("button", { name: /Useful/u }).focus();
+    });
+
+    await late.arrive(matched(3));
+    expect(theLine()).toBeNull();
+  });
+
+  it("is inserted when the focus is above it, on the tabs", async () => {
+    const late = pendingLine();
+    await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
+    act(() => {
+      screen.getByRole("button", { name: "Following" }).focus();
+    });
+
+    await late.arrive(matched(3));
+    expect(await arrivedLine()).toBeVisible();
+  });
+
+  it("is kept for Following when it arrives while Your conditions shows", async () => {
+    const user = userEvent.setup();
+    const late = pendingLine();
+    await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
+    await user.click(screen.getByRole("button", { name: "Your conditions" }));
+
+    await late.arrive(matched(3));
+    await user.click(screen.getByRole("button", { name: "Following" }));
+    expect(await arrivedLine()).toBeVisible();
+  });
+
+  it("decides again on a reload", async () => {
+    const user = userEvent.setup();
+    const first = pendingLine();
+    const second = pendingLine();
+    await renderWithLine(
+      <Reloading first={first.promise} second={second.promise} />,
+    );
+    await first.arrive(matched(3));
+    expect(await arrivedLine()).toHaveTextContent("18 runners");
+
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    await second.arrive({ ...matched(3), runners: 7 });
+    expect(theLine()).toHaveTextContent("7 runners");
+  });
+
+  it("leaves the line as it was when a reload lands scrolled", async () => {
+    const user = userEvent.setup();
+    const first = pendingLine();
+    const second = pendingLine();
+    await renderWithLine(
+      <Reloading first={first.promise} second={second.promise} />,
+    );
+    await first.arrive(matched(3));
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    globalThis.scrollTo(0, 1);
+
+    await second.arrive(undefined);
+    expect(theLine()).toHaveTextContent("18 runners");
+  });
+
+  it("is not replaced by an earlier load that settles after a later one", async () => {
+    const user = userEvent.setup();
+    const first = pendingLine();
+    const second = pendingLine();
+    await renderWithLine(
+      <Reloading first={first.promise} second={second.promise} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+
+    await second.arrive({ ...matched(3), runners: 7 });
+    await first.arrive(matched(3));
+    expect(theLine()).toHaveTextContent("7 runners");
   });
 });
 
