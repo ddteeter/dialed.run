@@ -4,7 +4,8 @@ import { defineConfig, defineProject } from "vitest/config";
 import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
 
 /**
- * Four projects, because four kinds of test need four runtimes.
+ * Five projects: four kinds of test need four runtimes, and the
+ * acceptance specs (last below) get a project of their own.
  *
  * **`worker`** is everything that touches the platform — D1, R2, queues,
  * bindings — and runs in workerd via `@cloudflare/vitest-pool-workers`.
@@ -86,10 +87,47 @@ const NODE_TESTS = "test/**/*.node.test.ts";
 const TEST_TIMEOUT_MS =
   process.env.STRYKER_MUTATOR_WORKER === undefined ? 20_000 : 60_000;
 
+/**
+ * The acceptance project's shuffle seed (#1039 group 4). Vitest prints a
+ * seed only for a root-level shuffle, so the project pins its own and
+ * hands it to each spec, which names it beside a failure
+ * (`acceptance/drivers/api/index.ts`). `ACCEPTANCE_SEED=<n>` replays an
+ * order.
+ */
+const ACCEPTANCE_SEED = Number(process.env.ACCEPTANCE_SEED ?? Date.now());
+
 export default defineConfig(async () => {
   const coreMigrations = await readD1Migrations("src/db/migrations/core");
   const weatherMigrations = await readD1Migrations("src/db/migrations/weather");
   const opsMigrations = await readD1Migrations("src/db/migrations/ops");
+
+  /**
+   * The workers pool, with the migrations each test file's D1 starts from.
+   * The `worker` and `acceptance` projects both run in it.
+   */
+  function workersPool() {
+    return cloudflareTest({
+      wrangler: { configPath: "./test/wrangler.test.jsonc" },
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS_CORE: coreMigrations,
+          TEST_MIGRATIONS_WEATHER: weatherMigrations,
+          TEST_MIGRATIONS_OPS: opsMigrations,
+          // Stryker activates a mutant by setting this on the child
+          // process, and stryker's instrumented code reads it from
+          // `globalThis.process.env`. Inside the workers pool that
+          // object is not the parent's environment — it is the
+          // Worker's bindings, which is why every mutant otherwise
+          // survives. This config file runs in Node, where the
+          // variable *is* visible, so forwarding it as a binding is
+          // what carries it across.
+          ...(process.env.__STRYKER_ACTIVE_MUTANT__ !== undefined && {
+            __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__,
+          }),
+        },
+      },
+    });
+  }
 
   return {
     test: {
@@ -131,30 +169,7 @@ export default defineConfig(async () => {
       },
       projects: [
         defineProject({
-          plugins: [
-            cloudflareTest({
-              wrangler: { configPath: "./test/wrangler.test.jsonc" },
-              miniflare: {
-                bindings: {
-                  TEST_MIGRATIONS_CORE: coreMigrations,
-                  TEST_MIGRATIONS_WEATHER: weatherMigrations,
-                  TEST_MIGRATIONS_OPS: opsMigrations,
-                  // Stryker activates a mutant by setting this on the child
-                  // process, and stryker's instrumented code reads it from
-                  // `globalThis.process.env`. Inside the workers pool that
-                  // object is not the parent's environment — it is the
-                  // Worker's bindings, which is why every mutant otherwise
-                  // survives. This config file runs in Node, where the
-                  // variable *is* visible, so forwarding it as a binding is
-                  // what carries it across.
-                  ...(process.env.__STRYKER_ACTIVE_MUTANT__ !== undefined && {
-                    __STRYKER_ACTIVE_MUTANT__:
-                      process.env.__STRYKER_ACTIVE_MUTANT__,
-                  }),
-                },
-              },
-            }),
-          ],
+          plugins: [workersPool()],
           assetsInclude: ["**/*.bin"],
           test: {
             name: "worker",
@@ -220,6 +235,29 @@ export default defineConfig(async () => {
             },
           },
         }),
+        // **`acceptance`** is #1039's fast tier (design 282): the specs in
+        // `acceptance/specs/`, run by one host file per feature against the
+        // in-process API driver, in the workers pool so each host gets its
+        // own D1. Shuffled, with the seed named, so a spec that leans on
+        // another's order fails on the run that shows it. Left out when
+        // Stryker is the harness (owner decision 4 on #1039): the specs
+        // neither kill mutants nor lengthen the dry run.
+        ...(process.env.STRYKER_MUTATOR_WORKER === undefined
+          ? [
+              defineProject({
+                plugins: [workersPool()],
+                test: {
+                  name: "acceptance",
+                  testTimeout: TEST_TIMEOUT_MS,
+                  hookTimeout: TEST_TIMEOUT_MS,
+                  include: ["acceptance/hosts/**/*.host.ts"],
+                  setupFiles: ["test/apply-migrations.ts"],
+                  sequence: { shuffle: true, seed: ACCEPTANCE_SEED },
+                  provide: { acceptanceSeed: ACCEPTANCE_SEED },
+                },
+              }),
+            ]
+          : []),
       ],
     },
   };

@@ -14,10 +14,11 @@ Loaded when you touch a test, the vitest config or the stryker config. For
 working through surviving mutants, the `crushing-mutants` skill and
 `docs/guardrails/crushing-mutants.md` are the procedure.
 
-## Four vitest projects
+## The vitest projects
 
 `vitest.config.ts` defines them; a test opts in by filename
-(`docs/designs/036-ui-unit-testing.md`):
+(`docs/designs/036-ui-unit-testing.md`), and an acceptance spec by its
+place in `acceptance/`:
 
 - **`worker`** — workerd via `@cloudflare/vitest-pool-workers`. Everything
   touching D1, R2, queues and bindings. No DOM (only `renderToString`) and no
@@ -37,6 +38,13 @@ working through surviving mutants, the `crushing-mutants` skill and
   a test whose library needs Node or the disk and so cannot load in
   workerd (the diagram generator's TypeScript reader, LikeC4's parser).
   Not for a component: that is `ui`.
+- **`acceptance`** (`acceptance/hosts/**/*.host.ts`) — #1039's shared
+  acceptance specs (design 282), run in the workers pool against the
+  in-process API driver, shuffled, and left out of Stryker's run. Write
+  one for an outcome a runner sees across modules: one module's rule is a
+  unit test, and what only a screen shows is a journey. A spec lives in
+  `acceptance/specs/<feature>/`, speaks only `acceptance/dsl`, and cites
+  `acceptance/behaviours.ts` ids in its `Covers:` line.
 
 `vitest run ""` runs the whole suite including Chromium — use `--project`
 and real paths.

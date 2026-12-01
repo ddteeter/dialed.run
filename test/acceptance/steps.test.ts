@@ -1,0 +1,209 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  accepted,
+  judgedRuns,
+  pieceIn,
+  ranIn,
+  refused,
+  RefusedError,
+  runnersWhoJudged,
+  type Runner,
+} from "../../acceptance/dsl";
+
+const RUN = { distanceKm: 10, minutes: 55, startedAt: "2026-11-01T07:00:00Z" };
+
+/**
+A runner whose every port is a mock, answering what each test sets.
+*/
+function fakeRunner() {
+  const addPiece = vi.fn<Runner["closet"]["addPiece"]>();
+  const logRun = vi.fn<Runner["runs"]["logRun"]>();
+  const wear = vi.fn<Runner["runs"]["wear"]>();
+  const giveVerdict = vi.fn<Runner["runs"]["giveVerdict"]>();
+  const runner: Runner = {
+    handle: "sam",
+    closet: { addPiece, retirePiece: vi.fn(), pieces: vi.fn() },
+    runs: { logRun, wear, giveVerdict, history: vi.fn() },
+    feed: { follow: vi.fn(), following: vi.fn() },
+    call: { forHour: vi.fn() },
+  };
+  return { runner, addPiece, logRun, wear, giveVerdict };
+}
+
+describe("pieceIn()", () => {
+  it("adds the piece and answers its id", async () => {
+    const { runner, addPiece } = fakeRunner();
+    addPiece.mockResolvedValue(accepted({ pieceId: "piece-1" }));
+
+    expect(await pieceIn(runner, "Daily trainers", "shoes")).toBe("piece-1");
+    expect(addPiece).toHaveBeenCalledWith({
+      name: "Daily trainers",
+      category: "shoes",
+    });
+  });
+
+  it("fails where the closet refuses the piece", async () => {
+    const { runner, addPiece } = fakeRunner();
+    addPiece.mockResolvedValue(refused("invalid", "name"));
+
+    await expect(pieceIn(runner, "", "top")).rejects.toThrow(
+      new RefusedError(refused("invalid", "name")),
+    );
+  });
+});
+
+describe("ranIn()", () => {
+  it("logs the run, wears the kit on it, and answers both ids", async () => {
+    const { runner, logRun, wear } = fakeRunner();
+    logRun.mockResolvedValue(accepted({ runId: "run-1" }));
+    wear.mockResolvedValue(accepted({ kitId: "kit-1" }));
+
+    expect(await ranIn(runner, ["piece-1", "piece-2"], RUN)).toStrictEqual({
+      runId: "run-1",
+      kitId: "kit-1",
+    });
+    expect(logRun).toHaveBeenCalledWith(RUN);
+    expect(wear).toHaveBeenCalledWith("run-1", ["piece-1", "piece-2"]);
+  });
+
+  it("wears nothing when the run is refused", async () => {
+    const { runner, logRun, wear } = fakeRunner();
+    logRun.mockResolvedValue(refused("invalid", "distanceKm"));
+
+    await expect(ranIn(runner, ["piece-1"], RUN)).rejects.toThrow(
+      "refused: invalid at distanceKm",
+    );
+    expect(wear).not.toHaveBeenCalled();
+  });
+
+  it("fails where the kit is refused", async () => {
+    const { runner, logRun, wear } = fakeRunner();
+    logRun.mockResolvedValue(accepted({ runId: "run-1" }));
+    wear.mockResolvedValue(refused("not-found"));
+
+    await expect(ranIn(runner, ["piece-9"], RUN)).rejects.toThrow(
+      "refused: not-found",
+    );
+  });
+});
+
+/**
+A fake runner whose every write goes through, numbering its runs and kits.
+*/
+function willingRunner(handle = "sam") {
+  const fake = fakeRunner();
+  let made = 0;
+  fake.addPiece.mockResolvedValue(accepted({ pieceId: `${handle}-piece` }));
+  fake.logRun.mockImplementation(() => {
+    made += 1;
+    return Promise.resolve(
+      accepted({ runId: `${handle}-run-${String(made)}` }),
+    );
+  });
+  fake.wear.mockImplementation((runId) =>
+    Promise.resolve(accepted({ kitId: runId.replace("run", "kit") })),
+  );
+  fake.giveVerdict.mockResolvedValue(accepted(undefined));
+  return fake;
+}
+
+describe("judgedRuns()", () => {
+  it("runs on consecutive mornings, each kit judged privately", async () => {
+    const { runner, logRun, wear, giveVerdict } = willingRunner();
+    const flags = [{ pieceId: "piece-1", flag: "too_much" as const }];
+
+    await judgedRuns(
+      runner,
+      3,
+      { pieceIds: ["piece-1"], verdict: 1, flags },
+      "2026-10-30",
+    );
+
+    expect(logRun.mock.calls).toStrictEqual([
+      [{ distanceKm: 8, minutes: 45, startedAt: "2026-10-30T07:00:00.000Z" }],
+      [{ distanceKm: 8, minutes: 45, startedAt: "2026-10-31T07:00:00.000Z" }],
+      [{ distanceKm: 8, minutes: 45, startedAt: "2026-11-01T07:00:00.000Z" }],
+    ]);
+    expect(wear).toHaveBeenNthCalledWith(3, "sam-run-3", ["piece-1"]);
+    expect(giveVerdict.mock.calls).toStrictEqual([
+      ["sam-kit-1", 1, "private", flags],
+      ["sam-kit-2", 1, "private", flags],
+      ["sam-kit-3", 1, "private", flags],
+    ]);
+  });
+
+  it("flags nothing unless asked", async () => {
+    const { runner, giveVerdict } = willingRunner();
+
+    await judgedRuns(runner, 1, { pieceIds: [], verdict: -2 }, "2026-10-30");
+
+    expect(giveVerdict.mock.calls).toStrictEqual([
+      ["sam-kit-1", -2, "private", []],
+    ]);
+  });
+
+  it("fails where a verdict is refused", async () => {
+    const { runner, giveVerdict } = willingRunner();
+    giveVerdict.mockResolvedValue(refused("invalid", "verdict"));
+
+    await expect(
+      judgedRuns(runner, 2, { pieceIds: [], verdict: 0 }, "2026-10-30"),
+    ).rejects.toThrow("refused: invalid at verdict");
+    expect(giveVerdict).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs nothing for none", async () => {
+    const { runner, logRun } = willingRunner();
+
+    await judgedRuns(runner, 0, { pieceIds: [], verdict: 0 }, "2026-10-30");
+
+    expect(logRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("runnersWhoJudged()", () => {
+  it("is that many new runners, each with one piece judged once on the day", async () => {
+    const runners = ["ana", "ben"].map((handle) => willingRunner(handle));
+    const newRunner = vi.fn<() => Promise<Runner>>();
+    for (const { runner } of runners) newRunner.mockResolvedValueOnce(runner);
+
+    await runnersWhoJudged(newRunner, 2, {
+      category: "shoes",
+      verdict: -1,
+      day: "2026-11-10",
+    });
+
+    expect(newRunner).toHaveBeenCalledTimes(2);
+    expect(runners.map(({ addPiece }) => addPiece.mock.calls)).toStrictEqual([
+      [[{ name: "Their piece", category: "shoes" }]],
+      [[{ name: "Their piece", category: "shoes" }]],
+    ]);
+    expect(runners.map(({ logRun }) => logRun.mock.calls)).toStrictEqual([
+      [[{ distanceKm: 8, minutes: 45, startedAt: "2026-11-10T07:00:00.000Z" }]],
+      [[{ distanceKm: 8, minutes: 45, startedAt: "2026-11-10T07:00:00.000Z" }]],
+    ]);
+    expect(runners.map(({ wear }) => wear.mock.calls)).toStrictEqual([
+      [["ana-run-1", ["ana-piece"]]],
+      [["ben-run-1", ["ben-piece"]]],
+    ]);
+    expect(
+      runners.map(({ giveVerdict }) => giveVerdict.mock.calls),
+    ).toStrictEqual([
+      [["ana-kit-1", -1, "private", []]],
+      [["ben-kit-1", -1, "private", []]],
+    ]);
+  });
+
+  it("makes no runner for none", async () => {
+    const newRunner = vi.fn<() => Promise<Runner>>();
+
+    await runnersWhoJudged(newRunner, 0, {
+      category: "shoes",
+      verdict: 0,
+      day: "2026-11-10",
+    });
+
+    expect(newRunner).not.toHaveBeenCalled();
+  });
+});

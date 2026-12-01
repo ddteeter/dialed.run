@@ -1,0 +1,37 @@
+/**
+ * The acceptance DSL (#1039): what specs and drivers share. It imports
+ * nothing from `src/`, a driver or a test runner but vitest's types, so a
+ * spec over it runs unchanged on every surface.
+ */
+export type {
+  ClosetPort,
+  Driver,
+  FeedCard,
+  FeedPort,
+  PieceView,
+  Runner,
+  RunsPort,
+  RunView,
+  WorldPort,
+} from "./ports";
+export {
+  accepted,
+  attempt,
+  type Classify,
+  fieldOf,
+  ok,
+  refused,
+  RefusedError,
+  type Refusal,
+  type Result,
+} from "./result";
+export { registryOf, runSpec, spec, Spec, specsFor } from "./spec";
+export { judgedRuns, pieceIn, ranIn, runnersWhoJudged } from "./steps";
+export {
+  type Audience,
+  CALL_THRESHOLD,
+  type ItemFlag,
+  type PieceCategory,
+  type Precip,
+  type Verdict,
+} from "./vocabulary";

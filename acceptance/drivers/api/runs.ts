@@ -1,0 +1,121 @@
+/**
+ * The runs port over the runs and feed modules' service layers, the way
+ * their server functions' handlers call them: R1's `submitManualRun` and
+ * the runs list's `listRunSummariesFn` (`src/modules/runs/functions.ts`),
+ * A2's `attachKitAction` and A3's `submitVerdictAction`
+ * (`src/modules/feed/functions.ts`). Each write parses with the same input
+ * schema, then calls the same service function, as the signed-up runner.
+ *
+ * Deep imports (design 282's debt): `saveManualRun` and `listRunPage`
+ * (`src/modules/runs/service.ts:233`, `:508`), `manualRunInput` and
+ * `runListInput` (`src/modules/runs/inputs.ts`), `RUNS_LISTED`
+ * (`src/modules/runs/run-months.ts:7`), and `attachKitInput` and
+ * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
+ * P1's `ops.ts`.
+ */
+import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
+import { coreDb, primaryCoreDb, waitUntil } from "../../../src/env";
+import type { WritableAudience } from "../../../src/lib/contracts";
+import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
+import {
+  attachKitInput,
+  submitVerdictInput,
+} from "../../../src/modules/feed/inputs";
+import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
+import { captureException } from "../../../src/modules/ops/sentry";
+import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
+import { RUNS_LISTED } from "../../../src/modules/runs/run-months";
+import {
+  listRunPage,
+  type RunSummary,
+  saveManualRun,
+} from "../../../src/modules/runs/service";
+import { attachObservation } from "../../../src/modules/weather";
+import { refusalOf } from "./refusals";
+import { verdictOf } from "./verdicts";
+
+/**
+ * The audience each of the DSL's words stores, as A3's radiogroup sends
+ * it. `test/acceptance/vocabulary.test.ts` checks each against
+ * `audienceWord`, the product's own reading of the same table.
+ */
+export const AUDIENCE_OF = {
+  private: "private",
+  shared: "runners",
+  public: "world",
+} as const satisfies Record<Audience, WritableAudience>;
+
+/**
+What R1's form always sends, since the DSL's run has no title.
+*/
+const TITLE = "Morning run";
+
+const METRES_PER_KM = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MS_PER_SECOND = 1000;
+
+function runOf(summary: RunSummary): RunView {
+  return {
+    runId: summary.id,
+    distanceKm: summary.distanceM / METRES_PER_KM,
+    minutes: summary.durationS / SECONDS_PER_MINUTE,
+    verdict: verdictOf(summary.verdict),
+  };
+}
+
+export function runsPort(userId: string): RunsPort {
+  return {
+    logRun: (input) =>
+      attempt(async () => {
+        const data = manualRunInput.parse({
+          title: TITLE,
+          startedAt: Date.parse(input.startedAt) / MS_PER_SECOND,
+          durationS: input.minutes * SECONDS_PER_MINUTE,
+          distanceM: input.distanceKm * METRES_PER_KM,
+        });
+        // submitManualRun's handler, as it reads.
+        const { idempotencyKey, ...draft } = data;
+        const created = await saveManualRun(
+          primaryCoreDb(),
+          userId,
+          draft,
+          idempotencyKey,
+          {
+            attach: attachObservation,
+            keepAlive: waitUntil,
+            report: captureException,
+          },
+        );
+        return { runId: created.id };
+      }, refusalOf),
+    wear: (runId, pieceIds) =>
+      attempt(async () => {
+        const data = attachKitInput.parse({ runId, itemIds: pieceIds });
+        const kitId = await attachKit({
+          userId,
+          runId: data.runId,
+          itemIds: data.itemIds,
+        });
+        return { kitId };
+      }, refusalOf),
+    giveVerdict: (kitId, verdict, audience, flags = []) =>
+      attempt(async () => {
+        const data = submitVerdictInput.parse({
+          entryId: kitId,
+          verdict,
+          audience: AUDIENCE_OF[audience],
+          tags: [],
+          itemFlags: flags.map(({ pieceId, flag }) => ({
+            itemId: pieceId,
+            flag,
+          })),
+        });
+        await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
+      }, refusalOf),
+    history: async () => {
+      const data = runListInput.parse({ show: RUNS_LISTED });
+      const page = await listRunPage(coreDb(), userId, data.show);
+      return page.runs.map((summary) => runOf(summary));
+    },
+  };
+}
