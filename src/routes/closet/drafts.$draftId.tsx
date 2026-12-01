@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { requireSession } from "../../modules/auth/functions";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
 import { DraftBack } from "../../modules/closet/drafts/components/DraftBack";
-import { assertDrafted, draftOf } from "../../modules/closet/client";
+import { assertDrafted, draftLink, draftOf } from "../../modules/closet/client";
 import {
   addDraftFn,
   closetNearbyFn,
@@ -12,6 +12,7 @@ import {
   removePhotoFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
+import { linkReadQuery } from "../../modules/enrichment/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -40,10 +41,10 @@ export const Route = createFileRoute("/closet/drafts/$draftId")({
 
 function DraftPage() {
   const loaded = Route.useLoaderData();
-  const { draft } = loaded;
+  const { draft, bell } = loaded;
   const navigate = useNavigate();
   return (
-    <BelledLayout {...loaded.bell}>
+    <BelledLayout {...bell}>
       <GarmentForm
         heading="Add a garment"
         tempUnit={loaded.units.temp}
@@ -57,6 +58,7 @@ function DraftPage() {
         }
         rail={{ nearby: loaded.nearby, reread: closetNearbyFn }}
         initial={{ productUrl: draft.url }}
+        link={draftLink(draft, linkReadQuery)}
         save={async (garment) =>
           addDraftFn({ data: { draftId: draft.id, garment } })
         }

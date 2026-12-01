@@ -16,7 +16,7 @@ import {
   INK_PILL,
   useControlAction,
 } from "../../../../ui";
-import type { DraftRow, PasteOutcome } from "../service";
+import type { DraftRow, PasteAnswer } from "../service";
 import {
   addEveryFilled,
   addFilledLabel,
@@ -48,7 +48,7 @@ export interface BulkPasteProps {
   The drafts the page loaded with.
   */
   readonly initial: readonly DraftRow[];
-  readonly paste: (text: string) => Promise<PasteOutcome>;
+  readonly paste: (text: string) => Promise<PasteAnswer>;
   readonly list: () => Promise<DraftRow[]>;
   readonly addFilled: () => Promise<{ added: number; remaining: number }>;
   /**

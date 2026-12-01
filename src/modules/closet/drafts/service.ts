@@ -19,6 +19,7 @@ import type { PrimaryCoreDb } from "../../../env";
 import { closetDrafts } from "../../../db/schema-core";
 import { chunked } from "../../../lib/chunked";
 import { garmentSchema, type Garment } from "../../../lib/contracts";
+import type { ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import {
   createItem,
@@ -28,6 +29,7 @@ import {
 import type {
   LinkFill,
   LinkRead,
+  ReadState,
   StartingValues,
 } from "../../enrichment/link-reads";
 import { linesOf } from "./lines";
@@ -70,14 +72,22 @@ export interface PasteOutcome {
   */
   readonly notLinks: readonly string[];
   /**
-  "NO READS LEFT TODAY": links the day's reads could not cover.
-  */
-  readonly noReadsLeft: readonly string[];
+   * NO READS LEFT: links the runner's reads could not cover, and when the
+   * 24-hour window ends (epoch seconds), for "You can read these at
+   * {time}". Absent when every link had a read.
+   */
+  readonly noReadsLeft?: Readonly<{ lines: readonly string[]; until: number }>;
   /**
   Links past the paste's cap or the runner's open drafts.
   */
   readonly noRoom: readonly string[];
 }
+
+/**
+ * A paste's outcome as the page gets it: with the runner's clock zone,
+ * which the server function adds, for the time their reads come back.
+ */
+export type PasteAnswer = PasteOutcome & Readonly<{ viewer: ViewerZone }>;
 
 /**
  * Read a paste into drafts.
@@ -116,10 +126,13 @@ export async function pasteDrafts(
   const nextId = monotonicFactory();
   const rows: (typeof closetDrafts.$inferInsert)[] = [];
   const noReadsLeft: string[] = [];
+  let readsBackAt = 0;
   for (const url of fresh.slice(0, room)) {
     const answer = await reads.read(url);
     if (answer.state === "unread" && answer.reason === "over-limit") {
       noReadsLeft.push(url);
+      // One window, so one end; the latest, should a paste straddle it.
+      readsBackAt = Math.max(readsBackAt, answer.until);
       continue;
     }
     rows.push({
@@ -138,7 +151,9 @@ export async function pasteDrafts(
   return {
     drafted: rows.length,
     notLinks,
-    noReadsLeft,
+    ...(noReadsLeft.length > 0 && {
+      noReadsLeft: { lines: noReadsLeft, until: readsBackAt },
+    }),
     noRoom: [...fresh.slice(room), ...overCap],
   };
 }
@@ -155,9 +170,11 @@ export interface DraftRow {
   readonly id: string;
   readonly url: string;
   /**
-  Its read, for F to poll while it is READING; none for a draft unread.
-  */
-  readonly readId?: string;
+   * Its read, and the read's own state, which opens F with the right
+   * tags and its poll while READING (24a's `link`); none for a draft
+   * unread, whose F opens with the miss band.
+   */
+  readonly read?: Readonly<{ id: string; state: ReadState }>;
   readonly state: DraftState;
   readonly values: LinkFill;
   /**
@@ -194,23 +211,25 @@ export async function listDrafts(
       ? new Map<string, StartingValues>()
       : await reads.fills(readIds, now);
   return drafts.map((draft) => {
-    const fill = draft.readId === null ? undefined : fills.get(draft.readId);
-    return {
-      id: draft.id,
-      url: draft.url,
-      ...(draft.readId !== null && { readId: draft.readId }),
-      ...stateOf(draft.url, fill),
-    };
+    const read =
+      draft.readId === null
+        ? undefined
+        : { id: draft.readId, fill: fills.get(draft.readId) };
+    return { id: draft.id, url: draft.url, ...stateOf(draft.url, read) };
   });
 }
 
 function stateOf(
   url: string,
-  fill: StartingValues | undefined,
-): Pick<DraftRow, "state" | "values" | "garment"> {
-  if (fill === undefined) return { state: "needs-you", values: {} };
+  found: Readonly<{ id: string; fill: StartingValues | undefined }> | undefined,
+): Pick<DraftRow, "state" | "values" | "garment" | "read"> {
+  const fill = found?.fill;
+  if (found === undefined || fill === undefined) {
+    return { state: "needs-you", values: {} };
+  }
+  const read = { id: found.id, state: fill.state };
   if (fill.state === "pending") {
-    return { state: "reading", values: fill.values };
+    return { state: "reading", values: fill.values, read };
   }
   // FILLED is "category and type known" (390.4), on a fill that is a
   // whole garment: one that also names it, as F's save requires. The link
@@ -220,8 +239,8 @@ function stateOf(
       ? garmentSchema.safeParse({ ...fill.values, productUrl: url }).data
       : undefined;
   return garment?.type === undefined
-    ? { state: "needs-you", values: fill.values }
-    : { state: "filled", values: fill.values, garment };
+    ? { state: "needs-you", values: fill.values, read }
+    : { state: "filled", values: fill.values, garment, read };
 }
 
 /**

@@ -23,14 +23,17 @@ import {
 import { PASTE_TEXT_MAX } from "../../src/modules/closet/drafts/inputs";
 import type {
   DraftRow,
-  PasteOutcome,
+  PasteAnswer,
 } from "../../src/modules/closet/drafts/service";
+import { nowSeconds } from "../../src/lib/now";
 
-const NOTHING_LEFT: PasteOutcome = {
+const CHICAGO = { homeZone: "America/Chicago" };
+
+const NOTHING_LEFT: PasteAnswer = {
   drafted: 0,
   notLinks: [],
-  noReadsLeft: [],
   noRoom: [],
+  viewer: CHICAGO,
 };
 
 function box() {
@@ -72,11 +75,17 @@ describe("PasteBox", () => {
   });
 
   it("reads the paste and leaves what it could not take in the box, under why", async () => {
-    const outcome: PasteOutcome = {
+    // A full day on, so the window ends tomorrow on any clock; the
+    // label's own cases are `viewerClockDayLabel`'s, in test/lib.
+    const outcome: PasteAnswer = {
       drafted: 2,
       notLinks: ["Harrier half-zip"],
-      noReadsLeft: ["https://a.example/3"],
+      noReadsLeft: {
+        lines: ["https://a.example/3"],
+        until: nowSeconds() + 24 * 60 * 60,
+      },
       noRoom: ["https://a.example/4"],
+      viewer: CHICAGO,
     };
     const paste = vi.fn(() => Promise.resolve(outcome));
     const onPasted = vi.fn();
@@ -101,11 +110,11 @@ describe("PasteBox", () => {
     expect(
       within(notLinks ?? document.body).getByRole("listitem"),
     ).toHaveTextContent("Harrier half-zip");
-    const noReads = screen.getByText("No reads left today").parentElement;
+    const noReads = screen.getByText("No reads left").parentElement;
     expect(noReads).toHaveAttribute("data-part", "no-reads");
     expect(
       within(noReads ?? document.body).getByText(
-        "Read these tomorrow, or add them by hand.",
+        /^You can read these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
       ),
     ).toBeVisible();
     expect(

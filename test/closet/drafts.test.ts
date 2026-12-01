@@ -117,7 +117,6 @@ describe("pasteDrafts", () => {
     expect(outcome).toStrictEqual({
       drafted: 2,
       notLinks: ["Harrier"],
-      noReadsLeft: [],
       noRoom: [],
     });
     expect(fake.asked).toStrictEqual([link("b"), link("a")]);
@@ -143,26 +142,32 @@ describe("pasteDrafts", () => {
     expect(await draftsOf(userId)).toHaveLength(2);
   });
 
-  it("leaves a link past the day's reads in the box, and reads the rest", async () => {
+  it("leaves a link past the runner's reads in the box, with when they come back, and reads the rest", async () => {
     const userId = newUlid();
     const fake = reads({
       answers: {
-        [link("b")]: {
-          state: "unread",
-          reason: "over-limit",
-        },
+        [link("b")]: { state: "unread", reason: "over-limit", until: NOW + 60 },
+        [link("d")]: { state: "unread", reason: "over-limit", until: NOW + 90 },
       },
     });
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      [link("a"), link("b"), link("c")].join("\n"),
+      [link("a"), link("b"), link("c"), link("d")].join("\n"),
       fake,
       NOW,
     );
-    expect(outcome.noReadsLeft).toStrictEqual([link("b")]);
+    expect(outcome.noReadsLeft).toStrictEqual({
+      lines: [link("b"), link("d")],
+      until: NOW + 90,
+    });
     expect(outcome.drafted).toBe(2);
-    expect(fake.asked).toStrictEqual([link("a"), link("b"), link("c")]);
+    expect(fake.asked).toStrictEqual([
+      link("a"),
+      link("b"),
+      link("c"),
+      link("d"),
+    ]);
     const drafted = await draftsOf(userId);
     expect(drafted.map((row) => row.url)).toStrictEqual([link("a"), link("c")]);
   });
@@ -233,7 +238,6 @@ describe("pasteDrafts", () => {
     expect(outcome).toStrictEqual({
       drafted: 0,
       notLinks: [],
-      noReadsLeft: [],
       noRoom: [link("one-more")],
     });
   });
@@ -267,35 +271,35 @@ describe("listDrafts", () => {
       { id: ids.unread, url: link("e-unread"), state: "needs-you", values: {} },
       {
         id: ids.reading,
-        readId: "r1",
+        read: { id: "r1", state: "pending" },
         url: link("d-reading"),
         state: "reading",
         values: { name: "Half" },
       },
       {
         id: ids.missed,
-        readId: "r2",
+        read: { id: "r2", state: "missed" },
         url: link("c-missed"),
         state: "needs-you",
         values: {},
       },
       {
         id: ids.noType,
-        readId: "r3",
+        read: { id: "r3", state: "filled" },
         url: link("b-no-type"),
         state: "needs-you",
         values: { category: "top", name: "Harrier" },
       },
       {
         id: ids.noName,
-        readId: "r4",
+        read: { id: "r4", state: "filled" },
         url: link("a-no-name"),
         state: "needs-you",
         values: { category: "top", type: "tee" },
       },
       {
         id: ids.filled,
-        readId: "r5",
+        read: { id: "r5", state: "filled" },
         url: link("0-filled"),
         state: "filled",
         values: harrier,
@@ -303,7 +307,6 @@ describe("listDrafts", () => {
       },
       {
         id: ids.lost,
-        readId: "r6",
         url: link("lost"),
         state: "needs-you",
         values: {},

@@ -1,6 +1,7 @@
 import { redirect } from "@tanstack/react-router";
 
 import { garmentCategoryLabels } from "../../../lib/contracts";
+import type { GarmentLink } from "../components/link-fill";
 import { garmentTypeLabels } from "../type-labels";
 import type { DraftRow, DraftState } from "./service";
 
@@ -123,4 +124,23 @@ export function assertDrafted(
   draft: DraftRow | undefined,
 ): asserts draft is DraftRow {
   if (draft === undefined) redirect({ to: "/closet/drafts", throw: true });
+}
+
+/**
+ * What F opens a draft with (24a's `link`): its read's own state and
+ * fill, so filled fields carry FROM LINK and a miss shows its band, and
+ * the poll only while the read runs. A draft with no read opens as a
+ * link that will not be read.
+ */
+export function draftLink(
+  row: DraftRow,
+  poll: NonNullable<GarmentLink["poll"]>,
+): GarmentLink {
+  if (row.read === undefined) return { state: "unread", values: {} };
+  return {
+    readId: row.read.id,
+    state: row.read.state,
+    values: row.values,
+    ...(row.read.state === "pending" && { poll }),
+  };
 }

@@ -10,9 +10,11 @@ import {
   TextAreaField,
   useFormSubmit,
 } from "../../../../ui";
+import { viewerClockDayLabel } from "../../../../lib/dates";
+import { nowSeconds } from "../../../../lib/now";
 import { pasteDraftsInput } from "../inputs";
 import { linesOf } from "../lines";
-import type { PasteOutcome } from "../service";
+import type { PasteAnswer } from "../service";
 
 /**
  * The button's words (390.4, 390.5): "Read links" over an empty box, and
@@ -28,7 +30,8 @@ export function readLabel(text: string): string {
  * What a paste leaves in the box, each group under its own words (390.4,
  * and the owner's for the two 390 did not draw, 2026-12-01).
  */
-function leftOverGroups(outcome: PasteOutcome) {
+function leftOverGroups(outcome: PasteAnswer) {
+  const noReads = outcome.noReadsLeft;
   return [
     {
       key: "not-links",
@@ -37,12 +40,16 @@ function leftOverGroups(outcome: PasteOutcome) {
     },
     {
       key: "no-reads",
-      lines: outcome.noReadsLeft,
-      heading: (
+      lines: noReads?.lines ?? [],
+      // The reads are a 24-hour window from the first, so the time is the
+      // window's end on the runner's clock (owner, 2026-12-01, on #1421).
+      heading: noReads && (
         <>
-          <Mono step="xs">No reads left today</Mono>
+          <Mono step="xs">No reads left</Mono>
           <p className="m-0 text-small">
-            Read these tomorrow, or add them by hand.
+            You can read these at{" "}
+            {viewerClockDayLabel(noReads.until, outcome.viewer, nowSeconds())},
+            or add them by hand.
           </p>
         </>
       ),
@@ -65,7 +72,7 @@ function leftOverGroups(outcome: PasteOutcome) {
 
 function LeftOver({
   outcome,
-}: Readonly<{ outcome: PasteOutcome | undefined }>): ReactNode {
+}: Readonly<{ outcome: PasteAnswer | undefined }>): ReactNode {
   if (outcome === undefined) return undefined;
   return leftOverGroups(outcome).map((group) => (
     <div key={group.key} data-part={group.key} className="flex flex-col gap-1">
@@ -92,15 +99,15 @@ export function PasteBox({
   onPasted,
   children,
 }: Readonly<{
-  paste: (text: string) => Promise<PasteOutcome>;
-  onPasted: (outcome: PasteOutcome) => void | Promise<void>;
+  paste: (text: string) => Promise<PasteAnswer>;
+  onPasted: (outcome: PasteAnswer) => void | Promise<void>;
   /**
   What sits between the heading and the box: P2.5's sentence.
   */
   children?: ReactNode;
 }>): JSX.Element {
   const [text, setText] = useState("");
-  const [outcome, setOutcome] = useState<PasteOutcome | undefined>();
+  const [outcome, setOutcome] = useState<PasteAnswer | undefined>();
   const form = useFormSubmit({
     schema: pasteDraftsInput,
     action: (values) => paste(values.text),
@@ -111,7 +118,11 @@ export function PasteBox({
     onSuccess: async (done) => {
       setOutcome(done);
       setText(
-        [...done.notLinks, ...done.noReadsLeft, ...done.noRoom].join("\n"),
+        [
+          ...done.notLinks,
+          ...(done.noReadsLeft?.lines ?? []),
+          ...done.noRoom,
+        ].join("\n"),
       );
       await onPasted(done);
     },

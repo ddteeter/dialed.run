@@ -8,6 +8,7 @@ import {
   assertDrafted,
   countLine,
   DRAFTS_POLL_MS,
+  draftLink,
   draftOf,
   draftsHeading,
   draftsPollMs,
@@ -157,5 +158,43 @@ describe("draftOf and assertDrafted", () => {
     }
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({ options: { to: "/closet/drafts" } });
+  });
+});
+
+const poll = () => Promise.resolve({ state: "filled" as const, values: {} });
+
+describe("draftLink", () => {
+  it("opens a draft with no read as a link that will not be read", () => {
+    expect(draftLink(row("needs-you"), poll)).toStrictEqual({
+      state: "unread",
+      values: {},
+    });
+  });
+
+  it("opens a reading draft with its read, its fill and the poll", () => {
+    const reading = {
+      ...row("reading", { name: "Half" }),
+      read: { id: "r1", state: "pending" as const },
+    };
+    expect(draftLink(reading, poll)).toStrictEqual({
+      readId: "r1",
+      state: "pending",
+      values: { name: "Half" },
+      poll,
+    });
+  });
+
+  it("opens a read that ended with what it found, and no poll", () => {
+    for (const state of ["filled", "missed"] as const) {
+      const done = {
+        ...row("needs-you", { brand: "Bandit" }),
+        read: { id: "r2", state },
+      };
+      expect(draftLink(done, poll)).toStrictEqual({
+        readId: "r2",
+        state,
+        values: { brand: "Bandit" },
+      });
+    }
   });
 });

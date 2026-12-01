@@ -12,6 +12,7 @@ import {
   readProductLink,
   startingValuesForMany,
 } from "../enrichment/link-reads";
+import { viewerZone } from "../notifications";
 import { captureException } from "../ops/sentry";
 import { isDeniedLink } from "../safety/rules";
 import {
@@ -173,7 +174,11 @@ export const pasteDraftsFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
-    return pasteDrafts(client, userId, data.text, draftReads(userId, client));
+    const [outcome, viewer] = await Promise.all([
+      pasteDrafts(client, userId, data.text, draftReads(userId, client)),
+      viewerZone(client, userId),
+    ]);
+    return { ...outcome, viewer };
   });
 
 /**

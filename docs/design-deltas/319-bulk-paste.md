@@ -12,10 +12,14 @@ several links" from the closet's add (390.1).
   label and 390.5's are one rule.
 - **What the box keeps.** After a read, every line it could not take
   stays in the box, and under the box each group sits under its words:
-  "These lines aren't links." (390.4); NO READS LEFT TODAY and "Read
-  these tomorrow, or add them by hand."; and "These didn't fit." with
+  "These lines aren't links." (390.4); NO READS LEFT and "You can read
+  these at {time}, or add them by hand."; and "These didn't fit." with
   "Up to 50 a paste, and 100 drafts at once. Add or clear some, then
   read these." The last two are the owner's (2026-12-01, on #1421).
+  {time} is when the runner's 24-hour window of reads ends, on their
+  clock: "8:00 PM" later today, "8:00 PM tomorrow" if not
+  (`viewerClockDayLabel`). The words were proposed by the coordinator
+  and are open to the owner's veto.
 - **The list** is absent until there is a draft. Its heading is "N
   drafts" at TYPE.title in the display face, with the count line under
   it, which names only the states the list holds. Rows are hairline-ruled

@@ -37,7 +37,9 @@ already holds several concerns.
 throws). A catalogue hit or a done read is filled at once; a miss claims a
 `link_reads` row, counts one of the runner's 50 reads a day, and queues it.
 **Past the reads left today a link is not drafted** (owner, 2026-12-01):
-it stays in the box under "NO READS LEFT TODAY", and the links after it
+it stays in the box under NO READS LEFT, "You can read these at {time},
+or add them by hand.", {time} being the end of the runner's 24-hour
+window (24a's `claimRunnerRequest`), and the links after it
 are still read, since a catalogue hit costs no read. A denied link is
 drafted with no read, and needs the runner.
 
