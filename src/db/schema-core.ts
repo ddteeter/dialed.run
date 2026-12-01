@@ -175,6 +175,26 @@ export const userProfiles = /*#__PURE__*/ sqliteTable(
     systemAccount: integer("system_account", { mode: "boolean" })
       .notNull()
       .default(false),
+    // How many times each consent switch has been written (design 321,
+    // #1403): the state its screen saw. A press sends the revision it
+    // loaded, and its write lands only `WHERE <x>_revision = <seen>`, so
+    // a late duplicate of an older press finds a newer revision and
+    // writes nothing. A counter, not the value: a switch is a boolean, so
+    // off → on → off would let the first press's duplicate match again.
+    // One per switch, so two switches on Privacy never refuse each other.
+    // Every writer of the column bumps its own revision.
+    countInTotalsRevision: integer("count_in_totals_revision")
+      .notNull()
+      .default(0),
+    publicProfileRevision: integer("public_profile_revision")
+      .notNull()
+      .default(0),
+    publicClosetRevision: integer("public_closet_revision")
+      .notNull()
+      .default(0),
+    defaultAudienceRevision: integer("default_audience_revision")
+      .notNull()
+      .default(0),
   },
   (t) => [
     // The re-ask's sweep reads only the rows it might claim. Partial, so
@@ -276,6 +296,11 @@ export const notificationPreferences = /*#__PURE__*/ sqliteTable(
     kind: text("kind", { enum: EMAIL_PREFERENCE_KINDS }).notNull(),
     email: integer("email", { mode: "boolean" }).notNull(),
     updatedAt: integer("updated_at").notNull(),
+    // The switch's state as a screen saw it (design 321, #1403): every
+    // write bumps it, and a press lands only on the revision it loaded.
+    // Not `updated_at`, whose seconds let three presses in one second
+    // through. A runner with no row is at 0.
+    revision: integer("revision").notNull().default(0),
   },
   (t) => [uniqueIndex("notification_preferences_pk").on(t.userId, t.kind)],
 );
@@ -1098,6 +1123,13 @@ export const outfitEntries = /*#__PURE__*/ sqliteTable(
       .default("ok"),
     caption: text("caption"),
     createdAt: integer("created_at").notNull(),
+    // The runner's own state of the kit as a screen saw it (design 321,
+    // #1404): A3's save and a backlog row over the kit send the revision
+    // they loaded, and write the verdict, audience, tags and flags only
+    // `WHERE revision = <seen>`, bumping it. A late duplicate of an older
+    // save then writes nothing, where a bare id let it re-share a kit made
+    // PRIVATE since. Moderation never touches it: its column is its own.
+    revision: integer("revision").notNull().default(0),
   },
   (t) => [
     uniqueIndex("entries_run").on(t.runId),
@@ -1147,6 +1179,36 @@ export const entryTags = /*#__PURE__*/ sqliteTable(
     tag: text("tag").notNull(),
   },
   (t) => [uniqueIndex("entry_tags_pk").on(t.entryId, t.tag)],
+);
+
+/**
+ * Law 8b's key for a kit or a kit photo that a runner's form created
+ * (design 321, #1404), kept apart from what it made so it **outlives it**.
+ * Retract deletes the entry and Delete photo the photo, and a key that
+ * lived on their rows went with them, so a late duplicate of the create
+ * found nothing and made the kit or the photo again. This row is never
+ * deleted with its target: a repeat finds it and answers the first call's
+ * `target_id`, writing nothing. Only the account's purge removes it.
+ *
+ * `kind` keeps a key minted for one form from answering another's.
+ * Unique per runner, as every law 8b key is.
+ */
+export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
+  "idempotency_keys",
+  {
+    userId: text("user_id").notNull(),
+    kind: text("kind", { enum: ["entry", "entry_photo"] }).notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    targetId: text("target_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("idempotency_keys_pk").on(
+      t.userId,
+      t.kind,
+      t.idempotencyKey,
+    ),
+  ],
 );
 
 export const entryPhotos = /*#__PURE__*/ sqliteTable(

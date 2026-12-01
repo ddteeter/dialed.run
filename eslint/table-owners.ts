@@ -226,6 +226,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     others: { safety: { update: ["screenStatus"], why: statusColumn } },
   },
   entry_tags: { owner: "feed" },
+  idempotency_keys: { owner: "feed" },
   follows: {
     owner: "feed",
     others: {
