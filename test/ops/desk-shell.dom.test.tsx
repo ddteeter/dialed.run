@@ -160,9 +160,9 @@ describe("DeskShell", () => {
       "Access",
       "Duplicates",
       "Codes",
-      "Runners",
-      // #1166: undrawn; its place is Design 379's marked guess.
+      // #1166: its own entry after Codes (Design 379, #1310).
       "Domains",
+      "Runners",
     ]);
   });
 
@@ -186,8 +186,8 @@ describe("DeskShell", () => {
       ["Duplicates", "/desk/duplicates"],
       // R55·194: Codes, its own destination beside Access.
       ["Codes", "/desk/codes"],
-      ["Runners", "/desk/runners"],
       ["Domains", "/desk/domains"],
+      ["Runners", "/desk/runners"],
     ]);
   });
 
@@ -697,8 +697,8 @@ describe("DeskPage", () => {
       "Access",
       "Duplicates",
       "Codes",
-      "Runners",
       "Domains",
+      "Runners",
     ]);
   });
 

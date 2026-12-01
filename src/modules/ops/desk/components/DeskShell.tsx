@@ -25,8 +25,7 @@ import { DeskSignOut } from "./DeskSignOut";
  * Every destination the rail names, in Round 55 · 194's order: the board's
  * seven, with Codes its own page beside Access (Requests). Gave up is not
  * one: it is a section of Today, and Today's rail count is its count.
- * Domains (#1166) is undrawn: its place after Runners is Design 379's
- * marked guess (#1310).
+ * Domains (#1166) is its own entry after Codes (Design 379, #1310).
  */
 const DESK_PAGES = [
   "today",
@@ -35,8 +34,8 @@ const DESK_PAGES = [
   "access",
   "duplicates",
   "codes",
-  "runners",
   "domains",
+  "runners",
 ] as const;
 
 export type DeskPage = (typeof DESK_PAGES)[number];
