@@ -139,6 +139,8 @@ describe("Show more", () => {
     expect(end).toHaveClass("font-mono", "text-mono-xs", "uppercase");
     expect(end).toHaveClass("text-quiet", "text-center");
     expect(end).toHaveFocus();
+    // Focusable by the script only: a line of text is no Tab stop.
+    expect(end).toHaveAttribute("tabindex", "-1");
     expect(end.parentElement).toHaveAttribute("data-part", "feed-end");
     expect(end.parentElement).toHaveClass("pt-6", "pb-10", "px-5", "wide:px-0");
   });
