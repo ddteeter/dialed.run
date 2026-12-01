@@ -133,6 +133,14 @@ fails without the account. The dependency automation's App
 key and Anthropic key go in their own environments
 (`docs/dependencies.md` §Setup).
 
+**GitHub**: secret **`SENTRY_AUTH_TOKEN`** (#1244, design 310), in the
+`production` environment rather than the repository, beside the
+Cloudflare two. `ci.yml`'s deploy job hands it to `sentry-cli sourcemaps
+upload` and to no other step. Not a Worker secret: the Worker never sees
+it, and it has no line in `.dev.vars.example`. Until it exists, the
+upload step fails on each deploy run, the deploy goes on, and traces
+stay minified.
+
 ## 3. CI
 
 125 writes the proposed workflow diff (OPS-12), because
@@ -198,12 +206,13 @@ request-access form is solved there and posted to the app (#367,
 
 **Sentry**
 
-| step                                                                                                                                                           | cites |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Project and DSN.                                                                                                                                               | —     |
-| **Alert rules**: new issue → email (the default); **plus** a rule on the digest's tag that fires on every event, so day two alerts (125's OPS-2 sets the tag). | 0.5   |
-| Cron monitors, if 125 chose Sentry Crons for OPS-3 (check the plan's monitor allowance), or a healthchecks.io account if it chose a ping.                      | §3.5  |
-| **Prove delivery**: a test error from a fetch and from a cron, after 125's OPS-1.                                                                              | 0.4   |
+| step                                                                                                                                                                                                                                                                                                                                                                                                                           | cites |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Project and DSN.                                                                                                                                                                                                                                                                                                                                                                                                               | —     |
+| **Alert rules**: new issue → email (the default); **plus** a rule on the digest's tag that fires on every event, so day two alerts (125's OPS-2 sets the tag).                                                                                                                                                                                                                                                                 | 0.5   |
+| Cron monitors, if 125 chose Sentry Crons for OPS-3 (check the plan's monitor allowance), or a healthchecks.io account if it chose a ping.                                                                                                                                                                                                                                                                                      | §3.5  |
+| **Prove delivery**: a test error from a fetch and from a cron, after 125's OPS-1.                                                                                                                                                                                                                                                                                                                                              | 0.4   |
+| **Source maps**: an **organization auth token** for org `dialedrun` (Settings → Auth Tokens; its one scope is `org:ci`, which Sentry's docs say covers uploading source maps and creating releases: https://docs.sentry.io/api/permissions/), set as the GitHub secret `SENTRY_AUTH_TOKEN` (§2). Check: the next deploy run's "Upload source maps to Sentry" step is green, and a new event's stack trace names a `src/` file. | #1244 |
 
 **Uptime**: UptimeRobot (or similar) on `/api/health`.
 
