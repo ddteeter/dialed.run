@@ -155,6 +155,15 @@ const email = z.object({
   payload: z.object({
     ...emailFields,
     reminder: reminderEmailRefSchema.optional(),
+    /**
+     * The state the email was owed for, where state alone can't tell
+     * (#1334, design 314): a deletion's `purge_after`, so "delete
+     * scheduled" for a request the runner kept, then made again, does not
+     * name the first request's day. Checked at send by the email's kind
+     * (ops' `isStillTrue`). Optional, so a row without it still parses
+     * (law 9), and checks the state alone.
+     */
+    generation: z.number().int().optional(),
   }),
 });
 

@@ -161,7 +161,12 @@ export async function requestAccountDeletion(
   const debt = oweOutbox(
     emailDebt(
       { to: { userId }, template: { kind: "deletion_scheduled", day } },
-      { dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}` },
+      {
+        dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}`,
+        // The request this email names (design 314): kept, then asked
+        // again, and the row's date is another, so this one goes unsent.
+        generation: purgeAfter,
+      },
     ),
   );
   const mine = eq(accountDeletions.userId, userId);
@@ -228,18 +233,26 @@ export type KeepResult = "kept" | "too-late";
 /**
  * "Keep my account": the claim deleted, and with it every hide — but only
  * while the purge has not started (law 2: once claimed, the purge owns
- * it). No claim at all is kept already.
+ * it), and only the runner's own (#1378). An age closure's deletion, or
+ * the runner's own once the Desk closed them for age (`closedUnder18At`),
+ * is the Desk's: a Keep the runner sent before the closure, landing after
+ * it, leaves it and reads `too-late`. No claim at all is kept already.
  */
 export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
   const mine = eq(accountDeletions.userId, userId);
-  const unclaimed = and(mine, isNull(accountDeletions.purgeStartedAt));
+  const theirsToKeep = and(
+    mine,
+    isNull(accountDeletions.purgeStartedAt),
+    eq(accountDeletions.cause, "asked"),
+    isNull(accountDeletions.closedUnder18At),
+  );
   // One batch: the read sees exactly what the delete left, so a claim
-  // still there is one the purge had already started on.
+  // still there is one the runner can no longer keep.
   const [, left] = await db.batch([
     // batch-unguarded -- the read after it sees what this left: a claim still
-    // there is one the purge had already started on (`too-late`), and no claim
-    // at all is kept already
-    db.delete(accountDeletions).where(unclaimed),
+    // there is one the purge started on or the Desk's age closure holds
+    // (`too-late`), and no claim at all is kept already
+    db.delete(accountDeletions).where(theirsToKeep),
     db
       .select({ userId: accountDeletions.userId })
       .from(accountDeletions)

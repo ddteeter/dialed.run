@@ -13,11 +13,17 @@ import type { OutboxMessageOf, ReminderEmailRef } from "../../lib/sql/outbox";
  * first debt's payload stays.
  * To hold it back, pass `notBefore` to `oweOutbox` alongside it.
  * `reminder` marks a Strava reminder's email (design 140), checked and
- * marked when it is sent.
+ * marked when it is sent. `generation` names the state the email was owed
+ * for, where its kind's check needs one (design 314): a deletion's
+ * `purge_after`.
  */
 export function emailDebt(
   payload: EmailPayload,
-  options: Readonly<{ dedupeKey: string; reminder?: ReminderEmailRef }>,
+  options: Readonly<{
+    dedupeKey: string;
+    reminder?: ReminderEmailRef;
+    generation?: number;
+  }>,
 ): OutboxMessageOf<"email"> {
   return {
     kind: "email",
@@ -25,6 +31,9 @@ export function emailDebt(
       dedupeKey: options.dedupeKey,
       email: payload,
       ...(options.reminder !== undefined && { reminder: options.reminder }),
+      ...(options.generation !== undefined && {
+        generation: options.generation,
+      }),
     },
   };
 }

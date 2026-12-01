@@ -534,6 +534,41 @@ describe("keepAccount", () => {
     ]);
   });
 
+  // #1378: a Keep the runner sent before the Desk closed them for age,
+  // landing after the closure's batch.
+  it("leaves an age closure's deletion, and is too late", async () => {
+    const { userId } = await seedUser();
+    const closure = {
+      userId,
+      requestedAt: NOW,
+      purgeAfter: NOW + DELETION_GRACE_S,
+      cause: "under_18" as const,
+      closedUnder18At: NOW,
+    };
+    await db.insert(accountDeletions).values(closure);
+
+    expect(await keepAccount(db, userId)).toBe("too-late");
+    expect(await claimOf(userId)).toStrictEqual([
+      { ...closure, purgeStartedAt: undefined },
+    ]);
+  });
+
+  it("leaves the runner's own deletion once the Desk closed them for age", async () => {
+    const { userId } = await seedUser();
+    const asked = {
+      userId,
+      requestedAt: NOW,
+      purgeAfter: NOW + DELETION_GRACE_S,
+      closedUnder18At: NOW + 60,
+    };
+    await db.insert(accountDeletions).values(asked);
+
+    expect(await keepAccount(db, userId)).toBe("too-late");
+    expect(await claimOf(userId)).toStrictEqual([
+      { ...asked, cause: "asked", purgeStartedAt: undefined },
+    ]);
+  });
+
   it("calls an account with no deletion pending kept already", async () => {
     const { userId } = await seedUser();
     expect(await keepAccount(db, userId)).toBe("kept");
