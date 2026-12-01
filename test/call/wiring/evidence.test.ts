@@ -286,8 +286,8 @@ describe("B2 for a runner with no run in the band", () => {
       title: { shown: "Borrowed call", said: "Borrowed call" },
       body: {
         shown:
-          "You've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
-        said: "You've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
+          "You've logged 0 runs at feels 77–86°. This comes from runners in your climate, not from you.",
+        said: "You've logged 0 runs at feels like 77 to 86 degrees. This comes from runners in your climate, not from you.",
       },
       verb: "Probably wear",
     });

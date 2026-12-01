@@ -28,6 +28,19 @@ export function precipClassOf(precipMm: number): PrecipClass {
 }
 
 /**
+ * A precip class in words, the app's sky words (Round 25: *"dry, damp,
+ * rain, snow. All four read naturally after '44° and'"*). The heaviest
+ * class reads as rain: nothing tells snow from rain yet. One table for
+ * every screen that names a class, so the feed's match and the Call's
+ * reading say the same word (owner, 2026-12-01).
+ */
+export const PRECIP_WORD: Readonly<Record<PrecipClass, string>> = {
+  dry: "dry",
+  damp: "damp",
+  wet: "rain",
+};
+
+/**
 5 °C coverage bands: floor of the band containing feelsLikeC.
 */
 export function bandFloorC(feelsLikeC: number): number {

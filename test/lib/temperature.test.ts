@@ -4,6 +4,8 @@ import {
   bandFloorC,
   bandLabel,
   formatTemp,
+  PRECIP_LEVELS,
+  PRECIP_WORD,
   precipClassOf,
   tempInUnit,
   unitToC,
@@ -150,5 +152,16 @@ describe("unitToC", () => {
     for (let celsius = -50; celsius <= 55; celsius += 1) {
       expect(roundTrip(celsius, "c")).toBe(String(celsius));
     }
+  });
+});
+
+describe("PRECIP_WORD", () => {
+  it("names every precip class in the app's sky words, the wettest as rain", () => {
+    expect(PRECIP_WORD).toStrictEqual({
+      dry: "dry",
+      damp: "damp",
+      wet: "rain",
+    });
+    expect(Object.keys(PRECIP_WORD)).toStrictEqual([...PRECIP_LEVELS]);
   });
 });

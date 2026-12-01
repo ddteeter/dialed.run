@@ -12,8 +12,7 @@ import {
   formatTempRange,
   measuredLine,
 } from "../../../../lib/contracts/measures";
-import { formatTemp } from "../../../../lib/contracts/temperature";
-import type { PrecipClass } from "../../../../lib/contracts/temperature";
+import { formatTemp, PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   BracketHeadline,
@@ -253,17 +252,6 @@ function Eyebrow({ children }: Readonly<{ children: ReactNode }>) {
     </Mono>
   );
 }
-
-/**
- * Round 25's precip words — *"dry, damp, rain, snow. All four read
- * naturally after '44° and'"*. The match has three classes, and its
- * heaviest reads as rain; nothing here tells snow from rain yet.
- */
-const PRECIP_WORD: Readonly<Record<PrecipClass, string>> = {
-  dry: "dry",
-  damp: "damp",
-  wet: "rain",
-};
 
 /**
  * What was matched, in words: `44° and damp`. The viewer's own feels-like,

@@ -342,10 +342,10 @@ describe("C1b, a borrowed Call at home", () => {
     expect(field).toHaveAttribute("data-ground", "ink");
     expect(field).toHaveClass("bg-ground", "text-hiviz-text", "text-body");
     expect(drawnText(field)).toBe(
-      "You've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
+      "You've logged 0 runs at feels 77–86°. This comes from runners in your climate, not from you.",
     );
     expect(saidText(field)).toBe(
-      "You've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
+      "You've logged 0 runs at feels like 77 to 86 degrees. This comes from runners in your climate, not from you.",
     );
     expect(drawnText(field)).toBe(view.header.body?.shown);
   });

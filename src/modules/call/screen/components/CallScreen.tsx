@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from "react";
 
-import { Mono, Spoken } from "../../../../ui";
-import type { B2Header, B2View, Line } from "../../evidence";
+import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
+import type { B2Header, B2View, CallReading, Line } from "../../evidence";
 import type { ScreenFacts } from "../facts";
 import { SCREEN_WORDS, tagWords } from "../words";
 import { CallCount } from "./CallCount";
@@ -48,6 +48,10 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  * no paragraph because the engine has no sentence there, and why-nots show
  * wherever the view offers one.
  *
+ * A Call with a forecast reads its hour under the heading (R65·378):
+ * `reading` is `callReading` over the request's conditions, which the
+ * result does not carry, so the route passes it.
+ *
  * Pure: no server function, loader, clock or binding. No route mounts it
  * yet. The feed's block sits between the paragraph and the why-nots, as
  * the Call Epic's B2 orders them (the owner's call: design 302, Q9).
@@ -57,11 +61,13 @@ export function CallScreen({
   facts,
   slots = {},
   verdictsLogged,
+  reading,
 }: Readonly<{
   view: B2View;
   facts: ScreenFacts;
   slots?: CallScreenSlots | undefined;
   verdictsLogged?: number | undefined;
+  reading?: CallReading | undefined;
 }>): JSX.Element {
   const { header } = view;
   if (header.kind === "count") {
@@ -73,6 +79,7 @@ export function CallScreen({
         header={header}
         noForecast={facts.noForecast}
         when={slots.when}
+        reading={reading}
       />
       <KitPieces pieces={view.pieces} />
       <KitParagraph text={view.paragraph} />
@@ -103,15 +110,20 @@ interface Qualifier {
  *   heading and its body in the field under it, so no chip repeats the
  *   title.
  * - **Otherwise**: the confidence chip under the verb.
+ *
+ * With a forecast, the hour's reading closes the heading's block (R65·378).
+ * With none there is no reading to draw.
  */
 function CallTop({
   header,
   noForecast,
   when,
+  reading,
 }: Readonly<{
   header: CallHeader;
   noForecast: Line | undefined;
   when: ReactNode;
+  reading: CallReading | undefined;
 }>): JSX.Element {
   if (noForecast !== undefined) {
     return (
@@ -132,12 +144,14 @@ function CallTop({
         when={when}
       >
         <BorrowedField body={header.body} />
+        <HourReading reading={reading} />
       </CallHeading>
     );
   }
   return (
     <CallHeading verb={header.verb} when={when}>
       <ConfidenceChip line={header.title} />
+      <HourReading reading={reading} />
     </CallHeading>
   );
 }
@@ -249,5 +263,32 @@ function NoForecastNote({ chip }: Readonly<{ chip: Line }>): JSX.Element {
       <p className="m-0 text-body text-quiet">{SCREEN_WORDS.noForecastBody}</p>
       <ConfidenceChip line={chip} />
     </div>
+  );
+}
+
+/**
+ * The hour's reading (R65·378): feels-like leads, "Feels 36° damp" at
+ * TYPE.lead, then "AIR 41°" in MONO.xs at ink-2 (`--quiet`), on one
+ * baseline, wrapping as the board's row does. Each part is drawn one way
+ * and said another. The numbers are Visual Crossing's forecast, so the
+ * row ends with its credit, as a card's conditions strip does (D-144).
+ */
+function HourReading({
+  reading,
+}: Readonly<{ reading: CallReading | undefined }>): JSX.Element | undefined {
+  if (reading === undefined) return undefined;
+  return (
+    <p
+      data-part="reading"
+      className="m-0 flex flex-wrap items-baseline gap-x-2"
+    >
+      <span className="text-lead font-bold">
+        <Spoken {...reading.feels} />
+      </span>
+      <Mono step="xs" className="text-quiet">
+        <Spoken {...reading.air} />
+      </Mono>
+      <WeatherAttribution isCompact />
+    </p>
   );
 }
