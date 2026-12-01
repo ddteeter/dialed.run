@@ -749,9 +749,10 @@ describe("EntryDetail: Change pieces (Round 65 · 380, #1258)", () => {
 
     const foot = part("kit-foot");
     expect(foot?.textContent).toBe("Pieces saved.Change pieces");
-    expect(
-      within(foot ?? document.body).getByText("Pieces saved."),
-    ).toHaveClass("text-small", "text-label");
+    const line = within(foot ?? document.body).getByText("Pieces saved.");
+    expect(line).toHaveClass("text-small", "text-label");
+    // Heard once, from the status region.
+    expect(line).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status")).toHaveTextContent(/^Pieces saved\.$/u);
   });
 });

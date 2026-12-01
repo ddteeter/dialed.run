@@ -6,7 +6,7 @@ end of link, dialed.run
 navigation, Main
 list
 listitem, level 1, position 1, set size 4
-link, Feed
+link, Feed, current item
 end of listitem, level 1, position 1, set size 4
 listitem, level 1, position 2, set size 4
 link, Closet
@@ -24,118 +24,34 @@ link, Notifications, # new
 button, Log a run
 end of banner
 main
-form
-link, Back
-heading, Did it work?, level 1
-:day :month # · #:# UTC
-·
-#.#
-mi
-at #°
-link, Weather data provided by Visual Crossing
 status
-radiogroup, Did it work?
-radio, Way cold, not checked, position 1, set size 5
-Way cold
-radio, A bit cold, checked, position 2, set size 5
-A bit cold
-radio, Dialed, not checked, position 3, set size 5
-Dialed
-radio, A bit warm, not checked, position 4, set size 5
-A bit warm
-radio, Way warm, not checked, position 5, set size 5
-Way warm
-end of radiogroup, Did it work?
-paragraph
-Five states.
-Your history in this band:
-# to # degrees
-·
-#
-cold ·
-#
-dialed ·
-#
-warm
-end of paragraph
-heading, Anything specific? · optional, level 2
-Anything specific? · optional
-end of heading, Anything specific? · optional, level 2
-button, Houdini Jacket not enough, pressed
-button, hands cold, pressed
-button, cold first mile, not pressed
-button, cold throughout, not pressed
-button, overheated late, not pressed
-button, More, anything specific
-More
-end of button, More, anything specific
-group, Effort · optional
-Effort · optional
-button, Easy, not pressed
-button, Steady, not pressed
-button, Workout, not pressed
-button, Race, not pressed
-paragraph
-You run warmer the harder you go. Next time, the Call allows for it.
-end of paragraph
-end of group, Effort · optional
-group, Who sees this run
-Who sees this run
-Who sees this run
-end, Who sees this run
-radio, Private Only you., not checked, position 1, set size 3
-Private
-Only you.
-radio, Shared Runners signed in to dialed.run., checked, position 2, set size 3
+Pieces saved.
+end of status
+link, Back to feed
+heading, Your run, level 1
+Seen by
 Shared
-Runners signed in to dialed.run.
-radio, Public Anyone with the link, no sign-in. Never when or where you ran., not checked, position 3, set size 3
-Public
-Anyone with the link, no sign-in. Never when or where you ran.
-end of group, Who sees this run
-button, Log it
-Log it
-end of button, Log it
-end of form
-heading, This run · :day :month # · #:# UTC, level 2
-This run · :day :month # · #:# UTC
-end of heading, This run · :day :month # · #:# UTC, level 2
-#.# miles, # minutes
-# degrees Fahrenheit, dry, feels like # degrees
-heading, The kit you’re judging, level 2
-The kit you’re judging
-end of heading, The kit you’re judging, level 2
+:day :month # · #:#
+#.# miles
+# minutes # seconds per mile
+A bit cold
+# degrees, clear
+link, Weather data provided by Visual Crossing
+Kit
 list
 listitem, level 1, position 1, set size 1
-Houdini Jacket
-# of # runs dialed in # to # degrees
+Janji Wind shell
+Top
 end of listitem, level 1, position 1, set size 1
 end of list
-heading, Before, in # to # degrees, dry, level 2
-Before, in # to # degrees, dry
-end of heading, Before, in # to # degrees, dry, level 2
-list
-listitem, level 1, position 1, set size 2
-:month #
-#° dry
-A bit cold
-list
-listitem, level 2, position 1, set size 1
-Houdini Jacket
-end of listitem, level 2, position 1, set size 1
-end of list
-end of listitem, level 1, position 1, set size 2
-listitem, level 1, position 2, set size 2
-:month #
-#° dry
-A bit cold
-list
-listitem, level 2, position 1, set size 1
-Houdini Jacket
-end of listitem, level 2, position 1, set size 1
-end of list
-end of listitem, level 1, position 2, set size 2
-end of list
+link, Change pieces
+list, Tags
+listitem, level 1, position 1, set size 1
+hands cold
+end of listitem, level 1, position 1, set size 1
+end of list, Tags
+Yours
+button, Delete this entry
 end of main
 status
 end of document

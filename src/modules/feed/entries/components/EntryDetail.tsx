@@ -235,7 +235,12 @@ function KitFoot({
   return (
     <div data-part="kit-foot" className="flex flex-col gap-3">
       {isSaved ? (
-        <p className="m-0 text-small text-label">{PIECES_SAVED}</p>
+        // Said once, by the status region; the visible line is hidden from
+        // screen readers so it is not read twice (as Round 65 · 384's
+        // failure line is).
+        <p aria-hidden="true" className="m-0 text-small text-label">
+          {PIECES_SAVED}
+        </p>
       ) : undefined}
       <Link
         to="/feed/pieces/$entryId"
