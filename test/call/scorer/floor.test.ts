@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { MIN_RUNNERS } from "../../../src/modules/feed/consensus/consensus";
-import { COHORT_MIN_RUNNERS } from "../../../src/modules/call/contract";
+import { MIN_RUNNERS } from "../../../src/lib/contracts";
 import { cellsAboveFloor } from "../../../src/modules/call/scorer/floor";
 import { aCell } from "./builders";
 
 describe("the cohort's privacy floor", () => {
-  it("is the consensus block's floor (design 194's pin)", () => {
-    expect(COHORT_MIN_RUNNERS).toBe(MIN_RUNNERS);
-  });
-
   it("is five distinct runners", () => {
-    expect(COHORT_MIN_RUNNERS).toBe(5);
+    expect(MIN_RUNNERS).toBe(5);
   });
 
   it("drops a cell of four runners and keeps one of five or six", () => {

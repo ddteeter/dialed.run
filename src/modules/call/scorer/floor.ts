@@ -1,4 +1,5 @@
-import { COHORT_MIN_RUNNERS, type CohortCell } from "../contract";
+import { MIN_RUNNERS } from "../../../lib/contracts";
+import type { CohortCell } from "../contract";
 
 /**
  * The cells the scorer may read: the ones counted from enough runners,
@@ -15,7 +16,6 @@ import { COHORT_MIN_RUNNERS, type CohortCell } from "../contract";
 export function cellsAboveFloor(cells: readonly CohortCell[]): CohortCell[] {
   return cells.filter(
     (cell) =>
-      cell.bandRunners >= COHORT_MIN_RUNNERS &&
-      cell.groupRunners >= COHORT_MIN_RUNNERS,
+      cell.bandRunners >= MIN_RUNNERS && cell.groupRunners >= MIN_RUNNERS,
   );
 }

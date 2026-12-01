@@ -5,6 +5,7 @@
  */
 import {
   CALL_VERDICT_THRESHOLD,
+  MIN_RUNNERS,
   THERMAL_LEVEL_C,
   uiGroupFor,
   uiGroups,
@@ -22,7 +23,6 @@ import {
   type ThermalInput,
 } from "../../../lib/contracts/thermal";
 import {
-  COHORT_MIN_RUNNERS,
   type ClosetPiece,
   type CohortCell,
   type PersonalRun,
@@ -331,12 +331,8 @@ function cellFor(
   precip: CohortCell["precip"],
   group: UiGroup,
 ): CohortCell {
-  const bandRunners = intBetween(
-    random,
-    COHORT_MIN_RUNNERS,
-    COHORT_MIN_RUNNERS + 40,
-  );
-  const groupRunners = intBetween(random, COHORT_MIN_RUNNERS, bandRunners);
+  const bandRunners = intBetween(random, MIN_RUNNERS, MIN_RUNNERS + 40);
+  const groupRunners = intBetween(random, MIN_RUNNERS, bandRunners);
   return {
     ...where,
     bandFloorC: bandFloor,
