@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   ControlFailureBand,
   inFlight,
+  MONO_CLASS,
   PendingLabel,
   SECONDARY_PILL,
   useControlAction,
@@ -38,6 +39,11 @@ function startingAt(
 export interface FeedPages {
   readonly items: readonly FeedItem[];
   readonly cursor: FeedCursor | undefined;
+  /**
+  Show more has appended a page: a feed with no more to show has an end
+  to mark, where a one-page feed has none (R65·384).
+  */
+  readonly isPaged: boolean;
   readonly control: ControlAction<[FeedCursor]>;
 }
 
@@ -95,20 +101,67 @@ export function useFeedPages({
   useEffect(() => {
     onStatus(status);
   }, [status, onStatus]);
-  return { items: current.items, cursor: current.cursor, control };
+  return {
+    items: current.items,
+    cursor: current.cursor,
+    // An append always builds a new array, so the first page is the
+    // list only until Show more has answered once.
+    isPaged: current.items !== current.first,
+    control,
+  };
+}
+
+/**
+ * Show more's place after the last card (R65·384, docs/design-deltas/
+ * round-65.md, wave 22 docs pass): after the posts' last 8px tint band,
+ * 24 above and 40 below, inside the 20 gutters a post keeps.
+ */
+const FOOT_CLASS = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
+
+/**
+ * The end of the feed takes the pill's place once Show more has reached
+ * the last page (R65·384, the owner's words, 2026-11-30): MONO.xs in the
+ * quiet ink, centred, so the feed ends rather than stops.
+ */
+const END_CLASS = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
+
+/**
+ * Focus stays where the runner pressed (R65·384). The press that reaches
+ * the last page takes the pill away, which drops its focus to the page;
+ * the line in its place takes it instead. Focus a runner moved elsewhere
+ * while the page loaded stays where they put it. React 19 hands a ref
+ * `null` as the line goes.
+ */
+function keepDroppedFocus(end: HTMLParagraphElement | null): void {
+  if (document.activeElement === document.body) end?.focus();
 }
 
 /**
  * Show more, after the last card while an older page exists, and its
- * failure band under it. The label breathes as "Showing more" while the
- * page loads (round 13: the rest verb in -ing). No board draws it yet
- * (#1371), so it is the secondary pill, as placeholders are.
+ * failure band under it; past the last page, the feed's end. The label
+ * breathes as "Showing more" while the page loads (round 13: the rest
+ * verb in -ing).
+ *
+ * The pill is SECONDARY_PILL, full width as R65·384 draws it on a phone;
+ * at 720 and wider it hugs its label as every column's button does
+ * (R54·167.2), which 384 names no exception to. A failure is the band
+ * every control uses (D-216, the owner's later call on #1355), not the
+ * single line the board draws.
  */
 export function ShowMore({ pages }: Readonly<{ pages: FeedPages }>) {
-  const { cursor, control } = pages;
-  if (cursor === undefined) return;
+  const { cursor, isPaged, control } = pages;
+  if (cursor === undefined) {
+    if (!isPaged) return;
+    return (
+      <div data-part="feed-end" className={FOOT_CLASS}>
+        <p ref={keepDroppedFocus} tabIndex={-1} className={END_CLASS}>
+          That's everyone you follow
+        </p>
+      </div>
+    );
+  }
   return (
-    <div data-part="show-more" className="flex flex-col items-start gap-3">
+    <div data-part="show-more" className={FOOT_CLASS}>
       <button
         type="button"
         {...inFlight(control.pending)}

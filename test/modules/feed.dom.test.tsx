@@ -290,7 +290,12 @@ describe("Feed: Following", () => {
       expect(document.querySelectorAll('[data-part="post"]')).toHaveLength(3);
     });
     const list = document.querySelector('[data-part="posts"]');
-    expect(list?.lastElementChild).toHaveTextContent("Lee");
+    const posts = list?.querySelectorAll(':scope > [data-part="post"]');
+    expect(posts?.[2]).toHaveTextContent("Lee");
+    // The feed's end is the list's last row, under the last card's band
+    // (R65·384).
+    expect(list?.lastElementChild).toHaveAttribute("data-part", "feed-end");
+    expect(list?.lastElementChild?.previousElementSibling).toBe(posts?.[2]);
     expect(loadPage).toHaveBeenCalledExactlyOnceWith({
       data: { cursor: { createdAt: NOW, id: "01B" } },
     });

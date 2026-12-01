@@ -260,7 +260,9 @@ function FollowingTab({
           rule inside one. On a phone the list steps out of the column's
           gutter and each post puts it back (PostCard's `px-5`), so the
           band meets the screen's edges. From 720 nothing bleeds past the
-          620 (R59·319; #833 has Design confirm the list counts). */}
+          620 (R59·319; #833 has Design confirm the list counts). Show
+          more, or the feed's end, is the list's last row, so the last
+          card's band sits above it too (R65·384). */}
       <div
         data-part="posts"
         className="-mx-5 flex flex-col divide-y-8 divide-tint wide:mx-0"
@@ -276,8 +278,8 @@ function FollowingTab({
             isCreditRepeated={index > firstCredited}
           />
         ))}
+        <ShowMore pages={pages} />
       </div>
-      <ShowMore pages={pages} />
     </div>
   );
 }
