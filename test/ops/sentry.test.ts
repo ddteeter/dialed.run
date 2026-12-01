@@ -38,6 +38,7 @@ function nothing(): void {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("with no DSN configured", () => {
@@ -106,6 +107,45 @@ describe("with a DSN configured", () => {
     expect(url).toContain("o1.ingest.sentry.io/api/42/envelope/");
     // Never both: the console line exists because Sentry is not there.
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it("tags the event with the build's release, when there is one (#1244)", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}"));
+
+    reportException({ ...TARGET, release: "abc123" }, keep, new Error("boom"), {
+      context: {},
+      tags: {},
+    });
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    expect(sentItems(fetchSpy)).toContainEqual(
+      expect.objectContaining({ release: "abc123" }),
+    );
+  });
+
+  it("sends no release when the build had none", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}"));
+
+    reportException(TARGET, keep, new Error("boom"), {
+      context: {},
+      tags: {},
+    });
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    const events = sentItems(fetchSpy).filter(
+      (item) =>
+        typeof item === "object" && item !== null && "exception" in item,
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).not.toHaveProperty("release");
   });
 
   it("attaches the context to the event it sends", async () => {
@@ -370,11 +410,23 @@ describe("environment", () => {
 
   it("reads this Worker's DSN and origin from its bindings", () => {
     // The test bindings carry no DSN and a non-production origin
-    // (test/wrangler.test.jsonc), so this is the development target.
+    // (test/wrangler.test.jsonc), so this is the development target. A
+    // test build is made without a release, and the target has no key for
+    // one rather than an empty one.
     expect(workerTarget()).toStrictEqual({
       dsn: undefined,
       environment: "development",
     });
+  });
+
+  it("reads the release the build was made with (#1244)", () => {
+    vi.stubEnv("VITE_SENTRY_RELEASE", "abc123");
+    expect(workerTarget().release).toBe("abc123");
+  });
+
+  it("has no release when the build set it empty", () => {
+    vi.stubEnv("VITE_SENTRY_RELEASE", "");
+    expect(workerTarget()).not.toHaveProperty("release");
   });
 
   it.each(["production", "development"] as const)(

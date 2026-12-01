@@ -310,6 +310,16 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # Sentry's `release` for this build (src/env/flags.ts): the
+          # commit, which the deploy uploads the source maps under (#1244).
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+
+      # A debug id in each Worker chunk and its map, which is how Sentry
+      # matches a production frame to its source (#1244). It holds no
+      # secret; the deploy job uploads the maps.
+      - name: Inject Sentry debug ids
+        run: npx sentry-cli sourcemaps inject dist/server
 
       # The Worker and its assets, and the config the Cloudflare plugin
       # writes for `wrangler deploy` (it points at dist/server/wrangler.json).
@@ -402,7 +412,8 @@ jobs:
 
       # The same locked tree, with no install script run (SA-L10): the
       # only package code that runs in this job is Wrangler's, in the
-      # steps that hold the token. Nothing here builds.
+      # steps that hold the Cloudflare token, and sentry-cli's, in the one
+      # that holds Sentry's. Nothing here builds.
       - name: Install dependencies, scripts off
         run: npm ci --ignore-scripts
 
@@ -414,6 +425,18 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # The Worker's source maps, under this commit, before its version is
+      # uploaded (#1244). A version the smoke test then rolls back leaves
+      # maps nothing serves, which is harmless. The step holds Sentry's
+      # token and no other. Degrade, don't fail: a Sentry outage or a
+      # missing token leaves this version's traces minified, and the
+      # deploy goes on, with the failure on this run for the owner to see.
+      - name: Upload source maps to Sentry
+        continue-on-error: true
+        run: npx sentry-cli sourcemaps upload --org dialedrun --project dialed-run --release "$GITHUB_SHA" dist/server
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Upload the new version (serves nothing)
         id: upload

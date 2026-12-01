@@ -224,6 +224,7 @@ describe("the protected-paths check", () => {
     "test/architecture/workflow-floor.test.ts",
     ".claude/settings.json",
     ".codex/hooks.json",
+    "wrangler.jsonc",
   ])("fails a change to %s without the label", (file) => {
     const run = check({ files: ["src/app.ts", file] });
     expect(run.stdout).toContain(`This PR changes:\n  ${file}\n`);
@@ -241,6 +242,7 @@ describe("the protected-paths check", () => {
     "test/architecture.md",
     ".claude/settings.local.json",
     "README.md",
+    "docs/wrangler.jsonc",
   ])("passes a change to %s, which no check reads as its config", (file) => {
     const run = check({ files: [file] });
     expect(run.stdout).toContain("No protected path changes.");

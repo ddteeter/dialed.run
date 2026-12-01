@@ -7,7 +7,9 @@ name: Protected paths
 # fallow, Vite, Vitest, Playwright and TypeScript configs (the ESLint and
 # TypeScript ones, `jsconfig.json` among them, in any folder), `.npmrc`,
 # `scripts/`, `test/architecture/`, the Claude settings, the Codex hooks,
-# and in package.json everything outside its dependency lists (the
+# `wrangler.jsonc` (every merge to main deploys, so its bindings, routes,
+# vars and crons are a production change, #1304), and in package.json
+# everything outside its dependency lists (the
 # scripts among it), plus the guardrails-core pin (its line in package.json, its entry
 # in package-lock.json). Each config is listed under every file name its
 # tool looks for, not only the one this repository uses. A rename or a
@@ -88,6 +90,7 @@ jobs:
             test/architecture/.+
             \.claude/settings\.json
             \.codex/hooks\.json
+            wrangler\.jsonc
         run: |
           set -euo pipefail
 

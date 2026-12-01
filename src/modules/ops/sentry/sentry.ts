@@ -1,6 +1,6 @@
 import { Toucan } from "toucan-js";
 
-import { env, waitUntil } from "../../../env";
+import { env, sentryRelease, waitUntil } from "../../../env";
 import { PUBLIC_ORIGIN } from "../../../lib/public-origin";
 import { withoutBoundValues } from "../../../lib/statement-error";
 
@@ -54,6 +54,10 @@ export type SentryEnvironment = "production" | "development";
 export interface SentryTarget {
   readonly dsn: string | undefined;
   readonly environment: SentryEnvironment;
+  /**
+  The commit the Worker was built from, when the build knew it (#1244).
+  */
+  readonly release?: string;
 }
 
 /**
@@ -77,9 +81,11 @@ export function sentryEnvironmentFor(
  * the reporter reads `env`.
  */
 export function workerTarget(): SentryTarget {
+  const release = sentryRelease();
   return {
     dsn: env.SENTRY_DSN,
     environment: sentryEnvironmentFor(env.BETTER_AUTH_URL),
+    ...(release !== undefined && { release }),
   };
 }
 
@@ -91,12 +97,16 @@ export function workerTarget(): SentryTarget {
  * would turn a missing reporter into a crash in the error path.
  */
 function toucanFor(
-  { dsn, environment }: SentryTarget,
+  { dsn, ...tagged }: SentryTarget,
   keepAlive: KeepAlive,
 ): Toucan | undefined {
+  // `tagged` is the environment, and the release when the build knew it:
+  // it ties an event to the build, whose source maps were uploaded under
+  // the same commit. The frames resolve by the debug ids the bundle job
+  // injected, which `@sentry/core` attaches to each event (#1244).
   return dsn === undefined || dsn === ""
     ? undefined
-    : new Toucan({ dsn, environment, context: { waitUntil: keepAlive } });
+    : new Toucan({ dsn, ...tagged, context: { waitUntil: keepAlive } });
 }
 
 /**
