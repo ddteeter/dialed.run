@@ -177,11 +177,17 @@ PR that adds the workflows has merged:
    - Require actions to be pinned to a full-length commit SHA. It stays on:
      GitHub counts a workflow listed in `.github/workflows/actions.lock` as
      pinned, so tag `uses:` lines pass it (D-182).
-7. **Branch protection on `main`**: add `e2e (build)` to the required
-   checks, and **Require code scanning results** with CodeQL at alerts
-   "Errors" and security alerts "High or higher" (design 317). It blocks
-   while CodeQL's analysis of the PR is still running, and does not apply
-   to Dependabot's PRs.
+7. **The ruleset on `main`**: add `e2e (build)` to the required checks,
+   and **Require code scanning results** with CodeQL at alerts "Errors"
+   and security alerts "High or higher" (design 317). It blocks while
+   CodeQL's analysis of the PR is still running, and does not apply to
+   Dependabot's PRs. Default setup analyses a PR only when its base is
+   `main` (or another protected branch), and retargeting one starts no
+   analysis. So a stacked PR that GitHub retargets to `main` when its
+   parent merges is blocked ("base branch policy prohibits the merge")
+   with every check green. Close and reopen it once it is retargeted; that
+   starts CodeQL, and the whole CI with it. An empty commit costs more: a
+   new head SHA has none of the old green checks.
 
 Rotate the App's private key yearly (generate a new one, replace the
 secret, delete the old key). The Anthropic key rotates the same way.
