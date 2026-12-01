@@ -809,7 +809,12 @@ describe("the sub-pages", () => {
       );
     }
     expect(newRunsGroup?.nextElementSibling).toBe(rules[0]);
-    expect(rules[0]?.nextElementSibling).toBe(profileGroup);
+    // Design 382: the switches open with a line under the rule, small, in
+    // --quiet (the board's ink-2), saying they need no Save.
+    const hint = screen.getByText("These switches save as you flip them.");
+    expect(hint).toHaveClass("m-0", "text-small", "text-quiet");
+    expect(rules[0]?.nextElementSibling).toBe(hint);
+    expect(hint.nextElementSibling).toBe(profileGroup);
     expect(profileGroup?.nextElementSibling).toBe(rules[1]);
     expect(rules[1]?.nextElementSibling).toBe(totalsGroup);
     expect(publicly.closest("form")).toBeNull();

@@ -46,6 +46,7 @@ import {
 } from "../../src/ui/form";
 import { usernameSchema } from "../../src/lib/contracts";
 import { DURATION } from "../../src/ui/motion";
+import { OutcomeTag } from "../../src/ui/OutcomeTag";
 import { describedByFor, useFormSubmit } from "../../src/ui/use-form-submit";
 import type { FieldErrors } from "../../src/ui/use-form-submit";
 
@@ -2028,12 +2029,33 @@ describe("ToggleField, drawn (R54·166.1, 166.3, 166.5)", () => {
     expect(toggle).not.toHaveClass("control-check");
     const row = toggle.closest("label");
     expect(row?.lastElementChild).toBe(toggle);
+    expect(row?.children).toHaveLength(1);
     expect(row).toHaveClass(
       "target",
       "justify-between",
       "font-semibold",
       "text-body",
     );
+  });
+
+  it("draws a switch's tag beside it, pushed right, the switch still last and named by its label (Design 382)", () => {
+    render(
+      <ToggleField
+        name="isPublic"
+        label="Public profile"
+        field={restingField}
+        isOn
+        isSwitch
+        tag={<OutcomeTag>Saved</OutcomeTag>}
+        onChange={vi.fn()}
+      />,
+    );
+    const toggle = screen.getByRole("switch", { name: "Public profile" });
+    const row = toggle.closest("label");
+    expect(row?.lastElementChild).toBe(toggle);
+    const holder = toggle.previousElementSibling;
+    expect(holder).toHaveClass("ml-auto", "flex");
+    expect(holder?.firstElementChild).toBe(screen.getByText("Saved"));
   });
 });
 

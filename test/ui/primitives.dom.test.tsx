@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Bracketed } from "../../src/ui/Bracketed";
 import { Icon } from "../../src/ui/icons";
 import { Mono, MONO_CASED_CLASS, MONO_CLASS } from "../../src/ui/Mono";
+import { OutcomeTag } from "../../src/ui/OutcomeTag";
 import { Skeleton } from "../../src/ui/Skeleton";
 import { Wordmark } from "../../src/ui/Wordmark";
 
@@ -26,6 +27,13 @@ describe("Mono", () => {
     // Mono is the tell that a value was measured (docs/product.md §Brand).
     // Without the class it is prose in a mono-shaped hole.
     expect(screen.getByText("4:52")).toHaveClass("font-mono");
+  });
+
+  it("is heard unless the caller says it is for the eye only", () => {
+    const { rerender } = render(<Mono>4:52</Mono>);
+    expect(screen.getByText("4:52")).not.toHaveAttribute("aria-hidden");
+    rerender(<Mono isUnheard>4:52</Mono>);
+    expect(screen.getByText("4:52")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("keeps its own classes when the caller adds one", () => {
@@ -245,5 +253,24 @@ describe("Icon", () => {
     const icon = screen.getByRole("img", { name: "Notifications" });
     expect(icon).toHaveAttribute("role", "img");
     expect(icon).not.toHaveAttribute("aria-hidden");
+  });
+});
+
+describe("OutcomeTag (Design 382)", () => {
+  it("draws its word at MONO.xs, in the teal text role, for the eye only", () => {
+    render(<OutcomeTag>Saved</OutcomeTag>);
+    const tag = screen.getByText("Saved");
+    expect(tag).toHaveClass(...MONO_CLASS.xs.split(" "), "text-dialed-text");
+    expect(tag).not.toHaveClass("text-ink");
+    // The screen's status region says it; the tag is not said twice.
+    expect(tag).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("draws a failure in ink, never the teal that says it worked", () => {
+    render(<OutcomeTag isFailed>Not saved</OutcomeTag>);
+    const tag = screen.getByText("Not saved");
+    expect(tag).toHaveClass("text-ink", "text-mono-xs");
+    expect(tag).not.toHaveClass("text-dialed-text");
+    expect(tag).toHaveAttribute("aria-hidden", "true");
   });
 });

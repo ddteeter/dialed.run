@@ -11,11 +11,13 @@ wording (#1310, Design 379).
 
 ## Approach
 
-**A shared outcome tag (`src/ui/outcome-tag.tsx`).** `OutcomeTag` is a
+**A shared outcome tag (`src/ui/OutcomeTag.tsx`).** `OutcomeTag` is a
 MONO.xs word set beside a control: SAVED, NOT SAVED, COPIED. It has
-`aria-hidden`, because the screen's single status region already says the
-same thing (Accessibility Contract rule 08), and that region stays. Ink,
-with no fill (a guess: 382 names only the step).
+`aria-hidden` (`Mono`'s new `isUnheard`), because the screen's single
+status region already says the same thing (Accessibility Contract rule 08),
+and that region stays. The round 65 board draws it with no fill, in the
+accent teal. As text, teal is `--dialed-text` (T1). NOT SAVED is ink, a
+guess (Design 385).
 
 **Saved switches (`onboarding/components/saved-switch.tsx`).**
 
@@ -88,9 +90,10 @@ attribute check that a dom test can see, so none needs a Playwright spec.
 
 ## Open questions (building on the marked guesses above)
 
-1. On a failure, NOT SAVED beside the switch and the existing "Not changed"
-   band (with Try again) both show. Is that intended, or should one of
-   them go?
-2. Do the tag and the switch moving when pressed reach every saved switch
-   (Notifications, A3's sheet), or only Privacy's?
-3. Is SAVED / COPIED drawn in ink with no fill?
+1. On a failure, NOT SAVED beside the switch and §4a's "Not changed" band
+   (with Try again) both show: Design 385 (#1397), a guess.
+2. The tag, and the switch moving when pressed, reach every saved switch
+   (Notifications, A3's sheet), not only Privacy's: Design 386 (#1398), a
+   guess.
+3. Answered by the round 65 board: SAVED and COPIED have no fill and are
+   teal (`--dialed-text`).

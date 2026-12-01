@@ -20,6 +20,7 @@ import {
   PublicProfileSwitches,
 } from "../../src/modules/onboarding/components/PublicProfileSwitches";
 import { SettingsSectionPage } from "../../src/modules/onboarding/components/SettingsSubPage";
+import type { PublicProfileChoice } from "../../src/modules/onboarding/inputs";
 import type { CurrentSettings } from "../../src/modules/onboarding/profile";
 import type { PublicProfileState } from "../../src/modules/onboarding/public-profile";
 import { noCalibration } from "./no-calibration";
@@ -141,11 +142,11 @@ describe("the PUBLIC PROFILE switches", () => {
     expect(save).toHaveBeenLastCalledWith({ data: { publicProfile: false } });
   });
 
-  it("are read-only while a save is in flight, and keep the saved state", async () => {
+  it("are read-only while a save is in flight, the pressed one showing the press (Design 382)", async () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<PublicProfileState>();
     const save = vi.fn(() => pending.promise);
-    render(switches({ save, publicProfile: true }));
+    const { rerender } = render(switches({ save, publicProfile: true }));
     const profile = screen.getByRole("switch", { name: "Public profile" });
     const closet = screen.getByRole("switch", { name: "Show my closet" });
     expect(profile).not.toHaveAttribute("readonly");
@@ -153,23 +154,76 @@ describe("the PUBLIC PROFILE switches", () => {
     await user.click(closet);
     expect(profile).toHaveAttribute("readonly");
     expect(closet).toHaveAttribute("readonly");
-    expect(closet).not.toBeChecked();
+    // The switch moves as it is pressed; the other keeps its saved state.
+    expect(closet).toBeChecked();
+    expect(profile).toBeChecked();
+    expect(screen.queryByText("Saved")).toBeNull();
     pending.resolve(state({ publicProfile: true, publicCloset: true }));
+    rerender(switches({ save, publicProfile: true, publicCloset: true }));
     await waitFor(() => {
       expect(closet).not.toHaveAttribute("readonly");
     });
+    expect(closet).toBeChecked();
   });
 
-  it("say Not changed when a save fails, and leave the switch as it was", async () => {
+  it("show the profile's press, while the line under it keeps the saved state", async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<PublicProfileState>();
+    render(switches({ save: vi.fn(() => pending.promise) }));
+    const profile = screen.getByRole("switch", { name: "Public profile" });
+
+    await user.click(profile);
+    expect(profile).toBeChecked();
+    expect(screen.getByText(OFF_LINE)).toBeVisible();
+    expect(screen.queryByText(ON_LINE)).toBeNull();
+  });
+
+  it("say Not changed when a save fails, flip the switch back, and tag it NOT SAVED (Design 382)", async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
-    const save = vi.fn().mockRejectedValue(new Error("D1"));
-    render(switches({ save, onSaved }));
+    const failing = Promise.withResolvers<PublicProfileState>();
+    render(switches({ save: vi.fn(() => failing.promise), onSaved }));
     const profile = screen.getByRole("switch", { name: "Public profile" });
     await user.click(profile);
+    expect(profile).toBeChecked();
+    failing.reject(new Error("D1"));
     expect(await screen.findByText("Not changed")).toBeVisible();
     expect(profile).not.toBeChecked();
     expect(onSaved).not.toHaveBeenCalled();
+    const tag = screen.getByText("Not saved");
+    expect(profile.closest("label")).toContainElement(tag);
+    expect(tag).toHaveAttribute("aria-hidden", "true");
+    expect(tag).toHaveClass("text-ink");
+    // For the eye only: the switch is still named by its label alone.
+    expect(
+      screen.getByRole("switch", { name: "Public profile" }),
+    ).toBeInTheDocument();
+  });
+
+  it("tag SAVED beside the switch that saved, and move the tag to the next one pressed", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn((input: { data: PublicProfileChoice }) =>
+      Promise.resolve(state({ publicProfile: true, ...input.data })),
+    );
+    render(switches({ save, publicProfile: true }));
+    const profile = screen.getByRole("switch", { name: "Public profile" });
+    const closet = screen.getByRole("switch", { name: "Show my closet" });
+
+    await user.click(closet);
+    const saved = await screen.findByText("Saved");
+    expect(closet.closest("label")).toContainElement(saved);
+    expect(saved).toHaveClass("text-dialed-text");
+    expect(saved).toHaveAttribute("aria-hidden", "true");
+    // The switch stays its row's last child, the tag just before it.
+    expect(closet.closest("label")?.lastElementChild).toBe(closet);
+
+    await user.click(profile);
+    await waitFor(() => {
+      expect(profile.closest("label")).toContainElement(
+        screen.getByText("Saved"),
+      );
+    });
+    expect(screen.getAllByText("Saved")).toHaveLength(1);
   });
 
   it("show the caller's notice, in ink, and nothing without one", () => {
@@ -303,6 +357,87 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
     });
     expect(counted).not.toBeChecked();
     expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
+  it("draws one SAVED for the page, beside the switch flipped last (Design 382)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SettingsSectionPage
+        section="sharing"
+        current={PUBLIC_DEFAULT}
+        isVerified
+        saveUnits={vi.fn()}
+        saveSharing={vi.fn().mockResolvedValue(undefined)}
+        saveCountInTotals={vi.fn().mockResolvedValue(undefined)}
+        savePublicProfile={vi
+          .fn()
+          .mockResolvedValue(state({ defaultAudience: "runners" }))}
+        pickUsername={vi.fn()}
+        markPrivacySeen={() => Promise.resolve()}
+        calibrate={noCalibration()}
+      />,
+    );
+    const counted = screen.getByRole("switch", {
+      name: "Count my runs in anonymous totals",
+    });
+    await user.click(counted);
+    expect(counted.closest("label")).toContainElement(
+      await screen.findByText("Saved"),
+    );
+
+    const profile = screen.getByRole("switch", { name: "Public profile" });
+    await user.click(profile);
+    await waitFor(() => {
+      expect(
+        screen.getByRole("switch", { name: "Public profile" }).closest("label"),
+      ).toContainElement(screen.getByText("Saved"));
+    });
+    expect(screen.getAllByText("Saved")).toHaveLength(1);
+    expect(counted.closest("label")).not.toContainElement(
+      screen.getByText("Saved"),
+    );
+    // The region still says it, once.
+    expect(screen.getByRole("status")).toHaveTextContent(/^Saved\.$/u);
+  });
+
+  it("gives the tag back to a switch whose Try again lands after another flipped", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <SettingsSectionPage
+        section="sharing"
+        current={PUBLIC_DEFAULT}
+        isVerified
+        saveUnits={vi.fn()}
+        saveSharing={vi.fn().mockResolvedValue(undefined)}
+        saveCountInTotals={vi
+          .fn()
+          .mockRejectedValueOnce(new Error("D1 down"))
+          .mockResolvedValueOnce(undefined)}
+        savePublicProfile={vi
+          .fn()
+          .mockResolvedValue(state({ defaultAudience: "runners" }))}
+        pickUsername={vi.fn()}
+        markPrivacySeen={() => Promise.resolve()}
+        calibrate={noCalibration()}
+      />,
+    );
+    const counted = screen.getByRole("switch", {
+      name: "Count my runs in anonymous totals",
+    });
+    await user.click(counted);
+    expect(await screen.findByText("Not saved")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+    await screen.findByText("Saved");
+    expect(screen.queryByText("Not saved")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(counted.closest("label")).toContainElement(
+        screen.getByText("Saved"),
+      );
+    });
+    expect(screen.getAllByText("Saved")).toHaveLength(1);
   });
 
   it("moves a PUBLIC default to SHARED when the profile goes off, and says so", async () => {

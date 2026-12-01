@@ -1404,6 +1404,7 @@ export function ToggleField({
   onChange,
   inputRef,
   isSwitch = false,
+  tag,
 }: Readonly<{
   name: string;
   label: string;
@@ -1422,6 +1423,11 @@ export function ToggleField({
    * so space toggles it and the form reads it the same way.
    */
   isSwitch?: boolean | undefined;
+  /**
+   * A switch's `OutcomeTag`, drawn beside it (Design 382): SAVED, or NOT
+   * SAVED. Hidden from screen readers, so it never joins the label.
+   */
+  tag?: JSX.Element | undefined;
 }>): JSX.Element {
   const input = (
     <input
@@ -1442,6 +1448,12 @@ export function ToggleField({
   return isSwitch ? (
     <label className={SWITCH_ROW_CLASS}>
       {label}
+      {/* Pushed right, beside the switch. The switch stays the label's
+          last child either way, so a tag arriving never remounts it and
+          focus stays put. A flex wrapper, so the Mono has no strut. */}
+      {tag === undefined ? undefined : (
+        <span className="ml-auto flex">{tag}</span>
+      )}
       {input}
     </label>
   ) : (

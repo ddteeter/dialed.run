@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { JSX, ReactNode } from "react";
 
 import {
   ControlFailureBand,
   FormStatus,
+  OutcomeTag,
   ToggleField,
   useControlAction,
 } from "../../../ui";
@@ -17,15 +26,54 @@ import type { ControlAction, FieldProps } from "../../../ui";
 export const SAVED_STATUS = "Saved.";
 
 /**
- * A settings switch's save: `useControlAction`, not optimistic (§4a), with
- * the kicker every such switch takes (`Not changed`), and a status that
- * says "Saved." on success as well as the cause on failure. The hook
- * itself only speaks on failure, since most controls (Useful, Follow)
- * show their outcome; a switch's outcome is only its own position, so it
- * is said.
+ * The tags beside a switch (Design 382): SAVED once its save lands, NOT
+ * SAVED once it has failed and flipped back.
+ */
+export const SAVED_TAG = "Saved";
+export const NOT_SAVED_TAG = "Not saved";
+
+/**
+What the latest press of a switch came to, for its tag.
+*/
+export type SwitchOutcome = "saved" | "failed";
+
+/**
+ * A page's switches' one tag (382: SAVED "until another switch flips or
+ * the page is left"). The scope remembers which switch flipped last; only
+ * it shows its tag.
+ */
+const SwitchTags = createContext<
+  { latest: string | undefined; claim: (id: string) => void } | undefined
+>(undefined);
+
+/**
+ * The page whose switches share one tag: Privacy. A switch with no scope
+ * around it (Notifications, A3's sheet) is the only one on its surface,
+ * so its tag stays until it flips again.
+ */
+export function SwitchTagScope({
+  children,
+}: Readonly<{ children: ReactNode }>): JSX.Element {
+  const [latest, claim] = useState<string>();
+  const tags = useMemo(() => ({ latest, claim }), [latest]);
+  return <SwitchTags.Provider value={tags}>{children}</SwitchTags.Provider>;
+}
+
+/**
+ * A settings switch's save: `useControlAction`, with the kicker every such
+ * switch takes (`Not changed`), and a status that says "Saved." on
+ * success as well as the cause on failure. The hook itself only speaks on
+ * failure, since most controls (Useful, Follow) show their outcome; a
+ * switch's outcome is only its own position, so it is said.
  *
  * The status clears as each attempt starts, so a second save that lands
  * is announced again rather than left as the same words.
+ *
+ * **The switch moves as it is pressed** (Design 382: on a failure "the
+ * switch flips back"): `asked` is what the press asked for, which the
+ * switch shows while the save is in flight, and the saved state again once
+ * it is not. What is written under a switch still follows the saved state.
+ * `tag` is the press's outcome while this switch is the page's latest.
  */
 export function useSavedSwitch<TArgs extends unknown[]>({
   action,
@@ -33,8 +81,10 @@ export function useSavedSwitch<TArgs extends unknown[]>({
 }: Readonly<{
   action: (...args: TArgs) => Promise<unknown>;
   onSuccess?: ((...args: TArgs) => void) | undefined;
-}>): ControlAction<TArgs> {
+}>): SavedSwitch<TArgs> {
   const [isSaved, setIsSaved] = useState(false);
+  const [asked, setAsked] = useState<TArgs>();
+  const { isLatest, claim } = useSwitchTag();
   const control = useControlAction<TArgs>({
     action,
     kicker: "Not changed",
@@ -47,10 +97,70 @@ export function useSavedSwitch<TArgs extends unknown[]>({
     ...control,
     run: (...args) => {
       setIsSaved(false);
+      setAsked(args);
+      claim();
       return control.run(...args);
     },
+    retry: () => {
+      claim();
+      control.retry();
+    },
     status: isSaved ? SAVED_STATUS : control.status,
+    asked: control.pending ? asked : undefined,
+    tag: isLatest
+      ? outcomeOf(isSaved, control.failure !== undefined)
+      : undefined,
   };
+}
+
+/**
+A saved switch's control: the press in flight, and its tag.
+*/
+export interface SavedSwitch<
+  TArgs extends unknown[],
+> extends ControlAction<TArgs> {
+  /**
+  What the press in flight asked for, while it is in flight.
+  */
+  asked: TArgs | undefined;
+  tag: SwitchOutcome | undefined;
+}
+
+function outcomeOf(
+  isSaved: boolean,
+  isFailed: boolean,
+): SwitchOutcome | undefined {
+  if (isSaved) return "saved";
+  return isFailed ? "failed" : undefined;
+}
+
+/**
+ * Whether this switch flipped last on its page, and the claim each press
+ * makes. With no scope, it is always the latest.
+ */
+function useSwitchTag(): { isLatest: boolean; claim: () => void } {
+  const id = useId();
+  const scope = useContext(SwitchTags);
+  return {
+    isLatest: scope === undefined || scope.latest === id,
+    claim: () => {
+      scope?.claim(id);
+    },
+  };
+}
+
+/**
+A switch's tag, drawn beside it: SAVED, NOT SAVED, or nothing.
+*/
+export function switchTag(
+  outcome: SwitchOutcome | undefined,
+): JSX.Element | undefined {
+  if (outcome === undefined) return undefined;
+  return outcome === "saved" ? (
+    <OutcomeTag>{SAVED_TAG}</OutcomeTag>
+  ) : (
+    <OutcomeTag isFailed>{NOT_SAVED_TAG}</OutcomeTag>
+  );
 }
 
 /**
@@ -114,10 +224,11 @@ type SavedSwitchRowProps = Readonly<{
 
 /**
  * One setting that saves as it switches (D-185): its status, the switch
- * at its row's right, whatever describes it (`children`, given the saved
- * position), and `Not changed` under them when a save fails. Not
- * optimistic (§4a): the switch moves when the save lands, and the words
- * beneath follow the saved state, never one the server has not agreed to.
+ * at its row's right with its tag, whatever describes it (`children`,
+ * given the saved position), and `Not changed` under them when a save
+ * fails. The switch moves as it is pressed and flips back if the save
+ * fails (Design 382); the words beneath follow the saved state, never one
+ * the server has not agreed to.
  *
  * `describedBy` names what describes the switch: the line `children`
  * draws (anonymous totals), or a line the caller draws above it
@@ -140,6 +251,7 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
       props.onSaved?.(next);
     },
   });
+  const isShownOn = control.asked?.[0] ?? isOn;
   return (
     <>
       <SwitchStatus status={control.status} onAnnounce={props.onAnnounce} />
@@ -148,7 +260,8 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
         label={props.label}
         isSwitch
         field={toggleFieldProps(props.describedBy, control.pending)}
-        isOn={isOn}
+        isOn={isShownOn}
+        tag={switchTag(control.tag)}
         onChange={(next) => {
           void control.run(next);
         }}

@@ -728,8 +728,10 @@ function FixedEmail({ text }: Readonly<{ text: string }>): JSX.Element {
  *
  * Run reminders · Email saves as it changes, so it is a switch with no
  * Save (D-185; R54·166.3 names notification settings; Design 309 closed
- * as answered by it, #754). Not optimistic (§4a): it keeps its saved state
- * until the save lands, and a failed save leaves it under `Not changed`.
+ * as answered by it, #754). It moves as it is pressed, and a failed save
+ * flips it back under `Not changed`, with NOT SAVED beside it; SAVED once
+ * it saves (Design 382; its reach past Privacy is Design 386, #1398, a
+ * guess).
  * The page's one status region is the switch's own, since nothing else on
  * it speaks.
  */
