@@ -4,7 +4,6 @@ import type { JSX, ReactNode } from "react";
 
 import { FormStatus, Icon, Page } from "../../../ui";
 import type { WritableAudience } from "../../../lib/contracts";
-import { whileFresh } from "../../../lib/seen-revision";
 import type { SharingPress } from "../inputs";
 import type { CurrentSettings } from "../profile";
 import type { SettingsSection } from "../route-decisions";
@@ -237,17 +236,16 @@ function PrivacySections({
             defaultAudience: privacy.savedDefault,
             publicProfile: privacy.profile.publicProfile,
           }}
+          // A form, so not read again after a refusal (design 321), as A3
+          // is not: the read would start it again and take its band away.
+          // The band says why, and a reload shows the default as it is.
           saveSharing={async ({ data }) => {
-            const saved = await whileFresh(
-              () =>
-                saveSharing({
-                  data: {
-                    ...data,
-                    seenRevision: privacy.revisions.defaultAudience,
-                  },
-                }),
-              onStale,
-            );
+            const saved = await saveSharing({
+              data: {
+                ...data,
+                seenRevision: privacy.revisions.defaultAudience,
+              },
+            });
             privacy.onDefaultSaved(data.defaultAudience, saved.revision);
           }}
         />

@@ -4,7 +4,13 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement } from "react";
@@ -1087,38 +1093,28 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     });
   });
 
-  it("asks the page to read itself again when the default's save is refused", async () => {
-    const user = userEvent.setup();
-    const onStale = vi.fn();
-    const saves = {
-      sharing: vi.fn<SaveSharing>().mockRejectedValue(changedSinceLoaded()),
-      profile: vi.fn<SaveProfile>(),
-      totals: totalsSave(),
-    };
-    await renderPrivacy({ saves, onStale });
+  it("keeps NEW RUNS' refusal in its band, and reads nothing again for it, nor for another failure", async () => {
+    // A form, as A3 is: a read would start it again and take its band away.
+    for (const [failure, cause] of [
+      [changedSinceLoaded(), CHANGED],
+      [new Error("D1 down"), "Our end failed. Nothing changed."],
+    ] as const) {
+      const user = userEvent.setup();
+      const onStale = vi.fn();
+      const saves = {
+        sharing: vi.fn<SaveSharing>().mockRejectedValue(failure),
+        profile: vi.fn<SaveProfile>(),
+        totals: totalsSave(),
+      };
+      await renderPrivacy({ saves, onStale });
 
-    await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => {
-      expect(onStale).toHaveBeenCalledOnce();
-    });
-    expect(screen.getByRole("status")).toHaveTextContent(CHANGED);
-  });
-
-  it("does not ask for a read when the default's save fails some other way", async () => {
-    const user = userEvent.setup();
-    const onStale = vi.fn();
-    const saves = {
-      sharing: vi.fn<SaveSharing>().mockRejectedValue(new Error("D1 down")),
-      profile: vi.fn<SaveProfile>(),
-      totals: totalsSave(),
-    };
-    await renderPrivacy({ saves, onStale });
-
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByText("Nothing saved")).toBeVisible();
-    expect(onStale).not.toHaveBeenCalled();
+      expect(await screen.findByText(cause)).toBeVisible();
+      expect(screen.getByText("Nothing saved")).toBeVisible();
+      expect(onStale).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 
   it("hands a refused switch's read to the page, the profile's and the totals' alike", async () => {

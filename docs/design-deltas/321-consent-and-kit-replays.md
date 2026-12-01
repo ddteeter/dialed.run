@@ -12,12 +12,15 @@ row.
   words takes no Try again (Round 60), as every control refusal does. The
   page reads itself again behind the band, so the switch shows where it
   stands and its next press holds that. (Guess, coordinator 2026-12-01.)
-- **A3 is not read again after a refused Log it** (the second-model
-  review): the verdict, audience and tags it holds would then ride on the
-  newer revision, and could re-share a kit made PRIVATE elsewhere. Its
-  form band keeps its Try again, as every form's does, which is refused
-  the same way; a reload shows the kit as it stands. A3 holds the revision
-  it opened with even when its totals switch reads the page again.
+- **A form is not read again after a refusal: A3's Log it and Privacy's
+  NEW RUNS** (the second-model review). On A3 the verdict, audience and
+  tags it holds would then ride on the newer revision, and could re-share
+  a kit made PRIVATE elsewhere; on NEW RUNS the read would start the form
+  again and take its band away. The band keeps its Try again, as every
+  form's does, which is refused the same way; a reload shows the entry or
+  the default as it stands. A3 holds the revision it opened with even when
+  its totals switch reads the page again. The switches, one press each,
+  are read again.
 - **A press that asked for what is already stored is a save**, with
   SAVED and "Saved.", not a refusal: a retry of a press that landed has
   changed nothing.
