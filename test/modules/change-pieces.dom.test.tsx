@@ -8,6 +8,7 @@ import type { PiecesContext } from "../../src/modules/feed/attach/pieces";
 import type { PickerGroup } from "../../src/modules/feed/attach/picker";
 import type { UiGroup } from "../../src/modules/feed/groups";
 import { CHALK_PILL, QUIET_CANCEL } from "../../src/ui";
+import { expectTheColumn } from "../ui/the-column";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { renderFeedScreen } from "./feed-fixtures";
 
@@ -157,6 +158,9 @@ describe("ChangePieces: the page", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Change pieces" }),
     ).toBeVisible();
+    expectTheColumn();
+    // Nothing has happened yet, so the status region says nothing.
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(
       screen.getByRole("button", {
         name: "feels 36° damp, matches conditions",

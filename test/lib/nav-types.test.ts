@@ -216,6 +216,8 @@ describe("which type an edge resolves to", () => {
       ["/feed", "/feed/entry/e1"],
       ["/feed/me", "/feed/entry/e1"],
       ["/feed/entry/e1", "/feed/u/u1"],
+      // Change pieces (Round 65 · 380), forward from the entry.
+      ["/feed/entry/e1", "/feed/pieces/e1"],
       // H by handle (D-154; FEED-10).
       ["/feed/search", "/feed/u/maya_runs"],
       ["/feed", "/feed/search"],

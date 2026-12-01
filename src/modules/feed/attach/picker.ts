@@ -57,13 +57,14 @@ export interface PickerGroup {
 export async function pickerGroups(
   userId: string,
   conditions: Conditions | undefined,
-  onKit: readonly string[] = [],
+  onKit?: readonly string[],
 ): Promise<PickerGroup[]> {
   const database = coreDb();
-  const inCloset = or(
-    eq(wardrobeItems.retired, false),
-    inArray(wardrobeItems.id, [...onKit]),
-  );
+  const live = eq(wardrobeItems.retired, false);
+  const inCloset =
+    onKit === undefined
+      ? live
+      : or(live, inArray(wardrobeItems.id, [...onKit]));
   const items = await database
     .select()
     .from(wardrobeItems)

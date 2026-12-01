@@ -319,7 +319,7 @@ export function KitList({
             key={group.group}
             group={group}
             tiles={shown(group)}
-            outside={isFiltered ? outsideWords(conditions, units) : undefined}
+            outside={outsideWords(isFiltered ? conditions : undefined, units)}
             countLine={countLine(group)}
             opens={opens}
             picks={{
@@ -357,7 +357,8 @@ export function KitList({
 /**
  * The label over a row's pieces the filter would hide (Round 65 · 376):
  * "Picked · outside feels 36°", in the feels-like the filter matches on
- * (D-212). Nothing to say without conditions, where nothing is hidden.
+ * (D-212). Nothing to say with the filter off, or without conditions to
+ * filter by, where nothing is hidden.
  */
 function outsideWords(
   conditions: Conditions | undefined,

@@ -302,12 +302,14 @@ describe("changePieces", () => {
     const kit = await judgedKit();
     const stranger = await makeUser();
 
-    await expect(
-      changePieces(
-        { userId: stranger, entryId: kit.entryId, itemIds: [kit.shell] },
-        noPurge(),
-      ),
-    ).rejects.toThrow(ForbiddenError);
+    const attempt = changePieces(
+      { userId: stranger, entryId: kit.entryId, itemIds: [kit.shell] },
+      noPurge(),
+    );
+    await expect(attempt).rejects.toThrow(ForbiddenError);
+    await expect(attempt).rejects.toThrow(
+      /^cannot change another user's kit$/u,
+    );
     expect(await kitOf(kit.entryId)).toHaveLength(3);
   });
 
@@ -315,12 +317,12 @@ describe("changePieces", () => {
     const userId = await makeUser();
     const itemId = await makeItem({ userId });
 
-    await expect(
-      changePieces(
-        { userId, entryId: newUlid(), itemIds: [itemId] },
-        noPurge(),
-      ),
-    ).rejects.toThrow(NotFoundError);
+    const attempt = changePieces(
+      { userId, entryId: newUlid(), itemIds: [itemId] },
+      noPurge(),
+    );
+    await expect(attempt).rejects.toThrow(NotFoundError);
+    await expect(attempt).rejects.toThrow(/^entry not found$/u);
   });
 
   it("refuses to add another runner's piece, or one that is not there", async () => {
@@ -329,16 +331,18 @@ describe("changePieces", () => {
     const theirs = await makeItem({ userId: stranger });
 
     for (const itemId of [theirs, newUlid()]) {
-      await expect(
-        changePieces(
-          {
-            userId: kit.userId,
-            entryId: kit.entryId,
-            itemIds: [kit.halfZip, itemId],
-          },
-          noPurge(),
-        ),
-      ).rejects.toThrow(ForbiddenError);
+      const attempt = changePieces(
+        {
+          userId: kit.userId,
+          entryId: kit.entryId,
+          itemIds: [kit.halfZip, itemId],
+        },
+        noPurge(),
+      );
+      await expect(attempt).rejects.toThrow(ForbiddenError);
+      await expect(attempt).rejects.toThrow(
+        /^a kit may take only the runner's own pieces still in the closet$/u,
+      );
     }
     expect(await kitOf(kit.entryId)).toHaveLength(3);
   });
@@ -493,6 +497,29 @@ describe("piecesContext", () => {
 
     expect(await piecesContext(stranger, kit.entryId)).toBeUndefined();
     expect(await piecesContext(kit.userId, newUlid())).toBeUndefined();
+  });
+
+  it("reads no conditions from a run that is not the runner's, though the entry names it", async () => {
+    const kit = await judgedKit();
+    const stranger = await makeUser();
+    const theirRun = await makeRun({ userId: stranger, lat: LAT, lng: LNG });
+    await makeObservation({
+      lat: LAT,
+      lng: LNG,
+      startedAt: NOW,
+      tempC: 5,
+      feelsLikeC: 2,
+      precipMm: 0,
+    });
+    await coreDb()
+      .update(outfitEntries)
+      .set({ runId: theirRun })
+      .where(eq(outfitEntries.id, kit.entryId));
+
+    const context = await piecesContext(kit.userId, kit.entryId);
+
+    expect(context?.entryId).toBe(kit.entryId);
+    expect(context?.conditions).toBeUndefined();
   });
 
   it("has no conditions for a run with no reading", async () => {
