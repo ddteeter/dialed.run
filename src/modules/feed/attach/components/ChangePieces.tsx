@@ -49,7 +49,7 @@ interface ChangePiecesProps {
   onPush: (group: UiGroup) => void;
   onPushDone: () => void;
   changePieces: (input: {
-    data: { entryId: string; itemIds: string[] };
+    data: { entryId: string; itemIds: string[]; seenRevision: number };
   }) => Promise<unknown>;
   /**
   Back to the entry, once the kit holds what was picked.
@@ -63,10 +63,16 @@ export function ChangePieces(props: Readonly<ChangePiecesProps>): JSX.Element {
     () => new Set(context.pieces.map((piece) => piece.itemId)),
   );
   const [said, setSaid] = useState("");
+  // The revision the page opened with, held as A3 holds its own: a refused
+  // save is not read again, so Try again is refused the same way and a
+  // reload shows the kit as it stands (design 321).
+  const [seenRevision] = useState(context.revision);
   const save = useControlAction({
     kicker: "Not saved",
     action: async (itemIds: string[]) => {
-      await changePieces({ data: { entryId: context.entryId, itemIds } });
+      await changePieces({
+        data: { entryId: context.entryId, itemIds, seenRevision },
+      });
     },
     onSuccess: props.onSaved,
   });

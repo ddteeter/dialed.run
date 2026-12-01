@@ -428,22 +428,9 @@ export async function submitVerdict(
   // late duplicate of an older save finds a newer revision, and nothing in
   // this batch lands, so it cannot re-share a kit made PRIVATE since, or
   // put back the verdict, tags, flags or effort it had.
-  const heldUpdate = database
-    .update(outfitEntries)
-    .set({
-      verdict: input.verdict,
-      audience,
-      revision: sql`${outfitEntries.revision} + 1`,
-      // `caption` is not written: cut for v1 (D-167), column kept.
-    })
-    .where(
-      and(
-        eq(outfitEntries.id, input.entryId),
-        eq(outfitEntries.revision, input.seenRevision),
-      ),
-    );
+  // `caption` is not written: cut for v1 (D-167), column kept.
   const statements = [
-    ...guarded(database, heldUpdate, "kit-revision"),
+    ...heldEntryWrite(database, input, { verdict: input.verdict, audience }),
     // The verdict and audience into the run's copy (D-175), read back
     // from the row the statement above just wrote.
     entryHalfStatement(database, input.entryId),
@@ -503,6 +490,30 @@ export async function submitVerdict(
 }
 
 /**
+ * An entry's write held to the revision its screen loaded (design 321,
+ * #1404), and guarded: it moves the revision on only from the one seen,
+ * so a late duplicate of an older press finds a newer revision and its
+ * batch lands nothing. A3's save, a backlog row's judgement and Change
+ * pieces each spread it first into their batch.
+ */
+export function heldEntryWrite(
+  database: PrimaryCoreDb,
+  held: Readonly<{ entryId: string; seenRevision: number }>,
+  set: Partial<Pick<typeof outfitEntries.$inferInsert, "verdict" | "audience">>,
+) {
+  const write = database
+    .update(outfitEntries)
+    .set({ ...set, revision: sql`${outfitEntries.revision} + 1` })
+    .where(
+      and(
+        eq(outfitEntries.id, held.entryId),
+        eq(outfitEntries.revision, held.seenRevision),
+      ),
+    );
+  return guarded(database, write, "kit-revision");
+}
+
+/**
  * A judgement alone on a kit the runner already has: the verdict backlog's
  * row over a run with an entry (design 321, #1404). Held to the entry's
  * revision as the table loaded it, and guarded, so a late duplicate after
@@ -517,20 +528,8 @@ export async function judgeKit(input: {
 }): Promise<{ entryId: string; revision: number }> {
   const database = primaryCoreDb();
   await ownEntry(database, input.entryId, input.userId);
-  const heldUpdate = database
-    .update(outfitEntries)
-    .set({
-      verdict: input.verdict,
-      revision: sql`${outfitEntries.revision} + 1`,
-    })
-    .where(
-      and(
-        eq(outfitEntries.id, input.entryId),
-        eq(outfitEntries.revision, input.seenRevision),
-      ),
-    );
   const judged = await runGuarded(database, [
-    ...guarded(database, heldUpdate, "kit-revision"),
+    ...heldEntryWrite(database, input, { verdict: input.verdict }),
     entryHalfStatement(database, input.entryId),
   ]);
   if (!judged.ok) throw changedSinceLoaded();

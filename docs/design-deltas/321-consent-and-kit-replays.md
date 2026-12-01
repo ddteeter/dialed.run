@@ -5,20 +5,23 @@
 loaded."). The cause line is the owner's sentence. The kicker stays the
 control's own: "Not changed" on the Privacy and Notifications switches and
 A3's totals sheet, "Still off" on the unsubscribe landing's Turn them back
-on, "Nothing saved." on A3's Log it, and "Not logged" on a verdict backlog
-row.
+on, "Nothing saved." on A3's Log it, "Not logged" on a verdict backlog
+row, and "Not saved" on Change pieces' save bar.
 
 - **No Try again on a switch's refusal.** A refusal in the server's own
   words takes no Try again (Round 60), as every control refusal does. The
   page reads itself again behind the band, so the switch shows where it
   stands and its next press holds that. (Guess, coordinator 2026-12-01.)
-- **A form is not read again after a refusal: A3's Log it and Privacy's
-  NEW RUNS** (the second-model review). On A3 the verdict, audience and
+- **A form is not read again after a refusal: A3's Log it, Privacy's
+  NEW RUNS and Change pieces** (the second-model review; Change pieces,
+  coordinator 2026-12-01). On A3 the verdict, audience and
   tags it holds would then ride on the newer revision, and could re-share
   a kit made PRIVATE elsewhere; on NEW RUNS the read would start the form
   again and take its band away. The band keeps its Try again, as every
   form's does, which is refused the same way; a reload shows the entry or
-  the default as it stands. A3 holds the revision it opened with even when
+  the default as it stands. Change pieces' save bar takes no Try again
+  (its refusal is the server's, as a switch's is), and its next press is
+  refused the same way until a reload. A3 holds the revision it opened with even when
   its totals switch reads the page again. The switches, one press each,
   are read again.
 - **A press that asked for what is already stored is a save**, with

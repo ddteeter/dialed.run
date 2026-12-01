@@ -7,6 +7,7 @@ export { bandSignalsForEntry } from "./band-signals";
 export {
   attachKit,
   entryDetailForViewer,
+  heldEntryWrite,
   itemBandWearStat,
   judgeKit,
   kitRowsOf,

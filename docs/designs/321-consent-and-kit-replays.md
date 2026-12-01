@@ -55,6 +55,13 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   `judgeKit`). `attachKit` loses its bare-id verdict write. A2 pressed over
   a run that has an entry writes its key naming that entry, so its late
   duplicate after a Retract makes nothing too.
+- **Change pieces** (`changePieces`, added by the coordinator 2026-12-01:
+  #1404's class, and the replay column held it on #1404) sends the
+  revision its page opened with. Its batch moves the revision only from
+  that one, guarded, so a late duplicate of an older press after the kit
+  changed since is refused and writes no row. A press whose list is the
+  kit as it stands writes nothing and answers as saved. Like A3 it is a
+  form: it holds its opening revision and is not read again.
 - **#1429:** `pickerGroups` puts a retired piece on the kit at its group's
   end; `KitPicker` marks it `RETIRED` (MONO.xs); taking it off keeps it
   shown until leave, and the save ask adds "It's retired, so it can't go
@@ -79,14 +86,17 @@ All vitest `worker` unless named; no new Playwright spec (no new flow).
 - Each switch writer: a duplicate holding an older revision after an ABA
   writes nothing and is refused; a retry of a landed press succeeds; a
   missing row inserts only for seen 0; profile-off bumps the default's.
-- `submitVerdict`, backlog over a kit: a stale revision writes no verdict,
+- `submitVerdict`, backlog over a kit, `changePieces`: a stale revision
+  writes no verdict,
   audience, tag, flag or effort. Attach, backlog create, photo: a repeat
   key after Retract or Delete photo makes nothing and answers the target.
 - `purge`: no `idempotency_keys` row is left. `ui`: each switch sends its
   revision, keeps the returned one, shows the refusal; A3 and backlog
   send theirs; KitPicker's RETIRED mark and order; the save ask's line.
-- `verification-class`: the nine rows move off `{ open }` (after #1376's
-  column lands from lane 23d).
+- `verification-class`: the ten rows move off `{ open }` (after #1376's
+  column lands from lane 23d), and `judgeBacklogKitAction` gets its own.
+  The column's text check follows a named validator passed whole
+  (`photoUploadFrom`) only when that validator parses the schema itself.
 
 ## Issues
 

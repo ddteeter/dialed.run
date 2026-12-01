@@ -47,6 +47,7 @@ export const attachKitInput = z.object({
 export const changePiecesInput = z.object({
   entryId: ulidSchema,
   itemIds: attachKitInput.shape.itemIds.min(1, "Pick at least one piece."),
+  seenRevision: seenRevisionSchema,
 });
 
 /**

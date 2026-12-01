@@ -137,32 +137,63 @@ describe("changePiecesInput", () => {
   it("takes an entry and a kit of at least one piece, in the picker's words", () => {
     const entryId = newUlid();
     expect(
-      changePiecesInput.safeParse({ entryId, itemIds: [newUlid()] }).success,
+      changePiecesInput.safeParse({
+        entryId,
+        itemIds: [newUlid()],
+        seenRevision: 0,
+      }).success,
     ).toBe(true);
-    const empty = changePiecesInput.safeParse({ entryId, itemIds: [] });
+    const empty = changePiecesInput.safeParse({
+      entryId,
+      itemIds: [],
+      seenRevision: 0,
+    });
     expect(empty.error?.issues.map((issue) => issue.message)).toStrictEqual([
       "Pick at least one piece.",
     ]);
     expect(
-      changePiecesInput.safeParse({ entryId: "nope", itemIds: [newUlid()] })
-        .success,
+      changePiecesInput.safeParse({
+        entryId: "nope",
+        itemIds: [newUlid()],
+        seenRevision: 0,
+      }).success,
     ).toBe(false);
     expect(
-      changePiecesInput.safeParse({ entryId, itemIds: ["nope"] }).success,
+      changePiecesInput.safeParse({
+        entryId,
+        itemIds: ["nope"],
+        seenRevision: 0,
+      }).success,
     ).toBe(false);
   });
 
   it("caps the kit at the picker's cap", () => {
     const itemIds = Array.from({ length: 41 }, () => newUlid());
     expect(
-      changePiecesInput.safeParse({ entryId: newUlid(), itemIds }).success,
+      changePiecesInput.safeParse({
+        entryId: newUlid(),
+        itemIds,
+        seenRevision: 0,
+      }).success,
     ).toBe(false);
     expect(
       changePiecesInput.safeParse({
         entryId: newUlid(),
         itemIds: itemIds.slice(0, 40),
+        seenRevision: 0,
       }).success,
     ).toBe(true);
+  });
+
+  it("holds the revision the screen saw, a whole number from 0", () => {
+    const press = { entryId: newUlid(), itemIds: [newUlid()] };
+    expect(changePiecesInput.safeParse(press).success).toBe(false);
+    expect(
+      changePiecesInput.safeParse({ ...press, seenRevision: -1 }).success,
+    ).toBe(false);
+    expect(
+      changePiecesInput.parse({ ...press, seenRevision: 3 }).seenRevision,
+    ).toBe(3);
   });
 
   it("reads the entry alone for the context", () => {
@@ -186,6 +217,7 @@ describe("changePieces", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.halfZip, kit.socks, kit.shell],
       },
       noPurge(),
@@ -207,6 +239,7 @@ describe("changePieces", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.shell],
       },
       noPurge(),
@@ -236,13 +269,16 @@ describe("changePieces", () => {
     const kit = await judgedKit("world");
     const purge = noPurge();
     const next = [kit.halfZip, kit.shell, kit.shell];
+    // Both hold the revision the page opened with: the second is a retry
+    // of the first, which landed.
+    const seenRevision = await revisionOf(kit.entryId);
 
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: next },
+      { userId: kit.userId, entryId: kit.entryId, seenRevision, itemIds: next },
       purge,
     );
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: next },
+      { userId: kit.userId, entryId: kit.entryId, seenRevision, itemIds: next },
       purge,
     );
 
@@ -261,7 +297,12 @@ describe("changePieces", () => {
     const purge = noPurge();
 
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.halfZip] },
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.halfZip],
+      },
       purge,
     );
 
@@ -279,6 +320,7 @@ describe("changePieces", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.halfZip, kit.tights, kit.socks, kit.shell],
       },
       purge,
@@ -292,7 +334,12 @@ describe("changePieces", () => {
     const purge = noPurge();
 
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.shell] },
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
       purge,
     );
 
@@ -307,7 +354,12 @@ describe("changePieces", () => {
     const stranger = await makeUser();
 
     const attempt = changePieces(
-      { userId: stranger, entryId: kit.entryId, itemIds: [kit.shell] },
+      {
+        userId: stranger,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
       noPurge(),
     );
     await expect(attempt).rejects.toThrow(ForbiddenError);
@@ -322,7 +374,7 @@ describe("changePieces", () => {
     const itemId = await makeItem({ userId });
 
     const attempt = changePieces(
-      { userId, entryId: newUlid(), itemIds: [itemId] },
+      { userId, entryId: newUlid(), seenRevision: 0, itemIds: [itemId] },
       noPurge(),
     );
     await expect(attempt).rejects.toThrow(NotFoundError);
@@ -339,6 +391,7 @@ describe("changePieces", () => {
         {
           userId: kit.userId,
           entryId: kit.entryId,
+          seenRevision: await revisionOf(kit.entryId),
           itemIds: [kit.halfZip, itemId],
         },
         noPurge(),
@@ -368,6 +421,7 @@ describe("changePieces", () => {
         {
           userId: kit.userId,
           entryId: kit.entryId,
+          seenRevision: await revisionOf(kit.entryId),
           itemIds: [kit.halfZip, retiredSpare],
         },
         noPurge(),
@@ -378,6 +432,7 @@ describe("changePieces", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.halfZip, kit.shell],
       },
       noPurge(),
@@ -407,6 +462,7 @@ describe("changePieces", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.halfZip, kit.socks, kit.shell],
       },
       noPurge(),
@@ -422,13 +478,91 @@ describe("changePieces", () => {
 });
 
 describe("changePieces and the entry's revision (design 321)", () => {
+  it("refuses a late duplicate of an older press after the kit changed back, and writes nothing", async () => {
+    // Off and on again: the first press's list is not the kit now, and
+    // its revision is two behind (#1404's ABA).
+    const kit = await judgedKit();
+    const opened = await revisionOf(kit.entryId);
+    const first = [kit.halfZip, kit.shell];
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: opened,
+        itemIds: first,
+      },
+      noPurge(),
+    );
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: opened + 1,
+        itemIds: [kit.halfZip, kit.tights, kit.socks],
+      },
+      noPurge(),
+    );
+    const before = await kitOf(kit.entryId);
+    const purge = noPurge();
+
+    await expect(
+      changePieces(
+        {
+          userId: kit.userId,
+          entryId: kit.entryId,
+          seenRevision: opened,
+          itemIds: first,
+        },
+        purge,
+      ),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    expect(await kitOf(kit.entryId)).toStrictEqual(before);
+    expect(await revisionOf(kit.entryId)).toBe(opened + 2);
+    expect(purge).not.toHaveBeenCalled();
+  });
+
+  it("answers a press whose list is the kit as it stands as saved, whatever revision it holds", async () => {
+    const kit = await judgedKit();
+    const opened = await revisionOf(kit.entryId);
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: opened,
+        itemIds: [kit.shell],
+      },
+      noPurge(),
+    );
+
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: opened,
+        itemIds: [kit.shell],
+      },
+      noPurge(),
+    );
+
+    expect(await kitOf(kit.entryId)).toStrictEqual(
+      byItem([{ itemId: kit.shell, flag: undefined }]),
+    );
+    expect(await revisionOf(kit.entryId)).toBe(opened + 1);
+  });
+
   it("bumps the revision of a kit whose pieces changed, and of no other kit", async () => {
     const kit = await judgedKit();
     const other = await judgedKit();
     const before = await revisionOf(kit.entryId);
 
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.shell] },
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
       noPurge(),
     );
 
@@ -444,6 +578,7 @@ describe("changePieces and the entry's revision (design 321)", () => {
       {
         userId: kit.userId,
         entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
         itemIds: [kit.halfZip, kit.tights, kit.socks],
       },
       noPurge(),
@@ -456,7 +591,12 @@ describe("changePieces and the entry's revision (design 321)", () => {
     const kit = await judgedKit();
     const seen = await revisionOf(kit.entryId);
     await changePieces(
-      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.shell] },
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
       noPurge(),
     );
 
@@ -496,9 +636,25 @@ describe("changePieces keeps the kit's order", () => {
       runId,
       itemIds: [first],
     });
-    await changePieces({ userId, entryId, itemIds: [first, gone] }, noPurge());
+    await changePieces(
+      {
+        userId,
+        entryId,
+        seenRevision: await revisionOf(entryId),
+        itemIds: [first, gone],
+      },
+      noPurge(),
+    );
 
-    await changePieces({ userId, entryId, itemIds: [added, first] }, noPurge());
+    await changePieces(
+      {
+        userId,
+        entryId,
+        seenRevision: await revisionOf(entryId),
+        itemIds: [added, first],
+      },
+      noPurge(),
+    );
 
     expect(await rowOrderOf(entryId)).toStrictEqual([first, added]);
   });
@@ -557,7 +713,15 @@ describe("piecesContext", () => {
       runId,
       itemIds: [early],
     });
-    await changePieces({ userId, entryId, itemIds: [early, late] }, noPurge());
+    await changePieces(
+      {
+        userId,
+        entryId,
+        seenRevision: await revisionOf(entryId),
+        itemIds: [early, late],
+      },
+      noPurge(),
+    );
 
     const context = await piecesContext(userId, entryId);
 
