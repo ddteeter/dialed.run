@@ -185,9 +185,12 @@ PR that adds the workflows has merged:
    `main` (or another protected branch), and retargeting one starts no
    analysis. So a stacked PR that GitHub retargets to `main` when its
    parent merges is blocked ("base branch policy prohibits the merge")
-   with every check green. Close and reopen it once it is retargeted; that
-   starts CodeQL, and the whole CI with it. An empty commit costs more: a
-   new head SHA has none of the old green checks.
+   with every check green. Only a new push to a PR whose base is `main`
+   starts the analysis: rebase it onto `main` and ship it again, which
+   re-runs the whole CI. Closing and reopening it starts no analysis (#1402
+   had none 20 minutes after a reopen) but re-runs CI anyway, and counts
+   as a new head for Protected paths, so `owner-approved` goes on again.
+   The ruleset has no bypass actors, so nobody can merge past it.
 
 Rotate the App's private key yearly (generate a new one, replace the
 secret, delete the old key). The Anthropic key rotates the same way.
