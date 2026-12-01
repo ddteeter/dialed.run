@@ -27,15 +27,16 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
     not one per row, so two switches on Privacy never refuse each other.
     Profile-off's move of a PUBLIC default bumps the default's revision too.
   - `notification_preferences.revision`; `outfit_entries.revision`.
-  - A missing profile or preference row is revision 0, so the upsert's
-    insert runs only for a seen 0 (`INSERT … SELECT … WHERE` with a
-    `setWhere` on the conflict).
+  - A missing profile or preference row is revision 0. A press that saw 0
+    is an upsert held to 0 (`setWhere`); any other is an `UPDATE` held to
+    its revision, which a missing row can't match (`heldProfileWrite`).
 - **A miss is refused** with a `ControlRefusal`: "This changed since the
-  page loaded." The switches show it in their `Not changed` band (guess:
-  same band, cause line, Try again reloads). A switch whose stored value
-  already equals what it asked for answers success (a retry of a press
-  that landed is not "changed"). Each write returns the new revision and
-  the screen keeps it as its next seen.
+  page loaded." Each control shows it in its own failure band, and the
+  page reads itself again (`whileFresh`, then `router.invalidate`) so the
+  next press holds the newer revision. A switch whose stored value already
+  equals what it asked for answers success (a retry of a press that landed
+  is not "changed"). Each write returns the new revision, and the screen
+  keeps it as its next seen.
 - **Creates take a key with a tombstone.** New core table `idempotency_keys`
   (`user_id`, `kind` ∈ `entry` | `entry_photo`, `idempotency_key`,
   `target_id`, `created_at`; unique on the first three), written by a
@@ -44,14 +45,16 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   writes nothing. `attachKitAction` (key minted when A2 mounts) and a
   backlog row with no kit use it; `uploadPhoto` moves its key check from
   `entry_photos.idempotency_key` to this table (the column stays; its drop
-  is a later contract step, an issue).
+  is a later contract step, #1433).
 - **The verdict** (`submitVerdict`) and **a backlog row over a kit**
   update by `id AND revision = <seen>`, guarded with `runGuarded`, so a miss
   writes no tag, flag or effort either. The backlog's one POST splits in
   two, one class each in the replay column: `saveBacklogRowAction` (no kit
   yet: `{ runId, itemIds, verdict, idempotencyKey }`) and a new
-  `judgeBacklogKitAction` (a kit: `{ entryId, seenRevision, verdict }`).
-  `attachKit` loses its bare-id verdict write.
+  `judgeBacklogKitAction` (a kit: `{ entryId, seenRevision, verdict }`,
+  `judgeKit`). `attachKit` loses its bare-id verdict write. A2 pressed over
+  a run that has an entry writes its key naming that entry, so its late
+  duplicate after a Retract makes nothing too.
 - **#1429:** `pickerGroups` puts a retired piece on the kit at its group's
   end; `KitPicker` marks it `RETIRED` (MONO.xs); taking it off keeps it
   shown until leave, and the save ask adds "It's retired, so it can't go
@@ -59,10 +62,11 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
 
 ## Contract touches
 
-- Schema (additive, core **0005**): table `idempotency_keys`, six revision
-  columns (`integer NOT NULL DEFAULT 0`). Owner of `idempotency_keys`: feed.
-- `account/purge/purge.ts` must delete `idempotency_keys` rows (purge-coverage
-  reads every `user_id`): **not my file, asked of the coordinator.**
+- Schema (additive, core **0004_add_replay_guards**, coordinator
+  2026-12-01): table `idempotency_keys` and six revision columns
+  (`integer NOT NULL DEFAULT 0`). `idempotency_keys` is owned by feed.
+- `account/purge/purge.ts` deletes `idempotency_keys` rows, since
+  purge-coverage reads every `user_id` (granted, coordinator 2026-12-01).
 - Bindings/queues/crons: **none**. Routes: wiring only (A2, A3, backlog,
   Settings, Notifications, unsubscribe).
 - Screens: Privacy, Notifications, A3's totals sheet, unsubscribe landing,
@@ -86,11 +90,14 @@ All vitest `worker` unless named; no new Playwright spec (no new flow).
 
 ## Issues
 
-- Closes: #1403, #1404, #1429. Opens: the `entry_photos.idempotency_key`
-  drop.
+- Closes: #1403, #1404, #1429. Opens: #1433 (the
+  `entry_photos.idempotency_key` drop).
 
 ## Open questions
 
-- Guess: the refusal sits in each control's existing failure band, Try
-  again reloads the page's data. (Coordinator: design.)
-- Asked: the purge line in `account/purge/purge.ts`.
+- Settled (coordinator, 2026-12-01): the refusal sits in each control's
+  existing failure band, and the page is read again. One migration. The
+  purge line is granted.
+- Settled (owner, 2026-12-01): a retired piece with no flag is named, "…
+  comes off. It's retired, so it can't go back on."
+- Guesses are listed in `docs/design-deltas/321-consent-and-kit-replays.md`.
