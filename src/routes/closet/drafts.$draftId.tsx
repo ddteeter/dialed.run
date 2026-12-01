@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
-import { assertDrafted, draftOf } from "../../modules/closet/drafts";
+import { assertDrafted, draftOf } from "../../modules/closet/client";
 import {
   addDraftFn,
   closetNearbyFn,

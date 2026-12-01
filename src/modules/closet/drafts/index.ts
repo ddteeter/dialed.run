@@ -11,4 +11,3 @@ export {
   pasteDrafts,
   type DraftReads,
 } from "./service";
-export { assertDrafted, draftOf } from "./view";
