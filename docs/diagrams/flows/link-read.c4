@@ -119,17 +119,19 @@ views {
       '''
     }
     opt 'the piece was saved while the read ran' {
-      // source: src/modules/closet/service.ts productLinkFor; src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/enrichment/link-reads/reading.ts readingProductIds
+      // source: src/modules/closet/service.ts productLinkFor; src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/enrichment/link-reads/reading.ts readingProductIds; src/modules/closet/components/link-fill.ts useGarmentValues
       runner -> cf.app.closet.saveGarment 'had saved it, naming the product on the read' {
         notes '''
-          **Guard: the read\'s first product stays.** The save names its product on the read only while the read names none. It asks for no enrichment of its own, and the closet\'s tile reads [READING] for the deadline.
+          **Guard: the read\'s first product stays.** A read is used only for the product whose page it is. The save names its product on the read only while the read names none, asks for no enrichment of its own, and the closet\'s tile reads [READING] for the deadline. A running read that names another product leaves this one to its own enrichment, and a read the consumer finished in between is applied by the save.
+
+          **What the runner typed is the floor.** A switch the read may still answer is saved unstated, so the product\'s answer shows through on the piece.
         '''
         navigateTo enrichmentStory
       }
-      // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/lib/contracts/products.ts READ_DEADLINE_S (120); src/modules/enrichment/link-reads/attach.ts applyReadTo; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction
-      cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to that product, inside two minutes of the claim' {
+      // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/lib/contracts/products.ts READ_DEADLINE_S (120); src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyReadTo; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction; src/modules/products/fill-pieces.ts fillPiecesSavedSince
+      cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to that product, and fills the pieces saved meanwhile, inside two minutes of the claim' {
         notes '''
-          **Guard: the ledger.** The page is recorded against the product, and what the read found is written through the product\'s ledger, which keeps every field a person typed or corrected. The product is `done`.
+          **Guard: the ledger, and the recorded page.** What the read found is written through the product\'s ledger, which keeps every field a person typed or corrected, and then the page is recorded against the product. That record marks it applied, so a redelivery or a replayed save applies it once. The product is `done`. The pieces saved since the claim take its type and layer where they have none.
 
           **Timing boundary: two minutes from the claim.** A read that lands later is kept on its row alone, and fills no piece. The next save that links it applies it.
         '''
@@ -196,7 +198,7 @@ views {
       // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo
       cf.app.enrichment.readConsumer -> cf.coreDb 'keeps the answer on the read alone' {
         notes '''
-          A piece saved mid-read keeps what its runner typed, and its product, never claimed, is asked for nothing. The next save that links the product applies the finished read then, with no fetch.
+          A piece saved mid-read keeps what its runner typed, and its product, never claimed, is asked for nothing. The next save that links the product applies the finished read then, with no fetch, and the next paste of the link fills what the product leaves blank from it.
         '''
       }
     }
@@ -212,7 +214,7 @@ views {
       // source: src/modules/enrichment/link-reads/reads.ts claimRead, sendRead; src/lib/sql/claim.ts didClaim
       cf.app.enrichment.readLink -[recovery]-> cf.coreDb 'claims the failed read back: pending, and sends it' {
         notes '''
-          **Guard: the claim.** Only a read still `failed` is claimed, and its tries and its deadline start again. Inside the first day a failed read answers as a miss, and nothing retries it.
+          **Guard: the claim.** Only a read still `failed` is claimed, and its tries, its deadline and its page start again: the page it failed on is fetched afresh. Inside the first day a failed read answers as a miss, and nothing retries it.
         '''
       }
     }
