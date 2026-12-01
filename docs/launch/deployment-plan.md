@@ -544,10 +544,10 @@ Everything in stage 0, plus:
   disconnected from those sources first, and its memory reset. Then the
   privacy policy's text naming the provider merges (#1248), before the
   texts are published.
-- **Sentry's own settings** (#1249): Seer decided (off until then, and not
-  started from an agent), and "Prevent Storing of IP Addresses" on, with
-  the default data scrubbers. The Sentry DPA stays a stage 2 item (§9,
-  `legal-readiness-plan.md` decision 4).
+- **Sentry's own settings** (#1249). Done by the owner on 2026-11-30:
+  Seer is off (the plan doesn't include it), and "Prevent Storing of IP
+  Addresses" is on, with the default data scrubbers. The Sentry DPA stays
+  a stage 2 item (§9, `legal-readiness-plan.md` decision 4).
 - **Re-fetch what a 520 gave up on** (#1263, design 297). Done by the
   owner on 2026-11-30: the one product it held now shows a fabric
   composition. On the Desk, open Today → Gave up. For each enrichment row whose reason reads
