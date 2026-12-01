@@ -75,6 +75,11 @@ export const words = {
     text: "Skip the {name} — too much {times} in this band.",
   },
 
+  // ---- the reading ----------------------------------------------------------
+  // R65·378: "AIR 41°" after the feels-like reading. A caption, typed in
+  // sentence case and drawn in capitals by `Mono`.
+  air: { origin: "board", text: "Air" },
+
   // ---- the header ---------------------------------------------------------
   // C0a: "CONFIDENT · 11 RUNS IN BAND".
   confident: { origin: "board", text: "CONFIDENT · [{runs}] IN BAND" },
