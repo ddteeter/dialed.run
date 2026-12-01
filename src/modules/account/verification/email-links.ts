@@ -11,6 +11,7 @@
  * stored.
  */
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
@@ -18,6 +19,7 @@ import { user } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
 import { DELETION_LINK_TTL_S } from "../../../lib/contracts";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
 
 type Db = ReturnType<typeof drizzle>;
@@ -165,21 +167,31 @@ export interface ClaimedLink {
  * its whole week from the start would hold the next press off for that
  * week whenever the send never finished. A sent mark would need a column,
  * and would let two presses at once both send; the window does neither.
+ *
+ * **Held to `heldTo`** (#1379): the state the caller read that allows the
+ * link, as SQL, checked by the claim itself, on the insert and on the
+ * write over a link that ran out. A change since the read writes no link.
  */
 export async function claimFreshEmailLink(
   db: Db,
-  link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
+  link: Readonly<{
+    userId: string;
+    purpose: LinkPurpose;
+    email: string;
+    heldTo: SQL;
+  }>,
   now = nowSeconds(),
 ): Promise<ClaimedLink | undefined> {
   const { token, values } = await freshLink(link, now);
   const unsent = { ...values, expiresAt: now + LINK_SEND_WINDOW_S };
+  const row = { userId: link.userId, purpose: link.purpose, ...unsent };
   const written = await db
     .insert(emailVerifications)
-    .values({ userId: link.userId, purpose: link.purpose, ...unsent })
+    .select(rowWhere(emailVerifications, row, link.heldTo))
     .onConflictDoUpdate({
       target: [emailVerifications.userId, emailVerifications.purpose],
       set: unsent,
-      setWhere: sql`${lte(emailVerifications.expiresAt, now)} AND ${isNull(emailVerifications.usedAt)}`,
+      setWhere: sql`${lte(emailVerifications.expiresAt, now)} AND ${isNull(emailVerifications.usedAt)} AND ${link.heldTo}`,
     })
     .returning({ userId: emailVerifications.userId });
   return written.length === 0

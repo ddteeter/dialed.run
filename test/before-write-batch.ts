@@ -47,3 +47,61 @@ export function beforeNextWriteBatch(
   });
   return { fired: () => isFired };
 }
+
+/**
+What runs a prepared statement: D1's four ways to send one.
+*/
+const SENDS = new Set<string | symbol>(["all", "raw", "run", "first"]);
+
+/**
+ * `statement`, and every one bound from it, sending only after `gate`.
+ * A proxy, since D1's statements are the runtime's own objects: each
+ * method runs on the real statement.
+ */
+function sentAfter(
+  statement: D1PreparedStatement,
+  gate: () => Promise<unknown>,
+): D1PreparedStatement {
+  return new Proxy(statement, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key);
+      if (typeof value !== "function") return value;
+      if (key === "bind") {
+        return (...values: unknown[]) =>
+          sentAfter(target.bind(...values), gate);
+      }
+      if (SENDS.has(key)) {
+        return async (...args: unknown[]) => {
+          await gate();
+          const sent: unknown = await Reflect.apply(value, target, args);
+          return sent;
+        };
+      }
+      return (...args: unknown[]): unknown => {
+        const answer: unknown = Reflect.apply(value, target, args);
+        return answer;
+      };
+    },
+  });
+}
+
+/**
+ * Runs `act` just before the next single statement that writes reaches
+ * D1, then lets it run: `beforeNextWriteBatch` for a write that is not
+ * batched, such as a claim (#1379). `act`'s own writes are prepared
+ * before it is spied on again, so they never trigger it. Fires once.
+ */
+export function beforeNextWrite(
+  act: () => Promise<unknown>,
+  binding: D1Database = env.DIALED_CORE,
+): { fired: () => boolean } {
+  const prepare = binding.prepare.bind(binding);
+  let isFired = false;
+  vi.spyOn(binding, "prepare").mockImplementation((query) => {
+    const statement = prepare(query);
+    if (isFired || !isWriteStatement(query)) return statement;
+    isFired = true;
+    return sentAfter(statement, act);
+  });
+  return { fired: () => isFired };
+}

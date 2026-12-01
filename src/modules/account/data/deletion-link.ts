@@ -68,11 +68,16 @@ export function deletionLinkUrl(origin: string, token: string): string {
 interface ClosedAccount {
   readonly email: string;
   readonly handle: string | undefined;
+  /**
+  The closure read, which the link's claim is held to (#1379).
+  */
+  readonly bannedAt: number;
 }
 
 /**
- * The account, while it is closed: its own address and its handle, if it
- * has one. Anything else — open, or gone — is `undefined`.
+ * The account, while it is closed: its own address, its handle, if it
+ * has one, and when it was closed. Anything else — open, or gone — is
+ * `undefined`.
  */
 async function closedAccountOf(
   db: Db,
@@ -84,7 +89,11 @@ async function closedAccountOf(
   ]);
   return email === undefined || typeof profile?.bannedAt !== "number"
     ? undefined
-    : { email, handle: profile.username ?? undefined };
+    : {
+        email,
+        handle: profile.username ?? undefined,
+        bannedAt: profile.bannedAt,
+      };
 }
 
 export type SendResult =
@@ -119,9 +128,16 @@ export async function sendDeletionLink(
   ) {
     return REFUSED;
   }
+  // Held to the closure read (#1379): a Reopen since, or a new closure,
+  // writes no link.
   const claimed = await claimFreshEmailLink(
     db,
-    { userId, purpose: "delete", email: account.email },
+    {
+      userId,
+      purpose: "delete",
+      email: account.email,
+      heldTo: sql`exists (select 1 from ${userProfiles} where ${eq(userProfiles.userId, userId)} and ${eq(userProfiles.bannedAt, account.bannedAt)})`,
+    },
     now,
   );
   if (claimed === undefined) return REFUSED;

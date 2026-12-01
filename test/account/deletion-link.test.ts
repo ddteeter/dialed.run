@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   accountDeletions,
@@ -12,6 +12,7 @@ import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
 import { runGuarded } from "../../src/lib/sql/batch-guard";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
+import { orSqlNull } from "../../src/lib/sql/sql-null";
 import {
   ageClosure,
   confirmDeletionLink,
@@ -27,6 +28,7 @@ import {
   issueEmailLink,
   LINK_SEND_WINDOW_S,
 } from "../../src/modules/account/verification/email-links";
+import { beforeNextWrite } from "../before-write-batch";
 import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
 
 /**
@@ -270,6 +272,80 @@ describe("sendDeletionLink (round 64 #372)", () => {
     expect(await sendDeletionLink(db, userId, mail, NOW)).toMatchObject({
       status: "sent",
     });
+  });
+});
+
+describe("sendDeletionLink, held to the closure it read (#1379)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends no link when the account was reopened between the read and the claim", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    const reopen = beforeNextWrite(() =>
+      db
+        .update(userProfiles)
+        .set({ bannedAt: orSqlNull(undefined) })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    expect(await sendDeletionLink(db, userId, mail, NOW)).toStrictEqual({
+      status: "refused",
+    });
+    expect(reopen.fired()).toBe(true);
+    expect(await linkRows()).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+  });
+
+  it("sends no link when the account was reopened and closed again since the read", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    beforeNextWrite(() =>
+      db
+        .update(userProfiles)
+        .set({ bannedAt: NOW - 5 })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    expect(await sendDeletionLink(db, userId, mail, NOW)).toStrictEqual({
+      status: "refused",
+    });
+    expect(await linkRows()).toStrictEqual([]);
+  });
+
+  it("writes no fresh link over one that ran out, once the account was reopened", async () => {
+    const { userId, email } = await closedRunner();
+    const mail = fakeMail();
+    await sendDeletionLink(db, userId, mail, NOW);
+    const later = NOW + DELETION_LINK_TTL_S;
+    beforeNextWrite(() =>
+      db
+        .update(userProfiles)
+        .set({ bannedAt: orSqlNull(undefined) })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    expect(await sendDeletionLink(db, userId, mail, later)).toStrictEqual({
+      status: "refused",
+    });
+    // The run-out link is left as it was: no fresh one over it.
+    expect(await linkRows()).toStrictEqual([
+      {
+        userId,
+        purpose: "delete",
+        email,
+        expiresAt: NOW + DELETION_LINK_TTL_S,
+        usedAt: undefined,
+      },
+    ]);
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("sends while the closure it read still stands", async () => {
+    const { userId } = await closedRunner();
+    const untouched = beforeNextWrite(() => Promise.resolve());
+    expect(await sendDeletionLink(db, userId, fakeMail(), NOW)).toMatchObject({
+      status: "sent",
+    });
+    expect(untouched.fired()).toBe(true);
   });
 });
 
