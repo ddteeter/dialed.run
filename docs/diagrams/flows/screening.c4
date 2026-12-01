@@ -11,10 +11,10 @@ views {
         description 'The photo\'s pending status is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts uploadPhotoAction; src/modules/feed/entries/photos.ts uploadPhoto, uploadPhotoAnswer, idempotencyKey; src/lib/photo-pipeline.ts photoRefusal; src/modules/closet/photos.ts uploadItemPhoto
+    // source: src/modules/feed/functions.ts uploadPhotoAction; src/modules/feed/entries/photos.ts uploadPhoto, uploadPhotoAnswer, idempotencyKey; src/modules/feed/entries/create-keys.ts keyedTarget; src/lib/photo-pipeline.ts photoRefusal; src/modules/closet/photos.ts uploadItemPhoto
     runner -> cf.app.feed.photoUpload 'adds a photo to a kit, with an idempotency key' {
       notes '''
-        **Guard: the idempotency key.** A repeat answers the photo the first one stored, and takes no second place in the kit.
+        **Guard: the idempotency key.** A repeat answers the photo the first one stored, and takes no second place in the kit. The key has its own row, which outlives the photo, so a repeat after Delete photo puts nothing back.
 
         The type, the size and the pixel count are read from the header before anything decodes the file.
 
@@ -29,10 +29,10 @@ views {
         **If the row fails:** the upload errors and the runner sends it again. What is left is an object under a random key nothing names.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts storeRow, insertWhileRoom, isHeldAsRemovedCopy, MAX_PHOTOS_PER_ENTRY (4)
+    // source: src/modules/feed/entries/photos.ts storeRow, insertWhileRoom, isHeldAsRemovedCopy, MAX_PHOTOS_PER_ENTRY (4); src/modules/feed/entries/create-keys.ts keyRow
     cf.app.feed.photoUpload -> cf.coreDb 'writes the photo\'s row: pending, while the kit has room' {
       notes '''
-        **Guard: the count and the insert are one statement**, so uploads racing for one kit cannot make a fifth photo.
+        **Guard: the count and the insert are one statement**, so uploads racing for one kit cannot make a fifth photo. The key\'s row is in the same batch, guarded: a copy of this upload that stored first makes the batch write nothing, and this one answers the copy\'s photo.
 
         **This row is the recovery marker.** `pending` shows the photo to its owner and to nobody else: every public read needs a pass.
 
