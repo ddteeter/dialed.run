@@ -10,6 +10,8 @@ import {
   TextField,
   useFormSubmit,
 } from "../../../ui";
+import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
+import { nowSeconds } from "../../../lib/now";
 import type { LinkRead } from "../../enrichment/link-reads";
 import { pasteLinkSchema, type GarmentFormValues } from "../form-schema";
 import { DENIED_LINK } from "../link-copy";
@@ -45,6 +47,10 @@ export interface AddPieceProps {
   */
   form: Omit<GarmentFormProps, "initial" | "link">;
   /**
+  The runner's clock, for when their reads come back.
+  */
+  zone: ViewerZone;
+  /**
    * "Paste several links", the text link to bulk paste under "Add by
    * hand" (390.1), handed in by the route that can name its page.
    */
@@ -60,6 +66,7 @@ export function AddPiece({
   read,
   poll,
   form,
+  zone,
   several,
 }: Readonly<AddPieceProps>) {
   const [opened, setOpened] = useState<Opened | undefined>();
@@ -71,7 +78,7 @@ export function AddPiece({
         read={read}
         several={several}
         onOpen={(url, answer) => {
-          setOpened(openedFrom(url, answer, poll));
+          setOpened(openedFrom(url, answer, poll, zone));
         }}
         onByHand={() => {
           setOpened({});
@@ -83,21 +90,30 @@ export function AddPiece({
 }
 
 /**
- * F from a read: the link kept either way. A read that will not run (over
- * the day's count, a failure) opens F with the miss band; one that ran
- * opens with what it filled, and the poll while it runs. A denied link
- * never gets here: the first step keeps it, with its sentence.
+ * F from a read: the link kept either way. A read that will not run opens
+ * F with a band: over the runner's count, when their reads come back; a
+ * failure, the miss. One that ran opens with what it filled, and the poll
+ * while it runs. A denied link never gets here: the first step keeps it,
+ * with its sentence.
  */
 function openedFrom(
   url: string,
   answer: LinkRead,
   poll: NonNullable<GarmentLink["poll"]>,
+  zone: ViewerZone,
 ): Opened {
   return {
     initial: { productUrl: url },
     link:
       answer.state === "unread"
-        ? { state: "unread", values: {} }
+        ? {
+            state: "unread",
+            values: {},
+            readsBackAt:
+              answer.reason === "over-limit"
+                ? viewerClockDayLabel(answer.until, zone, nowSeconds())
+                : undefined,
+          }
         : {
             readId: answer.readId,
             state: answer.state,

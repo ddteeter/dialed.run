@@ -21,6 +21,11 @@ export interface GarmentLink {
    * count, or a failure): F opens with it kept and the miss band.
    */
   state: ReadState | "unread";
+  /**
+   * Over the runner's count: when their reads come back, on their clock
+   * ("8:00 PM tomorrow"). F's band says it in place of the miss's.
+   */
+  readsBackAt?: string | undefined;
   poll?:
     | ((input: {
         data: { readId: string };
@@ -241,6 +246,10 @@ export function useGarmentValues(
       390.3's band: the read missed, or never ran, and filled nothing.
       */
       isMissed: (state === "missed" || state === "unread") && !held.hasFilled,
+      /**
+      When the runner's reads come back, if they are out of them.
+      */
+      readsBackAt: link?.readsBackAt,
       isTagged: (key: ValueKey) => held.tagged.has(key),
       /**
       An empty field's words while it waits for the page, or nothing.

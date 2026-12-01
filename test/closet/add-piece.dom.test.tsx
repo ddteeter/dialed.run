@@ -27,6 +27,7 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
     <AddPiece
       read={read}
       poll={poll}
+      zone={{ homeZone: "America/Chicago" }}
       several={<a href="#several">Paste several links</a>}
       form={{
         heading: "Add a piece",
@@ -212,10 +213,6 @@ describe("the first step", () => {
 
 describe("F from the first step", () => {
   it.each([
-    [
-      "over the day's count",
-      { state: "unread", reason: "over-limit", until: 1_800_000_000 },
-    ],
     ["a failed read", { state: "unread", reason: "failed" }],
     ["a link the read refused", { state: "unread", reason: "not-a-link" }],
   ] as const)(
@@ -232,6 +229,27 @@ describe("F from the first step", () => {
       });
     },
   );
+
+  it("opens over the runner's count with the link kept, and when their reads come back", async () => {
+    // 8:00 AM in Chicago, 2026-12-01; the window ends at 8:00 PM.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 1, 14));
+    const until = Date.UTC(2026, 11, 2, 2) / 1000;
+    renderAdd(reading({ state: "unread", reason: "over-limit", until }));
+
+    await paste("https://shop.example.com/p");
+
+    expect(await linkBox()).toHaveValue("https://shop.example.com/p");
+    expect(band()).toHaveTextContent(
+      "No reads leftYou can read this link at 8:00 PM, or fill in the rest yourself.",
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "No reads left. You can read this link at 8:00 PM, or fill in the rest yourself.",
+      );
+    });
+    vi.useRealTimers();
+  });
 
   it("answers a lost connection with the form's band, and Try again asks again", async () => {
     const read = vi

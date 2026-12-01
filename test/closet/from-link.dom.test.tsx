@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  noReadsLeft,
+  READ_MISSED,
   ReadingMark,
   ReadMissBand,
 } from "../../src/modules/closet/components/FromLink";
@@ -29,8 +31,10 @@ describe("ReadingMark", () => {
 describe("ReadMissBand", () => {
   it("says itself once, through the region it is handed", () => {
     const announce = vi.fn<(sentence: string) => void>();
-    const { rerender } = render(<ReadMissBand announce={announce} />);
-    rerender(<ReadMissBand announce={announce} />);
+    const { rerender } = render(
+      <ReadMissBand words={READ_MISSED} announce={announce} />,
+    );
+    rerender(<ReadMissBand words={READ_MISSED} announce={announce} />);
 
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith(SAID);
@@ -39,11 +43,32 @@ describe("ReadMissBand", () => {
   it("says itself through a new region when it is handed one", () => {
     const first = vi.fn<(sentence: string) => void>();
     const second = vi.fn<(sentence: string) => void>();
-    const { rerender } = render(<ReadMissBand announce={first} />);
+    const { rerender } = render(
+      <ReadMissBand words={READ_MISSED} announce={first} />,
+    );
 
-    rerender(<ReadMissBand announce={second} />);
+    rerender(<ReadMissBand words={READ_MISSED} announce={second} />);
 
     expect(first).toHaveBeenCalledTimes(1);
     expect(second).toHaveBeenCalledWith(SAID);
+  });
+});
+
+describe("noReadsLeft", () => {
+  it("says when the runner's reads come back, in the band's slot", () => {
+    const announce = vi.fn<(sentence: string) => void>();
+    const { container } = render(
+      <ReadMissBand
+        words={noReadsLeft("8:00 PM tomorrow")}
+        announce={announce}
+      />,
+    );
+
+    expect(container).toHaveTextContent(
+      "No reads leftYou can read this link at 8:00 PM tomorrow, or fill in the rest yourself.",
+    );
+    expect(announce).toHaveBeenCalledWith(
+      "No reads left. You can read this link at 8:00 PM tomorrow, or fill in the rest yourself.",
+    );
   });
 });

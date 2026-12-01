@@ -74,31 +74,53 @@ export const READ_MISSED = {
 } as const;
 
 /**
- * One band above F's fields when the read missed and filled nothing
- * (390.3). Not a failure of anything the runner did, so not the failure
- * band: no role, no retry (a read is not asked again), and the form's
- * status region says it as it appears, with focus left where it is.
+ * The band when the runner is out of reads (a guess for Design 395, the
+ * owner's words, 2026-12-01): the page was never asked for, so not 390.3's
+ * "Couldn't read the page", and `at` is when their reads come back
+ * (`viewerClockDayLabel`).
+ */
+export function noReadsLeft(at: string): BandWords {
+  return {
+    kicker: "No reads left",
+    sentence: `You can read this link at ${at}, or fill in the rest yourself.`,
+  };
+}
+
+interface BandWords {
+  kicker: string;
+  sentence: string;
+}
+
+/**
+ * One band above F's fields when the link filled nothing and will not
+ * (390.3): the read missed (`READ_MISSED`), or the runner is out of reads
+ * (`noReadsLeft`). Not a failure of anything the runner did, so not the
+ * failure band: no role, no retry (a read is not asked again), and the
+ * form's status region says it as it appears, with focus left where it is.
  */
 export function ReadMissBand({
+  words,
   announce,
 }: Readonly<{
+  words: BandWords;
   /**
   The form's one status region (`form.announce`).
   */
   announce: (sentence: string) => void;
 }>): JSX.Element {
+  const said = `${words.kicker}. ${words.sentence}`;
   useEffect(() => {
-    announce(`${READ_MISSED.kicker}. ${READ_MISSED.sentence}`);
-  }, [announce]);
+    announce(said);
+  }, [announce, said]);
   return (
     <div
       data-part="read-missed"
       className="flex flex-col items-start gap-3 border border-ink p-4"
     >
       <Mono step="xs" className="text-hiviz-text">
-        {READ_MISSED.kicker}
+        {words.kicker}
       </Mono>
-      <span className="text-body">{READ_MISSED.sentence}</span>
+      <span className="text-body">{words.sentence}</span>
     </div>
   );
 }

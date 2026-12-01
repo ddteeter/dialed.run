@@ -71,7 +71,13 @@ import {
   type PhotoRefusal,
 } from "./PhotoRefused";
 import { ShadeSheet } from "./ShadeSheet";
-import { FromLink, ReadingMark, ReadMissBand } from "./FromLink";
+import {
+  FromLink,
+  noReadsLeft,
+  READ_MISSED,
+  ReadingMark,
+  ReadMissBand,
+} from "./FromLink";
 import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
 import { garmentTypeLabels, kindLabel, typeOf } from "../type-labels";
 import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
@@ -935,7 +941,16 @@ function LinkLead({
   if (!link.isActive) return undefined;
   return (
     <>
-      {link.isMissed ? <ReadMissBand announce={form.announce} /> : undefined}
+      {link.isMissed ? (
+        <ReadMissBand
+          words={
+            link.readsBackAt === undefined
+              ? READ_MISSED
+              : noReadsLeft(link.readsBackAt)
+          }
+          announce={form.announce}
+        />
+      ) : undefined}
       <LinkField
         values={values}
         update={update}

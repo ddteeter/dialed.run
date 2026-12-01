@@ -17,7 +17,10 @@ import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 import { searchBrandsFn } from "../../modules/products/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
-import { bellStateFn } from "../../modules/notifications/functions";
+import {
+  bellStateFn,
+  viewerZoneFn,
+} from "../../modules/notifications/functions";
 import { useIdempotencyKey } from "../../ui";
 
 export const Route = createFileRoute("/closet/new")({
@@ -26,12 +29,13 @@ export const Route = createFileRoute("/closet/new")({
   loader: async ({ location }) => {
     await requireSession(location);
     // F at the desk's rail card (round 26 #10, task 128 · SAF-18).
-    const [nearby, units, bell] = await Promise.all([
+    const [nearby, units, bell, zone] = await Promise.all([
       closetNearbyFn(),
       viewerUnitsQuery(),
       bellStateFn(),
+      viewerZoneFn(),
     ]);
-    return { nearby, units, bell };
+    return { nearby, units, bell, zone };
   },
   component: NewGarmentPage,
 });
@@ -43,13 +47,14 @@ async function handleBrandInput(prefix: string) {
 function NewGarmentPage() {
   const navigate = useNavigate();
   const { idempotencyKey, rotate } = useIdempotencyKey();
-  const { nearby, units, bell } = Route.useLoaderData();
+  const { nearby, units, bell, zone } = Route.useLoaderData();
 
   return (
     <BelledLayout {...bell}>
       <AddPiece
         read={readProductLinkFn}
         poll={linkReadQuery}
+        zone={zone}
         form={{
           // Design 390.1's title, D-102's name for the page (owner, 2026-12-01).
           heading: "Add a piece",

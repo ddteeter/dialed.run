@@ -37,5 +37,15 @@ read.
 ruled words. The form's status region says it, and focus stays put. It
 shows only when the read filled nothing.
 
+**Out of reads (guess, Design 395, #1441).** A runner over their count
+of reads (50, in a window of a day from their first) who pastes a link
+gets F with the link kept and a band in 390.3's slot, worded by the
+owner (2026-12-01): kicker NO READS LEFT, then "You can read this link
+at {time}, or fill in the rest yourself." The time is
+`viewerClockDayLabel`'s: "8:00 PM" later today, "8:00 PM tomorrow"
+otherwise. The band behaves as the miss band does: the status region
+says it, and focus stays put. 390.3's "Couldn't read the page" would be
+untrue, because the page was never asked for.
+
 **The closet tile** (390.2). [READING] joins the tile's pills while the
 piece's product has a read still inside its two minutes.
