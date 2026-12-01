@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
@@ -419,7 +420,7 @@ function nameOf(match: Pick<PhotoMatch, "kind" | "id">): string {
  * anything — so a list of them is not one name read over and over.
  */
 function altOf(match: PhotoMatch): string {
-  const near = `${nameOf(match)}, ${String(match.distance)} bits from the reported photo`;
+  const near = `${nameOf(match)}, ${bitsLabel(match.distance)} from the reported photo`;
   return match.kind === "kit" ? `${near}: open its kit` : near;
 }
 
@@ -479,5 +480,5 @@ export function RemovedMatchLine({
 A distance as the line says it: "1 bit", "0 bits", "3 bits".
 */
 function bitsLabel(distance: number): string {
-  return distance === 1 ? "1 bit" : `${String(distance)} bits`;
+  return counted(distance, "bit", "bits");
 }

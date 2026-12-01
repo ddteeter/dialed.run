@@ -1,3 +1,5 @@
+import { counted } from "./counted";
+
 /**
  * "1 run", "38 runs" — a piece's run count as the closet's sentences and
  * record lines say it (round 26's delete sheet, F's rail card), and as
@@ -5,5 +7,5 @@
  * closet and the feed say it, and neither may reach into the other.
  */
 export function runsLabel(count: number): string {
-  return count === 1 ? "1 run" : `${String(count)} runs`;
+  return counted(count, "run", "runs");
 }

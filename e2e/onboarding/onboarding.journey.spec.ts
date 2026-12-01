@@ -13,6 +13,7 @@
  * walking the flow is the journey. Nothing else is seeded: the only state
  * this depends on is what the runner types into it.
  */
+import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
 import { expect, scene, test } from "../support/demo";
 import { answerFind } from "../conformance/feed-support";
@@ -138,7 +139,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   for (const [index, piece] of tapped.entries()) {
     await page.getByRole("checkbox", { name: piece }).check();
     await expect(
-      page.getByText(`Closet: ${String(index + 1)} pieces`),
+      page.getByText(`Closet: ${counted(index + 1, "piece", "pieces")}`),
     ).toBeVisible();
   }
 

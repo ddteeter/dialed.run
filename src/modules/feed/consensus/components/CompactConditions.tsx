@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import { Suspense, use } from "react";
 import type { JSX } from "react";
 
@@ -40,7 +41,7 @@ export function CompactConditions({
       >
         <SameConditionsEyebrow band={result.band} units={units} />
         <p className="m-0 text-body font-semibold">
-          {`${String(result.runners)} runners logged ${matchedConditions(result.band, units)} ${when}.`}
+          {`${counted(result.runners, "runner", "runners")} logged ${matchedConditions(result.band, units)} ${when}.`}
         </p>
       </div>
       <WeatherAttribution isRepeat={isCreditRepeated} />

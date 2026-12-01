@@ -565,6 +565,15 @@ async function arrivedLine(): Promise<Element | null> {
 }
 
 describe("E1's compact line (FEED-9)", () => {
+  it("says one runner in the singular (#1348)", async () => {
+    await renderWithLine(
+      feed({ items: [feedItem()], compact: { ...matched(3), runners: 1 } }),
+    );
+    expect(await arrivedLine()).toHaveTextContent(
+      "1 runner logged 44° and damp in the last 3 days.",
+    );
+  });
+
   it("tops Following with how many runners logged the viewer's conditions", async () => {
     await renderWithLine(feed({ items: [feedItem()], compact: matched(3) }));
     const line = await arrivedLine();

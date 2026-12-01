@@ -4,6 +4,7 @@
  * live beside the outbox (design 256); every other kind's handler lives
  * with the module it touches.
  */
+import { counted } from "../../../lib/counted";
 import { and, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -85,7 +86,7 @@ async function forEachPage(
     listing.cursor = page.cursor;
   }
   throw new Error(
-    `listed ${String(maxPages)} pages under one prefix without reaching its end`,
+    `listed ${counted(maxPages, "page", "pages")} under one prefix without reaching its end`,
   );
 }
 

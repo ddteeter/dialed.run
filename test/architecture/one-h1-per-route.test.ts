@@ -7,6 +7,7 @@ import {
   repoPath,
   withoutComments,
 } from "./source-text";
+import { STANDS_IN_FOR_THE_SCREEN } from "./headings";
 
 /**
  * Rule 04 · **one `<h1>` per screen**, across all 33 routes.
@@ -120,23 +121,9 @@ function countOf(source: string, pattern: RegExp): number {
 
 /**
  * Every heading this screen renders, named by where it is written, so a
- * failure says which file to open.
+ * failure says which file to open. A pushed page's file is not followed
+ * (`headings.ts` says why).
  */
-/**
- * A pushed page's heading stands in for its screen's (Round 54 · 164.3):
- * the screen stays mounted under the page, `hidden`, so its own h1 is not
- * exposed while the page's is. This scan reads source, not what is
- * exposed, so it is told: the push frame's file is not followed. What is
- * exposed is counted where it can be, in the dom tests of the screens
- * that push: test/modules/attach-kit.dom.test.tsx ("draws the pushed page
- * in A2's place…") and test/modules/verdict-form.dom.test.tsx (the
- * specifics page's test) each assert exactly one exposed level-1 heading
- * while pushed.
- */
-const STANDS_IN_FOR_THE_SCREEN = new Set([
-  "src/modules/feed/attach/components/PushPage.tsx",
-]);
-
 function headings(path: string, seen = new Set<string>()): string[] {
   if (seen.has(path) || STANDS_IN_FOR_THE_SCREEN.has(path)) return [];
   seen.add(path);

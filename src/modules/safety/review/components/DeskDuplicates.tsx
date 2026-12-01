@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
-import { Bracketed, Mono, counted } from "../../../../ui";
+import { counted } from "../../../../lib/counted";
+import { Bracketed, Mono } from "../../../../ui";
 import type { DuplicateVariant } from "../duplicates";
 import type { DuplicateGroup, DuplicatesReport } from "../duplicates-report";
 
@@ -39,14 +40,14 @@ export function DeskDuplicates({
       </p>
       {report.cutAt === undefined ? undefined : (
         <p className="m-0 max-w-column text-small text-muted">
-          {`Read the first ${String(report.cutAt)} products only. Near-misses past them aren't shown.`}
+          {`Read the first ${counted(report.cutAt, "product", "products")} only. Near-misses past them aren't shown.`}
         </p>
       )}
       {report.groups.length === 0 ? (
         <p className="m-0 max-w-column text-body text-muted">
           {report.cutAt === undefined
             ? "No near-misses. Every product name under each brand is distinct."
-            : `No near-misses in the first ${String(report.cutAt)} products.`}
+            : `No near-misses in the first ${counted(report.cutAt, "product", "products")}.`}
         </p>
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3 p-0">
@@ -67,8 +68,8 @@ export function DeskDuplicates({
  * takes the arrow's place (Round 46, 110a).
  */
 function HeaderCount({ report }: Readonly<{ report: DuplicatesReport }>) {
-  const names = `${counted(report.names, "name")} `;
-  const rest = `${counted(report.groups.length, "probable product")} · ${counted(report.pieces, "piece")} affected`;
+  const names = `${counted(report.names, "name", "names")} `;
+  const rest = `${counted(report.groups.length, "probable product", "probable products")} · ${counted(report.pieces, "piece", "pieces")} affected`;
   return (
     <Bracketed step="xs" className="text-muted">
       {report.groups.length === 0 ? (
@@ -93,7 +94,7 @@ function GroupCard({ group }: Readonly<{ group: DuplicateGroup }>) {
           {group.brand}
         </Mono>
         <Bracketed step="xs" className="text-hiviz-text">
-          {counted(group.pieces, "piece")}
+          {counted(group.pieces, "piece", "pieces")}
         </Bracketed>
       </h2>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">

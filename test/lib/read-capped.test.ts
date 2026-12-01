@@ -59,6 +59,18 @@ describe("readCappedText", () => {
     expect(wasCancelled()).toBe(true);
   });
 
+  it("says one byte in the singular (#1348)", async () => {
+    const declared = streamed([bytes("ab")]).response;
+    declared.headers.set("content-length", "1");
+    await expect(readCappedText(declared, 0, tooLarge)).rejects.toThrow(
+      /^declares 1 byte$/u,
+    );
+    const { response } = streamed([bytes("ab")]);
+    await expect(readCappedText(response, 1, tooLarge)).rejects.toThrow(
+      /^exceeded 1 byte$/u,
+    );
+  });
+
   it("counts bytes across chunks, not per chunk", async () => {
     const { response } = streamed([bytes("ab"), bytes("cd"), bytes("e")]);
     await expect(readCappedText(response, 4, tooLarge)).rejects.toThrow(

@@ -1,3 +1,4 @@
+import { counted } from "../../../lib/counted";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
@@ -25,7 +26,6 @@ import {
   PickOne,
   RECORD_PANEL,
   QuietAction,
-  counted,
 } from "../../../ui";
 import type {
   ApplyOutcome,
@@ -129,8 +129,9 @@ function CorrectionRow({
         className={RECORD_PANEL}
       >
         <Mono step="xs" className="text-muted">
-          {FIELD_KICKER[group.field]} · {counted(group.filers.length, "runner")}{" "}
-          · oldest {monthDayLabel(group.firstAt)}
+          {FIELD_KICKER[group.field]} ·{" "}
+          {counted(group.filers.length, "runner", "runners")} · oldest{" "}
+          {monthDayLabel(group.firstAt)}
         </Mono>
         <h2 className="m-0 text-body font-bold wrap-anywhere">{title}</h2>
         <NowAndSuggested group={group} />
@@ -201,7 +202,7 @@ function Filers({
           }}
           className="target cursor-pointer self-start border-none bg-transparent p-0 text-small font-semibold text-ink underline underline-offset-4"
         >
-          {counted(rest.length, "more runner")}
+          {counted(rest.length, "more runner", "more runners")}
         </button>
       )}
     </div>

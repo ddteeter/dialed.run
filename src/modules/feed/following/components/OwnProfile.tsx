@@ -22,7 +22,7 @@ import {
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
-import { counted } from "../../counted";
+import { counted } from "../../../../lib/counted";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { ownProfile } from "../profiles";
 import { Avatar } from "./Avatar";

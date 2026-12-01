@@ -20,6 +20,7 @@ import {
 } from "../../lib/contracts/community-rules";
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
+import { counted } from "../../lib/counted";
 import { EXPORT_LINK_DAYS } from "../../lib/contracts/data-export";
 import {
   COPYRIGHT_NOTICE_CLAUSE,
@@ -283,13 +284,6 @@ function reopened(handle: string | undefined): string {
   return handle === undefined
     ? "Your dialed.run account is open again."
     : `We reopened @${handle}.`;
-}
-
-/**
- * "1 photo" and "2 photos": the count, then the word it takes.
- */
-function counted(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import { useRef, useState, type ComponentType, type JSX } from "react";
 
 import {
@@ -113,7 +114,7 @@ export function OpenSourcePage({
         contents={contentsOf(licences, shownNotices, notices.title, shownTools)}
       >
         <p className="m-0">
-          {`dialed.run runs on code and type that people chose to give away. Here are all ${String(pieceCount(groups))} pieces, grouped by licence, with a link to each project.`}
+          {`dialed.run runs on code and type that people chose to give away. Here are all ${counted(pieceCount(groups), "piece", "pieces")}, grouped by licence, with a link to each project.`}
         </p>
         <SearchField query={query} onQuery={setQuery} />
         <FormStatus>{searchStatus(query, shown, shownNotices)}</FormStatus>

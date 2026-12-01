@@ -1,3 +1,4 @@
+import { counted } from "../../../../lib/counted";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 
@@ -516,7 +517,7 @@ function PickBody({
         {layout === "push" ? <PushTitle>{label}</PushTitle> : undefined}
         <Mono step="xs" className="text-muted">
           {conditions === undefined
-            ? `${String(group.items.length)} pieces`
+            ? counted(group.items.length, "piece", "pieces")
             : `${String(group.matchCount)} of ${String(group.items.length)} match ${conditionsWords(conditions, units)}`}
         </Mono>
         <Mono step="xs">{chosen} selected</Mono>

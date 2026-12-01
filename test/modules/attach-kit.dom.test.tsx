@@ -1210,6 +1210,34 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     ).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("counts two pieces in the plural when the run has no conditions (#1348)", async () => {
+    const asGloves = { category: "gloves", typeWord: "Gloves" } as const;
+    const gloves = piece(GLOVES, "Gloves", asGloves);
+    const mittens = piece("01HQA00000000000000000000F", "Mittens", asGloves);
+    const user = userEvent.setup();
+    await renderWithRouter(
+      attach({
+        context: context({
+          conditions: undefined,
+          groups: [
+            {
+              group: "hands_head",
+              items: [gloves, mittens],
+              matchCount: 2,
+              hiddenByFilterCount: 0,
+            },
+          ],
+        }),
+      }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /^\+ Hands \/ head/u }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Hands / head" });
+    expect(within(sheet).getByText("2 pieces")).toBeVisible();
+  });
+
   it("counts pieces rather than matches, with no filter, when the run has no conditions", async () => {
     const user = userEvent.setup();
     await renderWithRouter(
@@ -1218,7 +1246,7 @@ describe("AttachKit: A2b, one category as a sheet", () => {
 
     await user.click(screen.getByRole("button", { name: "+ Hands / head 1" }));
     const sheet = await screen.findByRole("dialog", { name: "Hands / head" });
-    expect(within(sheet).getByText("1 pieces")).toBeVisible();
+    expect(within(sheet).getByText("1 piece")).toBeVisible();
     expect(
       within(sheet).queryByRole("button", { name: "Matches conditions" }),
     ).toBeNull();

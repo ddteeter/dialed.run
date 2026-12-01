@@ -30,6 +30,7 @@
  * deleted. Without that the backup would keep every photo a runner ever
  * deleted, which the privacy policy does not allow.
  */
+import { counted } from "../../../lib/counted";
 import { env } from "../../../env";
 import { ENTRY_PHOTO_ROOT } from "../../../lib/entry-photo-key";
 import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
@@ -364,12 +365,12 @@ export async function backUpMedia(
   const { owed, failed } = firing.tally;
   if (owed > 0) {
     anomalies.push(
-      `media-backup: ${String(owed)} photos left for the next firing (${String(firing.maxCopies)} a day)`,
+      `media-backup: ${counted(owed, "photo", "photos")} left for the next firing (${String(firing.maxCopies)} a day)`,
     );
   }
   if (failed > 0) {
     anomalies.push(
-      `media-backup: ${String(failed)} copies or deletes failed; the next firing retries them`,
+      `media-backup: ${counted(failed, "copy or delete", "copies or deletes")} failed; the next firing retries ${failed === 1 ? "it" : "them"}`,
     );
   }
 }

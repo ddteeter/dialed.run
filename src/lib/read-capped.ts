@@ -1,3 +1,5 @@
+import { counted } from "./counted";
+
 /**
  * Read a body, at most `limit` bytes of it, and stop reading when it
  * passes them.
@@ -33,7 +35,8 @@ export async function readCappedBytes(
 ): Promise<Uint8Array<ArrayBuffer>> {
   // `Number(null)` is 0, so a missing header needs no branch of its own.
   const claimed = Number(message.headers.get("content-length"));
-  if (claimed > limit) throw tooLarge(`declares ${String(claimed)} bytes`);
+  if (claimed > limit)
+    throw tooLarge(`declares ${counted(claimed, "byte", "bytes")}`);
   return readCappedStream(message.body, limit, tooLarge);
 }
 
@@ -57,7 +60,8 @@ async function readCappedStream(
         isDone = chunk.done;
         if (chunk.value === undefined) continue;
         total += chunk.value.byteLength;
-        if (total > limit) throw tooLarge(`exceeded ${String(limit)} bytes`);
+        if (total > limit)
+          throw tooLarge(`exceeded ${counted(limit, "byte", "bytes")}`);
         chunks.push(chunk.value);
       }
     } finally {

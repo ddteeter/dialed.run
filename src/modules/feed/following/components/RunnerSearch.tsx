@@ -11,7 +11,7 @@ import {
   PhoneBell,
 } from "../../../../ui";
 import { monthYearLabel } from "../../../../lib/dates";
-import { counted } from "../../counted";
+import { counted } from "../../../../lib/counted";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
