@@ -2,13 +2,17 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { BackToCloset } from "../../modules/closet/components/BackToCloset";
-import { GarmentForm } from "../../modules/closet/components/GarmentForm";
+import { AddPiece } from "../../modules/closet/components/AddPiece";
 import {
   closetNearbyFn,
   createItemFn,
   removePhotoFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
+import {
+  linkReadQuery,
+  readProductLinkFn,
+} from "../../modules/enrichment/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 import { searchBrandsFn } from "../../modules/products/functions";
@@ -43,31 +47,34 @@ function NewGarmentPage() {
 
   return (
     <BelledLayout {...bell}>
-      <GarmentForm
-        heading="Add a garment"
-        tempUnit={units.temp}
-        back={<BackToCloset />}
-        rail={{ nearby, reread: closetNearbyFn }}
-        save={async (garment) =>
-          createItemFn({ data: { garment, idempotencyKey } })
-        }
-        onSaved={async (created) => {
-          rotate();
-          await navigate({
-            to: "/closet/$itemId",
-            params: { itemId: created.id },
-          });
-        }}
-        onBrandInput={(value) => {
-          void handleBrandInput(value);
-        }}
-        submitLabel="Add to closet"
-        pendingLabel="Adding"
-        successMessage="Added to your closet."
-        photo={{
-          upload: uploadPhotoFn,
-          remove: removePhotoFn,
-          renderStep: photoBlurStep,
+      <AddPiece
+        read={readProductLinkFn}
+        poll={linkReadQuery}
+        form={{
+          heading: "Add a garment",
+          tempUnit: units.temp,
+          back: <BackToCloset />,
+          rail: { nearby, reread: closetNearbyFn },
+          save: async (garment) =>
+            createItemFn({ data: { garment, idempotencyKey } }),
+          onSaved: async (created) => {
+            rotate();
+            await navigate({
+              to: "/closet/$itemId",
+              params: { itemId: created.id },
+            });
+          },
+          onBrandInput: (value) => {
+            void handleBrandInput(value);
+          },
+          submitLabel: "Add to closet",
+          pendingLabel: "Adding",
+          successMessage: "Added to your closet.",
+          photo: {
+            upload: uploadPhotoFn,
+            remove: removePhotoFn,
+            renderStep: photoBlurStep,
+          },
         }}
       />
     </BelledLayout>

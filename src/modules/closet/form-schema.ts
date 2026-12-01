@@ -25,6 +25,7 @@ import { z } from "zod";
 
 import {
   fabricSchema,
+  productLinkSchema,
   garmentCategories,
   garmentSchema,
   layerSchema,
@@ -147,3 +148,16 @@ The form's own shape, derived from the schema rather than written beside
 it — a hand-kept copy is a rival truth (CLAUDE.md, "Derive, don't mirror").
 */
 export type GarmentFormValues = z.input<typeof garmentFormSchema>;
+
+/**
+ * F's first step (Design 390.1): one pasted link, checked as the save
+ * checks it (`productLinkSchema`, the same words F's link field shows on
+ * blur) after `withScheme`. An empty box is checked as an empty link, so
+ * Continue asks for one; "Add by hand" is the way on without it.
+ */
+export const pasteLinkSchema = z.object({
+  productUrl: z
+    .string()
+    .transform((value) => withScheme(value) ?? "")
+    .pipe(productLinkSchema),
+});

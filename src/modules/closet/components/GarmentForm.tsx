@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { JSX } from "react";
 
@@ -71,6 +71,8 @@ import {
   type PhotoRefusal,
 } from "./PhotoRefused";
 import { ShadeSheet } from "./ShadeSheet";
+import { FromLink, ReadingMark, ReadMissBand } from "./FromLink";
+import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
 import { garmentTypeLabels, kindLabel, typeOf } from "../type-labels";
 import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
 
@@ -257,6 +259,13 @@ export interface GarmentFormProps {
   The runner's unit, for the estimated range and the rail's records.
   */
   tempUnit: TempUnit;
+  /**
+   * The pasted link's read, when F opens from one (Design 390.2): what it
+   * filled, its state, and the poll while it runs. Its fields fill only
+   * what the runner has not changed and is still empty, each tagged FROM
+   * LINK until changed; the save never waits on it.
+   */
+  link?: GarmentLink | undefined;
 }
 
 interface StoredGarment {
@@ -309,7 +318,7 @@ interface GarmentPhoto {
  * "Already in your closet" as a rail in the rest of MEASURE.page. Alone,
  * with no closet handed in, the same column.
  */
-const PRIMARY_COLUMN =
+export const PRIMARY_COLUMN =
   "mx-auto flex w-full max-w-column flex-col gap-6 px-4 py-8 wide:px-6 desk:mx-0";
 
 /**
@@ -520,6 +529,7 @@ type FieldsForm = Pick<
   GarmentFormSubmit,
   "field" | "fieldErrors" | "markField"
 >;
+type LeadForm = FieldsForm & Pick<GarmentFormSubmit, "announce">;
 type UpdateValue = <K extends keyof GarmentFormValues>(
   key: K,
   value: GarmentFormValues[K],
@@ -549,7 +559,6 @@ type UpdateValue = <K extends keyof GarmentFormValues>(
 export function GarmentForm({
   heading,
   back,
-  initial,
   stored,
   brandOptions,
   onBrandInput,
@@ -561,11 +570,14 @@ export function GarmentForm({
   photo,
   rail,
   tempUnit,
+  ...opening
 }: Readonly<GarmentFormProps>) {
-  const [values, setValues] = useState<GarmentFormValues>({
-    ...EMPTY_VALUES,
-    ...initial,
-  });
+  // What F opens with: the route's values, and the link's read over them.
+  const held = useGarmentValues(
+    { ...EMPTY_VALUES, ...opening.initial },
+    opening.link,
+  );
+  const { values, update } = held;
   const pickedType = typeOf(values.category, values.type);
   const well = useGarmentPhoto({
     photo,
@@ -588,13 +600,6 @@ export function GarmentForm({
     },
   });
 
-  function update<K extends keyof GarmentFormValues>(
-    key: K,
-    value: GarmentFormValues[K],
-  ) {
-    setValues((current) => ({ ...current, [key]: value }));
-  }
-
   const fieldsView = (
     <form
       method="post"
@@ -612,11 +617,13 @@ export function GarmentForm({
         summaryRef={form.summaryRef}
       />
 
+      <LinkLead link={held.link} values={values} update={update} form={form} />
+
       <IdentityFields
         values={values}
-        setValues={setValues}
         update={update}
         form={form}
+        link={held.link}
         brand={{ options: brandOptions, onInput: onBrandInput }}
       />
 
@@ -624,6 +631,7 @@ export function GarmentForm({
         values={values}
         update={update}
         form={form}
+        link={held.link}
         preview={well.preview}
         placeholders={stored?.placeholders ?? {}}
       />
@@ -778,15 +786,15 @@ function RefusedPhotoView({
  */
 function IdentityFields({
   values,
-  setValues,
   update,
   form,
+  link,
   brand,
 }: Readonly<{
   values: GarmentFormValues;
-  setValues: (next: (current: GarmentFormValues) => GarmentFormValues) => void;
   update: UpdateValue;
   form: FieldsForm;
+  link: LinkView;
   brand: Readonly<{
     options: readonly string[] | undefined;
     onInput: ((value: string) => void) | undefined;
@@ -796,12 +804,13 @@ function IdentityFields({
   const pickedType = typeOf(values.category, values.type);
   return (
     <>
-      <FormField
-        name="category"
-        label={LABELS.category}
-        error={form.fieldErrors.category}
-      >
-        {/*
+      <FromLink isActive={link.isActive} isTagged={link.isTagged("category")}>
+        <FormField
+          name="category"
+          label={LABELS.category}
+          error={form.fieldErrors.category}
+        >
+          {/*
           `field()` carries `readOnly` for §5's "inputs stay focusable while
           in flight, never disabled". A `<select>` has no such attribute and
           React drops it while `pending` is false, so it is inert here
@@ -810,45 +819,44 @@ function IdentityFields({
           copy existed briefly and its only effect was four mutants nothing
           could kill.
         */}
-        <Select
-          {...form.field("category")}
-          id="category"
-          value={values.category}
-          onChange={(event) => {
-            // A type belongs to one category, so a new category clears it.
-            setValues((current) => ({
-              ...current,
-              category: event.target.value as Category,
-              type: "",
-            }));
-          }}
-        >
-          {garmentCategoriesInOrder.map((category) => (
-            <option key={category} value={category}>
-              {garmentCategoryLabels[category]}
-            </option>
-          ))}
-        </Select>
-      </FormField>
+          <Select
+            {...form.field("category")}
+            id="category"
+            value={values.category}
+            onChange={(event) => {
+              // A new category clears the type, which is one category's.
+              update("category", event.target.value as Category);
+            }}
+          >
+            {garmentCategoriesInOrder.map((category) => (
+              <option key={category} value={category}>
+                {garmentCategoryLabels[category]}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </FromLink>
       {/* Round 26's TYPE chips, under the category (D-75, R-112). Only
           where there is a choice: a category with one type (gloves,
           socks, shoes, neckwear) asks nothing. Category and Type lead,
           then Brand and Name, at every width (round 35 #52b): the type
           picks the glyph and the defaults. */}
       {types.length > 1 ? (
-        <ChoiceList
-          name="type"
-          legend={LABELS.type}
-          layout="chips"
-          options={types}
-          optionLabels={garmentTypeLabels}
-          value={pickedType}
-          field={form.field}
-          error={form.fieldErrors.type}
-          onChange={(picked) => {
-            update("type", picked);
-          }}
-        />
+        <FromLink isActive={link.isActive} isTagged={link.isTagged("type")}>
+          <ChoiceList
+            name="type"
+            legend={LABELS.type}
+            layout="chips"
+            options={types}
+            optionLabels={garmentTypeLabels}
+            value={pickedType}
+            field={form.field}
+            error={form.fieldErrors.type}
+            onChange={(picked) => {
+              update("type", picked);
+            }}
+          />
+        </FromLink>
       ) : undefined}
 
       {/* Round 55 · 190: the next group's rule — a hairline above, 24
@@ -859,42 +867,81 @@ function IdentityFields({
           <legend className="mb-3 p-0 font-display text-heading">
             What is it?
           </legend>
-          <FormField
-            name="brand"
-            label={LABELS.brand}
-            error={form.fieldErrors.brand}
-          >
-            <input
-              {...form.field("brand")}
-              id="brand"
-              type="text"
-              list="garment-brand-options"
-              value={values.brand}
-              onChange={(event) => {
-                update("brand", event.target.value);
-                brand.onInput?.(event.target.value);
-              }}
-              className="w-full border-none bg-transparent"
-            />
-          </FormField>
+          <FromLink isActive={link.isActive} isTagged={link.isTagged("brand")}>
+            <FormField
+              name="brand"
+              label={LABELS.brand}
+              error={form.fieldErrors.brand}
+            >
+              <input
+                {...form.field("brand")}
+                id="brand"
+                type="text"
+                list="garment-brand-options"
+                placeholder={link.waiting("brand")}
+                value={values.brand}
+                onChange={(event) => {
+                  update("brand", event.target.value);
+                  brand.onInput?.(event.target.value);
+                }}
+                className="w-full border-none bg-transparent"
+              />
+            </FormField>
+          </FromLink>
           <datalist id="garment-brand-options">
             {(brand.options ?? []).map((option) => (
               <option key={option} value={option} />
             ))}
           </datalist>
-          <TextField
-            name="name"
-            label={LABELS.name}
-            value={values.name}
-            onChange={(value) => {
-              update("name", value);
-            }}
-            field={form.field}
-            error={form.fieldErrors.name}
-          />
-          <LinkField values={values} update={update} form={form} />
+          <FromLink isActive={link.isActive} isTagged={link.isTagged("name")}>
+            <TextField
+              name="name"
+              label={LABELS.name}
+              placeholder={link.waiting("name")}
+              value={values.name}
+              onChange={(value) => {
+                update("name", value);
+              }}
+              field={form.field}
+              error={form.fieldErrors.name}
+            />
+          </FromLink>
+          {/* From a link, the link leads the form instead (`LinkLead`). */}
+          {link.isActive ? undefined : (
+            <LinkField values={values} update={update} form={form} />
+          )}
         </fieldset>
       </div>
+    </>
+  );
+}
+
+/**
+ * F opened from a link (Design 390.1–390.3): the link leads, with
+ * [READING] while the page is read, under the one band a miss that filled
+ * nothing shows. Nothing, by hand.
+ */
+function LinkLead({
+  link,
+  values,
+  update,
+  form,
+}: Readonly<{
+  link: LinkView;
+  values: GarmentFormValues;
+  update: UpdateValue;
+  form: LeadForm;
+}>): JSX.Element | undefined {
+  if (!link.isActive) return undefined;
+  return (
+    <>
+      {link.isMissed ? <ReadMissBand announce={form.announce} /> : undefined}
+      <LinkField
+        values={values}
+        update={update}
+        form={form}
+        isReading={link.isReading}
+      />
     </>
   );
 }
@@ -910,14 +957,20 @@ function LinkField({
   values,
   update,
   form,
+  isReading = false,
 }: Readonly<{
   values: GarmentFormValues;
   update: UpdateValue;
   form: FieldsForm;
+  /**
+  While the page is read, [READING] beside the box (390.2).
+  */
+  isReading?: boolean | undefined;
 }>): JSX.Element {
   return (
     <TextField
       name="productUrl"
+      action={isReading ? <ReadingMark /> : undefined}
       label={LABELS.productUrl}
       type="url"
       placeholder="brand.com/product…"
@@ -943,6 +996,7 @@ type AttributeFieldsProps = Readonly<{
   values: GarmentFormValues;
   update: UpdateValue;
   form: FieldsForm;
+  link: LinkView;
   /**
   The well's preview, which the shade sampler reads a pixel out of.
   */
@@ -961,6 +1015,7 @@ function AttributeFields({
   values,
   update,
   form,
+  link,
   preview,
   placeholders,
 }: AttributeFieldsProps): JSX.Element {
@@ -971,7 +1026,8 @@ function AttributeFields({
       {
         // fallow-ignore-next-line code-duplication -- three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField
         fields.layer ? (
-          <ChoiceField
+          <LinkedChoice
+            link={link}
             name="layer"
             label={LABELS.layer}
             error={form.fieldErrors.layer}
@@ -986,7 +1042,8 @@ function AttributeFields({
         ) : undefined
       }
       {fields.weight ? (
-        <ChoiceField
+        <LinkedChoice
+          link={link}
           name="weight"
           label={LABELS.weight}
           error={form.fieldErrors.weight}
@@ -1001,7 +1058,8 @@ function AttributeFields({
         />
       ) : undefined}
       {fields.fabric ? (
-        <ChoiceField
+        <LinkedChoice
+          link={link}
           name="fabric"
           label={LABELS.fabric}
           error={form.fieldErrors.fabric}
@@ -1016,25 +1074,23 @@ function AttributeFields({
         />
       ) : undefined}
       {fields.windResistant ? (
-        <ToggleField
+        <LinkedToggle
           name="windResistant"
           label="Wind resistant"
-          field={form.field}
-          isOn={values.windResistant}
-          onChange={(next) => {
-            update("windResistant", next);
-          }}
+          values={values}
+          update={update}
+          form={form}
+          link={link}
         />
       ) : undefined}
       {fields.waterResistant ? (
-        <ToggleField
+        <LinkedToggle
           name="waterResistant"
           label="Water resistant"
-          field={form.field}
-          isOn={values.waterResistant}
-          onChange={(next) => {
-            update("waterResistant", next);
-          }}
+          values={values}
+          update={update}
+          form={form}
+          link={link}
         />
       ) : undefined}
       {/* §AH: the fourth and fifth attributes, inside the group that is
@@ -1071,6 +1127,66 @@ function AttributeFields({
       />
       <ExactShade values={values} update={update} preview={preview} />
     </fieldset>
+  );
+}
+
+/**
+ * A choice the link may fill (390.2): FROM LINK while it holds the link's
+ * answer, and "Waiting for the page" in place of its empty words while
+ * the page is read.
+ */
+function LinkedChoice<TOption extends string>({
+  link,
+  name,
+  placeholder,
+  ...choice
+}: Readonly<
+  Omit<ComponentProps<typeof ChoiceField<TOption>>, "name"> & {
+    link: LinkView;
+    name: "layer" | "weight" | "fabric";
+  }
+>): JSX.Element {
+  return (
+    <FromLink isActive={link.isActive} isTagged={link.isTagged(name)}>
+      <ChoiceField
+        {...choice}
+        name={name}
+        placeholder={link.waiting(name) ?? placeholder}
+      />
+    </FromLink>
+  );
+}
+
+/**
+A yes-or-no the link may fill (390.2): FROM LINK while it holds the link's answer.
+*/
+function LinkedToggle({
+  name,
+  label,
+  values,
+  update,
+  form,
+  link,
+}: Readonly<{
+  name: "windResistant" | "waterResistant";
+  label: string;
+  values: GarmentFormValues;
+  update: UpdateValue;
+  form: FieldsForm;
+  link: LinkView;
+}>): JSX.Element {
+  return (
+    <FromLink isActive={link.isActive} isTagged={link.isTagged(name)}>
+      <ToggleField
+        name={name}
+        label={label}
+        field={form.field}
+        isOn={values[name]}
+        onChange={(next) => {
+          update(name, next);
+        }}
+      />
+    </FromLink>
   );
 }
 

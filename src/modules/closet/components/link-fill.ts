@@ -1,0 +1,260 @@
+import { QueryClient, skipToken, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
+
+import { READ_DEADLINE_S } from "../../../lib/contracts";
+import { garmentTypesFor } from "../../../lib/contracts/garment-fields";
+import type { LinkFill, ReadState } from "../../enrichment/link-reads";
+import type { GarmentFormValues } from "../form-schema";
+
+/**
+ * A pasted link's read, as F takes it (Design 390.2): what it filled when
+ * F opened, its state, and how to ask again while it runs. The route
+ * hands in the poll, typed as the server function's own shape, so this
+ * file reaches no server code.
+ */
+export interface GarmentLink {
+  readId?: string | undefined;
+  values: LinkFill;
+  /**
+   * `unread` is a link that was not read and will not be (over the day's
+   * count, or a failure): F opens with it kept and the miss band.
+   */
+  state: ReadState | "unread";
+  poll?:
+    | ((input: {
+        data: { readId: string };
+      }) => Promise<{ state: ReadState; values: LinkFill }>)
+    | undefined;
+}
+
+type FillKey = keyof LinkFill;
+type ValueKey = keyof GarmentFormValues;
+
+/**
+ * Every field a link fills, held to `LinkFill` by the annotation: a field
+ * added there and not here stops this compiling. The values say nothing;
+ * the keys are the set, and `isFillKey` reads them.
+ */
+const FILLS: Record<FillKey, true> = {
+  name: true,
+  brand: true,
+  category: true,
+  type: true,
+  layer: true,
+  weight: true,
+  fabric: true,
+  windResistant: true,
+  waterResistant: true,
+};
+
+function isFillKey(key: string): key is FillKey {
+  return Object.hasOwn(FILLS, key);
+}
+
+/**
+ * The form's values and what the link has to do with each: which the
+ * runner has changed (never filled again), which carry FROM LINK, and
+ * whether the link has filled anything at all (a partial read shows no
+ * band, 390.3).
+ */
+interface HeldValues {
+  values: GarmentFormValues;
+  edited: ReadonlySet<ValueKey>;
+  tagged: ReadonlySet<ValueKey>;
+  hasFilled: boolean;
+}
+
+/**
+ * Whether a field still waits for the link: the runner has not changed
+ * it, the link has not filled it, and it is empty. The category always
+ * holds a value, so it is empty until either has answered it, and a type
+ * the runner picked answers it too: a type is one category's.
+ */
+function isOpen(held: HeldValues, key: FillKey): boolean {
+  if (held.edited.has(key) || held.tagged.has(key)) return false;
+  if (key === "category") return !held.edited.has("type");
+  const value = held.values[key];
+  return value === "" || value === false;
+}
+
+/**
+One field from the link, if it is still open.
+*/
+function withField<K extends FillKey>(
+  held: HeldValues,
+  key: K,
+  value: NonNullable<LinkFill[K]>,
+): HeldValues {
+  if (!isOpen(held, key)) return held;
+  return {
+    ...held,
+    values: { ...held.values, [key]: value },
+    tagged: new Set([...held.tagged, key]),
+    hasFilled: true,
+  };
+}
+
+/**
+ * What the link fills, into the fields that wait for it and no others.
+ * The category goes first, because a type must be one of its category's.
+ */
+function withFill(held: HeldValues, fill: LinkFill): HeldValues {
+  const { category, type, ...rest } = fill;
+  let next =
+    category === undefined ? held : withField(held, "category", category);
+  // A type goes in only where it is one of the category's as it now stands.
+  if (
+    type !== undefined &&
+    garmentTypesFor(next.values.category).includes(type)
+  )
+    next = withField(next, "type", type);
+  for (const [key, value] of Object.entries(rest)) {
+    if (value !== undefined && isFillKey(key)) {
+      next = withField(next, key, value);
+    }
+  }
+  return next;
+}
+
+/**
+ * The runner's change to one field: it is theirs from now on, and loses
+ * its FROM LINK. A new category clears the type, which belongs to one
+ * category, and the type's tag with it.
+ */
+function withEdit<K extends ValueKey>(
+  held: HeldValues,
+  key: K,
+  value: GarmentFormValues[K],
+): HeldValues {
+  const isCategory = key === "category";
+  const tagged = new Set(held.tagged);
+  tagged.delete(key);
+  if (isCategory) tagged.delete("type");
+  return {
+    ...held,
+    values: {
+      ...held.values,
+      [key]: value,
+      ...(isCategory && { type: "" }),
+    },
+    edited: new Set([...held.edited, key]),
+    tagged,
+  };
+}
+
+/**
+How often F asks after a read that is still running.
+*/
+// Two seconds, as A1 asks after an upload: a read lands in a few seconds
+// to a minute (the fetch ladder, then the model), so a field fills within
+// two seconds of its answer, and the two-minute deadline is sixty asks at
+// most, each one indexed row.
+const POLL_EVERY_MS = 2000;
+
+/**
+ * Asks after a running read until it is filled or missed, or until
+ * `READ_DEADLINE_S` from when F opened, which is then a miss. Each answer
+ * fills what still waits for it; the state is returned.
+ *
+ * TanStack Query on a client of its own (the polling case CLAUDE.md
+ * allows), handed to `useQuery` rather than through a provider, since
+ * nothing else on F shares it. `gcTime: Infinity` leaves no collection
+ * timer behind on unmount (`UploadForm`'s reason).
+ */
+function useLinkRead(
+  link: GarmentLink | undefined,
+  setHeld: Dispatch<SetStateAction<HeldValues>>,
+): GarmentLink["state"] | undefined {
+  const [state, setState] = useState(link?.state);
+  const [client] = useState(
+    () =>
+      new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }),
+  );
+  const isPending = state === "pending";
+  useEffect(() => {
+    if (!isPending) return;
+    const deadline = globalThis.setTimeout(() => {
+      setState("missed");
+    }, READ_DEADLINE_S * 1000);
+    return () => {
+      globalThis.clearTimeout(deadline);
+    };
+  }, [isPending]);
+  const readId = link?.readId;
+  const poll = link?.poll;
+  const isAsking = isPending && readId !== undefined && poll !== undefined;
+  const { data } = useQuery(
+    {
+      queryKey: [readId],
+      queryFn: isAsking ? () => poll({ data: { readId } }) : skipToken,
+      // `skipToken` alone does not stop the interval: `enabled` does.
+      enabled: isAsking,
+      refetchInterval: POLL_EVERY_MS,
+      // A poll that fails is one ask: the next is two seconds away.
+      retry: false,
+    },
+    client,
+  );
+  useEffect(() => {
+    if (data === undefined) return;
+    setHeld((held) => withFill(held, data.values));
+    if (data.state !== "pending") setState(data.state);
+  }, [data, setHeld]);
+  return state;
+}
+
+/**
+What an empty field says while the link is still being read (390.2).
+*/
+export const WAITING_FOR_PAGE = "Waiting for the page";
+
+/**
+ * F's values, and the link's part in them (Design 390.2): the read's
+ * fields filled into the ones still empty, a poll while it runs, and the
+ * runner's own changes kept and never filled over. Without a link, the
+ * values alone.
+ */
+export function useGarmentValues(
+  initial: GarmentFormValues,
+  link: GarmentLink | undefined,
+) {
+  const [held, setHeld] = useState<HeldValues>(() =>
+    withFill(
+      {
+        values: initial,
+        edited: new Set(),
+        tagged: new Set(),
+        hasFilled: false,
+      },
+      link?.values ?? {},
+    ),
+  );
+  const state = useLinkRead(link, setHeld);
+  const isReading = state === "pending";
+  return {
+    values: held.values,
+    update: <K extends ValueKey>(key: K, value: GarmentFormValues[K]) => {
+      setHeld((current) => withEdit(current, key, value));
+    },
+    link: {
+      /**
+      Whether F was opened from a link at all.
+      */
+      isActive: link !== undefined,
+      isReading,
+      /**
+      390.3's band: the read missed, or never ran, and filled nothing.
+      */
+      isMissed: (state === "missed" || state === "unread") && !held.hasFilled,
+      isTagged: (key: ValueKey) => held.tagged.has(key),
+      /**
+      An empty field's words while it waits for the page, or nothing.
+      */
+      waiting: (key: FillKey) =>
+        isReading && isOpen(held, key) ? WAITING_FOR_PAGE : undefined,
+    },
+  };
+}
+
+export type LinkView = ReturnType<typeof useGarmentValues>["link"];
