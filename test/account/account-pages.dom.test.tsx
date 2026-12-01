@@ -44,6 +44,7 @@ import type {
   ResendAnswer,
 } from "../../src/modules/account/verification/verification";
 import { SECONDARY_PILL } from "../../src/ui";
+import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 
@@ -501,7 +502,7 @@ describe("LinkLanding", () => {
     async (landing, kicker, tone, heading, body, action, href) => {
       const confirm = vi.fn<() => Promise<Landing>>();
       await renderWithRouter(
-        <LinkLanding landing={landing} confirm={confirm} />,
+        <LinkLanding landing={landing} confirm={confirm} isSignedIn />,
       );
       expect(screen.getByText(kicker)).toHaveClass(tone);
       // Opened straight onto it: the heading is the page's, nothing is
@@ -546,7 +547,7 @@ describe("LinkLanding", () => {
       const confirm = vi.fn<() => Promise<Landing>>().mockResolvedValue(answer);
       const user = userEvent.setup();
       await renderWithRouter(
-        <LinkLanding landing={landing} confirm={confirm} />,
+        <LinkLanding landing={landing} confirm={confirm} isSignedIn />,
       );
       expect(screen.getByText(kicker)).toHaveClass("text-quiet");
       expect(
@@ -589,6 +590,7 @@ describe("LinkLanding", () => {
           email: "ma•••@example.com",
         }}
         confirm={confirm}
+        isSignedIn
       />,
     );
     // Every sentence any status region says, in order, across the swap
@@ -633,6 +635,7 @@ describe("LinkLanding", () => {
         <LinkLanding
           landing={{ state: "ask", purpose, email: "a@example.com" }}
           confirm={confirm}
+          isSignedIn
         />,
       );
       await user.click(screen.getByRole("button", { name: label }));
@@ -658,6 +661,7 @@ describe("LinkLanding", () => {
         <LinkLanding
           landing={{ state: "ask", purpose, email: "a@example.com" }}
           confirm={confirm}
+          isSignedIn
         />,
       );
       expect(screen.queryByText(failureKicker)).toBeNull();
@@ -688,13 +692,75 @@ describe("LinkLanding", () => {
     },
   );
 
+  it("offers a reader with no session Log in, filled, then the feed (Design 381)", async () => {
+    const confirm = vi.fn<() => Promise<Landing>>();
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <LinkLanding
+        landing={{
+          state: "confirmed",
+          purpose: "verify",
+          email: "maya@example.com",
+        }}
+        confirm={confirm}
+        isSignedIn={false}
+      />,
+    );
+    expect(screen.getByText("Confirmed")).toHaveClass("text-dialed-text");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Email confirmed" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Your address is confirmed. Log in and your runs can go on the feed.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Open the feed" })).toBeNull();
+    // The landing's own, beside the frame bar's plain one.
+    const landingPart = document.querySelector<HTMLElement>(
+      "[data-part=landing]",
+    );
+    if (landingPart === null) throw new Error("no landing");
+    const link = within(landingPart).getByRole("link", { name: "Log in" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/auth/login?redirect=%2Ffeed&prefill=true",
+    );
+    expect(link).toHaveClass("target");
+    expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBeNull();
+
+    await user.click(link);
+
+    // Kept beside the URL for log-in's field, never in it.
+    expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBe("maya@example.com");
+    sessionStorage.clear();
+  });
+
+  it.each([
+    [
+      { state: "confirmed", purpose: "change", email: "new@example.com" },
+      "Open dialed.run",
+    ],
+    [{ state: "used" }, "Open dialed.run"],
+    [{ state: "expired" }, "Log in to resend"],
+  ] as const)(
+    "lands %o the same way with no session: only Email confirmed chooses",
+    async (landing, action) => {
+      await renderWithRouter(
+        <LinkLanding landing={landing} confirm={vi.fn()} isSignedIn={false} />,
+      );
+      expect(screen.getByRole("link", { name: action })).toBeVisible();
+    },
+  );
+
   it("never promises a queued share (decision D-50)", () => {
-    const copy = landingCopy({
-      state: "confirmed",
-      purpose: "verify",
-      email: "m@example.com",
-    });
-    expect(copy.body).not.toMatch(/shared while waiting/u);
+    for (const isSignedIn of [true, false]) {
+      const copy = landingCopy(
+        { state: "confirmed", purpose: "verify", email: "m@example.com" },
+        isSignedIn,
+      );
+      expect(copy.body).not.toMatch(/shared while waiting/u);
+    }
   });
 });
 

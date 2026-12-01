@@ -16,20 +16,24 @@ import {
 } from "../../modules/auth/components/auth-page";
 import {
   googleReturn,
+  onIfSignedIn,
   parseSignInSearch,
   signIn,
   useCarriedEmail,
 } from "../../modules/auth/client";
+import { signedInQuery } from "../../modules/auth/functions";
 import { useGoogleSignIn } from "../../modules/auth/components/google-button";
 import { AccountClosed } from "../../modules/safety/runners/components/AccountClosed";
 
 /**
  * Au2 — and Au7 when a form was carried here by an expired session. The
  * search params are parsed by the module's schema; a bad one is dropped,
- * so an edited URL is still the ordinary log-in page.
+ * so an edited URL is still the ordinary log-in page. A runner already
+ * signed in goes on (#1386).
  */
 export const Route = createFileRoute("/auth/login")({
   validateSearch: parseSignInSearch,
+  beforeLoad: (context) => onIfSignedIn(signedInQuery, context),
   component: LoginPage,
 });
 
@@ -37,7 +41,7 @@ function LoginPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
-  const [email, setEmail] = useCarriedEmail(search.carried);
+  const [email, setEmail] = useCarriedEmail(search);
   const [password, setPassword] = useState("");
   const returns = googleReturn("/auth/login", search);
 

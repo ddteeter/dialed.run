@@ -23,9 +23,11 @@ import {
 } from "../../modules/auth/components/auth-page";
 import {
   googleReturn,
+  onIfSignedIn,
   parseSignInSearch,
   signUp,
 } from "../../modules/auth/client";
+import { signedInQuery } from "../../modules/auth/functions";
 import { useGoogleSignIn } from "../../modules/auth/components/google-button";
 import { AccountClosed } from "../../modules/safety/runners/components/AccountClosed";
 import { Turnstile, useTurnstileToken } from "../../ui";
@@ -40,6 +42,8 @@ export const Route = createFileRoute("/auth/signup")({
   // `error`: a failed Google round trip comes back to sign-up, and says so
   // (Au6). `code`: an invite link's, via `/join`.
   validateSearch: parseSignInSearch,
+  // A runner already signed in has no account to make (#1386).
+  beforeLoad: (context) => onIfSignedIn(signedInQuery, context),
   loader: async () => {
     const [{ siteKey }, { isFromBlockedRegion }] = await Promise.all([
       turnstileSiteKeyQuery(),
