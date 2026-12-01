@@ -16,22 +16,39 @@ import type { HandleGateAnswer } from "./handles/username";
 import type { ViewerZone } from "../../lib/dates";
 
 /**
+ * The pages an emailed link opens, which finish something the runner
+ * started elsewhere (#1287, #1335): confirming an address, resetting a
+ * password, unsubscribing, confirming an access request, a deletion
+ * link, a takedown's confirm link, and the legal texts every footer
+ * links. Neither the handle gate nor the terms gate may stand in front of
+ * one: each redirects, and drops the link's token on the way.
+ *
+ * `test/architecture/email-link-landings.test.ts` holds every link the
+ * app builds on its origin to this list or to an exempt one with a
+ * reason, so a new emailed link cannot land behind a gate unseen.
+ */
+export const EMAIL_LINK_LANDINGS: readonly string[] = [
+  "/account/verify",
+  "/account/reset",
+  "/account/unsubscribe",
+  "/account/confirm-access",
+  "/account/deletion",
+  "/takedown/confirm",
+  "/privacy",
+  "/terms",
+  "/copyright",
+];
+
+/**
  * The pages a signed-in runner with no handle may still reach: O0 itself,
- * or the redirect would loop, and the pages an email link opens —
- * confirming an address, resetting a password, unsubscribing — which
- * finish something the runner started elsewhere and must not need a
- * handle first.
+ * or the redirect would loop; Au4, where sign-up ends; the open-source
+ * list beside the legal texts; and every page an emailed link opens.
  */
 const OPEN_WITHOUT_HANDLE: ReadonlySet<string> = new Set([
   "/onboarding/handle",
   "/account/check-email",
-  "/account/verify",
-  "/account/reset",
-  "/account/unsubscribe",
-  "/privacy",
-  "/terms",
-  "/copyright",
   "/open-source",
+  ...EMAIL_LINK_LANDINGS,
 ]);
 
 /**
@@ -161,23 +178,19 @@ function sendUnlessOpen(
 
 /**
  * The pages a runner who is behind on the terms may still reach (ACC-6):
- * the prompt itself; the texts it asks them to read; Settings › Account,
- * where Delete account is, since a runner who will not accept must still
- * be able to leave; the pages an email link opens, which finish something
- * started elsewhere; and the auth pages, Log out among them. Not O0: a
- * handle is claimed through a server function, which refuses them.
+ * the prompt itself; Settings › Account (`/account/sign-in`, U1), where
+ * Delete account is, since a runner who will not accept must still be
+ * able to leave; Au4; the open-source list beside the legal texts; every
+ * page an emailed link opens, the texts the prompt asks them to read
+ * among them; and the auth pages, Log out among them. Not O0: a handle is
+ * claimed through a server function, which refuses them.
  */
 const OPEN_WHILE_BEHIND: ReadonlySet<string> = new Set([
   "/account/terms",
-  "/terms",
-  "/privacy",
-  "/copyright",
-  "/open-source",
   "/account/sign-in",
   "/account/check-email",
-  "/account/verify",
-  "/account/reset",
-  "/account/unsubscribe",
+  "/open-source",
+  ...EMAIL_LINK_LANDINGS,
 ]);
 
 /**

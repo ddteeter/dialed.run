@@ -60,7 +60,7 @@ flowchart LR
   or auth-page one; `stay` never redirects.
 - `test/auth/sign-in-search.test.ts` (unit, extend): `prefill` kept only as
   `true`.
-- `test/modules/auth-page.dom.test.tsx` or a sibling (dom): `useCarriedEmail`
+- `test/modules/auth-page.dom.test.tsx` (dom, extend): `useCarriedEmail`
   reads the kept address with `prefill`, never on a plain visit.
 - `test/account/account-pages.dom.test.tsx` (dom, extend): Email confirmed
   signed in vs signed out, its words, its link, the address kept on press.
@@ -85,8 +85,11 @@ flowchart LR
   runner sent to sign-up now goes on to the feed (#1386), where the gates
   meet them anyway. Open or gated ends in the same place; gated is one
   hop shorter.
-- **Guess:** `/feed`, not home, when log-in has no `redirect` (#1386's
-  "straight to the feed"). Home is where onboarding's door is, so an
+- `/feed`, not home, when log-in has no `redirect`: #1386 asks for it
+  (coordinator, 2026-11-30). Home is where onboarding's door is, so an
   unfinished runner meets O1 the next time they open home, not here.
-- **Guess:** the leaving gate keeps its own set (#1335 names the two
-  others).
+- The leaving gate keeps its own set (#1335 names the two others;
+  coordinator, 2026-11-30).
+- The landing's "Log in" sits under the signed-out frame's own "Log in"
+  in the bar, as Design 381 draws it; the landing's alone fills the
+  address and goes on to the feed.

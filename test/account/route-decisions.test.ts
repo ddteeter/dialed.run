@@ -19,6 +19,7 @@ import {
   accountSectionSearch,
   deskAccessSearch,
   DELETE_REAUTH_RETURN,
+  EMAIL_LINK_LANDINGS,
   gateOnHandle,
   homeIfNothingToSay,
   leavingSearch,
@@ -222,6 +223,34 @@ describe("the terms gate (ACC-6)", () => {
       expect(thrown, gate).not.toMatchObject({
         options: { to: "/account/terms" },
       });
+    }
+  });
+});
+
+describe("the email-link landings (#1335)", () => {
+  beforeEach(() => {
+    forgetSession();
+  });
+
+  it("are open past the handle gate and the terms gate alike", async () => {
+    // The three that were in neither set, by name, then the whole list.
+    for (const pathname of [
+      "/account/deletion",
+      "/takedown/confirm",
+      "/account/confirm-access",
+      ...EMAIL_LINK_LANDINGS,
+    ]) {
+      for (const gate of ["needs-handle", "renamed", "needs-terms"] as const) {
+        const { thrown } = await gateOnce(gate, true, pathname);
+        expect(thrown, `${gate} ${pathname}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("are pages, not prefixes: a path beside one is still gated", async () => {
+    for (const gate of ["needs-handle", "needs-terms"] as const) {
+      const { thrown } = await gateOnce(gate, true, "/takedown/confirmx");
+      expect(isRedirect(thrown), gate).toBe(true);
     }
   });
 });
