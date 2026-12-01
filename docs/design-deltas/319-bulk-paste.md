@@ -49,6 +49,7 @@ opened on the draft, with "Add piece" as its submit.
 - **A draft opened from P2.5** returns to the closet's drafts page after
   "Add piece", not to P2.5 (guess, under 393).
 
-Words not yet in a round: the status lines "1 draft added." and "N drafts
-added.", the band kickers "Nothing read", "Not all added" and "Not
-removed", and "Reading", "Adding" and "Removing" as in-flight labels.
+The status lines "1 draft added." and "N drafts added.", the band
+kickers "Nothing read", "Not all added" and "Not removed", and "Reading",
+"Adding" and "Removing" as in-flight labels are the owner's (2026-12-01,
+on #1421).
