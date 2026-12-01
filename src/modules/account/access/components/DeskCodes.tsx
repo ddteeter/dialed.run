@@ -16,15 +16,16 @@ import {
   useFormSubmit,
   useIdempotencyKey,
 } from "../../../../ui";
+import { REVOKE_UNDO_S } from "../../../../lib/contracts/access";
 import { newInviteSchema } from "../../inputs";
 import type { AccessDesk, DeskCode } from "../invites";
 import { ageLabel, useRowAction, type RowAction } from "./desk-rows";
 
 /**
- * How long a revoked row keeps its Undo (round 26 #20: "no confirm; it's
- * undoable for 10 s"; round 28 #9: on the row, with no countdown).
+ * How long a revoked row keeps its Undo (round 26 #20, `REVOKE_UNDO_S`;
+ * round 28 #9: on the row, with no countdown).
  */
-export const UNDO_WINDOW_MS = 10_000;
+export const UNDO_WINDOW_MS = REVOKE_UNDO_S * 1000;
 
 /**
 Whether a code was revoked: it carries when.

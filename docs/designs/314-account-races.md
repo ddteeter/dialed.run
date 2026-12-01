@@ -33,10 +33,19 @@ duplicate is made harmless (#1376).
   `email` outbox payload gets an optional `generation` (law 9: a new field
   is optional, and old rows check state alone). Both `deletion_scheduled`
   sites pass `purgeAfter`, and the read becomes `purge_after = generation`.
-  The ban and reopen emails need no generation: a second debt on the same
-  key takes the row over and its fast path sends the newer payload, so
-  only state matters at drain. Their owing sites (`bans.ts`,
-  `deauthorize.ts`) are unchanged.
+  A row owed before the generation existed reads its date from its key,
+  where both sites already put `purge_after`. The check also drops the
+  email once an age closure has marked the deletion (`closed_under_18_at`):
+  the age email names the day, and "log in and keep it" can no longer be
+  done. The ban and reopen emails take no generation: a second debt on the
+  same key takes the row over, and its fast path sends the newer payload.
+  But the takeover keeps the first payload, so when both fast paths fail
+  the drain sends the older one (#1417, deferred). Their owing sites
+  (`bans.ts`, `deauthorize.ts`) are unchanged.
+- **An invite inside its Undo.** An invite owed while its code's revoke can
+  still be undone (`REVOKE_UNDO_S`, moved to `lib/contracts/access.ts`)
+  still goes, so an Undo does not lose an invite the drain reached in the
+  meantime.
 - **The age email's date (#1377).** The issue proposes two conditional
   debts on one key, but that means changing `banUserAction`
   (`safety/functions.ts`, not this lane's). Instead, `ageClosure`'s writes
@@ -120,5 +129,6 @@ All vitest `worker` unless named. No Playwright: no flow changes.
   the failure shown. #1380 takes the one change in `DeskCodes.tsx`.
   `generation` is on the `email` payload, beside `reminder`, and a test
   reads a row with none.
-- Guess: content, removal, export and digest emails are `always`: nothing
-  reverses what each one reports before it sends.
+- Guess, partly wrong: content, removal, export and digest emails are
+  `always`. The second-model review found two that can be reversed
+  (`removal_reminder`, `export_ready`): #1419, deferred.

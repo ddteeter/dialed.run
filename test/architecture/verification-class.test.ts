@@ -500,11 +500,8 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["restoreCodeInput", "revokedAt"],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
-  "account/functions.ts requestDeletionFn": "claim",
-  "account/functions.ts keepAccountFn": {
-    idempotent:
-      "deletes only the runner's own unstarted claim, and a newer request deletes the session this one needs",
-  },
+  "account/functions.ts requestDeletionFn": { open: 1409 },
+  "account/functions.ts keepAccountFn": { open: 1408 },
   "account/functions.ts acceptTermsFn": "claim",
   "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
   // ---- auth
@@ -624,7 +621,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts unbanUserAction": {
     seen: ["unbanUserInput", "bannedAt"],
   },
-  "safety/functions.ts sendDeletionLinkAction": "claim",
+  "safety/functions.ts sendDeletionLinkAction": { open: 1406 },
   "safety/functions.ts keepAccountAction": {
     seen: ["keepAccountInput", "flaggedAt"],
   },

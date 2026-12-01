@@ -17,7 +17,7 @@
  * tables themselves: `account` imports this module's fast path, so this
  * module cannot import `account`.
  */
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -26,6 +26,7 @@ import {
   stravaConnections,
   userProfiles,
 } from "../../../db/schema-core";
+import { REVOKE_UNDO_S } from "../../../lib/contracts/access";
 import type {
   EmailKind,
   EmailRecipient,
@@ -49,6 +50,7 @@ type OwedOf<K extends EmailKind> = Omit<PayloadOf<"email">, "email"> & {
 type StillTrue<K extends EmailKind> = (
   db: Db,
   owed: OwedOf<K>,
+  now: number,
 ) => Promise<boolean>;
 
 /**
@@ -97,28 +99,41 @@ const isOpenNow: StillTrue<"account_reopened"> = (db, { email }) =>
   isTrueOfRunner(email.to, async (userId) => !(await hasClosure(db, userId)));
 
 /**
- * The deletion the email names is still pending: any deletion, for a row
- * owed before the generation was written (law 9); the one it scheduled,
- * by its `purge_after`, once it is. Keep, then a fresh request, is a
- * different date, and the first email's day is not that one.
+ * The date a delete-scheduled email names: its generation, or, for a row
+ * owed before the generation was written (law 9), the last part of its
+ * key, where both owing sites put the same `purge_after`. A key with no
+ * date checks the state alone.
  */
-const isDeletionPending: StillTrue<"deletion_scheduled"> = (
-  db,
-  { email, generation },
-) =>
-  isTrueOfRunner(email.to, (userId) =>
-    hasRowWhere(
+function scheduledFor({
+  generation,
+  dedupeKey,
+}: Pick<PayloadOf<"email">, "generation" | "dedupeKey">): number | undefined {
+  if (generation !== undefined) return generation;
+  const keyed = Number(dedupeKey.slice(dedupeKey.lastIndexOf(":") + 1));
+  return Number.isSafeInteger(keyed) ? keyed : undefined;
+}
+
+/**
+ * The deletion the email names is still pending, by its `purge_after`:
+ * Keep, then a fresh request, is a different date, and the first email's
+ * day is not that one. And still the runner's to keep: once the Desk
+ * closed them for age (`closedUnder18At`), the age email names the day,
+ * and this one's "log in and keep it" no longer can be done.
+ */
+const isDeletionPending: StillTrue<"deletion_scheduled"> = (db, owed) =>
+  isTrueOfRunner(owed.email.to, (userId) => {
+    const day = scheduledFor(owed);
+    return hasRowWhere(
       db,
       accountDeletions,
       accountDeletions.userId,
       and(
         eq(accountDeletions.userId, userId),
-        generation === undefined
-          ? undefined
-          : eq(accountDeletions.purgeAfter, generation),
+        isNull(accountDeletions.closedUnder18At),
+        day === undefined ? undefined : eq(accountDeletions.purgeAfter, day),
       ),
-    ),
-  );
+    );
+  });
 
 /**
 Strava is still disconnected: a reconnect since makes the email untrue.
@@ -139,18 +154,27 @@ const isStravaDisconnected: StillTrue<"strava_disconnected"> = (
   );
 
 /**
-The invite's code still works: D7's Revoke since takes the email back.
-*/
-const isInviteLive: StillTrue<"invite"> = (db, { email }) =>
+ * The invite's code still works: D7's Revoke since takes the email back,
+ * once its Undo has run out. Within it the email still goes, so an Undo
+ * does not lose an invite the drain reached meanwhile.
+ */
+const isInviteLive: StillTrue<"invite"> = (db, { email }, now) =>
   hasRowWhere(
     db,
     inviteCodes,
     inviteCodes.id,
-    and(
-      eq(inviteCodes.code, email.template.code),
-      isNull(inviteCodes.revokedAt),
-    ),
+    and(eq(inviteCodes.code, email.template.code), liveOrUndoable(now)),
   );
+
+/**
+Not revoked, or revoked so lately that Undo can still take it back.
+*/
+function liveOrUndoable(now: number) {
+  return or(
+    isNull(inviteCodes.revokedAt),
+    gt(inviteCodes.revokedAt, now - REVOKE_UNDO_S),
+  );
+}
 
 /**
  * A Strava reminder's email (design 140): checked when it is due, as it
@@ -198,17 +222,20 @@ async function doesHold<K extends EmailKind>(
   db: Db,
   kind: K,
   owed: OwedOf<K>,
+  now: number,
 ): Promise<boolean> {
   const check = stillTrueOf(kind);
-  return check === "always" || (await check(db, owed));
+  return check === "always" || (await check(db, owed, now));
 }
 
 /**
- * Whether the owed email still says something true, by its kind's check.
+ * Whether the owed email still says something true, by its kind's check,
+ * at `now`.
  */
 export function isStillTrue(
   db: Db,
   owed: PayloadOf<"email">,
+  now: number,
 ): Promise<boolean> {
-  return doesHold(db, owed.email.template.kind, owed);
+  return doesHold(db, owed.email.template.kind, owed, now);
 }

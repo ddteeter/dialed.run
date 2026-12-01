@@ -90,7 +90,7 @@ export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
       // An email whose state has gone (#1334) — a closure lifted, a
       // deletion kept, a reminder answered — settles like a skipped send:
       // the row goes, nothing is marked.
-      if (!(await isStillTrue(db, payload))) return;
+      if (!(await isStillTrue(db, payload, nowSeconds()))) return;
       const { reminder } = payload;
       const sent = await deliverOwedEmail(
         db,
