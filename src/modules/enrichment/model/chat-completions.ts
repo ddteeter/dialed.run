@@ -11,6 +11,7 @@ import {
 } from "../../../lib/contracts";
 import { MAX_BYTES } from "../bounds";
 import { knownFibres } from "../fibres";
+import { FIELD_GUIDE } from "./field-guide";
 import { parseJson } from "../html";
 import { isRecord, strictSchemaFor, withoutNulls } from "./json-schema";
 
@@ -84,7 +85,34 @@ export function promptAddress(url: string): string {
  * is a record of what a *page* published, so a model inventing entries for
  * it would be writing fiction into the one field kept for evidence.
  */
-const modelOutputSchema = extractedProductSchema.omit({ extras: true });
+const askedSchema = extractedProductSchema
+  .omit({ extras: true })
+  .extend({ categoryHint: z.enum(garmentCategories).optional() });
+
+/**
+ * Each field with its meaning attached (`FIELD_GUIDE`, design 318), so
+ * the JSON Schema carries it as `description`. The category hint is asked
+ * as the closet's own enum, which carries the list the prompt used to
+ * spell out; what the contract stores for it is still any string.
+ */
+const modelOutputSchema = z.object(
+  Object.fromEntries(
+    Object.entries(askedSchema.shape).map(([key, schema]) => [
+      key,
+      schema.describe(guideFor(key)),
+    ]),
+  ),
+);
+
+/**
+ * A field's guide. A field with none would be described as "undefined",
+ * which `chat-completions.test.ts` refuses, so a field added to the
+ * contract without a guide fails there rather than going out unexplained.
+ */
+function guideFor(key: string): string {
+  const guide: unknown = Reflect.get(FIELD_GUIDE, key);
+  return String(guide);
+}
 
 /**
  * Thrown for an adapter failure the queue retries: a non-2xx, or a body
@@ -148,17 +176,18 @@ const completionSchema = z.object({ choices: z.array(choiceSchema) });
  *   field is `required` there, so absence needs a value (`json-schema.ts`).
  * - "copied exactly" is what keeps `verbatim` evidence. D-31 exists so a
  *   better parser can re-read it later; a paraphrase is worthless for that.
- * - the category list is **derived from the contract**, never typed out.
- *   Restating those eight words here would be a rival truth the compiler
- *   cannot check, and the model's answer is parsed against the real enum
- *   anyway — so a drifted list would just produce rejected extractions.
+ * - the category list is **derived from the contract**, never typed out:
+ *   it rides on the schema as the closet's enum (`askedSchema`), and the
+ *   meaning of every field on its `description` (`FIELD_GUIDE`).
  */
 const SYSTEM_PROMPT = [
   "You read a running-apparel product page and report only what the page states.",
   "Never infer, guess, or fill a field from general knowledge about the brand.",
+  // Design 318: without it "never infer" forbids the fields the lane added,
+  // which describe what the product is rather than quote it.
+  "Category, type and layer describe what the product is: judge them from the page's own description of the product.",
   "If the page does not state a field, return null for it.",
   "fabricComposition.verbatim must be copied from the page exactly, character for character.",
-  `categoryHint must be one of: ${garmentCategories.join(", ")}.`,
   // The vocabulary as a *hint*, which is where it moved to when it stopped
   // being a parser gate (2026-09-14). The eval measured the need: models
   // called `Coreloft™ 80`, `Arato™ 15`, `2:09 Mesh` and `decoration`
@@ -192,6 +221,13 @@ export interface ChatCompletionsOptions {
    */
   provider?: string | undefined;
   fetchImpl?: typeof fetch | undefined;
+  /**
+   * How hard the model reasons before it answers, as OpenAI names it.
+   * Unset is the model's default. Production sends `none` (design 318's
+   * eval: as accurate as the default on these pages, in half the time,
+   * which F's two-minute read now waits on).
+   */
+  reasoningEffort?: "none" | "low" | undefined;
   /**
    * Overrides the default bound, and exists for the eval rather than for
    * production.
@@ -264,6 +300,9 @@ async function completionOf(
     body: JSON.stringify({
       model: options.model,
       max_completion_tokens: MAX_ANSWER_TOKENS,
+      ...(options.reasoningEffort !== undefined && {
+        reasoning_effort: options.reasoningEffort,
+      }),
       // Pinned, and fallbacks off, where there is a router to pin — see the
       // note above on per-endpoint structured output.
       ...(options.provider !== undefined && {

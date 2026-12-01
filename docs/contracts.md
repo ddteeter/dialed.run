@@ -122,6 +122,10 @@ layer            text     -- enum: base | mid | outer, NULLABLE
                           -- (meaningful for top/bottom; a jacket = top+outer)
 weight           text     -- enum: light | mid | heavy, NULLABLE
 fabric           text     -- enum: synthetic | merino | cotton | blend | down, NULLABLE
+                          -- From a page's fibres (owner, 2026-12-01, design
+                          -- 318): merino, synthetic or cotton when that class
+                          -- is at least 70% of the main fabric; down when
+                          -- down-insulated; blend when no class reaches 70%.
 wind_resistant   int      -- 0/1, NULLABLE
 water_resistant  int      -- 0/1, NULLABLE
 est_temp_low_c   real     -- attribute-derived guess, NULLABLE. A FEELS-LIKE
@@ -198,6 +202,8 @@ source_url         text          -- NULLABLE; first pasted product URL;
 category_hint      text          -- NULLABLE garment category enum value
 type               text          -- NULLABLE garment type; the source of
                                  -- wardrobe_items.type, filled by enrichment
+layer              text          -- NULLABLE enum: base | mid | outer, filled
+                                 -- by enrichment (design 318)
 fabric_composition text          -- NULLABLE; verbatim as published
                                  -- ("Body: 100% recycled polyester;
                                  --   Liner: 88% polyester, 12% spandex")
@@ -244,6 +250,26 @@ fetched_at  int
 
 Snapshots exist so extraction can re-run and improve later; never delete them
 to save space (they are the un-refetchable archive — D-31).
+
+### link_reads (a pasted link's read, before the product is named — 318)
+
+```
+id               text PK
+url              text     -- UNIQUE; the link as productLinkSchema stores it
+status           text     -- enum: pending | done | failed
+extracted        text     -- NULLABLE JSON (extractedProductSchema)
+rung             text     -- NULLABLE; as product_snapshots.rung
+snapshot_r2_key  text     -- NULLABLE; the page, under link-reads/{id}/
+product_id       text     -- NULLABLE; the product a save named. Set once:
+                          -- a later paste of the link fills from it
+claimed_at       int      -- NULLABLE; starts the two-minute deadline (390.3)
+tries            int      -- NULLABLE; failed tries
+created_at       int
+```
+
+No user id: the runner's count is in `rate_limits`. A save whose link has a
+finished read applies it to the product it names (`applyExtraction`), and its
+page is recorded as that product's snapshot rather than fetched again.
 
 ### runs
 

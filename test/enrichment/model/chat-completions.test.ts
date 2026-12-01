@@ -4,6 +4,7 @@ import { z } from "zod";
 import { garmentCategories } from "../../../src/lib/contracts";
 import { MAX_BYTES } from "../../../src/modules/enrichment/bounds";
 import { knownFibres } from "../../../src/modules/enrichment/fibres";
+import { FIELD_GUIDE } from "../../../src/modules/enrichment/model/field-guide";
 
 import {
   createChatCompletionsModel,
@@ -60,7 +61,15 @@ const providerSchema = z.object({
   order: z.array(z.string()),
   allow_fallbacks: z.boolean(),
 });
-const requiredKeysSchema = z.object({ required: z.array(z.string()) });
+const optionSchema = z.object({
+  enum: z.array(z.string()).optional(),
+  description: z.string().optional(),
+});
+const propertySchema = z.object({ anyOf: z.array(optionSchema).optional() });
+const requiredKeysSchema = z.object({
+  required: z.array(z.string()),
+  properties: z.record(z.string(), propertySchema),
+});
 const jsonSchemaSchema = z.object({
   name: z.string(),
   strict: z.boolean(),
@@ -76,6 +85,7 @@ const requestSchema = z.object({
   max_completion_tokens: z.number(),
   provider: providerSchema.optional(),
   temperature: z.number().optional(),
+  reasoning_effort: z.string().optional(),
   response_format: responseFormatSchema,
   messages: z.array(messageSchema),
 });
@@ -259,19 +269,61 @@ describe("createChatCompletionsModel: the request", () => {
     expect(system).toContain("not in that list, report it as written");
   });
 
-  it("names the category vocabulary from the contract, not from memory", async () => {
-    // Derived: the eight words are the garment category enum, and a copy
-    // typed out here would be a rival truth the compiler cannot check.
+  it("asks the category as the contract's own enum, not from memory", async () => {
+    // Derived: the eight words are the garment category enum, carried on
+    // the schema (design 318), and a copy typed out in the prompt would be
+    // a rival truth the compiler cannot check.
     const fetchImpl = answering(FOUND);
     await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
-    const system = sentBody(fetchImpl).messages[0]?.content ?? "";
+    const body = sentBody(fetchImpl);
+    const hint =
+      body.response_format.json_schema.schema.properties.categoryHint;
 
-    expect(system).toContain(
-      `categoryHint must be one of: ${garmentCategories.join(", ")}.`,
+    expect(hint?.anyOf?.[0]?.enum).toStrictEqual([...garmentCategories]);
+    expect(body.messages[0]?.content).not.toContain("categoryHint must be");
+  });
+
+  it("describes every field it asks for with its guide", async () => {
+    // A field added to the contract without a guide would go out described
+    // as "undefined"; this is where that fails.
+    const fetchImpl = answering(FOUND);
+    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    const { properties } =
+      sentBody(fetchImpl).response_format.json_schema.schema;
+
+    // Inside the nullable wrapper, where the eval's request carried it too
+    // (`json-schema.ts` makes "optional" into "this, or null").
+    const described = Object.fromEntries(
+      Object.entries(properties).map(([key, value]) => [
+        key,
+        value.anyOf?.[0]?.description,
+      ]),
     );
-    for (const category of garmentCategories) {
-      expect(system, category).toContain(category);
-    }
+    expect(described).toStrictEqual(FIELD_GUIDE);
+  });
+
+  it("tells the model that category, type and layer are judged from the product", async () => {
+    // Without it, "never infer" forbids the very fields design 318 added.
+    const fetchImpl = answering(FOUND);
+    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    expect(sentBody(fetchImpl).messages[0]?.content).toContain(
+      "Category, type and layer describe what the product is: judge them from the page's own description of the product.",
+    );
+  });
+
+  it("sends a reasoning effort only when one is given", async () => {
+    const unset = answering(FOUND);
+    await modelWith(unset).extract(PAGE_TEXT, HINT);
+    expect(sentBody(unset).reasoning_effort).toBeUndefined();
+
+    const set = answering(FOUND);
+    await createChatCompletionsModel("sk-key", {
+      endpoint: OPENAI_ENDPOINT,
+      model: "gpt-6-luna",
+      reasoningEffort: "none",
+      fetchImpl: set,
+    }).extract(PAGE_TEXT, HINT);
+    expect(sentBody(set).reasoning_effort).toBe("none");
   });
 });
 
