@@ -60,7 +60,9 @@ four issues) and the infra PR (the last two).
   - The `bundle` job runs `sentry-cli sourcemaps inject dist/server` after the
     build. It needs no secret.
   - The `deploy` job runs `sentry-cli sourcemaps upload --release $GITHUB_SHA`
-    before `wrangler deploy`, with only `SENTRY_AUTH_TOKEN`.
+    before `wrangler versions upload` (the gradual deploy, #575), with only
+    `SENTRY_AUTH_TOKEN`. Maps for a version the smoke test rolls back serve
+    nothing, which is harmless.
   - Toucan's `release` is the build flag `VITE_SENTRY_RELEASE`
     (`src/env/flags.ts`), which the bundle job sets to the commit. So
     `vite.config.ts` is unchanged.
