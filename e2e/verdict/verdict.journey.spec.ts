@@ -4,7 +4,10 @@
  * Noted landing in the submit's place with the chips kept read-only and
  * MORE gone (round 21), seeing the verdict on the entry, and re-opening
  * the verdict to find the flag still there. Also A3's PRIVATE sub-line and its Change sheet (D-108 E, round 32 2a),
- * picked from the audience radiogroup (round 41 #86a).
+ * picked from the audience radiogroup (round 41 #86a). And D's Change
+ * pieces (Round 65 · 380): A2 reopened with the kit pressed, a flagged
+ * piece taken off and named by the save bar, another put on, and the
+ * entry saying "Pieces saved." with the new kit.
  * One journey, one video. DS2, the verdict backlog — the same act done
  * from a table instead of six sheets — is `verdict-backlog.spec.ts`'s.
  *
@@ -55,6 +58,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // has to own its rows — the verdict screen is owner-only.
   const email = accountEmail("verdict");
   const itemId = newUlid();
+  const shellId = newUlid();
   const runId = newUlid();
   const entryId = newUlid();
   const observationId = newUlid();
@@ -106,6 +110,15 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
       brand: "Patagonia",
       category: "top",
       layer: "outer",
+      createdAt: startedAt,
+    });
+    // Not on the kit: what Change pieces puts on it.
+    await core.insert(wardrobeItems).values({
+      id: shellId,
+      userId: row.id,
+      name: "Wind shell",
+      brand: "Janji",
+      category: "top",
       createdAt: startedAt,
     });
     await core.insert(runs).values({
@@ -354,4 +367,39 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   await expect(
     page.getByRole("button", { name: "Houdini Jacket not enough" }),
   ).toHaveAttribute("aria-pressed", "true");
+
+  // Round 65 · 380: the pieces themselves change from the entry. A2 opens
+  // with the kit pressed; taking the flagged Houdini off is named before
+  // it is saved, with the flag that goes with it, and this entry is on
+  // the feed, so the bar says runners see the change.
+  await scene(page, "Change pieces: A2 again, with the kit pressed");
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
+  await page.getByRole("link", { name: "Change pieces" }).click();
+  await page.waitForURL(`**/feed/pieces/${entryId}`);
+  await hydrated(page);
+  await expect(
+    page.getByRole("heading", { name: "Change pieces", level: 1 }),
+  ).toBeVisible();
+  const kitHoudini = page.getByRole("button", {
+    name: "Patagonia Houdini Jacket",
+  });
+  await expect(kitHoudini).toHaveAttribute("aria-pressed", "true");
+  await kitHoudini.click();
+  await page.getByRole("button", { name: "Janji Wind shell" }).click();
+  await scene(page, "The save bar names the flag that comes off with it");
+  await expect(page.locator("[data-part='save-words']")).toHaveText(
+    "Patagonia Houdini Jacket comes off, and its [Not enough] flag with it. This run is on the feed, so runners see the new pieces.",
+  );
+  await page.getByRole("button", { name: "Save pieces" }).click();
+  await page.waitForURL(`**/feed/entry/${entryId}?saved=true`);
+  await scene(page, "Back on the entry: Pieces saved., and the new kit");
+  await expect(
+    page.locator("[data-part='kit-foot']").getByText("Pieces saved."),
+  ).toBeVisible();
+  const kit = page.locator("[data-part='kit']");
+  await expect(kit.getByText("Janji Wind shell")).toBeVisible();
+  await expect(kit.getByText("Patagonia Houdini Jacket")).toHaveCount(0);
+  // The verdict stays.
+  await expect(badge).toHaveText("A bit cold");
 });

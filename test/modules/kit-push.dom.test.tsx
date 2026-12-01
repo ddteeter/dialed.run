@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DESK_MEDIA_QUERY,
   attachSearch,
+  entrySearch,
   isAtDesk,
   useIsAtDesk,
   verdictSearch,
@@ -39,6 +40,17 @@ describe("verdictSearch", () => {
   it("reads anything else as no push, rather than refusing the page", () => {
     expect(verdictSearch.parse({ specifics: "yes" })).toEqual({});
     expect(verdictSearch.parse({})).toEqual({});
+  });
+});
+
+describe("entrySearch", () => {
+  it("reads the entry's return from Change pieces, with its kit saved", () => {
+    expect(entrySearch.parse({ saved: true })).toEqual({ saved: true });
+  });
+
+  it("reads anything else as nothing to say, rather than refusing the page", () => {
+    expect(entrySearch.parse({ saved: "yes" })).toEqual({});
+    expect(entrySearch.parse({})).toEqual({});
   });
 });
 

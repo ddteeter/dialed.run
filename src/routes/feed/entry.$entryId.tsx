@@ -5,6 +5,7 @@ import { EntryDetail } from "../../modules/feed/entries/components/EntryDetail";
 import { RetractEntry } from "../../modules/feed/entries/components/RetractEntry";
 import {
   entryReportLabel,
+  entrySearch,
   noindexHead,
   orBackToFeed,
   shouldAskForVerdict,
@@ -32,6 +33,8 @@ import { runZoneOf } from "../../lib/dates";
 
 export const Route = createFileRoute("/feed/entry/$entryId")({
   head: noindexHead,
+  // Back from Change pieces with the kit saved (Round 65 · 380).
+  validateSearch: entrySearch,
   beforeLoad: ({ location }) => viewerContext(getSession, location),
   loader: async ({ params, context: { viewerId } }) => {
     const [found, units, bell] = await Promise.all([
@@ -61,6 +64,7 @@ function EntryDetailPage() {
   const { entry, shouldPromptVerdict, units, viewerId, bell, removals } =
     Route.useLoaderData();
   const navigate = useNavigate();
+  const { saved } = Route.useSearch();
 
   return (
     <BelledLayout {...bell}>
@@ -70,6 +74,7 @@ function EntryDetailPage() {
         viewerId={viewerId}
         units={units}
         shouldPromptVerdict={shouldPromptVerdict}
+        piecesSaved={saved}
         recordPrompted={recordVerdictPromptedAction}
         setUseful={setUsefulAction}
         noticeBand={NoticeBand}

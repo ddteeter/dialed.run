@@ -82,7 +82,7 @@ async function conditionsOf(
  * conditions. Nothing for a run that is not this runner's, or not there at
  * all — the two are indistinguishable on purpose (see `ownRun`).
  */
-async function ownRunConditions(
+export async function ownRunConditions(
   userId: string,
   runId: string,
 ): Promise<

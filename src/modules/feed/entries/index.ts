@@ -8,6 +8,7 @@ export {
   attachKit,
   entryDetailForViewer,
   itemBandWearStat,
+  kitRowsOf,
   recordVerdictPrompted,
   shouldPromptForVerdict,
   submitVerdict,

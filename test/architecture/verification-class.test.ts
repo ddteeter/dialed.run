@@ -190,6 +190,8 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "feed/functions.ts attachContextQuery": "unconfirmed",
   "feed/functions.ts prefillForRunQuery": "unconfirmed",
   "feed/functions.ts submitVerdictAction": "unconfirmed",
+  "feed/functions.ts piecesContextQuery": "unconfirmed",
+  "feed/functions.ts changePiecesAction": "unconfirmed",
   "feed/functions.ts verdictBacklogQuery": "unconfirmed",
   "feed/functions.ts unjudgedRunCountQuery": "unconfirmed",
   "feed/functions.ts saveBacklogRowAction": "unconfirmed",

@@ -39,12 +39,16 @@ import type { AttachContext } from "../attach-context";
 import type { BandRun } from "../../entries/band-runs";
 import { BackToRun } from "./BackToRun";
 import { BandRunsCard } from "../../entries/components/BandRunsCard";
-import { kitChoice, photosNotSent } from "../../attach-rules";
+import { photosNotSent } from "../../attach-rules";
 import type { UiGroup } from "../../groups";
-import { isAtDesk } from "../../kit-push";
 import type { PrefillCandidate } from "../prefill";
 import { isProvidersReading } from "../../conditions/strip";
-import { KitList, KitPage, KitSheet, conditionsWords } from "./KitPicker";
+import {
+  KitChooser,
+  KitPage,
+  conditionsWords,
+  useKitChoice,
+} from "./KitPicker";
 import { PushBack, PushFrame } from "./PushPage";
 import { ThisRunCard } from "./ThisRunCard";
 
@@ -355,7 +359,6 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
   const suggestion = useSuggestion(props.prefillFor, runId);
   const [isCardOpen, setIsCardOpen] = useState(true);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [kitError, setKitError] = useState<string | undefined>();
   const [said, setSaid] = useState("");
   const held = useHeldPhoto(props);
   // The entry the attach made, once it has. From then on Next only sends
@@ -386,6 +389,10 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
     },
   });
 
+  const kit = useKitChoice((itemIds) => {
+    void attach.run(itemIds);
+  });
+
   /**
    * Send this kit, or say why not. The rule is the schema's; the sentence
    * lands on the picker, where the fix is.
@@ -395,21 +402,12 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
       if (!held.isSendingPhoto) void sendPhotoThenGo(attached);
       return;
     }
-    const parsed = kitChoice.safeParse(itemIds);
-    if (!parsed.success) {
-      // The schema's own sentence. An empty kit breaks one rule, so there
-      // is one issue; the list is written out whole rather than indexed,
-      // so no guard stands in for an issue a failed parse always has.
-      setKitError(String(parsed.error.issues.map((issue) => issue.message)));
-      return;
-    }
-    setKitError(undefined);
-    void attach.run(parsed.data);
+    kit.send(itemIds);
   }
 
   function toggle(itemId: string): void {
     setSelected((previous) => toggledIn(previous, itemId));
-    setKitError(undefined);
+    kit.clear();
   }
 
   const conditions = context.conditions;
@@ -481,7 +479,7 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
               context={context}
               units={units}
               isOr={suggestion !== "none"}
-              picks={{ selected, onToggle: toggle, error: kitError }}
+              picks={{ selected, onToggle: toggle, error: kit.error }}
               onStatus={setSaid}
               onPush={props.onPush}
             />
@@ -599,68 +597,6 @@ function AttachHeader({
         <WeatherAttribution />
       ) : undefined}
     </header>
-  );
-}
-
-/**
- * The picker and the sheet a group opens into, with the filter and the
- * open group they share. What is picked is the screen's, so it comes in.
- */
-function KitChooser({
-  context,
-  picks,
-  units,
-  isOr,
-  onStatus,
-  onPush,
-}: Readonly<{
-  context: AttachContext;
-  picks: {
-    selected: ReadonlySet<string>;
-    onToggle: (itemId: string) => void;
-    error: string | undefined;
-  };
-  units: Units;
-  isOr: boolean;
-  onStatus: (sentence: string) => void;
-  onPush: (group: UiGroup) => void;
-}>): JSX.Element {
-  const { conditions } = context;
-  const [isFiltered, setIsFiltered] = useState(conditions !== undefined);
-  const [sheetGroup, setSheetGroup] = useState<UiGroup | undefined>();
-  const openGroup = context.groups.find((group) => group.group === sheetGroup);
-
-  return (
-    <>
-      <KitList
-        groups={context.groups}
-        conditions={conditions}
-        units={units}
-        isFiltered={isFiltered}
-        onFilter={setIsFiltered}
-        isOr={isOr}
-        selected={picks.selected}
-        onToggle={picks.onToggle}
-        // A list that can grow pushes at the desk (Round 54 · 164.3);
-        // below it the sheet stays as it is.
-        onOpen={(group) => {
-          if (isAtDesk()) onPush(group);
-          else setSheetGroup(group);
-        }}
-        error={picks.error}
-        onStatus={onStatus}
-      />
-      <KitSheet
-        group={openGroup}
-        conditions={conditions}
-        units={units}
-        selected={picks.selected}
-        onToggle={picks.onToggle}
-        onClose={() => {
-          setSheetGroup(undefined);
-        }}
-      />
-    </>
   );
 }
 

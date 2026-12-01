@@ -26,6 +26,15 @@ export const verdictSearch = z.object({
 });
 
 /**
+ * The entry, back from Change pieces with its kit saved (Round 65 · 380):
+ * `?saved=true` on D's own URL, so D says "Pieces saved." under the kit
+ * and in its status region. Anything but `true` reads as nothing to say.
+ */
+export const entrySearch = z.object({
+  saved: z.boolean().optional().catch(undefined),
+});
+
+/**
  * The desk breakpoint (`--breakpoint-desk` in `styles.css`'s `@theme`
  * block), as a media query: the width from which a category pushes rather
  * than opening a sheet. Below it the sheet stays as it is.

@@ -6,21 +6,20 @@
  * browser, and `entries.ts` and `photos.ts` reach `env`.
  */
 import type { AttachContext } from "./attach";
-import { attachKitInput } from "./inputs";
+import { changePiecesInput } from "./inputs";
 import { redirectTo } from "./redirect";
 
 /**
  * The kit A2 sends: the server's own item-id list, plus round 20's rule
  * that there has to be one. *"A kit is required … tapping it with none
  * chosen marks the closet-picker group with the message band 'Pick at
- * least one piece.'"* Derived from `attachKitInput` rather than restating
- * its id shape and its cap, so the two cannot drift; the sentence lives
- * here, in the schema, because that is where error copy lives.
+ * least one piece.'"* Read from `changePiecesInput`, which holds the
+ * server to the same rule for a logged kit (#1258), and which reads its
+ * id shape and its cap from `attachKitInput`, so none of them can drift;
+ * the sentence lives in that schema, because that is where error copy
+ * lives.
  */
-export const kitChoice = attachKitInput.shape.itemIds.min(
-  1,
-  "Pick at least one piece.",
-);
+export const kitChoice = changePiecesInput.shape.itemIds;
 
 /**
  * The row's message when photos did not go up after the kit did, for the

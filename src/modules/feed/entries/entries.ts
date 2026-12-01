@@ -19,6 +19,7 @@ import {
   isNotNull,
   ne,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -257,15 +258,20 @@ function runStillThere(database: ReturnType<typeof db>, runId: string) {
 }
 
 /**
- * A kit row for each of `itemIds` still in the closet when the batch runs
- * (#1091): a garment its runner deleted since the read is left off the
- * kit rather than named by a row nothing can show. In the table's column
- * order, which is the order drizzle names them in.
+ * A kit row, with no flag, for each of `itemIds` still in the closet when
+ * the batch runs (#1091): a garment its runner deleted since the read is
+ * left off the kit rather than named by a row nothing can show. In the
+ * table's column order, which is the order drizzle names them in.
+ *
+ * `heldTo` is a further condition the rows wait on, for a caller whose
+ * entry was there before the batch rather than made in it: Change pieces
+ * holds them to the entry still being there (#1258).
  */
-function kitRowsOf(
+export function kitRowsOf(
   database: ReturnType<typeof db>,
   entryId: string,
   itemIds: string[],
+  heldTo?: SQL,
 ) {
   const rows = database
     .select({
@@ -274,9 +280,10 @@ function kitRowsOf(
       flag: sql<null>`null`.as(outfitEntryItems.flag.name),
     })
     .from(wardrobeItems)
-    .where(inArray(wardrobeItems.id, itemIds));
+    .where(and(inArray(wardrobeItems.id, itemIds), heldTo));
   // batch-unguarded -- it writes no row for a garment gone since the read,
-  // or for a bare kit, and the kit stands without them (#1091)
+  // for a bare kit, or past its caller's `heldTo`, and the kit stands
+  // without them (#1091)
   return database.insert(outfitEntryItems).select(rows);
 }
 

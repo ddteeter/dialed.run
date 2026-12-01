@@ -12,6 +12,7 @@ import {
   attachKitInput,
   bandCountsInput,
   bandSignalsInput,
+  changePiecesInput,
   coordinatesInput,
   entryIdInput,
   feedInput,
@@ -19,6 +20,7 @@ import {
   publicKitInput,
   publicProfileInput,
   itemBandStatInput,
+  piecesEntryInput,
   saveBacklogRowInput,
   searchInput,
   submitVerdictInput,
@@ -28,6 +30,8 @@ import {
 import {
   attachContext,
   attachRunInput,
+  changePieces,
+  piecesContext,
   prefillForRun,
   saveBacklogRow,
   unjudgedRunCount,
@@ -126,6 +130,24 @@ export const submitVerdictAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
+  });
+
+// ---- Change pieces (Round 65 · 380, #1258) ---------------------------------
+
+// A2 reopened from a logged kit: the closet, the run's conditions and the
+// pieces the kit holds — see `./attach/pieces`.
+export const piecesContextQuery = createServerFn({ method: "GET" })
+  .validator((input: unknown) => piecesEntryInput.parse(input))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    return piecesContext(userId, data.entryId);
+  });
+
+export const changePiecesAction = createServerFn({ method: "POST" })
+  .validator((input: unknown) => changePiecesInput.parse(input))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    await changePieces({ userId, ...data }, purgePublicPagesFor(userId));
   });
 
 // ---- The verdict backlog (DS2) ----------------------------------------------

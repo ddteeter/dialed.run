@@ -8,7 +8,7 @@
  * range reads as feels-like, as the runner enters it. Items with no range
  * recorded are `[UNTESTED]` — shown, not hidden, per the packet.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 
 import { wardrobeItems } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
@@ -47,17 +47,28 @@ export interface PickerGroup {
   hiddenByFilterCount: number;
 }
 
+/**
+ * The runner's closet, grouped and matched. Retired pieces are left out —
+ * a retired garment never joins a new kit — except `onKit`'s: the pieces
+ * a logged kit already holds, which Change pieces draws pressed so the
+ * runner can keep them or take them off (#1258; a marked guess, Design
+ * 387, #1399). Left out, a save would drop them without a word.
+ */
 export async function pickerGroups(
   userId: string,
   conditions: Conditions | undefined,
+  onKit?: readonly string[],
 ): Promise<PickerGroup[]> {
   const database = coreDb();
+  const live = eq(wardrobeItems.retired, false);
+  const inCloset =
+    onKit === undefined
+      ? live
+      : or(live, inArray(wardrobeItems.id, [...onKit]));
   const items = await database
     .select()
     .from(wardrobeItems)
-    .where(
-      and(eq(wardrobeItems.userId, userId), eq(wardrobeItems.retired, false)),
-    );
+    .where(and(eq(wardrobeItems.userId, userId), inCloset));
 
   const byGroup = new Map<UiGroup, PickerItem[]>();
   for (const item of items) {

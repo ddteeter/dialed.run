@@ -1294,8 +1294,8 @@ async function pickTheSingletUnderAll(
 }
 
 describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
-  it("draws a piece picked under ALL › as a pressed tile after the matches, with the filter still on", async () => {
-    // Design 376 (#1305) is open: a plain pressed tile is the guess.
+  it("draws a piece picked under ALL › in its own labelled row after the matches, with the filter still on", async () => {
+    // Round 65 · 376 (#1305): its own row, one label, no mark on the tile.
     const user = userEvent.setup();
     await renderWithRouter(attach());
 
@@ -1304,12 +1304,24 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     const list = region("kit-list");
     const singlet = within(list).getByRole("button", { name: "Singlet" });
     expect(singlet).toHaveAttribute("aria-pressed", "true");
-    // The row's tiles, in order: the matches, then the picked piece.
+    // The matches keep their row; the picked piece is alone in its own.
+    const houdini = within(list).getByRole("button", {
+      name: "Patagonia Houdini",
+    });
     expect(
-      [...(singlet.parentElement?.children ?? [])].map(
+      [...(houdini.parentElement?.children ?? [])].map(
         (tile) => tile.textContent,
       ),
-    ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier", "TopSinglet"]);
+    ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier"]);
+    const outside = region("outside-row");
+    expect(outside.textContent).toBe("Picked · outside feels 37°TopSinglet");
+    expect(within(outside).getByText("Picked · outside feels 37°")).toHaveClass(
+      "text-quiet",
+    );
+    // The tile carries nothing the matches' tiles do not.
+    expect(singlet.textContent).toBe("TopSinglet");
+    // After the matches' row, in the same group.
+    expect(houdini.parentElement?.nextElementSibling).toBe(outside);
     expect(
       screen.getByRole("button", {
         name: "feels 37° damp, matches conditions",
@@ -1318,6 +1330,45 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     // The row still says what matches; the count of what shows grows.
     expect(within(list).getByText("Tops · 2 of 3 match")).toBeVisible();
     expect(screen.getByText("Showing 5 of 5")).toBeVisible();
+  });
+
+  it("names the feels-like in the runner's own unit on the outside row", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach({ units: { temp: "c", distance: "km" } }));
+
+    await pickTheSingletUnderAll(user);
+
+    expect(region("outside-row")).toHaveTextContent(
+      /^Picked · outside feels 3°/u,
+    );
+  });
+
+  it("puts the picked piece back among the rest, and drops the label, with the filter off", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+    await pickTheSingletUnderAll(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "feels 37° damp, matches conditions",
+      }),
+    );
+
+    expect(document.querySelector("[data-part='outside-row']")).toBeNull();
+    expect(screen.queryByText(/Picked · outside/u)).toBeNull();
+    const houdini = screen.getByRole("button", { name: "Patagonia Houdini" });
+    expect(
+      [...(houdini.parentElement?.children ?? [])].map(
+        (tile) => tile.textContent,
+      ),
+    ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier", "TopSinglet"]);
+  });
+
+  it("draws no outside row while every piece shown matches", async () => {
+    await renderWithRouter(attach());
+
+    expect(document.querySelector("[data-part='outside-row']")).toBeNull();
+    expect(screen.queryByText(/Picked · outside/u)).toBeNull();
   });
 
   it("keeps a piece unpicked on A2 in its row, so it never vanishes under the finger", async () => {
@@ -1370,8 +1421,9 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     expect(screen.getByRole("button", { name: "Singlet" })).toBeVisible();
   });
 
-  it("counts a picked piece the filter hides on its + CATEGORY chip", async () => {
-    // Design 377 (#1306) is open: the chip's count is the guess.
+  it("presses a + CATEGORY chip that holds picks, and counts the picks on it", async () => {
+    // Round 65 · 377 (#1306): "+ GLOVES · 1 PICKED", named "Gloves, 3
+    // pieces, 1 picked", no picked names, and opening it unchanged.
     const mittens = "01HQA00000000000000000000F";
     const withMittens = context({
       groups: [
@@ -1392,11 +1444,12 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     });
     const user = userEvent.setup();
     await renderWithRouter(attach({ context: withMittens }));
-    expect(
-      screen.getByRole("button", { name: "+ Hands / head 1" }),
-    ).toBeVisible();
+    const resting = screen.getByRole("button", { name: "+ Hands / head 1" });
+    expect(resting).toHaveClass("border-hairline", "text-quiet");
+    expect(resting).not.toHaveClass("bg-ink");
+    expect(resting).not.toHaveAttribute("aria-label");
 
-    await user.click(screen.getByRole("button", { name: "+ Hands / head 1" }));
+    await user.click(resting);
     const sheet = await screen.findByRole("dialog", { name: "Hands / head" });
     await user.click(
       within(sheet).getByRole("button", { name: "Matches conditions" }),
@@ -1407,10 +1460,37 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    expect(
-      screen.getByRole("button", { name: "+ Hands / head 2" }),
-    ).toBeVisible();
+    const holding = screen.getByRole("button", {
+      name: "Hands / head, 2 pieces, 1 picked",
+    });
+    expect(holding).toHaveTextContent(/^\+ Hands \/ head · 1 picked$/u);
+    expect(holding).toHaveClass("border-ink", "bg-ink", "text-ground");
+    expect(holding).not.toHaveClass("text-quiet");
+    expect(holding).not.toHaveAttribute("aria-pressed");
     expect(screen.getByText("Showing 2 of 2")).toBeVisible();
+
+    // Opening it is unchanged.
+    await user.click(holding);
+    expect(
+      await screen.findByRole("dialog", { name: "Hands / head" }),
+    ).toBeVisible();
+  });
+
+  it("counts one piece in the singular in a holding chip's name", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+
+    await user.click(screen.getByRole("button", { name: "+ Hands / head 1" }));
+    const sheet = await screen.findByRole("dialog", { name: "Hands / head" });
+    await user.click(within(sheet).getByRole("checkbox", { name: "Gloves" }));
+    await user.click(within(sheet).getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Hands / head, 1 piece, 1 picked" }),
+    ).toBeVisible();
   });
 });
 

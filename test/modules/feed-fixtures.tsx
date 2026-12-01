@@ -47,6 +47,7 @@ function feedRouter(element: ReactElement, at: string) {
       screenRoute,
       stub("/feed", "The feed"),
       stub("/feed/entry/$entryId", "An entry"),
+      stub("/feed/pieces/$entryId", "Change pieces"),
       stub("/feed/search", "Search"),
       stub("/feed/verdict/$entryId", "Verdict"),
       stub("/feed/u/$handle", "A profile"),
