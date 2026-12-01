@@ -107,7 +107,7 @@ const REFUSED: SendResult = { status: "refused" };
  * next press after it sends; one that went lives its week from the press.
  */
 export async function sendDeletionLink(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   deps: EmailDeps,
   now = nowSeconds(),

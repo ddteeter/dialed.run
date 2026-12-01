@@ -7,15 +7,11 @@
  * bindings with it.
  */
 
-import { coreDb, env } from "../../env";
+import { env, primaryCoreDb } from "../../env";
 import { oneClickUnsubscribe } from "./landing";
 
 export function oneClickUnsubscribeResponse(
   request: Request,
 ): Promise<Response> {
-  return oneClickUnsubscribe(
-    coreDb(),
-    env.UNSUBSCRIBE_SECRET,
-    request,
-  );
+  return oneClickUnsubscribe(primaryCoreDb(), env.UNSUBSCRIBE_SECRET, request);
 }

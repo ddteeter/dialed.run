@@ -1,3 +1,4 @@
+import { primaryCoreDb } from "../../src/env";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -5,7 +6,6 @@ import { runs } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import type { Ulid } from "../../src/lib/ids";
 import type { RunDraft } from "../../src/lib/contracts";
-import { coreDb } from "../../src/modules/runs/core-db";
 import {
   getRunSummary,
   saveManualRun,
@@ -54,7 +54,7 @@ function recordingWeather(attach: WeatherOnSave["attach"]) {
 }
 
 async function statusOf(runId: string) {
-  const [row] = await coreDb()
+  const [row] = await primaryCoreDb()
     .select({ weatherStatus: runs.weatherStatus })
     .from(runs)
     .where(eq(runs.id, runId));
@@ -72,7 +72,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     const fake = recordingWeather(() => attempt.promise);
 
     const created = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       newUlid(),
       outdoor,
       undefined,
@@ -93,7 +93,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     const fake = recordingWeather(() => Promise.reject(failure));
 
     const created = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       outdoor,
       undefined,
@@ -116,7 +116,13 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
   it("reports nothing when the attempt succeeds", async () => {
     const fake = recordingWeather(() => Promise.resolve("attached"));
 
-    await saveManualRun(coreDb(), newUlid(), outdoor, undefined, fake.weather);
+    await saveManualRun(
+      primaryCoreDb(),
+      newUlid(),
+      outdoor,
+      undefined,
+      fake.weather,
+    );
     await Promise.all(fake.kept);
 
     expect(fake.reports).toStrictEqual([]);
@@ -126,7 +132,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     const fake = recordingWeather(() => Promise.resolve("attached"));
 
     const indoor = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       newUlid(),
       { ...outdoor, indoor: true },
       undefined,
@@ -134,7 +140,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     );
     // No coordinates and no home place: R2b's run, not the weather's.
     const placeless = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       newUlid(),
       { ...outdoor, lat: undefined, lng: undefined },
       undefined,
@@ -153,14 +159,14 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     const fake = recordingWeather(() => Promise.resolve("pending"));
 
     const first = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       outdoor,
       key,
       fake.weather,
     );
     const second = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       outdoor,
       key,
@@ -176,7 +182,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     const fake = recordingWeather(attachObservation);
 
     const created = await saveManualRun(
-      coreDb(),
+      primaryCoreDb(),
       userId,
       outdoor,
       undefined,
@@ -185,7 +191,7 @@ describe("saveManualRun: R1's save asks for the weather after the answer", () =>
     await Promise.all(fake.kept);
 
     expect(await statusOf(created.id)).toBe("attached");
-    const summary = await getRunSummary(coreDb(), userId, created.id);
+    const summary = await getRunSummary(primaryCoreDb(), userId, created.id);
     expect(summary?.conditions?.tempC).toBeTypeOf("number");
     expect(summary?.conditions?.isSetByYou).toBe(false);
     expect(fake.reports).toStrictEqual([]);

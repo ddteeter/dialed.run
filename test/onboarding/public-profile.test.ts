@@ -1,9 +1,8 @@
-import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { outfitEntries, userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   PUBLIC_DEFAULT_NEEDS_PROFILE,
@@ -23,7 +22,7 @@ import { makeEntry, makeRun, makeUser, resetTables } from "../feed/helpers";
  * (round 41 #86b; design 163 step 4).
  */
 function coreDb() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function profileOf(userId: string) {

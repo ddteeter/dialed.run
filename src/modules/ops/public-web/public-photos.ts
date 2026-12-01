@@ -51,7 +51,12 @@ import {
   outfitEntries,
   publicPhotos,
 } from "../../../db/schema-core";
-import { env, primaryCoreDb, waitUntil } from "../../../env";
+import {
+  env,
+  primaryCoreDb,
+  waitUntil,
+  type PrimaryCoreDb,
+} from "../../../env";
 import type { TaggedScope } from "../../../lib/cache-tags";
 import { chunked, IN_LIST_CHUNK, readInChunks } from "../../../lib/chunked";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
@@ -74,7 +79,7 @@ export interface PublicPhotoDeps {
   /**
   The primary: a sync follows the write that asked for it.
   */
-  readonly db: Db;
+  readonly db: PrimaryCoreDb;
   /**
   The private photos, read to copy.
   */

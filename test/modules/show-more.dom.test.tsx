@@ -1,0 +1,260 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  ShowMore,
+  useFeedPages,
+  type LoadFeedPage,
+} from "../../src/modules/feed/following/components/ShowMore";
+import type {
+  FeedCursor,
+  FeedItem,
+} from "../../src/modules/feed/following/feed";
+import { FormStatus } from "../../src/ui";
+import { feedItem, NOW } from "./feed-fixtures";
+
+/**
+ * The Following feed past its first page (#1355; owner, 2026-11-30): Show
+ * more after the last card asks for the page after it and appends it, and
+ * fails as every control outside a form does (round 23 item 9).
+ */
+
+const FIRST_CURSOR: FeedCursor = { createdAt: NOW - 100, id: "01B" };
+const SECOND_CURSOR: FeedCursor = { createdAt: NOW - 300, id: "01D" };
+
+function cards(...ids: readonly string[]): FeedItem[] {
+  return ids.map((entryId) => feedItem({ entryId }));
+}
+
+const FIRST = cards("01A", "01B");
+
+function Probe({
+  items = FIRST,
+  nextCursor,
+  loadPage,
+}: Readonly<{
+  items?: FeedItem[];
+  nextCursor: FeedCursor | undefined;
+  loadPage: LoadFeedPage;
+}>) {
+  const [status, setStatus] = useState("");
+  const pages = useFeedPages({
+    items,
+    nextCursor,
+    loadPage,
+    onStatus: setStatus,
+  });
+  return (
+    <>
+      <FormStatus>{status}</FormStatus>
+      <ol>
+        {pages.items.map((item) => (
+          <li key={item.entryId}>{item.entryId}</li>
+        ))}
+      </ol>
+      <ShowMore pages={pages} />
+    </>
+  );
+}
+
+function shown(): string[] {
+  return screen.getAllByRole("listitem").map((item) => item.textContent);
+}
+
+function showMore(): HTMLElement {
+  return screen.getByRole("button", { name: "Show more" });
+}
+
+/**
+A page whose answer the test hands over when it chooses.
+*/
+function heldPage() {
+  const { promise, resolve } =
+    Promise.withResolvers<Awaited<ReturnType<LoadFeedPage>>>();
+  const loadPage = vi.fn<LoadFeedPage>(() => promise);
+  return { loadPage, answer: resolve };
+}
+
+describe("Show more", () => {
+  it("is not drawn after the last page", () => {
+    render(<Probe nextCursor={undefined} loadPage={vi.fn<LoadFeedPage>()} />);
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.querySelector('[data-part="show-more"]')).toBeNull();
+    expect(shown()).toStrictEqual(["01A", "01B"]);
+  });
+
+  it("asks for the page after the last card and appends it", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.resolve({
+        items: cards("01C", "01D"),
+        nextCursor: SECOND_CURSOR,
+      }),
+    );
+    render(<Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />);
+
+    await user.click(showMore());
+
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01A", "01B", "01C", "01D"]);
+    });
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith({
+      data: { cursor: FIRST_CURSOR },
+    });
+
+    // The next press starts where the appended page ended.
+    loadPage.mockResolvedValueOnce({
+      items: cards("01E"),
+      nextCursor: undefined,
+    });
+    await user.click(showMore());
+
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01A", "01B", "01C", "01D", "01E"]);
+    });
+    expect(loadPage).toHaveBeenLastCalledWith({
+      data: { cursor: SECOND_CURSOR },
+    });
+    // That was the last page.
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("breathes as Showing more while the page loads, and takes one press", async () => {
+    const user = userEvent.setup();
+    const held = heldPage();
+    render(<Probe nextCursor={FIRST_CURSOR} loadPage={held.loadPage} />);
+
+    await user.click(showMore());
+
+    const button = screen.getByRole("button", { name: "Showing more" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toHaveAttribute("disabled");
+    expect(button).toHaveClass("target", "rounded-pill");
+    await user.click(button);
+    expect(held.loadPage).toHaveBeenCalledOnce();
+
+    act(() => {
+      held.answer({ items: cards("01C"), nextCursor: SECOND_CURSOR });
+    });
+
+    await waitFor(() => {
+      expect(showMore()).not.toHaveAttribute("aria-busy");
+    });
+    expect(shown()).toStrictEqual(["01A", "01B", "01C"]);
+  });
+
+  it("keeps its place on a failure, says so once, and tries the same page again", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.reject(new TypeError("offline")),
+    );
+    render(<Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />);
+
+    await user.click(showMore());
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Couldn't load more. Your connection dropped.",
+      );
+    });
+    const band = document.querySelector('[data-part="failure-band"]');
+    expect(band).toHaveTextContent("Couldn't load more");
+    expect(shown()).toStrictEqual(["01A", "01B"]);
+    expect(showMore()).toBeInTheDocument();
+
+    loadPage.mockResolvedValueOnce({
+      items: cards("01C"),
+      nextCursor: undefined,
+    });
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01A", "01B", "01C"]);
+    });
+    expect(loadPage).toHaveBeenLastCalledWith({
+      data: { cursor: FIRST_CURSOR },
+    });
+    expect(document.querySelector('[data-part="failure-band"]')).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("starts again from a refreshed first page, dropping what it appended", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.resolve({ items: cards("01C"), nextCursor: SECOND_CURSOR }),
+    );
+    const { rerender } = render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />,
+    );
+    await user.click(showMore());
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01A", "01B", "01C"]);
+    });
+
+    // The loader refreshed: a new kit leads, and its page ends on 01A.
+    const refreshed: FeedCursor = { createdAt: NOW, id: "01A" };
+    rerender(
+      <Probe
+        items={cards("01N", "01A")}
+        nextCursor={refreshed}
+        loadPage={loadPage}
+      />,
+    );
+
+    expect(shown()).toStrictEqual(["01N", "01A"]);
+    await user.click(showMore());
+    expect(loadPage).toHaveBeenLastCalledWith({ data: { cursor: refreshed } });
+    // The page it answers lands after the refreshed one.
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01N", "01A", "01C"]);
+    });
+  });
+
+  it("keeps the first page when the loader hands back the same one", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.resolve({ items: cards("01C"), nextCursor: undefined }),
+    );
+    const { rerender } = render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />,
+    );
+    await user.click(showMore());
+    await waitFor(() => {
+      expect(shown()).toStrictEqual(["01A", "01B", "01C"]);
+    });
+
+    rerender(<Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />);
+
+    expect(shown()).toStrictEqual(["01A", "01B", "01C"]);
+  });
+
+  it("drops a page that lands after the first page was refreshed", async () => {
+    const user = userEvent.setup();
+    const held = heldPage();
+    const { rerender } = render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={held.loadPage} />,
+    );
+    await user.click(showMore());
+
+    rerender(
+      <Probe
+        items={cards("01N", "01A")}
+        nextCursor={{ createdAt: NOW, id: "01A" }}
+        loadPage={held.loadPage}
+      />,
+    );
+    act(() => {
+      held.answer({ items: cards("01C"), nextCursor: SECOND_CURSOR });
+    });
+
+    await waitFor(() => {
+      expect(showMore()).not.toHaveAttribute("aria-busy");
+    });
+    expect(shown()).toStrictEqual(["01N", "01A"]);
+  });
+});

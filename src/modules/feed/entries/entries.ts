@@ -33,7 +33,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { coreDb, primaryCoreDb } from "../../../env";
+import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { rowWhere } from "../../../lib/sql/row-where";
 import type {
@@ -295,12 +295,18 @@ export interface SubmitVerdictInput {
   effort?: Effort | undefined;
 }
 
+/**
+ * The entry, if the runner owns it. It authorizes the verdict's batch, so
+ * it reads the primary (#1324): a replica a moment behind could still
+ * show an entry its owner has just taken back.
+ */
 async function assertOwnsEntry(
+  database: PrimaryCoreDb,
   entryId: string,
   userId: string,
 ): Promise<{ id: string; userId: string; runId: string; audience: string }> {
   // fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic
-  const [entry] = await db()
+  const [entry] = await database
     .select({
       id: outfitEntries.id,
       userId: outfitEntries.userId,
@@ -336,7 +342,7 @@ export async function submitVerdict(
   purge: PurgeTags,
 ): Promise<void> {
   const database = primaryCoreDb();
-  const owned = await assertOwnsEntry(input.entryId, input.userId);
+  const owned = await assertOwnsEntry(database, input.entryId, input.userId);
 
   const entryItemRows = await database
     .select({ itemId: outfitEntryItems.itemId })

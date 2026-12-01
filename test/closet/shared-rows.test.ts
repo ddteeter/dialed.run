@@ -1,10 +1,9 @@
 import { and, count, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import { brands, products, rateLimits } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -26,7 +25,7 @@ import { addAccount } from "../feed/helpers";
 import { uniqueName } from "../unique-name";
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function runner(isConfirmed = true): Promise<string> {

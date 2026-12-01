@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 
-import { coreDb, env } from "../../env";
+import { coreDb, env, primaryCoreDb } from "../../env";
 import { requireUserId } from "../auth";
 import { linkSearchInput, notificationSettingsInput } from "./inputs";
 import { readByLink, switchByLink } from "./landing";
@@ -32,7 +32,7 @@ The landing's one button: the unsubscribe itself.
 export const unsubscribeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => linkSearchInput.parse(data))
   .handler(async ({ data }) =>
-    switchByLink(db(), env.UNSUBSCRIBE_SECRET, data.search, false),
+    switchByLink(primaryCoreDb(), env.UNSUBSCRIBE_SECRET, data.search, false),
   );
 
 /**
@@ -41,7 +41,7 @@ export const unsubscribeFn = createServerFn({ method: "POST" })
 export const resubscribeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => linkSearchInput.parse(data))
   .handler(async ({ data }) =>
-    switchByLink(db(), env.UNSUBSCRIBE_SECRET, data.search, true),
+    switchByLink(primaryCoreDb(), env.UNSUBSCRIBE_SECRET, data.search, true),
   );
 
 /**

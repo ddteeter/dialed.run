@@ -1,0 +1,265 @@
+document
+banner
+link, dialed.run, current page
+dialed.run
+end of link, dialed.run, current page
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed, current page
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Search runners
+link, Notifications
+button, Log a run
+end of banner
+main
+heading, Feed, level 1
+link, Find runners
+button, Following, pressed
+button, Your conditions, not pressed
+status
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+article
+link, @pages_# :when Dialed #.# miles
+@pages_#
+:when
+Dialed
+#.# miles
+end of link, @pages_# :when Dialed #.# miles
+button, Useful, @pages_#’s run, not pressed
+Useful
+end of button, Useful, @pages_#’s run, not pressed
+end of article
+end of main
+status
+end of document

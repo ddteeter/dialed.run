@@ -264,7 +264,7 @@ async function assertLinkAllowed(garment: Garment): Promise<void> {
 }
 
 export async function createItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   garment: Garment,
   origin: ItemOrigin = "manual",
@@ -328,7 +328,7 @@ function ownedItemWhere(userId: string, itemId: string) {
  * and unretireItem were three copies of it.
  */
 export async function updateOwnedItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   values: SQLiteUpdateSetSource<typeof wardrobeItems>,
@@ -342,7 +342,7 @@ export async function updateOwnedItem(
 }
 
 export async function updateItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   garment: Garment,
@@ -358,7 +358,7 @@ export async function updateItem(
  * (`withResolvedProduct`), then the row is written.
  */
 export async function updateItemWithProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   submitted: Garment,
@@ -373,7 +373,7 @@ export async function updateItemWithProduct(
  * One statement, so the flag and the date can never disagree.
  */
 export async function retireItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
 ): Promise<WardrobeItemRow> {
@@ -387,7 +387,7 @@ export async function retireItem(
 Unretire, clearing the date with the flag.
 */
 export async function unretireItem(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   itemId: string,
 ): Promise<WardrobeItemRow> {
@@ -1023,7 +1023,7 @@ export async function claimSharedRows(
  * no brand, no name or an unconfirmed owner saves with none.
  */
 export async function withResolvedProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   submitted: Garment,
   createdBy: string,
 ): Promise<Garment> {

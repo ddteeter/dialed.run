@@ -34,6 +34,7 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
+import type { PrimaryCoreDb } from "../../env";
 import { session as sessions } from "../../db/schema-auth";
 import { accountDeletions } from "../../db/schema-core";
 import { AccountLeavingError, AuthRequiredError } from "./auth-error";
@@ -114,7 +115,7 @@ function signInRefused(): APIError {
   );
 }
 
-export function deletionGate(db: Db): BetterAuthPlugin {
+export function deletionGate(db: PrimaryCoreDb): BetterAuthPlugin {
   return {
     id: "deletion-gate",
     init: () => ({

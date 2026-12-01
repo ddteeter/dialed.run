@@ -12,6 +12,7 @@ import {
   inArray,
   lt,
   lte,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -39,6 +40,7 @@ import { type EntryRunFields, countedUsefulOf } from "../entries";
 import { followingCount } from "./follows";
 import { captureException } from "../../ops/sentry";
 import {
+  heldPhotoStatus,
   isUnderReviewForAuthor,
   publicPhotoStatus,
   publiclyVisibleEntry,
@@ -285,12 +287,17 @@ async function hydrateEntries(
   // nobody else, so the condition is per-entry rather than per-page: one
   // feed mixes the viewer's own entries with everyone else's. In SQL,
   // because a row a stranger may not see is a row D1 should not scan.
+  // The author sees all but a photo a copyright takedown holds (D-130),
+  // as entry detail and the photo route do: they were told it was removed.
   const ownEntryIds = entryRows
     .filter((entry) => entry.userId === viewerId)
     .map((entry) => entry.id);
   const showable = or(
     eq(entryPhotos.screenStatus, publicPhotoStatus),
-    inArray(entryPhotos.entryId, ownEntryIds),
+    and(
+      inArray(entryPhotos.entryId, ownEntryIds),
+      ne(entryPhotos.screenStatus, heldPhotoStatus),
+    ),
   );
   const photosQuery = database
     .select()

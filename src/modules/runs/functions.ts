@@ -70,7 +70,7 @@ export const submitManualRun = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const { idempotencyKey, ...draft } = data;
-    return saveManualRun(coreDb(), userId, draft, idempotencyKey, {
+    return saveManualRun(primaryCoreDb(), userId, draft, idempotencyKey, {
       attach: attachObservation,
       keepAlive: waitUntil,
       report: captureException,
@@ -82,7 +82,7 @@ export const startFileImport = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return startFileUpload(
-      coreDb(),
+      primaryCoreDb(),
       env.IMPORTS,
       env.IMPORTS_QUEUE,
       {
@@ -111,7 +111,7 @@ export const getGarminPickerFn = createServerFn({ method: "GET" }).handler(
     const userId = await requireUserId();
     return garminPicker(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: garminConfigFor(env, userId),
         report: captureException,
       },
@@ -126,7 +126,7 @@ export const importGarminActivityFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     return importGarminActivity(
       {
-        db: coreDb(),
+        db: primaryCoreDb(),
         config: garminConfigFor(env, userId),
         report: captureException,
         importBucket: env.IMPORTS,
@@ -176,7 +176,7 @@ export const retimeRunFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => retimeRunInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return retimeRun(coreDb(), weather, userId, data);
+    return retimeRun(primaryCoreDb(), weather, userId, data);
   });
 // ---- Strava connect/disconnect (102 §6) ------------------------------
 //

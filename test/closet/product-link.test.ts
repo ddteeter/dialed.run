@@ -1,10 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import { brands, products, wardrobeItems } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   isTapListPlaceholder,
@@ -30,7 +29,7 @@ import { uniqueName } from "../unique-name";
  * confirmation owes the link, which `linkTypedGarments` pays.
  */
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 afterEach(() => {

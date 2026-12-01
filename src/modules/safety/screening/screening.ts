@@ -36,7 +36,7 @@ import {
   photoScreenings,
   wardrobeItems,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import {
   garmentOriginalKey,
   garmentVersionId,
@@ -63,7 +63,7 @@ function db() {
 Whether the classifier breaker is at its ceiling this hour (design 164).
 */
 async function isClassifierOver(now: number): Promise<boolean> {
-  const reading = await ceilingReading(db(), "classifier", now);
+  const reading = await ceilingReading(primaryCoreDb(), "classifier", now);
   return reading.isOver;
 }
 

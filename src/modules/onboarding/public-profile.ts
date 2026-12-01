@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
+import type { PrimaryCoreDb } from "../../env";
 import { userProfiles } from "../../db/schema-core";
 import { profileCacheTags, type PurgeTags } from "../../lib/cache-tags";
 import {
@@ -38,7 +39,7 @@ export interface PublicProfileState {
  * with `sharingDefaultRule`'s message on the field.
  */
 export async function saveSharing(
-  db: DrizzleD1Database,
+  db: PrimaryCoreDb,
   userId: string,
   input: SharingChoice,
 ): Promise<void> {

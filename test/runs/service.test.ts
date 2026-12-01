@@ -1,3 +1,4 @@
+import { primaryCoreDb } from "../../src/env";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { z } from "zod";
 import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import type { Ulid } from "../../src/lib/ids";
-import { coreDb } from "../../src/modules/runs/core-db";
 import {
   DUPLICATE_WINDOW_S,
   countRuns,
@@ -54,7 +54,7 @@ describe("initialWeatherStatus (D-24)", () => {
 
 describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
   it("indoor manual entry gets weather_status 'none' and no coordinates", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const created = await createManualRun(db, userId, {
       startedAt: START,
@@ -70,7 +70,7 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
   });
 
   it("outdoor entry without coords falls back to the user's home location", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await db.insert(userProfiles).values({ userId, lat: 44.98, lng: -93.27 });
 
@@ -88,7 +88,7 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
   });
 
   it("outdoor entry with no coords and no home location is 'failed' (manual-temp eligible)", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const created = await createManualRun(db, userId, {
       startedAt: START + 20_000,
@@ -101,7 +101,7 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
   });
 
   it("finds a duplicate exactly at the ±120s boundary and rejects just outside it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const startedAt = START + 30_000;
     await createManualRun(db, userId, {
@@ -128,7 +128,7 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
   });
 
   it("lists runs newest-first, scoped to the user", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await createManualRun(db, userId, {
       startedAt: START + 40_000,
@@ -163,7 +163,7 @@ describe("createManualRun, again", () => {
     } as const;
 
     it("returns the same run when the same key is submitted twice", async () => {
-      const db = coreDb();
+      const db = primaryCoreDb();
       const userId = newUlid();
       const key = newUlid();
 
@@ -179,7 +179,7 @@ describe("createManualRun, again", () => {
     });
 
     it("creates a second run for a different key", async () => {
-      const db = coreDb();
+      const db = primaryCoreDb();
       const userId = newUlid();
 
       const first = await createManualRun(db, userId, draft, newUlid());
@@ -189,7 +189,7 @@ describe("createManualRun, again", () => {
     });
 
     it("does not let one user's key collide with another's", async () => {
-      const db = coreDb();
+      const db = primaryCoreDb();
       const key = newUlid();
       const userA = newUlid();
       const userB = newUlid();
@@ -203,7 +203,7 @@ describe("createManualRun, again", () => {
     });
 
     it("still creates a run when no key is supplied", async () => {
-      const db = coreDb();
+      const db = primaryCoreDb();
       const userId = newUlid();
 
       const first = await createManualRun(db, userId, draft);
@@ -216,7 +216,7 @@ describe("createManualRun, again", () => {
 
 describe("what a manual run records", () => {
   it("keeps the effort and the title the runner typed", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const { id } = await createManualRun(db, userId, {
       startedAt: START,
@@ -243,7 +243,7 @@ describe("what a manual run records", () => {
   it("drops coordinates on an indoor run, even when they are given", async () => {
     // A treadmill run has no conditions to resolve, and storing the
     // coordinates would make it look like it did.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const { id, weatherStatus } = await createManualRun(db, userId, {
       startedAt: START + 1,
@@ -264,7 +264,7 @@ describe("what a manual run records", () => {
   it("falls back on the home location only when a coordinate is missing", async () => {
     // Both halves: a run with its own coordinates keeps them, and a run
     // with half of them takes the profile's rather than storing half.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await db.insert(userProfiles).values({ userId, lat: 10, lng: 20 });
 
@@ -311,7 +311,7 @@ describe("findDuplicateRun looks only at the caller's own runs", () => {
   it("never matches another runner's run at the same instant", async () => {
     // Two people starting a run in the same minute is ordinary. Treating
     // it as a duplicate would drop one of their imports.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const mine = newUlid();
     const theirs = newUlid();
     await createManualRun(db, theirs, {
@@ -328,13 +328,15 @@ describe("findDuplicateRun looks only at the caller's own runs", () => {
 
 describe("listRunSummaries", () => {
   it("answers with nothing for a runner who has logged nothing", async () => {
-    expect(await listRunSummaries(coreDb(), newUlid())).toStrictEqual([]);
+    expect(await listRunSummaries(primaryCoreDb(), newUlid())).toStrictEqual(
+      [],
+    );
   });
 });
 
 describe("getRun", () => {
   it("refuses to hand over another runner's run", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const owner = newUlid();
     const { id } = await createManualRun(db, owner, {
       startedAt: START + 1200,
@@ -349,7 +351,7 @@ describe("getRun", () => {
   });
 
   it("answers with nothing for a run that does not exist", async () => {
-    expect(await getRun(coreDb(), newUlid(), newUlid())).toBeUndefined();
+    expect(await getRun(primaryCoreDb(), newUlid(), newUlid())).toBeUndefined();
   });
 });
 
@@ -370,7 +372,7 @@ async function aRun(
   overrides: Partial<typeof runs.$inferInsert> = {},
 ): Promise<string> {
   const id = newUlid();
-  await coreDb()
+  await primaryCoreDb()
     .insert(runs)
     .values({
       id,
@@ -389,12 +391,16 @@ async function aRun(
 }
 
 async function statusOf(runId: string) {
-  const run = await getRun(coreDb(), (await ownerOf(runId)) ?? "", runId);
+  const run = await getRun(
+    primaryCoreDb(),
+    (await ownerOf(runId)) ?? "",
+    runId,
+  );
   return run?.weatherStatus;
 }
 
 async function ownerOf(runId: string): Promise<string | undefined> {
-  const [row] = await coreDb()
+  const [row] = await primaryCoreDb()
     .select({ userId: runs.userId })
     .from(runs)
     .where(eq(runs.id, runId));
@@ -435,7 +441,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       timeZone: "America/Chicago",
     });
 
-    const summary = await getRunSummary(coreDb(), userId, runId);
+    const summary = await getRunSummary(primaryCoreDb(), userId, runId);
 
     expect(summary).toStrictEqual({
       id: runId,
@@ -463,7 +469,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       deviceName: undefined,
       clockZone: "America/Chicago",
     });
-    const [listed] = await listRunSummaries(coreDb(), userId);
+    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
     expect(listed).toStrictEqual(summary);
   });
 
@@ -475,16 +481,16 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       lng: undefined,
       indoor: true,
     });
-    const before = await getRunSummary(coreDb(), userId, runId);
+    const before = await getRunSummary(primaryCoreDb(), userId, runId);
     expect(before?.conditions).toBeUndefined();
     expect(before?.clockZone).toBeUndefined();
 
-    await coreDb()
+    await primaryCoreDb()
       .insert(userProfiles)
       .values({ userId, timeZone: "America/Los_Angeles" });
-    const after = await getRunSummary(coreDb(), userId, runId);
+    const after = await getRunSummary(primaryCoreDb(), userId, runId);
     expect(after?.clockZone).toBe("America/Los_Angeles");
-    const [listed] = await listRunSummaries(coreDb(), userId);
+    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
     expect(listed?.clockZone).toBe("America/Los_Angeles");
   });
 
@@ -493,12 +499,12 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const runId = await aRun(userId, { startedAt: START + 7200 });
     await recordManualObservation(runId as Ulid, 12.5, "damp");
 
-    const [listed] = await listRunSummaries(coreDb(), userId);
+    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
     expect(listed?.weatherStatus).toBe("manual");
     expect(listed?.conditions?.tempC).toBe(12.5);
     expect(listed?.conditions?.isSetByYou).toBe(true);
     expect(listed?.conditions?.sky).toBe("damp");
-    const summary = await getRunSummary(coreDb(), userId, runId);
+    const summary = await getRunSummary(primaryCoreDb(), userId, runId);
     expect(summary?.conditions?.isSetByYou).toBe(true);
   });
 
@@ -509,7 +515,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const bare = await aRun(userId, { startedAt: START + 300 });
     const judgedEntry = newUlid();
     const kittedEntry = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(outfitEntries)
       .values([
         {
@@ -529,7 +535,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
         },
       ]);
 
-    const listed = await listRunSummaries(coreDb(), userId);
+    const listed = await listRunSummaries(primaryCoreDb(), userId);
 
     expect(
       listed.map((run) => [run.id, run.entryId, run.hasVerdict, run.verdict]),
@@ -554,7 +560,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       weatherStatus: "pending",
     });
 
-    const listed = await listRunSummaries(coreDb(), userId);
+    const listed = await listRunSummaries(primaryCoreDb(), userId);
     const byId = new Map(listed.map((run) => [run.id, run]));
 
     expect(byId.get(failed)?.canSetConditions).toBe(true);
@@ -569,7 +575,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     }
     await aRun(newUlid());
 
-    const listed = await listRunSummaries(coreDb(), userId);
+    const listed = await listRunSummaries(primaryCoreDb(), userId);
 
     expect(listed).toHaveLength(50);
     expect(listed[0]?.startedAt).toBe(START + 50);
@@ -578,7 +584,9 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
 
   it("answers nothing for another runner's run", async () => {
     const runId = await aRun(newUlid());
-    expect(await getRunSummary(coreDb(), newUlid(), runId)).toBeUndefined();
+    expect(
+      await getRunSummary(primaryCoreDb(), newUlid(), runId),
+    ).toBeUndefined();
   });
 
   it("never lends a run someone else's hand-set band in the same place and hour", async () => {
@@ -590,10 +598,10 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const userId = newUlid();
     const mine = await aRun(userId, { startedAt });
 
-    const [listed] = await listRunSummaries(coreDb(), userId);
+    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
     expect(listed?.id).toBe(mine);
     expect(listed?.conditions).toBeUndefined();
-    const summary = await getRunSummary(coreDb(), userId, mine);
+    const summary = await getRunSummary(primaryCoreDb(), userId, mine);
     expect(summary?.conditions).toBeUndefined();
   });
 
@@ -618,11 +626,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       weatherStatus: "attached",
     });
 
-    const mine = await getRunSummary(coreDb(), firstRunner, first);
+    const mine = await getRunSummary(primaryCoreDb(), firstRunner, first);
     expect(mine?.weatherStatus).toBe("manual");
     expect(mine?.conditions?.tempC).toBe(12.5);
     expect(mine?.conditions?.isSetByYou).toBe(true);
-    const theirs = await getRunSummary(coreDb(), secondRunner, second);
+    const theirs = await getRunSummary(primaryCoreDb(), secondRunner, second);
     expect(theirs?.conditions?.tempC).toBe(3);
     expect(theirs?.conditions?.isSetByYou).toBe(false);
   });
@@ -634,7 +642,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       weatherStatus: "manual",
     });
 
-    const [listed] = await listRunSummaries(coreDb(), userId);
+    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
     expect(listed?.weatherStatus).toBe("manual");
     expect(listed?.conditions).toBeUndefined();
   });
@@ -656,7 +664,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
     // Someone else's November run is no part of it.
     await aRun(newUlid(), { startedAt: at(10, 15) });
 
-    const page = await listRunPage(coreDb(), userId, 2);
+    const page = await listRunPage(primaryCoreDb(), userId, 2);
 
     expect(page.runs.map((run) => run.startedAt)).toEqual([
       at(11, 2),
@@ -675,7 +683,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
       await aRun(userId, { startedAt });
     }
 
-    const page = await listRunPage(coreDb(), userId, 3);
+    const page = await listRunPage(primaryCoreDb(), userId, 3);
 
     expect(page.cutMonth).toStrictEqual({ month: "November 2026", count: 2 });
   });
@@ -686,7 +694,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
     const userId = newUlid();
     await aRun(userId, { startedAt: at(10, 20) });
 
-    const page = await listRunPage(coreDb(), userId, 0);
+    const page = await listRunPage(primaryCoreDb(), userId, 0);
 
     expect(page.runs).toEqual([]);
     expect(page.total).toBe(1);
@@ -698,7 +706,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
     await aRun(userId, { startedAt: at(10, 20) });
     await aRun(userId, { startedAt: at(10, 10) });
 
-    const page = await listRunPage(coreDb(), userId, 2);
+    const page = await listRunPage(primaryCoreDb(), userId, 2);
 
     expect(page.runs).toHaveLength(2);
     expect(page.total).toBe(2);
@@ -707,7 +715,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
 
   it("reads the cut month on each run's own clock, as the list does", async () => {
     const userId = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(userProfiles)
       .values({ userId, timeZone: "America/Chicago" });
     // Nov 1, 05:00 UTC is midnight in Chicago: November. An hour before
@@ -722,7 +730,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
       await aRun(userId, { startedAt });
     }
 
-    const page = await listRunPage(coreDb(), userId, 2);
+    const page = await listRunPage(primaryCoreDb(), userId, 2);
 
     expect(page.cutMonth).toStrictEqual({ month: "November 2026", count: 1 });
   });
@@ -733,7 +741,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
     await aRun(userId, { startedAt: at(10, 20) });
     await aRun(userId, { startedAt: at(10, 20) });
 
-    const page = await listRunPage(coreDb(), userId, 2);
+    const page = await listRunPage(primaryCoreDb(), userId, 2);
 
     expect(page.total).toBe(3);
     expect(page.cutMonth).toStrictEqual({ month: "November 2026", count: 2 });
@@ -752,7 +760,7 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
       await aRun(userId, { startedAt });
     }
 
-    const page = await listRunPage(coreDb(), userId, 2);
+    const page = await listRunPage(primaryCoreDb(), userId, 2);
 
     expect(page.cutMonth).toStrictEqual({ month: "December 2026", count: 3 });
   });
@@ -761,12 +769,12 @@ describe("listRunPage: the runs list past its fifty (R58·299)", () => {
 describe("countRuns: what disconnecting Strava keeps", () => {
   it("counts the runner's own runs, and no one else's", async () => {
     const userId = newUlid();
-    expect(await countRuns(coreDb(), userId)).toBe(0);
+    expect(await countRuns(primaryCoreDb(), userId)).toBe(0);
     await aRun(userId, { startedAt: START + 1 });
     await aRun(userId, { startedAt: START + 2 });
     await aRun(newUlid());
 
-    expect(await countRuns(coreDb(), userId)).toBe(2);
+    expect(await countRuns(primaryCoreDb(), userId)).toBe(2);
   });
 });
 
@@ -777,7 +785,7 @@ describe("didSetRunConditions: R2b's pick", () => {
     const weather = fakeWeather();
 
     expect(
-      await didSetRunConditions(coreDb(), weather, userId, runId, {
+      await didSetRunConditions(primaryCoreDb(), weather, userId, runId, {
         bandFloorC: 10,
         sky: "rain",
       }),
@@ -796,7 +804,7 @@ describe("didSetRunConditions: R2b's pick", () => {
 
     for (const runId of [attached, nowhere, theirs]) {
       expect(
-        await didSetRunConditions(coreDb(), weather, userId, runId, {
+        await didSetRunConditions(primaryCoreDb(), weather, userId, runId, {
           bandFloorC: 10,
           sky: "rain",
         }),
@@ -818,9 +826,9 @@ describe("didRetryRunWeather: R2b's Try again", () => {
       },
     };
 
-    expect(await didRetryRunWeather(coreDb(), weather, userId, runId)).toBe(
-      true,
-    );
+    expect(
+      await didRetryRunWeather(primaryCoreDb(), weather, userId, runId),
+    ).toBe(true);
     // Pending before the attempt: that is the marker the hourly cron
     // re-drives if this one comes to nothing.
     expect(statusWhenAsked).toStrictEqual(["pending"]);
@@ -833,12 +841,12 @@ describe("didRetryRunWeather: R2b's Try again", () => {
     const attached = await aRun(userId, { weatherStatus: "attached" });
     const theirs = await aRun(newUlid());
 
-    expect(await didRetryRunWeather(coreDb(), weather, userId, attached)).toBe(
-      false,
-    );
-    expect(await didRetryRunWeather(coreDb(), weather, userId, theirs)).toBe(
-      false,
-    );
+    expect(
+      await didRetryRunWeather(primaryCoreDb(), weather, userId, attached),
+    ).toBe(false);
+    expect(
+      await didRetryRunWeather(primaryCoreDb(), weather, userId, theirs),
+    ).toBe(false);
     expect(weather.attached).toHaveLength(0);
     expect(await statusOf(attached)).toBe("attached");
   });
@@ -851,7 +859,7 @@ function retime(
   runId: string,
   startedAt: number,
 ) {
-  return retimeRun(coreDb(), weather, userId, { runId, startedAt });
+  return retimeRun(primaryCoreDb(), weather, userId, { runId, startedAt });
 }
 
 describe("retimeRun: A1's time correction", () => {
@@ -862,7 +870,7 @@ describe("retimeRun: A1's time correction", () => {
 
     expect(await retime(weather, userId, runId, START - 5400)).toBe("moved");
 
-    const run = await getRun(coreDb(), userId, runId);
+    const run = await getRun(primaryCoreDb(), userId, runId);
     expect(run?.startedAt).toBe(START - 5400);
     expect(run?.weatherStatus).toBe("pending");
     expect(weather.attached).toStrictEqual([runId]);
@@ -879,7 +887,7 @@ describe("retimeRun: A1's time correction", () => {
 
     expect(await retime(weather, userId, runId, START + 600)).toBe("moved");
 
-    const run = await getRun(coreDb(), userId, runId);
+    const run = await getRun(primaryCoreDb(), userId, runId);
     expect(run?.startedAt).toBe(START + 600);
     expect(run?.weatherStatus).toBe("failed");
     expect(weather.attached).toHaveLength(0);
@@ -913,7 +921,7 @@ describe("retimeRun: A1's time correction", () => {
     expect(await retime(fakeWeather(), newUlid(), runId, START + 600)).toBe(
       "refused",
     );
-    const run = await getRun(coreDb(), owner, runId);
+    const run = await getRun(primaryCoreDb(), owner, runId);
     expect(run?.startedAt).toBe(START);
   });
 
@@ -922,7 +930,7 @@ describe("retimeRun: A1's time correction", () => {
     // 07:00 in Chicago; 23:59 Chicago the same day is allowed, 00:00 the
     // next day is not.
     const userId = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(userProfiles)
       .values({ userId, timeZone: "America/Chicago" });
     const runId = await aRun(userId, { weatherStatus: "attached" });
@@ -931,14 +939,14 @@ describe("retimeRun: A1's time correction", () => {
     const nextDay = lastMinute + 60;
 
     expect(await retime(weather, userId, runId, nextDay)).toBe("refused");
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START,
       weatherStatus: "attached",
     });
     expect(weather.attached).toHaveLength(0);
 
     expect(await retime(weather, userId, runId, lastMinute)).toBe("moved");
-    const moved = await getRun(coreDb(), userId, runId);
+    const moved = await getRun(primaryCoreDb(), userId, runId);
     expect(moved?.startedAt).toBe(lastMinute);
   });
 
@@ -948,7 +956,7 @@ describe("retimeRun: A1's time correction", () => {
     // move below is the same day on one clock and another on the other,
     // and Tokyo's clock decides both.
     const userId = newUlid();
-    await coreDb()
+    await primaryCoreDb()
       .insert(userProfiles)
       .values({ userId, timeZone: "America/Chicago" });
     const tokyo = { lat: 35.68, lng: 139.69 };
@@ -966,10 +974,10 @@ describe("retimeRun: A1's time correction", () => {
     // 13:59 on the 12th in Tokyo; 23:59 on the 11th in Chicago.
     const chicagoDayBefore = Math.floor(Date.UTC(2025, 7, 12, 4, 59) / 1000);
 
-    const summary = await getRunSummary(coreDb(), userId, runId);
+    const summary = await getRunSummary(primaryCoreDb(), userId, runId);
     expect(summary?.clockZone).toBe("Asia/Tokyo");
     expect(await retime(weather, userId, runId, tokyoNextDay)).toBe("refused");
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START,
       weatherStatus: "attached",
     });
@@ -978,7 +986,7 @@ describe("retimeRun: A1's time correction", () => {
     expect(await retime(weather, userId, runId, chicagoDayBefore)).toBe(
       "moved",
     );
-    const moved = await getRun(coreDb(), userId, runId);
+    const moved = await getRun(primaryCoreDb(), userId, runId);
     expect(moved?.startedAt).toBe(chicagoDayBefore);
     expect(weather.attached).toStrictEqual([runId]);
   });
@@ -996,10 +1004,10 @@ describe("retimeRun: A1's time correction", () => {
       timeZone: "America/Chicago",
     };
 
-    expect(await retimeRun(coreDb(), fakeWeather(), userId, request)).toBe(
-      "refused",
-    );
-    const run = await getRun(coreDb(), userId, runId);
+    expect(
+      await retimeRun(primaryCoreDb(), fakeWeather(), userId, request),
+    ).toBe("refused");
+    const run = await getRun(primaryCoreDb(), userId, runId);
     expect(run?.startedAt).toBe(START);
   });
 
@@ -1012,7 +1020,7 @@ describe("retimeRun: A1's time correction", () => {
 
     expect(await retime(weather, userId, runId, START)).toBe("moved");
 
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START,
       weatherStatus: "attached",
     });
@@ -1030,7 +1038,7 @@ describe("retimeRun: A1's time correction", () => {
       "no-weather",
     );
     // Nothing to put back: this call did not move it.
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START,
     });
 
@@ -1050,7 +1058,7 @@ describe("retimeRun: A1's time correction", () => {
     );
 
     expect(weather.attached).toStrictEqual([runId]);
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START,
       weatherStatus: "attached",
     });
@@ -1065,7 +1073,7 @@ describe("retimeRun: A1's time correction", () => {
       const runId = await aRun(userId, { weatherStatus: "failed" });
       const racing = {
         attach: async () => {
-          await coreDb()
+          await primaryCoreDb()
             .update(runs)
             .set({ weatherStatus: settled })
             .where(eq(runs.id, runId));
@@ -1076,7 +1084,7 @@ describe("retimeRun: A1's time correction", () => {
       expect(await retime(racing, userId, runId, START + 1800)).toBe(
         "no-weather",
       );
-      expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+      expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
         startedAt: START + 1800,
         weatherStatus: settled,
       });
@@ -1092,7 +1100,7 @@ describe("retimeRun: A1's time correction", () => {
     expect(
       await retime(fakeWeather("awaiting-hours"), userId, runId, START + 1800),
     ).toBe("moved");
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START + 1800,
       weatherStatus: "pending",
     });
@@ -1106,7 +1114,7 @@ describe("retimeRun: A1's time correction", () => {
     expect(
       await retime(fakeWeather("manual"), userId, runId, START + 1800),
     ).toBe("moved");
-    expect(await getRun(coreDb(), userId, runId)).toMatchObject({
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START + 1800,
     });
   });

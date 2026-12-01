@@ -11,6 +11,7 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
+import type { PrimaryCoreDb } from "../../env";
 import { passwordAttempts } from "../../db/schema-core";
 import { PASSWORD_ATTEMPTS_PER_WINDOW } from "../../lib/contracts";
 import { nowSeconds } from "../../lib/now";
@@ -120,7 +121,7 @@ async function claimAttempt(
 export async function checkOwnPassword(
   check: Readonly<{
     auth: PasswordAuth;
-    db: Db;
+    db: PrimaryCoreDb;
     userId: string;
     headers: Headers;
   }>,

@@ -7,7 +7,8 @@
  * picker UI on top of `TAP_LISTS`; this module owns the schema and the
  * write.
  */
-import type { drizzle } from "drizzle-orm/d1";
+
+import type { PrimaryCoreDb } from "../../env";
 import { z } from "zod";
 
 import { garmentSchema } from "../../lib/contracts";
@@ -16,8 +17,6 @@ import { createItem } from "./service";
 import type { WardrobeItemRow } from "./service";
 import { climateBands, tapList } from "./tap-list-data";
 import type { ClimateBand, TapListEntry } from "./tap-list-data";
-
-type Db = ReturnType<typeof drizzle>;
 
 export { climateBands, tapList, TAP_LIST_FOLD } from "./tap-list-data";
 export { isTapListPlaceholder } from "./tap-list-placeholder";
@@ -62,7 +61,7 @@ export type { TapListSelection } from "../../lib/contracts";
  * blocks on a stale client-side list.
  */
 export async function addFromTapList(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   selection: TapListSelection,
 ): Promise<WardrobeItemRow[]> {

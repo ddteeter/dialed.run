@@ -10,7 +10,7 @@ import type { SQL } from "drizzle-orm";
 
 import { gaveUpClear, gaveUpUpsert } from "../ops/gave-up";
 import { gaveUp, imports, runs } from "../../db/schema-core";
-import { coreDb, primaryCoreDb } from "../../env";
+import { primaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import type { ManualSky } from "../../lib/contracts";
 import type { Ulid } from "../../lib/ids";
@@ -194,7 +194,7 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   // it reads the primary (D-123, design 143); outside a request it is
   // the primary anyway.
   pinPrimary("weather");
-  const [run] = await coreDb()
+  const [run] = await primaryCoreDb()
     .select()
     .from(runs)
     .where(eq(runs.id, runId))
@@ -312,9 +312,10 @@ export async function recordManualObservation(
   sky?: ManualSky,
 ): Promise<void> {
   // A stale miss here would record a manual band beside a real
-  // observation (D-123, design 143).
+  // observation (D-123, design 143). The run is read on the primary too:
+  // whether it is resolved decides the write.
   pinPrimary("weather");
-  const [run] = await coreDb()
+  const [run] = await primaryCoreDb()
     .select()
     .from(runs)
     .where(eq(runs.id, runId))

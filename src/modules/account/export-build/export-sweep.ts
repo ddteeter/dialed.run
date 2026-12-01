@@ -8,17 +8,15 @@
  * purge documents): the dispatch runs it on the hourly firing.
  */
 import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/d1";
 
 import { dataExports } from "../../../db/schema-core";
-import { coreDb, env } from "../../../env";
+import { env, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { EXPORT_LINK_TTL_S } from "../../../lib/contracts/data-export";
 import { nowSeconds } from "../../../lib/now";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { captureException } from "../../ops/sentry";
 import { exportKeyFor, type ExportQueue } from "../data";
 
-type Db = ReturnType<typeof drizzle>;
 type Report = (error: unknown, context: Record<string, string>) => void;
 
 /**
@@ -40,7 +38,7 @@ export const EXPORT_STALL_S = 15 * 60;
 export const EXPORT_LEASE_S = 60 * 60;
 
 export interface SweepDeps {
-  readonly db: Db;
+  readonly db: PrimaryCoreDb;
   readonly bucket: Pick<R2Bucket, "delete">;
   /**
   `EXPORTS_QUEUE`: the re-send of an export whose send or message was lost.
@@ -52,7 +50,7 @@ export interface SweepDeps {
 
 function liveSweepDeps(): SweepDeps {
   return {
-    db: coreDb(),
+    db: primaryCoreDb(),
     bucket: env.IMPORTS,
     queue: env.EXPORTS_QUEUE,
     report: captureException,

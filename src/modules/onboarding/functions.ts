@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { coreDb, waitUntil } from "../../env";
+import { coreDb, primaryCoreDb, waitUntil } from "../../env";
 import { cityLookupInput, placeInput } from "../../lib/contracts/city-lookup";
 import { isFirstPartyRequest } from "../../lib/fetch-site";
 import { nowSeconds } from "../../lib/now";
@@ -147,7 +147,9 @@ export const saveUnitsFn = createServerFn({ method: "POST" })
  */
 export const saveSharingFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => sharingInput.parse(data))
-  .handler(async ({ data }) => saveSharing(db(), await requireUserId(), data));
+  .handler(async ({ data }) =>
+    saveSharing(primaryCoreDb(), await requireUserId(), data),
+  );
 
 /**
  * Settings › Privacy's PUBLIC PROFILE switches (round 41 #86b), saved as
@@ -232,7 +234,9 @@ export const namingOfferQuery = createServerFn({ method: "GET" }).handler(
 export const nameGarmentFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => nameGarmentInput.parse(data))
   .handler(async ({ data }) =>
-    namedResult(await nameItem(db(), await requireUserId(), data.itemId, data)),
+    namedResult(
+      await nameItem(primaryCoreDb(), await requireUserId(), data.itemId, data),
+    ),
   );
 
 export const namingSuggestionsQuery = createServerFn({ method: "GET" })

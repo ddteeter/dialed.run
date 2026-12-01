@@ -69,6 +69,8 @@ function FeedPage() {
     <BelledLayout {...bell}>
       <Feed
         items={page.items}
+        nextCursor={page.nextCursor}
+        loadPage={followingFeedQuery}
         followeeCount={page.followeeCount}
         now={now}
         units={units}

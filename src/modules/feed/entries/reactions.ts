@@ -10,7 +10,7 @@ import {
   reactions,
   userProfiles,
 } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import { countOf, countWhere } from "../conditions";
 import { entryVisibleTo, runnerInStanding } from "../../safety/rules";
@@ -30,8 +30,9 @@ async function assertVisible(entryId: string, viewerId: string): Promise<void> {
   // Reacting to a hidden entry would leak that it exists, and would put a
   // count on something a reviewer may be about to remove. The one rule
   // decides, in the WHERE (task 128): a blocked pair cannot mark each
-  // other's entries, nor can a runner mark a banned author's.
-  const [entry] = await db()
+  // other's entries, nor can a runner mark a banned author's. On the
+  // primary, since it authorizes the mark (#1324).
+  const [entry] = await primaryCoreDb()
     .select({ id: outfitEntries.id })
     .from(outfitEntries)
     .where(and(eq(outfitEntries.id, entryId), entryVisibleTo(viewerId)))
@@ -83,7 +84,8 @@ export async function setUsefulReaction(
   userId: string,
   isUseful: boolean,
 ): Promise<UsefulOutcome> {
-  const database = db();
+  // The primary, since the check below authorizes the write (#1324).
+  const database = primaryCoreDb();
   // Taking a mark back always works (SA-L02, owner 2026-11-15): it tells
   // the runner nothing the mark they made did not, and a block made after
   // marking must not leave their mark stuck on the author's kit.
