@@ -1,7 +1,7 @@
 /**
- * E1's compact line (FEED-9; round 25, "Elsewhere": *"E1's compact line
- * becomes '18 runners logged 44° and damp in the last 3 days.'"*): how many
- * runners logged the viewer's conditions.
+ * E1's compact line (FEED-9; round 25, "Elsewhere", in R65·383's
+ * feels-like words: *"18 runners logged feels 36° damp in the last 3
+ * days."*): how many runners logged the viewer's conditions.
  *
  * The same match as Your conditions — the one consensus, not a second
  * count — from the place the profile saved. E1 never asks for a location:
@@ -10,8 +10,8 @@
  *
  * **Late, on purpose** (owner, 2026-11-30). The reading for now can cost a
  * provider call (design 306), so the Following feed's loader hands this
- * over unawaited and the line fills in when it arrives; the posts never
- * wait for it.
+ * over unawaited; the posts never wait for it. It comes in only while the
+ * reader hasn't moved (R65·383, `useLateLine`).
  *
  * Index-backed: the profile by its primary key (`conditionsHomeStatement`),
  * the reading by the forecast cache's key, and the entries on

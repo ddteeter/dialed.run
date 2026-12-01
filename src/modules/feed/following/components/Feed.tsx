@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import {
@@ -16,7 +16,10 @@ import { isProvidersReading } from "../../conditions/strip";
 import type { FeedCursor, FeedItem } from "../feed";
 import { isBacklogWorthOpening } from "../../route-decisions";
 import type { CompactConditions as CompactConditionsResult } from "../../consensus/compact-conditions";
-import { LateCompactConditions } from "../../consensus/components/CompactConditions";
+import {
+  CompactConditions,
+  useLateLine,
+} from "../../consensus/components/CompactConditions";
 import { ConditionsTab } from "../../consensus/components/ConditionsTab";
 import { PostCard } from "./PostCard";
 import { ShowMore, useFeedPages } from "./ShowMore";
@@ -90,7 +93,8 @@ export interface FeedProps {
   /**
   E1's compact line (FEED-9): the viewer's conditions matched, or nothing —
   no saved place, no reading there, too few runners. A promise the loader
-  did not wait for (owner, 2026-11-30): the line fills in when it settles.
+  did not wait for (owner, 2026-11-30), let in only as R65·383 allows
+  (`useLateLine`).
   */
   compact: Promise<CompactConditionsResult | undefined>;
 }
@@ -112,6 +116,10 @@ export function Feed(props: Readonly<FeedProps>) {
   // after — and a tab fixed at first render would keep the stale answer.
   const [chosen, setTab] = useState<FeedTab | undefined>();
   const tab = chosen ?? defaultFeedTab(followeeCount);
+  // Held here rather than in the tab, so switching tabs keeps what this
+  // load decided about the late line (R65·383).
+  const list = useRef<HTMLDivElement>(null);
+  const line = useLateLine(props.compact, list);
 
   return (
     // `mx-auto` below 720 only, for DS3's reason: a reflowed column is
@@ -180,7 +188,8 @@ export function Feed(props: Readonly<FeedProps>) {
       </div>
       {tab === "following" ? (
         <FollowingTab
-          compact={props.compact}
+          line={line}
+          list={list}
           page={{
             items,
             nextCursor: props.nextCursor,
@@ -203,7 +212,8 @@ export function Feed(props: Readonly<FeedProps>) {
 
 // fallow-ignore-next-line code-duplication -- a many-prop signature that matches runs/imports/components/ParsedCard.tsx only by destructuring one prop per line; one is the Following tab, the other a parsed run, and they share nothing to extract
 function FollowingTab({
-  compact,
+  line,
+  list,
   page,
   followeeCount,
   now,
@@ -211,7 +221,14 @@ function FollowingTab({
   setUseful,
   onConditions,
 }: Readonly<{
-  compact: Promise<CompactConditionsResult | undefined>;
+  /**
+  E1's compact line, once `useLateLine` has let it in.
+  */
+  line: CompactConditionsResult | undefined;
+  /**
+  The list's element, for whether anything in it has focus.
+  */
+  list: RefObject<HTMLDivElement | null>;
   /**
   The loader's page, and how to ask for the ones after it.
   */
@@ -249,13 +266,15 @@ function FollowingTab({
     );
   }
   return (
-    <div data-part="feed" className="flex flex-col gap-5">
+    <div ref={list} data-part="feed" className="flex flex-col gap-5">
       <FormStatus>{status}</FormStatus>
-      <LateCompactConditions
-        line={compact}
-        units={units}
-        isCreditRepeated={firstCredited !== -1}
-      />
+      {line === undefined ? undefined : (
+        <CompactConditions
+          result={line}
+          units={units}
+          isCreditRepeated={firstCredited !== -1}
+        />
+      )}
       {/* R55·205: posts are split by an 8 --tint band, stronger than any
           rule inside one. On a phone the list steps out of the column's
           gutter and each post puts it back (PostCard's `px-5`), so the

@@ -1,11 +1,11 @@
 import { counted } from "../../../../lib/counted";
-import { Suspense, use } from "react";
-import type { JSX } from "react";
+import { useEffect, useState } from "react";
+import type { JSX, RefObject } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { WeatherAttribution } from "../../../../ui";
 import type { CompactConditions as Matched } from "../compact-conditions";
-import { matchedConditions, SameConditionsEyebrow } from "./ConditionsTab";
+import { feelsConditions, SameConditionsEyebrow } from "./ConditionsTab";
 
 /**
  * E1's compact line (FEED-9), composed as the E2 frame draws it on
@@ -41,7 +41,7 @@ export function CompactConditions({
       >
         <SameConditionsEyebrow band={result.band} units={units} />
         <p className="m-0 text-body font-semibold">
-          {`${counted(result.runners, "runner", "runners")} logged ${matchedConditions(result.band, units)} ${when}.`}
+          {`${counted(result.runners, "runner", "runners")} logged ${feelsConditions(result.band, units)} ${when}.`}
         </p>
       </div>
       <WeatherAttribution isRepeat={isCreditRepeated} />
@@ -50,47 +50,44 @@ export function CompactConditions({
 }
 
 /**
- * The line as the Following feed's loader hands it over: a promise it did
- * not wait for (owner, 2026-11-30), because the reading for now can cost a
- * provider call (design 306). Nothing is drawn until it settles, and
- * nothing after when there is no match; it appears when ready. The
- * promise never rejects (`compactConditions`).
+ * The line the Following feed's loader handed over as a promise it did not
+ * wait for (owner, 2026-11-30; design 306), as R65·383 lets it in: only if
+ * it arrives while the page is at its top and nothing in the Following list
+ * (`feed`) has focus. Otherwise it is dropped for that load, so nothing
+ * ever pushes the posts out from under a reader. No space is held for it,
+ * no placeholder or motion, and nothing announces it.
+ *
+ * Decided on the client only, after hydration: a line the server streamed
+ * in would be swapped in by React's inline script, which no check sees.
+ * A new load decides again; until it settles, the last decision stands,
+ * so a refresh never takes a line away from under a scrolled reader. The
+ * promise never rejects (`lineOrNothing`).
  */
-export function LateCompactConditions({
-  line,
-  units,
-  isCreditRepeated,
-}: Readonly<{
-  line: Promise<Matched | undefined>;
-  units: Units;
-  isCreditRepeated: boolean;
-}>): JSX.Element {
-  return (
-    <Suspense>
-      <SettledLine
-        line={line}
-        units={units}
-        isCreditRepeated={isCreditRepeated}
-      />
-    </Suspense>
-  );
+export function useLateLine(
+  line: Promise<Matched | undefined>,
+  feed: RefObject<HTMLElement | null>,
+): Matched | undefined {
+  const [kept, keep] = useState<Matched>();
+  useEffect(() => {
+    let isCurrent = true;
+    void line.then((result) => {
+      if (isCurrent && isUndisturbed(feed.current)) keep(result);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [line, feed]);
+  return kept;
 }
 
-function SettledLine({
-  line,
-  units,
-  isCreditRepeated,
-}: Readonly<{
-  line: Promise<Matched | undefined>;
-  units: Units;
-  isCreditRepeated: boolean;
-}>) {
-  const result = use(line);
-  return result === undefined ? undefined : (
-    <CompactConditions
-      result={result}
-      units={units}
-      isCreditRepeated={isCreditRepeated}
-    />
+/**
+ * At the page's top, with focus outside the list: a line inserted above the
+ * posts now moves nothing the reader is on. Under a pixel counts as the
+ * top, since a zoomed page can rest a fraction of one down.
+ */
+function isUndisturbed(feed: HTMLElement | null): boolean {
+  return (
+    globalThis.scrollY < 1 &&
+    feed?.contains(globalThis.document.activeElement) !== true
   );
 }

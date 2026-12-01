@@ -262,6 +262,23 @@ export function matchedConditions(band: ConsensusBand, units: Units): string {
 }
 
 /**
+ * The same, in the app's drawn feels-like form: `feels 36° damp` (D-212),
+ * as the kit picker's chip says it. E1's compact line speaks this way
+ * (R65·383).
+ */
+export function feelsConditions(band: ConsensusBand, units: Units): string {
+  return measuredLine(
+    [
+      [
+        { kind: "temp", tempC: band.feelsC, feels: "feels" },
+        { kind: "word", word: PRECIP_WORD[band.precip] },
+      ],
+    ],
+    units,
+  ).shown;
+}
+
+/**
  * Round 25: `SAME CONDITIONS · FEELS [41–47°] · DAMP · 3 DAYS`. Only the
  * two things matched are named — no wind, and no place, because the match
  * ignores where a run was (owner, 2026-09-24). The empty state draws it
