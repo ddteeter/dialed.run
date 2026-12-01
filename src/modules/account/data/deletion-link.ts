@@ -276,7 +276,12 @@ export async function confirmDeletionLink(
         to: { userId },
         template: { kind: "deletion_scheduled", day, closed: true },
       },
-      { dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}` },
+      // The deletion it names (#1334): Keep and a new request since leave
+      // it unsent.
+      {
+        dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}`,
+        generation: purgeAfter,
+      },
     ),
   );
   // The claim this batch writes, and no earlier one.
@@ -336,6 +341,12 @@ function deletionWhileClosed(
  * as an age closure's all the same (`closedUnder18At`). `isForAge` false is
  * every other closure, which schedules nothing and leaves the email to
  * the ban's.
+ *
+ * **Held to the deletion its read saw** (#1377), so the email's day is
+ * always the row's: the marker only on the row with the date read, or a
+ * fresh row only where there was none. Each is guarded, and the closure's
+ * batch is run guarded, so a request or a Keep in between closes nothing
+ * and owes nothing, and the Desk is told the account changed.
  */
 export interface AgeClosure {
   readonly writes: (database: Db) => BatchItem<"sqlite">[];
@@ -349,12 +360,12 @@ export async function ageClosure(
   now = nowSeconds(),
 ): Promise<AgeClosure> {
   if (!isForAge) return { writes: () => [], email: undefined };
-  const fresh = now + DELETION_GRACE_S;
-  // The email's date only. The row's is decided in the statement (#1345):
-  // a pending row still there when the batch runs keeps its own, and one
-  // the runner withdrew since this read never lends it hers.
   const pending = await pendingDeletionOf(db, userId);
-  const purgeAfter = pending?.purgeAfter ?? fresh;
+  const purgeAfter = pending?.purgeAfter ?? now + DELETION_GRACE_S;
+  const theRowRead = and(
+    eq(accountDeletions.userId, userId),
+    eq(accountDeletions.purgeAfter, purgeAfter),
+  );
   const stored = await firstColumnWhere(
     db,
     userProfiles,
@@ -365,22 +376,30 @@ export async function ageClosure(
   const day = deletionDay(purgeAfter, await viewerZone(db, userId));
   return {
     writes: (database) => [
-      // A runner who had asked keeps their cause and date: only the
-      // marker is set, so the purge still knows the closure was for age.
-      // A fresh row is always a week on, whatever the read saw.
-      database
-        .insert(accountDeletions)
-        .values({
-          userId,
-          requestedAt: now,
-          purgeAfter: fresh,
-          cause: "under_18",
-          closedUnder18At: now,
-        })
-        .onConflictDoUpdate({
-          target: accountDeletions.userId,
-          set: { closedUnder18At: now },
-        }),
+      ...guarded(
+        database,
+        pending === undefined
+          ? // None pending: a fresh row, a week on, and none if the runner
+            // asked since the read.
+            database
+              .insert(accountDeletions)
+              .values({
+                userId,
+                requestedAt: now,
+                purgeAfter,
+                cause: "under_18",
+                closedUnder18At: now,
+              })
+              .onConflictDoNothing()
+          : // A runner who had asked keeps their cause and date: only the
+            // marker is set, so the purge still knows the closure was for
+            // age, and only on the deletion the read saw.
+            database
+              .update(accountDeletions)
+              .set({ closedUnder18At: now })
+              .where(theRowRead),
+        "age-deletion",
+      ),
     ],
     email: emailDebt(
       {

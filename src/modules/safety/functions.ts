@@ -308,15 +308,16 @@ export const banUserAction = createServerFn({ method: "POST" })
       isAgeClosure(data.rule),
     );
     // The ban's email, owed in the ban's batch, then the fast path. A
-    // close the page's view no longer holds for writes nothing (#1286).
+    // close the page's view no longer holds for writes nothing and is
+    // refused (#1286, #1377).
     const debt = oweOutbox(age.email ?? banEmail(ban));
-    const { isClosed } = await banUser(
+    await banUser(
       ban,
       purgePublicPages,
       (database) => [...age.writes(database), outboxInsert(database, debt)],
       () => settleOwedEmail(primaryCoreDb(), debt),
     );
-    return { banned: isClosed };
+    return { banned: true };
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { session, user } from "../../src/db/schema-auth";
 import {
+  accountDeletions,
   moderationActions,
   notifications,
   outbox,
@@ -11,6 +12,11 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
+import { ageClosure } from "../../src/modules/account/data";
+import {
+  ControlRefusal,
+  controlRefusalMessage,
+} from "../../src/lib/control-refusal";
 import { newUlid } from "../../src/lib/ids";
 import {
   outboxInsert,
@@ -78,6 +84,23 @@ async function signedInUser(sessions = 2): Promise<string> {
  * `bans.ts` a clone of `feed/entries/reactions.ts`'s count — a shape that shows up
  * whenever a query exists only to be counted.)
  */
+/**
+ * A close refused because the account is not as the page showed it, in
+ * the sentence Close account's band says (#1377).
+ */
+async function expectChanged(close: Promise<void>): Promise<void> {
+  let refused: unknown;
+  try {
+    await close;
+  } catch (error) {
+    refused = error;
+  }
+  expect(refused).toBeInstanceOf(ControlRefusal);
+  expect(controlRefusalMessage(refused)).toBe(
+    "This account changed since the page loaded.",
+  );
+}
+
 async function sessionCountOf(userId: string): Promise<number> {
   const rows = await core()
     .select({ token: session.token })
@@ -210,9 +233,8 @@ describe("banning", () => {
       { userId, reason: "spam", rule: "spam", bannedBy: "op" },
       noPurge,
     );
-    await banUser(
-      { userId, reason: "spam", rule: "spam", bannedBy: "op" },
-      noPurge,
+    await expectChanged(
+      banUser({ userId, reason: "spam", rule: "spam", bannedBy: "op" }, noPurge),
     );
 
     const told = await core()
@@ -311,24 +333,22 @@ describe("banning", () => {
     expect(bystanderState.banned).toBe(false);
   });
 
-  it("is idempotent, so a moderator's second click is not an error", async () => {
+  it("refuses a second click, which finds it closed, and writes nothing (#1377)", async () => {
     const userId = await signedInUser(1);
     const bannedBy = await makeUser();
 
-    expect(
-      await banUser(
-        { userId, reason: "harassment", rule: "spam", bannedBy },
-        noPurge,
-      ),
-    ).toStrictEqual({ isClosed: true });
-    // The second finds it closed: it writes nothing, and says so.
+    await banUser(
+      { userId, reason: "harassment", rule: "spam", bannedBy },
+      noPurge,
+    );
+    // The second finds it closed: it writes nothing, and says why.
     const again = purgeSpy();
-    expect(
-      await banUser(
+    await expectChanged(
+      banUser(
         { userId, reason: "a second reason", rule: "spam", bannedBy },
         again.purge,
       ),
-    ).toStrictEqual({ isClosed: false });
+    );
 
     const userState = await banStateOf(userId);
     expect(userState).toMatchObject({ banned: true, reason: "harassment" });
@@ -354,18 +374,44 @@ describe("banning", () => {
       });
     const closed = purgeSpy();
     const settle = vi.fn(() => Promise.resolve());
-    expect(
-      await banUser(
-        { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
-        closed.purge,
-        () => [],
-        settle,
-      ),
-    ).toStrictEqual({ isClosed: true });
+    await banUser(
+      { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
+      closed.purge,
+      () => [],
+      settle,
+    );
     expect(await banStateOf(userId)).toMatchObject({ banned: true });
     expect(closed.calls).toHaveLength(1);
     // The close landed, so what it owed is settled.
     expect(settle).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an age close whose deletion changed since its read, closing nothing (#1377)", async () => {
+    const userId = await signedInUser(1);
+    await core()
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW, purgeAfter: NOW + 500 });
+    const age = await ageClosure(core(), userId, true);
+    if (age.email === undefined) throw new Error("an age closure owes its email");
+    const debt = oweOutbox(age.email);
+    // Keep, between the read and the close.
+    await core().delete(accountDeletions);
+    const late = purgeSpy();
+    const settle = vi.fn(() => Promise.resolve());
+    await expectChanged(
+      banUser(
+        { userId, reason: "Under 18", rule: "under_18", bannedBy: "op" },
+        late.purge,
+        (database) => [...age.writes(database), outboxInsert(database, debt)],
+        settle,
+      ),
+    );
+    expect(await banStateOf(userId)).toMatchObject({ banned: false });
+    expect(await sessionCountOf(userId)).toBe(1);
+    expect(await core().select().from(accountDeletions)).toStrictEqual([]);
+    expect(await core().select().from(outbox)).toStrictEqual([]);
+    expect(late.calls).toStrictEqual([]);
+    expect(settle).not.toHaveBeenCalled();
   });
 
   it("closes nothing on a late duplicate that arrives after a Reopen (#1286)", async () => {
@@ -378,7 +424,7 @@ describe("banning", () => {
       bannedBy: "op",
       seenAt,
     };
-    expect(await banUser(close, noPurge)).toStrictEqual({ isClosed: true });
+    await banUser(close, noPurge);
     await unbanUser(userId, "op");
     await core().delete(outbox);
     await core().delete(notifications);
@@ -387,14 +433,14 @@ describe("banning", () => {
     const late = purgeSpy();
     const debt = oweOutbox(banEmail(close));
     const settle = vi.fn(() => Promise.resolve());
-    expect(
-      await banUser(
+    await expectChanged(
+      banUser(
         close,
         late.purge,
         (database) => [outboxInsert(database, debt)],
         settle,
       ),
-    ).toStrictEqual({ isClosed: false });
+    );
     expect(settle).not.toHaveBeenCalled();
 
     expect(await banStateOf(userId)).toMatchObject({ banned: false });
@@ -417,12 +463,11 @@ describe("banning", () => {
       noPurge,
     );
     await unbanUser(other, "op");
-    expect(
-      await banUser(
-        { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
-        noPurge,
-      ),
-    ).toStrictEqual({ isClosed: true });
+    await banUser(
+      { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
+      noPurge,
+    );
+    expect(await banStateOf(userId)).toMatchObject({ banned: true });
   });
 });
 

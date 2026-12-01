@@ -27,6 +27,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
+import { ControlRefusal } from "../../../lib/control-refusal";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
@@ -75,6 +76,11 @@ function openSince(userId: string, seenAt: number | undefined): SQL {
 }
 
 /**
+Why a close wrote nothing: the account is not as the page showed it.
+*/
+const ACCOUNT_CHANGED = "This account changed since the page loaded.";
+
+/**
  * Bans a user and drops every session they hold.
  *
  * **One batch**, and this is the case the rule exists for: the ban and the
@@ -85,8 +91,10 @@ function openSince(userId: string, seenAt: number | undefined): SQL {
  * **Held to the open account the page showed** (#1286): the profile's
  * upsert is guarded on `openSince`, so a second click, or a late duplicate
  * after a Reopen, writes nothing at all — no session dropped, no email
- * owed, no deletion scheduled, no purge — and `isClosed` says so. A
- * moderator clicking twice sees no error: the first click closed it.
+ * owed, no deletion scheduled, no purge. So does a miss of any guard
+ * `also` adds (an age closure's, #1377). Either is refused in the
+ * operator's words, which Close account's band says (owner, 2026-11-30),
+ * rather than reading "Account closed." over a close that wrote nothing.
  * `settle` runs only after a close that landed: the fast path for what
  * `also` owed in its batch.
  */
@@ -95,7 +103,7 @@ export async function banUser(
   purge: PurgeTags,
   also: (database: ReturnType<typeof db>) => BatchItem<"sqlite">[] = () => [],
   settle?: () => Promise<void>,
-): Promise<{ readonly isClosed: boolean }> {
+): Promise<void> {
   const bannedAt = nowSeconds();
   // The runner's reporters are told it went (C8, D-132), read before the
   // batch — unless it is suspected CSAM, which tells nobody (D-70). An
@@ -157,12 +165,11 @@ export async function banUser(
     ...also(primaryCoreDb()),
     ...told,
   ]);
-  if (!written.ok) return { isClosed: false };
+  if (!written.ok) throw new ControlRefusal(ACCOUNT_CHANGED);
   // Design 163: everything the runner had on the open web carries their
   // tag, so one purge takes it all down, never one per kit.
   purge([runnerCacheTag(input.userId)]);
   await settle?.();
-  return { isClosed: true };
 }
 
 /**

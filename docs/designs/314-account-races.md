@@ -46,10 +46,15 @@ duplicate is made harmless (#1376).
   fresh row. Both are `guarded`, and a miss fails the ban's `runGuarded`
   batch, so nothing lands, and the email's day is always the row's. A
   miss (this one, or #1286's) shows the operator a failure. Today
-  `{ banned: false }` reads "Account closed.". `banUserAction` throws a
-  `ControlRefusal`, and Close account shows the §4a band with its cause
-  line: "This account changed since the page loaded." (owner,
-  2026-11-30), with Try again (coordinator, 2026-11-30).
+  `{ banned: false }` reads "Account closed.". `banUser`
+  (`safety/runners/bans.ts`) throws a `ControlRefusal` on any guard miss,
+  and Close account shows the §4a band with its cause line: "This account
+  changed since the page loaded." (owner, 2026-11-30), with Try again
+  (coordinator, 2026-11-30). The throw is in `banUser`, not in
+  `banUserAction` as first planned, because
+  `server-functions-are-glue.test.ts` forbids `throw` in an untestable
+  `functions.ts` (coordinator, 2026-11-30, granting `bans.ts`).
+  `banUserAction` is its only caller.
 - **Keep holds to the runner's own deletion (#1378).** `keepAccount`
   deletes only `cause = 'asked' AND closed_under_18_at IS NULL`, as well as
   unstarted. An age closure's row stays, and the answer is `too-late`.

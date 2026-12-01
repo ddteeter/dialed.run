@@ -10,6 +10,8 @@ import {
 } from "../../src/db/schema-core";
 import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
+import { runGuarded } from "../../src/lib/sql/batch-guard";
+import { readOutboxRow } from "../../src/lib/sql/outbox";
 import {
   ageClosure,
   confirmDeletionLink,
@@ -100,6 +102,23 @@ Writes handed back for a batch, run as one.
 async function run(writes: readonly BatchItem<"sqlite">[]): Promise<void> {
   const [first, ...rest] = writes;
   if (first !== undefined) await db.batch([first, ...rest]);
+}
+
+/**
+ * An age closure's writes run as the ban runs them, guarded: what a miss
+ * says, or that they landed.
+ */
+async function closeForAge(userId: string) {
+  const closure = await ageClosure(db, userId, true, NOW);
+  return {
+    closure,
+    land: async () => {
+      const [first, ...rest] = closure.writes(db);
+      if (first === undefined) return;
+      const written = await runGuarded(db, [first, ...rest]);
+      return written.ok ? "landed" : written.missed;
+    },
+  };
 }
 
 async function deletionRows() {
@@ -429,6 +448,12 @@ describe("confirmDeletionLink (round 64 #374.3–374.4)", () => {
         key: `deletion_scheduled:${userId}:${String(purgeAfter)}`,
       },
     ]);
+    // Owed for this deletion's date, which the send checks (#1334).
+    const [row] = await db.select({ payload: outbox.payload }).from(outbox);
+    const read = readOutboxRow("email", row?.payload ?? "");
+    expect(read.ok && read.message.payload).toMatchObject({
+      generation: purgeAfter,
+    });
     await settled();
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]?.to).toBe(email);
@@ -609,8 +634,9 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
         dedupeKey: `account_closed:${userId}`,
       },
     });
+    // The write and its guard (#1377).
     const writes = closure.writes(db);
-    expect(writes).toHaveLength(1);
+    expect(writes).toHaveLength(2);
     await run(writes);
     expect(await deletionRows()).toStrictEqual([
       {
@@ -646,26 +672,59 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
     ]);
   });
 
-  it("writes a week on when the runner withdrew their request since the read (#1345)", async () => {
+  it("closes nothing when the runner kept their account since the read (#1345, #1377)", async () => {
     const { userId } = await closedRunner();
     await db
       .insert(accountDeletions)
       .values({ userId, requestedAt: NOW - 100, purgeAfter: NOW + 500 });
-    const closure = await ageClosure(db, userId, true, NOW);
-    // Keep lands between the read and the closure's batch.
+    const { land } = await closeForAge(userId);
+    // Keep lands between the read and the closure's batch: the email
+    // would name a day no row holds.
     await db
       .delete(accountDeletions)
       .where(eq(accountDeletions.userId, userId));
-    await run(closure.writes(db));
+    expect(await land()).toBe("age-deletion");
+    expect(await deletionRows()).toStrictEqual([]);
+  });
+
+  it("closes nothing when the runner asked again for a different day since the read (#1377)", async () => {
+    const { userId } = await closedRunner();
+    await db
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW - 100, purgeAfter: NOW + 500 });
+    const { land } = await closeForAge(userId);
+    // Keep, then a fresh request, between the read and the batch.
+    const fresh = { userId, requestedAt: NOW - 10, purgeAfter: NOW + 900 };
+    await db
+      .delete(accountDeletions)
+      .where(eq(accountDeletions.userId, userId));
+    await db.insert(accountDeletions).values(fresh);
+    expect(await land()).toBe("age-deletion");
     expect(await deletionRows()).toStrictEqual([
-      {
-        userId,
-        requestedAt: NOW,
-        purgeAfter: NOW + DELETION_GRACE_S,
-        cause: "under_18",
-        closedUnder18At: NOW,
-      },
+      { ...fresh, cause: "asked", closedUnder18At: undefined },
     ]);
+  });
+
+  it("closes nothing when the runner asked for a deletion since a read that found none (#1377)", async () => {
+    const { userId } = await closedRunner();
+    const { closure, land } = await closeForAge(userId);
+    expect(closure.email?.payload.email.template).toMatchObject({
+      day: DAY(NOW + DELETION_GRACE_S),
+    });
+    const own = { userId, requestedAt: NOW - 10, purgeAfter: NOW + 900 };
+    await db.insert(accountDeletions).values(own);
+    expect(await land()).toBe("age-deletion");
+    expect(await deletionRows()).toStrictEqual([
+      { ...own, cause: "asked", closedUnder18At: undefined },
+    ]);
+  });
+
+  it("lands on the row the read saw", async () => {
+    const { userId } = await closedRunner();
+    const own = { userId, requestedAt: NOW - 100, purgeAfter: NOW + 500 };
+    await db.insert(accountDeletions).values(own);
+    const { land } = await closeForAge(userId);
+    expect(await land()).toBe("landed");
   });
 
   it("schedules and owes nothing for any other closure", async () => {

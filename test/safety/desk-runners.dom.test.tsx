@@ -915,6 +915,32 @@ describe("Close account (D3)", () => {
     expect(screen.getByText(line)).toBeInTheDocument();
   });
 
+  it("says the account changed when the close wrote nothing, and offers Try again (#1377)", async () => {
+    const user = userEvent.setup();
+    // As it comes across the wire: a plain object with the code.
+    const ban = vi.fn<Props["ban"]>().mockRejectedValue({
+      code: "CONTROL_REFUSAL",
+      message: "This account changed since the page loaded.",
+    });
+    await renderDesk({ ban });
+    await user.click(screen.getByRole("button", { name: "@ada" }));
+    await user.type(screen.getByRole("textbox", { name: /Why/ }), "Says 15");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: /Which rule it breaks/ }),
+      "Under 18",
+    );
+    await user.click(screen.getByRole("button", { name: "Close account" }));
+
+    const cause = await screen.findByText(
+      "This account changed since the page loaded.",
+    );
+    const band = cause.closest("[data-part='failure-band']");
+    expect(band).toContainElement(
+      screen.getByRole("button", { name: "Try again" }),
+    );
+    expect(screen.queryByText("Account closed.")).toBeNull();
+  });
+
   it("closes over suspected CSAM naming no rule (C8)", async () => {
     const user = userEvent.setup();
     const { ban } = await renderDesk();
