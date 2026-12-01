@@ -8,6 +8,7 @@
   "files": {},
   "parentDoor": {
     "auth": 14,
+    "enrichment": 11,
     "feed": 3,
     "runs": 15,
     "safety": 8,

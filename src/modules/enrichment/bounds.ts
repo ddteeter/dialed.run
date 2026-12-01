@@ -1,5 +1,6 @@
 import { UpstreamError } from "../../lib/errors";
 import { readCappedText } from "../../lib/read-capped";
+import { withoutBoundValues } from "../../lib/statement-error";
 
 /**
  * The bounds every fetched page is held to, whichever path fetched it.
@@ -76,4 +77,22 @@ export function pageFailureReason(message: string): string {
   return isRefused
     ? `The shop returned ${status}. It may be blocking us.`
     : `The shop returned ${status}.`;
+}
+
+/**
+ * `work`, with whatever it throws made a `PageFetchError`: a try that
+ * fails before the page is stored is a failed try, so each costs one
+ * counted fetch. The new error's message and cause are the thrown one
+ * without bound values (`withoutBoundValues`): a failed D1 statement is
+ * named by its first words and the database's reason, and anything else
+ * as it was thrown.
+ */
+export async function beforeStored<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof PageFetchError) throw error;
+    const scrubbed = withoutBoundValues(error);
+    throw new PageFetchError(String(scrubbed), { cause: scrubbed });
+  }
 }

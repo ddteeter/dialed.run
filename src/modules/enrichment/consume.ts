@@ -1,4 +1,3 @@
-import { type PrimaryCoreDb } from "../../env";
 import { and, desc, eq, exists, gt, gte, or, sql, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -11,24 +10,26 @@ import {
 import { products, productSnapshots } from "../../db/schema-core";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
-import { withoutBoundValues } from "../../lib/statement-error";
 import { consumeEach } from "../../lib/sql/queue-batch";
-import type { ExtractionModel } from "../../lib/contracts";
 import { applyExtraction, type ApplyReport } from "../products";
 import { abandonedBefore } from "./abandon";
-import { PageFetchError, pageFailureReason } from "./bounds";
+import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
 import { fetchProductPage } from "./fetch-page";
 import { runLadder, type LadderResult } from "./ladder";
 import { UnreadableAnswerError } from "./model/chat-completions";
-import { modelPass } from "./model/rung";
-import { enrichJobSchema, type EnrichJob } from "./queue-messages";
-import { putSnapshot, readSnapshot, recordSnapshot } from "./snapshot";
+import { isTerminalFailure, rungAfterModel } from "./model-turn";
+import { markReadFailed, processReadJob } from "./link-reads";
 import {
-  canSpendModelCall,
+  enrichmentMessageSchema,
+  type EnrichJob,
+  type EnrichmentMessage,
+} from "./queue-messages";
+import { putSnapshot, readSnapshot, recordSnapshot } from "./snapshot";
+import type { EnrichmentDeps } from "./deps";
+import {
   canSpendPageFetch,
-  canSpendProductProxyCall,
-  canSpendProxyCall,
-  forgetProductProxyCall,
+  canSpendProxyFor,
+  isModelCallSpent,
 } from "./spend-limit";
 
 /**
@@ -82,39 +83,6 @@ type Db = DrizzleD1Database & { $client: D1Database };
  */
 
 const REUSE_WINDOW_MS = 60 * 60 * 1000;
-
-export interface EnrichmentDeps {
-  db: PrimaryCoreDb;
-  captureException: (error: unknown, context: Record<string, string>) => void;
-  /**
-  Injected so the workers pool can hand the consumer a page without a
-  network; production passes nothing and gets `fetch`.
-  */
-  fetchImpl?: typeof fetch | undefined;
-  /**
-  `FIRECRAWL_API_KEY`, read from `env` by the caller. Absent means a refused
-  page is a failed fetch.
-  */
-  proxyApiKey?: string | undefined;
-  /**
-  The LLM rung, built by the caller from `OPENAI_API_KEY` and the owner's
-  model choice (D-32). Absent means the declared rungs are the answer.
-  */
-  model?: ExtractionModel | undefined;
-  /**
-   * Safety's `isDeniedOnLanding`: records where a link landed and answers
-   * whether it is denied, by its own domain or the landing's (R-176,
-   * design 171). Passed in because enrichment importing safety would close
-   * a cycle through ops, and required because a consumer without it would
-   * read denied pages again.
-   */
-  isLandingDenied: (link: string, landedUrl: string) => Promise<boolean>;
-  /**
-  The ladder a fetched page is read by, so a test can stand in one that
-  fails part-way; production passes nothing and gets `runLadder`.
-  */
-  ladder?: typeof runLadder | undefined;
-}
 
 /**
  * A page that refused us: the row goes to `failed`, and what the Desk's
@@ -273,38 +241,15 @@ async function extractFrom(
   // anything when the last of those rungs gave the field up
   // (2026-09-14): the ladder cannot fill it, so the gate was a condition
   // no input could make false.
-  const { model } = deps;
-  const rung =
-    model === undefined
-      ? result.rung
-      : await askModel(model, result, snapshot, html);
+  const rung = await rungAfterModel(deps.model, result, {
+    html,
+    url: snapshot.url,
+  });
   await deps.db
     .update(productSnapshots)
     .set({ rung })
     .where(eq(productSnapshots.id, snapshot.id));
   return applyExtraction(deps.db, productId, result.extracted, rung);
-}
-
-/**
- * The model's turn, and what it does to the recorded rung.
- *
- * `llm` only when the model actually filled a blank — the column's job is
- * to say whether re-running would help, and a model that answered nothing
- * new leaves the deterministic rung as the honest deepest contributor.
- */
-async function askModel(
-  // Narrowed by the caller and passed in, rather than read off `deps` and
-  // narrowed a second time — the second check is one no input can reach.
-  model: ExtractionModel,
-  result: LadderResult,
-  snapshot: { url: string },
-  html: string,
-): Promise<LadderResult["rung"]> {
-  const pass = await modelPass({ model }, result.extracted, {
-    html,
-    url: snapshot.url,
-  });
-  return pass.didContribute ? "llm" : result.rung;
 }
 
 /**
@@ -319,24 +264,6 @@ async function dropDeniedSource(db: Db, productId: string): Promise<void> {
     .update(products)
     .set({ sourceUrl: sql`NULL`, extractionStatus: "none" })
     .where(eq(products.id, productId));
-}
-
-/**
- * `work`, with whatever it throws made a `PageFetchError`: a try that
- * fails before the page is stored is a failed try, so each costs one
- * counted fetch. The new error's message and cause are the thrown one
- * without bound values (`withoutBoundValues`): a failed D1 statement is
- * named by its first words and the database's reason, and anything else
- * as it was thrown.
- */
-async function beforeStored<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof PageFetchError) throw error;
-    const scrubbed = withoutBoundValues(error);
-    throw new PageFetchError(String(scrubbed), { cause: scrubbed });
-  }
 }
 
 /**
@@ -363,7 +290,7 @@ async function fetchAndExtract(
   // After the page is stored, so the sweep's next try reads it again
   // rather than fetching it again: its rung is still `none`, which keeps
   // it reusable at any age.
-  if (await isModelCallSpent(deps)) return "deferred";
+  if (await isModelCallSpent(deps.db, deps.model)) return "deferred";
   const ladder = deps.ladder ?? runLadder;
   const result = ladder(new URL(page.finalUrl), page.html);
   await extractFrom(
@@ -409,32 +336,6 @@ async function fetchAndStore(
 }
 
 /**
- * Whether the consumer may not ask the model now: one is configured and
- * the hour's model calls are spent (`spend-limit.ts`). Asked before the
- * ladder reads the page, and over it nothing is written to the product: it
- * stays `pending` for the hourly sweep. Writing the deterministic answer alone would mark
- * the product `done`, which is never claimed again. The Desk's re-run is
- * the operator's own press and does not ask (owner, 2026-11-21).
- */
-async function isModelCallSpent(deps: EnrichmentDeps): Promise<boolean> {
-  return deps.model !== undefined && !(await canSpendModelCall(deps.db));
-}
-
-/**
- * One proxy call for this product: the product's own count for the day
- * first, so a product that has had its call spends nothing shared, then
- * the day's count across everyone. When the day's count refuses, the
- * product's count is forgotten, so the product has its call still when
- * the day's count has room again.
- */
-async function canSpendProxyFor(db: Db, productId: string): Promise<boolean> {
-  if (!(await canSpendProductProxyCall(db, productId))) return false;
-  if (await canSpendProxyCall(db)) return true;
-  await forgetProductProxyCall(db, productId);
-  return false;
-}
-
-/**
  * The work for a `pending` product: a stored page `latestSnapshot` allows,
  * or a fresh fetch — `deferred` when the hour's fetches or model calls are
  * spent (`spend-limit.ts`), and the row stays `pending` for the hourly
@@ -455,7 +356,7 @@ async function extractPending(
   if (recent !== undefined) {
     const stored = await readSnapshot(recent.r2Key);
     if (stored !== undefined) {
-      if (await isModelCallSpent(deps)) return "deferred";
+      if (await isModelCallSpent(deps.db, deps.model)) return "deferred";
       await extractStored(deps, productId, recent, stored);
       return undefined;
     }
@@ -486,11 +387,7 @@ async function processEnrichJob(
     const outcome = await extractPending(deps, job, String(row.sourceUrl));
     if (outcome === "deferred") return;
   } catch (error) {
-    if (
-      !(error instanceof PageFetchError) &&
-      !(error instanceof UnreadableAnswerError)
-    )
-      throw error;
+    if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "enrichment-fetch", productId });
     await markFailed(deps.db, row, error);
     return;
@@ -515,12 +412,24 @@ export async function handleEnrichmentBatch(
   batch: MessageBatch,
   deps: EnrichmentDeps,
 ): Promise<void> {
-  await consumeEach(batch, enrichJobSchema, {
-    process: (job) => processEnrichJob(deps, job),
+  await consumeEach(batch, enrichmentMessageSchema, {
+    process: (job) =>
+      job.type === "enrich"
+        ? processEnrichJob(deps, job)
+        : processReadJob(deps, job),
     invalidMessage: "invalid enrichment queue message",
-    context: (job) => ({ productId: job.productId }),
+    context: contextOf,
     captureException: deps.captureException,
   });
+}
+
+/**
+The id a message is about, for Sentry.
+*/
+function contextOf(job: EnrichmentMessage): Record<string, string> {
+  return job.type === "enrich"
+    ? { productId: job.productId }
+    : { readId: job.readId };
 }
 
 /**
@@ -543,11 +452,18 @@ export async function handleEnrichmentDlqBatch(
 ): Promise<void> {
   await dlqBatchHandler(
     batch,
-    enrichJobSchema,
+    enrichmentMessageSchema,
     deps,
     tries,
     `dead-lettered job on ${batch.queue}`,
-    async ({ productId }) => {
+    async (job) => {
+      // A read that gave up is a miss: its row says so, and nothing waits
+      // on it past its deadline to be listed (design 318).
+      if (job.type === "read-link") {
+        await markReadFailed(deps, job.readId);
+        return;
+      }
+      const { productId } = job;
       const row = await firstRowWhere(
         deps.db,
         products,

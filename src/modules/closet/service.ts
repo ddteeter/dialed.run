@@ -1110,7 +1110,7 @@ export interface OverSharedRows {
  * and the whole save would fail rather than a bad hint being ignored.
  */
 export async function productLinkFor(
-  db: Db,
+  db: PrimaryCoreDb,
   typed: Readonly<{
     brand: string;
     name: string;
@@ -1122,13 +1122,22 @@ export async function productLinkFor(
   const claim = await claimSharedRows(db, createdBy, typed.brand, typed.name);
   if (!claim.isAllowed) return { until: claim.until };
   const link = typed.productUrl ?? undefined;
+  const allowedLink = (await isDeniedLink(link)) ? undefined : link;
   const { product } = await resolveProduct(db, {
     brandName: typed.brand,
     productName: typed.name,
-    sourceUrl: (await isDeniedLink(link)) ? undefined : link,
+    sourceUrl: allowedLink,
     createdBy,
   });
-  await enqueueEnrichment(db, product, createdBy, captureException);
+  // The link's read, when it was pasted first (design 318), else the
+  // product's own enrichment.
+  await enqueueEnrichment(
+    db,
+    product,
+    createdBy,
+    captureException,
+    allowedLink,
+  );
   const allowed: readonly string[] = garmentTypesFor(typed.category);
   // Equivalent mutant on the null check: `allowed.includes(null)` is already
   // false, so dropping it changes no answer. It is here because `includes`

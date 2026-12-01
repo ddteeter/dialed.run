@@ -25,3 +25,23 @@ export const enrichJobSchema = z.object({
   askedAt: z.number().int().nonnegative().optional(),
 });
 export type EnrichJob = z.infer<typeof enrichJobSchema>;
+
+/**
+ * A pasted link's read (design 318): the pointer is the `link_reads` row,
+ * whose URL and `pending` status are written before the send, as the
+ * product's are for `enrich`. Added as its own variant (law 9).
+ */
+export const readLinkJobSchema = z.object({
+  type: z.literal("read-link"),
+  readId: z.string().min(1),
+});
+export type ReadLinkJob = z.infer<typeof readLinkJobSchema>;
+
+/**
+Every message the queue carries, told apart by `type`.
+*/
+export const enrichmentMessageSchema = z.discriminatedUnion("type", [
+  enrichJobSchema,
+  readLinkJobSchema,
+]);
+export type EnrichmentMessage = z.infer<typeof enrichmentMessageSchema>;

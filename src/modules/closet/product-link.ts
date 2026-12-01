@@ -26,7 +26,6 @@
  * the same value).
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../env";
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
@@ -54,7 +53,6 @@ import {
 } from "./service";
 import { isTapListPlaceholder } from "./tap-list-placeholder";
 
-type Db = ReturnType<typeof drizzle>;
 type Report = typeof captureException;
 
 /**
@@ -83,7 +81,7 @@ type TypedRow = Readonly<{
  * made, the columns are none, and `until` is when the count starts again.
  */
 async function linkedColumns(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   row: TypedRow,
   isBrandOnly: boolean,

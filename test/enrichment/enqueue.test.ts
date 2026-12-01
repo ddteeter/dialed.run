@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rateLimits, products } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import { primaryDb } from "../../src/lib/sql/d1-session";
 import { enqueueEnrichment } from "../../src/modules/enrichment/enqueue";
 import { ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY } from "../../src/modules/enrichment/spend-limit";
 import { captureException } from "../../src/modules/ops/sentry";
@@ -17,7 +17,7 @@ import { createOrGetProduct } from "../../src/modules/products/service";
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 function nothing(): void {
@@ -95,7 +95,7 @@ describe("enqueueEnrichment", () => {
 
     expect(
       await enqueueEnrichment(
-        drizzle(env.DIALED_WEATHER),
+        primaryDb(env.DIALED_WEATHER),
         product,
         newUlid(),
         captureException,

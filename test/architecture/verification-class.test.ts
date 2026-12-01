@@ -178,6 +178,11 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "closet/functions.ts addFromTapListFn": "unconfirmed",
   "closet/functions.ts uploadPhotoFn": "unconfirmed",
   "closet/functions.ts removePhotoFn": "unconfirmed",
+  // ---- enrichment
+  // Design 318: a read is a shop's page, makes no product, and is counted
+  // per runner; an unconfirmed runner reads too (owner, 2026-12-01).
+  "enrichment/functions.ts readProductLinkFn": "unconfirmed",
+  "enrichment/functions.ts linkReadQuery": "unconfirmed",
   // ---- email
   "email/functions.ts unsubscribeLinkQuery": "sessionless",
   "email/functions.ts unsubscribeFn": "sessionless",

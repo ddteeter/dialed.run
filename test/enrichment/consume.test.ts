@@ -30,7 +30,7 @@ import {
 import { MAX_OPEN_TAGS } from "../../src/modules/enrichment/html";
 import { pageFailureReason } from "../../src/modules/enrichment/bounds";
 import { UnreadableAnswerError } from "../../src/modules/enrichment/model/chat-completions";
-import type { EnrichJob } from "../../src/modules/enrichment/queue-messages";
+import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import {
   requestEnrichment,
   retryFailedEnrichment,
@@ -1894,9 +1894,9 @@ async function failedWithUnreadPage(): Promise<string> {
 A queue that keeps what it is sent, so a person's ask can be consumed.
 */
 function keepingQueue() {
-  const sent: EnrichJob[] = [];
+  const sent: EnrichmentMessage[] = [];
   const queue = {
-    send: (message: EnrichJob) => {
+    send: (message: EnrichmentMessage) => {
       sent.push(message);
       return Promise.resolve();
     },
@@ -1908,7 +1908,7 @@ function keepingQueue() {
 Every job `sent` delivered once to the consumer.
 */
 async function consumeSent(
-  sent: readonly EnrichJob[],
+  sent: readonly EnrichmentMessage[],
   deps: Parameters<typeof handleEnrichmentBatch>[1],
 ): Promise<void> {
   const messages = sent.map((job, index) =>

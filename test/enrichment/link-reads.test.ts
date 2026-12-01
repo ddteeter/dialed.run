@@ -1,0 +1,637 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  linkReads,
+  products,
+  productSnapshots,
+  rateLimits,
+} from "../../src/db/schema-core";
+import { env, primaryCoreDb } from "../../src/env";
+import type { ExtractedProduct } from "../../src/lib/contracts";
+import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
+import { primaryDb } from "../../src/lib/sql/d1-session";
+import { handleEnrichmentBatch } from "../../src/modules/enrichment/consume";
+import { enqueueEnrichment } from "../../src/modules/enrichment/enqueue";
+import {
+  readProductLink,
+  startingValuesFor,
+  startingValuesForMany,
+} from "../../src/modules/enrichment/link-reads/reads";
+import { READ_DEADLINE_S } from "../../src/modules/enrichment/link-reads/state";
+import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
+import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
+import { ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY } from "../../src/modules/enrichment/spend-limit";
+import { createOrGetBrand } from "../../src/modules/products";
+import { createOrGetProduct } from "../../src/modules/products/service";
+import { isDeniedOnLanding } from "../../src/modules/safety/rules";
+import { batchOf, fakeMessage } from "../queue-fakes";
+
+/**
+ * A pasted link's read (design 318) against a real D1 and R2, with only
+ * the network and the model faked: the paste, what a read fills, the
+ * consumer, the deadline, the save that names the product, and the sweep.
+ */
+
+const DAY_S = 24 * 60 * 60;
+
+const PAGE = `<html><head>
+<script type="application/ld+json">{"@type":"Product","name":"Repeat Merino Tech Tee","brand":{"@type":"Brand","name":"Janji"}}</script>
+</head><body><p>Built for cold mornings.</p></body></html>`;
+
+const MODEL_ANSWER: ExtractedProduct = {
+  type: "tee",
+  layer: "base",
+  fabric: "merino",
+  fabricComposition: { verbatim: "47% merino wool, 53% nylon" },
+};
+
+function db() {
+  return primaryCoreDb();
+}
+
+function aLink(): string {
+  return `https://shop.example.com/products/${newUlid().toLowerCase()}`;
+}
+
+function keepingQueue() {
+  const sent: EnrichmentMessage[] = [];
+  return {
+    sent,
+    queue: {
+      send: (message: EnrichmentMessage) => {
+        sent.push(message);
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+function pasteDeps(denied: readonly string[] = []) {
+  const { sent, queue } = keepingQueue();
+  return {
+    sent,
+    deps: {
+      queue,
+      captureException: vi.fn(),
+      isDenied: (url: string) => Promise.resolve(denied.includes(url)),
+    },
+  };
+}
+
+function consumerDeps(fetchImpl: typeof fetch) {
+  return {
+    db: db(),
+    captureException: vi.fn(),
+    fetchImpl,
+    model: { extract: vi.fn(() => Promise.resolve(MODEL_ANSWER)) },
+    isLandingDenied: isDeniedOnLanding,
+  };
+}
+
+function serving(html: string, status = 200) {
+  const impl: typeof fetch = () =>
+    Promise.resolve(new Response(html, { status }));
+  return vi.fn(impl);
+}
+
+async function readRow(readId: string) {
+  const [row] = await db()
+    .select()
+    .from(linkReads)
+    .where(eq(linkReads.id, readId));
+  if (row === undefined) throw new Error("read vanished");
+  return row;
+}
+
+async function insertRead(
+  values: Partial<typeof linkReads.$inferInsert> = {},
+): Promise<string> {
+  const id = newUlid();
+  const now = nowSeconds();
+  await db()
+    .insert(linkReads)
+    .values({
+      id,
+      url: aLink(),
+      status: "pending",
+      claimedAt: now,
+      createdAt: now,
+      ...values,
+    });
+  return id;
+}
+
+async function aProduct(
+  overrides: Partial<typeof products.$inferInsert> = {},
+): Promise<string> {
+  const client = db();
+  const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
+  const product = await createOrGetProduct(client, {
+    brandId: brand.id,
+    name: `Tee ${newUlid()}`,
+    createdBy: newUlid(),
+  });
+  if (Object.keys(overrides).length > 0) {
+    await client
+      .update(products)
+      .set(overrides)
+      .where(eq(products.id, product.id));
+  }
+  return product.id;
+}
+
+async function productRow(productId: string) {
+  const [row] = await db()
+    .select()
+    .from(products)
+    .where(eq(products.id, productId));
+  if (row === undefined) throw new Error("product vanished");
+  return row;
+}
+
+async function consume(readId: string, fetchImpl: typeof fetch) {
+  const message = fakeMessage("m1", { type: "read-link", readId });
+  const deps = consumerDeps(fetchImpl);
+  await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+  return { message, deps };
+}
+
+describe("readProductLink: the paste", () => {
+  it("claims a new link's read, counts it, and sends it once", async () => {
+    const { sent, deps } = pasteDeps();
+    const runner = newUlid();
+    const link = aLink();
+
+    const answer = await readProductLink(db(), link, runner, deps);
+
+    expect(answer).toMatchObject({ state: "pending", values: {} });
+    const readId = answer.readId ?? "";
+    expect(sent).toStrictEqual([{ type: "read-link", readId }]);
+    const row = await readRow(readId);
+    expect(row).toMatchObject({ url: link, status: "pending" });
+    expect(row.claimedAt).not.toBeNull();
+    const counts = await db()
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.subject, runner));
+    expect(counts.map((count) => count.count)).toStrictEqual([1]);
+  });
+
+  it("answers a second paste of a link in flight from its row, sending and counting nothing", async () => {
+    const link = aLink();
+    const first = await readProductLink(
+      db(),
+      link,
+      newUlid(),
+      pasteDeps().deps,
+    );
+    const { sent, deps } = pasteDeps();
+    const runner = newUlid();
+
+    const second = await readProductLink(db(), link, runner, deps);
+
+    expect(second).toStrictEqual({
+      readId: first.readId,
+      state: "pending",
+      values: {},
+    });
+    expect(sent).toStrictEqual([]);
+    const counts = await db()
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.subject, runner));
+    expect(counts).toStrictEqual([]);
+  });
+
+  it("stores the link as a product link is stored", async () => {
+    const link = aLink();
+    const answer = await readProductLink(
+      db(),
+      `${link}?utm_source=newsletter`,
+      newUlid(),
+      pasteDeps().deps,
+    );
+    expect(await readRow(answer.readId ?? "")).toMatchObject({ url: link });
+  });
+
+  it("refuses what is not a link, claiming nothing", async () => {
+    const { sent, deps } = pasteDeps();
+    expect(
+      await readProductLink(db(), "not a link", newUlid(), deps),
+    ).toStrictEqual({ state: "unread", reason: "not-a-link" });
+    expect(sent).toStrictEqual([]);
+  });
+
+  it("refuses a denied link, claiming nothing", async () => {
+    const link = aLink();
+    const { sent, deps } = pasteDeps([link]);
+    expect(await readProductLink(db(), link, newUlid(), deps)).toStrictEqual({
+      state: "unread",
+      reason: "denied",
+    });
+    expect(sent).toStrictEqual([]);
+    const rows = await db()
+      .select()
+      .from(linkReads)
+      .where(eq(linkReads.url, link));
+    expect(rows).toStrictEqual([]);
+  });
+
+  it("past the runner's day, answers over-limit and writes no read", async () => {
+    const runner = newUlid();
+    for (let i = 0; i < ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY; i += 1) {
+      await readProductLink(db(), aLink(), runner, pasteDeps().deps);
+    }
+    const link = aLink();
+    const { sent, deps } = pasteDeps();
+
+    expect(await readProductLink(db(), link, runner, deps)).toStrictEqual({
+      state: "unread",
+      reason: "over-limit",
+    });
+    expect(sent).toStrictEqual([]);
+    const rows = await db()
+      .select()
+      .from(linkReads)
+      .where(eq(linkReads.url, link));
+    expect(rows).toStrictEqual([]);
+  });
+
+  it("fills a catalogue hit from the product, a person's edits included", async () => {
+    const productId = await aProduct({
+      categoryHint: "top",
+      type: "halfZip",
+      layer: "mid",
+      weight: "heavy",
+      fabric: "merino",
+      windResistant: true,
+      waterResistant: false,
+    });
+    const product = await productRow(productId);
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      productId,
+      extracted: JSON.stringify({ name: "What the page once said" }),
+    });
+
+    const answer = await readProductLink(
+      db(),
+      link,
+      newUlid(),
+      pasteDeps().deps,
+    );
+
+    expect(answer).toMatchObject({
+      state: "filled",
+      values: {
+        name: product.name,
+        category: "top",
+        type: "halfZip",
+        layer: "mid",
+        weight: "heavy",
+        fabric: "merino",
+        windResistant: true,
+        waterResistant: false,
+      },
+    });
+    expect(answer.state === "filled" && answer.values.brand).toMatch(/^Brand /);
+  });
+
+  it("fills a finished read from what it found", async () => {
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      extracted: JSON.stringify({
+        name: "Repeat Merino Tech Tee",
+        brand: "Janji",
+        ...MODEL_ANSWER,
+      }),
+    });
+
+    const answer = await readProductLink(
+      db(),
+      link,
+      newUlid(),
+      pasteDeps().deps,
+    );
+
+    expect(answer).toMatchObject({
+      state: "filled",
+      values: {
+        name: "Repeat Merino Tech Tee",
+        brand: "Janji",
+        category: "top",
+        type: "tee",
+        layer: "base",
+        fabric: "merino",
+      },
+    });
+  });
+
+  it("answers a read that failed today as a miss, and asks nothing", async () => {
+    const link = aLink();
+    await insertRead({ url: link, status: "failed" });
+    const { sent, deps } = pasteDeps();
+
+    expect(await readProductLink(db(), link, newUlid(), deps)).toMatchObject({
+      state: "missed",
+      values: {},
+    });
+    expect(sent).toStrictEqual([]);
+  });
+
+  it("claims a read that failed more than a day ago afresh", async () => {
+    const link = aLink();
+    const long = nowSeconds() - DAY_S - 60;
+    const readId = await insertRead({
+      url: link,
+      status: "failed",
+      createdAt: long,
+      claimedAt: long,
+      tries: 3,
+    });
+    const { sent, deps } = pasteDeps();
+
+    const answer = await readProductLink(db(), link, newUlid(), deps);
+
+    expect(answer).toStrictEqual({ readId, state: "pending", values: {} });
+    expect(sent).toStrictEqual([{ type: "read-link", readId }]);
+    const row = await readRow(readId);
+    expect(row.status).toBe("pending");
+    expect(row.tries).toBeNull();
+  });
+
+  it("never throws: a database that fails answers unread", async () => {
+    const { deps } = pasteDeps();
+    const answer = await readProductLink(
+      primaryDb(env.DIALED_WEATHER),
+      aLink(),
+      newUlid(),
+      deps,
+    );
+    expect(answer).toStrictEqual({ state: "unread", reason: "failed" });
+    expect(deps.captureException).toHaveBeenCalledOnce();
+  });
+});
+
+describe("startingValuesFor: the deadline", () => {
+  it("is pending inside two minutes of the claim, and a miss from then on", async () => {
+    const claimedAt = nowSeconds();
+    const readId = await insertRead({ claimedAt });
+
+    expect(
+      await startingValuesFor(db(), readId, claimedAt + READ_DEADLINE_S - 1),
+    ).toStrictEqual({ state: "pending", values: {} });
+    expect(
+      await startingValuesFor(db(), readId, claimedAt + READ_DEADLINE_S),
+    ).toStrictEqual({ state: "missed", values: {} });
+  });
+
+  it("calls a read that finished with nothing to fill a miss", async () => {
+    const readId = await insertRead({ status: "done", extracted: "{}" });
+    expect(await startingValuesFor(db(), readId)).toStrictEqual({
+      state: "missed",
+      values: {},
+    });
+  });
+
+  it("calls a read id that names nothing a miss", async () => {
+    expect(await startingValuesFor(db(), newUlid())).toStrictEqual({
+      state: "missed",
+      values: {},
+    });
+  });
+
+  it("answers many reads at once, each by its id", async () => {
+    const done = await insertRead({
+      status: "done",
+      extracted: JSON.stringify({ brand: "Janji" }),
+    });
+    const pending = await insertRead();
+
+    const many = await startingValuesForMany(db(), [done, pending, done]);
+
+    expect(many).toStrictEqual(
+      new Map([
+        [done, { state: "filled", values: { brand: "Janji" } }],
+        [pending, { state: "pending", values: {} }],
+      ]),
+    );
+  });
+});
+
+describe("the read-link job", () => {
+  it("reads the page, keeps it, and writes what it found on the read", async () => {
+    const readId = await insertRead();
+    const fetchImpl = serving(PAGE);
+
+    const { message } = await consume(readId, fetchImpl);
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    const row = await readRow(readId);
+    expect(row).toMatchObject({ status: "done", rung: "llm" });
+    expect(row.tries).toBeNull();
+    expect(JSON.parse(row.extracted ?? "")).toStrictEqual({
+      name: "Repeat Merino Tech Tee",
+      brand: "Janji",
+      ...MODEL_ANSWER,
+    });
+    expect(row.snapshotR2Key).toMatch(
+      new RegExp(String.raw`^link-reads/${readId}/snapshot-\d+\.html$`, "u"),
+    );
+    const stored = await env.MEDIA.get(row.snapshotR2Key ?? "");
+    expect(await stored?.text()).toBe(PAGE);
+  });
+
+  it("reads a page it already stored rather than fetching it again", async () => {
+    const readId = await insertRead();
+    await consume(readId, serving(PAGE));
+    await db()
+      .update(linkReads)
+      .set({ status: "pending" })
+      .where(eq(linkReads.id, readId));
+    const fetchImpl = serving(PAGE);
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+  });
+
+  it("acks a read that is not pending and does nothing", async () => {
+    const readId = await insertRead({ status: "done", extracted: "{}" });
+    const fetchImpl = serving(PAGE);
+
+    const { message } = await consume(readId, fetchImpl);
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("fails a read whose page refuses, counting the try", async () => {
+    const readId = await insertRead();
+
+    const { message, deps } = await consume(readId, serving("gone", 404));
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(await readRow(readId)).toMatchObject({ status: "failed", tries: 1 });
+    expect(deps.captureException).toHaveBeenCalledOnce();
+  });
+
+  it("applies the answer to a product a save named inside the deadline", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+
+    await consume(readId, serving(PAGE));
+
+    expect(await productRow(productId)).toMatchObject({
+      type: "tee",
+      layer: "base",
+      fabric: "merino",
+      fabricComposition: "47% merino wool, 53% nylon",
+      extractionStatus: "done",
+    });
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    const read = await readRow(readId);
+    expect(snapshots.map((snapshot) => snapshot.r2Key)).toStrictEqual([
+      read.snapshotR2Key,
+    ]);
+  });
+
+  it("past the deadline, keeps the answer on the read and fills no product", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({
+      productId,
+      claimedAt: nowSeconds() - READ_DEADLINE_S,
+    });
+
+    await consume(readId, serving(PAGE));
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+    const product = await productRow(productId);
+    expect(product.type).toBeNull();
+    expect(product.layer).toBeNull();
+    expect(product.fabric).toBeNull();
+    expect(product.extractionStatus).toBe("none");
+  });
+});
+
+describe("a save with a link that was read first", () => {
+  it("applies a finished read to the named product, and queues nothing", async () => {
+    const link = aLink();
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "llm",
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+    const productId = await aProduct({ sourceUrl: link });
+    const product = await productRow(productId);
+
+    expect(
+      await enqueueEnrichment(db(), product, newUlid(), vi.fn(), link),
+    ).toBe("skipped");
+
+    expect(await productRow(productId)).toMatchObject({
+      type: "tee",
+      layer: "base",
+      extractionStatus: "done",
+    });
+    expect(await readRow(readId)).toMatchObject({ productId });
+  });
+
+  it("names the product on a read still running, for the job to apply", async () => {
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    const productId = await aProduct({ sourceUrl: link });
+
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(productId),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("skipped");
+
+    expect(await readRow(readId)).toMatchObject({ productId });
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "none",
+    });
+  });
+
+  it("keeps the product a read named first", async () => {
+    const link = aLink();
+    const first = await aProduct();
+    const readId = await insertRead({ url: link, productId: first });
+    const second = await aProduct({ sourceUrl: link });
+
+    await enqueueEnrichment(
+      db(),
+      await productRow(second),
+      newUlid(),
+      vi.fn(),
+      link,
+    );
+
+    expect(await readRow(readId)).toMatchObject({ productId: first });
+  });
+
+  it("asks the product's own enrichment when the read found nothing to apply", async () => {
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      productId: await aProduct(),
+    });
+    const productId = await aProduct({ sourceUrl: link });
+
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(productId),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("queued");
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+  });
+});
+
+describe("redispatchStalledReads", () => {
+  it("re-sends a read pending past its grace, and gives up on one a day old", async () => {
+    const now = nowSeconds();
+    const stalled = await insertRead({ claimedAt: now - 16 * 60 });
+    const fresh = await insertRead({ claimedAt: now });
+    const dayOld = await insertRead({ claimedAt: now - DAY_S - 60 });
+    const { sent, queue } = keepingQueue();
+    const anomalies: string[] = [];
+
+    await redispatchStalledReads(db(), anomalies, {
+      queue,
+      captureException: vi.fn(),
+    });
+
+    const resent = sent
+      .filter((message) => message.type === "read-link")
+      .map((message) => ("readId" in message ? message.readId : ""));
+    expect(resent).toContain(stalled);
+    expect(resent).not.toContain(fresh);
+    expect(resent).not.toContain(dayOld);
+    expect(await readRow(dayOld)).toMatchObject({ status: "failed" });
+    expect(await readRow(fresh)).toMatchObject({ status: "pending" });
+    expect(anomalies.at(-1)).toMatch(/link read\(s\) unfinished/u);
+  });
+});
