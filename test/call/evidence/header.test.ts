@@ -25,7 +25,7 @@ describe("callHeader", () => {
     expect(CALL_VERDICT_THRESHOLD).toBe(15);
     expect(callHeader(below(0), "f")).toEqual({
       kind: "count",
-      title: "UNTIL YOUR FIRST CALL",
+      title: "Until your first Call",
       remaining: 15,
       noun: "more verdicts",
     });
@@ -55,7 +55,7 @@ describe("callHeader", () => {
         shown: "CONFIDENT · [11 RUNS] IN BAND",
         said: "Confident, 11 runs in band",
       },
-      verb: "WEAR THIS",
+      verb: "Wear this",
     });
     expect(callHeader(result({ personalRunsInBand: 1 }), "f")).toMatchObject({
       title: { shown: "CONFIDENT · [1 RUN] IN BAND" },
@@ -74,7 +74,7 @@ describe("callHeader", () => {
         shown: "PROBABLE · [3 RUNS] IN BAND",
         said: "Probable, 3 runs in band",
       },
-      verb: "PROBABLY WEAR",
+      verb: "Probably wear",
     });
   });
 
@@ -87,7 +87,7 @@ describe("callHeader", () => {
           "I don't know you yet. This comes from your closet and your climate.",
         said: "I don't know you yet. This comes from your closet and your climate.",
       },
-      verb: "PROBABLY WEAR",
+      verb: "Probably wear",
     });
   });
 
@@ -100,13 +100,13 @@ describe("callHeader", () => {
     });
     expect(callHeader(borrowed, "f")).toEqual({
       kind: "call",
-      title: { shown: "BORROWED CALL", said: "BORROWED CALL" },
+      title: { shown: "Borrowed call", said: "Borrowed call" },
       body: {
         shown:
           "You've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
         said: "You've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
       },
-      verb: "PROBABLY WEAR",
+      verb: "Probably wear",
     });
     expect(callHeader(borrowed, "c")).toMatchObject({
       body: {

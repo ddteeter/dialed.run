@@ -6,10 +6,11 @@ import {
   estimateTempRange,
   type ThermalInput,
 } from "../../../src/lib/contracts/thermal";
-import type {
-  CallRequest,
-  ClosetPiece,
-  Scorer,
+import {
+  type CallRequest,
+  type ClosetPiece,
+  COHORT_MIN_RUNNERS,
+  type Scorer,
 } from "../../../src/modules/call/contract";
 import {
   casesFrom,
@@ -22,13 +23,11 @@ import {
   type ReplayMetrics,
 } from "../../../src/modules/call/replay";
 import {
-  COHORT_FLOOR,
   flagWorn,
   precipFor,
   seededRandom,
   verdictFor,
 } from "../../../src/modules/call/replay/synthetic";
-import { MIN_RUNNERS } from "../../../src/modules/feed/consensus/consensus";
 import { CLOSET, result } from "./fixtures";
 
 const personas = syntheticPersonas(1);
@@ -306,13 +305,9 @@ describe("the personas' truths", () => {
 describe("the cohort cells", () => {
   const cells = personas.flatMap((p) => p.cohort);
 
-  it("pins the floor to the consensus module's", () => {
-    expect(COHORT_FLOOR).toBe(MIN_RUNNERS);
-  });
-
   it("count five or more runners, and no more in a group than in its band", () => {
     for (const cell of cells) {
-      expect(cell.groupRunners).toBeGreaterThanOrEqual(COHORT_FLOOR);
+      expect(cell.groupRunners).toBeGreaterThanOrEqual(COHORT_MIN_RUNNERS);
       expect(cell.groupRunners).toBeLessThanOrEqual(cell.bandRunners);
       expect(cell.verdicts[0]).toBeGreaterThanOrEqual(cell.groupRunners);
       expect(cell.verdicts[0]).toBeLessThanOrEqual(cell.groupRunners + 10);
@@ -322,8 +317,8 @@ describe("the cohort cells", () => {
       expect(cell.verdicts[2]).toBeLessThanOrEqual(3);
     }
     const bandRunners = new Set(cells.map((c) => c.bandRunners));
-    expect(Math.min(...bandRunners)).toBe(COHORT_FLOOR);
-    expect(Math.max(...bandRunners)).toBe(COHORT_FLOOR + 40);
+    expect(Math.min(...bandRunners)).toBe(COHORT_MIN_RUNNERS);
+    expect(Math.max(...bandRunners)).toBe(COHORT_MIN_RUNNERS + 40);
     expect(bandRunners.size).toBe(41);
   });
 

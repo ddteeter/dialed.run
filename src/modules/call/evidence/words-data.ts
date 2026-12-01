@@ -4,7 +4,12 @@
  * the way `closet/tap-list-data.ts` is split from its readers: every row
  * has the shape of every other, so a run of rows reads as a clone.
  */
-export type WordOrigin = "board" | "said" | "guess";
+/**
+ * Where a string's wording comes from: a Claude Design board, the said
+ * form of a drawn line, a lane's guess, or words the owner chose (by
+ * dialog, dated at the row).
+ */
+export type WordOrigin = "board" | "said" | "guess" | "owner";
 
 export const words = {
   // ---- counts -------------------------------------------------------------
@@ -27,8 +32,6 @@ export const words = {
   flagTooMuchSaid: { origin: "said", text: "Too much {times}, {band}" },
   flagNotEnough: { origin: "guess", text: "NOT ENOUGH [{times}] · [{band}]" },
   flagNotEnoughSaid: { origin: "said", text: "Not enough {times}, {band}" },
-  bandRuns: { origin: "guess", text: "[{runs}] IN [{band}]" },
-  bandRunsSaid: { origin: "said", text: "{runs} in {band}" },
   // O5 draws "CLIMATE COHORT · 78% AT 58°"; the contract carries a band,
   // not a temperature, so the band takes the number's place.
   cohortClimate: {
@@ -78,8 +81,9 @@ export const words = {
   confidentSaid: { origin: "said", text: "Confident, {runs} in band" },
   probable: { origin: "guess", text: "PROBABLE · [{runs}] IN BAND" },
   probableSaid: { origin: "said", text: "Probable, {runs} in band" },
-  // C1b.
-  borrowed: { origin: "board", text: "BORROWED CALL" },
+  // C1b. The heading's tag (Round 63, 371), typed in sentence case and
+  // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
+  borrowed: { origin: "board", text: "Borrowed call" },
   // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
   // at 84°, not from you."
   borrowedInBand: {
@@ -101,20 +105,26 @@ export const words = {
     origin: "guess",
     text: "I don't know you yet. This comes from your closet and your climate.",
   },
-  // C0b: "UNTIL YOUR FIRST CALL · 7 · more verdicts".
-  untilFirstCall: { origin: "board", text: "UNTIL YOUR FIRST CALL" },
+  // C0b: "UNTIL YOUR FIRST CALL · 7 · more verdicts". A caption, so typed
+  // in sentence case and drawn in capitals by `Mono`, as the screen's own
+  // captions are: a screen reader says the words rather than spelling them.
+  untilFirstCall: { origin: "board", text: "Until your first Call" },
   moreVerdictOne: { origin: "guess", text: "more verdict" },
   moreVerdictMany: { origin: "board", text: "more verdicts" },
-  // C0a and B2 draw "WEAR THIS"; C1b and O5 "PROBABLY WEAR".
-  wearThis: { origin: "board", text: "WEAR THIS" },
-  probablyWear: { origin: "board", text: "PROBABLY WEAR" },
+  // C0a and B2 draw "WEAR THIS"; C1b and O5 "PROBABLY WEAR". The verb is
+  // the screen's h1, typed in sentence case and drawn in capitals, so it
+  // is heard "Probably wear" (Round 63, 371).
+  wearThis: { origin: "board", text: "Wear this" },
+  probablyWear: { origin: "board", text: "Probably wear" },
 
   // ---- why not the X ------------------------------------------------------
-  // B2: "Why not the vest?". The answer is not drawn: every one is a guess.
+  // B2: "Why not the vest?". No board draws an answer. The flagged and
+  // dialed answers are the owner's (2026-11-27, by dialog), worded so a
+  // plural piece reads right ("the gloves"); the rest are guesses.
   whyNotQuestion: { origin: "board", text: "Why not the {name}?" },
   answerFlagged: {
-    origin: "guess",
-    text: "You told us the {name} was too much {times} in this band.",
+    origin: "owner",
+    text: "You marked the {name} too much {times} in this band.",
   },
   answerLeftOut: {
     origin: "guess",
@@ -125,12 +135,12 @@ export const words = {
     text: "The {chosen} ranked higher for this hour.",
   },
   answerDialedOnly: {
-    origin: "guess",
-    text: "The {chosen} is dialed {dialed} of {of} in this band. The {name} has no verdicts here yet.",
+    origin: "owner",
+    text: "The {chosen}: dialed {dialed} of {of} in this band. No verdicts here yet for the {name}.",
   },
   answerDialedBoth: {
-    origin: "guess",
-    text: "The {chosen} is dialed {dialed} of {of} in this band. The {name}, {askedDialed} of {askedOf}.",
+    origin: "owner",
+    text: "The {chosen}: dialed {dialed} of {of} in this band. The {name}: {askedDialed} of {askedOf}.",
   },
 } as const satisfies Record<
   string,

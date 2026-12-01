@@ -1,15 +1,4 @@
-import type { CohortCell } from "../contract";
-
-/**
- * The cohort's privacy floor (D-108; design 194, "Cohort data"): a cell
- * counted from fewer distinct runners than this is never read.
- *
- * The same number as the consensus block's `MIN_RUNNERS`, and a second
- * statement of it only because `feed` is being moved (design 261) and
- * nothing in `src` may import it meanwhile. `test/call/scorer/floor.test.ts`
- * pins the two together, so they cannot drift apart silently.
- */
-export const COHORT_MIN_RUNNERS = 5;
+import { COHORT_MIN_RUNNERS, type CohortCell } from "../contract";
 
 /**
  * The cells the scorer may read: the ones counted from enough runners,

@@ -48,7 +48,7 @@ describe("whyNot", () => {
     const ranked = { kit: [], ranking: [zip, vest] };
     expect(whyNot(result(ranked), "vest", runner)).toStrictEqual({
       question: "Why not the vest?",
-      answer: "You told us the vest was too much twice in this band.",
+      answer: "You marked the vest too much twice in this band.",
     });
     expect(
       whyNot(
@@ -73,7 +73,7 @@ describe("whyNot", () => {
     const tee = piece("tee", "tops", [record("tee", 2, 5)], 1);
     expect(whyNot(call(tee), "tee", runner)).toEqual({
       question: "Why not the tee?",
-      answer: "The half-zip is dialed 8 of 9 in this band. The tee, 2 of 5.",
+      answer: "The half-zip: dialed 8 of 9 in this band. The tee: 2 of 5.",
     });
   });
 
@@ -82,14 +82,14 @@ describe("whyNot", () => {
     expect(whyNot(call(tee), "tee", runner)).toEqual({
       question: "Why not the tee?",
       answer:
-        "The half-zip is dialed 8 of 9 in this band. The tee has no verdicts here yet.",
+        "The half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
     });
   });
 
   it("reads only the asked piece's own record", () => {
     const tee = piece("tee", "tops", [record("zip", 1, 1)], 1);
     expect(whyNot(call(tee), "tee", runner)?.answer).toBe(
-      "The half-zip is dialed 8 of 9 in this band. The tee has no verdicts here yet.",
+      "The half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
     );
   });
 
@@ -140,11 +140,11 @@ describe("whyNot", () => {
     );
     expect(whyNot(call(vest), "vest", runner)).toEqual({
       question: "Why not the vest?",
-      answer: "You told us the vest was too much twice in this band.",
+      answer: "You marked the vest too much twice in this band.",
     });
     const tee = piece("tee", "tops", [record("tee", 2, 5), tooMuch("tee", 3)]);
     expect(whyNot(call(tee), "tee", runner)?.answer).toBe(
-      "You told us the tee was too much 3 times in this band.",
+      "You marked the tee too much 3 times in this band.",
     );
   });
 

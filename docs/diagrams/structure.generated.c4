@@ -69,6 +69,7 @@ model {
       replay = module 'call/replay'
       request = module 'call/request'
       scorer = module 'call/scorer'
+      screen = module 'call/screen'
     }
     closet = module 'closet'
     dispatch = module 'dispatch'
@@ -215,6 +216,8 @@ model {
   cf.app.call.request -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.closet
   cf.app.call.scorer -[imports]-> cf.app.call.contract
+  cf.app.call.screen -[imports]-> cf.app.call.contract
+  cf.app.call.screen -[imports]-> cf.app.call.evidence
   cf.app.closet -[imports]-> cf.app.account.verification
   cf.app.closet -[wiring]-> cf.app.auth
   cf.app.closet -[imports]-> cf.app.enrichment

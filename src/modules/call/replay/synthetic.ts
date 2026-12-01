@@ -21,11 +21,12 @@ import {
   type TempRange,
   type ThermalInput,
 } from "../../../lib/contracts/thermal";
-import type {
-  ClosetPiece,
-  CohortCell,
-  PersonalRun,
-  WornPiece,
+import {
+  COHORT_MIN_RUNNERS,
+  type ClosetPiece,
+  type CohortCell,
+  type PersonalRun,
+  type WornPiece,
 } from "../contract";
 import type { ReplayHistory } from "./case";
 
@@ -59,12 +60,6 @@ function tenthBetween(random: Random, low: number, high: number): number {
 function intBetween(random: Random, low: number, high: number): number {
   return low + Math.floor(random() * (high - low + 1));
 }
-
-/**
- * D-108's floor and design 194's "Cohort data": a cell counts five or more
- * distinct runners. Pinned to the consensus module's constant by a test.
- */
-export const COHORT_FLOOR = 5;
 
 const PIECES: readonly { pieceId: string; input: ThermalInput }[] = [
   { pieceId: "tee", input: { category: "top", weight: "light" } },
@@ -336,8 +331,12 @@ function cellFor(
   precip: CohortCell["precip"],
   group: UiGroup,
 ): CohortCell {
-  const bandRunners = intBetween(random, COHORT_FLOOR, COHORT_FLOOR + 40);
-  const groupRunners = intBetween(random, COHORT_FLOOR, bandRunners);
+  const bandRunners = intBetween(
+    random,
+    COHORT_MIN_RUNNERS,
+    COHORT_MIN_RUNNERS + 40,
+  );
+  const groupRunners = intBetween(random, COHORT_MIN_RUNNERS, bandRunners);
   return {
     ...where,
     bandFloorC: bandFloor,

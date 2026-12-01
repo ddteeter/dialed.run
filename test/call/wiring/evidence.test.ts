@@ -125,7 +125,7 @@ describe("B2 for a runner the Call is confident about", () => {
           shown: "CONFIDENT · [7 RUNS] IN BAND",
           said: "Confident, 7 runs in band",
         },
-        verb: "WEAR THIS",
+        verb: "Wear this",
       },
       pieces: [
         line(
@@ -183,16 +183,16 @@ describe("B2 for a runner the Call is confident about", () => {
       {
         question: "Why not the tights?",
         answer:
-          "The split shorts is dialed 5 of 7 in this band. The tights has no verdicts here yet.",
+          "The split shorts: dialed 5 of 7 in this band. No verdicts here yet for the tights.",
       },
       {
         question: "Why not the half-zip?",
         answer:
-          "The grey tee is dialed 5 of 5 in this band. The half-zip, 0 of 2.",
+          "The grey tee: dialed 5 of 5 in this band. The half-zip: 0 of 2.",
       },
       {
         question: "Why not the vest?",
-        answer: "You told us the vest was too much once in this band.",
+        answer: "You marked the vest too much once in this band.",
       },
     ]);
   });
@@ -221,7 +221,7 @@ describe("B2 for a runner with a few runs in the band", () => {
           shown: "PROBABLE · [3 RUNS] IN BAND",
           said: "Probable, 3 runs in band",
         },
-        verb: "PROBABLY WEAR",
+        verb: "Probably wear",
       },
       pieces: [
         line(
@@ -283,13 +283,13 @@ describe("B2 for a runner with no run in the band", () => {
     expect(result.confidence).toBe("borrowed");
     expect(view.header).toStrictEqual({
       kind: "call",
-      title: { shown: "BORROWED CALL", said: "BORROWED CALL" },
+      title: { shown: "Borrowed call", said: "Borrowed call" },
       body: {
         shown:
           "You've logged 0 runs in 77–86°. This comes from runners in your climate, not from you.",
         said: "You've logged 0 runs in 77 to 86 degrees. This comes from runners in your climate, not from you.",
       },
-      verb: "PROBABLY WEAR",
+      verb: "Probably wear",
     });
     expect(view.paragraph).toBeUndefined();
     expect(view.whyNot).toStrictEqual(["tights", "zip", "vest"]);
@@ -378,7 +378,7 @@ describe("B2 for a runner below the verdict threshold", () => {
     expect(view).toStrictEqual({
       header: {
         kind: "count",
-        title: "UNTIL YOUR FIRST CALL",
+        title: "Until your first Call",
         remaining: 7,
         noun: "more verdicts",
       },

@@ -1,0 +1,253 @@
+import type { JSX, ReactNode } from "react";
+
+import { Mono, Spoken } from "../../../../ui";
+import type { B2Header, B2View, Line } from "../../evidence";
+import type { ScreenFacts } from "../facts";
+import { SCREEN_WORDS, tagWords } from "../words";
+import { CallCount } from "./CallCount";
+import { DrawnLine, WhenLine } from "./DrawnLine";
+import { KitParagraph, KitPieces } from "./KitPieces";
+import { ScreenHeadline } from "./ScreenHeadline";
+import { WhyNots } from "./WhyNots";
+
+/**
+ * What the route puts into the screen, since the Call's view model cannot.
+ */
+export interface CallScreenSlots {
+  /**
+   * The hour line: "TOMORROW · 6:10 AM · STEADY". See `WhenLine`.
+   */
+  when?: ReactNode;
+  /**
+   * B2's "RUNNERS IN THESE CONDITIONS" block. It is the feed's component
+   * (Round 62, 367), so the route renders it and hands it in; absent, as
+   * under five runners, nothing is drawn in its place.
+   */
+  sameConditions?: ReactNode;
+}
+
+type CallHeader = Extract<B2Header, { kind: "call" }>;
+
+/**
+ * Screen B2, the Call's answer, in its four states, over the view model
+ * (`b2View`) and the facts the boards need beside it (`screenFacts`):
+ *
+ * - **the Call**, confident or probable (Round 62, "B2 probable"): the
+ *   hour line, the verb, the confidence chip, the kit, the hi-viz
+ *   paragraph, the feed's block, the why-nots;
+ * - **a borrowed Call at home** (C1b, 363.3 and Round 63, 371): BORROWED
+ *   CALL in the heading over the verb, the field's sentence under it, and
+ *   no chip;
+ * - **no forecast** (C0a, 371): NO FORECAST in the heading over the verb,
+ *   and under it the sentence and the chip with no "IN BAND";
+ * - **below the threshold** (C0b): the count alone.
+ *
+ * It formats nothing and decides no wording: every string is the view's
+ * or a Round 62 or 63 ruling's (`SCREEN_WORDS`). Each part is absent when the
+ * view has nothing for it; none is hidden by state. So C1b and C0a carry
+ * no paragraph because the engine has no sentence there, and why-nots show
+ * wherever the view offers one.
+ *
+ * Pure: no server function, loader, clock or binding. No route mounts it
+ * yet. The feed's block sits between the paragraph and the why-nots, as
+ * the Call Epic's B2 orders them (the owner's call: design 302, Q9).
+ */
+export function CallScreen({
+  view,
+  facts,
+  slots = {},
+  verdictsLogged,
+}: Readonly<{
+  view: B2View;
+  facts: ScreenFacts;
+  slots?: CallScreenSlots | undefined;
+  verdictsLogged?: number | undefined;
+}>): JSX.Element {
+  const { header } = view;
+  if (header.kind === "count") {
+    return <CallCount header={header} verdictsLogged={verdictsLogged} />;
+  }
+  return (
+    <div data-part="call" className="flex flex-col gap-6">
+      <CallTop
+        header={header}
+        noForecast={facts.noForecast}
+        when={slots.when}
+      />
+      <KitPieces pieces={view.pieces} />
+      <KitParagraph text={view.paragraph} />
+      {slots.sameConditions}
+      <WhyNots rows={facts.whyNots} />
+    </div>
+  );
+}
+
+/**
+ * What a Call's heading says before its verb (Round 63, 371): the
+ * qualifier, inside the screen's one `h1` as a MONO.xs tag over the verb,
+ * so a runner moving by heading hears it. BORROWED CALL is hi-viz on ink
+ * and NO FORECAST an ink outline. A Call with neither has no tag.
+ */
+interface Qualifier {
+  text: string;
+  isBorrowed: boolean;
+}
+
+/**
+ * The heading, then what stands under it, by state. The hour line is
+ * over the `h1` in every state: it says when, not what the Call is.
+ *
+ * - **No forecast** (C0a): NO FORECAST in the heading, and under it the
+ *   sentence with the chip over all the runner's runs.
+ * - **A header with a body** (C1b's borrowed Call): its title in the
+ *   heading and its body in the field under it, so no chip repeats the
+ *   title.
+ * - **Otherwise**: the confidence chip under the verb.
+ */
+function CallTop({
+  header,
+  noForecast,
+  when,
+}: Readonly<{
+  header: CallHeader;
+  noForecast: Line | undefined;
+  when: ReactNode;
+}>): JSX.Element {
+  if (noForecast !== undefined) {
+    return (
+      <CallHeading
+        verb={header.verb}
+        qualifier={{ text: SCREEN_WORDS.noForecast, isBorrowed: false }}
+        when={when}
+      >
+        <NoForecastNote chip={noForecast} />
+      </CallHeading>
+    );
+  }
+  if (header.body !== undefined) {
+    return (
+      <CallHeading
+        verb={header.verb}
+        qualifier={{ text: header.title.shown, isBorrowed: true }}
+        when={when}
+      >
+        <BorrowedField body={header.body} />
+      </CallHeading>
+    );
+  }
+  return (
+    <CallHeading verb={header.verb} when={when}>
+      <ConfidenceChip line={header.title} />
+    </CallHeading>
+  );
+}
+
+/**
+ * The verb the kit is introduced with, as the screen's one `h1`
+ * (`ScreenHeadline`; Accessibility Contract 04: the Archivo Black
+ * headline), under the hour line, with its qualifier's tag over the verb
+ * inside it and what the state draws under it.
+ *
+ * The words are typed in their own case and drawn in capitals, so the
+ * heading is heard as its visible words, "Borrowed call, Probably wear",
+ * and adds none. The tag's said form carries the comma: it voices the
+ * break between the tag and the verb, which the page draws as a line.
+ */
+function CallHeading({
+  verb,
+  qualifier,
+  when,
+  children,
+}: Readonly<{
+  verb: string;
+  qualifier?: Qualifier | undefined;
+  when: ReactNode;
+  children: ReactNode;
+}>): JSX.Element {
+  return (
+    <div data-part="heading" className="flex flex-col gap-2">
+      <WhenLine when={when} />
+      <ScreenHeadline className="m-0 flex flex-col gap-2 font-display text-display uppercase">
+        <QualifierTag qualifier={qualifier} />
+        <span>{verb}</span>
+      </ScreenHeadline>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The tag's words, drawn in MONO.xs and said with a comma (`tagWords`).
+ */
+function QualifierWords({ text }: Readonly<{ text: string }>): JSX.Element {
+  return (
+    <Mono step="xs">
+      <Spoken {...tagWords(text)} />
+    </Mono>
+  );
+}
+
+function QualifierTag({
+  qualifier,
+}: Readonly<{ qualifier: Qualifier | undefined }>): JSX.Element | undefined {
+  if (qualifier === undefined) return undefined;
+  return qualifier.isBorrowed ? (
+    <span
+      data-ground="ink"
+      className="self-start bg-ground px-2 py-1 text-hiviz-text"
+    >
+      <QualifierWords text={qualifier.text} />
+    </span>
+  ) : (
+    <span className="self-start border border-ink px-2 py-1">
+      <QualifierWords text={qualifier.text} />
+    </span>
+  );
+}
+
+/**
+ * The chip is ink on paper for PROBABLE as for CONFIDENT (Round 62,
+ * 363.1): a MONO.xs line in a hairline-weight ink box that hugs it.
+ */
+function ConfidenceChip({ line }: Readonly<{ line: Line }>): JSX.Element {
+  return (
+    <Mono step="xs" className="self-start border border-ink px-2 py-1">
+      <DrawnLine line={line} />
+    </Mono>
+  );
+}
+
+/**
+ * C1b's field under the heading (Round 62, 363.1 and 363.3; Round 63,
+ * 371): the one block that is hi-viz on ink, because it is the app saying
+ * whose runs the Call leans on. Its title is the heading's tag now, so it
+ * carries the body's sentence alone; the body names a band, so it is
+ * drawn one way and said another. No place, altitude or UV: the Call is
+ * at home.
+ */
+function BorrowedField({ body }: Readonly<{ body: Line }>): JSX.Element {
+  return (
+    <p
+      data-ground="ink"
+      data-part="borrowed"
+      className="m-0 bg-ground p-4 text-body text-hiviz-text"
+    >
+      <Spoken shown={body.shown} said={body.said} />
+    </p>
+  );
+}
+
+/**
+ * C0a with no forecast (Round 63, 371, superseding Round 62's card): the
+ * sentence saying so under the heading, then the chip over all the
+ * runner's runs, PROBABLE · [N RUNS]. It holds no forecast and no
+ * reading, so it carries no weather credit.
+ */
+function NoForecastNote({ chip }: Readonly<{ chip: Line }>): JSX.Element {
+  return (
+    <div data-part="no-forecast" className="flex flex-col gap-2">
+      <p className="m-0 text-body text-quiet">{SCREEN_WORDS.noForecastBody}</p>
+      <ConfidenceChip line={chip} />
+    </div>
+  );
+}
