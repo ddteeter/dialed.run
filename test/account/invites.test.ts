@@ -750,8 +750,14 @@ describe("Desk D7", () => {
 
   it("revokes at once, keeps the first time, and undoes", async () => {
     const id = await seedCode("DIAL-RVKE");
-    await revokeInviteCode(db, id, 40);
-    await revokeInviteCode(db, id, 41);
+    expect(await revokeInviteCode(db, id, 40)).toStrictEqual({
+      revokedAt: 40,
+    });
+    // A second Revoke, as a second operator's press: it wrote nothing, so
+    // it says no time, and their Desk offers no Undo (#1380).
+    expect(await revokeInviteCode(db, id, 41)).toStrictEqual({
+      revokedAt: undefined,
+    });
     const [revoked] = await db.select().from(inviteCodes);
     expect(revoked?.revokedAt).toBe(40);
     expect(await inviteStanding(db, "DIAL-RVKE")).toBe("invalid");

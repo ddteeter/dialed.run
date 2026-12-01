@@ -27,10 +27,12 @@ views {
         **This row is the recovery marker.** Nothing about the runner\'s entries is written: they leave the feed, profiles, search and the Call through safety\'s visibility rule, which reads the claim. So keeping the account brings everything back as it was.
       '''
     }
-    // source: src/modules/account/data/deletion.ts requestAccountDeletion (effects.keepAlive, effects.settle), deletionEffectsFromEnv; src/modules/ops/owed-email/owed-email.ts settleOwedEmail
+    // source: src/modules/account/data/deletion.ts requestAccountDeletion (effects.keepAlive, effects.settle), deletionEffectsFromEnv; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isStillTrue, isDeletionPending
     cf.app.account.deletionRequest -[async]-> cf.app.ops.owedEmail 'sends "delete scheduled", after the response' {
       notes '''
         **Timing boundary: the request has answered.** The send goes on under waitUntil.
+
+        **Guard: still true.** At the send it reads that the deletion it names, by its date, is still pending. After a Keep, or a Keep and a new request, it settles unsent.
 
         **If it is lost:** the owed row stays, and an hourly drain sends it.
       '''
@@ -57,10 +59,12 @@ views {
     opt 'the runner signs in within the week and keeps it' {
       // source: src/modules/account/functions.ts keepAccountFn; src/modules/account/data/deletion.ts keepAccount
       runner -> cf.app.account.keep 'keeps the account'
-      // source: src/modules/account/data/deletion.ts keepAccount (db.batch, purgeStartedAt)
-      cf.app.account.keep -> cf.coreDb 'deletes the claim, only if the purge has not started' {
+      // source: src/modules/account/data/deletion.ts keepAccount, theirsToKeep (db.batch, purgeStartedAt)
+      cf.app.account.keep -> cf.coreDb 'deletes the claim, only the runner\'s own, if the purge has not started' {
         notes '''
           **Guard: claim, then work.** Once the purge has claimed the account it owns it, and Keep is too late.
+
+          **Guard: the runner\'s own.** A claim the Desk made or marked when it closed the account for age is not the runner\'s to keep: a Keep that lands after one leaves it, and reads too late.
         '''
       }
     }
@@ -97,10 +101,12 @@ views {
         Only a closed account with no deletion scheduled can be sent one, read on the primary.
       '''
     }
-    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_SEND_WINDOW_S
+    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_SEND_WINDOW_S; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf
     cf.app.safety.sendDeletionLink -> cf.coreDb 'writes the link: its hash, for the 10-minute send window' {
       notes '''
         **Guard: one live link an account.** The write replaces only a link that ran out unused, so a second press sends nothing.
+
+        **Guard: the closure read.** The write is held to the closure the read saw, so a Reopen or a new closure in between writes no link, and the Desk reads REFUSED.
       '''
     }
     // source: src/modules/account/data/deletion-link.ts sendDeletionLink, deletionLinkUrl; src/modules/email/deliver.ts deliverEmail; src/modules/account/verification/email-links.ts withdrawClaimedLink
@@ -131,10 +137,12 @@ views {
         **If it fails:** nothing is written, the link stays unspent, and the next press tries again.
       '''
     }
-    // source: src/modules/account/data/deletion-link.ts confirmDeletionLink (effects.keepAlive, effects.settle); src/modules/ops/owed-email/owed-email.ts settleOwedEmail
+    // source: src/modules/account/data/deletion-link.ts confirmDeletionLink (effects.keepAlive, effects.settle); src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isDeletionPending
     cf.app.account.deletionLink -[async]-> cf.app.ops.owedEmail 'sends "delete scheduled", after the response' {
       notes '''
         **Timing boundary: the press has answered.** The send goes on under waitUntil, with no way to keep the account: a reply instead.
+
+        **Guard: still true.** At the send it reads that the deletion it names, by its date, is still pending, as a runner\'s own request\'s does.
 
         **If it is lost:** the owed row stays, and an hourly drain sends it.
       '''
@@ -175,17 +183,21 @@ views {
         No link is sent: the Desk made this call.
       '''
     }
-    // source: src/modules/safety/runners/bans.ts banUser, openSince (runGuarded); src/modules/account/data/deletion-link.ts ageClosure; src/lib/contracts/garments.ts DELETION_GRACE_S
+    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded); src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S
     cf.app.safety.closeAccount -> cf.coreDb 'closes it, signs it out, writes the claim and owes the age email, in one batch' {
       notes '''
         **Guard: the open account the page showed.** The close lands only while the account is open and nothing has been closed or reopened on it since the page loaded, so a late duplicate after a Reopen writes nothing at all.
 
-        **Guard: one claim a runner.** A runner whose own request is still there keeps its date and cause; a new claim is always a week on, decided in the statement. The claim is marked as closed for age either way.
+        **Guard: the deletion the read saw.** A runner whose own request is still there keeps its date and cause, and only that request is marked as closed for age. With none, a claim a week on is written only where none has appeared since. The email names the date the read saw.
+
+        **If it fails:** a guard that misses writes nothing at all, and Close account reads "This account changed since the page loaded."
       '''
     }
-    // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail
+    // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isClosedNow
     cf.app.safety.closeAccount -> cf.app.ops.owedEmail 'sends the age email' {
       notes '''
+        **Guard: still true.** At the send it reads that the account is still closed; after a Reopen it settles unsent.
+
         **If it fails:** the owed row stays, and an hourly drain sends it.
       '''
     }

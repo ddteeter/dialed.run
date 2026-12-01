@@ -591,6 +591,11 @@ const REVOKED_AT = 3 * 24 * 3600;
 interface DeskProps {
   desk: AccessDesk;
   /**
+   * The codes the server holds, when they differ from the page's: another
+   * operator's revoke since the page loaded (#1380).
+   */
+  served?: AccessDesk["codes"];
+  /**
   The page the list starts after, as the route's search carries it.
   */
   after?: string;
@@ -635,8 +640,8 @@ async function desk(overrides: Partial<DeskProps> = {}) {
   vi.spyOn(navigator.clipboard, "writeText").mockImplementation(props.copy);
   // What the server holds: a revoke or a restore that went through changes
   // it, and the router's reload brings it to the page, as the loader does.
-  let served = props.desk.codes;
-  let shown = served;
+  let served = props.served ?? props.desk.codes;
+  let shown = props.desk.codes;
   const reloads = new Set<() => void>();
   const serve = (id: string, revokedAt: number | undefined) => {
     served = served.map((each) =>
@@ -655,9 +660,15 @@ async function desk(overrides: Partial<DeskProps> = {}) {
   }
   const actions = {
     createCode: props.createCode,
+    // As `revokeInviteCode`: the time it wrote, or none when the code was
+    // revoked already.
     revoke: async (input: { data: { id: string } }) => {
       await props.revoke(input);
-      serve(input.data.id, REVOKED_AT);
+      const isLive =
+        served.find((each) => each.id === input.data.id)?.revokedAt ===
+        undefined;
+      if (isLive) serve(input.data.id, REVOKED_AT);
+      return { revokedAt: isLive ? REVOKED_AT : undefined };
     },
     restore: async (input: { data: { id: string; revokedAt: number } }) => {
       await props.restore(input);
@@ -1505,6 +1516,52 @@ describe("D7 · Access", () => {
       setTimeoutSpy.mock.calls.filter(([, delay]) => delay === UNDO_WINDOW_MS),
     ).toStrictEqual([]);
     setTimeoutSpy.mockRestore();
+  });
+
+  it("offers no Undo for a code someone else revoked since the page loaded (#1380)", async () => {
+    // Another operator's revoke, at 40, which this page has not seen.
+    const { props, user } = await desk({
+      served: DESK.codes.map((each) =>
+        each.id === "c1" ? { ...each, revokedAt: 40 } : each,
+      ),
+    });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    await waitFor(() => {
+      expect(rowOf("DIAL-TR8K").nextElementSibling).toBe(rowOf("DIAL-H2XN"));
+    });
+    const row = within(rowOf("DIAL-TR8K"));
+    expect(row.getByText("Revoked")).toBeVisible();
+    expect(row.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(props.restore).not.toHaveBeenCalled();
+  });
+
+  it("keeps a second revoke's Undo busy until its own time is back, not the first's (#1380)", async () => {
+    const revoke = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(async () => new Promise<never>(vi.fn()));
+    const { props, user } = await desk({ revoke });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Undo" }),
+    );
+    await waitFor(() => {
+      expect(undo()).toBeNull();
+    });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    const busy = within(rowOf("DIAL-TR8K")).getByRole("button", {
+      name: "Undo",
+    });
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    await user.click(busy);
+    expect(props.restore).toHaveBeenCalledTimes(1);
   });
 
   it("drops the Undo after ten seconds, and not before", async () => {

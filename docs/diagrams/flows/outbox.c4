@@ -113,10 +113,12 @@ views {
           So a reminder held back 20 minutes goes out within the quarter hour it falls due, and a notice whose fast path failed is sent again within the hour. Each firing says only what did not settle, and what it left due.
         '''
       }
-      // source: src/modules/ops/owed-email/owed-email.ts emailHandler, deliverOwedEmail; src/modules/ops/outbox/outbox.ts workRow (sentAt)
+      // source: src/modules/ops/owed-email/owed-email.ts emailHandler, deliverOwedEmail; src/modules/ops/outbox/outbox.ts workRow (sentAt); src/modules/ops/owed-email/still-true.ts isStillTrue, STILL_TRUE
       cf.app.ops.outbox -> cf.app.ops.owedEmail 'sends it, and marks it sent as the send lands' {
         notes '''
           **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. Only a Worker that dies between the send and the mark sends twice.
+
+          **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted, a deletion kept, a Strava reconnected, an invite revoked. One that no longer holds settles unsent.
         '''
       }
     }

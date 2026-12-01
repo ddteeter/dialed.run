@@ -646,17 +646,22 @@ export async function declineRequest(
 
 /**
  * D7's Revoke: at once, no confirm (round 26 #20). The code stops working
- * for anyone who has not already spent it.
+ * for anyone who has not already spent it. Says the time it wrote, or
+ * none when the code was already revoked (#1380): the Desk offers Undo
+ * only for a revoke its own press made, so a second operator's Undo
+ * cannot restore a revoke they did not make.
  */
 export async function revokeInviteCode(
   db: Db,
   codeId: string,
   now = nowSeconds(),
-): Promise<void> {
-  await db
+): Promise<{ revokedAt: number | undefined }> {
+  const [revoked] = await db
     .update(inviteCodes)
     .set({ revokedAt: now })
-    .where(and(eq(inviteCodes.id, codeId), isNull(inviteCodes.revokedAt)));
+    .where(and(eq(inviteCodes.id, codeId), isNull(inviteCodes.revokedAt)))
+    .returning({ id: inviteCodes.id });
+  return { revokedAt: revoked === undefined ? undefined : now };
 }
 
 /**

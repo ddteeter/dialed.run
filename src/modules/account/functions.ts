@@ -376,13 +376,13 @@ export const declineRequestFn = createServerFn({ method: "POST" })
   });
 
 /**
-D7's Revoke, on a code.
+D7's Revoke, on a code: the time it wrote, which Undo carries (#1380).
 */
 export const revokeInviteCodeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => deskRowInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await revokeInviteCode(db(), data.id);
+    return revokeInviteCode(db(), data.id);
   });
 
 /**

@@ -1,0 +1,435 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import {
+  accountDeletions,
+  inviteCodes,
+  outbox,
+  stravaConnections,
+  userProfiles,
+} from "../../src/db/schema-core";
+import type { EmailPayload } from "../../src/lib/contracts/email";
+import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
+import { newUlid } from "../../src/lib/ids";
+import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
+import { emailDebt } from "../../src/modules/email";
+import {
+  outboxInsert,
+  oweOutbox,
+  settleOutbox,
+} from "../../src/modules/ops/outbox/outbox";
+import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
+import { isStillTrue } from "../../src/modules/ops/owed-email/still-true";
+import { core, fakeMail, quiet, seedUser } from "../email/helpers";
+
+/**
+ * An owed email checks, when it is sent, that what it says is still so
+ * (#1334, design 314): each kind's check against the state that would
+ * make it untrue, and the handler sending nothing once it is.
+ */
+
+const db = core();
+const NOW = 1_800_000_000;
+const PURGE_AFTER = NOW + 7 * 86_400;
+
+function owed(
+  email: EmailPayload,
+  extra: Partial<Pick<PayloadOf<"email">, "generation" | "dedupeKey">> = {},
+): PayloadOf<"email"> {
+  return { dedupeKey: `test:${newUlid()}`, email, ...extra };
+}
+
+/**
+Whether it still holds at `NOW`.
+*/
+function doesHoldNow(payload: PayloadOf<"email">): Promise<boolean> {
+  return isStillTrue(db, payload, NOW);
+}
+
+async function closedRunner(): Promise<string> {
+  const { userId } = await seedUser();
+  await db
+    .insert(userProfiles)
+    .values({ userId, bannedAt: NOW, banReason: "spam" });
+  return userId;
+}
+
+async function openRunner(): Promise<string> {
+  const { userId } = await seedUser();
+  await db.insert(userProfiles).values({ userId });
+  return userId;
+}
+
+const CLOSED = {
+  kind: "account_closed",
+  reason: "spam",
+} as const satisfies EmailPayload["template"];
+const AGE = {
+  kind: "account_closed_age",
+  day: "Sat, Oct 4",
+} as const satisfies EmailPayload["template"];
+const REOPENED = {
+  kind: "account_reopened",
+} as const satisfies EmailPayload["template"];
+const SCHEDULED = {
+  kind: "deletion_scheduled",
+  day: "Sat, Oct 4",
+} as const satisfies EmailPayload["template"];
+const DISCONNECTED = {
+  kind: "strava_disconnected",
+} as const satisfies EmailPayload["template"];
+
+const AN_ADDRESS = { address: "someone@example.test" } as const;
+
+/**
+One of each kind checked as "always": each goes as owed, whoever it is to.
+*/
+const LINK = "https://dialed.run/account/verify?token=t";
+const NOTHING_REVERSES = [
+  { kind: "verify_email", url: LINK },
+  { kind: "reset_password", url: LINK },
+  { kind: "email_change", url: LINK, newEmail: "new@example.com" },
+  { kind: "email_changed", newEmail: "new@example.com" },
+  { kind: "access_confirm", url: LINK },
+  { kind: "content_removed", subject: "photo", reason: "it's spam" },
+  { kind: "deletion_link", url: LINK, until: "Fri, Dec 4" },
+  {
+    kind: "digest",
+    day: "Tue Sep 16",
+    waiting: 4,
+    screenerUnfinished: 1,
+    bansThisWeek: 2,
+  },
+  { kind: "removal_due", subject: "photo", dueAt: PURGE_AFTER },
+  { kind: "removal_requested", dueAt: PURGE_AFTER, isOurs: true },
+  { kind: "removal_request_decided", outcome: "removed" },
+  { kind: "removal_reminder", dueAt: PURGE_AFTER },
+  { kind: "removal_reminder_summary", count: 3 },
+  { kind: "takedown_valve", perHour: 10 },
+  { kind: "export_ready", token: "0123456789abcdef0123456789abcdef" },
+] as const satisfies readonly EmailPayload["template"][];
+
+async function pending(): Promise<string> {
+  const { userId } = await seedUser();
+  await db
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: NOW, purgeAfter: PURGE_AFTER });
+  return userId;
+}
+
+async function inviteCode(revokedAt?: number): Promise<string> {
+  const value = `DIAL-${newUlid().slice(-6)}`;
+  await db
+    .insert(inviteCodes)
+    .values({ id: newUlid(), code: value, createdAt: NOW, revokedAt });
+  return value;
+}
+
+describe("the closure emails", () => {
+  it("go while the account is closed", async () => {
+    const userId = await closedRunner();
+    expect(await doesHoldNow(owed({ to: { userId }, template: CLOSED }))).toBe(
+      true,
+    );
+    expect(await doesHoldNow(owed({ to: { userId }, template: AGE }))).toBe(
+      true,
+    );
+  });
+
+  it("are dropped once the account is open again", async () => {
+    const userId = await openRunner();
+    expect(await doesHoldNow(owed({ to: { userId }, template: CLOSED }))).toBe(
+      false,
+    );
+    expect(await doesHoldNow(owed({ to: { userId }, template: AGE }))).toBe(
+      false,
+    );
+  });
+
+  it("are dropped for an address, which has no account to ask about", async () => {
+    await closedRunner();
+    expect(await doesHoldNow(owed({ to: AN_ADDRESS, template: CLOSED }))).toBe(
+      false,
+    );
+  });
+});
+
+describe("the reopen email", () => {
+  it("goes while the account is open, or was never closed", async () => {
+    const reopened = await openRunner();
+    const { userId: noProfile } = await seedUser();
+    for (const userId of [reopened, noProfile]) {
+      expect(
+        await doesHoldNow(owed({ to: { userId }, template: REOPENED })),
+      ).toBe(true);
+    }
+  });
+
+  it("is dropped once the account is closed again", async () => {
+    const userId = await closedRunner();
+    expect(
+      await doesHoldNow(owed({ to: { userId }, template: REOPENED })),
+    ).toBe(false);
+  });
+
+  it("is dropped for an address", async () => {
+    expect(
+      await doesHoldNow(owed({ to: AN_ADDRESS, template: REOPENED })),
+    ).toBe(false);
+  });
+});
+
+describe("the delete-scheduled email", () => {
+  it("goes while the deletion it names is pending", async () => {
+    const userId = await pending();
+    expect(
+      await doesHoldNow(
+        owed(
+          { to: { userId }, template: SCHEDULED },
+          { generation: PURGE_AFTER },
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("is dropped once the runner kept the account", async () => {
+    const { userId } = await seedUser();
+    expect(
+      await doesHoldNow(
+        owed(
+          { to: { userId }, template: SCHEDULED },
+          { generation: PURGE_AFTER },
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("is dropped when the pending deletion is a later request's", async () => {
+    const userId = await pending();
+    expect(
+      await doesHoldNow(
+        owed(
+          { to: { userId }, template: SCHEDULED },
+          { generation: PURGE_AFTER - 60 },
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("is dropped once the Desk closed the runner for age, which names the day itself (#1377)", async () => {
+    const { userId } = await seedUser();
+    await db.insert(accountDeletions).values({
+      userId,
+      requestedAt: NOW,
+      purgeAfter: PURGE_AFTER,
+      closedUnder18At: NOW + 5,
+    });
+    expect(
+      await doesHoldNow(
+        owed(
+          { to: { userId }, template: SCHEDULED },
+          { generation: PURGE_AFTER },
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("reads the date from the key of a row owed before the generation (law 9)", async () => {
+    const userId = await pending();
+    const keyed = (purgeAfter: number) =>
+      owed(
+        { to: { userId }, template: SCHEDULED },
+        { dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}` },
+      );
+    expect(await doesHoldNow(keyed(PURGE_AFTER))).toBe(true);
+    // Keep, then a request for a later day: the old row names the first.
+    expect(await doesHoldNow(keyed(PURGE_AFTER - 60))).toBe(false);
+  });
+
+  it("checks the state alone when the key has no date either (law 9)", async () => {
+    const userId = await pending();
+    const { userId: kept } = await seedUser();
+    expect(
+      await doesHoldNow(owed({ to: { userId }, template: SCHEDULED })),
+    ).toBe(true);
+    expect(
+      await doesHoldNow(owed({ to: { userId: kept }, template: SCHEDULED })),
+    ).toBe(false);
+  });
+
+  it("is dropped for an address", async () => {
+    await pending();
+    expect(
+      await doesHoldNow(owed({ to: AN_ADDRESS, template: SCHEDULED })),
+    ).toBe(false);
+  });
+});
+
+describe("the Strava-disconnected email", () => {
+  it("goes while Strava is still disconnected", async () => {
+    const { userId } = await seedUser();
+    expect(
+      await doesHoldNow(owed({ to: { userId }, template: DISCONNECTED })),
+    ).toBe(true);
+  });
+
+  it("is dropped once the runner reconnected", async () => {
+    const { userId } = await seedUser();
+    await db
+      .insert(stravaConnections)
+      .values({ userId, athleteId: "a1", refreshToken: "refresh" });
+    expect(
+      await doesHoldNow(owed({ to: { userId }, template: DISCONNECTED })),
+    ).toBe(false);
+  });
+
+  it("is dropped for an address", async () => {
+    expect(
+      await doesHoldNow(owed({ to: AN_ADDRESS, template: DISCONNECTED })),
+    ).toBe(false);
+  });
+});
+
+describe("the invite", () => {
+  it("goes while its code works", async () => {
+    const live = await inviteCode();
+    await inviteCode(NOW - REVOKE_UNDO_S);
+    expect(
+      await doesHoldNow(
+        owed({ to: AN_ADDRESS, template: { kind: "invite", code: live } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is dropped once the code's revoke can no longer be undone", async () => {
+    await inviteCode();
+    const revoked = await inviteCode(NOW - REVOKE_UNDO_S);
+    expect(
+      await doesHoldNow(
+        owed({ to: AN_ADDRESS, template: { kind: "invite", code: revoked } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("still goes while the revoke can be undone, so Undo does not lose it", async () => {
+    const undoable = await inviteCode(NOW - REVOKE_UNDO_S + 1);
+    expect(
+      await doesHoldNow(
+        owed({ to: AN_ADDRESS, template: { kind: "invite", code: undoable } }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("the other kinds", () => {
+  it("send a reminder owed with no reference (an earlier deploy's)", async () => {
+    const { userId } = await seedUser();
+    expect(
+      await doesHoldNow(
+        owed({
+          to: { userId },
+          template: {
+            kind: "run_reminder",
+            landedAt: "07:12",
+            runs: 1,
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("send an email nothing reverses, whoever it is to", async () => {
+    expect(
+      await doesHoldNow(
+        owed({ to: AN_ADDRESS, template: { kind: "existing_account" } }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each(NOTHING_REVERSES)(
+    "send $kind, which nothing reverses",
+    async (template) => {
+      expect(await doesHoldNow(owed({ to: AN_ADDRESS, template }))).toBe(true);
+    },
+  );
+});
+
+describe("the handler", () => {
+  it("settles an email whose state has gone without sending it", async () => {
+    const userId = await closedRunner();
+    const mail = fakeMail();
+    const debt = oweOutbox(
+      emailDebt(
+        { to: { userId }, template: REOPENED },
+        { dedupeKey: `account_reopened:${userId}` },
+      ),
+    );
+    await outboxInsert(db, debt, NOW);
+
+    await settleOutbox(db, debt, { email: emailHandler(() => mail) }, quiet);
+
+    expect(mail.sent).toStrictEqual([]);
+    expect(
+      await db.select().from(outbox).where(eq(outbox.id, debt.id)),
+    ).toStrictEqual([]);
+  });
+
+  it("sends one whose state still holds", async () => {
+    const userId = await openRunner();
+    const mail = fakeMail();
+    const debt = oweOutbox(
+      emailDebt(
+        { to: { userId }, template: REOPENED },
+        { dedupeKey: `account_reopened:${userId}` },
+      ),
+    );
+    await outboxInsert(db, debt, NOW);
+
+    await settleOutbox(db, debt, { email: emailHandler(() => mail) }, quiet);
+
+    expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe("the generation on the wire (law 9)", () => {
+  const email = {
+    to: { userId: "u1" },
+    template: SCHEDULED,
+  } satisfies EmailPayload;
+
+  it("reads a row an earlier deploy wrote, with no generation", () => {
+    const read = readOutboxRow(
+      "email",
+      JSON.stringify({ dedupeKey: "deletion_scheduled:u1:1", email }),
+    );
+    expect(read.ok && read.message.payload).toStrictEqual({
+      dedupeKey: "deletion_scheduled:u1:1",
+      email,
+    });
+  });
+
+  it("reads and keeps one, and refuses one that is not a whole number", () => {
+    const row = (generation: unknown) =>
+      readOutboxRow(
+        "email",
+        JSON.stringify({ dedupeKey: "k", email, generation }),
+      );
+    const read = row(PURGE_AFTER);
+    expect(read.ok && read.message.payload).toStrictEqual({
+      dedupeKey: "k",
+      email,
+      generation: PURGE_AFTER,
+    });
+    expect(row(1.5).ok).toBe(false);
+  });
+
+  it("is written by emailDebt only when given", () => {
+    expect(
+      emailDebt(email, { dedupeKey: "k", generation: PURGE_AFTER }).payload,
+    ).toStrictEqual({ dedupeKey: "k", email, generation: PURGE_AFTER });
+    expect(emailDebt(email, { dedupeKey: "k" }).payload).toStrictEqual({
+      dedupeKey: "k",
+      email,
+    });
+  });
+});

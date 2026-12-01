@@ -18,6 +18,13 @@ import { APPEAL_ADDRESS } from "./contact";
 export const IS_INVITE_ONLY = true;
 
 /**
+ * How long D7's Revoke can be undone (round 26 #20: "no confirm; it's
+ * undoable for 10 s"). Until then an owed invite still goes (#1334): Undo
+ * puts the code back, and the email with it.
+ */
+export const REVOKE_UNDO_S = 10;
+
+/**
  * The characters a code is made of: no 0/O and no 1/I, so a code read
  * aloud or off a screen cannot be mistyped into a different one.
  */

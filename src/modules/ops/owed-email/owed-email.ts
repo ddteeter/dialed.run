@@ -26,8 +26,9 @@ import {
   emailDepsFromEnv,
   type EmailDeps,
 } from "../../email";
-import { isReminderStillOwed, reminderEmailSent } from "../../runs";
+import { reminderEmailSent } from "../../runs";
 import { mintReceiptConfirmToken } from "../../safety/takedowns";
+import { isStillTrue } from "./still-true";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -75,26 +76,22 @@ async function withReceiptConfirmToken(
  * that dies between the send and the mark: that email goes twice.
  * `deps` is a parameter so a test hands in a fake sender.
  *
- * A Strava reminder's email (`reminder`) is checked here, when it is due
- * rather than when it was owed — skipped if no reminder from its landing
- * on is still unread, the runner disconnected, or the day's email already
- * went — and its day is marked sent in the same batch as the row (design
- * 140), so neither a re-firing drain nor a second debt for the day can
- * send it again.
+ * Every email is checked here, when it is due rather than when it was
+ * owed (`isStillTrue`, design 314): one whose state has since been
+ * reversed goes unsent. A Strava reminder's (`reminder`) is skipped if no
+ * reminder from its landing on is still unread, the runner disconnected,
+ * or the day's email already went, and its day is marked sent in the same
+ * batch as the row (design 140), so neither a re-firing drain nor a second
+ * debt for the day can send it again.
  */
 export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
   return {
     run: async (db, payload, rowId) => {
-      // A reminder with nothing left to say — answered, disconnected, or
-      // the day's already sent — settles like a skipped send: the row
-      // goes, nothing is marked.
+      // An email whose state has gone (#1334) — a closure lifted, a
+      // deletion kept, a reminder answered — settles like a skipped send:
+      // the row goes, nothing is marked.
+      if (!(await isStillTrue(db, payload, nowSeconds()))) return;
       const { reminder } = payload;
-      if (
-        reminder !== undefined &&
-        !(await isReminderStillOwed(db, reminder))
-      ) {
-        return;
-      }
       const sent = await deliverOwedEmail(
         db,
         await withReceiptConfirmToken(db, payload.email),

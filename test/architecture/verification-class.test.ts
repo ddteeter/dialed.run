@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  declarationsIn,
   isInstrumented,
   repoPath,
   serverFunctionsIn,
@@ -432,5 +433,380 @@ describe("the classes, read from the text", () => {
     ["return auth.handler(request);", "sessionless"],
   ])("reads %s as %s", (body, expected) => {
     expect(classOf(body)).toBe(expected);
+  });
+});
+
+/**
+ * How each POST makes a late duplicate harmless (#1376, design 314): a
+ * retry, a double press or a stale tab's request that lands after
+ * something else changed the same thing. A POST that writes by its bare
+ * key lets that duplicate undo the change (#1280, #1286, #1346, #1347).
+ *
+ * **Default-deny**, as `CLASSES` is: a POST with no row fails, and so does
+ * a row with no POST. The classes:
+ *
+ * - `key`: the input schema named carries an `idempotencyKey` (law 8b),
+ *   and the write is unique on it. Checked against the text: the body
+ *   parses that schema, and it, or a schema it is built from, declares
+ *   the key.
+ * - `seen`: the input carries the state the press saw, and the write is
+ *   held to it. Checked as `key` is, for the field named.
+ * - `claim`: a compare-and-swap, an insert-once on a natural key, or a
+ *   single-use token's spend: a duplicate finds the claim taken.
+ * - `idempotent`: none of those, and why a duplicate after a different
+ *   change is harmless all the same.
+ * - `open`: a duplicate can still undo a later change; the issue that
+ *   fixes it. Its fix moves the row.
+ *
+ * `claim`, `idempotent` and `open` are reviewed rows: what makes each one
+ * true is in the service, not the text this can read.
+ */
+type Replay =
+  | "claim"
+  | { readonly key: string }
+  | { readonly seen: readonly [schema: string, field: string] }
+  | { readonly idempotent: string }
+  | { readonly open: number };
+
+const inputSources: Record<string, string> = import.meta.glob(
+  ["../../src/modules/*/inputs.ts", "../../src/lib/contracts/*.ts"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+const OWN_SETTING =
+  "the runner's own setting, set to the value sent; nobody else writes it";
+
+const REPLAYS: Readonly<Record<string, Replay>> = {
+  // ---- account
+  "account/functions.ts claimUsernameFn": { open: 1408 },
+  "account/functions.ts keepPlaceholderFn": { open: 1408 },
+  "account/functions.ts resendConfirmationFn": {
+    idempotent:
+      "reads the account as it sends; at worst it replaces an unspent link to the same inbox, within the address's limit",
+  },
+  "account/functions.ts confirmDeletionLinkFn": "claim",
+  "account/functions.ts confirmEmailFn": "claim",
+  "account/functions.ts requestEmailChangeFn": { open: 1408 },
+  "account/functions.ts requestAccessFn": {
+    idempotent:
+      "each press is a fresh unconfirmed ask that reaches nobody until its own link is confirmed",
+  },
+  "account/functions.ts confirmAccessFn": "claim",
+  "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
+  "account/functions.ts inviteFromRequestFn": "claim",
+  "account/functions.ts declineRequestFn": { open: 1406 },
+  "account/functions.ts revokeInviteCodeFn": { open: 1406 },
+  "account/functions.ts restoreInviteCodeFn": {
+    seen: ["restoreCodeInput", "revokedAt"],
+  },
+  "account/functions.ts requestExportFn": { key: "exportRequestInput" },
+  "account/functions.ts requestDeletionFn": { open: 1409 },
+  "account/functions.ts keepAccountFn": { open: 1408 },
+  "account/functions.ts acceptTermsFn": "claim",
+  "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
+  // ---- auth
+  "auth/functions.ts changeCredentialFn": {
+    seen: ["changePasswordSchema", "currentPassword"],
+  },
+  // ---- closet
+  "closet/functions.ts createItemFn": { open: 1409 },
+  "closet/functions.ts updateItemFn": {
+    idempotent: "the runner's own garment, written whole as sent",
+  },
+  "closet/functions.ts retireItemFn": {
+    idempotent: "sets, never toggles, the runner's own garment's state",
+  },
+  "closet/functions.ts unretireItemFn": {
+    idempotent: "sets, never toggles, the runner's own garment's state",
+  },
+  "closet/functions.ts deleteItemFn": {
+    idempotent: "deletes by id, and a deleted garment can't come back",
+  },
+  "closet/functions.ts addFromTapListFn": { open: 1407 },
+  "closet/functions.ts uploadPhotoFn": { open: 1407 },
+  "closet/functions.ts removePhotoFn": { open: 1407 },
+  // ---- email
+  "email/functions.ts unsubscribeFn": {
+    idempotent: "turns an email off, the safe direction for a duplicate",
+  },
+  "email/functions.ts resubscribeFn": { open: 1403 },
+  "email/functions.ts saveNotificationSettingsFn": { open: 1403 },
+  // ---- feed
+  "feed/functions.ts attachKitAction": { open: 1404 },
+  "feed/functions.ts submitVerdictAction": { open: 1404 },
+  "feed/functions.ts saveBacklogRowAction": { open: 1404 },
+  "feed/functions.ts changePiecesAction": { open: 1404 },
+  "feed/functions.ts recordVerdictPromptedAction": "claim",
+  "feed/functions.ts setUsefulAction": {
+    idempotent: "a set, not a toggle, of the runner's own mark",
+  },
+  "feed/functions.ts followAction": "claim",
+  "feed/functions.ts unfollowAction": {
+    idempotent: "deletes the runner's own follow, which they can make again",
+  },
+  "feed/functions.ts uploadPhotoAction": { open: 1404 },
+  "feed/functions.ts retractEntryAction": {
+    idempotent: "deletes by id, and a deleted entry can't come back",
+  },
+  "feed/functions.ts deleteEntryPhotoAction": {
+    idempotent: "deletes by id, and a deleted photo can't come back",
+  },
+  "feed/functions.ts decideReviewAction": {
+    seen: ["reviewActionInput", "shown"],
+  },
+  "feed/functions.ts decideGarmentMatchAction": { open: 1406 },
+  "feed/functions.ts takedownAction": "claim",
+  "feed/functions.ts caseOverDeleteAction": "claim",
+  "feed/functions.ts decideRemovalRequestAction": "claim",
+  // ---- notifications
+  "notifications/functions.ts markAllNotificationsReadFn": { open: 1408 },
+  // ---- onboarding
+  "onboarding/functions.ts saveCalibrationFn": { idempotent: OWN_SETTING },
+  "onboarding/functions.ts saveConditionsCityAction": {
+    idempotent: OWN_SETTING,
+  },
+  "onboarding/functions.ts completeOnboardingFn": {
+    idempotent: "a one-way flag that nothing sets back",
+  },
+  "onboarding/functions.ts saveUnitsFn": { idempotent: OWN_SETTING },
+  "onboarding/functions.ts saveSharingFn": { open: 1403 },
+  "onboarding/functions.ts setPublicProfileFn": { open: 1403 },
+  "onboarding/functions.ts setCountInTotalsFn": { open: 1403 },
+  "onboarding/functions.ts markPrivacySeenFn": {
+    idempotent: "a later stamp clears the same tag",
+  },
+  "onboarding/functions.ts lookUpCityFn": { idempotent: "writes nothing" },
+  "onboarding/functions.ts nameGarmentFn": { open: 1407 },
+  // ---- ops
+  "ops/functions.ts retryGaveUpAction": {
+    idempotent:
+      "acts on the row id the Desk showed, which the retry deletes; a new failure is a new id",
+  },
+  "ops/functions.ts dropGaveUpAction": {
+    idempotent: "deletes by id; a new failure is a new id",
+  },
+  // ---- products
+  "products/functions.ts fileCorrectionFn": { open: 1407 },
+  "products/functions.ts applyCorrectionFn": "claim",
+  "products/functions.ts declineCorrectionFn": "claim",
+  // ---- runs
+  "runs/functions.ts submitManualRun": { open: 1409 },
+  "runs/functions.ts startFileImport": { open: 1409 },
+  "runs/functions.ts importGarminActivityFn": { open: 1409 },
+  "runs/functions.ts didSetRunConditionsFn": "claim",
+  "runs/functions.ts didRetryRunWeatherFn": "claim",
+  "runs/functions.ts retimeRunFn": {
+    idempotent:
+      "the runner's own run's start, set to the time sent and held to its day",
+  },
+  "runs/functions.ts completeStravaConnectFn": "claim",
+  "runs/functions.ts disconnectStravaFn": { open: 1408 },
+  "runs/functions.ts deleteRunFn": {
+    idempotent: "deletes by id, and a deleted run can't come back",
+  },
+  // ---- safety
+  "safety/functions.ts fileReportAction": "claim",
+  "safety/functions.ts blockRunnerAction": { open: 1405 },
+  "safety/functions.ts unblockRunnerAction": { open: 1405 },
+  "safety/functions.ts takedownRequestFn": { key: "takedownRequestInput" },
+  "safety/functions.ts confirmTakedownFn": "claim",
+  "safety/functions.ts blockTakedownRequesterAction": "claim",
+  "safety/functions.ts unblockTakedownRequesterAction": { open: 1405 },
+  "safety/functions.ts recordNcmecReportAction": { open: 1406 },
+  "safety/functions.ts releaseHoldsAction": "claim",
+  "safety/functions.ts banUserAction": { seen: ["banUserInput", "seenAt"] },
+  "safety/functions.ts denyDomainAction": { open: 1405 },
+  "safety/functions.ts undenyDomainAction": {
+    seen: ["undenyDomainInput", "createdAt"],
+  },
+  "safety/functions.ts unbanUserAction": {
+    seen: ["unbanUserInput", "bannedAt"],
+  },
+  "safety/functions.ts sendDeletionLinkAction": { open: 1406 },
+  "safety/functions.ts keepAccountAction": {
+    seen: ["keepAccountInput", "flaggedAt"],
+  },
+  "safety/functions.ts reviewHandleAction": {
+    seen: ["handleReviewInput", "shown"],
+  },
+  "safety/functions.ts forceRenameAction": { open: 1406 },
+  "safety/functions.ts counterNoticeAction": "claim",
+  "safety/functions.ts courtActionAction": "claim",
+  "safety/functions.ts caseOverRestoreAction": "claim",
+  "safety/functions.ts reportersAction": {
+    idempotent: "appends a view record and decides nothing",
+  },
+
+  // ---- server routes
+  "routes/account/unsubscribe.tsx POST": {
+    idempotent: "turns an email off, the safe direction for a duplicate",
+  },
+  "routes/api/auth/$.ts POST": {
+    idempotent:
+      "Better Auth's own endpoints: sign-in and sign-up, whose repeats the library answers",
+  },
+  "routes/api/access-requests.ts POST": {
+    idempotent:
+      "each post is a fresh unconfirmed ask that reaches nobody until its own link is confirmed",
+  },
+  "routes/api/strava.$key.ts POST": "claim",
+  "routes/api/vitals.ts POST": {
+    idempotent: "an anonymous speed beacon; a repeat is one more sample",
+  },
+  "routes/api/csp-report.ts POST": {
+    idempotent: "a report logged and nothing stored",
+  },
+};
+
+const POST_FUNCTION = /\bmethod:\s*"POST"/u;
+
+/**
+Every POST: each server function that says so, and each route's POST.
+*/
+function posts(): { name: string; body: string }[] {
+  return [
+    ...serverFunctionsIn(functionSources).filter(({ body }) =>
+      POST_FUNCTION.test(body),
+    ),
+    ...routeHandlers().filter(({ name }) => name.endsWith(" POST")),
+  ];
+}
+
+/**
+Each input declaration's text, by its bare name.
+*/
+function inputDeclarations(): Map<string, string[]> {
+  const declared = new Map<string, string[]>();
+  for (const { name, body } of declarationsIn(inputSources)) {
+    const bare = name.slice(name.lastIndexOf(" ") + 1);
+    declared.set(bare, [...(declared.get(bare) ?? []), body]);
+  }
+  return declared;
+}
+
+const BUILT_FROM_DEPTH = 3;
+
+/**
+ * Whether `schema` declares `field`, itself or through a schema it is
+ * built from (`.extend`, a spread `.shape`), up to three deep.
+ */
+function doesDeclare(
+  declared: ReadonlyMap<string, readonly string[]>,
+  schema: string,
+  field: string,
+  depth = 0,
+): boolean {
+  const own = new RegExp(String.raw`\b${field}\s*:`, "u");
+  const bodies = declared.get(schema) ?? [];
+  for (const body of bodies) {
+    if (own.test(body)) return true;
+    if (depth === BUILT_FROM_DEPTH) continue;
+    for (const other of declared.keys()) {
+      const isBuiltFrom =
+        other !== schema &&
+        new RegExp(String.raw`\b${other}\b`, "u").test(body);
+      if (isBuiltFrom && doesDeclare(declared, other, field, depth + 1)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * What the text says of a `key` or `seen` row, or `undefined` when it
+ * holds: the body parses the schema named, and the schema declares the
+ * field.
+ */
+function textRefusal(
+  declared: ReadonlyMap<string, readonly string[]>,
+  body: string,
+  replay: Replay,
+): string | undefined {
+  if (typeof replay === "string" || !("key" in replay || "seen" in replay)) {
+    return undefined;
+  }
+  const [schema, field] =
+    "key" in replay ? [replay.key, "idempotencyKey"] : replay.seen;
+  if (!new RegExp(String.raw`\b${schema}\.parse\(`, "u").test(body)) {
+    return `does not parse ${schema}`;
+  }
+  return doesDeclare(declared, schema, field)
+    ? undefined
+    : `${schema} declares no ${field}`;
+}
+
+describe("every POST says how a late duplicate is made harmless (#1376)", () => {
+  const found = posts();
+
+  it("finds the POSTs it checks", () => {
+    expect(found.length).toBeGreaterThan(90);
+    expect(found.map(({ name }) => name)).toContain(
+      "routes/api/strava.$key.ts POST",
+    );
+  });
+
+  it("refuses a POST nobody has classified, and a row with no POST", () => {
+    const names = new Set(found.map(({ name }) => name));
+    expect(
+      [...names].filter((name) => !Object.hasOwn(REPLAYS, name)),
+    ).toStrictEqual([]);
+    expect(
+      Object.keys(REPLAYS).filter((name) => !names.has(name)),
+    ).toStrictEqual([]);
+  });
+
+  it("holds each key and seen-state row to the text", () => {
+    const declared = inputDeclarations();
+    const refused = found
+      .map(({ name, body }) => {
+        const replay = REPLAYS[name];
+        const said =
+          replay === undefined
+            ? undefined
+            : textRefusal(declared, body, replay);
+        return said === undefined ? undefined : `${name}: ${said}`;
+      })
+      .filter((line) => line !== undefined);
+    expect(refused).toStrictEqual([]);
+  });
+});
+
+describe("the replay text check", () => {
+  const declared = new Map([
+    ["base", ["const base = z.object({ idempotencyKey: z.string() });"]],
+    ["built", ["const built = other.extend(base.shape);"]],
+    ["seenInput", ["const seenInput = z.object({ seenAt: z.number() });"]],
+    ["bare", ["const bare = z.object({ id: z.string() });"]],
+  ]);
+
+  it.each<[string, Replay, string | undefined]>([
+    ["built.parse(data)", { key: "built" }, undefined],
+    ["base.parse(data)", { key: "base" }, undefined],
+    ["bare.parse(data)", { key: "bare" }, "bare declares no idempotencyKey"],
+    ["bare.parse(data)", { key: "base" }, "does not parse base"],
+    ["seenInput.parse(i)", { seen: ["seenInput", "seenAt"] }, undefined],
+    [
+      "seenInput.parse(i)",
+      { seen: ["seenInput", "bannedAt"] },
+      "seenInput declares no bannedAt",
+    ],
+    ["anything", "claim", undefined],
+    ["anything", { open: 1 }, undefined],
+    ["anything", { idempotent: "why" }, undefined],
+  ])("reads %s as %j: %s", (body, replay, expected) => {
+    expect(textRefusal(declared, body, replay)).toBe(expected);
+  });
+
+  it("follows a schema built from another, but not without end", () => {
+    const chain = new Map([
+      ["a", ["const a = b.extend({});"]],
+      ["b", ["const b = c.extend({});"]],
+      ["c", ["const c = d.extend({});"]],
+      ["d", ["const d = e.extend({});"]],
+      ["e", ["const e = z.object({ idempotencyKey: z.string() });"]],
+    ]);
+    expect(doesDeclare(chain, "b", "idempotencyKey")).toBe(true);
+    expect(doesDeclare(chain, "a", "idempotencyKey")).toBe(false);
   });
 });
