@@ -50,15 +50,21 @@ describe("WHO REPORTED (D-164, R-66)", () => {
       screen.getAllByRole("listitem").map((item) => item.textContent),
     ).toStrictEqual([
       "@ada · It's an ad, or it's spam · Nov 6",
-      "A closed account · Harassment aimed at someone · Nov 6The jacket's name is about my sister.",
+      "A closed account · Harassment aimed at someone · Nov 6Their noteThe jacket's name is about my sister.",
     ]);
-    const note = screen.getByText("The jacket's name is about my sister.");
-    expect(note).toHaveAttribute("data-part", "reporter-note");
     // Only the reporter who wrote one has a note under their line.
-    expect(
-      document.querySelectorAll("[data-part='reporter-note']"),
-    ).toHaveLength(1);
-    expect(note).toHaveClass("block", "whitespace-pre-wrap");
+    const notes = document.querySelectorAll("[data-part='reporter-note']");
+    expect(notes).toHaveLength(1);
+    // R62·350: THEIR NOTE, then the note in TYPE.small, SPACE[1] between.
+    expect(notes[0]).toHaveClass("flex", "flex-col", "gap-1");
+    const label = screen.getByText("Their note");
+    expect(label.parentElement).toBe(notes[0]);
+    expect(label).toHaveClass("font-mono", "text-mono-xs", "uppercase");
+    expect(label).toHaveClass("text-label");
+    const note = screen.getByText("The jacket's name is about my sister.");
+    expect(note.parentElement).toBe(notes[0]);
+    expect(label.nextElementSibling).toBe(note);
+    expect(note).toHaveClass("text-small", "whitespace-pre-wrap");
     expect(screen.queryByText(/Folded\./u)).toBeNull();
   });
 

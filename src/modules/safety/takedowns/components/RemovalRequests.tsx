@@ -368,15 +368,25 @@ function requestHeard({
 
 /**
  * Who the requester says posted it (round 37 #59g), as their word: the
- * handle is never checked against anyone, so it is said so beside it
- * (owner, 2026-11-21; placeholder words for Design).
+ * handle is never checked against anyone, so it says so beside it. R62·348:
+ * REQUESTER SAYS, the handle as typed in TYPE.small, then NOT CHECKED. The
+ * handle is never a link, because a link would read as resolved.
  */
 function PosterClaim({
   posterUsername,
 }: Readonly<{ posterUsername: string | undefined }>): JSX.Element | undefined {
   return posterUsername === undefined ? undefined : (
-    <span data-part="poster-claim" className="text-body">
-      They name @{posterUsername} (not checked)
+    <span
+      data-part="poster-claim"
+      className="flex flex-wrap items-baseline gap-2"
+    >
+      <Mono step="xs" className="text-label">
+        Requester says
+      </Mono>
+      <span className="text-small wrap-anywhere">@{posterUsername}</span>
+      <Mono step="xs" className="text-label">
+        Not checked
+      </Mono>
     </span>
   );
 }

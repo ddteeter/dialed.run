@@ -77,17 +77,21 @@ export function WhoReported({
 }
 
 /**
- * What a reporter wrote in "Anything else": their own words, as text in a
- * block of its own under their line, inside the fold whose opening is
- * logged. Nothing when they wrote nothing.
+ * What a reporter wrote in "Anything else": their own words, under their
+ * line, inside the fold whose opening is logged. R62·350: MONO.xs THEIR
+ * NOTE, then the note in TYPE.small, SPACE[1] between, so the note can't
+ * read as the Desk's words. Nothing when they wrote nothing.
  */
 function ReporterNote({
   note,
 }: Readonly<{ note: string | null }>): JSX.Element | undefined {
   if (note === null) return undefined;
   return (
-    <span data-part="reporter-note" className="block whitespace-pre-wrap">
-      {note}
+    <span data-part="reporter-note" className="flex flex-col gap-1">
+      <Mono step="xs" className="text-label">
+        Their note
+      </Mono>
+      <span className="text-small whitespace-pre-wrap">{note}</span>
     </span>
   );
 }
