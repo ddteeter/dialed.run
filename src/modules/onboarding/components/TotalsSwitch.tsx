@@ -54,17 +54,18 @@ type TotalsSwitchProps = Readonly<{
  * (round 32: "the switch uses the same component as Share new runs"),
  * saved on toggle with no confirm ("off is a normal choice, not a loss").
  *
- * **Not optimistic** (§4a): the box keeps its old state until the save
- * lands, and a failed save leaves it there under a `Not changed` band
- * with Try again. The sub-line follows the saved state, so it never says
- * something the server has not agreed to.
+ * The switch moves as it is pressed, and a failed save flips it back
+ * under a `Not changed` band with Try again (Design 382). The sub-line
+ * follows the saved state, so it never says something the server has not
+ * agreed to.
  *
  * `onSaved` tells a caller that shows the setting elsewhere — A3's
  * private line — what it now is.
  *
- * A switch at its row's right (D-185, R54·166.3), and "Saved." once the
- * save lands: into Privacy's one status region through `onAnnounce`, or
- * its own region in A3's sheet, where nothing else speaks.
+ * A switch at its row's right (D-185, R54·166.3), SAVED beside it and
+ * "Saved." said once the save lands (Design 382): into Privacy's one
+ * status region through `onAnnounce`, or its own region in A3's sheet,
+ * where nothing else speaks.
  *
  * "How the guides are made" opens `/how-it-works#totals` (#523; the
  * design-deltas open queue's item 61).

@@ -147,12 +147,19 @@ function DenyDomainForm({
 }
 
 /**
- * A row's foot: who added it and the day, each only when known.
+ * A row's foot (Design 379, #1310): "DENIED {date} · @operator", the day
+ * it was denied and who denied it, when known.
  */
 export function addedLine(row: DeniedDomain): string {
-  return [row.who, monthDayLabel(row.createdAt)]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  const denied = `Denied ${monthDayLabel(row.createdAt)}`;
+  return row.who === undefined ? denied : `${denied} · ${row.who}`;
+}
+
+/**
+The list's heading (Design 379): "DENIED · 3".
+*/
+export function deniedHeading(count: number): string {
+  return `Denied · ${String(count)}`;
 }
 
 /**
@@ -214,9 +221,9 @@ function DomainRow({
 }
 
 /**
- * Desk · Denied domains (#1166; placement is Design 379, #1310, built on a
- * marked guess): Deny domain at the top, and every denied domain under it,
- * newest first, each with Undeny. The page's line under the form shows
+ * Desk · Denied domains (#1166; Design 379, #1310): its own rail entry
+ * after Codes, Deny domain at the top, then DENIED · N and every denied
+ * domain under it, newest first, each with Undeny. The page's line under the form shows
  * what last changed; after an Undeny, whose row is gone, focus goes to
  * the heading.
  */
@@ -256,7 +263,17 @@ export function DeskDomains({
         <Mono step="xs">{said}</Mono>
       </p>
       <FormStatus>{undenied}</FormStatus>
-      <ul className="m-0 flex list-none flex-col p-0">
+      {/* Design 379: DENIED · N over the list, newest first. Muted, as
+          Access's "Requests · N" is. */}
+      <h2 id="desk-denied" className="m-0">
+        <Mono step="xs" className="text-muted">
+          {deniedHeading(domains.length)}
+        </Mono>
+      </h2>
+      <ul
+        aria-labelledby="desk-denied"
+        className="m-0 flex list-none flex-col p-0"
+      >
         {domains.map((row) => (
           <DomainRow
             key={row.domain}

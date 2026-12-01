@@ -27,6 +27,9 @@ Save
 end of button, Save
 end of form
 separator, orientated horizontally, max value #, min value #
+paragraph
+These switches save as you flip them.
+end of paragraph
 heading, Public profile, level 2
 Public profile
 end of heading, Public profile, level 2

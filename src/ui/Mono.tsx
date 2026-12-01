@@ -65,6 +65,7 @@ export function Mono({
   children,
   className,
   id,
+  isUnheard = false,
 }: Readonly<{
   step?: MonoStep | undefined;
   children: ReactNode;
@@ -73,11 +74,17 @@ export function Mono({
   For a line a control names as its description, as `FileWell`'s kicker.
   */
   id?: string | undefined;
+  /**
+   * Drawn for the eye only, because the screen's status region already
+   * says it (`OutcomeTag`).
+   */
+  isUnheard?: boolean | undefined;
 }>) {
   const stepClass = MONO_CLASS[step];
   return (
     <span
       id={id}
+      aria-hidden={isUnheard ? true : undefined}
       className={className ? `${stepClass} ${className}` : stepClass}
     >
       {children}

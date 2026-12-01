@@ -18,6 +18,7 @@ import {
   SharingForm,
   UnitsForm,
 } from "./Settings";
+import { SwitchTagScope } from "./saved-switch";
 import { TotalsSwitch } from "./TotalsSwitch";
 
 /*
@@ -171,19 +172,26 @@ export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
 }
 
 /**
+ * The line that opens Privacy's switches, under the rule (Design 382):
+ * the form keeps its Save, and these do not need one.
+ */
+export const SWITCHES_HINT = "These switches save as you flip them.";
+
+/**
  * Privacy's three groups, each saving its own way (round 38 #61c, round
  * 41 #86b): WHO SEES NEW RUNS is a form with its Save, its legend the
  * group's kicker (round 42 #92); PUBLIC PROFILE and
  * ANONYMOUS TOTALS save on toggle, so they sit after the form's end,
- * outside it, under a rule. They are switches, which say it, so their
- * kickers no longer end "· Saves as you switch" (D-185, R54·166.3). A
- * failure in either is §4a's NOT CHANGED in its own group. The switches
- * come after the form, so Tab never passes them between its field and its
- * Save.
+ * outside it, under a rule. Design 382 (superseding R54·166.3) opens them
+ * with `SWITCHES_HINT`, and draws SAVED beside the switch that last saved,
+ * one tag for the page (`SwitchTagScope`). A failure in either is §4a's
+ * NOT CHANGED in its own group, with NOT SAVED beside the switch. The
+ * switches come after the form, so Tab never passes them between its
+ * field and its Save.
  *
  * **One status region for the page** (Accessibility Contract rule 08):
  * the form's "Privacy saved." and the switches' "Saved." or "Not changed"
- * all go to it, the latest said.
+ * all go to it, the latest said. The tags are for the eye only.
  *
  * **The profile switch reaches into NEW RUNS**, so its saved state lives
  * here: the PUBLIC row shows only while the profile is public, and
@@ -221,7 +229,7 @@ function PrivacySections({
   }
 
   return (
-    <>
+    <SwitchTagScope>
       <FormStatus>{status}</FormStatus>
       <SubPageGroup title={SHARE_DEFAULT_LEGEND}>
         <SharingForm
@@ -238,6 +246,9 @@ function PrivacySections({
         />
       </SubPageGroup>
       <GroupRule />
+      <p data-part="switches-hint" className="m-0 text-small text-quiet">
+        {SWITCHES_HINT}
+      </p>
       <PublicProfileGroup
         initialHandle={current.username}
         pickUsername={pickUsername}
@@ -258,7 +269,7 @@ function PrivacySections({
           onAnnounce={setStatus}
         />
       </SubPageGroup>
-    </>
+    </SwitchTagScope>
   );
 }
 

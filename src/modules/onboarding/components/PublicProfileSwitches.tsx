@@ -1,17 +1,23 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { JSX, Ref } from "react";
 
 import { ControlFailureBand, ToggleField } from "../../../ui";
 import type { PublicProfileChoice } from "../inputs";
 import type { PublicProfileState } from "../public-profile";
-import { SwitchStatus, toggleFieldProps, useSavedSwitch } from "./saved-switch";
+import {
+  SwitchStatus,
+  switchTag,
+  toggleFieldProps,
+  useSavedSwitch,
+} from "./saved-switch";
+import type { SwitchOutcome } from "./saved-switch";
 
 /**
  * Settings › Privacy's PUBLIC PROFILE group (D-151; round 41 #86b), in the
- * board's words. It saves as you switch, like ANONYMOUS TOTALS, and is
- * not optimistic either (§4a): a switch keeps its saved state until the
- * save lands, and a failed save leaves it under a `Not changed` band.
- * Switches at their rows' right, and "Saved." once a save lands (D-185,
+ * board's words. It saves as you switch, like ANONYMOUS TOTALS: a switch
+ * moves as it is pressed and flips back if the save fails, under a `Not
+ * changed` band (Design 382). Switches at their rows' right, SAVED beside
+ * the one that saved, and "Saved." said once a save lands (D-185,
  * R54·166.3).
  */
 export const PUBLIC_PROFILE_LABEL = "Public profile";
@@ -80,6 +86,17 @@ export function PublicProfileSwitches({
       onSaved(await save({ data: choice }));
     },
   });
+  // The group's two switches, by the field each press sends. Every key of
+  // a union, not only the keys its arms share.
+  type KeysOf<T> = T extends unknown ? keyof T : never;
+  type SwitchName = KeysOf<PublicProfileChoice>;
+  // The press in flight, which its switch shows until the save is back,
+  // and the switch whose tag shows: the one the latest press was on.
+  const pressed: Partial<Record<SwitchName, boolean>> =
+    control.asked?.[0] ?? {};
+  const [flipped, setFlipped] = useState<SwitchName>();
+  const tagOf = (name: SwitchName): SwitchOutcome | undefined =>
+    flipped === name ? control.tag : undefined;
   return (
     <div data-part="public-profile" className="flex flex-col gap-4">
       <SwitchStatus status={control.status} onAnnounce={onAnnounce} />
@@ -90,9 +107,11 @@ export function PublicProfileSwitches({
           label: PUBLIC_PROFILE_LABEL,
           line: publicProfileLine(publicProfile, handle),
         }}
-        isOn={publicProfile}
+        isOn={pressed.publicProfile ?? publicProfile}
         isPending={control.pending}
+        tag={tagOf("publicProfile")}
         onToggle={(next) => {
+          setFlipped("publicProfile");
           void control.run({ publicProfile: next });
         }}
       />
@@ -103,9 +122,11 @@ export function PublicProfileSwitches({
             label: SHOW_CLOSET_LABEL,
             line: SHOW_CLOSET_LINE,
           }}
-          isOn={publicCloset}
+          isOn={pressed.publicCloset ?? publicCloset}
           isPending={control.pending}
+          tag={tagOf("publicCloset")}
           onToggle={(next) => {
+            setFlipped("publicCloset");
             void control.run({ publicCloset: next });
           }}
         />
@@ -138,6 +159,7 @@ function SavedSwitch(
     copy: SwitchCopy;
     isOn: boolean;
     isPending: boolean;
+    tag: SwitchOutcome | undefined;
     onToggle: (isOn: boolean) => void;
     inputRef?: Ref<HTMLInputElement> | undefined;
   }>,
@@ -152,6 +174,7 @@ function SavedSwitch(
         isSwitch
         field={toggleFieldProps(hintId, props.isPending)}
         isOn={props.isOn}
+        tag={switchTag(props.tag)}
         onChange={props.onToggle}
       />
       <p id={hintId} className="m-0 text-small text-muted">

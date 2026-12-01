@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { monthDayLabel } from "../../src/lib/dates";
 import {
   addedLine,
+  deniedHeading,
   DeskDomains,
 } from "../../src/modules/safety/components/DeskDomains";
 import type { DeniedDomain } from "../../src/modules/safety/rules";
@@ -321,6 +322,16 @@ describe("what Deny sends", () => {
 });
 
 describe("the list of denied domains", () => {
+  it("heads the list DENIED · N, naming the list by it (Design 379)", async () => {
+    await renderDomains();
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent("Denied · 2");
+    expect(within(heading).getByText("Denied · 2")).toHaveClass("text-muted");
+    expect(screen.getByRole("list", { name: "Denied · 2" })).toBe(
+      rowAt(0).parentElement,
+    );
+  });
+
   it("shows each domain with its reason, who added it and the day", async () => {
     await renderDomains();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
@@ -329,18 +340,24 @@ describe("the list of denied domains", () => {
     expect(within(first).getByText("spam.example")).toBeVisible();
     expect(within(first).getByText("counterfeit")).toBeVisible();
     expect(
-      within(first).getByText(`@ops · ${monthDayLabel(DAY)}`),
+      within(first).getByText(`Denied ${monthDayLabel(DAY)} · @ops`),
     ).toBeVisible();
     expect(within(second).getByText("bit.ly")).toBeVisible();
-    expect(within(second).getByText(monthDayLabel(DAY - 86_400))).toBeVisible();
+    expect(
+      within(second).getByText(`Denied ${monthDayLabel(DAY - 86_400)}`),
+    ).toBeVisible();
     // No reason, no line for one: the domain and its button, then its foot.
     expect(second.children).toHaveLength(2);
     expect(first.children).toHaveLength(3);
   });
 
-  it("joins only what is known into the row's foot", () => {
-    expect(addedLine(SPAM)).toBe(`@ops · ${monthDayLabel(DAY)}`);
-    expect(addedLine(SHORTENER)).toBe(monthDayLabel(DAY - 86_400));
+  it("reads DENIED {date} · @operator, and just the day with no operator (Design 379)", () => {
+    expect(addedLine(SPAM)).toBe(`Denied ${monthDayLabel(DAY)} · @ops`);
+    expect(addedLine(SHORTENER)).toBe(`Denied ${monthDayLabel(DAY - 86_400)}`);
+  });
+
+  it("counts an empty list as DENIED · 0", () => {
+    expect(deniedHeading(0)).toBe("Denied · 0");
   });
 
   it("undenies a row without asking, says so, and puts focus on the heading", async () => {

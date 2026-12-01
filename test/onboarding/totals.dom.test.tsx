@@ -111,6 +111,68 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
   });
 
+  it("moves as it is pressed, keeps the saved line until the save lands, then tags it SAVED (Design 382)", async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<undefined>();
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial save={vi.fn(() => pending.promise)} />,
+    );
+
+    await user.click(totalsBox());
+    expect(totalsBox()).not.toBeChecked();
+    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
+    expect(screen.queryByText("Saved")).toBeNull();
+
+    pending.resolve(undefined);
+    const tag = await screen.findByText("Saved");
+    expect(totalsBox().closest("label")).toContainElement(tag);
+    expect(totalsBox()).not.toBeChecked();
+    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
+  });
+
+  it("keeps its tag, alone on its surface, until it is pressed again", async () => {
+    const user = userEvent.setup();
+    const second = Promise.withResolvers<undefined>();
+    const save = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(second.promise);
+    await renderWithRouter(<TotalsSwitch isVerified initial save={save} />);
+
+    await user.click(totalsBox());
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    await user.click(totalsBox());
+    expect(totalsBox()).toBeChecked();
+    expect(screen.queryByText("Saved")).toBeNull();
+    second.resolve(undefined);
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("flips back on a failure, tagged NOT SAVED, and Try again clears the tag until it lands", async () => {
+    const user = userEvent.setup();
+    const retrying = Promise.withResolvers<undefined>();
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("D1 down"))
+      .mockReturnValueOnce(retrying.promise);
+    await renderWithRouter(<TotalsSwitch isVerified initial save={save} />);
+
+    await user.click(totalsBox());
+    const tag = await screen.findByText("Not saved");
+    expect(totalsBox()).toBeChecked();
+    expect(totalsBox().closest("label")).toContainElement(tag);
+    expect(screen.getByText("Not changed")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.queryByText("Not saved")).toBeNull();
+    // Try again repeats the press, which the switch shows until it lands.
+    expect(totalsBox()).not.toBeChecked();
+    retrying.resolve(undefined);
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(save).toHaveBeenLastCalledWith({ data: { countInTotals: false } });
+  });
+
   it("saves off on toggle, with no confirm, and swaps to the off line", async () => {
     const user = userEvent.setup();
     const save = vi.fn().mockResolvedValue(undefined);
