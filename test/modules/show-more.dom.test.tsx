@@ -83,7 +83,32 @@ describe("Show more", () => {
 
     expect(screen.queryByRole("button")).toBeNull();
     expect(document.querySelector('[data-part="show-more"]')).toBeNull();
+    // A one-page feed has no end mark either (R65·384).
+    expect(document.querySelector('[data-part="feed-end"]')).toBeNull();
     expect(shown()).toStrictEqual(["01A", "01B"]);
+  });
+
+  it("sits after the last band, 24 above and 40 below, in the post gutters (R65·384)", () => {
+    render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={vi.fn<LoadFeedPage>()} />,
+    );
+
+    const foot = document.querySelector('[data-part="show-more"]');
+    expect(foot).toHaveClass("pt-6", "pb-10", "px-5", "wide:px-0", "gap-3");
+    expect(foot).not.toHaveClass("items-start");
+    expect(showMore()).toHaveClass("w-full");
+  });
+
+  it("hugs its label at 720 and wider, centred, over a band at the column's width (R66·391)", () => {
+    render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={vi.fn<LoadFeedPage>()} />,
+    );
+
+    expect(showMore()).toHaveClass("target", "wide:w-fit", "wide:self-center");
+    // The column stretches what it holds, so the band keeps its whole
+    // width and its centre is the pill's (D-216).
+    const foot = document.querySelector('[data-part="show-more"]');
+    expect(foot).not.toHaveClass("wide:items-center");
   });
 
   it("asks for the page after the last card and appends it", async () => {
@@ -118,9 +143,60 @@ describe("Show more", () => {
     expect(loadPage).toHaveBeenLastCalledWith({
       data: { cursor: SECOND_CURSOR },
     });
-    // That was the last page.
+    // That was the last page: the feed's end holds the pill's place, and
+    // the focus the pill had (R65·384).
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("");
+    const end = screen.getByText("That's everyone you follow");
+    expect(end).toHaveClass("font-mono", "text-mono-xs", "uppercase");
+    expect(end).toHaveClass("text-quiet", "text-center");
+    expect(end).toHaveFocus();
+    // Focusable by the script only: a line of text is no Tab stop.
+    expect(end).toHaveAttribute("tabindex", "-1");
+    expect(end.parentElement).toHaveAttribute("data-part", "feed-end");
+    expect(end.parentElement).toHaveClass("pt-6", "pb-10", "px-5", "wide:px-0");
+  });
+
+  it("leaves focus the runner moved while the last page loaded", async () => {
+    const user = userEvent.setup();
+    const held = heldPage();
+    render(
+      <>
+        <input aria-label="Elsewhere" />
+        <Probe nextCursor={FIRST_CURSOR} loadPage={held.loadPage} />
+      </>,
+    );
+    await user.click(showMore());
+    await user.click(screen.getByRole("textbox", { name: "Elsewhere" }));
+
+    act(() => {
+      held.answer({ items: cards("01C"), nextCursor: undefined });
+    });
+
+    const end = await screen.findByText("That's everyone you follow");
+    expect(end).not.toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Elsewhere" })).toHaveFocus();
+  });
+
+  it("lets the feed go with its end on screen", async () => {
+    const user = userEvent.setup();
+    const loadPage = vi.fn<LoadFeedPage>(() =>
+      Promise.resolve({ items: cards("01C"), nextCursor: undefined }),
+    );
+    const { unmount } = render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={loadPage} />,
+    );
+    await user.click(showMore());
+    const end = await screen.findByText("That's everyone you follow");
+    // The runner has left it, so nothing on the page holds focus as the
+    // feed goes and React hands the line's ref `null`.
+    act(() => {
+      end.blur();
+    });
+    expect(document.activeElement).toBe(document.body);
+    expect(() => {
+      unmount();
+    }).not.toThrow();
   });
 
   it("breathes as Showing more while the page loads, and takes one press", async () => {

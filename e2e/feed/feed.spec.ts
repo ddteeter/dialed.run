@@ -199,6 +199,9 @@ test("Show more reaches the kits past the first page (#1355)", async ({
     await page.getByRole("button", { name: "Show more" }).click();
 
     await expect(cardOf(oldest)).toBeVisible();
+    // That was the last page: the feed's end takes the pill's place and
+    // its focus (R65·384).
+    await expect(page.getByText("That's everyone you follow")).toBeFocused();
   } finally {
     await removeSeeded(rows);
   }
