@@ -68,6 +68,7 @@ All vitest; there is no route, so no Playwright.
 ## Issues
 
 - Closes: #1307. Adds to #1322 (a comment): the route passes `reading`.
+- Opens: #1434 (Design ask): the reading on a borrowed Call, and its credit.
 
 ## Open questions
 
