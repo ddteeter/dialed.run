@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #16161A; -webkit-font-smoothing: antialiased; }
+  a { color: #FF2D8A; text-decoration: none; }
+  a:hover { color: #F5FF3D; }
+</style>
+</helmet>
+<div style="font-family: Archivo, Helvetica, sans-serif; background: #16161A; color: #F4F3EF; padding: 48px 40px 88px;">
+  <div style="max-width: 1420px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px;">
+
+    <div style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 28px; border-bottom: 1px solid #2A2A31;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #8B8B93;">
+        <span>Round 65 &nbsp;/&nbsp; 375–384 · 2026-11-30</span>
+        <span style="color: #FF2D8A;">dialed.run</span>
+      </div>
+      <h1 style="font-family: 'Archivo Black', sans-serif; font-size: clamp(34px, 5vw, 62px); line-height: 0.94; letter-spacing: -0.03em; margin: 0; max-width: 1120px; text-transform: uppercase;">One temperature. Feels-like, everywhere.</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #8B8B93; max-width: 860px; text-wrap: pretty;">Ten items, grouped by screen. Every range and count on these boards is feels-like (D-212). Where air is shown too, feels leads and air follows in MONO.xs. Words marked PROPOSED are for the owner to rule on.</p>
+    </div>
+
+    <!-- A2 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">376 · 377 · The kit picker (A2)</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <sc-for list="{{ pickers }}" as="k" hint-placeholder-count="3">
+          <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ k.label }}</span>
+            <div data-screen-label="{{ k.screen }}" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <span style="height: 36px; padding: 0 14px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em;">FEELS 36° DAMP</span>
+                <span style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #B9B8AE;">ALL</span>
+              </div>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #B9B8AE;">4 OF 14 MATCH FEELS 36° DAMP</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6; padding-top: 4px;">TOPS</span>
+              <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+                <sc-for list="{{ k.tops }}" as="t" hint-placeholder-count="3">
+                  <div style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: {{ t.border }}; background: {{ t.bg }};">
+                    <div style="aspect-ratio: 1; border-radius: 6px; background-color: #24242B; background-image: repeating-linear-gradient(135deg, #2E2E36 0 6px, #24242B 6px 12px);"></div>
+                    <span style="font-size: 12px; line-height: 1.3; font-weight: 600;">{{ t.name }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <sc-if value="{{ k.outside }}" hint-placeholder-val="{{ false }}">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #B9B8AE; outline: 1px dashed #FF2D8A; outline-offset: 3px; align-self: flex-start;">PICKED · OUTSIDE FEELS 36°</span>
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+                  <sc-for list="{{ k.outside }}" as="t" hint-placeholder-count="1">
+                    <div style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 2px solid #F4F3EF; background: #24242B;">
+                      <div style="aspect-ratio: 1; border-radius: 6px; background-color: #24242B; background-image: repeating-linear-gradient(135deg, #2E2E36 0 6px, #24242B 6px 12px);"></div>
+                      <span style="font-size: 12px; line-height: 1.3; font-weight: 600;">{{ t }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px;">
+                <sc-for list="{{ k.chips }}" as="c" hint-placeholder-count="2">
+                  <span style="height: 44px; padding: 0 16px; border-radius: 999px; border: {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em;">{{ c.t }}</span>
+                </sc-for>
+              </div>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ k.note }}</p>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- 380 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">380 · Change the pieces on a logged run</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">1 · ENTRY DETAIL · PIECES</span>
+          <div data-screen-label="380 entry pieces" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #B9B8AE;">TUE NOV 24 · FEELS 36° DAMP · AIR 41°</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6; padding-top: 6px;">PIECES</span>
+            <div style="display: flex; flex-direction: column; gap: 1px; background: #2A2A31;">
+              <sc-for list="{{ worn }}" as="w" hint-placeholder-count="3">
+                <div style="background: #14141A; min-height: 56px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;"><span style="font-size: 15px; font-weight: 600;">{{ w.n }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #B9B8AE;">{{ w.f }}</span></div>
+              </sc-for>
+            </div>
+            <span style="align-self: flex-start; height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 15px; font-weight: 700; outline: 1px dashed #FF2D8A; outline-offset: 3px;">Change pieces</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">A QUIET_PILL at the foot of the entry's PIECES list, the one place pieces are listed. The run itself has no entry to change, so it starts here.</p>
+        </div>
+        <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">2 · A2, OPENED FROM THE ENTRY</span>
+          <div data-screen-label="380 picker edit" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 22px; letter-spacing: -0.02em;">Change pieces</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #B9B8AE;">4 OF 14 MATCH FEELS 36° DAMP</span>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+              <sc-for list="{{ editTiles }}" as="t" hint-placeholder-count="6">
+                <div style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: {{ t.border }}; background: {{ t.bg }};">
+                  <div style="aspect-ratio: 1; border-radius: 6px; background-color: #24242B; background-image: repeating-linear-gradient(135deg, #2E2E36 0 6px, #24242B 6px 12px);"></div>
+                  <span style="font-size: 12px; line-height: 1.3; font-weight: 600;">{{ t.name }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="border: 1px solid #F4F3EF; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+              <span style="font-size: 14px; line-height: 1.45;">Winter tights comes off, and its TOO MUCH flag with it. This run is on the feed, so runners see the new pieces.</span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <span style="height: 44px; padding: 0 20px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Save pieces</span>
+                <span style="height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Cancel</span>
+              </div>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">A2 as built, filtered by the run's feels-like, with the entry's pieces pressed. The save bar names what is lost: each removed piece that carries a flag, and, on a shared entry, that runners see the change. With no flag and a private entry it reads "Save pieces" alone.</p>
+        </div>
+        <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">3 · BACK ON THE ENTRY</span>
+          <div data-screen-label="380 entry saved" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">PIECES</span>
+            <div style="display: flex; flex-direction: column; gap: 1px; background: #2A2A31;">
+              <sc-for list="{{ wornAfter }}" as="w" hint-placeholder-count="3">
+                <div style="background: #14141A; min-height: 56px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;"><span style="font-size: 15px; font-weight: 600;">{{ w.n }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #B9B8AE;">{{ w.f }}</span></div>
+              </sc-for>
+            </div>
+            <span style="font-size: 13px; line-height: 1.45; color: #B9B8AE;">Pieces saved.</span>
+            <span style="align-self: flex-start; height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Change pieces</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Added pieces arrive with no flag. Verdict, tags and effort stay. Worn counts and the conditions consensus recount from the saved pieces; the feed shows the new set with no "edited" mark. "Pieces saved." goes to the status region too.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Call -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">375 · 378 · The Call</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <sc-for list="{{ calls }}" as="c" hint-placeholder-count="2">
+          <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ c.label }}</span>
+            <div data-screen-label="{{ c.screen }}" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #B9B8AE;">{{ c.hour }}</span>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <span style="align-self: flex-start; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; padding: 4px 8px; border: {{ c.tagBorder }}; background: {{ c.tagBg }}; color: {{ c.tagFg }};">{{ c.tag }}</span>
+                <span style="font-family: 'Archivo Black', sans-serif; font-size: 40px; line-height: 0.95; letter-spacing: -0.03em;">{{ c.head }}</span>
+              </div>
+              <sc-if value="{{ c.feels }}" hint-placeholder-val="{{ true }}">
+                <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+                  <span style="font-size: 20px; font-weight: 700;">{{ c.feels }}</span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #B9B8AE;">{{ c.air }}</span>
+                </div>
+              </sc-if>
+              <span style="font-size: 14px; line-height: 1.45; color: #B9B8AE;">{{ c.para }}</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D; padding-top: 4px;">WEAR THIS</span>
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <sc-for list="{{ c.pieces }}" as="p" hint-placeholder-count="4">
+                  <div style="display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">{{ p.n }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.04em; color: #B9B8AE;">{{ p.l }}</span></div>
+                </sc-for>
+              </div>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ c.note }}</p>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- E1 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">383 · 384 · The Following feed (E1)</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <sc-for list="{{ feeds }}" as="f" hint-placeholder-count="3">
+          <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ f.label }}</span>
+            <div data-screen-label="{{ f.screen }}" style="width: 380px; background: #F4F3EF; color: #0B0B0E; display: flex; flex-direction: column;">
+              <sc-if value="{{ f.line }}" hint-placeholder-val="{{ false }}">
+                <div style="background: #00E0C6; padding: 14px 20px; display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em;">SAME CONDITIONS</span>
+                  <span style="font-size: 15px; font-weight: 600; line-height: 1.4;">{{ f.line }}</span>
+                </div>
+              </sc-if>
+              <sc-for list="{{ f.posts }}" as="p" hint-placeholder-count="2">
+                <div style="display: flex; flex-direction: column;">
+                  <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;">
+                    <span style="font-size: 14px; font-weight: 600;">{{ p.who }}</span>
+                    <div style="height: 120px; border-radius: 10px; background-color: #E6E5DC; background-image: repeating-linear-gradient(135deg, #DCDBD2 0 6px, #E6E5DC 6px 12px);"></div>
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #4E4E44;">{{ p.meta }}</span>
+                  </div>
+                  <div style="height: 8px; background: #E6E5DC;"></div>
+                </div>
+              </sc-for>
+              <sc-if value="{{ f.foot }}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 12px; outline: 1px dashed #FF2D8A; outline-offset: -4px;">
+                  <sc-if value="{{ f.pill }}" hint-placeholder-val="{{ false }}">
+                    <span style="height: 44px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">{{ f.pill }}</span>
+                  </sc-if>
+                  <sc-if value="{{ f.fail }}" hint-placeholder-val="{{ false }}">
+                    <span style="font-size: 13px; line-height: 1.45; color: #C21A6B; text-align: center;">Couldn't load more. Try again.</span>
+                  </sc-if>
+                  <sc-if value="{{ f.end }}" hint-placeholder-val="{{ false }}">
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44; text-align: center;">{{ f.end }}</span>
+                  </sc-if>
+                </div>
+              </sc-if>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ f.note }}</p>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- 381 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">381 · Email confirmed, signed out</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <sc-for list="{{ landings }}" as="s" hint-placeholder-count="2">
+          <div style="flex: 0 0 320px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ s.label }}</span>
+            <div data-screen-label="{{ s.screen }}" style="width: 320px; min-height: 380px; background: #F4F3EF; color: #0B0B0E; padding: 32px 20px; display: flex; flex-direction: column; gap: 16px;">
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 20px; letter-spacing: -0.03em;">dialed.run</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00776A; padding-top: 16px;">CONFIRMED</span>
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 24px; line-height: 1.1; letter-spacing: -0.025em;">Email confirmed</span>
+              <span style="font-size: 15px; line-height: 1.5; color: #4E4E44;">{{ s.body }}</span>
+              <span style="height: 48px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">{{ s.button }}</span>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ s.note }}</p>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- 382 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">382 · Settings › Privacy, two ways of saving</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <sc-for list="{{ privacy }}" as="v" hint-placeholder-count="2">
+          <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ v.label }}</span>
+            <div data-screen-label="{{ v.screen }}" style="width: 380px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">WHO SEES NEW RUNS</span>
+              <div style="display: flex; flex-direction: column;">
+                <sc-for list="{{ audience }}" as="a" hint-placeholder-count="3">
+                  <span style="min-height: 44px; display: flex; align-items: center; gap: 12px; font-size: 14px;"><span style="width: 18px; height: 18px; border-radius: 999px; border: {{ a.ring }};"></span>{{ a.t }}</span>
+                </sc-for>
+              </div>
+              <span style="align-self: flex-start; height: 44px; padding: 0 20px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Save</span>
+              <div style="border-top: 1px solid #3A3A42; padding-top: 14px; display: flex; flex-direction: column; gap: 14px;">
+                <span style="font-size: 13px; line-height: 1.45; color: #B9B8AE; outline: 1px dashed #FF2D8A; outline-offset: 3px;">These switches save as you flip them.</span>
+                <sc-for list="{{ v.switches }}" as="w" hint-placeholder-count="2">
+                  <div style="display: flex; flex-direction: column; gap: 6px;">
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">{{ w.k }}</span>
+                    <div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                      <span style="font-size: 14px; line-height: 1.4;">{{ w.t }}</span>
+                      <div style="display: flex; align-items: center; gap: 10px;">
+                        <sc-if value="{{ w.saved }}" hint-placeholder-val="{{ false }}">
+                          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6; outline: 1px dashed #FF2D8A; outline-offset: 3px;">SAVED</span>
+                        </sc-if>
+                        <span style="width: 48px; height: 28px; border-radius: 999px; background: {{ w.track }}; display: flex; align-items: center; justify-content: {{ w.side }}; padding: 3px;"><span style="width: 22px; height: 22px; border-radius: 999px; background: {{ w.knob }};"></span></span>
+                      </div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ v.note }}</p>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- 379 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">379 · Desk › Domains</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <div style="flex: 1 1 760px; max-width: 900px; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">/DESK/DOMAINS · ASK IN PLACE</span>
+          <div data-screen-label="379 desk domains" style="background: #0B0B0E; display: grid; grid-template-columns: 180px minmax(0, 1fr);">
+            <div style="border-right: 1px solid #2A2A31; padding: 20px 0; display: flex; flex-direction: column;">
+              <sc-for list="{{ rail }}" as="r" hint-placeholder-count="6">
+                <span style="min-height: 40px; padding: 0 20px; display: flex; align-items: center; font-size: 14px; font-weight: {{ r.w }}; color: {{ r.c }}; border-left: {{ r.b }};">{{ r.t }}</span>
+              </sc-for>
+            </div>
+            <div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; max-width: 640px;">
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 24px; letter-spacing: -0.02em;">Denied domains</span>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <span style="font-size: 13px; font-weight: 600;">Domain</span>
+                <span style="height: 44px; border: 1px solid #3A3A42; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 13px;">spam.example</span>
+                <span style="font-size: 12px; color: #B9B8AE;">A link or a host. Every host under it is denied too.</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <span style="font-size: 13px; font-weight: 600;">Why · for you only</span>
+                <span style="height: 44px; border: 1px solid #3A3A42; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px;">Shoe-deal spam ring, 40+ links</span>
+              </div>
+              <div style="border: 1px solid #F4F3EF; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
+                <span style="font-size: 14px; line-height: 1.45;">Deny spam.example? New links to it are refused, and saved ones stop showing.</span>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <span style="height: 44px; padding: 0 20px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Deny domain</span>
+                  <span style="height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 15px; font-weight: 700;">Cancel</span>
+                </div>
+              </div>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6; padding-top: 10px; border-top: 1px solid #2A2A31;">DENIED · 3</span>
+              <div style="display: flex; flex-direction: column; gap: 1px; background: #2A2A31; border: 1px solid #2A2A31;">
+                <sc-for list="{{ denied }}" as="d" hint-placeholder-count="3">
+                  <div style="background: #14141A; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;">
+                    <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px;">{{ d.d }}</span><span style="font-size: 13px; color: #B9B8AE;">{{ d.why }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #8B8B93;">{{ d.when }}</span></div>
+                    <span style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 14px; font-weight: 700;">Undeny</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">As built: Codes' column page, form on top, list below, newest first. The ask replaces Deny domain in place, as on Codes and the runner panel. Undeny has no ask; its row goes and "spam.example undenied." takes the status line. Corrections stays about entries, so the denylist isn't put there.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">Rulings · Round 65</span>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="6">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93; padding-top: 12px;">{{ g.h }}</span>
+          <div style="display: flex; flex-direction: column; border: 1px solid #2A2A31;">
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 120px) minmax(0, 1fr); gap: 20px; padding: 14px 16px; border-top: 1px solid #2A2A31; background: #0B0B0E; align-items: baseline;">
+                <span style="font-size: 15px; font-weight: 600;">{{ r.q }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{ r.vc }};">{{ r.v }}</span>
+                <span style="font-size: 14px; line-height: 1.55; color: #DEDDD6; text-wrap: pretty;">{{ r.a }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const C = '#00E0C6', A = '#F5FF3D', D = '#FF2D8A';
+    const R = (q, v, a) => ({ q, v, a, vc: v.startsWith('CONFIRM') || v === 'NOTED' ? C : v.includes('DRAWN') ? D : A });
+    const on = { border: '2px solid #F4F3EF', bg: '#24242B' }, off = { border: '1px solid #2A2A31', bg: '#14141A' };
+    const tile = (name, p) => ({ name, ...(p ? on : off) });
+    const chip = (t, p) => p ? { t, border: '1px solid #F4F3EF', bg: '#F4F3EF', fg: '#0B0B0E' } : { t, border: '1px solid #3A3A42', bg: 'transparent', fg: '#B9B8AE' };
+    const pickers = [
+      { label: '376 · AS BUILT', screen: '376 built', tops: [tile('Merino half-zip', 1), tile('Harrier tee'), tile('Wind shell')], outside: false, chips: [chip('+ GLOVES · 3'), chip('+ HATS · 2')], note: 'Today: a piece picked under ALL that the filter hides gets its own row with no word on it, so a runner can\'t tell why it sits apart.' },
+      { label: '376 · PICKED, OUTSIDE THE RANGE', screen: '376 outside', tops: [tile('Merino half-zip', 1), tile('Harrier tee'), tile('Wind shell')], outside: ['Singlet'], chips: [chip('+ GLOVES · 3'), chip('+ HATS · 2')], note: 'Its own row stays, after the category\'s matching tiles, under one MONO.xs label: PICKED · OUTSIDE FEELS 36°. The label marks the row, not each tile, so the tile stays a normal pressed tile. Unpicked, it stays until the runner leaves; the row and label go with it then.' },
+      { label: '377 · + CATEGORY HOLDING A PICK', screen: '377 chip picked', tops: [tile('Merino half-zip', 1), tile('Harrier tee'), tile('Wind shell')], outside: false, chips: [chip('+ GLOVES · 1 PICKED', 1), chip('+ HATS · 2')], note: 'The count isn\'t enough: it reads the same picked or not. A chip holding picks is pressed (chalk) and its count becomes the picks: "+ GLOVES · 1 PICKED". Its name says the same: "Gloves, 3 pieces, 1 picked". Opening it is unchanged.' },
+    ];
+    const worn = [{ n: 'Merino half-zip', f: '' }, { n: 'Winter tights', f: 'TOO MUCH' }, { n: 'Trail socks', f: '' }];
+    const wornAfter = [{ n: 'Merino half-zip', f: '' }, { n: 'Bandit 5" split', f: '' }, { n: 'Trail socks', f: '' }];
+    const editTiles = [tile('Merino half-zip', 1), tile('Harrier tee'), tile('Wind shell'), tile('Winter tights'), tile('Bandit 5" split', 1), tile('Trail socks', 1)];
+    const noFc = { tag: 'NO FORECAST', tagBorder: '1px solid #F4F3EF', tagBg: 'transparent', tagFg: '#F4F3EF' };
+    const calls = [
+      { label: '378 · WITH A FORECAST · FEELS LEADS', screen: '378 call feels', hour: 'SAT 7:00 AM · PROSPECT PARK', tag: 'CONFIDENT', tagBorder: '1px solid #F5FF3D', tagBg: '#F5FF3D', tagFg: '#0B0B0E', head: 'LONG SLEEVE, SHORTS', feels: 'Feels 36° damp', air: 'AIR 41°', para: 'You\'ve dialed this 8 of 9 times at feels 32–41°.', pieces: [{ n: 'Merino half-zip', l: 'DIALED 8 OF 9 · 32–41°' }, { n: 'Bandit 5" split', l: 'DIALED 6 OF 7 · 32–41°' }, { n: 'Thermal beanie', l: 'CLIMATE COHORT · 78% AT 32–41°' }], note: 'Feels is the reading, at TYPE.lead; air follows in MONO.xs as AIR 41°. Every band and count is feels-like, so a band never says "feels". Was "41° damp feels 36°" and "8 of 9 · 38–46°".' },
+      { label: '375 · NO FORECAST · PIECE LINES', screen: '375 call no forecast', hour: 'SAT 7:00 AM · PROSPECT PARK', ...noFc, head: 'LONG SLEEVE, SHORTS', feels: '', air: '', para: 'There\'s no forecast for this hour, so this Call comes from all your runs. PROBABLE · [23 RUNS]', pieces: [{ n: 'Merino half-zip', l: 'DIALED 12 OF 12 · 32–41°' }, { n: 'Winter tights', l: 'TOO MUCH ONCE · 41–50°' }, { n: 'Thermal beanie', l: 'CLIMATE COHORT · 78% AT 32–41°' }, { n: 'Trail socks', l: 'NO VERDICTS YET' }], note: 'As built. Each line is the piece\'s strongest counted fact and the band it was counted in: its record, its flag, then the cohort\'s share, then NO VERDICTS YET. The band says where the fact comes from, not the hour, so it reads right with no band on the Call. WORKS AT is not drawn here; it can\'t show.' },
+    ];
+    const post = (who) => ({ who, meta: 'FEELS 36° DAMP · DIALED' });
+    const feeds = [
+      { label: '383 · ARRIVED BEFORE ANY SCROLL', screen: '383 line arrives', line: '18 runners logged feels 36° damp in the last 3 days.', posts: [post('@mara'), post('@jonah')], foot: false, note: 'No reserved space and no waiting state: most loads have no line, so a placeholder would usually collapse. If the line arrives while the feed is at its top and nothing in it has focus, it is inserted with no motion. Its count is feels-like (D-212).' },
+      { label: '383 · ARRIVED AFTER A SCROLL', screen: '383 line dropped', line: '', posts: [post('@jonah'), post('@lee')], foot: false, note: 'Once the reader has scrolled or focused a post, a late line is dropped for that load. Nothing pushes posts under the reader. It is never announced either way. The next load can show it.' },
+      { label: '384 · SHOW MORE', screen: '384 more', line: '', posts: [post('@ade')], foot: true, pill: 'Show more', note: 'After the last card\'s 8px tint band: 24 above, 40 below, 20 gutters, the SECONDARY_PILL full width. New cards append under the band and focus stays on the pill, which moves down.' },
+      { label: '384 · FAILED', screen: '384 failed', line: '', posts: [post('@ade')], foot: true, pill: 'Show more', fail: true, note: 'The pill stays; "Couldn\'t load more. Try again." sits under it, TYPE.small in the error ink, until the next try. The status region still announces it; the visible line is hidden from screen readers so it isn\'t read twice.' },
+      { label: '384 · THE END', screen: '384 end', line: '', posts: [post('@ade')], foot: true, pill: false, end: 'THAT\'S EVERYONE YOU FOLLOW', note: 'Past the last page the pill\'s place holds one MONO.xs line, so the feed has an end and not a cut-off. Proposed words. Not shown when the feed has only one page.' },
+    ];
+    const landings = [
+      { label: 'SIGNED IN · AS BUILT', screen: '381 signed in', body: 'Your runs can go on the feed now. Anything you shared while waiting is posted.', button: 'Open the feed', note: 'Unchanged.' },
+      { label: 'SIGNED OUT · PROPOSED', screen: '381 signed out', body: 'Your address is confirmed. Log in and your runs can go on the feed.', button: 'Log in', note: 'The landing reads the session, not the link. "Log in" goes to log-in with the address filled, then to the feed. Nothing here says whether this address already had an account.' },
+    ];
+    const audience = [{ t: 'Only me', ring: '1px solid #3A3A42' }, { t: 'Followers', ring: '5px solid #F4F3EF' }, { t: 'Public', ring: '1px solid #3A3A42' }];
+    const sw = (k, t, onv, saved) => ({ k, t, saved, track: onv ? '#00E0C6' : '#3A3A42', knob: onv ? '#0B0B0E' : '#B9B8AE', side: onv ? 'flex-end' : 'flex-start' });
+    const privacy = [
+      { label: '382 · AT REST', screen: '382 rest', switches: [sw('PUBLIC PROFILE', 'Show a profile at your username', 1), sw('ANONYMOUS TOTALS', 'Count my runs in conditions totals', 0)], note: 'The hint returns once, as the switches group\'s first line under the rule, TYPE.small ink-2. Above the rule the form keeps Save. Supersedes R54·166.3.' },
+      { label: '382 · JUST SWITCHED', screen: '382 saved', switches: [sw('PUBLIC PROFILE', 'Show a profile at your username', 1), sw('ANONYMOUS TOTALS', 'Count my runs in conditions totals', 1, true)], note: 'SAVED shows beside the switch that saved, and stays until another switch flips or the page is left: never timed out. A failure flips the switch back and the tag reads NOT SAVED. The status region stays the one thing screen readers hear. Desk › Codes\' Copy link does the same: COPIED beside it.' },
+    ];
+    const rail = [{ t: 'Queue' }, { t: 'Runners' }, { t: 'Corrections' }, { t: 'Codes' }, { t: 'Domains', on: 1 }, { t: 'Log' }].map(r => ({ t: r.t, w: r.on ? 700 : 400, c: r.on ? '#F4F3EF' : '#B9B8AE', b: r.on ? '2px solid #F4F3EF' : '2px solid transparent' }));
+    const denied = [
+      { d: 'cheap-kicks.example', why: 'Counterfeit shoes', when: 'DENIED NOV 29 · @OPS_ANA' },
+      { d: 'go.redirect.example', why: 'Redirector used to hide spam', when: 'DENIED NOV 22 · @OPS_ANA' },
+      { d: 'free-gear.example', why: 'Phishing', when: 'DENIED NOV 12 · @OPS_TEO' },
+    ];
+    const groups = [
+      { h: 'NOTICES', rows: [
+        R('Feels-like (D-212)', 'NOTED', `Kits match on feels-like. Every range and count on a board is feels-like; where air is shown too, feels leads. Applied here to A2, the Call and E1's compact line.`),
+        R('Changing pieces', 'NOTED', `Drawn as 380.`),
+        R('Late conditions line', 'NOTED', `Drawn as 383.`),
+        R('Show more', 'NOTED', `"Show more" and "Couldn't load more. Try again." used as given (384).`),
+        R('No-forecast piece lines', 'NOTED', `Drawn as 375.`),
+      ]},
+      { h: 'THE KIT PICKER (A2)', rows: [
+        R('376 · Picked, hidden by the filter', 'CHANGED · DRAWN', `Its own row stays, after the category's matching tiles, as a normal pressed tile. The row gets one MONO.xs label, PICKED · OUTSIDE FEELS 36°, ink-2; no mark on the tile. The sticky-until-leave rule for an unpicked piece is confirmed; row and label go when the runner leaves.`),
+        R('377 · + CATEGORY with picks', 'CHANGED · DRAWN', `The count alone can't say it, so the chip changes state. Holding picks: pressed (chalk), "+ GLOVES · 1 PICKED". Accessible name "Gloves, 3 pieces, 1 picked". No picked names on the chip. Opening it is unchanged.`),
+      ]},
+      { h: 'A LOGGED RUN', rows: [
+        R('380 · Change pieces', 'DRAWN', `"Change pieces" QUIET_PILL at the foot of the entry detail's PIECES list. Opens A2 as built, filtered by the run's feels-like, with the entry's pieces pressed. The save ask (CHALK_PILL "Save pieces" / Cancel) names each removed piece's flag, which goes with it ("Winter tights comes off, and its TOO MUCH flag with it."), and on a shared entry adds "This run is on the feed, so runners see the new pieces." Added pieces have no flag; verdict, tags and effort stay. Worn counts and consensus recount; no "edited" mark. Done: "Pieces saved." Words proposed.`),
+      ]},
+      { h: 'THE CALL', rows: [
+        R('375 · No-forecast piece lines', 'CONFIRMED · DRAWN', `As built. A piece's line is its strongest counted fact with the band it was counted in: record ("DIALED 12 OF 12 · 32–41°"), flag ("TOO MUCH ONCE · 41–50°"), cohort ("CLIMATE COHORT · 78% AT 32–41°"), then NO VERDICTS YET. The band names the fact's source, so it needs no band on the Call. Supersedes R63·368's no-forecast clause; WORKS AT is not drawn with no forecast. 368's main ruling stands.`),
+        R('378 · Feels-like ranges', 'CHANGED · DRAWN', `Every range and count is feels-like. Reading: "Feels 36° damp" at TYPE.lead, then "AIR 41°" in MONO.xs ink-2. Feels leads wherever both show. Bands carry no "feels" word ("DIALED 8 OF 9 · 32–41°"); sentences do ("at feels 32–41°"). Supersedes the Call Epic board's "41° damp feels 36°" and "8 of 9 · 38–46°".`),
+      ]},
+      { h: 'THE FOLLOWING FEED (E1)', rows: [
+        R('383 · Late line', 'RULED · DRAWN', `No reserved space, no placeholder, no waiting state, no motion. Inserted only if it arrives while the feed is at its top and nothing in it has focus; otherwise dropped for that load. Not announced. Its words become feels-like: "18 runners logged feels 36° damp in the last 3 days."`),
+        R('384 · Show more and the end', 'CHANGED · DRAWN', `After the last 8px tint band: 24 above, 40 below, 20 gutters, SECONDARY_PILL full width; focus stays on it. A failure keeps the pill and shows "Couldn't load more. Try again." under it in TYPE.small error ink, hidden from screen readers (the status region announces). Past the last page the pill's place holds MONO.xs "THAT'S EVERYONE YOU FOLLOW" (proposed); none on a one-page feed.`),
+      ]},
+      { h: 'SIGNED-OUT LANDINGS', rows: [
+        R('381 · Email confirmed, signed out', 'DRAWN · PROPOSED', `Same kicker and head. Body "Your address is confirmed. Log in and your runs can go on the feed." Button "Log in", to log-in with the address filled, then the feed. Signed in stays as built. Chosen by the session, not the link.`),
+      ]},
+      { h: 'SETTINGS › PRIVACY', rows: [
+        R('382 · Two ways of saving', 'CHANGED · DRAWN', `Both: the switches group opens with "These switches save as you flip them." (TYPE.small ink-2, under the rule), and a MONO.xs SAVED tag beside a switch once it saves, until another switch flips or the page is left. Failure: the switch flips back, NOT SAVED. The form keeps Save. Visible tags are hidden from screen readers; the single status region stays. Desk › Codes' Copy link shows COPIED the same way. Supersedes R54·166.3.`),
+      ]},
+      { h: 'THE DESK', rows: [
+        R('379 · Domains', 'CONFIRMED · DRAWN', `Its own rail entry, Domains (/desk/domains), after Codes. Codes' column page: "Denied domains", the form (Domain with its hint, "Why · for you only"), "Deny domain" with its ask in place, then DENIED · N and the list, newest first: domain in MONO, reason, "DENIED {date} · @operator", Undeny (QUIET_PILL, no ask). The owner's words as given. Not in Corrections, which stays about entries.`),
+      ]},
+    ];
+    return { pickers, worn, wornAfter, editTiles, calls, feeds, landings, audience, privacy, rail, denied, groups };
+  }
+}
+</script>
+</body>
+</html>
