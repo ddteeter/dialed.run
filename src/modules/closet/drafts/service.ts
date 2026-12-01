@@ -280,10 +280,11 @@ export async function addFilledDrafts(
 }
 
 /**
- * The draft gone: added or discarded. Deleting a draft that is already
- * gone, or another runner's, deletes nothing.
+ * The draft gone: added, or removed by its runner (Design 392, a guess).
+ * Deleting a draft that is already gone, or another runner's, deletes
+ * nothing, so a second press is the success the first was.
  */
-async function deleteDraft(
+export async function deleteDraft(
   db: Db,
   userId: string,
   draftId: string,

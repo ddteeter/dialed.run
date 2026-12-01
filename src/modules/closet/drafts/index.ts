@@ -3,10 +3,11 @@
  * a draft piece the runner adds or discards. The rest of the closet, and
  * the routes, reach them only through here.
  */
-export { draftGarmentInput, pasteDraftsInput } from "./inputs";
+export { draftGarmentInput, draftIdInput, pasteDraftsInput } from "./inputs";
 export {
   addDraft,
   addFilledDrafts,
+  deleteDraft,
   listDrafts,
   pasteDrafts,
   type DraftReads,

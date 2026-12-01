@@ -183,6 +183,7 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "closet/functions.ts listDraftsFn": "unconfirmed",
   "closet/functions.ts addDraftFn": "unconfirmed",
   "closet/functions.ts addFilledDraftsFn": "unconfirmed",
+  "closet/functions.ts removeDraftFn": "unconfirmed",
   "closet/functions.ts removePhotoFn": "unconfirmed",
   // ---- enrichment
   // Design 318: a read is a shop's page, makes no product, and is counted

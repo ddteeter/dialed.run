@@ -8,6 +8,7 @@ import { newUlid } from "../../src/lib/ids";
 import {
   addDraft,
   addFilledDrafts,
+  deleteDraft,
   listDrafts,
   OPEN_DRAFTS_CAP,
   pasteDrafts,
@@ -414,5 +415,18 @@ describe("addFilledDrafts", () => {
     expect(await draftsOf(userId)).toStrictEqual([
       { url: link("needs"), readId: "missed" },
     ]);
+  });
+});
+
+describe("deleteDraft", () => {
+  it("deletes the runner's own draft and nobody else's, twice as once", async () => {
+    const owner = newUlid();
+    const kept = await seedDraft(owner, link("kept"), undefined);
+    const gone = await seedDraft(owner, link("gone"), undefined);
+    await deleteDraft(primaryCoreDb(), newUlid(), kept);
+    await deleteDraft(primaryCoreDb(), owner, gone);
+    await deleteDraft(primaryCoreDb(), owner, gone);
+    const left = await draftsOf(owner);
+    expect(left.map((row) => row.url)).toStrictEqual([link("kept")]);
   });
 });

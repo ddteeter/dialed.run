@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   draftGarmentInput,
+  draftIdInput,
   PASTE_TEXT_MAX,
   pasteDraftsInput,
 } from "../../src/modules/closet/drafts/inputs";
@@ -50,5 +51,14 @@ describe("draftGarmentInput", () => {
       draftGarmentInput.safeParse({ draftId, garment: { category: "top" } })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("draftIdInput", () => {
+  it("takes a draft id that is a ULID, and nothing else", () => {
+    const draftId = newUlid();
+    expect(draftIdInput.parse({ draftId })).toStrictEqual({ draftId });
+    expect(draftIdInput.safeParse({ draftId: "draft-1" }).success).toBe(false);
+    expect(draftIdInput.safeParse({}).success).toBe(false);
   });
 });

@@ -17,7 +17,9 @@ import { isDeniedLink } from "../safety/rules";
 import {
   addDraft,
   addFilledDrafts,
+  deleteDraft,
   draftGarmentInput,
+  draftIdInput,
   listDrafts,
   pasteDrafts,
   pasteDraftsInput,
@@ -204,4 +206,14 @@ export const addFilledDraftsFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     const client = primaryCoreDb();
     return addFilledDrafts(client, userId, draftReads(userId, client));
+  });
+
+/**
+A draft the runner removes (Design 392, a guess until Round 67).
+*/
+export const removeDraftFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => draftIdInput.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    await deleteDraft(primaryCoreDb(), userId, data.draftId);
   });

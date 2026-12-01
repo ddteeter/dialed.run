@@ -2,11 +2,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
+import { DraftBack } from "../../modules/closet/drafts/components/DraftBack";
 import { assertDrafted, draftOf } from "../../modules/closet/client";
 import {
   addDraftFn,
   closetNearbyFn,
   listDraftsFn,
+  removeDraftFn,
   removePhotoFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
@@ -45,6 +47,14 @@ function DraftPage() {
       <GarmentForm
         heading="Add a garment"
         tempUnit={loaded.units.temp}
+        back={
+          <DraftBack
+            remove={() => removeDraftFn({ data: { draftId: draft.id } })}
+            onRemoved={async () => {
+              await navigate({ to: "/closet/drafts" });
+            }}
+          />
+        }
         rail={{ nearby: loaded.nearby, reread: closetNearbyFn }}
         initial={{ productUrl: draft.url }}
         save={async (garment) =>
