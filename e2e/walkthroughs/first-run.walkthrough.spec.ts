@@ -75,21 +75,27 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   // The link, opened from the inbox (e2e/support/email-links).
   await confirmAddress(page, email);
   await expect(
-    page.getByText("Your runs can go on the feed now."),
+    page.getByText(
+      "Your address is confirmed. Log in and your runs can go on the feed.",
+    ),
   ).toBeVisible();
-  await scene(page, "Confirmed · runs can go on the feed", {
-    say: "I'll open the link from the inbox. It confirms the address, and from now on this runner's runs can be shared. Then I'll open the feed.",
+  await scene(page, "Confirmed · log in, and runs can go on the feed", {
+    say: "I'll open the link from the inbox. It confirms the address. This browser isn't signed in yet, so the page asks me to log in, and then my runs can go on the feed.",
   });
 
-  // Signed out still: the feed asks for a log-in, then sends a new
-  // account to pick its handle first.
-  await page.getByRole("link", { name: "Open the feed" }).click();
+  // Signed out still (Design 381): the landing's Log in fills the address
+  // and goes on to the feed, which sends a new account to pick its handle
+  // first.
+  await page
+    .locator("[data-part=landing]")
+    .getByRole("link", { name: "Log in" })
+    .click();
   await expect(page).toHaveURL(/\/auth\/login/u, { timeout: 15_000 });
   await hydrated(page);
-  await scene(page, "Log in · the same email and password", {
-    say: "This browser isn't signed in yet, so opening the feed asks me to log in. I'll use the same email and password.",
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await scene(page, "Log in · the address already filled", {
+    say: "Log in opens with the address already filled in, so only the password is left.",
   });
-  await typeSlowly(page.getByLabel("Email"), email);
   await typeSlowly(page.getByLabel("Password"), PASSPHRASE);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/onboarding\/handle/u, { timeout: 15_000 });
