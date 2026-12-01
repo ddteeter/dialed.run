@@ -15,13 +15,17 @@ save never waits on the read, and what the runner types stays the floor.
 brand and name (D-26), and nothing is known about either before the read.
 So the read gets its own row, `link_reads`, one per normalized URL:
 
-| column                                 | holds                                                    |
-| -------------------------------------- | -------------------------------------------------------- |
-| `id`, `url_key` (unique), `url`        | the link, normalized as `productLinkSchema` stores it    |
-| `status`                               | `pending` / `done` / `failed`                            |
-| `extracted`, `rung`, `snapshot_r2_key` | what the ladder found, and the page it read              |
-| `product_id` (null)                    | set when a save names the product, or a product owns it  |
-| `requested_by`, `created_at`, `tries`  | the spend's owner, the sweep's grace, the abandon window |
+| column                                 | holds                                                   |
+| -------------------------------------- | ------------------------------------------------------- |
+| `id`, `url_key` (unique), `url`        | the link, normalized as `productLinkSchema` stores it   |
+| `status`                               | `pending` / `done` / `failed`                           |
+| `extracted`, `rung`, `snapshot_r2_key` | what the ladder found, and the page it read             |
+| `product_id` (null)                    | set when a save names the product, or a product owns it |
+| `claimed_at`, `created_at`, `tries`    | the deadline's start, the sweep's grace, the tries made |
+
+No user id: the runner's count lives in `rate_limits`, as today, so the
+row is the shop's page and nothing of the runner's, and the purge has
+nothing to do here.
 
 1. **Paste** → `readProductLink(db, url, userId, report)` in `enrichment`
    (never throws, law 5). A row with a `product_id` is a **catalogue hit**:
@@ -42,12 +46,24 @@ So the read gets its own row, `link_reads`, one per normalized URL:
    (`applyExtraction`, whose ledger keeps every typed field) and its
    snapshot attached; the read row takes the `product_id`. No second fetch
    and no second count. A read still pending at save time gets the product
-   id too, and the consumer applies to it when it lands.
-5. **Existing products** are catalogue hits from the start: the migration
-   seeds a `done` row for every `products.source_url`.
+   id too, and the consumer applies to it if it lands inside the deadline.
+5. **The deadline** (390.3, coordinator-24's reading): two minutes from the
+   claim, end to end (`READ_DEADLINE_S`). Inside it the queue's retries and
+   the sweep run as usual. Past it the read is a miss for the piece: its
+   tile drops [READING] and nothing it finds is applied to that product.
+   A late answer still lands on the shared row and serves the next paste
+   of that link as a hit.
 
-**What the form fills** is one pure mapping, `startingValuesFrom(product |
-extracted)`, shared by F and 24b's drafts. **The confirm screen** is a
+**Not a late fill:** a linked piece shows its product's facts live in its
+blanks (`mergeWithProductDefaults`, D-27's shared product). When another
+runner later saves the same link, the finished read is applied to the
+product and the first piece's blanks show it. That is the shared product,
+not this read. 5. **Existing products** are catalogue hits from the start: the migration
+seeds a `done` row for every `products.source_url`.
+
+**What the form fills** is one pure mapping, `fillFrom(product | extracted)`, under
+`startingValuesFor` and `startingValuesForMany` (state `filled`,
+`pending` or `missed`, given `now`), shared by F and 24b's drafts. **The confirm screen** is a
 component fed by that shape, taking its save as a prop.
 
 **Type and layer** join `extractedProductSchema` as optional enums read
@@ -58,7 +74,7 @@ applied like the other attributes, and offered as F's defaults.
 
 - Schema: one core migration, both additive, **approved by the owner
   2026-12-01**: the `link_reads` table, and `products.layer` (nullable
-  enum). Numbered by coordinator-24 (law 11).
+  enum), as core `0005` (coordinator-24, law 11).
 - `extractedProductSchema`: `type`, `layer` (optional). Queue: one variant.
 - Bindings: none, unless the eval picks Clairic (an AI binding: owner).
 - Routes: none new. Screen: F, as Design 390 rules it (#1422, Round 66
@@ -76,7 +92,7 @@ applied like the other attributes, and offered as F's defaults.
   fetches once (workers pool).
 - Save: a done read applies to the named product and keeps typed fields;
   a pending read is applied when it lands (workers pool).
-- `startingValuesFrom` (unit); F fills untouched fields only (ui).
+- `fillFrom` and the deadline (unit); F fills untouched fields only (ui).
 - The journey: paste, watch fields fill, edit one, save (e2e, extends the
   closet add journey).
 
@@ -96,6 +112,3 @@ applied like the other attributes, and offered as F's defaults.
 
 - The model pick: the four-arm eval, reported to coordinator-24, whose
   D-row amends D-32.
-- My reading of 390.3's "no retry": the form offers none and stops
-  waiting at two minutes, while the server's sweep still re-drives a
-  `pending` read, so a piece saved mid-read can still fill late.
