@@ -40,6 +40,11 @@ interface LandingCopy {
   readonly heading: string;
   readonly body: string;
   readonly action: "feed" | "home" | "log-in" | "log-in-to-feed";
+  /**
+  The address log-in's field is filled with: only "Email confirmed"'s,
+  signed out (Design 381).
+  */
+  readonly fill?: string;
 }
 
 export function landingCopy(
@@ -58,6 +63,7 @@ export function landingCopy(
               : {
                   body: "Your address is confirmed. Log in and your runs can go on the feed.",
                   action: "log-in-to-feed",
+                  fill: landing.email,
                 }),
           }
         : {
@@ -98,10 +104,10 @@ const ACTION_CLASS = `target ${INK_PILL} no-underline`;
 
 function LandingAction({
   action,
-  email,
+  fill,
 }: Readonly<{
   action: LandingCopy["action"];
-  email: string | undefined;
+  fill: string | undefined;
 }>): JSX.Element {
   switch (action) {
     case "feed": {
@@ -140,7 +146,7 @@ function LandingAction({
           search={{ redirect: "/feed", prefill: true }}
           className={ACTION_CLASS}
           onClick={() => {
-            writeCarriedEmail(email);
+            writeCarriedEmail(fill);
           }}
         >
           Log in
@@ -313,10 +319,7 @@ function EndPanel({
       state={landing.state}
       said={pressed ? `${copy.heading}.` : ""}
     >
-      <LandingAction
-        action={copy.action}
-        email={landing.state === "confirmed" ? landing.email : undefined}
-      />
+      <LandingAction action={copy.action} fill={copy.fill} />
     </LandingEnd>
   );
 }
