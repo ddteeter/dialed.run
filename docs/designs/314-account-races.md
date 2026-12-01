@@ -14,18 +14,19 @@ duplicate is made harmless (#1376).
 
 ## Approach
 
-- **StillTrue for each email kind (#1334).** `lib/contracts/email.ts` gets
-  `STILL_TRUE_OF: Record<EmailKind, "always" | StillTrue>`, beside
-  `PREFERENCE_OF`, so a new kind doesn't compile until its author says
-  whether it can go stale. `StillTrue` is a name (`account-closed`,
-  `account-open`, `deletion-pending`, `strava-disconnected`,
-  `invite-unrevoked`, `reminder-owed`), since contracts are isomorphic. The
-  reads live in `ops/owed-email`, in a `Record<StillTrue, …>` (exhaustive
-  too), and `emailHandler` asks before it sends. If the state no longer
-  holds, the email settles as a skipped send does. The existing reminder
-  check becomes the `reminder-owed` row. Each read is one statement on a
-  unique key. `ops` can't import `account` (`account` imports
-  `ops/owed-email`), so the reads are on the tables.
+- **StillTrue for each email kind (#1334).** `ops/owed-email/still-true.ts`
+  holds `STILL_TRUE: { [K in EmailKind]: "always" | StillTrue<K> }`, a
+  table over every kind like `PREFERENCE_OF`. A new kind doesn't compile
+  until its author says whether it can go stale. Each check gets its own
+  kind's template (the invite's check reads its `code`) with no cast.
+  `emailHandler` asks before it sends. If the state no longer holds, the
+  email settles as a skipped send does. The reminder check is now the
+  `run_reminder` row. The table lives here, not in `lib/contracts/email.ts`
+  as #1334 proposed, because each check is a D1 read and contracts ship to
+  the browser. A name-only table there would be a second copy. Each read is
+  one statement on a primary key or a unique index. `ops` can't import
+  `account` (`account` imports `ops/owed-email`), so the reads are on the
+  tables.
 - **A generation where state alone isn't enough.** A deletion request,
   then Keep, then a new request, leaves two rows on two keys. "A deletion
   is pending" holds for both, so the first would name the wrong day. The
@@ -43,9 +44,12 @@ duplicate is made harmless (#1376).
   pending, an `UPDATE … SET closed_under_18_at` where `purge_after` is the
   date read. If none was, an `INSERT … ON CONFLICT DO NOTHING` of the
   fresh row. Both are `guarded`, and a miss fails the ban's `runGuarded`
-  batch, so nothing lands. The Desk reloads (`router.invalidate`) and shows
-  the account still open, so the operator presses again. The email's day
-  is then always the row's.
+  batch, so nothing lands, and the email's day is always the row's. A
+  miss (this one, or #1286's) shows the operator a failure. Today
+  `{ banned: false }` reads "Account closed.". `banUserAction` throws a
+  `ControlRefusal`, and Close account shows the §4a band with its cause
+  line: "This account changed since the page loaded." (owner,
+  2026-11-30), with Try again (coordinator, 2026-11-30).
 - **Keep holds to the runner's own deletion (#1378).** `keepAccount`
   deletes only `cause = 'asked' AND closed_under_18_at IS NULL`, as well as
   unstarted. An age closure's row stays, and the answer is `too-late`.
@@ -74,7 +78,9 @@ duplicate is made harmless (#1376).
 - Schema changes: **none**. The `email` outbox payload gets an optional
   `generation` (wire format, law 9, additive).
 - New route files: none. New bindings/queues/crons: **none**.
-- Screens: D7 (Undo held only after this press's revoke). No copy changes.
+- Screens: D7 (Undo held only after this press's revoke), Desk ›
+  Runners › Close account (a miss shows the failure band). One sentence
+  (owner, 2026-11-30): "This account changed since the page loaded."
 
 ## Test plan
 
@@ -84,11 +90,10 @@ All vitest `worker` unless named. No Playwright: no flow changes.
   and is dropped once it doesn't: reopen then close, Keep, reconnect,
   revoke. Also a stale `generation`, and a row with no generation
   (state alone). The reminder cases are unchanged.
-- `email` contract: every kind has a row (compile-time). A node of the
-  table is pinned against the kinds that are ever owed.
 - `deletion-link`: an age closure whose read row is withdrawn, or one
   requested in the window (`beforeNextWriteBatch`), closes nothing and
-  owes nothing. Otherwise the email's day is the row's.
+  owes nothing. Otherwise the email's day is the row's. `ui`
+  (`desk-runners`): a refused close renders the band and its sentence.
 - `deletion`: an age closure landing before a Keep leaves the deletion,
   and the answer is `too-late`. The runner's own row is still kept.
 - `deletion-link`: a Reopen, or a new closure, between the read and the
@@ -106,13 +111,9 @@ All vitest `worker` unless named. No Playwright: no flow changes.
 
 ## Open questions
 
-- **#1377: a guarded age closure instead of two debts.** It keeps
-  `safety/functions.ts` unchanged. The cost: an age closure that races the
-  runner's own Keep or request writes nothing, and the operator presses
-  again. Two debts would close it on the first press, but need
-  `banUserAction`. (To coordinator.)
-- **#1380 needs `DeskCodes.tsx`** (lane 23c's). (To coordinator.)
-- `generation` lives on the `email` payload in `lib/sql/outbox.ts`, beside
-  `reminder`.
+- Settled (coordinator, 2026-11-30): #1377 is the guarded closure, with
+  the failure shown. #1380 takes the one change in `DeskCodes.tsx`.
+  `generation` is on the `email` payload, beside `reminder`, and a test
+  reads a row with none.
 - Guess: content, removal, export and digest emails are `always`: nothing
   reverses what each one reports before it sends.
