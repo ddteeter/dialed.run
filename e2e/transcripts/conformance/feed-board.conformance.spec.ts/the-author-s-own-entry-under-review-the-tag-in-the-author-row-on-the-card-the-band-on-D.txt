@@ -21,6 +21,7 @@ Generic
 L/S crew
 end of listitem, level 1, position 1, set size 1
 end of list
+link, Change pieces
 Yours
 button, Delete this entry
 end of main
