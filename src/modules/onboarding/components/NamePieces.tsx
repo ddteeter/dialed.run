@@ -140,7 +140,7 @@ export function NamePieces({
  * pending payload and no failure of its own — which is also why it cannot
  * gate. Skip is O3's underlined text, and both land on P3 (rule 06).
  */
-function NextAndSkip({
+export function NextAndSkip({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {
   return (

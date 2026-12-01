@@ -17,25 +17,18 @@ import { Page } from "../../ui";
  */
 export const Route = createFileRoute("/closet/drafts/")({
   beforeLoad: ({ location }) => requireSession(location),
-  loader: draftsAndBell,
+  // The drafts and the bell, at once.
+  loader: () => Promise.all([listDraftsFn(), bellStateFn()]),
   component: DraftsPage,
 });
 
-/**
-The runner's drafts, and the bell, at once.
-*/
-async function draftsAndBell() {
-  const [drafts, bell] = await Promise.all([listDraftsFn(), bellStateFn()]);
-  return { drafts, bell };
-}
-
 function DraftsPage() {
-  const loaded = Route.useLoaderData();
+  const [drafts, bell] = Route.useLoaderData();
   return (
-    <BelledLayout {...loaded.bell}>
+    <BelledLayout {...bell}>
       <Page title="Paste several links">
         <BulkPaste
-          initial={loaded.drafts}
+          initial={drafts}
           paste={(text) => pasteDraftsFn({ data: { text } })}
           list={() => listDraftsFn()}
           addFilled={() => addFilledDraftsFn({ data: {} })}

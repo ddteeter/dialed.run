@@ -164,12 +164,12 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await page.getByRole("button", { name: "Next" }).click();
 
-  // Naming each piece as a product can wait for another day.
-  await expect(page.getByText(/A category can.t remember/u)).toBeVisible({
-    timeout: 15_000,
-  });
-  await scene(page, "Name them · or skip for now", {
-    say: "The next step offers to name each piece as a real product, because a category can't remember how it worked and a product can. That can wait, so I'll skip it for now.",
+  // Pasting product links, or naming each piece, can wait for another day.
+  await expect(
+    page.getByRole("heading", { name: "What do you run in?" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await scene(page, "Paste links · or skip for now", {
+    say: "The next step takes links to the pieces I wear most, so each one becomes a real product, or I can add them by hand. That can wait, so I'll skip it for now.",
   });
   await page.getByRole("button", { name: "Skip for now" }).click();
 
