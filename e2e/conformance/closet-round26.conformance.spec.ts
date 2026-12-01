@@ -216,6 +216,8 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/closet/new");
   await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await page.getByLabel("Brand").fill("Janji");
   await page.getByLabel("Model / name").fill("Rover Half-zip");
   await page.getByRole("radio", { name: "Half-zip" }).check();
@@ -328,6 +330,8 @@ test("F at the desk · the rail card is round 26's rows, newest first, marked, u
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/closet/new");
   await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await page.getByLabel("Brand").fill("Janji");
   await page.getByLabel("Model / name").fill("Rover Half-zip");
   await page.getByRole("radio", { name: "Half-zip" }).check();

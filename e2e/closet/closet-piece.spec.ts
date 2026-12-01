@@ -122,6 +122,8 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
     // not undone, the fields go, and Try again re-sends the same file.
     await page.goto("/closet/new");
     await hydrated(page);
+    // Design 390.1: F opens on the paste; this spec is about F itself.
+    await page.getByRole("button", { name: "Add by hand" }).click();
     const rail = page.locator("[data-part='rail']");
     await page.getByLabel("Category").selectOption("top");
     await page.getByRole("radio", { name: "Jacket" }).check();
