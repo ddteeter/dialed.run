@@ -14,7 +14,7 @@
  * P1's `ops.ts`.
  */
 import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
-import { coreDb, waitUntil } from "../../../src/env";
+import { coreDb, primaryCoreDb, waitUntil } from "../../../src/env";
 import type { WritableAudience } from "../../../src/lib/contracts";
 import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
 import {
@@ -76,7 +76,7 @@ export function runsPort(userId: string): RunsPort {
         // submitManualRun's handler, as it reads.
         const { idempotencyKey, ...draft } = data;
         const created = await saveManualRun(
-          coreDb(),
+          primaryCoreDb(),
           userId,
           draft,
           idempotencyKey,

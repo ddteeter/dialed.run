@@ -12,7 +12,7 @@
  * They clear at P1's `ops.ts`.
  */
 import { attempt, type ClosetPort, type PieceView } from "../../dsl";
-import { coreDb } from "../../../src/env";
+import { coreDb, primaryCoreDb } from "../../../src/env";
 import { type ClosetItemView, listItems } from "../../../src/modules/closet";
 import {
   closetFiltersInput,
@@ -43,9 +43,10 @@ export function closetPort(userId: string): ClosetPort {
   return {
     addPiece: (input) =>
       attempt(async () => {
-        // createItemFn's handler, as it reads.
+        // createItemFn's handler, as it reads: one primary client, since
+        // whether the runner is confirmed decides a shared product row.
         const data = newItemInput.parse({ garment: input });
-        const client = coreDb();
+        const client = primaryCoreDb();
         const garment = await withResolvedProduct(client, data.garment, userId);
         const item = await createItem(
           client,
@@ -59,7 +60,8 @@ export function closetPort(userId: string): ClosetPort {
     retirePiece: (pieceId) =>
       attempt(async () => {
         const data = itemIdInput.parse({ itemId: pieceId });
-        await retireItem(coreDb(), userId, data.itemId);
+        // retireItemFn's handler, as it reads.
+        await retireItem(primaryCoreDb(), userId, data.itemId);
       }, refusalOf),
     pieces: async () => {
       const data = closetFiltersInput.parse({ includeRetired: true });
