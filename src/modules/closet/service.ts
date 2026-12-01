@@ -782,8 +782,7 @@ function toItemView(
   row: WardrobeItemRow,
   defaults: ProductAttributeDefaults | undefined,
   performance: ItemPerformance | undefined,
-  reading: ReadonlySet<string>,
-): ClosetItemView {
+): Omit<ClosetItemView, "reading"> {
   const effective = mergeWithProductDefaults(row, defaults);
   return {
     item: row,
@@ -792,9 +791,6 @@ function toItemView(
     effective,
     tempRange: effectiveTempRange(row, effective),
     performance,
-    // A `Set` of strings answers `false` for null, so an unlinked piece
-    // needs no branch of its own.
-    reading: reading.has(row.productId ?? ""),
   };
 }
 
@@ -827,8 +823,8 @@ export async function viewsOf(
     computeUserPerformance(db, userId),
     readingProductIds(db, productIds),
   ]);
-  return rows.map((row) =>
-    toItemView(
+  return rows.map((row) => ({
+    ...toItemView(
       row,
       // Equivalent mutant: `Map#get` of a null key answers undefined, so
       // both arms agree. The check says the intent — an unlinked item has
@@ -836,9 +832,9 @@ export async function viewsOf(
       // Stryker disable next-line ConditionalExpression
       row.productId === null ? undefined : defaultsByProduct.get(row.productId),
       performanceByItem.get(row.id),
-      reading,
     ),
-  );
+    reading: reading.has(row.productId),
+  }));
 }
 
 export async function listItems(
@@ -870,7 +866,10 @@ export async function listItems(
   return { items: views, totalCount: rows.length };
 }
 
-export interface ItemDetail extends ClosetItemView {
+/**
+ * A piece's own page. No `reading`: [READING] is the closet tile's (390.2).
+ */
+export interface ItemDetail extends Omit<ClosetItemView, "reading"> {
   productDefaults: ProductAttributeDefaults | undefined;
   /**
    * Design round 10 §AG. Read here and not in `listItems`, because the
@@ -891,7 +890,7 @@ export async function getItemDetail(
   itemId: string,
 ): Promise<ItemDetail> {
   const item = await getOwnedItem(db, userId, itemId);
-  const [product, performanceByItem, reading] = await Promise.all([
+  const [product, performanceByItem] = await Promise.all([
     // Equivalent mutant: looking a null product up answers undefined
     // anyway. The check says the intent — an unlinked item has no defaults
     // — and saves the query.
@@ -900,7 +899,6 @@ export async function getItemDetail(
       ? Promise.resolve(undefined)
       : getProductForDetail(db, item.productId),
     computeUserPerformance(db, userId),
-    readingProductIds(db, [item.productId].filter(isLinked)),
   ]);
   // One read for both, because §AG's composition and the attribute
   // defaults are the same row asked for by the same id — two calls were
@@ -910,7 +908,6 @@ export async function getItemDetail(
     item,
     productDefaults,
     performanceByItem.get(item.id),
-    reading,
   );
   const linkDetail = await linkDetailOf(db, item, product?.extraction);
   return {

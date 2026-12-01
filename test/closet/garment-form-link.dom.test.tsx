@@ -111,7 +111,7 @@ function renderLinked(
   const save = vi.fn<GarmentFormProps["save"]>(() =>
     Promise.resolve({ id: "01ITEM" }),
   );
-  render(
+  const form = (opened: GarmentLink | undefined) => (
     <GarmentForm
       heading="Add a garment"
       tempUnit="c"
@@ -125,11 +125,17 @@ function renderLinked(
         remove: () => Promise.resolve(),
       }}
       initial={{ productUrl: LINK }}
-      link={link}
+      link={opened}
       {...overrides}
-    />,
+    />
   );
-  return { save };
+  const view = render(form(link));
+  return {
+    save,
+    relink: (next: GarmentLink) => {
+      view.rerender(form(next));
+    },
+  };
 }
 
 function wrapperOf(element: HTMLElement): HTMLElement | null {
@@ -218,6 +224,34 @@ describe("F opened from a read that filled", () => {
     expect(brandBox()).not.toHaveAttribute("placeholder");
   });
 
+  it("keeps a value F opened with, which the link does not fill over", () => {
+    renderLinked(
+      {
+        readId: "R1",
+        state: "filled",
+        values: { name: "Theirs", brand: "Harrier" },
+      },
+      { initial: { productUrl: LINK, name: "Given" } },
+    );
+
+    expect(nameBox()).toHaveValue("Given");
+    expect(isTagged(nameBox())).toBe(false);
+    expect(brandBox()).toHaveValue("Harrier");
+  });
+
+  it("starts no timer for a read that has already answered", async () => {
+    renderLinked({
+      readId: "R1",
+      state: "filled",
+      values: FULL,
+      poll: polling(answer("filled")),
+    });
+
+    await elapse(0);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("drops the tag when the runner changes the field, keeping their focus", async () => {
     renderLinked({ readId: "R1", state: "filled", values: FULL });
     const user = typist();
@@ -230,6 +264,7 @@ describe("F opened from a read that filled", () => {
     expect(box).toHaveValue("Merino half-zip!");
     expect(isTagged(box)).toBe(false);
     expect(isTagged(brandBox())).toBe(true);
+    expect(isTagged(typeChip("Half-zip"))).toBe(true);
   });
 
   it("drops a select's tag when the runner picks another", async () => {
@@ -360,6 +395,43 @@ describe("F while the page is read", () => {
     expect(nameBox()).not.toHaveAttribute("placeholder");
   });
 
+  it("leaves the category alone once the runner has picked a type", async () => {
+    const poll = polling(
+      answer("pending"),
+      answer("filled", {
+        category: "bottom",
+        type: "shorts",
+        name: "Split short",
+      }),
+    );
+    renderLinked({ readId: "R1", state: "pending", values: {}, poll });
+    const user = typist();
+    await user.click(typeChip("Tee"));
+
+    await elapse(2000);
+
+    expect(nameBox()).toHaveValue("Split short");
+    expect(select("Category")).toHaveValue("top");
+    expect(isTagged(select("Category"))).toBe(false);
+    expect(typeChip("Tee")).toBeChecked();
+  });
+
+  it("fills only what the read states, and nothing for what it leaves out", async () => {
+    const poll = polling(answer("filled", { brand: "Harrier" }));
+    renderLinked({ readId: "R1", state: "pending", values: {}, poll });
+
+    await elapse(0);
+
+    expect(brandBox()).toHaveValue("Harrier");
+    expect(isTagged(brandBox())).toBe(true);
+    expect(isTagged(nameBox())).toBe(false);
+    expect(isTagged(select("Weight"))).toBe(false);
+    const chips = screen.getAllByRole("radio", { name: /Tee|Half-zip/u });
+    for (const chip of chips) {
+      expect(isTagged(chip)).toBe(false);
+    }
+  });
+
   it("stops asking once the read is filled", async () => {
     const poll = polling(answer("filled", { name: "Tee" }));
     renderLinked({ readId: "R1", state: "pending", values: {}, poll });
@@ -368,6 +440,8 @@ describe("F while the page is read", () => {
 
     expect(poll).toHaveBeenCalledTimes(1);
     expect(nameBox()).toHaveValue("Tee");
+    // Nothing left waiting: neither the next ask nor the deadline.
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("stops asking once the read is missed, and shows the band", async () => {
@@ -390,10 +464,54 @@ describe("F while the page is read", () => {
 
     await elapse(0);
     expect(nameBox()).toHaveValue("");
-    await elapse(2000);
+    // A failed ask is not asked again sooner: the next is the poll's own.
+    await elapse(1500);
+    expect(poll).toHaveBeenCalledTimes(1);
+    await elapse(500);
 
     expect(poll).toHaveBeenCalledTimes(2);
     expect(nameBox()).toHaveValue("Tee");
+  });
+
+  it("keeps the miss when the first answer lands after the deadline", async () => {
+    // One slow ask, still on its way at the two-minute mark, that then
+    // says "pending": the read is a miss by then, and stays one.
+    const poll = vi.fn<Poll>(
+      () =>
+        new Promise((resolve) => {
+          globalThis.setTimeout(
+            () => {
+              resolve(answer("pending"));
+            },
+            READ_DEADLINE_S * 1000 + 1000,
+          );
+        }),
+    );
+    renderLinked({ readId: "R1", state: "pending", values: {}, poll });
+
+    await elapse(READ_DEADLINE_S * 1000 + 5000);
+
+    expect(band()).not.toBeNull();
+    expect(reading()).toBeNull();
+    expect(poll).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks after a new read at once when F is handed one", async () => {
+    const poll = polling(answer("pending"));
+    const { relink } = renderLinked({
+      readId: "R1",
+      state: "pending",
+      values: {},
+      poll,
+    });
+    await elapse(0);
+    expect(poll).toHaveBeenLastCalledWith({ data: { readId: "R1" } });
+
+    relink({ readId: "R2", state: "pending", values: {}, poll });
+    await elapse(0);
+
+    expect(poll).toHaveBeenCalledTimes(2);
+    expect(poll).toHaveBeenLastCalledWith({ data: { readId: "R2" } });
   });
 
   it("stops at the deadline, two minutes after F opened, as a miss", async () => {
@@ -443,6 +561,8 @@ describe("F while the page is read", () => {
       expect(nameBox()).toHaveValue("");
       expect(link.poll ?? vi.fn()).not.toHaveBeenCalled();
       expect(reading()).not.toBeNull();
+      // The deadline alone: no ask is scheduled.
+      expect(vi.getTimerCount()).toBe(1);
       await elapse(READ_DEADLINE_S * 1000);
       expect(band()).not.toBeNull();
     },

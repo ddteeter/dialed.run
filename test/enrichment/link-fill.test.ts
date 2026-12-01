@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   fillFromExtracted,
@@ -11,6 +12,8 @@ import {
   isWithinDeadline,
   readStateOf,
 } from "../../src/modules/enrichment/link-reads/state";
+
+const NO_CLAIM = z.null().parse(JSON.parse("null"));
 
 /**
  * What a link fills on F and on a draft (design 318): one mapping from a
@@ -148,8 +151,8 @@ describe("readStateOf", () => {
 
   it("has no deadline to be inside without a claim", () => {
     expect(isWithinDeadline(undefined, 0)).toBe(false);
-    expect(isWithinDeadline(claimedAt, claimedAt + READ_DEADLINE_S - 1)).toBe(
-      true,
-    );
+    // A null claim, as the column reads, is no claim, not one at the
+    // epoch's start.
+    expect(isWithinDeadline(NO_CLAIM, 0)).toBe(false);
   });
 });

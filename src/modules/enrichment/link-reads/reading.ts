@@ -19,7 +19,7 @@ export async function readingProductIds(
   db: Db,
   productIds: readonly string[],
   now = nowSeconds(),
-): Promise<Set<string>> {
+): Promise<ReadonlySet<string | null>> {
   const ids = [...new Set(productIds)];
   const rows = await readInChunks(ids, (chunk) =>
     db
@@ -33,5 +33,5 @@ export async function readingProductIds(
         ),
       ),
   );
-  return new Set(rows.flatMap((row) => row.productId ?? []));
+  return new Set(rows.map((row) => row.productId));
 }

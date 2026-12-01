@@ -61,7 +61,6 @@ const detail = {
   },
   tempRange: { lowC: 5, highC: 15 },
   performance: undefined,
-  reading: false,
   productDefaults: undefined,
   composition: undefined,
   linkDetail: { link: undefined, outcome: undefined, specSource: undefined },

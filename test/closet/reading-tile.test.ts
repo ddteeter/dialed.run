@@ -6,11 +6,7 @@ import { primaryCoreDb } from "../../src/env";
 import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import {
-  createItem,
-  getItemDetail,
-  listItems,
-} from "../../src/modules/closet/service";
+import { createItem, listItems } from "../../src/modules/closet/service";
 import { readingProductIds } from "../../src/modules/enrichment/link-reads";
 import {
   createOrGetBrand,
@@ -133,25 +129,5 @@ describe("the closet's views", () => {
       Tee: false,
       Shorts: false,
     });
-  });
-
-  it("says the same on the piece's own detail", async () => {
-    const userId = newUlid();
-    const reading = await linkedPiece(userId, "Half zip");
-    const settled = await linkedPiece(userId, "Tee");
-    const generic = await createItem(db(), userId, {
-      category: "bottom",
-      name: "Shorts",
-    });
-    await aRead(reading.productId);
-
-    const flags = await Promise.all(
-      [reading.id, settled.id, generic.id].map(async (itemId) => {
-        const detail = await getItemDetail(db(), userId, itemId);
-        return detail.reading;
-      }),
-    );
-
-    expect(flags).toStrictEqual([true, false, false]);
   });
 });

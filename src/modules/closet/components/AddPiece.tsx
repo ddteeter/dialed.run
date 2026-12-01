@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import {
+  FormFailureBand,
   FormStatus,
   PhoneBell,
   SECONDARY_PILL,
@@ -106,25 +107,19 @@ function openedFrom(
   };
 }
 
-/**
- * The paste's read, or a miss when it could not be asked: a page with
- * nothing to read, so F opens with the link kept and the miss band (law 5).
- */
-async function readOrMiss(read: ReadLink, url: string): Promise<LinkRead> {
-  try {
-    return await read({ data: { url } });
-  } catch {
-    return { state: "unread", reason: "failed" };
-  }
-}
-
 interface Pasted {
   url: string;
   answer: LinkRead;
 }
 
-function isDenied(pasted: Pasted): boolean {
-  return pasted.answer.state === "unread" && pasted.answer.reason === "denied";
+/**
+ * A denied link: the one answer the first step keeps. Read through the
+ * reason alone, which only an unread answer carries.
+ */
+function isDenied(
+  pasted: Readonly<{ answer: { state: string; reason?: string } }>,
+): boolean {
+  return pasted.answer.reason === "denied";
 }
 
 /**
@@ -132,6 +127,7 @@ function isDenied(pasted: Pasted): boolean {
  * the two other ways on. The link is checked as the save checks it before
  * it is read; a denied one is told on the field in the save's own words,
  * and anything else goes on to F, a page with nothing to read included.
+ * A connection lost on the way is the form's failure band, with Try again.
  */
 function LinkFirstStep({
   heading,
@@ -153,7 +149,7 @@ function LinkFirstStep({
     schema: pasteLinkSchema,
     action: async (values): Promise<Pasted> => ({
       url: values.productUrl,
-      answer: await readOrMiss(read, values.productUrl),
+      answer: await read({ data: { url: values.productUrl } }),
     }),
     refusal: {
       matches: isDenied,
@@ -198,6 +194,13 @@ function LinkFirstStep({
           onChange={setProductUrl}
           field={form.field}
           error={form.fieldErrors.productUrl}
+        />
+        {/* The read never throws (law 5), so this is the connection:
+            nothing was read, and Try again asks again. */}
+        <FormFailureBand
+          failure={form.failure}
+          onRetry={form.retry}
+          retryRef={form.retryRef}
         />
         <SubmitButton
           label="Continue"

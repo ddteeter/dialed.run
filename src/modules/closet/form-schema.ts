@@ -152,12 +152,12 @@ export type GarmentFormValues = z.input<typeof garmentFormSchema>;
 /**
  * F's first step (Design 390.1): one pasted link, checked as the save
  * checks it (`productLinkSchema`, the same words F's link field shows on
- * blur) after `withScheme`. An empty box is checked as an empty link, so
- * Continue asks for one; "Add by hand" is the way on without it.
+ * blur) after `withScheme`. An empty box is checked as it is, so Continue
+ * asks for a link; "Add by hand" is the way on without one.
  */
 export const pasteLinkSchema = z.object({
   productUrl: z
     .string()
-    .transform((value) => withScheme(value) ?? "")
+    .transform((value) => withScheme(value) ?? value)
     .pipe(productLinkSchema),
 });

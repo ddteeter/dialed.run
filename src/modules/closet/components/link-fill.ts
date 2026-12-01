@@ -32,25 +32,21 @@ type FillKey = keyof LinkFill;
 type ValueKey = keyof GarmentFormValues;
 
 /**
- * Every field a link fills, held to `LinkFill` by the annotation: a field
- * added there and not here stops this compiling. The values say nothing;
- * the keys are the set, and `isFillKey` reads them.
+ * The fields a link fills besides the category and its type, which go
+ * first (`withFill`), each naming itself, which is how `withFill` reads
+ * the fill. Held to `LinkFill` by the annotation: a field added there and
+ * not here stops this compiling.
  */
-const FILLS: Record<FillKey, true> = {
-  name: true,
-  brand: true,
-  category: true,
-  type: true,
-  layer: true,
-  weight: true,
-  fabric: true,
-  windResistant: true,
-  waterResistant: true,
+type PlainFill = Exclude<FillKey, "category" | "type">;
+const PLAIN_FILLS: Record<PlainFill, PlainFill> = {
+  name: "name",
+  brand: "brand",
+  layer: "layer",
+  weight: "weight",
+  fabric: "fabric",
+  windResistant: "windResistant",
+  waterResistant: "waterResistant",
 };
-
-function isFillKey(key: string): key is FillKey {
-  return Object.hasOwn(FILLS, key);
-}
 
 /**
  * The form's values and what the link has to do with each: which the
@@ -100,19 +96,17 @@ function withField<K extends FillKey>(
  * The category goes first, because a type must be one of its category's.
  */
 function withFill(held: HeldValues, fill: LinkFill): HeldValues {
-  const { category, type, ...rest } = fill;
+  const { category, type } = fill;
   let next =
     category === undefined ? held : withField(held, "category", category);
   // A type goes in only where it is one of the category's as it now stands.
-  if (
-    type !== undefined &&
-    garmentTypesFor(next.values.category).includes(type)
-  )
-    next = withField(next, "type", type);
-  for (const [key, value] of Object.entries(rest)) {
-    if (value !== undefined && isFillKey(key)) {
-      next = withField(next, key, value);
-    }
+  const fitting = garmentTypesFor(next.values.category).find(
+    (option) => option === type,
+  );
+  if (fitting !== undefined) next = withField(next, "type", fitting);
+  for (const key of Object.values(PLAIN_FILLS)) {
+    const value = fill[key];
+    if (value !== undefined) next = withField(next, key, value);
   }
   return next;
 }
@@ -227,7 +221,7 @@ export function useGarmentValues(
         tagged: new Set(),
         hasFilled: false,
       },
-      link?.values ?? {},
+      link === undefined ? {} : link.values,
     ),
   );
   const state = useLinkRead(link, setHeld);

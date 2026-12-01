@@ -7,6 +7,7 @@ import {
   type AddPieceProps,
 } from "../../src/modules/closet/components/AddPiece";
 import { DENIED_LINK } from "../../src/modules/closet/link-copy";
+import { SECONDARY_PILL } from "../../src/ui";
 import type { LinkRead } from "../../src/modules/enrichment/link-reads";
 
 /**
@@ -84,6 +85,51 @@ describe("the first step", () => {
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "Closet" })).toBeVisible();
     expect(screen.queryByLabelText("Model / name")).toBeNull();
+  });
+
+  it("draws Add by hand as the secondary pill", () => {
+    renderAdd(vi.fn<Read>());
+
+    expect(screen.getByRole("button", { name: "Add by hand" })).toHaveClass(
+      "target",
+      ...SECONDARY_PILL.split(" "),
+    );
+  });
+
+  it("submits through its own handler, never the browser's", async () => {
+    renderAdd(vi.fn<Read>());
+    let prevented: boolean | undefined;
+    const watch = (event: Event) => {
+      prevented = event.defaultPrevented;
+    };
+    document.addEventListener("submit", watch);
+    try {
+      await userEvent.setup().click(continuePill());
+    } finally {
+      document.removeEventListener("submit", watch);
+    }
+
+    expect(prevented).toBe(true);
+  });
+
+  it("says nothing on its way to F, which has its own status region", async () => {
+    renderAdd(reading({ readId: "R1", state: "filled", values: {} }));
+    const region = screen.getByRole("status");
+    const said: string[] = [];
+    const watcher = new MutationObserver(() => {
+      said.push(region.textContent);
+    });
+    watcher.observe(region, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+
+    await paste("https://shop.example.com/p");
+    await linkBox();
+    watcher.disconnect();
+
+    expect(said.filter((sentence) => sentence !== "")).toStrictEqual([]);
   });
 
   it("opens today's F by hand, with no link and no read", async () => {
@@ -184,13 +230,27 @@ describe("F from the first step", () => {
     },
   );
 
-  it("opens with the miss band when the read could not be asked", async () => {
-    renderAdd(vi.fn<Read>(() => Promise.reject(new Error("offline"))));
+  it("answers a lost connection with the form's band, and Try again asks again", async () => {
+    const read = vi
+      .fn<Read>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ readId: "R1", state: "filled", values: {} });
+    renderAdd(read);
 
-    await paste("https://shop.example.com/p");
+    const user = await paste("https://shop.example.com/p");
+    const failed = await waitFor(() => {
+      const shown = document.querySelector("[data-part='failure-band']");
+      expect(shown).not.toBeNull();
+      return shown;
+    });
+    expect(failed).toHaveTextContent(/^Nothing saved/u);
+    expect(screen.queryByLabelText("Product link · optional")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await linkBox()).toHaveValue("https://shop.example.com/p");
-    expect(band()).not.toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(band()).toBeNull();
   });
 
   it("opens a pending read with [READING], and asks after it with the poll", async () => {
