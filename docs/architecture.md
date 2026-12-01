@@ -656,11 +656,10 @@ words.
   deleted photo's copy leaves 30 days later; `docs/deployment.md` §10.
 - **Deploys**: on a push to `main` with `DEPLOY_ENABLED`, after the unit
   job and both e2e legs, the deploy job applies both databases' migrations
-  and then runs `wrangler deploy`, in the `production` environment that
-  holds the Cloudflare secrets. After the first deploy it becomes gradual
-  (design 186, the owner's to apply: `docs/ops/gradual-deploy.md`): upload,
-  0% plus a production smoke test through the version override, 10%, then
-  100%. Both versions share D1 and the queues mid-shift. A rollback
+  and then deploys gradually, in the `production` environment that holds
+  the Cloudflare secrets (design 186, `docs/ops/gradual-deploy.md`):
+  upload, 0% plus a production smoke test through the version override on
+  a runner without the token, then 100%. Both versions share D1 and the queues mid-shift. A rollback
   (`wrangler rollback`) rolls code back and never a migration or data, which is why
   migrations stay expand→contract and queue messages stay a wire format
   (laws 8 and 9); `docs/deployment.md` §9.

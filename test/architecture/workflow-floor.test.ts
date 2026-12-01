@@ -699,15 +699,47 @@ function runsOf(section: string): string[] {
     .map((line) => line.slice(line.indexOf("run: ") + 5));
 }
 
+/**
+ * The step named `name` in a job, up to the next step, without blank or
+ * comment lines: those belong to the step after it.
+ */
+function stepText(section: string, name: string): string {
+  const lines = section.split("\n");
+  const start = lines.indexOf(`      - name: ${name}`);
+  if (start === -1) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => isStep(line));
+  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))]
+    .filter((line) => line !== undefined)
+    .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"))
+    .join("\n");
+}
+
+/**
+The secrets a section names, sorted and once each.
+*/
+function secretsOf(section: string): string[] {
+  return [
+    ...new Set(
+      Array.from(
+        section.matchAll(/secrets\.(\w+)/gu),
+        (match) => match[1] ?? "",
+      ),
+    ),
+  ].toSorted(byName);
+}
+
 describe("the deploy (SA-L10)", () => {
   const ci =
     Object.entries(workflows).find(([path]) => path.endsWith("/ci.yml"))?.[1] ??
     "";
   const job = (name: string): string => {
     const start = ci.indexOf(`\n  ${name}:\n`);
+    if (start === -1) return "";
     const next = ci.slice(start + 1).search(/\n {2}[\w-]+:\n/u);
     return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
   };
+  const TOKEN = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"];
 
   it("builds in a job that holds no secret", () => {
     const bundle = job("bundle");
@@ -715,7 +747,15 @@ describe("the deploy (SA-L10)", () => {
     expect(bundle).not.toMatch(/environment:|secrets\./u);
   });
 
-  it("deploys from that build, running no install script and no build", () => {
+  it("names the Cloudflare token in `deploy` and `promote` only", () => {
+    const holders = Array.from(
+      ci.matchAll(/\n {2}([\w-]+):\n/gu),
+      (match) => match[1] ?? "",
+    ).filter((name) => job(name).includes("secrets.CLOUDFLARE_API_TOKEN"));
+    expect(holders).toStrictEqual(["deploy", "promote"]);
+  });
+
+  it("deploys at 0% from that build, running no install script and no build", () => {
     const deploy = job("deploy");
     expect(deploy).toContain("needs: [bundle]");
     expect(deploy).toContain("name: worker-bundle");
@@ -724,31 +764,75 @@ describe("the deploy (SA-L10)", () => {
       "|",
       "npm ci --ignore-scripts",
       "|",
-      "npx wrangler deploy",
+      "|",
+      "|",
+      ">",
     ]);
     expect(deploy).toContain("environment: production");
+    expect(secretsOf(deploy)).toStrictEqual(TOKEN);
   });
 
-  it("checks the downloaded deploy config before any step that holds the token", () => {
-    const steps = stepLinesOf(job("deploy"));
-    const tree = steps.indexOf(
-      "      - name: Check the download holds only the build",
-    );
-    const check = steps.indexOf("      - name: Check the deploy config");
-    const download = steps.findIndex((line) =>
-      line.includes("actions/download-artifact@"),
-    );
-    const migrations = steps.indexOf("      - name: Apply migrations");
-    expect(tree).toBe(download + 1);
-    expect(check).toBeGreaterThan(tree);
-    expect(download).toBeGreaterThan(-1);
-    expect(check).toBeLessThan(migrations);
-    const deploy = job("deploy");
-    expect(deploy).toContain(
-      `jq -e '. == {"configPath": "../../dist/server/wrangler.json", "auxiliaryWorkers": []}'`,
-    );
-    expect(deploy).toContain(
-      `jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json`,
-    );
+  it("smoke-tests on a runner given the smoke account and no Cloudflare secret", () => {
+    const smoke = job("smoke");
+    expect(smoke).toContain("needs: [deploy]");
+    expect(runsOf(smoke)).toStrictEqual([
+      "npm ci --ignore-scripts",
+      "npx playwright install --with-deps chromium",
+      "sleep 10 && npx playwright test --config playwright.smoke.config.ts",
+    ]);
+    expect(secretsOf(smoke)).toStrictEqual(["SMOKE_EMAIL", "SMOKE_PASSWORD"]);
+  });
+
+  it("promotes or rolls back from the same build, running only Wrangler", () => {
+    const promote = job("promote");
+    expect(promote).toContain("needs: [deploy, smoke]");
+    expect(promote).toContain("!cancelled()");
+    expect(runsOf(promote)).toStrictEqual([
+      "|",
+      "|",
+      "npm ci --ignore-scripts",
+      ">",
+      ">",
+      "npx wrangler triggers deploy",
+    ]);
+    expect(secretsOf(promote)).toStrictEqual(TOKEN);
+  });
+
+  it.each(["deploy", "promote"])(
+    "checks the download in `%s` before any step that holds the token",
+    (name) => {
+      const section = job(name);
+      const steps = stepLinesOf(section);
+      const tree = steps.indexOf(
+        "      - name: Check the download holds only the build",
+      );
+      const check = steps.indexOf("      - name: Check the deploy config");
+      const download = steps.findIndex((line) =>
+        line.includes("actions/download-artifact@"),
+      );
+      const holdsToken = section
+        .split(/\n(?= {6}- )/u)
+        .findIndex((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
+      expect(download).toBeGreaterThan(-1);
+      expect(tree).toBe(download + 1);
+      expect(check).toBe(tree + 1);
+      // `split` puts the job's header before the first step, hence the +1.
+      expect(holdsToken).toBeGreaterThan(check + 1);
+      expect(section).toContain(
+        `jq -e '. == {"configPath": "../../dist/server/wrangler.json", "auxiliaryWorkers": []}'`,
+      );
+      expect(section).toContain(
+        `jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json`,
+      );
+    },
+  );
+
+  it.each([
+    "Check the download holds only the build",
+    "Check the deploy config",
+  ])("runs one `%s` in both jobs, so the copies cannot drift", (name) => {
+    const inDeploy = stepText(job("deploy"), name);
+    expect(inDeploy).toContain("set -euo pipefail");
+    expect(stepText(job("promote"), name)).toBe(inDeploy);
   });
 });

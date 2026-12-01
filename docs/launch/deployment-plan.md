@@ -125,11 +125,11 @@ deploy, as a **system account**, invisible to runners (design 193, #533):
 `wrangler d1 execute` that sets `user_profiles.system_account` before
 the address is confirmed. Handle `smoke_test`, "Count my runs in anonymous
 totals" off, one garment with no brand, never a run. The owner's steps
-are tracked as #574. **The job itself is draft PR #575** (`ci/gradual-deploy`),
-exactly as `docs/ops/gradual-deploy.md` drafts it: the owner merges it only
-after the first `wrangler deploy` and once #574 is done, because a new
-Worker's first upload must be `wrangler deploy` and the smoke step fails
-without the account. The dependency automation's App
+are tracked as #574. **The job itself is PR #575**, as three jobs so the
+token never shares a runner with Playwright (owner, 2026-11-29): it merges
+only after the first `wrangler deploy` and once #574 is done, because a
+new Worker's first upload must be `wrangler deploy` and the smoke step
+fails without the account. The dependency automation's App
 key and Anthropic key go in their own environments
 (`docs/dependencies.md` §Setup).
 
@@ -386,8 +386,8 @@ audit's list; where the two differ, the plan is current.
   0% plus a production smoke test through the version override, then
   100% (no 10% soak until #505 can watch one; owner, 2026-11-10). Rolling
   back is one command. The job, the smoke account and
-  the rollback steps are in `docs/deployment.md` §9, and the job draft is
-  `docs/ops/gradual-deploy.md`, which the owner applies to `ci.yml`.
+  the rollback steps are in `docs/deployment.md` §9, and why the job is
+  three jobs is in `docs/ops/gradual-deploy.md`.
 - **R2 has no versioning**, so the daily digest copies garment and entry
   photos into `dialed-media-backup` (D-172, design 186), and a deleted
   photo's copy leaves 30 days later (#529). `quarantine/` is locked with
