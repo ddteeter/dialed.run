@@ -74,6 +74,7 @@ export function itemView(
     },
     tempRange: undefined,
     performance: undefined,
+    reading: false,
     ...overrides,
   };
 }

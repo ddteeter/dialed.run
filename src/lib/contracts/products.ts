@@ -172,3 +172,13 @@ LLM rung behind an adapter; eval decides the implementation (D-32).
 export interface ExtractionModel {
   extract(pageText: string, hint: { url: string }): Promise<ExtractedProduct>;
 }
+
+/**
+ * How long a piece waits on its link's read (Design 390.3, coordinator-24's
+ * reading): two minutes from the claim, end to end. Inside it F shows
+ * [READING] and the queue's retries and the sweep run as usual; past it the
+ * read is a miss for whatever was waiting, and nothing it finds later is
+ * applied to a piece saved while it ran. A contract rather than the read's
+ * own, because F stops polling at it in the client bundle too.
+ */
+export const READ_DEADLINE_S = 120;

@@ -68,10 +68,10 @@ async function closetOf(garments: number) {
 
 describe("listItems", () => {
   it("reads 1 and 25 worn, linked garments in the same statements", async () => {
-    // Three: the garments, one chunk of product defaults (IN_LIST_CHUNK
+    // Four: the garments, one chunk of product defaults (IN_LIST_CHUNK
     // = 80 in src/lib/chunked.ts:43, so 25 distinct products are one
-    // chunk), and computeUserPerformance's one history scan
-    // (src/modules/closet/service.ts:677).
+    // chunk), computeUserPerformance's one history scan, and one chunk of
+    // the products whose link is still being read (`readingProductIds`).
     const small = await closetOf(1);
     let listed = 0;
     const one = await queryCounts(async () => {
@@ -88,7 +88,7 @@ describe("listItems", () => {
     });
     expect(listed).toBe(25);
 
-    expect(one.core).toBe(3);
+    expect(one.core).toBe(4);
     expect(twentyFive.core).toBe(one.core);
     expect(twentyFive.weather).toBe(one.weather);
     expect(twentyFive.coreRowsRead).toBeGreaterThan(one.coreRowsRead);

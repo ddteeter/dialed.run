@@ -19,7 +19,7 @@ import {
   startingValuesFor,
   startingValuesForMany,
 } from "../../src/modules/enrichment/link-reads/reads";
-import { READ_DEADLINE_S } from "../../src/modules/enrichment/link-reads/state";
+import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import { ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY } from "../../src/modules/enrichment/spend-limit";

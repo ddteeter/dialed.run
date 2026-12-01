@@ -51,6 +51,7 @@ import type { TempRange } from "../../lib/contracts/thermal";
 import { estimateTempRange } from "../../lib/contracts/thermal";
 import { isUnconfirmed } from "../account/verification";
 import { enqueueEnrichment } from "../enrichment";
+import { readingProductIds } from "../enrichment/link-reads";
 import {
   outboxInsert,
   oweOutbox,
@@ -753,6 +754,11 @@ export interface ClosetItemView {
   effective: EffectiveAttributes;
   tempRange: TempRange | undefined;
   performance: ItemPerformance | undefined;
+  /**
+   * Whether the piece's link is still being read (Design 390.2): saved
+   * mid-read, its tile reads [READING] until the read is done.
+   */
+  reading: boolean;
 }
 
 export interface ClosetListing {
@@ -776,6 +782,7 @@ function toItemView(
   row: WardrobeItemRow,
   defaults: ProductAttributeDefaults | undefined,
   performance: ItemPerformance | undefined,
+  reading: ReadonlySet<string>,
 ): ClosetItemView {
   const effective = mergeWithProductDefaults(row, defaults);
   return {
@@ -785,6 +792,9 @@ function toItemView(
     effective,
     tempRange: effectiveTempRange(row, effective),
     performance,
+    // A `Set` of strings answers `false` for null, so an unlinked piece
+    // needs no branch of its own.
+    reading: reading.has(row.productId ?? ""),
   };
 }
 
@@ -799,8 +809,9 @@ export function shouldIncludeByPerformanceFilter(
 
 /**
  * Rows as the closet shows them: each with its product's defaults merged
- * in, its working range, and its record. One read of the defaults for
- * every linked product and one of the runner's history, however many rows.
+ * in, its working range, its record, and whether its link is still being
+ * read. One read of the defaults for every linked product, one of the
+ * runner's history and one of the reads, however many rows.
  * Shared by C's listing and F's "Already in your closet".
  */
 export async function viewsOf(
@@ -811,9 +822,10 @@ export async function viewsOf(
   // Stryker disable next-line MethodExpression
   const linkedProductIds = rows.map((row) => row.productId).filter(isLinked);
   const productIds = [...new Set(linkedProductIds)];
-  const [defaultsByProduct, performanceByItem] = await Promise.all([
+  const [defaultsByProduct, performanceByItem, reading] = await Promise.all([
     getProductAttributeDefaultsBulk(db, productIds),
     computeUserPerformance(db, userId),
+    readingProductIds(db, productIds),
   ]);
   return rows.map((row) =>
     toItemView(
@@ -824,6 +836,7 @@ export async function viewsOf(
       // Stryker disable next-line ConditionalExpression
       row.productId === null ? undefined : defaultsByProduct.get(row.productId),
       performanceByItem.get(row.id),
+      reading,
     ),
   );
 }
@@ -878,7 +891,7 @@ export async function getItemDetail(
   itemId: string,
 ): Promise<ItemDetail> {
   const item = await getOwnedItem(db, userId, itemId);
-  const [product, performanceByItem] = await Promise.all([
+  const [product, performanceByItem, reading] = await Promise.all([
     // Equivalent mutant: looking a null product up answers undefined
     // anyway. The check says the intent — an unlinked item has no defaults
     // — and saves the query.
@@ -887,6 +900,7 @@ export async function getItemDetail(
       ? Promise.resolve(undefined)
       : getProductForDetail(db, item.productId),
     computeUserPerformance(db, userId),
+    readingProductIds(db, [item.productId].filter(isLinked)),
   ]);
   // One read for both, because §AG's composition and the attribute
   // defaults are the same row asked for by the same id — two calls were
@@ -896,6 +910,7 @@ export async function getItemDetail(
     item,
     productDefaults,
     performanceByItem.get(item.id),
+    reading,
   );
   const linkDetail = await linkDetailOf(db, item, product?.extraction);
   return {

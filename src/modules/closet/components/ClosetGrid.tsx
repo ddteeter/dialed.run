@@ -136,13 +136,15 @@ function TilePhoto({ view }: Readonly<{ view: ClosetItemView }>): JSX.Element {
 }
 
 /**
-The tile's tags, `[GENERIC]`, `[RETIRED]` and `[CHECKING]`, as pills on its photo.
+The tile's tags, `[GENERIC]`, `[RETIRED]`, `[READING]` and `[CHECKING]`, as pills on its photo.
+`[READING]` is a piece saved while its link was still being read (Design 390.2), until the read is done.
 */
 function TileTags({
   view,
 }: Readonly<{ view: ClosetItemView }>): JSX.Element | undefined {
   const isChecking = isPhotoBeingChecked(view.item);
-  if (!isChecking && !view.isGeneric && !view.item.retired) return;
+  if (!isChecking && !view.isGeneric && !view.item.retired && !view.reading)
+    return;
   return (
     <span
       data-part="tile-tags"
@@ -158,6 +160,11 @@ function TileTags({
           <Bracketed step="xs" className="font-semibold text-ink">
             Retired
           </Bracketed>
+        </TilePill>
+      ) : undefined}
+      {view.reading ? (
+        <TilePill part="reading-tag">
+          <Bracketed step="xs">Reading</Bracketed>
         </TilePill>
       ) : undefined}
       {isChecking ? (

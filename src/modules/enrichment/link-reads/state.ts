@@ -1,14 +1,6 @@
 import type { linkReads } from "../../../db/schema-core";
 import type { LinkFill } from "./fill";
-
-/**
- * How long a piece waits on its link's read (Design 390.3, coordinator-24's
- * reading): two minutes from the claim, end to end. Inside it F shows
- * [READING] and the queue's retries and the sweep run as usual; past it the
- * read is a miss for whatever was waiting, and nothing it finds later is
- * applied to a piece saved while it ran.
- */
-export const READ_DEADLINE_S = 120;
+import { READ_DEADLINE_S } from "../../../lib/contracts";
 
 /**
  * What a link's read means to F and to a draft: `filled` when it has

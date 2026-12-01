@@ -6,3 +6,6 @@
 export { useReadOnSave } from "./attach";
 export { markReadFailed, processReadJob } from "./consume";
 export { readProductLink, readRowOf, startingValuesFor } from "./reads";
+export { readingProductIds } from "./reading";
+export type { LinkFill } from "./fill";
+export type { ReadState } from "./state";

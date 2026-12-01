@@ -6,9 +6,9 @@ import {
   storedExtraction,
   type ProductFacts,
 } from "../../src/modules/enrichment/link-reads/fill";
+import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import {
   isWithinDeadline,
-  READ_DEADLINE_S,
   readStateOf,
 } from "../../src/modules/enrichment/link-reads/state";
 
