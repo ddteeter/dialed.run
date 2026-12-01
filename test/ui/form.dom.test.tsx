@@ -153,6 +153,19 @@ async function fillValid(user: ReturnType<typeof userEvent.setup>) {
 }
 
 /**
+ * Waits for a two-error save to land on the summary. The hook moves focus
+ * one `DURATION.instant` after it marks the fields, so on a loaded machine
+ * a click or keys sent before then lose focus to the summary part-way
+ * (#1396). Act only after it has landed, as a person would.
+ */
+async function summaryFocused() {
+  const heading = await screen.findByText("Nothing saved");
+  await waitFor(() => {
+    expect(heading.parentElement).toHaveFocus();
+  });
+}
+
+/**
  * Rejects with `reason` exactly as given, never wrapped in an Error.
  *
  * `throw reason` rather than `Promise.reject(reason)`: `reason` stays typed
@@ -531,7 +544,8 @@ describe("the summary is a set of controls, not a list of links", () => {
     render(<Harness action={() => Promise.resolve()} />);
 
     await user.click(screen.getByRole("button", { name: /save/i }));
-    const row = await screen.findByRole("button", { name: /Brand/ });
+    await summaryFocused();
+    const row = screen.getByRole("button", { name: /Brand/ });
 
     await user.click(row);
 
@@ -1266,6 +1280,7 @@ describe("the state a submit leaves behind", () => {
     await user.click(screen.getByRole("button", { name: /save/i }));
     await screen.findByText("Give it a name.");
     expect(screen.getByText("Which brand?")).toBeVisible();
+    await summaryFocused();
 
     await user.type(screen.getByLabelText("Name"), "H");
 
@@ -2893,6 +2908,7 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
     await user.click(screen.getByRole("button", { name: /save/i }));
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("Nothing saved. 2 fields need a fix.");
+    await summaryFocused();
 
     const name = screen.getByLabelText("Name");
     await user.type(name, "H");
@@ -2934,6 +2950,7 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
     );
     await user.click(screen.getByRole("button", { name: /save/i }));
     const status = await screen.findByRole("status");
+    await summaryFocused();
     await user.type(screen.getByLabelText("Elsewhere"), "x");
     expect(status).toHaveTextContent("Nothing saved. 2 fields need a fix.");
   });
@@ -2944,6 +2961,7 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
 
     await user.click(screen.getByRole("button", { name: /save/i }));
     const status = await screen.findByRole("status");
+    await summaryFocused();
     await fillValid(user);
     expect(status).toHaveTextContent("");
 
