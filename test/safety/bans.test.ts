@@ -28,7 +28,7 @@ import {
   type ReopenDeletion,
 } from "../../src/modules/safety/runners/bans";
 
-import { noPurge } from "../purge-spy";
+import { noPurge, purgeSpy } from "../purge-spy";
 import { makeUser, NOW, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
@@ -315,18 +315,114 @@ describe("banning", () => {
     const userId = await signedInUser(1);
     const bannedBy = await makeUser();
 
-    await banUser(
-      { userId, reason: "harassment", rule: "spam", bannedBy },
-      noPurge,
-    );
-    await banUser(
-      { userId, reason: "harassment", rule: "spam", bannedBy },
-      noPurge,
-    );
+    expect(
+      await banUser(
+        { userId, reason: "harassment", rule: "spam", bannedBy },
+        noPurge,
+      ),
+    ).toStrictEqual({ isClosed: true });
+    // The second finds it closed: it writes nothing, and says so.
+    const again = purgeSpy();
+    expect(
+      await banUser(
+        { userId, reason: "a second reason", rule: "spam", bannedBy },
+        again.purge,
+      ),
+    ).toStrictEqual({ isClosed: false });
 
     const userState = await banStateOf(userId);
-    expect(userState.banned).toBe(true);
+    expect(userState).toMatchObject({ banned: true, reason: "harassment" });
     expect(await sessionCountOf(userId)).toBe(0);
+    expect(again.calls).toStrictEqual([]);
+  });
+
+  it("closes an account the page showed open, with nothing decided since (#1286)", async () => {
+    const userId = await signedInUser(1);
+    const seenAt = nowSeconds();
+    // A reopen before the page was loaded is what the page showed.
+    await core()
+      .insert(moderationActions)
+      .values({
+        id: newUlid(),
+        actorId: "op",
+        action: "unban",
+        subjectType: "profile",
+        subjectId: userId,
+        subjectOwnerId: userId,
+        reason: "Reopened from the Desk",
+        createdAt: seenAt - 1,
+      });
+    const closed = purgeSpy();
+    const settle = vi.fn(() => Promise.resolve());
+    expect(
+      await banUser(
+        { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
+        closed.purge,
+        () => [],
+        settle,
+      ),
+    ).toStrictEqual({ isClosed: true });
+    expect(await banStateOf(userId)).toMatchObject({ banned: true });
+    expect(closed.calls).toHaveLength(1);
+    // The close landed, so what it owed is settled.
+    expect(settle).toHaveBeenCalledOnce();
+  });
+
+  it("closes nothing on a late duplicate that arrives after a Reopen (#1286)", async () => {
+    const userId = await signedInUser(1);
+    const seenAt = nowSeconds();
+    const close = {
+      userId,
+      reason: "spam",
+      rule: "spam" as const,
+      bannedBy: "op",
+      seenAt,
+    };
+    expect(await banUser(close, noPurge)).toStrictEqual({ isClosed: true });
+    await unbanUser(userId, "op");
+    await core().delete(outbox);
+    await core().delete(notifications);
+
+    // The first close's duplicate, owing its email in its batch.
+    const late = purgeSpy();
+    const debt = oweOutbox(banEmail(close));
+    const settle = vi.fn(() => Promise.resolve());
+    expect(
+      await banUser(
+        close,
+        late.purge,
+        (database) => [outboxInsert(database, debt)],
+        settle,
+      ),
+    ).toStrictEqual({ isClosed: false });
+    expect(settle).not.toHaveBeenCalled();
+
+    expect(await banStateOf(userId)).toMatchObject({ banned: false });
+    expect(await core().select().from(outbox)).toStrictEqual([]);
+    expect(late.calls).toStrictEqual([]);
+    expect(
+      await core()
+        .select({ action: moderationActions.action })
+        .from(moderationActions)
+        .where(eq(moderationActions.subjectId, userId)),
+    ).toStrictEqual([{ action: "ban" }, { action: "unban" }]);
+  });
+
+  it("holds the close to its own subject: another account's Reopen does not refuse it (#1286)", async () => {
+    const userId = await signedInUser(1);
+    const other = await signedInUser(1);
+    const seenAt = nowSeconds();
+    await banUser(
+      { userId: other, reason: "spam", rule: "spam", bannedBy: "op" },
+      noPurge,
+    );
+    await unbanUser(other, "op");
+    expect(
+      await banUser(
+        { userId, reason: "spam", rule: "spam", bannedBy: "op", seenAt },
+        noPurge,
+      ),
+    ).toStrictEqual({ isClosed: true });
   });
 });
 
@@ -433,6 +529,66 @@ describe("unbanning", () => {
     ]);
     expect(settle).toHaveBeenCalledTimes(1);
     expect(await banStateOf(userId)).toMatchObject({ banned: false });
+  });
+
+  it("lifts the closure the page showed (#1346)", async () => {
+    const userId = await signedInUser(1);
+    await banUser(
+      { userId, reason: "mistake", rule: "spam", bannedBy: "op" },
+      noPurge,
+    );
+    const { bannedAt } = await banStateOf(userId);
+    expect(
+      await unbanUser(userId, "op", { seenBannedAt: bannedAt }),
+    ).toStrictEqual({ isReopened: true });
+    expect(await banStateOf(userId)).toMatchObject({ banned: false });
+  });
+
+  it("lifts nothing on a late duplicate after the account was closed again (#1346)", async () => {
+    const userId = await signedInUser(1);
+    // The closure the page showed, then lifted.
+    await core()
+      .update(userProfiles)
+      .set({ bannedAt: NOW - 100, banReason: "first" })
+      .where(eq(userProfiles.userId, userId));
+    await unbanUser(userId, "op", { seenBannedAt: NOW - 100 });
+    // Closed again since, by another operator.
+    await core()
+      .update(userProfiles)
+      .set({ bannedAt: NOW, banReason: "second" })
+      .where(eq(userProfiles.userId, userId));
+    const settle = vi.fn(() => Promise.resolve());
+
+    // The first Reopen's duplicate.
+    expect(
+      await unbanUser(userId, "op", {
+        seenBannedAt: NOW - 100,
+        reopening: {
+          owe: (database, stillBanned) =>
+            outboxInsertWhere(
+              database,
+              oweOutbox(reopenEmail(userId, undefined)),
+              stillBanned,
+            ),
+          settle,
+        },
+      }),
+    ).toStrictEqual({ isReopened: false });
+
+    expect(await banStateOf(userId)).toMatchObject({
+      banned: true,
+      reason: "second",
+      bannedAt: NOW,
+    });
+    expect(settle).not.toHaveBeenCalled();
+    expect(await owedReopens()).toStrictEqual([]);
+    // One lift recorded: the first Reopen's, not the duplicate's.
+    expect(
+      await core()
+        .select({ action: moderationActions.action })
+        .from(moderationActions)
+        .where(eq(moderationActions.subjectId, userId)),
+    ).toStrictEqual([{ action: "unban" }]);
   });
 
   it("owes and sends nothing for a second Reopen once the first email went out", async () => {

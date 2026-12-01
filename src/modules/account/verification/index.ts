@@ -6,7 +6,9 @@ export {
   changeLinkWithdrawal,
   claimFreshEmailLink,
   emailLinkSpend,
+  markLinkSent,
   readEmailLink,
+  withdrawClaimedLink,
   emailConfirmationRead,
   isUnconfirmed,
 } from "./email-links";

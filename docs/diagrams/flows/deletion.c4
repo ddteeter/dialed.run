@@ -97,16 +97,22 @@ views {
         Only a closed account with no deletion scheduled can be sent one, read on the primary.
       '''
     }
-    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_TTL_S; src/lib/contracts/garments.ts DELETION_LINK_TTL_S
-    cf.app.safety.sendDeletionLink -> cf.coreDb 'writes the link: its hash, for 7 days' {
+    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_SEND_WINDOW_S
+    cf.app.safety.sendDeletionLink -> cf.coreDb 'writes the link: its hash, for the 10-minute send window' {
       notes '''
         **Guard: one live link an account.** The write replaces only a link that ran out unused, so a second press sends nothing.
       '''
     }
-    // source: src/modules/account/data/deletion-link.ts sendDeletionLink, deletionLinkUrl; src/modules/email/deliver.ts deliverEmail
+    // source: src/modules/account/data/deletion-link.ts sendDeletionLink, deletionLinkUrl; src/modules/email/deliver.ts deliverEmail; src/modules/account/verification/email-links.ts withdrawClaimedLink
     cf.app.safety.sendDeletionLink -> cf.app.email 'emails it to the account\'s own address, now' {
       notes '''
-        **Not atomic with the write.** A failed send deletes the link, and the Desk reads NOT SENT and can press again. The link never rides the outbox.
+        **Not atomic with the write.** A failed send deletes this press\'s link, by its hash, and the Desk reads NOT SENT and can press again. A send that never finished leaves a link that runs out with the send window, so the next press waits minutes, not the link\'s week. The link never rides the outbox.
+      '''
+    }
+    // source: src/modules/account/verification/email-links.ts markLinkSent, LINK_TTL_S; src/lib/contracts/garments.ts DELETION_LINK_TTL_S
+    cf.app.safety.sendDeletionLink -> cf.coreDb 'gives the sent link its 7 days, from the press' {
+      notes '''
+        **Guard: this press\'s link.** Held to its hash, so a link withdrawn or replaced since is left as it is.
       '''
     }
     // source: src/modules/account/functions.ts readDeletionLinkFn; src/modules/account/data/deletion-link.ts readDeletionLanding, spendableOrEnd
@@ -169,10 +175,12 @@ views {
         No link is sent: the Desk made this call.
       '''
     }
-    // source: src/modules/safety/runners/bans.ts banUser (db.batch); src/modules/account/data/deletion-link.ts ageClosure; src/lib/contracts/garments.ts DELETION_GRACE_S
+    // source: src/modules/safety/runners/bans.ts banUser, openSince (runGuarded); src/modules/account/data/deletion-link.ts ageClosure; src/lib/contracts/garments.ts DELETION_GRACE_S
     cf.app.safety.closeAccount -> cf.coreDb 'closes it, signs it out, writes the claim and owes the age email, in one batch' {
       notes '''
-        **Guard: one claim a runner.** A runner who had asked already keeps their own date and cause, and the email says that date. The claim is marked as closed for age either way.
+        **Guard: the open account the page showed.** The close lands only while the account is open and nothing has been closed or reopened on it since the page loaded, so a late duplicate after a Reopen writes nothing at all.
+
+        **Guard: one claim a runner.** A runner whose own request is still there keeps its date and cause; a new claim is always a week on, decided in the statement. The claim is marked as closed for age either way.
       '''
     }
     // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail
@@ -187,6 +195,8 @@ views {
       // source: src/modules/safety/runners/bans.ts unbanUser (db.batch); src/modules/account/data/deletion-link.ts reopenHeldBy, reopenDeletionWrites
       cf.app.safety.reopenAccount -> cf.coreDb 'lifts the ban, cancels the deletion and withdraws any link, in one batch' {
         notes '''
+          **Guard: the closure the page showed.** The lift is held to its time, so a late duplicate after the account was closed again lifts nothing.
+
           **Guard: held by a choice.** A deletion the runner chose, or a purge under way, keeps the account closed, and nothing is written.
         '''
       }

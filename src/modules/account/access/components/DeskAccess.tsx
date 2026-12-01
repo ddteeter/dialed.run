@@ -84,14 +84,14 @@ function RequestRow({
         <InviteAction
           region={region}
           onInvite={() => {
-            invite.run(request.id);
+            invite.run({ id: request.id });
           }}
         />
         <button
           type="button"
           className="target text-quiet underline"
           onClick={() => {
-            decline.run(request.id);
+            decline.run({ id: request.id });
           }}
         >
           Decline

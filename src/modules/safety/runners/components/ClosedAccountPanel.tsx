@@ -24,17 +24,27 @@ import {
 } from "./closed-panel";
 
 /**
-Reopen account and Send deletion link: an act on the account by id.
+Send deletion link: an act on the account by id.
 */
 type OnAccount = (input: { data: { userId: string } }) => Promise<unknown>;
+/**
+Reopen account: the account, and the closure the page showed (#1346).
+*/
+type OnReopen = (input: {
+  data: { userId: string; bannedAt: number };
+}) => Promise<unknown>;
 
 interface PanelProps {
   readonly runner: DeskRunner;
   /**
+  When it was closed: Reopen is held to this closure (#1346).
+  */
+  readonly bannedAt: number;
+  /**
   The page's load time, in epoch seconds: what the link's state is read at.
   */
   readonly now: number;
-  readonly reopen: OnAccount;
+  readonly reopen: OnReopen;
   readonly sendLink: OnAccount;
   readonly onDone: () => void;
 }
@@ -76,6 +86,7 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
  */
 function ClosedActs({
   runner,
+  bannedAt,
   now,
   reopen,
   sendLink,
@@ -85,7 +96,7 @@ function ClosedActs({
   // The pills until the ask opens; "cancelled" is the pills again, focused.
   const [phase, setPhase] = useState<"asking" | "cancelled">();
   const reopening = useControlAction({
-    action: () => reopen({ data: { userId: runner.userId } }),
+    action: () => reopen({ data: { userId: runner.userId, bannedAt } }),
     kicker: "Still closed",
     onSuccess: onDone,
   });

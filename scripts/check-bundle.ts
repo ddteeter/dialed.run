@@ -41,6 +41,10 @@ const serverOnly: readonly (readonly [RegExp, string])[] = [
   [/Max buffer length exceeded/, "sax"],
   [/wardrobe_items/, "db/schema-core"],
   [/FIT_EPOCH|fitsdk/, "@garmin/fitsdk"],
+  // The Public Suffix List's packed labels (#1312): Deny domain's check is
+  // the server's alone (`safety/rules/public-suffix.ts`), and the list is
+  // most of the package.
+  [/kawasaki/, "tldts"],
 ];
 
 function chunks(): readonly string[] {

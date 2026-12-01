@@ -21,6 +21,8 @@ import {
   undenyDomain,
 } from "../../src/modules/safety/rules/denylist";
 
+import { FIELD_REFUSAL_CODE } from "../../src/lib/field-refusal";
+import { publicSuffixRefusal } from "../../src/modules/safety/rules/public-suffix";
 import { makeUser, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
 
@@ -46,6 +48,28 @@ describe("the denylist itself", () => {
   it("denies a domain a reviewer added", async () => {
     await denyDomain("spam.example", await makeUser(), "link farm");
     expect(await isDeniedLink("https://spam.example/x")).toBe(true);
+  });
+
+  it.each([
+    ["co.uk", "co.uk"],
+    ["https://www.github.io/item", "github.io"],
+  ])(
+    "refuses %s on the Domain field and stores nothing, since it would deny every site under it (#1312)",
+    async (typed, site) => {
+      await expect(
+        denyDomain(typed, await makeUser(), "counterfeit shop"),
+      ).rejects.toMatchObject({
+        code: FIELD_REFUSAL_CODE,
+        issues: [{ path: ["domain"], message: publicSuffixRefusal(site) }],
+      });
+      expect(await core().select().from(domainDenylist)).toStrictEqual([]);
+    },
+  );
+
+  it("denies a site under a shared ending (#1312)", async () => {
+    await denyDomain("https://shop.github.io/x", await makeUser(), "spam");
+    expect(await isDeniedLink("https://shop.github.io/y")).toBe(true);
+    expect(await isDeniedLink("https://other.github.io/y")).toBe(false);
   });
 
   it("normalises what the reviewer pasted", async () => {
@@ -211,8 +235,14 @@ describe("denying a domain denies everything under it (design 163, Q2)", () => {
 
   it("never treats a TLD row as a parent", async () => {
     // A host's last label alone is never one of its suffixes: a row
-    // reading "example" must not deny every site under it.
-    await denyDomain("example", await makeUser(), "spam");
+    // reading "example" must not deny every site under it. `denyDomain`
+    // refuses one now (#1312), so the row is written as an older one was.
+    await core().insert(domainDenylist).values({
+      domain: "example",
+      addedBy: await makeUser(),
+      reason: "spam",
+      createdAt: nowSeconds(),
+    });
     expect(await isDeniedLink("https://spam.example/x")).toBe(false);
   });
 });

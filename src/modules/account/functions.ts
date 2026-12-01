@@ -54,6 +54,7 @@ import {
   newInviteInput,
   requestAccessInput,
   resendInput,
+  restoreCodeInput,
   themeInput,
 } from "./inputs";
 import {
@@ -407,10 +408,10 @@ const openSourcePageQuery = createServerFn({ method: "GET" }).handler(
 Revoke's undo.
 */
 export const restoreInviteCodeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => deskRowInput.parse(data))
+  .validator((data: unknown) => restoreCodeInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await restoreInviteCode(db(), data.id);
+    await restoreInviteCode(db(), data.id, data.revokedAt);
   });
 
 /**

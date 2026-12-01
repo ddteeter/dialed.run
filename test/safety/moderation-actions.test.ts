@@ -92,6 +92,7 @@ import {
 import {
   runnersFilterInput,
   unbanUserInput,
+  accountInput,
 } from "../../src/modules/safety/inputs";
 
 import { moderationActionInsertWhere } from "../../src/modules/safety/rules/moderation-actions";
@@ -1820,24 +1821,37 @@ describe("bans are audited", () => {
   });
 });
 
-describe("unbanUserInput", () => {
+describe("accountInput and unbanUserInput", () => {
   it("takes a user id", () => {
-    expect(unbanUserInput.parse({ userId: "u-1" })).toEqual({
+    expect(accountInput.parse({ userId: "u-1" })).toEqual({
       userId: "u-1",
     });
   });
 
   it("refuses an empty one", () => {
-    expect(unbanUserInput.safeParse({ userId: "" }).success).toBe(false);
+    expect(accountInput.safeParse({ userId: "" }).success).toBe(false);
   });
 
   it("bounds it, since it is not always a ULID", () => {
-    expect(unbanUserInput.safeParse({ userId: "x".repeat(65) }).success).toBe(
+    expect(accountInput.safeParse({ userId: "x".repeat(65) }).success).toBe(
       false,
     );
-    expect(unbanUserInput.safeParse({ userId: "x".repeat(64) }).success).toBe(
+    expect(accountInput.safeParse({ userId: "x".repeat(64) }).success).toBe(
       true,
     );
+  });
+
+  it("holds Reopen to the closure the page showed, by its time (#1346)", () => {
+    expect(unbanUserInput.parse({ userId: "u-1", bannedAt: 40 })).toEqual({
+      userId: "u-1",
+      bannedAt: 40,
+    });
+    for (const bannedAt of [undefined, -1, 1.5]) {
+      expect(
+        unbanUserInput.safeParse({ userId: "u-1", bannedAt }).success,
+        String(bannedAt),
+      ).toBe(false);
+    }
   });
 });
 
@@ -2282,6 +2296,10 @@ describe("deskRunners, D8 (round 27 #22)", () => {
     );
 
     const listed = await deskList({ filter: "all" });
+    const [stored] = await core()
+      .select({ bannedAt: userProfiles.bannedAt })
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, newer));
 
     expect(listed).toStrictEqual([
       {
@@ -2294,6 +2312,7 @@ describe("deskRunners, D8 (round 27 #22)", () => {
         state: "CLOSED",
         deletion: undefined,
         banReason: "Spam",
+        bannedAt: stored?.bannedAt,
         maskedEmail: maskedAddress("bo@example.com"),
         deletionLink: undefined,
         flaggedAt: undefined,
@@ -2308,6 +2327,7 @@ describe("deskRunners, D8 (round 27 #22)", () => {
         state: "ACTIVE",
         deletion: undefined,
         banReason: undefined,
+        bannedAt: undefined,
         maskedEmail: maskedAddress("Ada@Example.com"),
         deletionLink: undefined,
         flaggedAt: undefined,
@@ -2417,6 +2437,7 @@ describe("deskRunners, D8 (round 27 #22)", () => {
         state: "ACTIVE",
         deletion: undefined,
         banReason: undefined,
+        bannedAt: undefined,
         maskedEmail: maskedAddress("bare@example.com"),
         deletionLink: undefined,
         flaggedAt: undefined,

@@ -220,7 +220,11 @@ export interface DeskCode {
   readonly label: string | null;
   readonly maxUses: number;
   readonly createdAt: number;
-  readonly isRevoked: boolean;
+  /**
+   * When it was revoked, in epoch seconds, or `undefined` while it works.
+   * Undo sends it back, and the restore holds to it (#1347).
+   */
+  readonly revokedAt: number | undefined;
   /**
    * Who spent it, oldest first: their `@handle`, or the account's email
    * before O0 is finished (round 26 #20).
@@ -406,7 +410,7 @@ export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
     next: nextAfter(read),
     codes: codes.map(({ revokedAt, ...code }) => ({
       ...code,
-      isRevoked: revokedAt !== null,
+      revokedAt: revokedAt ?? undefined,
       usedBy: spent
         .filter((row) => row.codeId === code.id)
         .map((row) => spender(row)),
@@ -656,11 +660,19 @@ export async function revokeInviteCode(
 }
 
 /**
-Revoke's undo: the code works again.
-*/
-export async function restoreInviteCode(db: Db, codeId: string): Promise<void> {
+ * Revoke's undo: the code works again. Held to the revoke the Desk showed
+ * (`revokedAt`, #1347): a late duplicate of the Undo, after the code was
+ * revoked again, finds a different time and restores nothing.
+ */
+export async function restoreInviteCode(
+  db: Db,
+  codeId: string,
+  revokedAt: number,
+): Promise<void> {
   await db
     .update(inviteCodes)
     .set({ revokedAt: orSqlNull(undefined) })
-    .where(eq(inviteCodes.id, codeId));
+    .where(
+      and(eq(inviteCodes.id, codeId), eq(inviteCodes.revokedAt, revokedAt)),
+    );
 }

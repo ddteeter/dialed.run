@@ -9,6 +9,7 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
+  restoreCodeInput,
 } from "../../src/modules/account/inputs";
 
 /**
@@ -120,6 +121,27 @@ describe("deskRowInput", () => {
     expect(deskRowInput.safeParse({ id: "r".repeat(64) }).success).toBe(true);
     expect(deskRowInput.safeParse({ id: "" }).success).toBe(false);
     expect(deskRowInput.safeParse({ id: "r".repeat(65) }).success).toBe(false);
+  });
+});
+
+describe("restoreCodeInput (#1347)", () => {
+  it("keeps the revoke's time beside the row, in the parsed output", () => {
+    expect(
+      restoreCodeInput.parse({ id: "code-1", revokedAt: 1_700_000_000 }),
+    ).toStrictEqual({ id: "code-1", revokedAt: 1_700_000_000 });
+  });
+
+  it("refuses an Undo that names no revoke, or not a whole, non-negative time", () => {
+    expect(restoreCodeInput.safeParse({ id: "code-1" }).success).toBe(false);
+    expect(
+      restoreCodeInput.safeParse({ id: "code-1", revokedAt: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      restoreCodeInput.safeParse({ id: "code-1", revokedAt: -1 }).success,
+    ).toBe(false);
+    expect(
+      restoreCodeInput.safeParse({ id: "code-1", revokedAt: 0 }).success,
+    ).toBe(true);
   });
 });
 

@@ -851,6 +851,20 @@
       "project": "https://github.com/devongovett/tiny-inflate"
     },
     {
+      "name": "tldts",
+      "version": "7.5.5",
+      "licence": "MIT",
+      "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
+      "project": "https://github.com/remusao/tldts#readme"
+    },
+    {
+      "name": "tldts-core",
+      "version": "7.5.5",
+      "licence": "MIT",
+      "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
+      "project": "https://github.com/remusao/tldts#readme"
+    },
+    {
       "name": "toucan-js",
       "version": "4.1.1",
       "licence": "MIT",

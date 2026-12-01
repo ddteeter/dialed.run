@@ -79,6 +79,15 @@ One request or one code, by id — D7's row actions.
 export const deskRowInput = z.object({ id: rowIdSchema });
 
 /**
+ * D7's Undo on a revoked code (#1347): the code, and when the revoke the
+ * row showed was made, so a late duplicate cannot restore a code revoked
+ * again since.
+ */
+export const restoreCodeInput = deskRowInput.extend({
+  revokedAt: z.number().int().nonnegative(),
+});
+
+/**
  * Which legal text a page reads (ACC-13): `/privacy`, `/terms` and
  * `/copyright`, each a file in `docs/legal/`.
  */

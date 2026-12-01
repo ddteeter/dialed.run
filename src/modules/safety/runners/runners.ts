@@ -78,6 +78,11 @@ export interface DeskRunner extends ListedAccount {
   deletion: DeskDeletion | undefined;
   banReason: string | undefined;
   /**
+   * When the account was closed, in epoch seconds, or `undefined` while it
+   * is open. Reopen sends it back, and the lift is held to it (#1346).
+   */
+  bannedAt: number | undefined;
+  /**
   The address as the Desk's deletion-link ask names it (round 64 #372).
   */
   maskedEmail: string;
@@ -217,6 +222,7 @@ export async function deskRunners(
       ),
       deletion,
       banReason: profile?.banReason ?? undefined,
+      bannedAt: profile?.bannedAt ?? undefined,
       maskedEmail: maskedAddress(account.email),
       deletionLink: linkOf.get(account.userId),
       flaggedAt: flaggedAt.get(account.userId),

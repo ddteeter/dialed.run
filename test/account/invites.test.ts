@@ -432,7 +432,7 @@ describe("Desk D7", () => {
         label: NOTHING,
         maxUses: 1,
         createdAt: 200,
-        isRevoked: true,
+        revokedAt: 250,
         usedBy: [],
       },
       {
@@ -441,7 +441,7 @@ describe("Desk D7", () => {
         label: NOTHING,
         maxUses: 3,
         createdAt: 100,
-        isRevoked: false,
+        revokedAt: undefined,
         // The handle once picked, the email before O0, and nothing for a
         // claim whose account never came.
         usedBy: ["@maya_runs", "b@x.test"],
@@ -755,8 +755,20 @@ describe("Desk D7", () => {
     const [revoked] = await db.select().from(inviteCodes);
     expect(revoked?.revokedAt).toBe(40);
     expect(await inviteStanding(db, "DIAL-RVKE")).toBe("invalid");
-    await restoreInviteCode(db, id);
+    await restoreInviteCode(db, id, 40);
     expect(await inviteStanding(db, "DIAL-RVKE")).toBe("open");
+  });
+
+  it("restores only the revoke the Desk showed: a late Undo leaves a later revoke standing (#1347)", async () => {
+    const id = await seedCode("DIAL-LATE");
+    await revokeInviteCode(db, id, 40);
+    await restoreInviteCode(db, id, 40);
+    await revokeInviteCode(db, id, 55);
+    // The first Undo's duplicate, arriving after the second revoke.
+    await restoreInviteCode(db, id, 40);
+    expect(await inviteStanding(db, "DIAL-LATE")).toBe("invalid");
+    const [row] = await db.select().from(inviteCodes);
+    expect(row?.revokedAt).toBe(55);
   });
 });
 

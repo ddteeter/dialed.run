@@ -27,7 +27,17 @@ export function ageLabel(createdAt: number, asOf: number): string {
   return monthDayLabel(createdAt);
 }
 
-export type RowAction = (input: { data: { id: string } }) => Promise<unknown>;
+/**
+ * A row action's server function: the row by id, and whatever else the
+ * press must carry (Undo, the revoke it undoes, #1347).
+ */
+export type RowAction<Data extends RowData = RowData> = (input: {
+  data: Data;
+}) => Promise<unknown>;
+
+interface RowData {
+  readonly id: string;
+}
 
 /**
  * What each row action says when it fails, under its own row (round 29
@@ -62,7 +72,7 @@ type RowFailureKind = keyof typeof ROW_FAILURES;
  * in the page's one status region, in the band's own words; focus stays on
  * the control, and Try again repeats the same action on the same row.
  */
-export function useRowAction({
+export function useRowAction<Data extends RowData = RowData>({
   kind,
   act,
   onChanged,
@@ -70,17 +80,17 @@ export function useRowAction({
   onSuccess,
 }: Readonly<{
   kind: RowFailureKind;
-  act: RowAction;
+  act: RowAction<Data>;
   onChanged: () => Promise<void>;
   announce: (sentence: string) => void;
   onSuccess?: (() => void) | undefined;
 }>) {
   const { kicker, sentence } = ROW_FAILURES[kind];
   const [target, setTarget] = useState<string>();
-  const control = useControlAction<[string]>({
+  const control = useControlAction<[Data]>({
     kicker,
-    action: async (id) => {
-      await act({ data: { id } });
+    action: async (data) => {
+      await act({ data });
       await onChanged();
     },
     onSuccess,
@@ -91,9 +101,9 @@ export function useRowAction({
   }, [failure, announce, kicker, sentence]);
   return {
     isFailed: failure !== undefined,
-    run: (id: string) => {
-      setTarget(id);
-      void control.run(id);
+    run: (data: Data) => {
+      setTarget(data.id);
+      void control.run(data);
     },
     /**
     The band under `id`'s row, when this action failed there.

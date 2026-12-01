@@ -13,7 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { useSyncExternalStore, type ReactElement } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
@@ -532,7 +532,7 @@ function code(overrides: Partial<DeskCode> = {}): DeskCode {
     label: "Tuesday track group",
     maxUses: 8,
     createdAt: 0,
-    isRevoked: false,
+    revokedAt: undefined,
     usedBy: ["@dee_k", "@paulo"],
     ...overrides,
   };
@@ -566,11 +566,19 @@ const DESK: AccessDesk = {
       maxUses: 1,
       usedBy: ["maya@example.com"],
     }),
-    code({ id: "c3", code: "DIAL-H2XN", isRevoked: true, usedBy: [] }),
+    code({ id: "c3", code: "DIAL-H2XN", revokedAt: 50, usedBy: [] }),
   ],
 };
 
 type RowFn = (input: { data: { id: string } }) => Promise<unknown>;
+type RestoreFn = (input: {
+  data: { id: string; revokedAt: number };
+}) => Promise<unknown>;
+
+/**
+When the harness's server records a revoke: its load time, as `revokeInviteCode` stamps `nowSeconds()`.
+*/
+const REVOKED_AT = 3 * 24 * 3600;
 
 interface DeskProps {
   desk: AccessDesk;
@@ -593,7 +601,7 @@ interface DeskProps {
   sendInvite: RowFn;
   decline: RowFn;
   revoke: RowFn;
-  restore: RowFn;
+  restore: RestoreFn;
 }
 
 /**
@@ -617,6 +625,37 @@ async function desk(overrides: Partial<DeskProps> = {}) {
     ...overrides,
   };
   vi.spyOn(navigator.clipboard, "writeText").mockImplementation(props.copy);
+  // What the server holds: a revoke or a restore that went through changes
+  // it, and the router's reload brings it to the page, as the loader does.
+  let served = props.desk.codes;
+  let shown = served;
+  const reloads = new Set<() => void>();
+  const serve = (id: string, revokedAt: number | undefined) => {
+    served = served.map((each) =>
+      each.id === id ? { ...each, revokedAt } : each,
+    );
+  };
+  const subscribe = (onReload: () => void) => {
+    reloads.add(onReload);
+    return () => {
+      reloads.delete(onReload);
+    };
+  };
+  function ServedCodes() {
+    const codes = useSyncExternalStore(subscribe, () => shown);
+    return <DeskCodes codes={codes} asOf={props.asOf} actions={actions} />;
+  }
+  const actions = {
+    createCode: props.createCode,
+    revoke: async (input: { data: { id: string } }) => {
+      await props.revoke(input);
+      serve(input.data.id, REVOKED_AT);
+    },
+    restore: async (input: { data: { id: string; revokedAt: number } }) => {
+      await props.restore(input);
+      serve(input.data.id, undefined);
+    },
+  };
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -632,15 +671,7 @@ async function desk(overrides: Partial<DeskProps> = {}) {
           />
         </div>
         <div data-page="codes">
-          <DeskCodes
-            codes={props.desk.codes}
-            asOf={props.asOf}
-            actions={{
-              createCode: props.createCode,
-              revoke: props.revoke,
-              restore: props.restore,
-            }}
-          />
+          <ServedCodes />
         </div>
       </>
     ),
@@ -650,7 +681,13 @@ async function desk(overrides: Partial<DeskProps> = {}) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
-  vi.spyOn(router, "invalidate").mockImplementation(props.onChanged);
+  vi.spyOn(router, "invalidate").mockImplementation(async () => {
+    await props.onChanged();
+    shown = served;
+    act(() => {
+      for (const onReload of reloads) onReload();
+    });
+  });
   render(<RouterProvider router={router} />);
   return { props, user: userEvent.setup() };
 }
@@ -1244,9 +1281,14 @@ describe("D7 · Access", () => {
     expect(held.queryByRole("button", { name: "Copy link" })).toBeNull();
     // No countdown digits anywhere on the row.
     expect(rowOf("DIAL-TR8K")).not.toHaveTextContent(/\ds\b/u);
+    expect(held.getByRole("button", { name: "Undo" })).not.toHaveAttribute(
+      "aria-busy",
+    );
     await user.click(held.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
-      expect(props.restore).toHaveBeenCalledWith({ data: { id: "c1" } });
+      expect(props.restore).toHaveBeenCalledWith({
+        data: { id: "c1", revokedAt: REVOKED_AT },
+      });
     });
     expect(
       within(rowOf("DIAL-TR8K")).queryByRole("button", { name: "Undo" }),
@@ -1298,10 +1340,28 @@ describe("D7 · Access", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(restore).toHaveBeenCalledTimes(2);
-    expect(restore).toHaveBeenLastCalledWith({ data: { id: "c1" } });
+    expect(restore).toHaveBeenLastCalledWith({
+      data: { id: "c1", revokedAt: REVOKED_AT },
+    });
     expect(onChanged.mock.calls).toHaveLength(reloads + 1);
     expect(undo()).toBeNull();
     expect(screen.queryByText("Still revoked")).toBeNull();
+  });
+
+  it("keeps Undo busy until the revoke is back, and a press sends nothing (#1347)", async () => {
+    // A revoke still on its way: the row is held, but its time is unknown.
+    const revoke = vi.fn(async () => new Promise<never>(vi.fn()));
+    const { props, user } = await desk({ revoke });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    const busy = within(rowOf("DIAL-TR8K")).getByRole("button", {
+      name: "Undo",
+    });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    await user.click(busy);
+    expect(props.restore).not.toHaveBeenCalled();
   });
 
   it("announces a failed revoke in the page's status region", async () => {
@@ -1590,7 +1650,7 @@ describe("D7's labels", () => {
 
   it("keeps revoked codes at the foot, except the one whose Undo is showing", () => {
     const fresh = code({ id: "a" });
-    const revoked = code({ id: "b", isRevoked: true });
+    const revoked = code({ id: "b", revokedAt: 50 });
     const later = code({ id: "c" });
     expect(
       orderedCodes([fresh, revoked, later], undefined).map((c) => c.id),
@@ -1610,7 +1670,7 @@ describe("D7's labels", () => {
       codeCounts([
         code({ maxUses: 2, usedBy: ["@a"] }),
         code({ maxUses: 1, usedBy: ["@b"] }),
-        code({ isRevoked: true, usedBy: [] }),
+        code({ revokedAt: 50, usedBy: [] }),
       ]),
     ).toBe("1 active · 2 used");
   });

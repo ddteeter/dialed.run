@@ -27,6 +27,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { orSqlNull } from "../../../lib/sql/sql-null";
@@ -50,6 +51,27 @@ export interface BanInput {
   */
   rule: ClosureRule;
   bannedBy: string;
+  /**
+   * When the page that showed the account open was loaded (#1286): the
+   * close lands only while the account is open and nothing has been
+   * decided on it since. Absent, the close is held to nothing beyond the
+   * account being open.
+   */
+  seenAt?: number | undefined;
+}
+
+/**
+ * The close's condition, for its upsert's conflict path: open, and no
+ * close or reopen recorded on the account since the page was loaded. A
+ * reopen leaves the account open again, so `banned_at IS NULL` alone
+ * would let a late duplicate of an earlier close through. A seek on the
+ * `moderation_actions_subject` index.
+ */
+function openSince(userId: string, seenAt: number | undefined): SQL {
+  const open = sql`${userProfiles.bannedAt} IS NULL`;
+  return seenAt === undefined
+    ? open
+    : sql`${open} AND NOT EXISTS (SELECT 1 FROM ${moderationActions} WHERE ${moderationActions.subjectType} = 'profile' AND ${moderationActions.subjectId} = ${userId} AND ${moderationActions.action} IN ('ban', 'unban') AND ${moderationActions.createdAt} >= ${seenAt})`;
 }
 
 /**
@@ -60,15 +82,20 @@ export interface BanInput {
  * between them is a banned account with live sessions, which is precisely
  * the state a ban is supposed to make impossible.
  *
- * Idempotent — banning someone already banned rewrites the same row rather
- * than failing. A moderator clicking twice on a slow connection should not
- * see an error about the thing they wanted to happen.
+ * **Held to the open account the page showed** (#1286): the profile's
+ * upsert is guarded on `openSince`, so a second click, or a late duplicate
+ * after a Reopen, writes nothing at all — no session dropped, no email
+ * owed, no deletion scheduled, no purge — and `isClosed` says so. A
+ * moderator clicking twice sees no error: the first click closed it.
+ * `settle` runs only after a close that landed: the fast path for what
+ * `also` owed in its batch.
  */
 export async function banUser(
   input: BanInput,
   purge: PurgeTags,
   also: (database: ReturnType<typeof db>) => BatchItem<"sqlite">[] = () => [],
-): Promise<void> {
+  settle?: () => Promise<void>,
+): Promise<{ readonly isClosed: boolean }> {
   const bannedAt = nowSeconds();
   // The runner's reporters are told it went (C8, D-132), read before the
   // batch — unless it is suspected CSAM, which tells nobody (D-70). An
@@ -94,19 +121,22 @@ export async function banUser(
     input.userId,
     profile?.username ?? undefined,
   );
-  await primaryCoreDb().batch([
-    // An upsert: the ban is the profile row's, inserted or updated.
-    primaryCoreDb()
-      .insert(userProfiles)
-      .values({
-        userId: input.userId,
-        bannedAt,
-        banReason: input.reason,
-      })
-      .onConflictDoUpdate({
-        target: userProfiles.userId,
-        set: { bannedAt, banReason: input.reason },
-      }),
+  // An upsert: the ban is the profile row's, inserted or updated, and
+  // only while the account is as the page showed it.
+  const profileBan = primaryCoreDb()
+    .insert(userProfiles)
+    .values({
+      userId: input.userId,
+      bannedAt,
+      banReason: input.reason,
+    })
+    .onConflictDoUpdate({
+      target: userProfiles.userId,
+      set: { bannedAt, banReason: input.reason },
+      setWhere: openSince(input.userId, input.seenAt),
+    });
+  const written = await runGuarded(primaryCoreDb(), [
+    ...guarded(primaryCoreDb(), profileBan, "still-open"),
     // Deleting rather than expiring: an expired session is still a row
     // Better Auth has to be trusted to reject, and a deleted one cannot be
     // got wrong by anybody.
@@ -127,9 +157,12 @@ export async function banUser(
     ...also(primaryCoreDb()),
     ...told,
   ]);
+  if (!written.ok) return { isClosed: false };
   // Design 163: everything the runner had on the open web carries their
   // tag, so one purge takes it all down, never one per kit.
   purge([runnerCacheTag(input.userId)]);
+  await settle?.();
+  return { isClosed: true };
 }
 
 /**
@@ -223,13 +256,22 @@ export async function unbanUser(
   options?: {
     readonly reopening?: Reopening | undefined;
     readonly deletion?: ReopenDeletion | undefined;
+    /**
+     * The closure the page showed, by its time (#1346): a closure made
+     * since is a different time, and is not lifted.
+     */
+    readonly seenBannedAt?: number | undefined;
   },
 ): Promise<{ readonly isReopened: boolean }> {
   const reopening = options?.reopening;
   const deletion = options?.deletion;
   // This runner, while still banned and nothing holds it: what the lift
   // changes, and what every statement ahead of it in the batch reads.
-  const banned = sql`${userProfiles.userId} = ${userId} AND ${userProfiles.bannedAt} IS NOT NULL`;
+  const seen = options?.seenBannedAt;
+  const banned =
+    seen === undefined
+      ? sql`${userProfiles.userId} = ${userId} AND ${userProfiles.bannedAt} IS NOT NULL`
+      : sql`${userProfiles.userId} = ${userId} AND ${userProfiles.bannedAt} = ${seen}`;
   const stillBanned: StillBanned = {
     table: userProfiles,
     where:
