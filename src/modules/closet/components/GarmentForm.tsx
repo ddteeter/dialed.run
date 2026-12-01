@@ -1380,18 +1380,19 @@ function FormFrame({
 
 /**
  * F's one heading, whichever view (Accessibility Contract rule 04): the
- * page's own while there is a form; once the garment is saved, the
- * piece's name in its own case under `SAVED TO CLOSET · {CATEGORY}`, and
- * its type when one was picked (`· TOP · HALF-ZIP`, round 26 #4).
+ * page's own while there is a form, and on the paste before it (390.1);
+ * once the garment is saved, the piece's name in its own case under
+ * `SAVED TO CLOSET · {CATEGORY}`, and its type when one was picked
+ * (`· TOP · HALF-ZIP`, round 26 #4).
  */
-function FormHeading({
+export function FormHeading({
   heading,
   saved,
   savedType,
 }: Readonly<{
   heading: string;
-  saved: GarmentFormValues | undefined;
-  savedType: GarmentType | undefined;
+  saved?: GarmentFormValues | undefined;
+  savedType?: GarmentType | undefined;
 }>): JSX.Element {
   // One `<h1>` in the source as well as on the screen, which is what the
   // one-heading check reads; the saved name keeps its own case.

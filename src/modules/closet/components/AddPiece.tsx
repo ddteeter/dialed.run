@@ -13,6 +13,7 @@ import type { LinkRead } from "../../enrichment/link-reads";
 import { pasteLinkSchema, type GarmentFormValues } from "../form-schema";
 import { DENIED_LINK } from "../link-copy";
 import {
+  FormHeading,
   GarmentForm,
   PRIMARY_COLUMN,
   type GarmentFormProps,
@@ -176,7 +177,7 @@ function LinkFirstStep({
         {back}
         <PhoneBell />
       </div>
-      <h1 className="m-0 font-display text-title">{heading}</h1>
+      <FormHeading heading={heading} />
       <form
         method="post"
         ref={form.formRef}
