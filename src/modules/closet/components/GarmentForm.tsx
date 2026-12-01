@@ -614,7 +614,7 @@ export function GarmentForm({
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.submit(values);
+        void form.submit(held.toSave);
       }}
     >
       <FormErrorSummary
@@ -1204,7 +1204,7 @@ function LinkedToggle({
         name={name}
         label={label}
         field={form.field}
-        isOn={values[name]}
+        isOn={values[name] === true}
         onChange={(next) => {
           update(name, next);
         }}

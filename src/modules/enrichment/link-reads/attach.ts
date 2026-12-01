@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { PrimaryCoreDb } from "../../../env";
 import { linkReads, productSnapshots } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
-import { applyExtraction } from "../../products";
+import { applyExtraction, fillPiecesSavedSince } from "../../products";
 import { recordSnapshot } from "../snapshot";
 import { storedExtraction } from "./fill";
 import { isWithinDeadline } from "./state";
@@ -43,8 +43,9 @@ export async function applyReadTo(
 }
 
 /**
- * A finished read, applied to the product a save named while it ran, if
- * it is still inside its deadline and not applied already: the consumer's
+ * A finished read, applied to the product a save named while it ran, and
+ * the type and layer of the pieces saved meanwhile filled, if it is still
+ * inside its deadline and not applied already: the consumer's
  * last step, and a redelivery's whole job when the apply threw after the
  * read was marked `done`. Applied is its page recorded against the
  * product, which `applyReadTo` writes last. A read with no stored page
@@ -63,6 +64,8 @@ export async function applyIfOwed(
   )
     return;
   await applyUnlessRecorded(db, read, productId);
+  // The pieces saved while it ran take what has no default (390.2).
+  await fillPiecesSavedSince(db, productId, read.claimedAt ?? read.createdAt);
 }
 
 /**

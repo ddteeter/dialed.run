@@ -5,6 +5,7 @@
  * entries) — mirrors modules/auth's split.
  */
 export { applyExtraction, type ApplyReport } from "./apply-extraction";
+export { fillPiecesSavedSince } from "./fill-pieces";
 export type {
   ProductAttributeDefaults,
   ProductComposition,

@@ -5,6 +5,7 @@ import {
   linkReads,
   products,
   productSnapshots,
+  wardrobeItems,
   rateLimits,
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
@@ -760,6 +761,29 @@ describe("the read-link job", () => {
       .from(productSnapshots)
       .where(eq(productSnapshots.productId, productId));
     expect(snapshots).toStrictEqual([]);
+  });
+
+  it("fills the type and layer of a piece saved while it ran", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+    const pieceId = newUlid();
+    await db().insert(wardrobeItems).values({
+      id: pieceId,
+      userId: newUlid(),
+      category: "top",
+      name: "Saved mid-read",
+      productId,
+      origin: "manual",
+      createdAt: nowSeconds(),
+    });
+
+    await consume(readId, serving(PAGE));
+
+    const [piece] = await db()
+      .select()
+      .from(wardrobeItems)
+      .where(eq(wardrobeItems.id, pieceId));
+    expect(piece).toMatchObject({ type: "tee", layer: "base" });
   });
 
   it("past the deadline, keeps the answer on the read and fills no product", async () => {

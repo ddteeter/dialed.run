@@ -67,6 +67,14 @@ interface HeldValues {
 }
 
 /**
+ * Whether the runner has changed the link F opened with: the read is then
+ * some other page's, so it fills nothing more and is no longer waited on.
+ */
+function isRelinked(held: HeldValues): boolean {
+  return held.edited.has("productUrl");
+}
+
+/**
  * Whether a field still waits for the link: the runner has not changed
  * it, the link has not filled it, and it is empty. The category always
  * holds a value, so it is empty until either has answered it, and a type
@@ -101,6 +109,7 @@ function withField<K extends FillKey>(
  * The category goes first, because a type must be one of its category's.
  */
 function withFill(held: HeldValues, fill: LinkFill): HeldValues {
+  if (isRelinked(held)) return held;
   const { category, type } = fill;
   let next =
     category === undefined ? held : withField(held, "category", category);
@@ -164,6 +173,7 @@ const POLL_EVERY_MS = 2000;
 function useLinkRead(
   link: GarmentLink | undefined,
   setHeld: Dispatch<SetStateAction<HeldValues>>,
+  isRelinkedNow: boolean,
 ): GarmentLink["state"] | undefined {
   const [state, setState] = useState(link?.state);
   const [client] = useState(
@@ -182,7 +192,8 @@ function useLinkRead(
   }, [isPending]);
   const readId = link?.readId;
   const poll = link?.poll;
-  const isAsking = isPending && readId !== undefined && poll !== undefined;
+  const isAsking =
+    isPending && !isRelinkedNow && readId !== undefined && poll !== undefined;
   const { data } = useQuery(
     {
       queryKey: [readId],
@@ -201,6 +212,19 @@ function useLinkRead(
     if (data.state !== "pending") setState(data.state);
   }, [data, setHeld]);
   return state;
+}
+
+/**
+The switches a read can answer, which F holds as off until it does.
+*/
+const SWITCHES = ["windResistant", "waterResistant"] as const;
+
+function withSwitchesUnstated(held: HeldValues): GarmentFormValues {
+  const values = { ...held.values };
+  for (const key of SWITCHES) {
+    if (isOpen(held, key)) values[key] = undefined;
+  }
+  return values;
 }
 
 /**
@@ -229,10 +253,18 @@ export function useGarmentValues(
       link === undefined ? {} : link.values,
     ),
   );
-  const state = useLinkRead(link, setHeld);
-  const isReading = state === "pending";
+  const isRelinkedNow = isRelinked(held);
+  const state = useLinkRead(link, setHeld, isRelinkedNow);
+  const isReading = state === "pending" && !isRelinkedNow;
   return {
     values: held.values,
+    /**
+     * What a save sends: the values, with a switch the read may still
+     * answer left unstated rather than off, so the product's answer shows
+     * through on the piece once it lands (390.2: saved mid-read, the piece
+     * keeps filling its empty fields).
+     */
+    toSave: isReading ? withSwitchesUnstated(held) : held.values,
     update: <K extends ValueKey>(key: K, value: GarmentFormValues[K]) => {
       setHeld((current) => withEdit(current, key, value));
     },
@@ -245,7 +277,10 @@ export function useGarmentValues(
       /**
       390.3's band: the read missed, or never ran, and filled nothing.
       */
-      isMissed: (state === "missed" || state === "unread") && !held.hasFilled,
+      isMissed:
+        (state === "missed" || state === "unread") &&
+        !held.hasFilled &&
+        !isRelinkedNow,
       /**
       When the runner's reads come back, if they are out of them.
       */

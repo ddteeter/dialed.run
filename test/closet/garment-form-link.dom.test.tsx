@@ -599,6 +599,92 @@ describe("F while the page is read", () => {
     });
     expect(reading()).not.toBeNull();
   });
+
+  it("saves a switch the read may still answer as unstated, and one the runner set as set", async () => {
+    const { save } = renderLinked({
+      readId: "R1",
+      state: "pending",
+      values: {},
+      poll: polling(answer("pending")),
+    });
+    const user = typist();
+    await user.type(nameBox(), "Half zip");
+    await user.click(typeChip("Half-zip"));
+    await user.click(check("Water resistant"));
+
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+    await elapse(0);
+
+    const garment = save.mock.calls[0]?.[0];
+    expect(garment).not.toHaveProperty("windResistant");
+    expect(garment).toMatchObject({ waterResistant: true });
+  });
+
+  it("saves the switches as they stand once the read has answered", async () => {
+    const { save } = renderLinked({
+      readId: "R1",
+      state: "filled",
+      values: {},
+    });
+    const user = typist();
+    await user.type(nameBox(), "Half zip");
+    await user.click(typeChip("Half-zip"));
+
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+    await elapse(0);
+
+    expect(save.mock.calls[0]?.[0]).toMatchObject({
+      windResistant: false,
+      waterResistant: false,
+    });
+  });
+
+  it("lets the read go once the runner changes the link: no more asking, filling or waiting", async () => {
+    const poll = polling(answer("pending"), answer("filled", FULL));
+    renderLinked({ readId: "R1", state: "pending", values: {}, poll });
+    await elapse(0);
+    const asked = poll.mock.calls.length;
+    const user = typist();
+
+    await user.type(linkBox(), "-jacket");
+    await elapse(10_000);
+
+    expect(poll).toHaveBeenCalledTimes(asked);
+    expect(reading()).toBeNull();
+    expect(nameBox()).toHaveValue("");
+    expect(nameBox()).not.toHaveAttribute("placeholder");
+    expect(band()).toBeNull();
+  });
+
+  it("shows no band at the deadline for a link the runner changed", async () => {
+    renderLinked({
+      readId: "R1",
+      state: "pending",
+      values: {},
+      poll: polling(answer("pending")),
+    });
+    const user = typist();
+
+    await user.type(linkBox(), "-jacket");
+    await elapse(READ_DEADLINE_S * 1000);
+
+    expect(band()).toBeNull();
+  });
+
+  it("fills nothing from an answer already on its way when the link changed", async () => {
+    const inFlight = Promise.withResolvers<Answer>();
+    const poll = vi.fn<Poll>(() => inFlight.promise);
+    renderLinked({ readId: "R1", state: "pending", values: {}, poll });
+    await elapse(0);
+    expect(poll).toHaveBeenCalledTimes(1);
+    const user = typist();
+    await user.type(linkBox(), "-jacket");
+
+    inFlight.resolve(answer("filled", FULL));
+    await elapse(0);
+
+    expect(nameBox()).toHaveValue("");
+  });
 });
 
 describe("F when the read missed", () => {

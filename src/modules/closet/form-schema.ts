@@ -56,8 +56,10 @@ const formValues = z.object({
   layer: z.union([layerSchema, unanswered]),
   weight: z.union([weightSchema, unanswered]),
   fabric: z.union([fabricSchema, unanswered]),
-  windResistant: z.boolean(),
-  waterResistant: z.boolean(),
+  // Absent is unstated: a switch F sends while its link's read may still
+  // answer it (Design 390.2), so the product's default shows through.
+  windResistant: z.boolean().optional(),
+  waterResistant: z.boolean().optional(),
 });
 
 /**
@@ -106,10 +108,16 @@ function toGarmentInput(values: z.output<typeof formValues>): unknown {
   if (hasGarmentAttribute(category, "fabric") && values.fabric !== "") {
     attributes.fabric = values.fabric;
   }
-  if (hasGarmentAttribute(category, "windResistant")) {
+  if (
+    hasGarmentAttribute(category, "windResistant") &&
+    values.windResistant !== undefined
+  ) {
     attributes.windResistant = values.windResistant;
   }
-  if (hasGarmentAttribute(category, "waterResistant")) {
+  if (
+    hasGarmentAttribute(category, "waterResistant") &&
+    values.waterResistant !== undefined
+  ) {
     attributes.waterResistant = values.waterResistant;
   }
 
