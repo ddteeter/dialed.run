@@ -51,7 +51,8 @@ function NewGarmentPage() {
         read={readProductLinkFn}
         poll={linkReadQuery}
         form={{
-          heading: "Add a garment",
+          // Design 390.1's title, D-102's name for the page (owner, 2026-12-01).
+          heading: "Add a piece",
           tempUnit: units.temp,
           back: <BackToCloset />,
           rail: { nearby, reread: closetNearbyFn },

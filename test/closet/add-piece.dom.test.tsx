@@ -29,7 +29,7 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
       poll={poll}
       several={<a href="#several">Paste several links</a>}
       form={{
-        heading: "Add a garment",
+        heading: "Add a piece",
         back: <a href="#closet">Closet</a>,
         tempUnit: "c",
         save,
@@ -68,7 +68,7 @@ describe("the first step", () => {
     renderAdd(vi.fn<Read>());
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Add a garment" }),
+      screen.getByRole("heading", { level: 1, name: "Add a piece" }),
     ).toBeVisible();
     expect(pasteBox()).toHaveAttribute("type", "url");
     expect(pasteBox()).toHaveAttribute("placeholder", "https://");

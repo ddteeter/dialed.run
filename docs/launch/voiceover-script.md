@@ -560,13 +560,20 @@ transcript has a filter open: write down what the choices say. Pick Tops:
 the button must then say what you picked. Check each piece is one stop,
 not a photo, then a name, then a type.
 
-**3.2 Add a garment (F).** Double tap "Add garment".
+**3.2 Add a piece (F).** Double tap "Add garment".
 Source: `closet/closet-add.spec.ts/F-puts-what-it-is-before-its-link-and-draws-its-own-▾.txt`.
 
-You should hear:
+You should hear the paste step first (Design 390.1):
 
 - link "Closet"
-- "Add a garment", heading 1
+- "Add a piece", heading 1
+- text field "Paste a product link", with "We fill what the shop's page says. You set size and colour."
+- button "Continue", then button "Add by hand"
+
+Do: double tap "Add by hand". You should hear:
+
+- link "Closet"
+- "Add a piece", heading 1
 - pop-up "Category": Top, Bottom, Headwear, Neckwear, Gloves, Socks, Shoes, Accessory
 - a group "Type" of radios (for a top: Singlet, Tee, L/S crew, Half-zip, Jacket, Vest, Sports bra)
 - a group "What is it?": "Brand", "Model / name", and "Product link · optional" with "We'll read the shop's page for what it's made of. Needs a brand and model."

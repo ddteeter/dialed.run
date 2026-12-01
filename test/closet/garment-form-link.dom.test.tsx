@@ -335,6 +335,13 @@ describe("F opened from a read that filled", () => {
     expect(band()).toBeNull();
     expect(status()).toHaveTextContent("");
   });
+
+  it("gives the leading link no hint, since its read needs no brand or model", () => {
+    renderLinked({ readId: "R1", state: "filled", values: FULL });
+
+    expect(linkBox()).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Needs a brand and model/)).toBeNull();
+  });
 });
 
 describe("F while the page is read", () => {
@@ -653,6 +660,9 @@ describe("F by hand", () => {
     const form = linkBox().closest("form");
     expect(form?.querySelector("input, select")).toBe(select("Category"));
     expect(linkBox()).toHaveValue("");
+    expect(linkBox()).toHaveAccessibleDescription(
+      "We'll read the shop's page for what it's made of. Needs a brand and model.",
+    );
     expect(nameBox()).not.toHaveAttribute("placeholder");
   });
 });

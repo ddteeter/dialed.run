@@ -190,7 +190,7 @@ test("F at the desk · what is already in your closet, by category and type", as
   try {
     await page.goto("/closet/new");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Add a garment" }),
+      page.getByRole("heading", { level: 1, name: "Add a piece" }),
     ).toBeVisible();
     await hydrated(page);
     // Design 390.1: F opens on the paste; this spec is about F itself.

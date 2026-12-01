@@ -940,11 +940,17 @@ function LinkLead({
         values={values}
         update={update}
         form={form}
-        isReading={link.isReading}
+        lead={{ isReading: link.isReading }}
       />
     </>
   );
 }
+
+/**
+By hand, the link follows brand and model, which enrichment reads it with.
+*/
+const BY_HAND_LINK_HINT =
+  "We'll read the shop's page for what it's made of. Needs a brand and model.";
 
 /**
  * Round 43 #93's product link, after brand and model: enrichment reads the
@@ -957,24 +963,26 @@ function LinkField({
   values,
   update,
   form,
-  isReading = false,
+  lead,
 }: Readonly<{
   values: GarmentFormValues;
   update: UpdateValue;
   form: FieldsForm;
   /**
-  While the page is read, [READING] beside the box (390.2).
-  */
-  isReading?: boolean | undefined;
+   * F opened from a link (390.2): the link leads the form with no hint
+   * (the board draws none, and the read needs no brand or model), and
+   * [READING] sits beside the box while the page is read.
+   */
+  lead?: { isReading: boolean } | undefined;
 }>): JSX.Element {
   return (
     <TextField
       name="productUrl"
-      action={isReading ? <ReadingMark /> : undefined}
+      action={lead?.isReading === true ? <ReadingMark /> : undefined}
       label={LABELS.productUrl}
       type="url"
       placeholder="brand.com/product…"
-      hint="We'll read the shop's page for what it's made of. Needs a brand and model."
+      hint={lead === undefined ? BY_HAND_LINK_HINT : undefined}
       value={values.productUrl}
       onChange={(value) => {
         update("productUrl", value);
