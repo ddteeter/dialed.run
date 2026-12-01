@@ -12,6 +12,7 @@ import {
   useFormSubmit,
 } from "../../../../ui";
 import { SignedOutPanel } from "../../../../ui/SignedOutPanel";
+import { writeCarriedEmail } from "../../../../lib/browser/carried-email";
 import { confirmLinkForm } from "../../inputs";
 import type { Landing } from "../verification";
 
@@ -28,16 +29,28 @@ type EndLanding = Exclude<Landing, { state: "ask" }>;
  * is no queue to post (decision D-50 — an unconfirmed runner's entries
  * saved private). And an email change's landing is not drawn, so it
  * borrows the confirmed one's frame with its own words.
+ *
+ * "Email confirmed" is chosen by the session, not the link (Design 381):
+ * sign-up signs nobody in, so a runner who follows the link before
+ * logging in has no session, and is offered log-in, then the feed.
  */
 interface LandingCopy {
   readonly kicker: string;
   readonly tone: "done" | "expired";
   readonly heading: string;
   readonly body: string;
-  readonly action: "feed" | "home" | "log-in";
+  readonly action: "feed" | "home" | "log-in" | "log-in-to-feed";
+  /**
+  The address log-in's field is filled with: only "Email confirmed"'s,
+  signed out (Design 381).
+  */
+  readonly fill?: string;
 }
 
-export function landingCopy(landing: EndLanding): LandingCopy {
+export function landingCopy(
+  landing: EndLanding,
+  isSignedIn: boolean,
+): LandingCopy {
   switch (landing.state) {
     case "confirmed": {
       return landing.purpose === "verify"
@@ -45,8 +58,13 @@ export function landingCopy(landing: EndLanding): LandingCopy {
             kicker: "Confirmed",
             tone: "done",
             heading: "Email confirmed",
-            body: "Your runs can go on the feed now.",
-            action: "feed",
+            ...(isSignedIn
+              ? { body: "Your runs can go on the feed now.", action: "feed" }
+              : {
+                  body: "Your address is confirmed. Log in and your runs can go on the feed.",
+                  action: "log-in-to-feed",
+                  fill: landing.email,
+                }),
           }
         : {
             kicker: "Confirmed",
@@ -86,7 +104,11 @@ const ACTION_CLASS = `target ${INK_PILL} no-underline`;
 
 function LandingAction({
   action,
-}: Readonly<{ action: LandingCopy["action"] }>): JSX.Element {
+  fill,
+}: Readonly<{
+  action: LandingCopy["action"];
+  fill: string | undefined;
+}>): JSX.Element {
   switch (action) {
     case "feed": {
       return (
@@ -111,6 +133,23 @@ function LandingAction({
           className={ACTION_CLASS}
         >
           Log in to resend
+        </Link>
+      );
+    }
+    case "log-in-to-feed": {
+      // Design 381: log-in with the address filled, then the feed. The
+      // address goes beside the URL, never in it (`lib/browser/
+      // carried-email`), and `prefill` tells log-in to look.
+      return (
+        <Link
+          to="/auth/login"
+          search={{ redirect: "/feed", prefill: true }}
+          className={ACTION_CLASS}
+          onClick={() => {
+            writeCarriedEmail(fill);
+          }}
+        >
+          Log in
         </Link>
       );
     }
@@ -264,8 +303,13 @@ export function LandingEnd({
 function EndPanel({
   landing,
   pressed,
-}: Readonly<{ landing: EndLanding; pressed: boolean }>): JSX.Element {
-  const copy = landingCopy(landing);
+  isSignedIn,
+}: Readonly<{
+  landing: EndLanding;
+  pressed: boolean;
+  isSignedIn: boolean;
+}>): JSX.Element {
+  const copy = landingCopy(landing, isSignedIn);
   return (
     <LandingEnd
       kicker={copy.kicker}
@@ -275,7 +319,7 @@ function EndPanel({
       state={landing.state}
       said={pressed ? `${copy.heading}.` : ""}
     >
-      <LandingAction action={copy.action} />
+      <LandingAction action={copy.action} fill={copy.fill} />
     </LandingEnd>
   );
 }
@@ -311,19 +355,22 @@ export function useConfirmLink<L>(
 /**
  * Where a confirm or change link lands. Opening it asks (`ask`); the
  * button spends the link through `confirm`, a POST, and the landing it
- * answers with replaces the question on the same URL.
+ * answers with replaces the question on the same URL. `isSignedIn` is the
+ * session's answer (the root loader's), never the link's.
  */
 export function LinkLanding({
   landing,
   confirm,
+  isSignedIn,
 }: Readonly<{
   landing: Landing;
   confirm: () => Promise<Landing>;
+  isSignedIn: boolean;
 }>): JSX.Element {
   const { current, form, submit, pressed } = useConfirmLink(landing, confirm);
   return current.state === "ask" ? (
     <AskPanel copy={askCopy(current)} form={form} submit={submit} />
   ) : (
-    <EndPanel landing={current} pressed={pressed} />
+    <EndPanel landing={current} pressed={pressed} isSignedIn={isSignedIn} />
   );
 }

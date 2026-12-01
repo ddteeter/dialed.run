@@ -4,7 +4,9 @@
  * under-18 refusal — design 134), Au5 (request access and
  * its receipt), D7 (the request, Send invite), `/join` (the invite link
  * fills the code), Au2 (create account), Au4 (check your email, Resend),
- * the confirm link's landing, O0 (pick a handle, a taken one first), Au3
+ * the confirm link's landing (signed out, its Log in filled — Design 381),
+ * O0 (pick a handle, a taken one first), log-in signed in (on to the
+ * feed, #1386), Au3
  * (wrong password), Au6 (Google didn't answer, under its button), ACC-4
  * (forgot it, the reset link, a new password), Au1
  * (log in, landing on the deep link that sent the runner there), sign out
@@ -273,9 +275,25 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await expect(
     page.getByRole("heading", { name: "Email confirmed" }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.goto("/auth/login");
+  // Design 381: chosen by the session, not the link. Sign-up signed
+  // nobody in, so the landing offers log-in, with the address filled,
+  // then the feed.
+  await scene(page, "Confirmed, signed out: Log in, with the address filled");
+  await expect(
+    page.getByText(
+      "Your address is confirmed. Log in and your runs can go on the feed.",
+    ),
+  ).toBeVisible();
+  await page
+    .locator("[data-part=landing]")
+    .getByRole("link", { name: "Log in" })
+    .click();
+  await expect(page).toHaveURL(
+    /\/auth\/login\?redirect=%2Ffeed&prefill=true$/u,
+    { timeout: 15_000 },
+  );
   await hydrated(page);
-  await page.getByLabel("Email").fill(email);
+  await expect(page.getByLabel("Email")).toHaveValue(email);
   await page.getByLabel("Password").fill(PASSPHRASE);
   await page.getByRole("button", { name: "Log in" }).click();
 
@@ -301,6 +319,12 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await expect(page).toHaveURL(/\/onboarding\/calibrate/u, { timeout: 15_000 });
   await page.goto("/onboarding/done");
   await page.getByRole("link", { name: "Done for now" }).click();
+
+  // #1386: log-in has nothing to offer a runner already signed in, so
+  // the marketing site's "Log in" goes straight on to the feed.
+  await scene(page, "Signed in, Log in goes straight to the feed");
+  await page.goto("/auth/login");
+  await expect(page).toHaveURL(/\/feed$/u, { timeout: 15_000 });
 
   // Sign out lives at the foot of the settings index now (U1).
   await scene(page, "Sign out, from the foot of settings");

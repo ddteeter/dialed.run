@@ -50,6 +50,11 @@ export interface SignInSearch {
   Google's round trip came back refused (see `didGoogleFail`).
   */
   error?: string | undefined;
+  /**
+  An address was kept for the email field, beside the URL: "Email
+  confirmed"'s Log in (Design 381). Only `true` is kept.
+  */
+  prefill?: true | undefined;
 }
 
 /**
@@ -76,6 +81,7 @@ export function parseSignInSearch(
     carried: kept(carriedFormSchema, search.carried),
     error: kept(googleErrorSchema, search.error),
     code: kept(inviteSearchSchema, search.code),
+    prefill: kept(z.literal(true), search.prefill),
   };
 }
 

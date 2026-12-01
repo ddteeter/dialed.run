@@ -35,7 +35,15 @@ describe("parseSignInSearch", () => {
       carried: undefined,
       error: undefined,
       code: undefined,
+      prefill: undefined,
     });
+  });
+
+  it("keeps prefill only as true (Design 381)", () => {
+    expect(parseSignInSearch({ prefill: true }).prefill).toBe(true);
+    for (const prefill of [false, "true", 1, "1"]) {
+      expect(parseSignInSearch({ prefill }).prefill).toBeUndefined();
+    }
   });
 
   it("carries an invite link's code, if it is short enough to be one (ACC-5)", () => {

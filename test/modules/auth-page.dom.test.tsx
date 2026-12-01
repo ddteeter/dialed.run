@@ -73,16 +73,18 @@ async function renderWithRouter(element: ReactElement) {
  */
 function LogIn({
   carried,
+  prefill,
   leave,
   onSignedIn,
   returnedError,
 }: Readonly<{
   carried?: CarriedForm | undefined;
+  prefill?: true | undefined;
   leave: (url: string) => void;
   onSignedIn: () => void;
   returnedError?: string | undefined;
 }>) {
-  const [email, setEmail] = useCarriedEmail(carried);
+  const [email, setEmail] = useCarriedEmail({ carried, prefill });
   const [password, setPassword] = useState("");
   const google = useGoogleSignIn({
     callbackURL: "/closet",
@@ -989,6 +991,35 @@ describe("Au7 · signed out arrival", () => {
       "aria-describedby",
     );
     expect(part("cross-link")).not.toBeNull();
+    expect(screen.getByLabelText("Email")).toHaveValue("");
+  });
+});
+
+describe("Au2 from Email confirmed's Log in (Design 381)", () => {
+  beforeEach(() => {
+    sessionStorage.setItem(CARRIED_EMAIL_KEY, "dana.k@hey.com");
+  });
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("fills the address kept beside the URL, and is otherwise plain Au2", async () => {
+    await logIn({ prefill: true });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Email")).toHaveValue("dana.k@hey.com");
+    });
+    // Nobody was signed out: no notice, and the cross-link stays.
+    expect(part("session-notice")).toBeNull();
+    expect(part("cross-link")).not.toBeNull();
+  });
+
+  it("fills nothing without prefill, whatever is kept", async () => {
+    await logIn();
+    await screen.findByLabelText("Email");
+    // Give the mount's effect its turn before looking.
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 });
