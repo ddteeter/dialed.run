@@ -172,6 +172,7 @@ function AccountSectionRoute() {
       <NotificationSettings
         current={page.notifications}
         save={saveNotificationSettingsFn}
+        onStale={() => void router.invalidate()}
         changeEmail={
           <Link
             data-target="inline"

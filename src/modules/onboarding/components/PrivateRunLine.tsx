@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { SECONDARY_PILL, Sheet, useUnconfirmedRefusal } from "../../../ui";
-import type { CountInTotalsChoice } from "../inputs";
+import type { CountInTotalsPress, CountInTotalsState } from "../inputs";
+import { useFollowedState } from "./saved-switch";
 import { TotalsSwitch } from "./TotalsSwitch";
 
 /**
@@ -56,11 +57,22 @@ const LINE = "text-small text-muted";
 const IN_LINE_BUTTON =
   "target -my-3.5 cursor-pointer border-none bg-transparent p-0 text-small font-semibold text-ink underline underline-offset-4";
 
+/**
+ * A3's hold on the totals switch: its value and revision as A3 loaded
+ * them (design 321, #1403), its save, and the page's re-read after a
+ * press the switch had moved on from.
+ */
+export interface TotalsHold {
+  countInTotals: boolean;
+  revision: number;
+  save: (input: { data: CountInTotalsPress }) => Promise<CountInTotalsState>;
+  onStale?: (() => void) | undefined;
+}
+
 export function PrivateRunLine({
   hintId,
   isVerified,
-  countInTotals,
-  saveCountInTotals,
+  totals,
 }: Readonly<{
   /**
    * The id A3's switch is described by. The line carries it and the sheet
@@ -69,10 +81,11 @@ export function PrivateRunLine({
    */
   hintId: string;
   isVerified: boolean;
-  countInTotals: boolean;
-  saveCountInTotals: (input: { data: CountInTotalsChoice }) => Promise<unknown>;
+  totals: TotalsHold;
 }>): JSX.Element {
-  const [isCounted, setIsCounted] = useState(countInTotals);
+  // A3 read again (after a refused press) brings the stored value; the
+  // switch follows the revision that came with it on its own.
+  const [isCounted, setIsCounted] = useFollowedState(totals.countInTotals);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const askToConfirm = useUnconfirmedRefusal();
 
@@ -137,11 +150,13 @@ export function PrivateRunLine({
         <div className="flex flex-col gap-6">
           <TotalsSwitch
             initial={isCounted}
+            initialRevision={totals.revision}
             // The sheet opens only from Change, which only a confirmed
             // runner's line has.
             isVerified
-            save={saveCountInTotals}
+            save={totals.save}
             onSaved={setIsCounted}
+            onStale={totals.onStale}
           />
           <button
             type="button"

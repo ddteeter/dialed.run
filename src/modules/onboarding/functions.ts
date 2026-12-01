@@ -23,7 +23,7 @@ import {
   countInTotalsInput,
   nameGarmentInput,
   publicProfileInput,
-  sharingInput,
+  saveSharingInput,
   unitsInput,
 } from "./inputs";
 import { lookUpCity } from "./place";
@@ -146,7 +146,7 @@ export const saveUnitsFn = createServerFn({ method: "POST" })
  * their entries start private whatever it says (D-50).
  */
 export const saveSharingFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => sharingInput.parse(data))
+  .validator((data: unknown) => saveSharingInput.parse(data))
   .handler(async ({ data }) =>
     saveSharing(primaryCoreDb(), await requireUserId(), data),
   );
@@ -162,7 +162,12 @@ export const setPublicProfileFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => publicProfileInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await verifiedUserId();
-    return setPublicProfile(db(), userId, data, purgePublicPagesFor(userId));
+    return setPublicProfile(
+      primaryCoreDb(),
+      userId,
+      data,
+      purgePublicPagesFor(userId),
+    );
   });
 
 /**
@@ -182,7 +187,7 @@ export const countInTotalsQuery = createServerFn({ method: "GET" }).handler(
 export const setCountInTotalsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => countInTotalsInput.parse(data))
   .handler(async ({ data }) =>
-    setCountInTotals(db(), await requireUserId(), data),
+    setCountInTotals(primaryCoreDb(), await requireUserId(), data),
   );
 
 /**

@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
   countsInTotals,
   setCountInTotals,
@@ -48,14 +49,20 @@ describe("add_profile_count_in_totals", () => {
   });
 });
 
+const db = () => primaryCoreDb();
+
 describe("setCountInTotals", () => {
   it("creates the profile row for an account that has none, and answers with what it saved", async () => {
     const userId = newUlid();
     expect(
-      await setCountInTotals(coreDb(), userId, { countInTotals: false }),
-    ).toStrictEqual({ countInTotals: false });
+      await setCountInTotals(db(), userId, {
+        countInTotals: false,
+        seenRevision: 0,
+      }),
+    ).toStrictEqual({ countInTotals: false, revision: 1 });
     const row = await profileOf(userId);
     expect(row?.countInTotals).toBe(false);
+    expect(row?.countInTotalsRevision).toBe(1);
   });
 
   it("turns back on, and touches nothing else on the row", async () => {
@@ -66,8 +73,16 @@ describe("setCountInTotals", () => {
     await saveCalibration(coreDb(), userId, { thermalLevel: 1 }, NO_ZONE);
     await completeOnboarding(coreDb(), userId, new Headers());
 
-    await setCountInTotals(coreDb(), userId, { countInTotals: false });
-    await setCountInTotals(coreDb(), userId, { countInTotals: true });
+    await setCountInTotals(db(), userId, {
+      countInTotals: false,
+      seenRevision: 0,
+    });
+    expect(
+      await setCountInTotals(db(), userId, {
+        countInTotals: true,
+        seenRevision: 1,
+      }),
+    ).toStrictEqual({ countInTotals: true, revision: 2 });
 
     expect(await profileOf(userId)).toMatchObject({
       username: "ada",
@@ -75,7 +90,66 @@ describe("setCountInTotals", () => {
       thermalLevel: 1,
       onboardingComplete: true,
       countInTotals: true,
+      countInTotalsRevision: 2,
+      publicProfileRevision: 0,
+      publicClosetRevision: 0,
+      defaultAudienceRevision: 0,
     });
+  });
+
+  it("refuses a late duplicate of an earlier on, after off, on and off again (#1403)", async () => {
+    // The issue's own case is an ABA: the value the first press saw (off)
+    // is the value again, so only the revision tells the two apart.
+    const userId = await makeUser();
+    await setCountInTotals(db(), userId, {
+      countInTotals: false,
+      seenRevision: 0,
+    });
+    const earlierOn = { countInTotals: true, seenRevision: 1 };
+    await setCountInTotals(db(), userId, earlierOn);
+    await setCountInTotals(db(), userId, {
+      countInTotals: false,
+      seenRevision: 2,
+    });
+
+    await expect(setCountInTotals(db(), userId, earlierOn)).rejects.toThrow(
+      changedSinceLoaded().message,
+    );
+    expect(await profileOf(userId)).toMatchObject({
+      countInTotals: false,
+      countInTotalsRevision: 3,
+    });
+  });
+
+  it("answers a retry of a press that landed with the switch as it stands", async () => {
+    const userId = await makeUser();
+    const off = { countInTotals: false, seenRevision: 0 };
+    await setCountInTotals(db(), userId, off);
+    expect(await setCountInTotals(db(), userId, off)).toStrictEqual({
+      countInTotals: false,
+      revision: 1,
+    });
+    const row = await profileOf(userId);
+    expect(row?.countInTotalsRevision).toBe(1);
+  });
+
+  it("makes no row for a press that saw a revision a missing row cannot have", async () => {
+    const userId = newUlid();
+    await expect(
+      setCountInTotals(db(), userId, { countInTotals: false, seenRevision: 2 }),
+    ).rejects.toThrow(changedSinceLoaded().message);
+    expect(await profileOf(userId)).toBeUndefined();
+  });
+
+  it("answers success with no row when the default is what was asked", async () => {
+    const userId = newUlid();
+    expect(
+      await setCountInTotals(db(), userId, {
+        countInTotals: true,
+        seenRevision: 5,
+      }),
+    ).toStrictEqual({ countInTotals: true, revision: 0 });
+    expect(await profileOf(userId)).toBeUndefined();
   });
 
   it("saves for a runner whose address is not confirmed yet (owner, 2026-10-11)", async () => {
@@ -85,20 +159,38 @@ describe("setCountInTotals", () => {
     const userId = await makeUser();
     await addAccount(userId, false);
 
-    await setCountInTotals(coreDb(), userId, { countInTotals: false });
+    await setCountInTotals(db(), userId, {
+      countInTotals: false,
+      seenRevision: 0,
+    });
 
     const row = await profileOf(userId);
     expect(row?.countInTotals).toBe(false);
   });
 
-  it("takes a boolean and nothing else", () => {
-    expect(countInTotalsInput.parse({ countInTotals: false })).toStrictEqual({
-      countInTotals: false,
-    });
-    expect(countInTotalsInput.safeParse({ countInTotals: "no" }).success).toBe(
+  it("takes a boolean and the revision seen, and nothing else", () => {
+    expect(
+      countInTotalsInput.parse({
+        countInTotals: false,
+        seenRevision: 3,
+        extra: 1,
+      }),
+    ).toStrictEqual({ countInTotals: false, seenRevision: 3 });
+    expect(
+      countInTotalsInput.safeParse({ countInTotals: "no", seenRevision: 0 })
+        .success,
+    ).toBe(false);
+    expect(countInTotalsInput.safeParse({ countInTotals: false }).success).toBe(
       false,
     );
-    expect(countInTotalsInput.safeParse({}).success).toBe(false);
+    expect(
+      countInTotalsInput.safeParse({ countInTotals: false, seenRevision: -1 })
+        .success,
+    ).toBe(false);
+    expect(
+      countInTotalsInput.safeParse({ countInTotals: false, seenRevision: 1.5 })
+        .success,
+    ).toBe(false);
   });
 });
 
@@ -106,28 +198,56 @@ describe("countsInTotals", () => {
   it("counts a runner with no profile row, as the column's default does", async () => {
     expect(await countsInTotals(coreDb(), newUlid())).toStrictEqual({
       countInTotals: true,
+      revision: 0,
     });
   });
 
-  it("says what was saved, and carries nothing else", async () => {
+  it("says what was saved, and its revision, and nothing else", async () => {
     const userId = await makeUser();
-    await setCountInTotals(coreDb(), userId, { countInTotals: false });
+    await setCountInTotals(primaryCoreDb(), userId, {
+      countInTotals: false,
+      seenRevision: 0,
+    });
     expect(await countsInTotals(coreDb(), userId)).toStrictEqual({
       countInTotals: false,
+      revision: 1,
     });
   });
 });
 
 describe("currentSettings reads it", () => {
-  it("says counted for an account with no row", async () => {
+  it("says counted, at revision 0 everywhere, for an account with no row", async () => {
     const settings = await currentSettings(coreDb(), newUlid());
     expect(settings.countInTotals).toBe(true);
+    expect(settings.revisions).toStrictEqual({
+      countInTotals: 0,
+      publicProfile: 0,
+      publicCloset: 0,
+      defaultAudience: 0,
+    });
   });
 
-  it("says what was saved", async () => {
+  it("says what was saved, and each revision", async () => {
     const userId = await makeUser();
-    await setCountInTotals(coreDb(), userId, { countInTotals: false });
+    await setCountInTotals(primaryCoreDb(), userId, {
+      countInTotals: false,
+      seenRevision: 0,
+    });
+    await coreDb()
+      .update(userProfiles)
+      .set({
+        publicProfileRevision: 4,
+        publicClosetRevision: 5,
+        defaultAudienceRevision: 6,
+      })
+      .where(eq(userProfiles.userId, userId));
     const settings = await currentSettings(coreDb(), userId);
     expect(settings.countInTotals).toBe(false);
+    expect(settings.revisions).toStrictEqual({
+      countInTotals: 1,
+      publicProfile: 4,
+      publicCloset: 5,
+      defaultAudience: 6,
+    });
   });
 });

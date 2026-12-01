@@ -59,7 +59,12 @@ export function UnsubscribeLanding({
 }: Readonly<{
   landing: SubscriptionLanding;
   unsubscribe: () => Promise<SubscriptionLanding>;
-  resubscribe: () => Promise<SubscriptionLanding>;
+  /**
+   * "Turn them back on", held to the revision of the switch the landing
+   * holds (design 321, #1403): a press after a later unsubscribe is
+   * refused, and the landing is read again to show where it stands.
+   */
+  resubscribe: (seenRevision: number) => Promise<SubscriptionLanding>;
 }>): JSX.Element {
   const [current, setCurrent] = useState(landing);
   const form = useFormSubmit({
@@ -68,9 +73,9 @@ export function UnsubscribeLanding({
     onSuccess: setCurrent,
     successMessage: "Unsubscribed.",
   });
-  const control = useControlAction<[]>({
-    action: async () => {
-      setCurrent(await resubscribe());
+  const control = useControlAction<[number]>({
+    action: async (seenRevision) => {
+      setCurrent(await resubscribe(seenRevision));
     },
     // Back on the question, the earlier "Unsubscribed." is no longer true.
     onSuccess: () => {
@@ -174,7 +179,7 @@ export function UnsubscribeLanding({
           type="button"
           {...inFlight(control.pending)}
           onClick={() => {
-            void control.run();
+            void control.run(current.revision);
           }}
           className={`target cursor-pointer self-start border-none bg-transparent p-0 text-body ${LINK_CLASS}`}
         >

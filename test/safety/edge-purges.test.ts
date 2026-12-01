@@ -422,7 +422,12 @@ describe("a runner's profile", () => {
       const userId = await makeUser({ username: "maya_runs" });
       const spy = purgeSpy();
 
-      await setPublicProfile(core(), userId, choice, spy.purge);
+      await setPublicProfile(
+        core(),
+        userId,
+        { ...choice, seenRevision: 0 },
+        spy.purge,
+      );
 
       expect(spy.calls).toStrictEqual([
         [`runner:${userId}`, "handle:maya_runs"],
@@ -434,7 +439,12 @@ describe("a runner's profile", () => {
     const userId = newUlid();
     const spy = purgeSpy();
 
-    await setPublicProfile(core(), userId, { publicProfile: false }, spy.purge);
+    await setPublicProfile(
+      core(),
+      userId,
+      { publicProfile: false, seenRevision: 0 },
+      spy.purge,
+    );
 
     expect(spy.calls).toStrictEqual([[`runner:${userId}`]]);
   });

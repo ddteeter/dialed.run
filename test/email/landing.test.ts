@@ -22,6 +22,7 @@ import {
 } from "../../src/modules/account/data/account-view";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
 import { newUlid } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { core, ORIGIN, SECRET, seedUser } from "./helpers";
 
 /**
@@ -52,6 +53,7 @@ describe("readByLink (opening the link, D-64)", () => {
       state: "ask",
       kind: "run_reminder",
       email: maskedAddress(email),
+      revision: 0,
     });
     expect(await isEmailWanted(db, userId, "run_reminder")).toBe(true);
     expect(await db.select().from(notificationPreferences)).toStrictEqual([]);
@@ -73,6 +75,7 @@ describe("readByLink (opening the link, D-64)", () => {
       state: "off",
       kind: "run_reminder",
       email: maskedAddress(email),
+      revision: 1,
     });
   });
 
@@ -123,15 +126,31 @@ describe("switchByLink", () => {
       state: "off",
       kind: "run_reminder",
       email: maskedAddress(email),
+      revision: 1,
     });
     expect(await isEmailWanted(db, userId, "run_reminder")).toBe(false);
 
-    expect(await switchByLink(db, SECRET, search, true)).toStrictEqual({
+    expect(await switchByLink(db, SECRET, search, true, 1)).toStrictEqual({
       state: "ask",
       kind: "run_reminder",
       email: maskedAddress(email),
+      revision: 2,
     });
     expect(await isEmailWanted(db, userId, "run_reminder")).toBe(true);
+  });
+
+  it("refuses Turn them back on after a later unsubscribe, and leaves it off (#1403)", async () => {
+    const { userId } = await seedUser();
+    const search = await signedSearch(userId);
+    const landed = await switchByLink(db, SECRET, search, false);
+    const seen = landed.state === "invalid" ? -1 : landed.revision;
+    // The mail client's one-click, after the landing showed `off`.
+    await switchByLink(db, SECRET, search, false);
+
+    await expect(switchByLink(db, SECRET, search, true, seen)).rejects.toThrow(
+      changedSinceLoaded().message,
+    );
+    expect(await isEmailWanted(db, userId, "run_reminder")).toBe(false);
   });
 
   it("changes nothing for a tampered link, or one for an account that is gone", async () => {
@@ -184,16 +203,19 @@ describe("notificationSettings", () => {
     expect(await notificationSettings(db, userId)).toStrictEqual({
       email,
       runReminder: true,
+      runReminderRevision: 0,
     });
     const search = await signedSearch(userId);
     await switchByLink(db, SECRET, search, false);
     expect(await notificationSettings(db, userId)).toStrictEqual({
       email,
       runReminder: false,
+      runReminderRevision: 1,
     });
     expect(await notificationSettings(db, "gone")).toStrictEqual({
       email: "",
       runReminder: true,
+      runReminderRevision: 0,
     });
   });
 });
@@ -251,7 +273,11 @@ describe("the account's settings read", () => {
         hasPassword: false,
       },
       username: undefined,
-      notifications: { email: google.email, runReminder: true },
+      notifications: {
+        email: google.email,
+        runReminder: true,
+        runReminderRevision: 0,
+      },
       dataExport: { state: "idle" },
       isStravaConnected: false,
       // The shipped terms are unpublished, so nobody is behind (D-93).

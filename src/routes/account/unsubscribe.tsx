@@ -32,7 +32,9 @@ function UnsubscribePage() {
     <UnsubscribeLanding
       landing={Route.useLoaderData()}
       unsubscribe={() => unsubscribeFn({ data: { search } })}
-      resubscribe={() => resubscribeFn({ data: { search } })}
+      resubscribe={(seenRevision) =>
+        resubscribeFn({ data: { search, seenRevision } })
+      }
     />
   );
 }

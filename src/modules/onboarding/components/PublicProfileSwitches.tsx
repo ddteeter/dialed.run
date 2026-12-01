@@ -2,13 +2,14 @@ import { useId, useState } from "react";
 import type { JSX, Ref } from "react";
 
 import { ControlFailureBand, ToggleField } from "../../../ui";
-import type { PublicProfileChoice } from "../inputs";
+import type { PublicProfilePress } from "../inputs";
 import type { PublicProfileState } from "../public-profile";
 import {
   SwitchStatus,
   switchTag,
   toggleFieldProps,
   useSavedSwitch,
+  whileFresh,
 } from "./saved-switch";
 import type { SwitchOutcome } from "./saved-switch";
 
@@ -65,25 +66,48 @@ export function PublicProfileSwitches({
   handle,
   notice,
   isJustShown = false,
+  revisions,
   save,
   onSaved,
+  onStale,
   onAnnounce,
 }: Readonly<{
   publicProfile: boolean;
   publicCloset: boolean;
+  /**
+   * Each switch's revision as the page holds it, which its press sends
+   * (design 321, #1403). The page keeps them from each save's answer.
+   */
+  revisions: { publicProfile: number; publicCloset: number };
   handle: string;
   notice: string | undefined;
   isJustShown?: boolean | undefined;
-  save: (input: { data: PublicProfileChoice }) => Promise<PublicProfileState>;
+  save: (input: { data: PublicProfilePress }) => Promise<PublicProfileState>;
   onSaved: (state: PublicProfileState) => void;
+  /**
+  Re-reads the page after a press its switch had moved on from.
+  */
+  onStale?: (() => void) | undefined;
   /**
   The screen's one status region, when the screen has one (`SwitchStatus`).
   */
   onAnnounce?: ((status: string) => void) | undefined;
 }>): JSX.Element {
+  // One switch's answer, as pressed: its press adds the revision it holds.
+  type PublicProfileChoice =
+    { publicProfile: boolean } | { publicCloset: boolean };
   const control = useSavedSwitch<[PublicProfileChoice]>({
     action: async (choice) => {
-      onSaved(await save({ data: choice }));
+      const seenRevision =
+        "publicProfile" in choice
+          ? revisions.publicProfile
+          : revisions.publicCloset;
+      onSaved(
+        await whileFresh(
+          () => save({ data: { ...choice, seenRevision } }),
+          onStale,
+        ),
+      );
     },
   });
   // The group's two switches, by the field each press sends. Every key of

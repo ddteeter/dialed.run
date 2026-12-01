@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ulidSchema } from "../../lib/ids";
+import { seenRevisionSchema } from "../../lib/seen-revision";
 
 import {
   distanceUnitSchema,
@@ -116,6 +117,16 @@ export type UnitsChoice = z.infer<typeof unitsInput>;
 export type SharingChoice = z.infer<typeof sharingInput>;
 
 /**
+ * Settings › Privacy's NEW RUNS save: the default, and the revision of it
+ * the page loaded (design 321, #1403), so a late duplicate of an older
+ * save writes nothing.
+ */
+export const saveSharingInput = sharingInput.extend({
+  seenRevision: seenRevisionSchema,
+});
+export type SharingPress = z.infer<typeof saveSharingInput>;
+
+/**
  * Why a PUBLIC default was refused (round 41 #86b): the first sentence of
  * the line NEW RUNS shows in the Public row's place while the profile is
  * off, which `NO_PUBLIC_DEFAULT_LINE` builds from this. Only a stale page
@@ -147,10 +158,20 @@ export const sharingDefaultRule = z
  * of one switch can never carry the other's value.
  */
 export const publicProfileInput = z.union([
-  z.strictObject({ publicProfile: z.boolean() }),
-  z.strictObject({ publicCloset: z.boolean() }),
+  z.strictObject({
+    publicProfile: z.boolean(),
+    seenRevision: seenRevisionSchema,
+  }),
+  z.strictObject({
+    publicCloset: z.boolean(),
+    seenRevision: seenRevisionSchema,
+  }),
 ]);
-export type PublicProfileChoice = z.infer<typeof publicProfileInput>;
+/**
+ * One switch's press: its answer, and the revision of that switch the
+ * page loaded (design 321, #1403).
+ */
+export type PublicProfilePress = z.infer<typeof publicProfileInput>;
 export type Preferences = UnitsChoice & SharingChoice;
 
 /**
@@ -197,5 +218,17 @@ export const brandPrefixInput = z.object({ brand: z.string().max(60) });
  * switch's one answer, saved on toggle. Its own schema for `sharingInput`'s
  * reason: it is its own control, and saving it carries nothing else.
  */
-export const countInTotalsInput = z.object({ countInTotals: z.boolean() });
-export type CountInTotalsChoice = z.infer<typeof countInTotalsInput>;
+export const countInTotalsInput = z.object({
+  countInTotals: z.boolean(),
+  // The revision of the switch the page loaded (design 321, #1403).
+  seenRevision: seenRevisionSchema,
+});
+export type CountInTotalsPress = z.infer<typeof countInTotalsInput>;
+
+/**
+The switch as stored: its value, and its revision for the next press.
+*/
+export interface CountInTotalsState {
+  countInTotals: boolean;
+  revision: number;
+}

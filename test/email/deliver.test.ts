@@ -23,10 +23,11 @@ import {
   emailDepsFromEnv,
 } from "../../src/modules/email";
 import {
-  emailPreferencesOf,
+  emailSwitchOf,
   isEmailWanted,
   setEmailPreference,
 } from "../../src/modules/email/preferences";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { claimEmailSend, forgetSendLimits } from "../../src/modules/ops/limits";
 import { deliverOwedEmail, EMAIL_FROM } from "../../src/modules/email/deliver";
 import {
@@ -322,16 +323,21 @@ describe("preferences", () => {
   it("has the reminder on until the runner turns it off, and back on", async () => {
     const { userId } = await seedUser();
     expect(await isEmailWanted(db, userId, "run_reminder")).toBe(true);
-    expect(await emailPreferencesOf(db, userId)).toStrictEqual({
-      run_reminder: true,
+    expect(await emailSwitchOf(db, userId, "run_reminder")).toStrictEqual({
+      email: true,
+      revision: 0,
     });
 
-    await setEmailPreference(db, userId, "run_reminder", false);
-    // Twice, as a link opened twice does: still one row, still off.
+    expect(
+      await setEmailPreference(db, userId, "run_reminder", false),
+    ).toStrictEqual({ email: false, revision: 1 });
+    // Twice, as a link opened twice does: still one row, still off, and
+    // each write moves the revision a screen holds.
     await setEmailPreference(db, userId, "run_reminder", false);
     expect(await isEmailWanted(db, userId, "run_reminder")).toBe(false);
-    expect(await emailPreferencesOf(db, userId)).toStrictEqual({
-      run_reminder: false,
+    expect(await emailSwitchOf(db, userId, "run_reminder")).toStrictEqual({
+      email: false,
+      revision: 2,
     });
     expect(
       await db
@@ -349,8 +355,65 @@ describe("preferences", () => {
     const other = await seedUser();
     await setEmailPreference(db, one.userId, "run_reminder", false);
     expect(await isEmailWanted(db, other.userId, "run_reminder")).toBe(true);
-    expect(await emailPreferencesOf(db, other.userId)).toStrictEqual({
-      run_reminder: true,
+    expect(await emailSwitchOf(db, other.userId, "run_reminder")).toStrictEqual(
+      { email: true, revision: 0 },
+    );
+  });
+
+  describe("held to the revision a screen saw (design 321, #1403)", () => {
+    const CHANGED = changedSinceLoaded().message;
+
+    it("refuses a late on after an unsubscribe, and leaves it off", async () => {
+      const { userId } = await seedUser();
+      const lateOn = 1;
+      await setEmailPreference(db, userId, "run_reminder", false, 0);
+      // The one-click unsubscribe, after the screen loaded revision 1.
+      await setEmailPreference(db, userId, "run_reminder", false);
+      await expect(
+        setEmailPreference(db, userId, "run_reminder", true, lateOn),
+      ).rejects.toThrow(CHANGED);
+      expect(await emailSwitchOf(db, userId, "run_reminder")).toStrictEqual({
+        email: false,
+        revision: 2,
+      });
+    });
+
+    it("lands on the revision it saw, and answers the next one", async () => {
+      const { userId } = await seedUser();
+      await setEmailPreference(db, userId, "run_reminder", false, 0);
+      expect(
+        await setEmailPreference(db, userId, "run_reminder", true, 1),
+      ).toStrictEqual({ email: true, revision: 2 });
+    });
+
+    it("answers a retry of a press that landed with the switch as it stands", async () => {
+      const { userId } = await seedUser();
+      await setEmailPreference(db, userId, "run_reminder", false, 0);
+      expect(
+        await setEmailPreference(db, userId, "run_reminder", false, 0),
+      ).toStrictEqual({ email: false, revision: 1 });
+    });
+
+    it("refuses a first press over a row made since, without writing it", async () => {
+      const { userId } = await seedUser();
+      await setEmailPreference(db, userId, "run_reminder", false);
+      await expect(
+        setEmailPreference(db, userId, "run_reminder", true, 0),
+      ).rejects.toThrow(CHANGED);
+      expect(await isEmailWanted(db, userId, "run_reminder")).toBe(false);
+    });
+
+    it("makes no row for a press that saw a revision a missing row cannot have", async () => {
+      const { userId } = await seedUser();
+      await expect(
+        setEmailPreference(db, userId, "run_reminder", false, 4),
+      ).rejects.toThrow(CHANGED);
+      expect(
+        await db
+          .select()
+          .from(notificationPreferences)
+          .where(eq(notificationPreferences.userId, userId)),
+      ).toStrictEqual([]);
     });
   });
 

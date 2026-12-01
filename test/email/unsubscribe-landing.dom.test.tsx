@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { UnsubscribeLanding } from "../../src/modules/email/components/UnsubscribeLanding";
 import type { SubscriptionLanding } from "../../src/modules/email/landing";
 import { carriedSince } from "../ui/carry-spy";
@@ -37,8 +38,9 @@ const OFF: SubscriptionLanding = {
   state: "off",
   kind: "run_reminder",
   email: "ma•••@example.com",
+  revision: 3,
 };
-const ASK: SubscriptionLanding = { ...OFF, state: "ask" };
+const ASK: SubscriptionLanding = { ...OFF, state: "ask", revision: 2 };
 
 describe("UnsubscribeLanding (round 27 #8)", () => {
   it("says the reminder is off, with no log-in and no confirm, and where every kind is changed", async () => {
@@ -99,7 +101,9 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(turnOn).toHaveClass("underline");
     await user.click(turnOn);
 
-    expect(resubscribe).toHaveBeenCalledTimes(1);
+    // The revision the unsubscribe answered, not the one the landing
+    // loaded (design 321).
+    expect(resubscribe).toHaveBeenCalledExactlyOnceWith(3);
     expect(
       await screen.findByRole("heading", { name: "Stop run reminder emails?" }),
     ).toBeVisible();
@@ -129,6 +133,38 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(
       screen.getByRole("heading", { name: "Run reminder emails are off" }),
     ).toBeVisible();
+  });
+
+  it("sends the revision the landing loaded with Turn them back on (design 321)", async () => {
+    const resubscribe = vi.fn(() => Promise.resolve<SubscriptionLanding>(ASK));
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <UnsubscribeLanding
+        landing={{ ...OFF, revision: 8 }}
+        unsubscribe={vi.fn()}
+        resubscribe={resubscribe}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Turn them back on" }));
+    expect(resubscribe).toHaveBeenCalledExactlyOnceWith(8);
+  });
+
+  it("bands a refused Turn them back on with its cause and no Try again (design 321)", async () => {
+    const resubscribe = vi.fn(() => Promise.reject(changedSinceLoaded()));
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <UnsubscribeLanding
+        landing={OFF}
+        unsubscribe={vi.fn()}
+        resubscribe={resubscribe}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Turn them back on" }));
+    const cause = await screen.findByText(changedSinceLoaded().message);
+    expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
+      /^Still off/u,
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("says a bad link doesn't work, and where emails are changed instead", async () => {

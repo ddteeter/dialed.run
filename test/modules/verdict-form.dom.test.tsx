@@ -1376,7 +1376,9 @@ describe("VerdictForm: tags and sharing", () => {
     const submitVerdict = vi.fn<
       (input: { data: Record<string, unknown> }) => Promise<unknown>
     >(() => Promise.resolve());
-    const saveCountInTotals = vi.fn(() => Promise.resolve());
+    const saveCountInTotals = vi.fn(() =>
+      Promise.resolve({ countInTotals: false, revision: 4 }),
+    );
     await renderWithRouter(
       form({
         entry: { audience: "private" },
@@ -1385,8 +1387,11 @@ describe("VerdictForm: tags and sharing", () => {
           <PrivateRunLine
             hintId={hintId}
             isVerified
-            countInTotals
-            saveCountInTotals={saveCountInTotals}
+            totals={{
+              countInTotals: true,
+              revision: 3,
+              save: saveCountInTotals,
+            }}
           />
         ),
       }),
@@ -1407,7 +1412,7 @@ describe("VerdictForm: tags and sharing", () => {
     );
     await waitFor(() => {
       expect(saveCountInTotals).toHaveBeenCalledWith({
-        data: { countInTotals: false },
+        data: { countInTotals: false, seenRevision: 3 },
       });
     });
     await user.click(within(sheet).getByRole("button", { name: "Done" }));

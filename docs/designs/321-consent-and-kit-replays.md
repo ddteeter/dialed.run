@@ -36,7 +36,7 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   already equals what it asked for answers success (a retry of a press
   that landed is not "changed"). Each write returns the new revision and
   the screen keeps it as its next seen.
-- **Creates take a key with a tombstone.** New core table `create_keys`
+- **Creates take a key with a tombstone.** New core table `idempotency_keys`
   (`user_id`, `kind` ∈ `entry` | `entry_photo`, `idempotency_key`,
   `target_id`, `created_at`; unique on the first three), written by a
   guarded insert in the same batch as the entry or photo, and never deleted
@@ -59,9 +59,9 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
 
 ## Contract touches
 
-- Schema (additive, core **0005**): table `create_keys`, six revision
-  columns (`integer NOT NULL DEFAULT 0`). Owner of `create_keys`: feed.
-- `account/purge/purge.ts` must delete `create_keys` rows (purge-coverage
+- Schema (additive, core **0005**): table `idempotency_keys`, six revision
+  columns (`integer NOT NULL DEFAULT 0`). Owner of `idempotency_keys`: feed.
+- `account/purge/purge.ts` must delete `idempotency_keys` rows (purge-coverage
   reads every `user_id`): **not my file, asked of the coordinator.**
 - Bindings/queues/crons: **none**. Routes: wiring only (A2, A3, backlog,
   Settings, Notifications, unsubscribe).
@@ -78,7 +78,7 @@ All vitest `worker` unless named; no new Playwright spec (no new flow).
 - `submitVerdict`, backlog over a kit: a stale revision writes no verdict,
   audience, tag, flag or effort. Attach, backlog create, photo: a repeat
   key after Retract or Delete photo makes nothing and answers the target.
-- `purge`: no `create_keys` row is left. `ui`: each switch sends its
+- `purge`: no `idempotency_keys` row is left. `ui`: each switch sends its
   revision, keeps the returned one, shows the refusal; A3 and backlog
   send theirs; KitPicker's RETIRED mark and order; the save ask's line.
 - `verification-class`: the nine rows move off `{ open }` (after #1376's

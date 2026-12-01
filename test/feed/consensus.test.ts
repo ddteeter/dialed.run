@@ -3,10 +3,13 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { compactConditions as compactConditionsUnsynced } from "../../src/modules/feed/consensus/compact-conditions";
 import { conditionsHomeStatement } from "../../src/modules/feed/consensus/home";
-import { setCountInTotals } from "../../src/modules/onboarding/aggregate-prefs";
+import {
+  countsInTotals,
+  setCountInTotals,
+} from "../../src/modules/onboarding/aggregate-prefs";
 import { newUlid } from "../../src/lib/ids";
 import { pointConditions } from "./conditions-fixture";
 import {
@@ -538,8 +541,10 @@ describe("yourConditionsConsensus: the floor and the window", () => {
 Turned off through Settings › Privacy's one writer.
 */
 async function optOut(userId: string): Promise<void> {
-  await setCountInTotals(drizzle(env.DIALED_CORE), userId, {
+  const { revision } = await countsInTotals(primaryCoreDb(), userId);
+  await setCountInTotals(primaryCoreDb(), userId, {
     countInTotals: false,
+    seenRevision: revision,
   });
 }
 
@@ -565,8 +570,10 @@ describe("the totals switch covers the block (U2 folded into count_in_totals)", 
   it("counts a runner who turned totals back on, and one with no profile row", async () => {
     const back = await runner();
     await optOut(back);
-    await setCountInTotals(drizzle(env.DIALED_CORE), back, {
+    const { revision } = await countsInTotals(primaryCoreDb(), back);
+    await setCountInTotals(primaryCoreDb(), back, {
       countInTotals: true,
+      seenRevision: revision,
     });
     // Nothing creates a profile at signup: no row is counted, as the
     // column's default says.

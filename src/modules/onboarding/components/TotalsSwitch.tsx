@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { JSX } from "react";
 
-import type { CountInTotalsChoice } from "../inputs";
+import type { CountInTotalsPress, CountInTotalsState } from "../inputs";
 import { SavedSwitchRow } from "./saved-switch";
 
 /**
@@ -38,11 +38,19 @@ export const TOTALS_OFF_UNCONFIRMED =
 type TotalsSwitchProps = Readonly<{
   initial: boolean;
   /**
+  The switch's revision as loaded (design 321, #1403).
+  */
+  initialRevision: number;
+  /**
   Whether the runner's address is confirmed, which picks the lines.
   */
   isVerified: boolean;
-  save: (input: { data: CountInTotalsChoice }) => Promise<unknown>;
+  save: (input: { data: CountInTotalsPress }) => Promise<CountInTotalsState>;
   onSaved?: ((isCounted: boolean) => void) | undefined;
+  /**
+  Re-reads the page after a press the switch had moved on from.
+  */
+  onStale?: (() => void) | undefined;
   /**
   The screen's one status region, when the screen has one (`SwitchStatus`).
   */
@@ -78,9 +86,13 @@ export function TotalsSwitch(props: TotalsSwitchProps): JSX.Element {
         name="countInTotals"
         label={TOTALS_LABEL}
         initial={props.initial}
+        initialRevision={props.initialRevision}
         describedBy={hintId}
-        save={(countInTotals) => props.save({ data: { countInTotals } })}
+        save={(countInTotals, seenRevision) =>
+          props.save({ data: { countInTotals, seenRevision } })
+        }
         onSaved={props.onSaved}
+        onStale={props.onStale}
         onAnnounce={props.onAnnounce}
       >
         {(isOn) => (

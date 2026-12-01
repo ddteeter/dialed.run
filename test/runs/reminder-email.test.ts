@@ -23,7 +23,6 @@ import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbo
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { handleImportsBatch } from "../../src/modules/runs/consumer";
 import type { ConsumerDeps } from "../../src/modules/runs/consumer";
-import { coreDb } from "../../src/modules/runs/core-db";
 import { emailDebt } from "../../src/modules/email";
 import {
   REMINDER_EMAIL_DELAY_S,
@@ -214,7 +213,7 @@ describe("owedReminderEmail: whether a landing owes the email", () => {
 });
 
 function core() {
-  return coreDb();
+  return primaryCoreDb();
 }
 
 async function connectedRunner(

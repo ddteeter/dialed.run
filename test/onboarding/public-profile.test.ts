@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { outfitEntries, userProfiles } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
   PUBLIC_DEFAULT_NEEDS_PROFILE,
   publicProfileInput,
@@ -63,6 +64,43 @@ const REFUSED = {
   ],
 };
 
+/**
+ * A press from a page loaded just now: it holds each control's revision
+ * as stored (design 321, #1403).
+ */
+async function loaded(userId: string) {
+  const { revisions } = await currentSettings(coreDb(), userId);
+  return revisions;
+}
+
+async function switchProfile(
+  userId: string,
+  choice: { publicProfile: boolean } | { publicCloset: boolean },
+) {
+  const revisions = await loaded(userId);
+  const seenRevision =
+    "publicProfile" in choice
+      ? revisions.publicProfile
+      : revisions.publicCloset;
+  return setPublicProfile(
+    coreDb(),
+    userId,
+    { ...choice, seenRevision },
+    noPurge,
+  );
+}
+
+async function share(
+  userId: string,
+  defaultAudience: "private" | "runners" | "world",
+) {
+  const revisions = await loaded(userId);
+  return saveSharing(coreDb(), userId, {
+    defaultAudience,
+    seenRevision: revisions.defaultAudience,
+  });
+}
+
 beforeEach(async () => {
   await resetTables();
 });
@@ -70,11 +108,11 @@ beforeEach(async () => {
 describe("saveSharing", () => {
   it("saves a shared or private default for a runner with no row, as any upsert does", async () => {
     const userId = newUlid();
-    await saveSharing(coreDb(), userId, { defaultAudience: "private" });
+    await share(userId, "private");
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "private",
     });
-    await saveSharing(coreDb(), userId, { defaultAudience: "runners" });
+    await share(userId, "runners");
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "runners",
     });
@@ -83,9 +121,7 @@ describe("saveSharing", () => {
   it("refuses a PUBLIC default while the profile is off, on the field, and writes nothing", async () => {
     const userId = await makeUser({ defaultAudience: "private" });
 
-    const refusal = await refusalOf(
-      saveSharing(coreDb(), userId, { defaultAudience: "world" }),
-    );
+    const refusal = await refusalOf(share(userId, "world"));
     expect(refusal).toMatchObject(REFUSED);
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "private",
@@ -94,29 +130,25 @@ describe("saveSharing", () => {
 
   it("refuses a PUBLIC default for a runner with no row, and creates none", async () => {
     const userId = newUlid();
-    const refusal = await refusalOf(
-      saveSharing(coreDb(), userId, { defaultAudience: "world" }),
-    );
+    const refusal = await refusalOf(share(userId, "world"));
     expect(refusal).toMatchObject(REFUSED);
     expect(await profileOf(userId)).toBeUndefined();
   });
 
   it("saves a PUBLIC default once the profile is public", async () => {
     const userId = await makeUser();
-    await setPublicProfile(coreDb(), userId, { publicProfile: true }, noPurge);
+    await switchProfile(userId, { publicProfile: true });
 
-    await saveSharing(coreDb(), userId, { defaultAudience: "world" });
+    await share(userId, "world");
     expect(await profileOf(userId)).toMatchObject({ defaultAudience: "world" });
   });
 
   it("refuses for the runner whose profile is off, not for another runner's", async () => {
     const open = await makeUser();
     const closed = await makeUser({ defaultAudience: "private" });
-    await setPublicProfile(coreDb(), open, { publicProfile: true }, noPurge);
+    await switchProfile(open, { publicProfile: true });
 
-    const refusal = await refusalOf(
-      saveSharing(coreDb(), closed, { defaultAudience: "world" }),
-    );
+    const refusal = await refusalOf(share(closed, "world"));
     expect(refusal).toMatchObject(REFUSED);
     expect(await profileOf(open)).toMatchObject({ defaultAudience: "runners" });
   });
@@ -125,53 +157,35 @@ describe("saveSharing", () => {
 describe("setPublicProfile", () => {
   it("turns the profile on for a runner with no row, closet off, default shared", async () => {
     const userId = newUlid();
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: true },
-        noPurge,
-      ),
-    ).toStrictEqual({
+    expect(await switchProfile(userId, { publicProfile: true })).toStrictEqual({
       publicProfile: true,
       publicCloset: false,
       defaultAudience: "runners",
+      revisions: { publicProfile: 1, publicCloset: 0, defaultAudience: 0 },
     });
   });
 
   it("keeps Show my closet while the profile is off, and the profile while the closet changes", async () => {
     const userId = await makeUser();
-    expect(
-      await setPublicProfile(coreDb(), userId, { publicCloset: true }, noPurge),
-    ).toMatchObject({ publicProfile: false, publicCloset: true });
+    expect(await switchProfile(userId, { publicCloset: true })).toMatchObject({
+      publicProfile: false,
+      publicCloset: true,
+    });
 
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: true },
-        noPurge,
-      ),
-    ).toMatchObject({ publicProfile: true, publicCloset: true });
+    expect(await switchProfile(userId, { publicProfile: true })).toMatchObject({
+      publicProfile: true,
+      publicCloset: true,
+    });
 
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicCloset: false },
-        noPurge,
-      ),
-    ).toMatchObject({ publicProfile: true, publicCloset: false });
+    expect(await switchProfile(userId, { publicCloset: false })).toMatchObject({
+      publicProfile: true,
+      publicCloset: false,
+    });
 
-    await setPublicProfile(coreDb(), userId, { publicCloset: true }, noPurge);
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: false },
-        noPurge,
-      ),
-    ).toMatchObject({ publicProfile: false, publicCloset: true });
+    await switchProfile(userId, { publicCloset: true });
+    expect(await switchProfile(userId, { publicProfile: false })).toMatchObject(
+      { publicProfile: false, publicCloset: true },
+    );
     expect(await profileOf(userId)).toMatchObject({
       publicProfile: false,
       publicCloset: true,
@@ -180,26 +194,23 @@ describe("setPublicProfile", () => {
 
   it("moves a PUBLIC default to SHARED when the profile goes off, and leaves PUBLIC kits public", async () => {
     const userId = await makeUser();
-    await setPublicProfile(coreDb(), userId, { publicProfile: true }, noPurge);
-    await saveSharing(coreDb(), userId, { defaultAudience: "world" });
+    await switchProfile(userId, { publicProfile: true });
+    await share(userId, "world");
     const kit = await makeEntry({
       userId,
       runId: await makeRun({ userId }),
       audience: "world",
     });
 
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: false },
-        noPurge,
-      ),
-    ).toStrictEqual({
-      publicProfile: false,
-      publicCloset: false,
-      defaultAudience: "runners",
-    });
+    expect(await switchProfile(userId, { publicProfile: false })).toStrictEqual(
+      {
+        publicProfile: false,
+        publicCloset: false,
+        defaultAudience: "runners",
+        // The default moved, so its revision moved with it.
+        revisions: { publicProfile: 2, publicCloset: 0, defaultAudience: 2 },
+      },
+    );
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "runners",
     });
@@ -210,50 +221,205 @@ describe("setPublicProfile", () => {
     const quiet = await makeUser({ defaultAudience: "private" });
     const open = await makeUser({ defaultAudience: "runners" });
     for (const userId of [quiet, open]) {
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: true },
-        noPurge,
-      );
+      await switchProfile(userId, { publicProfile: true });
     }
 
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        quiet,
-        { publicProfile: false },
-        noPurge,
-      ),
-    ).toMatchObject({ defaultAudience: "private" });
-    expect(
-      await setPublicProfile(coreDb(), open, { publicProfile: false }, noPurge),
-    ).toMatchObject({ defaultAudience: "runners" });
+    expect(await switchProfile(quiet, { publicProfile: false })).toMatchObject({
+      defaultAudience: "private",
+    });
+    expect(await switchProfile(open, { publicProfile: false })).toMatchObject({
+      defaultAudience: "runners",
+    });
   });
 
   it("keeps a PUBLIC default while the profile stays on", async () => {
     const userId = await makeUser();
-    await setPublicProfile(coreDb(), userId, { publicProfile: true }, noPurge);
-    await saveSharing(coreDb(), userId, { defaultAudience: "world" });
+    await switchProfile(userId, { publicProfile: true });
+    await share(userId, "world");
 
-    expect(
-      await setPublicProfile(
-        coreDb(),
-        userId,
-        { publicProfile: true },
-        noPurge,
-      ),
-    ).toMatchObject({ defaultAudience: "world" });
-    expect(
-      await setPublicProfile(coreDb(), userId, { publicCloset: true }, noPurge),
-    ).toMatchObject({ defaultAudience: "world" });
+    expect(await switchProfile(userId, { publicProfile: true })).toMatchObject({
+      defaultAudience: "world",
+    });
+    expect(await switchProfile(userId, { publicCloset: true })).toMatchObject({
+      defaultAudience: "world",
+    });
   });
 
   it("changes only the runner it was given", async () => {
     const userId = await makeUser();
     const other = await makeUser();
-    await setPublicProfile(coreDb(), userId, { publicProfile: true }, noPurge);
+    await switchProfile(userId, { publicProfile: true });
     expect(await profileOf(other)).toMatchObject({ publicProfile: false });
+  });
+});
+
+describe("a press held to the revision its page saw (design 321, #1403)", () => {
+  const CHANGED = changedSinceLoaded().message;
+
+  it("refuses a late duplicate of an earlier on after the profile went off, and leaves it off", async () => {
+    const userId = await makeUser();
+    const earlierOn = { publicProfile: true, seenRevision: 0 };
+    await setPublicProfile(coreDb(), userId, earlierOn, noPurge);
+    await switchProfile(userId, { publicProfile: false });
+    await switchProfile(userId, { publicProfile: true });
+    await switchProfile(userId, { publicProfile: false });
+
+    await expect(
+      setPublicProfile(
+        coreDb(),
+        userId,
+        { publicProfile: true, seenRevision: 2 },
+        noPurge,
+      ),
+    ).rejects.toThrow(CHANGED);
+    expect(await profileOf(userId)).toMatchObject({
+      publicProfile: false,
+      publicProfileRevision: 4,
+    });
+  });
+
+  it("purges nothing for a press that wrote nothing", async () => {
+    const userId = await makeUser();
+    await switchProfile(userId, { publicProfile: true });
+    const purged: unknown[] = [];
+    await setPublicProfile(
+      coreDb(),
+      userId,
+      { publicProfile: true, seenRevision: 0 },
+      (tags) => {
+        purged.push(tags);
+      },
+    );
+    expect(purged).toStrictEqual([]);
+  });
+
+  it("answers a retry of a press that landed with the group as it stands", async () => {
+    const userId = await makeUser();
+    const on = { publicCloset: true, seenRevision: 0 };
+    await setPublicProfile(coreDb(), userId, on, noPurge);
+    expect(await setPublicProfile(coreDb(), userId, on, noPurge)).toStrictEqual(
+      {
+        publicProfile: false,
+        publicCloset: true,
+        defaultAudience: "runners",
+        revisions: { publicProfile: 0, publicCloset: 1, defaultAudience: 0 },
+      },
+    );
+  });
+
+  it("holds each switch to its own revision, so one never refuses the other", async () => {
+    const userId = await makeUser();
+    await setPublicProfile(
+      coreDb(),
+      userId,
+      { publicProfile: true, seenRevision: 0 },
+      noPurge,
+    );
+    expect(
+      await setPublicProfile(
+        coreDb(),
+        userId,
+        { publicCloset: true, seenRevision: 0 },
+        noPurge,
+      ),
+    ).toMatchObject({
+      publicProfile: true,
+      publicCloset: true,
+      revisions: { publicProfile: 1, publicCloset: 1, defaultAudience: 0 },
+    });
+  });
+
+  it("makes no row for a press that saw a revision a missing row cannot have", async () => {
+    const userId = newUlid();
+    await expect(
+      setPublicProfile(
+        coreDb(),
+        userId,
+        { publicProfile: true, seenRevision: 1 },
+        noPurge,
+      ),
+    ).rejects.toThrow(CHANGED);
+    expect(await profileOf(userId)).toBeUndefined();
+  });
+
+  it("answers a missing row's defaults for a press asking what they already are", async () => {
+    expect(
+      await setPublicProfile(
+        coreDb(),
+        newUlid(),
+        { publicCloset: false, seenRevision: 3 },
+        noPurge,
+      ),
+    ).toStrictEqual({
+      publicProfile: false,
+      publicCloset: false,
+      defaultAudience: "runners",
+      revisions: { publicProfile: 0, publicCloset: 0, defaultAudience: 0 },
+    });
+  });
+
+  it("refuses a late duplicate of an earlier SHARED default after PRIVATE, SHARED and PRIVATE", async () => {
+    const userId = await makeUser({ defaultAudience: "private" });
+    await share(userId, "runners");
+    const earlierShared = {
+      defaultAudience: "runners",
+      seenRevision: 0,
+    } as const;
+    await share(userId, "private");
+    await share(userId, "runners");
+    await share(userId, "private");
+
+    await expect(saveSharing(coreDb(), userId, earlierShared)).rejects.toThrow(
+      CHANGED,
+    );
+    expect(await profileOf(userId)).toMatchObject({
+      defaultAudience: "private",
+      defaultAudienceRevision: 4,
+    });
+  });
+
+  it("answers each save with the revision it left, and a retry of a landed one with the same", async () => {
+    const userId = await makeUser();
+    const press = { defaultAudience: "private", seenRevision: 0 } as const;
+    expect(await saveSharing(coreDb(), userId, press)).toStrictEqual({
+      revision: 1,
+    });
+    expect(await saveSharing(coreDb(), userId, press)).toStrictEqual({
+      revision: 1,
+    });
+  });
+
+  it("refuses a stale PUBLIC default as changed, while the profile is on", async () => {
+    const userId = await makeUser();
+    await switchProfile(userId, { publicProfile: true });
+    await share(userId, "private");
+
+    await expect(
+      saveSharing(coreDb(), userId, {
+        defaultAudience: "world",
+        seenRevision: 0,
+      }),
+    ).rejects.toThrow(CHANGED);
+    expect(await profileOf(userId)).toMatchObject({
+      defaultAudience: "private",
+    });
+  });
+
+  it("refuses a first save over a row whose default has moved since", async () => {
+    const userId = await makeUser();
+    await share(userId, "private");
+    await expect(
+      saveSharing(coreDb(), userId, {
+        defaultAudience: "world",
+        seenRevision: 0,
+      }),
+    ).rejects.toMatchObject(REFUSED);
+    await expect(
+      saveSharing(coreDb(), userId, {
+        defaultAudience: "runners",
+        seenRevision: 0,
+      }),
+    ).rejects.toThrow(CHANGED);
   });
 });
 
@@ -268,8 +434,8 @@ describe("currentSettings reads the switches and the handle", () => {
 
   it("as stored", async () => {
     const userId = await makeUser({ username: "maya_runs" });
-    await setPublicProfile(coreDb(), userId, { publicProfile: true }, noPurge);
-    await setPublicProfile(coreDb(), userId, { publicCloset: true }, noPurge);
+    await switchProfile(userId, { publicProfile: true });
+    await switchProfile(userId, { publicCloset: true });
     expect(await currentSettings(coreDb(), userId)).toMatchObject({
       publicProfile: true,
       publicCloset: true,
@@ -313,18 +479,21 @@ describe("sharingDefaultRule", () => {
 });
 
 describe("publicProfileInput", () => {
-  it("takes one switch at a time, and nothing else", () => {
-    expect(publicProfileInput.parse({ publicProfile: true })).toStrictEqual({
-      publicProfile: true,
-    });
-    expect(publicProfileInput.parse({ publicCloset: false })).toStrictEqual({
-      publicCloset: false,
-    });
+  it("takes one switch at a time with the revision it saw, and nothing else", () => {
+    expect(
+      publicProfileInput.parse({ publicProfile: true, seenRevision: 2 }),
+    ).toStrictEqual({ publicProfile: true, seenRevision: 2 });
+    expect(
+      publicProfileInput.parse({ publicCloset: false, seenRevision: 0 }),
+    ).toStrictEqual({ publicCloset: false, seenRevision: 0 });
     for (const refused of [
       {},
-      { publicProfile: true, publicCloset: true },
-      { publicProfile: "yes" },
-      { publicCloset: true, defaultAudience: "world" },
+      { publicProfile: true },
+      { publicCloset: false },
+      { publicProfile: true, publicCloset: true, seenRevision: 0 },
+      { publicProfile: "yes", seenRevision: 0 },
+      { publicCloset: true, seenRevision: -1 },
+      { publicCloset: true, defaultAudience: "world", seenRevision: 0 },
     ]) {
       expect(publicProfileInput.safeParse(refused).success).toBe(false);
     }
