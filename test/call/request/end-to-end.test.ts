@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { env } from "../../../src/env";
+import { env, primaryCoreDb } from "../../../src/env";
 import { runDraftSchema } from "../../../src/lib/contracts/runs";
 import type { Garment, VerdictValue } from "../../../src/lib/contracts";
 import { newUlid, ulidSchema } from "../../../src/lib/ids";
@@ -62,7 +62,7 @@ async function aCalibratedRunner(thermalLevel: number): Promise<string> {
 }
 
 async function aPiece(userId: string, garment: Garment): Promise<string> {
-  const piece = await createItem(core(), userId, garment);
+  const piece = await createItem(primaryCoreDb(), userId, garment);
   return piece.id;
 }
 
@@ -90,7 +90,7 @@ async function logged(userId: string, outing: Outing): Promise<void> {
     title: "Morning run",
     ...HOME,
   });
-  const run = await createManualRun(core(), userId, draft);
+  const run = await createManualRun(primaryCoreDb(), userId, draft);
   const runId = ulidSchema.parse(run.id);
   await (outing.typedC === undefined
     ? attachObservation(runId)
