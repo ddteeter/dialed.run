@@ -1,0 +1,592 @@
+[
+  {
+    "url": "https://www.cieleathletics.com/products/ortshirt-wwm026-trooper",
+    "name": ["ORTShirt - WWM 026", "ORTShirt", "ORTShirt WWM 026"],
+    "colourways": ["Trooper"],
+    "brand": ["Ciele", "Ciele Athletics"],
+    "category": ["top"],
+    "type": ["tee"],
+    "layer": ["base", null],
+    "weight": ["heavy"],
+    "fabric": ["cotton"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "composition : 100% recycled cotton",
+      "materials": [
+        {
+          "material": "recycled cotton",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://districtvision.com/products/cordura-socks-olive",
+    "name": ["Cordura Socks"],
+    "colourways": ["Olive"],
+    "brand": ["District Vision"],
+    "category": ["socks"],
+    "type": ["socks"],
+    "layer": [null],
+    "weight": [null],
+    "fabric": ["blend"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "55% Cotton, 43% Nylon, 2% Polyurethane",
+      "materials": [
+        {
+          "material": "cotton",
+          "pct": 55
+        },
+        {
+          "material": "nylon",
+          "pct": 43
+        },
+        {
+          "material": "polyurethane",
+          "pct": 2
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.janji.com/products/ms-repeat-merino-tech-tee",
+    "name": [
+      "M's Repeat Merino Tech Tee",
+      "Repeat Merino Tech Tee",
+      "Men's Repeat Merino Tech Tee",
+      "Repeat Merino Tee"
+    ],
+    "colourways": [],
+    "brand": ["Janji"],
+    "category": ["top"],
+    "type": ["tee"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["blend"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "47% 17.5μ merino wool, 38% 37.5® nylon, 15% nylon",
+      "materials": [
+        {
+          "material": "merino wool",
+          "pct": 47
+        },
+        {
+          "material": "nylon",
+          "pct": 38
+        },
+        {
+          "material": "nylon",
+          "pct": 15
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://pathprojects.com/products/graves-px-shell-jacket-1-0",
+    "name": ["Graves PX Shell Jacket", "Graves PX Shell Jacket 1.0"],
+    "colourways": ["Black"],
+    "brand": ["Path Projects"],
+    "category": ["top"],
+    "type": ["jacket"],
+    "layer": ["outer"],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [true],
+    "waterResistant": [true],
+    "composition": {
+      "verbatim": "Toray Primeflex™: 100% polyester",
+      "materials": [
+        {
+          "material": "polyester",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://runinrabbit.com/products/chaser-track-pant-mens-4",
+    "name": [
+      "Chaser Track Pants",
+      "Chaser Track Pant",
+      "Men's Chaser Track Pants",
+      "Chaser Track Pants | New York"
+    ],
+    "colourways": ["New York"],
+    "brand": ["rabbit", "runinrabbit"],
+    "category": ["bottom"],
+    "type": [null],
+    "layer": ["outer", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "PacerWeaveTM body: 91% recycled polyester & 9% spandex",
+      "materials": [
+        {
+          "material": "polyester",
+          "pct": 91
+        },
+        {
+          "material": "spandex",
+          "pct": 9
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.satisfyrunning.com/products/mothtech-t-shirt-agedblack-1",
+    "name": [null],
+    "colourways": [],
+    "brand": ["Satisfy", "Satisfy Running", null],
+    "category": [null],
+    "type": [null],
+    "layer": [null],
+    "weight": [null],
+    "fabric": [null],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": null
+  },
+  {
+    "url": "https://www.soarrunning.com/products/ss5m-blk1-run-shorts-black",
+    "name": ["Run Shorts", "Men's Run Shorts"],
+    "colourways": ["Black"],
+    "brand": ["SOAR", "SOAR Running"],
+    "category": ["bottom"],
+    "type": ["shorts"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Shell 88% PA 12% EL",
+      "materials": [
+        {
+          "material": "PA",
+          "pct": 88
+        },
+        {
+          "material": "EL",
+          "pct": 12
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.soarrunning.com/products/ss22m-blk-wooltech-half-tights-black",
+    "name": ["WoolTech Half Tights", "Men's WoolTech Half Tights"],
+    "colourways": ["Black"],
+    "brand": ["SOAR", "SOAR Running"],
+    "category": ["bottom"],
+    "type": ["halfTights"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Main: 49% PA, 27% EA, 24% WV",
+      "materials": [
+        {
+          "material": "PA",
+          "pct": 49
+        },
+        {
+          "material": "EA",
+          "pct": 27
+        },
+        {
+          "material": "WV",
+          "pct": 24
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
+    "name": ["Van Cortlandt Tee", "Men's Van Cortlandt Tee"],
+    "colourways": [],
+    "brand": ["Tracksmith"],
+    "category": ["top"],
+    "type": ["tee"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "2:09 Mesh: 82% Polyester, 18% Spandex, 145gsm",
+      "materials": [
+        {
+          "material": "polyester",
+          "pct": 82
+        },
+        {
+          "material": "spandex",
+          "pct": 18
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://tracksmith.com/nr/products/m-bislett-pants",
+    "name": ["Bislett Pants", "Men's Bislett Pants"],
+    "colourways": [],
+    "brand": ["Tracksmith"],
+    "category": ["bottom"],
+    "type": [null],
+    "layer": ["outer", null],
+    "weight": ["mid", null],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [true],
+    "composition": {
+      "verbatim": "Eliot Stretch: 63% Nylon / 31% Polyester / 6% Elastane, 180 gsm",
+      "materials": [
+        {
+          "material": "nylon",
+          "pct": 63
+        },
+        {
+          "material": "polyester",
+          "pct": 31
+        },
+        {
+          "material": "elastane",
+          "pct": 6
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://na.icebreaker.com/en-us/products/mens-150-merinofine-ace-long-sleeve-tee-ib0a57lw0n1",
+    "name": [
+      "Men's 150 MerinoFine™ Ace Long Sleeve Tee",
+      "150 MerinoFine Ace Long Sleeve Tee",
+      "MerinoFine Ace Long Sleeve Tee"
+    ],
+    "colourways": ["Grey Plum"],
+    "brand": ["icebreaker"],
+    "category": ["top"],
+    "type": ["longSleeve"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["merino"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "100% merino wool",
+      "materials": [
+        {
+          "material": "merino wool",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://na.icebreaker.com/en-us/products/mens-merino-150-tech-lite-short-sleeve-tee-forest-footsteps-ib0a57jz0nq",
+    "name": [
+      "Men's Merino 150 Tech Lite Short Sleeve Tee Forest Footsteps",
+      "Merino 150 Tech Lite Short Sleeve Tee Forest Footsteps",
+      "Men's Merino 150 Tech Lite Short Sleeve Tee",
+      "Merino 150 Tech Lite Short Sleeve Tee"
+    ],
+    "colourways": ["Bay Heather"],
+    "brand": ["icebreaker"],
+    "category": ["top"],
+    "type": ["tee"],
+    "layer": ["base", null],
+    "weight": ["light", "mid"],
+    "fabric": ["merino"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "100% Merino wool exclusive of decoration",
+      "materials": [
+        {
+          "material": "merino wool",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.smartwool.com/en-us/products/mens-classic-thermal-merino-base-layer-crew-sw016369",
+    "name": [null],
+    "colourways": [],
+    "brand": ["Smartwool", null],
+    "category": [null],
+    "type": [null],
+    "layer": [null],
+    "weight": [null],
+    "fabric": [null],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": null
+  },
+  {
+    "url": "https://www.smartwool.com/en-us/products/mens-classic-thermal-merino-base-layer-bottom-sw016361",
+    "name": [
+      "Men's Classic Thermal Merino Base Layer Bottom",
+      "Classic Thermal Merino Base Layer Bottom"
+    ],
+    "colourways": [],
+    "brand": ["Smartwool"],
+    "category": ["bottom"],
+    "type": ["tights", null],
+    "layer": ["base"],
+    "weight": ["mid"],
+    "fabric": ["merino"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Made with 100% Merino wool",
+      "materials": [
+        {
+          "material": "merino wool",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.smartwool.com/en-us/products/thermal-merino-reversible-headband-sw0sc969",
+    "name": ["Thermal Merino Reversible Headband"],
+    "colourways": [],
+    "brand": ["Smartwool"],
+    "category": ["headwear"],
+    "type": ["headband"],
+    "layer": [null],
+    "weight": [null],
+    "fabric": ["merino"],
+    "windResistant": [true, null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "100% Merino Wool. Exclusive of Decoration.",
+      "materials": [
+        {
+          "material": "merino wool",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.nike.com/t/run-lightweight-running-crew-socks-1-pair-NJFhFI9M/HV6919-010",
+    "name": [
+      "Run Lightweight",
+      "Run Lightweight Running Crew Socks",
+      "Run Lightweight Running Crew Socks (1 Pair)"
+    ],
+    "colourways": [],
+    "brand": ["Nike"],
+    "category": ["socks"],
+    "type": ["socks"],
+    "layer": [null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "50% nylon/45% polyester/5% spandex",
+      "materials": [
+        {
+          "material": "nylon",
+          "pct": 50
+        },
+        {
+          "material": "polyester",
+          "pct": 45
+        },
+        {
+          "material": "spandex",
+          "pct": 5
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.nike.com/t/run-wool-running-crew-socks-1-pair-ajIi5eaK/IF2509-010",
+    "name": [
+      "Run Wool",
+      "Run Wool Running Crew Socks",
+      "Run Wool Running Crew Socks (1 Pair)"
+    ],
+    "colourways": [],
+    "brand": ["Nike"],
+    "category": ["socks"],
+    "type": ["socks"],
+    "layer": [null],
+    "weight": [null],
+    "fabric": ["blend"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "59% wool/20% nylon/16% polyester/5% spandex",
+      "materials": [
+        {
+          "material": "wool",
+          "pct": 59
+        },
+        {
+          "material": "nylon",
+          "pct": 20
+        },
+        {
+          "material": "polyester",
+          "pct": 16
+        },
+        {
+          "material": "spandex",
+          "pct": 5
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.nike.com/t/pacer-womens-therma-fit-running-gloves-7oVknQPj",
+    "name": [
+      "Pacer",
+      "Pacer Women's Therma-FIT Running Gloves",
+      "Pacer Therma-FIT Running Gloves"
+    ],
+    "colourways": [],
+    "brand": ["Nike"],
+    "category": ["gloves"],
+    "type": ["gloves"],
+    "layer": [null],
+    "weight": ["mid"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Palm: 81% polyester, 9% spandex, 6% nylon, 4% polyurethane",
+      "materials": [
+        {
+          "material": "polyester",
+          "pct": 81
+        },
+        {
+          "material": "spandex",
+          "pct": 9
+        },
+        {
+          "material": "nylon",
+          "pct": 6
+        },
+        {
+          "material": "polyurethane",
+          "pct": 4
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://arcteryx.com/ca/en/shop/mens/cerium-hoody-0521",
+    "name": ["Cerium Hoody", "Cerium Hoody Men's", "Men's Cerium Hoody"],
+    "colourways": ["Dark Jade"],
+    "brand": ["Arc'teryx", "Arcteryx"],
+    "category": ["top"],
+    "type": ["jacket", null],
+    "layer": ["mid"],
+    "weight": ["light"],
+    "fabric": ["down"],
+    "windResistant": [true],
+    "waterResistant": [true],
+    "composition": {
+      "verbatim": "Body: Arato™ 15, recycled N6 microrip, jigger dyed - 100% Recycled Nylon",
+      "materials": [
+        {
+          "material": "recycled nylon",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://arcteryx.com/ca/en/shop/mens/alpha-sv-jacket-9989",
+    "name": [
+      "Alpha SV Jacket",
+      "Alpha SV Jacket Men's",
+      "Men's Alpha SV Jacket"
+    ],
+    "colourways": ["Spotlight"],
+    "brand": ["Arc'teryx", "Arcteryx"],
+    "category": ["top"],
+    "type": ["jacket"],
+    "layer": ["outer"],
+    "weight": ["light", null],
+    "fabric": ["synthetic"],
+    "windResistant": [true],
+    "waterResistant": [true],
+    "composition": {
+      "verbatim": "Body: 100d 3L GORE-TEX® PRO ePE, recycled plain weave, 136 gsm, FC0 DWR - 100% Nylon with ePE and PU Membrane 100% Nylon Backing",
+      "materials": [
+        {
+          "material": "nylon",
+          "pct": 100
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.on.com/en-us/products/performance-t-m-1me1023/mens/verdite-apollo-apparel-1ME10235425",
+    "name": ["Performance-T", "Men's Performance-T"],
+    "colourways": ["Grey & Green", "Verdite & Apollo", "Verdite/Apollo"],
+    "brand": ["On", "On Running"],
+    "category": ["top"],
+    "type": ["tee"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Front: Polyester 90%, Elastane 10%.",
+      "materials": [
+        {
+          "material": "polyester",
+          "pct": 90
+        },
+        {
+          "material": "elastane",
+          "pct": 10
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://www.on.com/en-us/products/7-performance-shorts-1mf1010/mens/black-apparel-1MF10100553",
+    "name": ["7\" Performance Shorts", "Men's 7\" Performance Shorts"],
+    "colourways": ["Black"],
+    "brand": ["On", "On Running"],
+    "category": ["bottom"],
+    "type": ["shorts"],
+    "layer": ["base", null],
+    "weight": ["light"],
+    "fabric": ["synthetic"],
+    "windResistant": [null],
+    "waterResistant": [null],
+    "composition": {
+      "verbatim": "Front: Polyamide 86%, Elastane 14%.",
+      "materials": [
+        {
+          "material": "polyamide",
+          "pct": 86
+        },
+        {
+          "material": "elastane",
+          "pct": 14
+        }
+      ]
+    }
+  }
+]

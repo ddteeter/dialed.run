@@ -24,9 +24,13 @@ export function writeReport(params: {
   Plural noun for the log line — "pages", "photos".
   */
   noun: string;
+  /**
+  Where in `eval/` the report goes; `results.md` beside the script by default.
+  */
+  outFile?: string;
 }): void {
   const here = path.dirname(fileURLToPath(params.scriptUrl));
-  const out = path.join(here, "results.md");
+  const out = params.outFile ?? path.join(here, "results.md");
   writeFileSync(out, params.markdown, "utf8");
   console.log(
     `\n${String(params.covered)} of ${String(params.total)} ${params.noun} -> ${out}`,
