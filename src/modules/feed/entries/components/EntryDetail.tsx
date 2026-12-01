@@ -15,6 +15,7 @@ import {
   GarminAttribution,
   Mono,
   PhoneBell,
+  QUIET_PILL,
   Spoken,
   WeatherAttribution,
 } from "../../../../ui";
@@ -78,6 +79,11 @@ export interface EntryDetailProps {
   */
   units: Units;
   shouldPromptVerdict: boolean;
+  /**
+   * Back from Change pieces with the kit saved (Round 65 · 380): "Pieces
+   * saved." under the kit and in the status region.
+   */
+  piecesSaved?: boolean | undefined;
   recordPrompted: (input: { data: { entryId: string } }) => Promise<unknown>;
   /**
   Each photo's delete, on the photo, for the owner only (round 27 #26).
@@ -122,7 +128,9 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   // `entry.id` rather than an `entryId` prop beside it: two sources for one
   // fact is how a route comes to disagree with itself.
   const entryId = entry.id;
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(
+    props.piecesSaved === true ? PIECES_SAVED : "",
+  );
   // "Prompt once on next open, then never again" (packet A3): the prompt
   // showing at all — not the runner acting on it — spends the budget.
   useEffect(() => {
@@ -187,6 +195,10 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
           and Report are other runners' (R58·284). */}
       <Kit items={entry.items} isYoursNext={isOwn && tags.length === 0} />
 
+      {isOwn ? (
+        <KitFoot entryId={entryId} isSaved={props.piecesSaved === true} />
+      ) : undefined}
+
       <Tags tags={tags} />
 
       {/* Not on your own run (round 22, "D Sparse own entry"): Useful is
@@ -202,6 +214,36 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
       )}
 
       <ReportFoot>{isOwn ? undefined : reportAffordance}</ReportFoot>
+    </div>
+  );
+}
+
+/**
+The save's confirmation, on the screen and in its status region.
+*/
+const PIECES_SAVED = "Pieces saved.";
+
+/**
+ * The owner's way to change the kit's pieces, at the foot of its list
+ * (Round 65 · 380, #1258): a QUIET_PILL opening A2 with them pressed.
+ * Back from a save, "Pieces saved." sits above it.
+ */
+function KitFoot({
+  entryId,
+  isSaved,
+}: Readonly<{ entryId: string; isSaved: boolean }>) {
+  return (
+    <div data-part="kit-foot" className="flex flex-col gap-3">
+      {isSaved ? (
+        <p className="m-0 text-small text-label">{PIECES_SAVED}</p>
+      ) : undefined}
+      <Link
+        to="/feed/pieces/$entryId"
+        params={{ entryId }}
+        className={`target ${QUIET_PILL}`}
+      >
+        Change pieces
+      </Link>
     </div>
   );
 }

@@ -7,9 +7,11 @@ import { measuredLine } from "../../../../lib/contracts/measures";
 import { precipClassOf } from "../../../../lib/contracts/temperature";
 import { Bracketed, FieldMessage, Icon, Mono, Sheet } from "../../../../ui";
 import type { Conditions } from "../../../../lib/contracts";
+import { kitChoice } from "../../attach-rules";
 import { uiGroupLabels } from "../../groups";
 import type { UiGroup } from "../../groups";
-import { useIsAtDesk } from "../../kit-push";
+import { isAtDesk, useIsAtDesk } from "../../kit-push";
+import type { AttachContext } from "../attach-context";
 import type { PickerGroup } from "../picker";
 import { PushDone, PushPage, PushTitle } from "./PushPage";
 
@@ -215,7 +217,7 @@ function PieceTile({
 /**
 "Janji Rover Half-zip": the brand, when there is one, then the name.
 */
-function fullName(item: PickerItem): string {
+export function fullName(item: PickerItem): string {
   return item.brand === null ? item.name : `${item.brand} ${item.name}`;
 }
 
@@ -504,6 +506,104 @@ function CategoryChip({
           : `+ ${label} ${String(shown)}`}
       </Mono>
     </button>
+  );
+}
+
+/**
+ * Round 20's rule for a kit, on the picker: there has to be a piece. `send`
+ * gets the kit once it parses; otherwise the schema's own sentence is the
+ * picker's `error` until the next pick (`clear`) or the next send. A2's
+ * Next and Change pieces' Save are both this.
+ */
+export function useKitChoice(send: (itemIds: string[]) => void): {
+  error: string | undefined;
+  clear: () => void;
+  send: (itemIds: readonly string[]) => void;
+} {
+  const [error, setError] = useState<string | undefined>();
+  return {
+    error,
+    clear: () => {
+      setError(undefined);
+    },
+    send: (itemIds) => {
+      const parsed = kitChoice.safeParse(itemIds);
+      if (!parsed.success) {
+        // The schema's own sentence. An empty kit breaks one rule, so
+        // there is one issue; the list is written out whole rather than
+        // indexed, so no guard stands in for an issue a failed parse
+        // always has.
+        setError(String(parsed.error.issues.map((issue) => issue.message)));
+        return;
+      }
+      setError(undefined);
+      send(parsed.data);
+    },
+  };
+}
+
+/**
+ * The picker and the sheet a group opens into, with the filter and the
+ * open group they share. What is picked is the screen's, so it comes in.
+ */
+export function KitChooser({
+  context,
+  picks,
+  units,
+  isOr,
+  onStatus,
+  onPush,
+}: Readonly<{
+  /**
+  The run's conditions and the closet, from A2's read or Change pieces'.
+  */
+  context: Pick<AttachContext, "conditions" | "groups">;
+  picks: {
+    selected: ReadonlySet<string>;
+    onToggle: (itemId: string) => void;
+    error: string | undefined;
+  };
+  units: Units;
+  isOr: boolean;
+  onStatus: (sentence: string) => void;
+  onPush: (group: UiGroup) => void;
+}>): JSX.Element {
+  const { conditions } = context;
+  const [isFiltered, setIsFiltered] = useState(conditions !== undefined);
+  const [sheetGroup, setSheetGroup] = useState<UiGroup | undefined>();
+  const openGroup = context.groups.find((group) => group.group === sheetGroup);
+
+  return (
+    <>
+      <KitList
+        groups={context.groups}
+        conditions={conditions}
+        units={units}
+        isFiltered={isFiltered}
+        onFilter={setIsFiltered}
+        isOr={isOr}
+        selected={picks.selected}
+        onToggle={picks.onToggle}
+        // A list that can grow pushes at the desk (Round 54 · 164.3);
+        // below it the sheet stays as it is.
+        onOpen={(group) => {
+          if (isAtDesk()) onPush(group);
+          else setSheetGroup(group);
+        }}
+        error={picks.error}
+        onStatus={onStatus}
+      />
+      <KitSheet
+        group={openGroup}
+        conditions={conditions}
+        units={units}
+        selected={picks.selected}
+        onToggle={picks.onToggle}
+        onClose={() => {
+          setSheetGroup(undefined);
+        }}
+      />
+    </>
   );
 }
 

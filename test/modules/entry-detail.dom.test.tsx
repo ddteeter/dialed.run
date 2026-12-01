@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { EntryDetail } from "../../src/modules/feed/entries/components/EntryDetail";
+import { QUIET_PILL } from "../../src/ui";
 import {
   COPY_HOLD_MS,
   LINK_COPIED,
@@ -111,6 +112,7 @@ function detail({
     recordPrompted?: () => Promise<unknown>;
     setUseful?: SetUsefulFn;
     report?: boolean;
+    piecesSaved?: boolean;
   };
 } = {}) {
   return (
@@ -121,6 +123,7 @@ function detail({
       entry={entry(overrides)}
       viewerId={"viewerId" in options ? options.viewerId : "01STRANGER"}
       shouldPromptVerdict={options.shouldPrompt ?? false}
+      piecesSaved={options.piecesSaved}
       recordPrompted={options.recordPrompted ?? nothing}
       setUseful={options.setUseful ?? marked}
       reportAffordance={
@@ -699,6 +702,60 @@ function drawnOnly(mark: ReturnType<typeof bracketed>): string[] {
   );
 }
 
+describe("EntryDetail: Change pieces (Round 65 · 380, #1258)", () => {
+  it("offers the owner Change pieces at the foot of the kit, as a quiet pill to the picker", async () => {
+    const { router } = await renderFeedScreen(
+      detail({
+        overrides: { items: [item()], tags: ["hands_cold"] },
+        options: { viewerId: OWNER },
+      }),
+    );
+
+    const change = screen.getByRole("link", { name: "Change pieces" });
+    expect(change).toHaveAttribute("href", "/feed/pieces/01ENTRY");
+    expect(change).toHaveClass("target", ...QUIET_PILL.split(" "));
+    // At the foot of the kit's list, before its tags.
+    expect(partsInOrder()).toStrictEqual([
+      "owner-meta",
+      "run-strip",
+      "kit",
+      "kit-foot",
+      "tags",
+    ]);
+    expect(part("kit-foot")).toContainElement(change);
+    expect(screen.queryByText("Pieces saved.")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
+
+    await userEvent.setup().click(change);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/pieces/01ENTRY");
+    });
+  });
+
+  it("offers it to nobody else", async () => {
+    await renderFeedScreen(detail({ overrides: { items: [item()] } }));
+
+    expect(screen.queryByRole("link", { name: "Change pieces" })).toBeNull();
+    expect(part("kit-foot")).toBeNull();
+  });
+
+  it("says the pieces are saved, over the pill and in the status region, back from a save", async () => {
+    await renderFeedScreen(
+      detail({
+        overrides: { items: [item()] },
+        options: { viewerId: OWNER, piecesSaved: true },
+      }),
+    );
+
+    const foot = part("kit-foot");
+    expect(foot?.textContent).toBe("Pieces saved.Change pieces");
+    expect(
+      within(foot ?? document.body).getByText("Pieces saved."),
+    ).toHaveClass("text-small", "text-label");
+    expect(screen.getByRole("status")).toHaveTextContent(/^Pieces saved\.$/u);
+  });
+});
+
 describe("EntryDetail: Useful and Report", () => {
   it("leaves both off the runner's own entry — they are what others say", async () => {
     await renderFeedScreen(
@@ -707,8 +764,13 @@ describe("EntryDetail: Useful and Report", () => {
 
     expect(screen.queryByRole("button", { name: /Useful/u })).toBeNull();
     expect(part("report")).toBeNull();
-    // The owner meta is the runner's own, above the strip.
-    expect(partsInOrder()).toStrictEqual(["owner-meta", "run-strip"]);
+    // The owner meta is the runner's own, above the strip; the kit's foot
+    // is theirs too, to change the pieces (Round 65 · 380).
+    expect(partsInOrder()).toStrictEqual([
+      "owner-meta",
+      "run-strip",
+      "kit-foot",
+    ]);
   });
 
   it("is Useful on the control-failure pattern, announced in the screen's region", async () => {

@@ -79,6 +79,7 @@ import { Route as DeskReviewPhotoSplatRouteImport } from './routes/desk/review-p
 import { Route as FeedAttachRunIdRouteImport } from './routes/feed/attach.$runId'
 import { Route as FeedEntryEntryIdRouteImport } from './routes/feed/entry.$entryId'
 import { Route as FeedPhotoSplatRouteImport } from './routes/feed/photo.$'
+import { Route as FeedPiecesEntryIdRouteImport } from './routes/feed/pieces.$entryId'
 import { Route as FeedUHandleRouteImport } from './routes/feed/u.$handle'
 import { Route as FeedVerdictEntryIdRouteImport } from './routes/feed/verdict.$entryId'
 import { Route as OgKitEntryIdRouteImport } from './routes/og/kit.$entryId'
@@ -437,6 +438,11 @@ const FeedPhotoSplatRoute = FeedPhotoSplatRouteImport.update({
   path: '/feed/photo/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedPiecesEntryIdRoute = FeedPiecesEntryIdRouteImport.update({
+  id: '/feed/pieces/$entryId',
+  path: '/feed/pieces/$entryId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedUHandleRoute = FeedUHandleRouteImport.update({
   id: '/feed/u/$handle',
   path: '/feed/u/$handle',
@@ -545,6 +551,7 @@ export interface FileRoutesByFullPath {
   '/feed/attach/$runId': typeof FeedAttachRunIdRoute
   '/feed/entry/$entryId': typeof FeedEntryEntryIdRoute
   '/feed/photo/$': typeof FeedPhotoSplatRoute
+  '/feed/pieces/$entryId': typeof FeedPiecesEntryIdRoute
   '/feed/u/$handle': typeof FeedUHandleRoute
   '/feed/verdict/$entryId': typeof FeedVerdictEntryIdRoute
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
@@ -623,6 +630,7 @@ export interface FileRoutesByTo {
   '/feed/attach/$runId': typeof FeedAttachRunIdRoute
   '/feed/entry/$entryId': typeof FeedEntryEntryIdRoute
   '/feed/photo/$': typeof FeedPhotoSplatRoute
+  '/feed/pieces/$entryId': typeof FeedPiecesEntryIdRoute
   '/feed/u/$handle': typeof FeedUHandleRoute
   '/feed/verdict/$entryId': typeof FeedVerdictEntryIdRoute
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
@@ -703,6 +711,7 @@ export interface FileRoutesById {
   '/feed/attach/$runId': typeof FeedAttachRunIdRoute
   '/feed/entry/$entryId': typeof FeedEntryEntryIdRoute
   '/feed/photo/$': typeof FeedPhotoSplatRoute
+  '/feed/pieces/$entryId': typeof FeedPiecesEntryIdRoute
   '/feed/u/$handle': typeof FeedUHandleRoute
   '/feed/verdict/$entryId': typeof FeedVerdictEntryIdRoute
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
@@ -784,6 +793,7 @@ export interface FileRouteTypes {
     | '/feed/attach/$runId'
     | '/feed/entry/$entryId'
     | '/feed/photo/$'
+    | '/feed/pieces/$entryId'
     | '/feed/u/$handle'
     | '/feed/verdict/$entryId'
     | '/og/kit/$entryId'
@@ -862,6 +872,7 @@ export interface FileRouteTypes {
     | '/feed/attach/$runId'
     | '/feed/entry/$entryId'
     | '/feed/photo/$'
+    | '/feed/pieces/$entryId'
     | '/feed/u/$handle'
     | '/feed/verdict/$entryId'
     | '/og/kit/$entryId'
@@ -941,6 +952,7 @@ export interface FileRouteTypes {
     | '/feed/attach/$runId'
     | '/feed/entry/$entryId'
     | '/feed/photo/$'
+    | '/feed/pieces/$entryId'
     | '/feed/u/$handle'
     | '/feed/verdict/$entryId'
     | '/og/kit/$entryId'
@@ -1011,6 +1023,7 @@ export interface RootRouteChildren {
   FeedAttachRunIdRoute: typeof FeedAttachRunIdRoute
   FeedEntryEntryIdRoute: typeof FeedEntryEntryIdRoute
   FeedPhotoSplatRoute: typeof FeedPhotoSplatRoute
+  FeedPiecesEntryIdRoute: typeof FeedPiecesEntryIdRoute
   FeedUHandleRoute: typeof FeedUHandleRoute
   FeedVerdictEntryIdRoute: typeof FeedVerdictEntryIdRoute
   OgKitEntryIdRoute: typeof OgKitEntryIdRoute
@@ -1512,6 +1525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeedPhotoSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feed/pieces/$entryId': {
+      id: '/feed/pieces/$entryId'
+      path: '/feed/pieces/$entryId'
+      fullPath: '/feed/pieces/$entryId'
+      preLoaderRoute: typeof FeedPiecesEntryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feed/u/$handle': {
       id: '/feed/u/$handle'
       path: '/feed/u/$handle'
@@ -1655,6 +1675,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedAttachRunIdRoute: FeedAttachRunIdRoute,
   FeedEntryEntryIdRoute: FeedEntryEntryIdRoute,
   FeedPhotoSplatRoute: FeedPhotoSplatRoute,
+  FeedPiecesEntryIdRoute: FeedPiecesEntryIdRoute,
   FeedUHandleRoute: FeedUHandleRoute,
   FeedVerdictEntryIdRoute: FeedVerdictEntryIdRoute,
   OgKitEntryIdRoute: OgKitEntryIdRoute,
