@@ -535,6 +535,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts attachKitAction": { open: 1404 },
   "feed/functions.ts submitVerdictAction": { open: 1404 },
   "feed/functions.ts saveBacklogRowAction": { open: 1404 },
+  "feed/functions.ts changePiecesAction": { open: 1404 },
   "feed/functions.ts recordVerdictPromptedAction": "claim",
   "feed/functions.ts setUsefulAction": {
     idempotent: "a set, not a toggle, of the runner's own mark",
