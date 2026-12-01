@@ -13,10 +13,15 @@
  * walking the flow is the journey. Nothing else is seeded: the only state
  * this depends on is what the runner types into it.
  */
+import { eq, sql } from "drizzle-orm";
+
+import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
 import { expect, scene, test } from "../support/demo";
 import { answerFind } from "../conformance/feed-support";
+import { userIdOf } from "../conformance/logging-fixtures";
+import { withLocalDb } from "../support/local-db";
 
 // Signed in already, and deliberately NOT past onboarding: the setup leaves
 // this one account unfinished, because walking the flow is the journey.
@@ -327,6 +332,30 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await expect(totals).not.toBeChecked();
   await expect(totals).toHaveAccessibleDescription(
     /^Off\. Your runs leave the guides at the next rebuild, within a month\. They leave Same conditions now/u,
+  );
+  // Design 321 (#1403): a press holds the switch's state as its page saw
+  // it. Another tab turns totals on and off again: the same value, at a
+  // newer revision. This page's press is refused, and the page reads
+  // itself again behind the band.
+  const userId = await userIdOf("onboarding");
+  await withLocalDb(async ({ core }) => {
+    await core
+      .update(userProfiles)
+      .set({
+        countInTotalsRevision: sql`${userProfiles.countInTotalsRevision} + 2`,
+      })
+      .where(eq(userProfiles.userId, userId));
+  });
+  await totals.click();
+  await expect(
+    page
+      .locator("[data-part='totals-optout']")
+      .getByText("This changed since the page loaded."),
+  ).toBeVisible();
+  await expect(totals).not.toBeChecked();
+  await scene(
+    page,
+    "A press from a stale page is refused, and the page reads again",
   );
   // #523: the guides' own section of /how-it-works, then back.
   await page.getByRole("link", { name: "How the guides are made" }).click();

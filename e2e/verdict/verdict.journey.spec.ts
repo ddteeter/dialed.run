@@ -372,6 +372,14 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // with the kit pressed; taking the flagged Houdini off is named before
   // it is saved, with the flag that goes with it, and this entry is on
   // the feed, so the bar says runners see the change.
+  // R66·387 (#1429): the Houdini is retired since this run, so Change
+  // pieces draws it last in its group, marked, and says it can't go back on.
+  await withLocalDb(async ({ core }) => {
+    await core
+      .update(wardrobeItems)
+      .set({ retired: true })
+      .where(eq(wardrobeItems.id, itemId));
+  });
   await scene(page, "Change pieces: A2 again, with the kit pressed");
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
@@ -382,14 +390,14 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
     page.getByRole("heading", { name: "Change pieces", level: 1 }),
   ).toBeVisible();
   const kitHoudini = page.getByRole("button", {
-    name: "Patagonia Houdini Jacket",
+    name: "Patagonia Houdini Jacket Retired",
   });
   await expect(kitHoudini).toHaveAttribute("aria-pressed", "true");
   await kitHoudini.click();
   await page.getByRole("button", { name: "Janji Wind shell" }).click();
   await scene(page, "The save bar names the flag that comes off with it");
   await expect(page.locator("[data-part='save-words']")).toHaveText(
-    "Patagonia Houdini Jacket comes off, and its [Not enough] flag with it. This run is on the feed, so runners see the new pieces.",
+    "Patagonia Houdini Jacket comes off, and its [Not enough] flag with it. It's retired, so it can't go back on. This run is on the feed, so runners see the new pieces.",
   );
   await page.getByRole("button", { name: "Save pieces" }).click();
   await page.waitForURL(`**/feed/entry/${entryId}?saved=true`);
