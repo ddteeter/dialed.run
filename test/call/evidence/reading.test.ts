@@ -42,7 +42,7 @@ describe("callReading", () => {
     expect(
       callReading(forecast({ precipMm: 4 }), { temp: "f", distance: "mi" })
         ?.feels.shown,
-    ).toBe("Feels 36° wet");
+    ).toBe("Feels 36° rain");
   });
 
   it("reads nothing with no forecast", () => {
