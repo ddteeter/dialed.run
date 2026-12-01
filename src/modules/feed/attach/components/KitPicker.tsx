@@ -456,9 +456,9 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
  */
 const CATEGORY_CHIP_CLASS = {
   resting:
-    "target flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet",
+    "flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet",
   picked:
-    "target flex items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground",
+    "flex items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground",
 } as const;
 
 /**
@@ -496,9 +496,9 @@ function CategoryChip({
       onClick={() => {
         onOpen(group.group);
       }}
-      className={
+      className={`target ${
         isHolding ? CATEGORY_CHIP_CLASS.picked : CATEGORY_CHIP_CLASS.resting
-      }
+      }`}
     >
       <Mono step="xs">
         {isHolding

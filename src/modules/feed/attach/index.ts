@@ -8,5 +8,5 @@ export {
   prefillForRun,
   type AttachContext,
 } from "./attach-context";
-export { changePieces, piecesContext, type PiecesContext } from "./pieces";
+export { changePieces, piecesContext } from "./pieces";
 export { saveBacklogRow, unjudgedRunCount, verdictBacklog } from "./backlog";

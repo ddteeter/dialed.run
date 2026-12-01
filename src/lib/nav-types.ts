@@ -205,6 +205,10 @@ const NAV: readonly Edge[] = [
       "/closet/$itemId",
       "/closet/edit/$itemId",
       "/feed/entry/$entryId",
+      // Change pieces (Round 65 · 380): a page forward from the entry, as
+      // Edit garment is from its detail. Not a NAV row; added under the
+      // header's ownership rule.
+      "/feed/pieces/$entryId",
       // H, by handle (D-154; FEED-10). `/@handle` is the open web's
       // profile, reached by a document load, so it has no motion to type.
       "/feed/u/$handle",
