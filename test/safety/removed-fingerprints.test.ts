@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   entryPhotos,
+  idempotencyKeys,
   moderationActions,
   notifications,
   outfitEntries,
@@ -376,6 +377,43 @@ describe("a copy of a removed image is held for review (D-147)", () => {
     expect(outcome).toBe("still-held");
     expect(await photoRow(id)).toBeUndefined();
     expect(await keyRowsOf(kit.userId)).toStrictEqual([]);
+    const queued = await queueRows();
+    expect(queued.filter((row) => row.subjectId === id)).toStrictEqual([]);
+    expect(
+      await core()
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.subjectId, id)),
+    ).toStrictEqual([]);
+  });
+
+  it("answers the key a copy stored first, and writes no held row, Review row or notice (design 321)", async () => {
+    const first = await posted(await sceneJpeg(4));
+    await removed("photo", first.photoId);
+    const [kept] = await keptRows();
+    if (kept === undefined) throw new Error("nothing kept");
+    const kit = await aKit();
+    const idempotencyKey = newUlid();
+    const stored = entryPhotoKeyFor(kit.userId, kit.entryId, newUlid());
+    await core().insert(idempotencyKeys).values({
+      userId: kit.userId,
+      kind: "entry_photo",
+      idempotencyKey,
+      targetId: stored,
+      createdAt: nowSeconds(),
+    });
+    const id = newUlid();
+
+    const outcome = await storeRow(core(), kit.userId, {
+      id,
+      entryId: kit.entryId,
+      photoKey: entryPhotoKeyFor(kit.userId, kit.entryId, id),
+      idempotencyKey,
+      fingerprint: kept.fingerprint,
+    });
+
+    expect(outcome).toStrictEqual({ already: stored });
+    expect(await photoRow(id)).toBeUndefined();
     const queued = await queueRows();
     expect(queued.filter((row) => row.subjectId === id)).toStrictEqual([]);
     expect(

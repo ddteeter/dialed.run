@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   entryTags,
@@ -32,6 +32,7 @@ import {
   NOW,
 } from "./helpers";
 import { newUlid } from "../../src/lib/ids";
+import { beforeNextRead } from "../before-next-read";
 
 /**
  * DS2's reads and its one write.
@@ -51,6 +52,10 @@ function coreDb() {
 
 beforeEach(async () => {
   await resetTables();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 /**
@@ -360,6 +365,34 @@ describe("a run that already has a kit", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("does not offer a kit judged between the queue's read and the kits' read (design 321)", async () => {
+    // Its row's save is then a create over a run that has an entry, which
+    // is refused, rather than a judgement over a verdict the table never
+    // showed.
+    const userId = await makeUser();
+    const halfZip = await makeItem({ userId });
+    const kitted = await runAt(userId, NOW - DAY, 3);
+    const entryId = await makeEntry({
+      userId,
+      runId: kitted,
+      itemIds: [halfZip],
+    });
+    const window = beforeNextRead(
+      /^select "run_id", "id", "revision" from "outfit_entries"/u,
+      () =>
+        coreDb()
+          .update(outfitEntries)
+          .set({ verdict: 2 })
+          .where(eq(outfitEntries.id, entryId)),
+    );
+
+    const { rows } = await verdictBacklog(userId);
+
+    expect(window.fired()).toBe(true);
+    expect(rows.map((row) => row.runId)).toStrictEqual([kitted]);
+    expect(rows[0]?.kit).toBeUndefined();
+  });
+
   it("stores the verdict against the kit the row showed", async () => {
     const userId = await makeUser();
     const halfZip = await makeItem({ userId, name: "Janji half-zip" });
@@ -459,7 +492,7 @@ describe("saving a row", () => {
       verdict: 2,
     });
 
-    expect(two.entryId).toBe(one.entryId);
+    expect(two).toStrictEqual(one);
     const [entry] = await coreDb()
       .select()
       .from(outfitEntries)
@@ -470,6 +503,40 @@ describe("saving a row", () => {
       .from(outfitEntryItems)
       .where(eq(outfitEntryItems.entryId, one.entryId));
     expect(items.map((item) => item.itemId)).toStrictEqual([first]);
+  });
+
+  it("answers the entry it made and the revision it is at, for the row's next press (design 321)", async () => {
+    const userId = await makeUser();
+    const runId = await runAt(userId, NOW - DAY, 3);
+    const press = {
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+      verdict: -1,
+    };
+
+    const made = await saveBacklogRow(press);
+    expect(made).toStrictEqual({ entryId: made.entryId, revision: 0 });
+
+    // Judged again since: a repeat of the first press answers the entry
+    // at the revision it is at now.
+    await judgeKit({
+      userId,
+      entryId: made.entryId,
+      verdict: 1,
+      seenRevision: 0,
+    });
+    await judgeKit({
+      userId,
+      entryId: made.entryId,
+      verdict: 2,
+      seenRevision: 1,
+    });
+    expect(await saveBacklogRow(press)).toStrictEqual({
+      entryId: made.entryId,
+      revision: 2,
+    });
   });
 
   it("refuses a row pressed with a new key over a run that has a kit since", async () => {
@@ -527,7 +594,9 @@ describe("saving a row", () => {
 
     const again = await saveBacklogRow(press);
 
-    expect(again.entryId).toBe(entryId);
+    // An entry that is gone answers revision 0, which the row's next
+    // press then finds gone.
+    expect(again).toStrictEqual({ entryId, revision: 0 });
     expect(
       await coreDb()
         .select({ id: outfitEntries.id })

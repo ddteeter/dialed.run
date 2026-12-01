@@ -138,7 +138,7 @@ export async function f(values: SQLiteUpdateSetSource<typeof outfitEntries>) {
   await db.update(outfitEntries).set(values);
 }`;
     expect(await messagesIn("safety", body)).toStrictEqual([
-      "`safety` updates `outfit_entries`.id, runId, userId, createdAt, verdict, audience, caption, which the owner map does not list for it (`feed` owns the table).",
+      "`safety` updates `outfit_entries`.id, runId, userId, createdAt, verdict, audience, caption, revision, which the owner map does not list for it (`feed` owns the table).",
     ]);
   });
 

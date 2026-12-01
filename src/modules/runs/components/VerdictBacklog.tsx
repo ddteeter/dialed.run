@@ -323,16 +323,59 @@ const WIDEST_VERDICT = verdictKeys
   .toSorted((a, b) => b.length - a.length)[0];
 
 /**
- * Each row's law 8b key, minted the first time the row is saved and
- * resent on every retry of it (design 321).
+ * A row's save (design 321): with no kit yet, the create, with the row's
+ * law 8b key, minted on its first save and resent on every retry; over a
+ * kit, the judgement, held to the kit's revision. A row saved once has a
+ * kit from then on, so pressing it again judges that kit at the revision
+ * the save answered, never creates again. A refused press lets that go,
+ * so the next holds what the table, read again, shows.
  */
-function useRowKeys(): (runId: string) => string {
+function useRowSave({
+  saveRow,
+  judgeKit,
+}: Pick<VerdictBacklogProps, "saveRow" | "judgeKit">): (
+  row: BacklogRow,
+  itemIds: readonly string[],
+  verdict: number,
+) => Promise<void> {
   const [keys] = useState(() => new Map<string, string>());
-  return (runId) => {
-    const key = keys.get(runId) ?? newUlid();
-    keys.set(runId, key);
-    return key;
+  const [saved] = useState(() => new Map<string, SavedKit>());
+  return async (row, itemIds, verdict) => {
+    const held = saved.get(row.runId) ?? row.kit;
+    const key = keys.get(row.runId) ?? newUlid();
+    keys.set(row.runId, key);
+    const press = () =>
+      held === undefined
+        ? saveRow({
+            data: {
+              runId: row.runId,
+              itemIds: [...itemIds],
+              verdict,
+              idempotencyKey: key,
+            },
+          })
+        : judgeKit({
+            data: {
+              entryId: held.entryId,
+              verdict,
+              seenRevision: held.revision,
+            },
+          });
+    saved.set(
+      row.runId,
+      await whileFresh(press, () => {
+        saved.delete(row.runId);
+      }),
+    );
   };
+}
+
+/**
+What a row's save answers: its entry, and the revision it left.
+*/
+interface SavedKit {
+  entryId: string;
+  revision: number;
 }
 
 export interface VerdictBacklogProps {
@@ -349,14 +392,14 @@ export interface VerdictBacklogProps {
       verdict: number;
       idempotencyKey: string;
     };
-  }) => Promise<unknown>;
+  }) => Promise<SavedKit>;
   /**
    * A row over a kit its run already has: the verdict alone, held to the
    * entry's revision as the table loaded it (design 321, #1404).
    */
   judgeKit: (input: {
     data: { entryId: string; verdict: number; seenRevision: number };
-  }) => Promise<unknown>;
+  }) => Promise<SavedKit>;
 }
 
 export function VerdictBacklog({
@@ -366,6 +409,9 @@ export function VerdictBacklog({
   judgeKit,
 }: Readonly<VerdictBacklogProps>): JSX.Element {
   const [selected, setSelected] = useState(0);
+  // The table read again (after a refused row) can be shorter than the
+  // row the selection was on: it is then on the last row there is.
+  const here = Math.min(selected, rows.length - 1);
   const [verdicts, setVerdicts] = useState<ReadonlyMap<string, VerdictValue>>(
     new Map(),
   );
@@ -376,7 +422,7 @@ export function VerdictBacklog({
     new Map(),
   );
   const [said, setSaid] = useState("");
-  const keyOf = useRowKeys();
+  const saveOne = useRowSave({ saveRow, judgeKit });
   const router = useRouter();
 
   function use(row: BacklogRow, kit: BacklogSuggestion): void {
@@ -416,29 +462,13 @@ export function VerdictBacklog({
       // A row refused for holding an old revision reads the table again,
       // so its next press holds the one there now (design 321).
       await whileFresh(
-        () =>
-          row.kit === undefined
-            ? saveRow({
-                data: {
-                  runId: row.runId,
-                  itemIds: [...kit.itemIds],
-                  verdict,
-                  idempotencyKey: keyOf(row.runId),
-                },
-              })
-            : judgeKit({
-                data: {
-                  entryId: row.kit.entryId,
-                  verdict,
-                  seenRevision: row.kit.revision,
-                },
-              }),
+        () => saveOne(row, kit.itemIds, verdict),
         () => void router.invalidate(),
       );
       const nowSaved = new Set(saved).add(row.runId);
       setSaved(nowSaved);
       setSaid(`Saved ${runDay(row)}.`);
-      setSelected(rowAfterMove(selected, 1, rows.length));
+      setSelected(rowAfterMove(here, 1, rows.length));
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
       // that knows the count.
@@ -478,7 +508,7 @@ export function VerdictBacklog({
     if (action === undefined) return;
     event.preventDefault();
     if (action.kind === "move") {
-      setSelected(rowAfterMove(selected, action.by, rows.length));
+      setSelected(rowAfterMove(here, action.by, rows.length));
       return;
     }
     if (action.kind === "verdict") {
@@ -495,7 +525,7 @@ export function VerdictBacklog({
   // The row the table is on, or none once it is clear — which is also the
   // only way to have no rows at all (a typed URL with an empty queue), so
   // the one question narrows both.
-  const current = isClear ? undefined : rows[selected];
+  const current = isClear ? undefined : rows[here];
 
   return (
     <div className="mx-auto flex w-full max-w-panel flex-col gap-4 px-6 py-8 desk:max-w-page">
@@ -523,7 +553,7 @@ export function VerdictBacklog({
             rows={rows}
             units={units}
             selection={{
-              selected,
+              selected: here,
               onSelect: setSelected,
               onKeyDown: (event) => {
                 onKeyDown(event, current);

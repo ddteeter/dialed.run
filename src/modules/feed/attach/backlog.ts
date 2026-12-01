@@ -1,13 +1,14 @@
-import { desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 import { outfitEntries, outfitEntryItems, runs } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
 import {
   observationsForEntries,
   observationsForRuns,
   garmentNamesByIds,
 } from "../conditions";
 import { attachKit } from "../entries";
+import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
 import type {
   Backlog,
@@ -209,15 +210,16 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   //
   // The kits already on the rows are read in the same pass as the
   // suggested ones: one read for every entry the table names.
-  const [kits, owned] = await Promise.all([
-    kitsFor({
-      entryIds: matched
-        .flatMap(({ best }) => best ?? [])
-        .map((best) => best.entry.id),
-      runIds: unjudged.map((run) => run.id),
-    }),
-    ownEntriesOf(unjudged.map((run) => run.id)),
-  ]);
+  // The revisions before the kits (design 321): the pieces a row shows
+  // are then never older than the revision it sends back, so a change in
+  // between is refused rather than judged.
+  const owned = await ownEntriesOf(unjudged.map((run) => run.id));
+  const kits = await kitsFor({
+    entryIds: matched
+      .flatMap(({ best }) => best ?? [])
+      .map((best) => best.entry.id),
+    runIds: unjudged.map((run) => run.id),
+  });
 
   return {
     rows: matched.map(({ run, conditions, best }) => ({
@@ -262,7 +264,10 @@ interface OwnEntry {
  * The entry each row's run already has, with its revision (design 321,
  * #1404): what a row over a kit sends back with its verdict, so a late
  * duplicate of it cannot undo a verdict changed since. By run, so a run
- * with no entry simply has none here. One read for the table.
+ * with no entry simply has none here, and unjudged only: one judged since
+ * the queue was read is not offered, so its row's save is refused rather
+ * than written over a verdict the table never showed. One read for the
+ * table.
  */
 async function ownEntriesOf(
   runIds: readonly string[],
@@ -276,7 +281,12 @@ async function ownEntriesOf(
         revision: outfitEntries.revision,
       })
       .from(outfitEntries)
-      .where(inArray(outfitEntries.runId, [...runIds])),
+      .where(
+        and(
+          inArray(outfitEntries.runId, [...runIds]),
+          isNull(outfitEntries.verdict),
+        ),
+      ),
   );
   return new Map(
     rows.map((row) => [
@@ -347,6 +357,17 @@ export async function saveBacklogRow(input: {
   itemIds: readonly string[];
   verdict: number;
   idempotencyKey: string;
-}): Promise<{ entryId: string }> {
-  return { entryId: await attachKit(input) };
+}): Promise<{ entryId: string; revision: number }> {
+  const entryId = await attachKit(input);
+  // The revision the row's next press holds: a row saved once is judged
+  // over its kit from then on (design 321), never created again. A repeat
+  // after a Retract answers an entry that is gone, at 0, which its next
+  // press then finds gone.
+  const revision = await firstColumnWhere(
+    primaryCoreDb(),
+    outfitEntries,
+    outfitEntries.revision,
+    eq(outfitEntries.id, entryId),
+  );
+  return { entryId, revision: revision ?? 0 };
 }

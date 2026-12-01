@@ -304,6 +304,13 @@ function newRuns() {
   return screen.getByRole("group", { name: "Who sees new runs" });
 }
 
+function checkedRow() {
+  return within(newRuns())
+    .getAllByRole("radio")
+    .find((radio) => radio instanceof HTMLInputElement && radio.checked)
+    ?.getAttribute("value");
+}
+
 function rowValues() {
   return within(newRuns())
     .getAllByRole("radio")
@@ -1011,10 +1018,12 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     await user.click(screen.getByRole("button", { name: "Read again" }));
 
     expect(closetSwitch()).not.toBeChecked();
+    // NEW RUNS starts again from the default the read brought.
+    expect(checkedRow()).toBe("runners");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(saves.sharing).toHaveBeenCalledWith({
-        data: { defaultAudience: "world", seenRevision: 54 },
+        data: { defaultAudience: "runners", seenRevision: 54 },
       });
     });
     await user.click(closetSwitch());
@@ -1039,6 +1048,43 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
       expect(rowValues()).toStrictEqual(["private", "runners"]);
     });
     expect(screen.queryByText(MOVED)).toBeNull();
+  });
+
+  it("drops a pick made before a profile switch's save moves the default's revision, and saves from the default it answered", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi.fn<SaveProfile>().mockResolvedValue(
+        state({
+          publicProfile: true,
+          publicCloset: false,
+          defaultAudience: "private",
+          revisions: { publicProfile: 2, publicCloset: 4, defaultAudience: 9 },
+        }),
+      ),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({
+      saves,
+      first: { ...HELD, defaultAudience: "runners" },
+    });
+    const pickPublic = within(newRuns())
+      .getAllByRole("radio")
+      .find((radio) => radio.getAttribute("value") === "world");
+    if (pickPublic === undefined) throw new Error("no PUBLIC row");
+    await user.click(pickPublic);
+    expect(checkedRow()).toBe("world");
+
+    await user.click(closetSwitch());
+    await screen.findByText("Saved");
+
+    expect(checkedRow()).toBe("private");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenCalledExactlyOnceWith({
+        data: { defaultAudience: "private", seenRevision: 9 },
+      });
+    });
   });
 
   it("asks the page to read itself again when the default's save is refused", async () => {

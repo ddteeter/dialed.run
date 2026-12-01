@@ -9,6 +9,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import {
   entryPhotos,
+  idempotencyKeys,
   outfitEntries,
   rateLimits,
 } from "../../src/db/schema-core";
@@ -862,7 +863,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await heldGarmentPhotos(userId, PHOTOS_HELD_AT_ONCE);
     const id = newUlid();
 
-    const outcome = await storeRow(drizzle(env.DIALED_CORE), userId, {
+    const outcome = await storeRow(primaryCoreDb(), userId, {
       id,
       entryId,
       photoKey: entryPhotoKeyFor(userId, entryId, id),
@@ -898,7 +899,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     const id = newUlid();
     const idempotencyKey = newUlid();
 
-    const outcome = await storeRow(drizzle(env.DIALED_CORE), userId, {
+    const outcome = await storeRow(primaryCoreDb(), userId, {
       id,
       entryId,
       photoKey: entryPhotoKeyFor(userId, entryId, id),
@@ -1113,5 +1114,75 @@ describe("a photo's key outlives the photo (design 321, #1404)", () => {
 
     expect(keys).not.toContain(stored);
     expect(await photosOn(entryId)).toContainEqual({ key: stored });
+  });
+
+  it("stores no photo for a copy still encoding when the first was stored and deleted, answers the first key, and drops its own object", async () => {
+    const { userId, entryId } = await aKit();
+    const idempotencyKey = newUlid();
+    const first = entryPhotoKeyFor(userId, entryId, newUlid());
+    // The first copy's whole life lands between this copy's read of the
+    // key and its row: stored, then deleted, its key's row left behind.
+    const put = env.MEDIA.put.bind(env.MEDIA);
+    const puts = vi
+      .spyOn(env.MEDIA, "put")
+      .mockImplementation(async (...args) => {
+        await drizzle(env.DIALED_CORE).insert(idempotencyKeys).values({
+          userId,
+          kind: "entry_photo",
+          idempotencyKey,
+          targetId: first,
+          createdAt: nowSeconds(),
+        });
+        return put(...args);
+      });
+    const deletes = vi.spyOn(env.MEDIA, "delete");
+
+    const answered = await uploadPhoto({
+      idempotencyKey,
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    });
+
+    expect(answered).toBe(first);
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    const own = puts.mock.calls[0]?.[0];
+    expect(own?.startsWith(entryPhotoPrefix(userId, entryId))).toBe(true);
+    expect(deletes).toHaveBeenCalledExactlyOnceWith(own);
+    const listed = await env.MEDIA.list({
+      prefix: entryPhotoPrefix(userId, entryId),
+    });
+    expect(listed.objects).toStrictEqual([]);
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "entry_photo", key: idempotencyKey, targetId: first },
+    ]);
+    puts.mockRestore();
+    deletes.mockRestore();
+  });
+
+  it("answers the stored key, and writes no row, when the key's row is there before the row is stored", async () => {
+    const { userId, entryId } = await aKit();
+    const idempotencyKey = newUlid();
+    const first = entryPhotoKeyFor(userId, entryId, newUlid());
+    await drizzle(env.DIALED_CORE).insert(idempotencyKeys).values({
+      userId,
+      kind: "entry_photo",
+      idempotencyKey,
+      targetId: first,
+      createdAt: nowSeconds(),
+    });
+    const id = newUlid();
+
+    const outcome = await storeRow(primaryCoreDb(), userId, {
+      id,
+      entryId,
+      photoKey: entryPhotoKeyFor(userId, entryId, id),
+      idempotencyKey,
+      fingerprint: "0000000000000000",
+    });
+
+    expect(outcome).toStrictEqual({ already: first });
+    expect(await photosOn(entryId)).toStrictEqual([]);
   });
 });

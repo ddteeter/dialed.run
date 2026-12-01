@@ -360,8 +360,8 @@ export function VerdictForm({
    */
   push: { isPushed: boolean; onPush: () => void; onDone: () => void };
 }>) {
-  const { verdict, setVerdict, tags, setTags, flags, setFlags } =
-    useAnswer(entry);
+  const given = useAnswer(entry);
+  const { verdict, setVerdict, tags, setTags, flags, setFlags } = given;
   const [audience, setAudience] = useHeldAudience(entry.audience, isVerified);
   // Present once the verdict is saved. The sentence inside it can still be
   // absent: the save landed and only the record's count failed to come
@@ -438,7 +438,14 @@ export function VerdictForm({
   });
 
   const payload = () =>
-    verdictPayload({ entry, verdict, audience, tags, flags, effort });
+    verdictPayload(entry, {
+      verdict,
+      audience,
+      tags,
+      flags,
+      effort,
+      seenRevision: given.seenRevision,
+    });
 
   // After Log it the form becomes its own receipt (design round 20): the
   // answer stays on screen, read-only, and Noted takes the submit's place.
@@ -635,32 +642,28 @@ function itemFlagsOf(
 
 /**
  * The submission's payload, in the shape `submitVerdictInput` validates.
- * The `seenRevision` is the entry as A3 loaded it (design 321, #1404); A3 is
- * its author's page, so the revision is there.
+ * The `seenRevision` is the entry as A3 opened it (design 321, #1404).
  */
-function verdictPayload({
-  entry,
-  verdict,
-  audience,
-  tags,
-  flags,
-  effort,
-}: Readonly<{
-  entry: Entry;
-  verdict: number | undefined;
-  audience: WritableAudience;
-  tags: ReadonlySet<string>;
-  flags: Readonly<Record<string, ItemFlagChoice>>;
-  effort: ReturnType<typeof useEffortPick>;
-}>) {
+function verdictPayload(
+  entry: Entry,
+  answer: Readonly<{
+    seenRevision: number;
+    verdict: number | undefined;
+    audience: WritableAudience;
+    tags: ReadonlySet<string>;
+    flags: Readonly<Record<string, ItemFlagChoice>>;
+    effort: ReturnType<typeof useEffortPick>;
+  }>,
+) {
+  const { effort } = answer;
   return {
     entryId: entry.id,
-    verdict,
-    audience,
-    tags: [...tags] as (typeof entryTags)[number][],
-    itemFlags: itemFlagsOf(entry.items, flags),
+    verdict: answer.verdict,
+    audience: answer.audience,
+    tags: [...answer.tags] as (typeof entryTags)[number][],
+    itemFlags: itemFlagsOf(entry.items, answer.flags),
     ...(effort.pickedByRunner && { effort: effort.effort }),
-    seenRevision: entry.revision ?? 0,
+    seenRevision: answer.seenRevision,
   };
 }
 
@@ -707,7 +710,11 @@ function useAnswer(entry: Entry) {
       entry.items.map((item) => [item.itemId, item.flag ?? "none"]),
     ),
   );
-  return { verdict, setVerdict, tags, setTags, flags, setFlags };
+  // The entry's revision as A3 opened it (design 321, #1404), kept for the
+  // page's life: A3 read again (the totals switch's refusal) brings a newer
+  // one, and a save of the answer held here must not ride on it.
+  const [seenRevision] = useState(entry.revision ?? 0);
+  return { verdict, setVerdict, tags, setTags, flags, setFlags, seenRevision };
 }
 
 /**

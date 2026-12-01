@@ -7,13 +7,9 @@
  */
 import { and, eq, exists, ne, or, sql } from "drizzle-orm";
 
-import {
-  entryPhotos,
-  notifications,
-  outfitEntries,
-  reviewQueue,
-} from "../../../db/schema-core";
+import { entryPhotos, outfitEntries } from "../../../db/schema-core";
 import { coreDb, env, primaryCoreDb } from "../../../env";
+import type { PrimaryCoreDb } from "../../../env";
 import { doesConditionHold } from "../../../lib/sql/condition";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -28,6 +24,7 @@ import type { z } from "zod";
 
 import { uploadPhotoFields } from "../inputs";
 import { keyRow, keyedTarget } from "./create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { ownEntry } from "./entries";
 import {
   ENTRY_PHOTO_ROOT,
@@ -166,7 +163,7 @@ export async function uploadPhoto(
   await env.MEDIA.put(key, stored, {
     httpMetadata: { contentType: "image/jpeg" },
   });
-  const outcome = await storeRow(database, input.userId, {
+  const outcome = await storeRow(primaryCoreDb(), input.userId, {
     id: photoId,
     entryId: input.entryId,
     photoKey: key,
@@ -180,8 +177,11 @@ export async function uploadPhoto(
   // being encoded (SA-M14), or another of the runner's uploads took the
   // last of their held photos' room: its object goes too, and the kit and
   // the count stay where they were.
+  // A copy of this upload stored first (design 321): this one's object
+  // goes, and the answer is the copy's.
   if (outcome !== undefined) {
     await env.MEDIA.delete(key);
+    if (typeof outcome === "object") return outcome.already;
     throw refusalOf(outcome);
   }
 
@@ -284,15 +284,15 @@ export type PhotoRow = Readonly<{
  * flag is, with a Review row and its uploader's notice (D-162) in the same
  * batch. Says whether it was held, or refused because the kit was full or
  * the runner's held photos had no room; `undefined` is a row stored for
- * screening. The match is read first, since a batch cannot branch on its
- * own results; a held batch whose row was refused takes its Review row and
- * notice back, which name a photo nobody can reach.
+ * screening, and `already` the stored key a copy of this upload made
+ * first (design 321). The match is read first, since a batch cannot
+ * branch on its own results.
  */
 export async function storeRow(
-  database: ReturnType<typeof db>,
+  database: PrimaryCoreDb,
   uploaderId: string,
   row: PhotoRow,
-): Promise<"held" | Refused | undefined> {
+): Promise<"held" | Refused | { already: string } | undefined> {
   // From the primary (design 143): what was kept is an operator's write,
   // not this runner's, so the session's bookmark does not promise a replica
   // has it. Read from one, a copy posted seconds after its takedown would
@@ -303,46 +303,38 @@ export async function storeRow(
     uploaderId,
     nowSeconds(),
   );
-  if (!isHeld) {
-    const [written] = await database.batch([
-      // batch-unguarded -- a row refused for want of room is answered with
-      // why, and its key's row below is written only beside it
-      insertWhileRoom(database, uploaderId, row, "pending"),
-      // batch-unguarded -- written only while the photo's row is there, so
-      // a row refused for room leaves no key and a retry can still store it
-      keyOf(database, uploaderId, row),
-    ]);
-    return written.length === 0 ? await whyRefused(uploaderId) : undefined;
-  }
-  const [written] = await database.batch([
-    // batch-unguarded -- a row refused for want of room takes its Review
-    // row and notice back in the batch below, which `written` decides
-    // (#1373: one guarded batch instead)
-    insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
-    // batch-unguarded -- written only while the photo's row is there, so
-    // a row refused for room leaves no key and a retry can still store it
-    keyOf(database, uploaderId, row),
-    enqueueForReview(database, {
-      subjectType: "photo",
-      subjectId: row.id,
-      source: "fingerprint",
-    }),
-    screeningHoldNotice(database, uploaderId, row.id),
-  ]);
-  if (written.length > 0) return "held";
-  const queuedRow = and(
-    eq(reviewQueue.subjectType, "photo"),
-    eq(reviewQueue.subjectId, row.id),
-  );
-  const toldRow = and(
-    eq(notifications.userId, uploaderId),
-    eq(notifications.subjectId, row.id),
-  );
-  await database.batch([
-    database.delete(reviewQueue).where(queuedRow),
-    database.delete(notifications).where(toldRow),
-  ]);
-  return whyRefused(uploaderId);
+  // The key's row is guarded (design 321): it is written only beside the
+  // photo's own row, and never over a key a copy of this upload has
+  // already stored. A miss rolls the whole batch back, the Review row and
+  // notice of a held one included, so nothing is left naming a photo
+  // nobody can reach, and a copy still being encoded after the first was
+  // stored and deleted cannot put the photo back.
+  const stored = isHeld
+    ? await runGuarded(database, [
+        // batch-unguarded -- a row refused for want of room writes nothing,
+        // and the key's guard below, which needs it, then rolls back the rest
+        insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
+        ...guarded(database, keyOf(database, uploaderId, row), "photo-key"),
+        enqueueForReview(database, {
+          subjectType: "photo",
+          subjectId: row.id,
+          source: "fingerprint",
+        }),
+        screeningHoldNotice(database, uploaderId, row.id),
+      ])
+    : await runGuarded(database, [
+        // batch-unguarded -- a row refused for want of room writes nothing,
+        // and the key's guard below, which needs it, then rolls back the rest
+        insertWhileRoom(database, uploaderId, row, "pending"),
+        ...guarded(database, keyOf(database, uploaderId, row), "photo-key"),
+      ]);
+  if (stored.ok) return isHeld ? "held" : undefined;
+  const already = await keyedTarget(primaryCoreDb(), {
+    userId: uploaderId,
+    kind: "entry_photo",
+    key: row.idempotencyKey,
+  });
+  return already === undefined ? whyRefused(uploaderId) : { already };
 }
 
 /**

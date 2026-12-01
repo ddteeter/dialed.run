@@ -115,6 +115,40 @@ export interface AttachKitInput {
 }
 
 /**
+ * Refuses a kit that names a garment the runner does not own, or one they
+ * have retired.
+ */
+async function requireUsableItems(
+  database: PrimaryCoreDb,
+  userId: string,
+  itemIds: readonly string[],
+): Promise<void> {
+  const owned = await database
+    .select({
+      id: wardrobeItems.id,
+      userId: wardrobeItems.userId,
+      retired: wardrobeItems.retired,
+    })
+    .from(wardrobeItems)
+    .where(inArray(wardrobeItems.id, [...itemIds]));
+  const ownedIds = new Set(
+    owned.filter((row) => row.userId === userId).map((row) => row.id),
+  );
+  for (const itemId of itemIds) {
+    if (!ownedIds.has(itemId)) {
+      throw new ForbiddenError("picker may only use the user's own items");
+    }
+  }
+  // A retired garment is kept for the entries it is already on, never
+  // put on a new one: the picker hides it, and a kit that names it anyway
+  // — a stale suggestion, a replayed request — is refused here rather
+  // than trusted to the screen.
+  if (owned.some((row) => row.retired)) {
+    throw new ForbiddenError("a retired garment cannot join a new kit");
+  }
+}
+
+/**
  * Idempotent by its key (law 8b, design 321): a repeat of a press whose
  * key has a row answers the entry that press made and writes nothing,
  * even after a Retract deleted it, so a late duplicate never makes the kit
@@ -162,7 +196,15 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
       input.userId,
       "run already has another user's entry",
     );
-    if (input.verdict !== undefined) throw changedSinceLoaded();
+    if (input.verdict !== undefined) {
+      // A copy of this press may have made the entry since the key was
+      // read: the entry and its key land in one batch, so with the entry
+      // there, its key is too. Its answer is that entry; any other press
+      // over a kit made since is refused.
+      const racing = await keyedTarget(database, keyed);
+      if (racing !== undefined) return racing;
+      throw changedSinceLoaded();
+    }
     // The press's key names the entry it was answered with, so a late
     // duplicate after that entry's Retract finds it and makes nothing.
     await keyRow(database, {
@@ -178,30 +220,7 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   // no answer — it saves the query on a bare kit.
   // Stryker disable next-line ConditionalExpression,EqualityOperator
   if (input.itemIds.length > 0) {
-    const itemIds = [...input.itemIds];
-    const owned = await database
-      .select({
-        id: wardrobeItems.id,
-        userId: wardrobeItems.userId,
-        retired: wardrobeItems.retired,
-      })
-      .from(wardrobeItems)
-      .where(inArray(wardrobeItems.id, itemIds));
-    const ownedIds = new Set(
-      owned.filter((row) => row.userId === input.userId).map((row) => row.id),
-    );
-    for (const itemId of input.itemIds) {
-      if (!ownedIds.has(itemId)) {
-        throw new ForbiddenError("picker may only use the user's own items");
-      }
-    }
-    // A retired garment is kept for the entries it is already on, never
-    // put on a new one: the picker hides it, and a kit that names it anyway
-    // — a stale suggestion, a replayed request — is refused here rather
-    // than trusted to the screen.
-    if (owned.some((row) => row.retired)) {
-      throw new ForbiddenError("a retired garment cannot join a new kit");
-    }
+    await requireUsableItems(database, input.userId, input.itemIds);
   }
 
   const audience = await defaultAudienceFor(database, input.userId);
@@ -336,7 +355,12 @@ export async function ownEntry(
   entryId: string,
   userId: string,
   forbidden = "cannot modify another user's entry",
-): Promise<{ id: string; userId: string; runId: string; audience: Audience }> {
+): Promise<{
+  id: string;
+  userId: string;
+  runId: string;
+  audience: Audience;
+}> {
   // fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic
   const [entry] = await database
     .select({
@@ -490,7 +514,7 @@ export async function judgeKit(input: {
   entryId: string;
   verdict: number;
   seenRevision: number;
-}): Promise<{ entryId: string }> {
+}): Promise<{ entryId: string; revision: number }> {
   const database = primaryCoreDb();
   await ownEntry(database, input.entryId, input.userId);
   const heldUpdate = database
@@ -510,7 +534,8 @@ export async function judgeKit(input: {
     entryHalfStatement(database, input.entryId),
   ]);
   if (!judged.ok) throw changedSinceLoaded();
-  return { entryId: input.entryId };
+  // The revision it left, which the row's next press holds.
+  return { entryId: input.entryId, revision: input.seenRevision + 1 };
 }
 
 interface OwnEntryRow {

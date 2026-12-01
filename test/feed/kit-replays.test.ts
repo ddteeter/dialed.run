@@ -23,6 +23,7 @@ import {
 } from "../../src/modules/feed/entries/entries";
 import { retractEntry } from "../../src/modules/feed/entries/retract";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { beforeNextRead } from "../before-next-read";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import {
   keyRowsOf,
@@ -334,6 +335,38 @@ describe("attachKit's key", () => {
     const keyed = await keyRowsOf(userId);
     expect(keyed.map((row) => row.key)).not.toContain(idempotencyKey);
   });
+
+  it("answers a judged create with the entry a copy of the same press made since its key was read", async () => {
+    const { userId, runId } = await aRun();
+    const idempotencyKey = newUlid();
+    const copy = await makeEntry({ userId, runId, verdict: 1 });
+    // The copy's batch lands between this press's read of its key and its
+    // read of the run's entry: the entry and its key, together.
+    const window = beforeNextRead(
+      /from "outfit_entries" where "outfit_entries"\."run_id" = \?/u,
+      () =>
+        core().insert(idempotencyKeys).values({
+          userId,
+          kind: "entry",
+          idempotencyKey,
+          targetId: copy,
+          createdAt: nowSeconds(),
+        }),
+    );
+
+    const answered = await attachKit({
+      userId,
+      runId,
+      itemIds: [],
+      idempotencyKey,
+      verdict: -2,
+    });
+
+    expect(window.fired()).toBe(true);
+    expect(answered).toBe(copy);
+    expect(await entriesOn(runId)).toStrictEqual([{ id: copy, verdict: 1 }]);
+    expect(await revisionOf(copy)).toBe(0);
+  });
 });
 
 describe("submitVerdict, held to the revision A3 loaded", () => {
@@ -383,7 +416,8 @@ describe("judgeKit: a backlog row over a kit", () => {
       seenRevision: 0,
     });
 
-    expect(judged).toStrictEqual({ entryId });
+    // The revision it left, which the row's next press holds.
+    expect(judged).toStrictEqual({ entryId, revision: 1 });
     expect(await entriesOn(runId)).toStrictEqual([{ id: entryId, verdict: 2 }]);
     expect(await revisionOf(entryId)).toBe(1);
     const [copy] = await core()
@@ -391,6 +425,26 @@ describe("judgeKit: a backlog row over a kit", () => {
       .from(runConditions)
       .where(eq(runConditions.runId, runId));
     expect(copy?.verdict).toBe(2);
+  });
+
+  it("answers the revision it left from a later one too", async () => {
+    const { userId, entryId } = await aKit();
+    const first = await judgeKit({
+      userId,
+      entryId,
+      verdict: 2,
+      seenRevision: 0,
+    });
+
+    const second = await judgeKit({
+      userId,
+      entryId,
+      verdict: -1,
+      seenRevision: first.revision,
+    });
+
+    expect(second).toStrictEqual({ entryId, revision: 2 });
+    expect(await revisionOf(entryId)).toBe(2);
   });
 
   it("refuses a stale one and writes nothing", async () => {

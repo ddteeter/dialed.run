@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -79,8 +80,8 @@ const bare = row({
 
 async function renderTable(
   rows: readonly BacklogRow[],
-  saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW" }),
-  judgeKit = vi.fn().mockResolvedValue({ entryId: "01JUDGED" }),
+  saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW", revision: 0 }),
+  judgeKit = vi.fn().mockResolvedValue({ entryId: "01JUDGED", revision: 1 }),
 ) {
   const element: ReactElement = (
     <VerdictBacklog
@@ -332,7 +333,9 @@ describe("VerdictBacklog: a run that already has a kit", () => {
     // Design 321 (#1404): a row over a kit is judgeKit's, never a second
     // create, so a late duplicate of it cannot revert a verdict changed
     // since.
-    const judgeKit = vi.fn().mockResolvedValue({ entryId: "01ENT3" });
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01ENT3", revision: 5 });
     const saveRow = vi.fn();
     await renderTable([kitted], saveRow, judgeKit);
 
@@ -348,7 +351,9 @@ describe("VerdictBacklog: a run that already has a kit", () => {
   });
 
   it("says an entry saved with nothing on it has no kit, and still saves", async () => {
-    const judgeKit = vi.fn().mockResolvedValue({ entryId: "01ENT4" });
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01ENT4", revision: 1 });
     const saveRow = vi.fn();
     await renderTable(
       [
@@ -373,6 +378,204 @@ describe("VerdictBacklog: a run that already has a kit", () => {
       });
     });
     expect(saveRow).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Presses a verdict's `key` and Enter on the first row, from wherever the
+ * selection is: a saved row moves it on, so the next press goes back.
+ */
+async function pressFirst(key: string): Promise<void> {
+  fireEvent.focus(rowsOf()[0] ?? document.body);
+  await waitFor(() => {
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+  });
+  fireEvent.keyDown(here(), { key });
+  fireEvent.keyDown(here(), { key: "Enter" });
+}
+
+describe("VerdictBacklog: a row pressed again (design 321)", () => {
+  const kitted = row({
+    runId: "01RUN3",
+    kit: {
+      entryId: "01ENT3",
+      itemIds: ["01ITEM9"],
+      itemNames: ["Houdini"],
+      revision: 4,
+    },
+    suggestion: undefined,
+  });
+
+  it("judges the kit a row's create made, at the revision it answered, and never creates again", async () => {
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01MADE", revision: 3 });
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01MADE", revision: 4 });
+    await renderTable([row(), bare], saveRow, judgeKit);
+
+    fireEvent.click(useIn(0));
+    await pressFirst("3");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    await pressFirst("5");
+
+    await waitFor(() => {
+      expect(judgeKit).toHaveBeenCalledExactlyOnceWith({
+        data: { entryId: "01MADE", verdict: 2, seenRevision: 3 },
+      });
+    });
+    expect(saveRow).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the revision judgeKit answered with a judged row's next press", async () => {
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValueOnce({ entryId: "01ENT3", revision: 5 })
+      .mockResolvedValueOnce({ entryId: "01ENT3", revision: 6 });
+    await renderTable([kitted, bare], vi.fn(), judgeKit);
+
+    await pressFirst("4");
+    await waitFor(() => {
+      expect(judgeKit).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    await pressFirst("2");
+
+    await waitFor(() => {
+      expect(judgeKit).toHaveBeenCalledTimes(2);
+    });
+    expect(judgeKit.mock.calls.map((call: unknown[]) => call[0])).toStrictEqual(
+      [
+        { data: { entryId: "01ENT3", verdict: 1, seenRevision: 4 } },
+        { data: { entryId: "01ENT3", verdict: -1, seenRevision: 5 } },
+      ],
+    );
+  });
+
+  it("forgets what a refused press held, so the next holds the row's own kit", async () => {
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValueOnce({ entryId: "01ENT3", revision: 5 })
+      .mockRejectedValueOnce(changedSinceLoaded())
+      .mockResolvedValueOnce({ entryId: "01ENT3", revision: 5 });
+    await renderTable([kitted, bare], vi.fn(), judgeKit);
+
+    await pressFirst("4");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    await pressFirst("2");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-failed", "true");
+    });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(judgeKit).toHaveBeenCalledTimes(3);
+    });
+    expect(judgeKit.mock.calls.map((call: unknown[]) => call[0])).toStrictEqual(
+      [
+        { data: { entryId: "01ENT3", verdict: 1, seenRevision: 4 } },
+        { data: { entryId: "01ENT3", verdict: -1, seenRevision: 5 } },
+        { data: { entryId: "01ENT3", verdict: -1, seenRevision: 4 } },
+      ],
+    );
+  });
+
+  it("creates again with the row's key, not a judgement, after a created row's next press is refused", async () => {
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01MADE", revision: 0 });
+    const judgeKit = vi.fn().mockRejectedValue(changedSinceLoaded());
+    await renderTable([row(), bare], saveRow, judgeKit);
+
+    fireEvent.click(useIn(0));
+    await pressFirst("3");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    await pressFirst("5");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-failed", "true");
+    });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(saveRow).toHaveBeenCalledTimes(2);
+    });
+    expect(judgeKit).toHaveBeenCalledTimes(1);
+    const [first, again] = keysSent(saveRow);
+    expect(again).toBe(first);
+  });
+});
+
+/**
+ * The table, with a button that reads it again as the rows given: as the
+ * route does after a refused row.
+ */
+function ReadAgain({
+  first,
+  reread,
+}: Readonly<{
+  first: readonly BacklogRow[];
+  reread: readonly BacklogRow[];
+}>): ReactElement {
+  const [rows, setRows] = useState(first);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setRows(reread);
+        }}
+      >
+        Read again
+      </button>
+      <VerdictBacklog
+        rows={rows}
+        units={defaultUnits}
+        saveRow={vi.fn()}
+        judgeKit={vi.fn()}
+      />
+    </>
+  );
+}
+
+describe("VerdictBacklog: a table read again shorter (design 321)", () => {
+  const third = row({
+    runId: "01RUN6",
+    startedAt: WEDNESDAY + 86_400,
+    suggestion: undefined,
+  });
+
+  it("keeps the selection on the last row there is, and moves on from there", async () => {
+    const element = (
+      <ReadAgain first={[row(), bare, third]} reread={[row(), bare]} />
+    );
+    const rootRoute = createRootRoute({ component: () => element });
+    const router = createRouter({
+      routeTree: rootRoute,
+      history: createMemoryHistory({ initialEntries: ["/runs/backlog"] }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    fireEvent.keyDown(here(), { key: "ArrowDown" });
+    fireEvent.keyDown(here(), { key: "ArrowDown" });
+    expect(rowsOf()[2]).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+    // Not All logged: a row is still waiting, and it is on the last.
+    expect(screen.queryByText(bracketed("All logged"))).toBeNull();
+    expect(rowsOf()).toHaveLength(2);
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+    fireEvent.keyDown(here(), { key: "ArrowUp" });
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
   });
 });
 
@@ -578,7 +781,7 @@ describe("VerdictBacklog: saving", () => {
     const saveRow = vi
       .fn()
       .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue({ entryId: "01NEW" });
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
     await renderTable([row(), bare], saveRow);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
@@ -1139,7 +1342,9 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
   });
 
   it("clears to [ALL LOGGED] when the last row lands, and asks for the bar's count again", async () => {
-    const saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW" });
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
     const invalidate = await renderTableWatching([row()], saveRow);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
@@ -1152,7 +1357,9 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
   });
 
   it("does not ask again while rows are still waiting", async () => {
-    const saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW" });
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
     const invalidate = await renderTableWatching([row(), bare], saveRow);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
@@ -1268,7 +1475,9 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
   });
 
   it("logs the card with A3's own verb where there is no Enter to press", async () => {
-    const saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW" });
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
     await renderTable([row(), bare], saveRow);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));

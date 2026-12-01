@@ -76,21 +76,22 @@ function totalsBox() {
 A totals switch whose saved value a button replaces, as a route reload does.
 */
 function Reloaded(): ReactElement {
-  const [initial, setInitial] = useState(true);
+  // The reload brings the value as saved, at the revision its save left.
+  const [saved, setSaved] = useState({ initial: true, revision: 0 });
   return (
     <>
       <button
         type="button"
         onClick={() => {
-          setInitial(false);
+          setSaved({ initial: false, revision: 1 });
         }}
       >
         Reload
       </button>
       <TotalsSwitch
         isVerified
-        initial={initial}
-        initialRevision={0}
+        initial={saved.initial}
+        initialRevision={saved.revision}
         save={answered()}
       />
     </>
@@ -434,11 +435,14 @@ describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
     });
     await screen.findByText("Saved");
 
-    // The save answered 3; the read brings 9, which is newer.
+    // The save answered 3; the read brings 9, which is newer, and with
+    // it the value it read, on: the switch follows the read, not the
+    // press it made since.
     await user.click(screen.getByRole("button", { name: "Read again" }));
+    expect(totalsBox()).toBeChecked();
     await user.click(totalsBox());
     expect(save).toHaveBeenLastCalledWith({
-      data: { countInTotals: true, seenRevision: 9 },
+      data: { countInTotals: false, seenRevision: 9 },
     });
   });
 
@@ -741,6 +745,56 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
       PRIVATE_NOT_SHOWN,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("follows A3 read again at a newer revision even when it brings the value first loaded", async () => {
+    // A press here turned it off; the read since says on, at a newer
+    // revision, and the read is the truth (design 321).
+    const user = userEvent.setup();
+    const save = answered();
+    function ReadAgain() {
+      const [totals, setTotals] = useState<TotalsRead>({
+        countInTotals: true,
+        revision: 7,
+      });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setTotals({ countInTotals: true, revision: 12 });
+            }}
+          >
+            Read again
+          </button>
+          <PrivateRunLine
+            hintId="hint"
+            isVerified
+            totals={{ ...totals, save }}
+          />
+        </>
+      );
+    }
+    const { container } = await renderWithRouter(<ReadAgain />);
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+    await screen.findByText("Saved");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(container.querySelector("#hint")?.textContent).toBe(
+      PRIVATE_NOT_SHOWN,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(container.querySelector("#hint")?.textContent).toBe(
+      `${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED}`,
+    );
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    expect(sheetSwitch()).toBeChecked();
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 12 },
+    });
   });
 
   it("asks A3 to read itself again when the sheet's press is refused", async () => {

@@ -2864,6 +2864,44 @@ describe("VerdictForm: the revision it loaded (design 321, #1404)", () => {
     });
   });
 
+  it("keeps the revision it opened with when A3 is read again with a newer one", async () => {
+    // A3 read again (the totals switch's refusal) brings the entry at a
+    // newer revision; the answer held on screen was given over the one it
+    // opened with, and a Log it of it must not ride on the newer one.
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    function ReadAgain(): JSX.Element {
+      const [revision, setRevision] = useState(7);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRevision(12);
+            }}
+          >
+            Read again
+          </button>
+          {form({ entry: { revision }, submitVerdict })}
+        </>
+      );
+    }
+    await renderWithRouter(<ReadAgain />);
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Read again" }));
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 7,
+    });
+  });
+
   it("sends revision 0 for an entry read without one", async () => {
     const submitVerdict = vi.fn<
       (input: { data: Record<string, unknown> }) => Promise<unknown>

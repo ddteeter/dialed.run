@@ -35,6 +35,7 @@ function UnsubscribePage() {
       resubscribe={(seenRevision) =>
         resubscribeFn({ data: { search, seenRevision } })
       }
+      reread={() => unsubscribeLinkQuery({ data: { search } })}
     />
   );
 }

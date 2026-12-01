@@ -334,10 +334,13 @@ describe("NotificationSettings", () => {
       expect(screen.getByRole("status")).toHaveTextContent(/^Saved\.$/u);
     });
 
+    // The read brings the value first loaded, on, at a newer revision: the
+    // switch follows the read, not the press it made since.
     await user.click(screen.getByRole("button", { name: "Read again" }));
+    expect(email).toBeChecked();
     await user.click(email);
     expect(save).toHaveBeenLastCalledWith({
-      data: { runReminder: true, seenRevision: 11 },
+      data: { runReminder: false, seenRevision: 11 },
     });
   });
 

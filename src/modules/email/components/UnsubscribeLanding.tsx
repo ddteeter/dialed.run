@@ -14,6 +14,7 @@ import {
   useFormSubmit,
 } from "../../../ui";
 import { SignedOutPanel } from "../../../ui/SignedOutPanel";
+import { whileFresh } from "../../../lib/seen-revision";
 import { unsubscribeFormSchema } from "../inputs";
 import type { SubscriptionLanding } from "../landing";
 
@@ -41,6 +42,14 @@ function SettingsFoot(): JSX.Element {
 }
 
 /**
+ * A re-read that failed leaves the landing as it was: the refusal's band
+ * already says why, and the page can still be reloaded.
+ */
+function keepAsIs(): void {
+  // Nothing to change.
+}
+
+/**
  * The unsubscribe landing, as round 27 #8 draws it ("Unsubscribe landing",
  * "Unsubscribe done"; signed-out shell, no log-in). Opening the link
  * changes nothing (D-64: scanners fetch every link); the landing asks,
@@ -56,6 +65,7 @@ export function UnsubscribeLanding({
   landing,
   unsubscribe,
   resubscribe,
+  reread,
 }: Readonly<{
   landing: SubscriptionLanding;
   unsubscribe: () => Promise<SubscriptionLanding>;
@@ -65,6 +75,11 @@ export function UnsubscribeLanding({
    * refused, and the landing is read again to show where it stands.
    */
   resubscribe: (seenRevision: number) => Promise<SubscriptionLanding>;
+  /**
+   * The link read again, after Turn them back on was refused for holding
+   * an old revision: the landing then holds the newer one (design 321).
+   */
+  reread: () => Promise<SubscriptionLanding>;
 }>): JSX.Element {
   const [current, setCurrent] = useState(landing);
   const form = useFormSubmit({
@@ -75,7 +90,12 @@ export function UnsubscribeLanding({
   });
   const control = useControlAction<[number]>({
     action: async (seenRevision) => {
-      setCurrent(await resubscribe(seenRevision));
+      setCurrent(
+        await whileFresh(
+          () => resubscribe(seenRevision),
+          () => void reread().then(setCurrent).catch(keepAsIs),
+        ),
+      );
     },
     // Back on the question, the earlier "Unsubscribed." is no longer true.
     onSuccess: () => {

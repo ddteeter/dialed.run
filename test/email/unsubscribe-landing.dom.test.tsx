@@ -49,6 +49,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={OFF}
         unsubscribe={vi.fn()}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
     expect(
@@ -83,6 +84,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={ASK}
         unsubscribe={unsubscribe}
         resubscribe={resubscribe}
+        reread={vi.fn()}
       />,
     );
     // R54·167.1: this surface's primary is the ink pill, never pink caps.
@@ -122,6 +124,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={OFF}
         unsubscribe={vi.fn()}
         resubscribe={resubscribe}
+        reread={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
@@ -143,6 +146,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={{ ...OFF, revision: 8 }}
         unsubscribe={vi.fn()}
         resubscribe={resubscribe}
+        reread={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
@@ -157,6 +161,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={OFF}
         unsubscribe={vi.fn()}
         resubscribe={resubscribe}
+        reread={() => Promise.resolve(OFF)}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
@@ -167,12 +172,58 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
+  it("reads the link again after a refused Turn them back on, and the next press sends its revision (design 321)", async () => {
+    const resubscribe = vi
+      .fn<(seenRevision: number) => Promise<SubscriptionLanding>>()
+      .mockRejectedValueOnce(changedSinceLoaded())
+      .mockResolvedValueOnce(ASK);
+    const reread = vi.fn(() =>
+      Promise.resolve<SubscriptionLanding>({ ...OFF, revision: 9 }),
+    );
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <UnsubscribeLanding
+        landing={OFF}
+        unsubscribe={vi.fn()}
+        resubscribe={resubscribe}
+        reread={reread}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Turn them back on" }));
+    await screen.findByText(changedSinceLoaded().message);
+    expect(reread).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Turn them back on" }));
+    expect(resubscribe).toHaveBeenNthCalledWith(1, 3);
+    expect(resubscribe).toHaveBeenNthCalledWith(2, 9);
+    expect(
+      await screen.findByRole("heading", { name: "Stop run reminder emails?" }),
+    ).toBeVisible();
+  });
+
+  it("does not read the link again when Turn them back on fails for any other reason", async () => {
+    const reread = vi.fn(() => Promise.resolve<SubscriptionLanding>(OFF));
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <UnsubscribeLanding
+        landing={OFF}
+        unsubscribe={vi.fn()}
+        resubscribe={vi.fn(() => Promise.reject(new Error("down")))}
+        reread={reread}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Turn them back on" }));
+    await screen.findByText("Still off. Our end failed.", { exact: false });
+    expect(reread).not.toHaveBeenCalled();
+  });
+
   it("says a bad link doesn't work, and where emails are changed instead", async () => {
     await renderWithRouter(
       <UnsubscribeLanding
         landing={{ state: "invalid" }}
         unsubscribe={vi.fn()}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
     expect(
@@ -194,6 +245,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={ASK}
         unsubscribe={unsubscribe}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
     expect(
@@ -232,6 +284,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={ASK}
         unsubscribe={unsubscribe}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Unsubscribe" }));
@@ -260,6 +313,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         landing={ASK}
         unsubscribe={vi.fn(() => Promise.resolve<SubscriptionLanding>(OFF))}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
     let submitted: Event | undefined;
@@ -279,6 +333,7 @@ describe("UnsubscribeLanding, a signed-out form: a lapsed session (Au7, D-155)",
         landing={OFF}
         unsubscribe={vi.fn()}
         resubscribe={vi.fn()}
+        reread={vi.fn()}
       />,
     );
 

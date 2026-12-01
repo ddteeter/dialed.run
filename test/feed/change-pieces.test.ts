@@ -20,6 +20,7 @@ import {
 } from "../../src/modules/feed/inputs";
 import { ForbiddenError, NotFoundError } from "../../src/lib/errors";
 import { newUlid } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
   makeItem,
   makeObservation,
@@ -417,6 +418,68 @@ describe("changePieces", () => {
         { itemId: kit.socks, flag: undefined },
       ]),
     );
+  });
+});
+
+describe("changePieces and the entry's revision (design 321)", () => {
+  it("bumps the revision of a kit whose pieces changed, and of no other kit", async () => {
+    const kit = await judgedKit();
+    const other = await judgedKit();
+    const before = await revisionOf(kit.entryId);
+
+    await changePieces(
+      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.shell] },
+      noPurge(),
+    );
+
+    expect(await revisionOf(kit.entryId)).toBe(before + 1);
+    expect(await revisionOf(other.entryId)).toBe(before);
+  });
+
+  it("leaves the revision where it was on a replay of the same kit", async () => {
+    const kit = await judgedKit();
+    const before = await revisionOf(kit.entryId);
+
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        itemIds: [kit.halfZip, kit.tights, kit.socks],
+      },
+      noPurge(),
+    );
+
+    expect(await revisionOf(kit.entryId)).toBe(before);
+  });
+
+  it("refuses a verdict held to the revision before the pieces changed, and keeps the verdict", async () => {
+    const kit = await judgedKit();
+    const seen = await revisionOf(kit.entryId);
+    await changePieces(
+      { userId: kit.userId, entryId: kit.entryId, itemIds: [kit.shell] },
+      noPurge(),
+    );
+
+    await expect(
+      submitVerdict(
+        {
+          seenRevision: seen,
+          userId: kit.userId,
+          entryId: kit.entryId,
+          verdict: -2,
+          audience: "private",
+          tags: [],
+          itemFlags: [],
+        },
+        noPurge(),
+      ),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    const [entry] = await coreDb()
+      .select({ verdict: outfitEntries.verdict })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.id, kit.entryId));
+    expect(entry?.verdict).toBe(1);
   });
 });
 

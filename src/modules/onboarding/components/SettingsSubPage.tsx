@@ -227,7 +227,12 @@ function PrivacySections({
       <SubPageGroup title={SHARE_DEFAULT_LEGEND}>
         <SharingForm
           onStatus={setStatus}
-          key={String(privacy.profile.publicProfile)}
+          // Started again from the saved default after a profile switch's
+          // save (which can change its rows, or its revision) and after the
+          // page is read again (design 321): a pick held from before would
+          // otherwise ride on the newer revision. Not after its own save,
+          // whose "Privacy saved." the remount would cut off.
+          key={privacy.generation}
           current={{
             defaultAudience: privacy.savedDefault,
             publicProfile: privacy.profile.publicProfile,
@@ -292,8 +297,11 @@ function usePrivacyState(current: CurrentSettings) {
   const [savedDefault, setSavedDefault] = useState(current.defaultAudience);
   const [revisions, setRevisions] = useState(groupRevisionsOf(current));
   const [hasMoved, setHasMoved] = useState(false);
+  // Moves whenever the default can have moved under NEW RUNS' pick.
+  const [generation, setGeneration] = useState(0);
   if (current !== loaded) {
     setLoaded(current);
+    setGeneration(generation + 1);
     setProfile(profileOf(current));
     setSavedDefault(current.defaultAudience);
     setRevisions(groupRevisionsOf(current));
@@ -303,7 +311,9 @@ function usePrivacyState(current: CurrentSettings) {
     savedDefault,
     revisions,
     hasMoved,
+    generation,
     onProfileSaved: (state: PublicProfileState): void => {
+      setGeneration((before) => before + 1);
       setHasMoved(
         savedDefault === "world" && state.defaultAudience !== savedDefault,
       );

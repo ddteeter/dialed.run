@@ -250,7 +250,10 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
   // The saved value can arrive after the first render: Back to a settings
   // page draws the route's cached data, then its reload. The switch
   // follows the newer saved value rather than keeping the first one.
-  const [isOn, setIsOn] = useFollowedState(props.initial);
+  const [isOn, setIsOn] = useFollowedState(
+    props.initial,
+    props.initialRevision,
+  );
   const revision = useSeenRevision(props.initialRevision);
   const control = useSavedSwitch<[boolean]>({
     action: (next) =>
@@ -294,14 +297,19 @@ export interface SavedRevision {
 
 /**
  * State that starts at `loaded` and starts again whenever a newer
- * `loaded` arrives (the page read again), keeping what was set in between
- * until then.
+ * `version` of it arrives (the page read again), keeping what was set in
+ * between until then. Followed by version, not by value: a page read
+ * again can bring back the value first loaded while a press here changed
+ * it since, and the newer read is still the truth (design 321).
  */
-export function useFollowedState<T>(loaded: T): [T, (value: T) => void] {
+export function useFollowedState<T>(
+  loaded: T,
+  version: number,
+): [T, (value: T) => void] {
   const [value, setValue] = useState(loaded);
-  const [held, setHeld] = useState(loaded);
-  if (loaded !== held) {
-    setHeld(loaded);
+  const [held, setHeld] = useState(version);
+  if (version !== held) {
+    setHeld(version);
     setValue(loaded);
   }
   return [value, setValue];
@@ -321,7 +329,7 @@ export function useSeenRevision(initial: number): {
     onStale: (() => void) | undefined,
   ) => Promise<void>;
 } {
-  const [seen, setSeen] = useFollowedState(initial);
+  const [seen, setSeen] = useFollowedState(initial, initial);
   return {
     seen,
     save: async (press, onStale) => {
@@ -330,7 +338,6 @@ export function useSeenRevision(initial: number): {
     },
   };
 }
-
 
 /**
  * A saved-on-toggle switch's field props: described by its sub-line,

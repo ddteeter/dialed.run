@@ -1,7 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { bandFloorC } from "../../lib/contracts/temperature";
-import { whileFresh } from "../../lib/seen-revision";
 import { getSession } from "../../modules/auth/functions";
 import { VerdictForm } from "../../modules/feed/entries/components/VerdictForm";
 import {
@@ -118,14 +117,10 @@ function VerdictPage() {
         history={history}
         units={units}
         homeZone={homeZone}
-        // A save refused for holding an old revision reads A3 again, so
-        // the next Log it holds the one there now (design 321, #1404).
-        submitVerdict={(input) =>
-          whileFresh(
-            () => submitVerdictAction(input),
-            () => void router.invalidate(),
-          )
-        }
+        // Not read again after a save refused as stale (design 321): the
+        // choices A3 holds would then ride on the newer revision. The band
+        // says why, and a reload shows the kit as it is.
+        submitVerdict={submitVerdictAction}
         itemBandWearStat={itemBandWearStatQuery}
         isVerified={isVerified}
         push={{

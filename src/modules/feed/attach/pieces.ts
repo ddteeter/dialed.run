@@ -164,7 +164,17 @@ export async function changePieces(
   const [first, ...rest] = statements;
   // The same kit again: nothing to write, and nothing changed to purge.
   if (first === undefined) return;
-  await database.batch([first, ...rest]);
+  await database.batch([
+    first,
+    ...rest,
+    // A changed kit is a new revision of the entry (design 321): a verdict
+    // or a backlog row loaded over the old pieces is then refused, rather
+    // than saved against pieces it never showed.
+    database
+      .update(outfitEntries)
+      .set({ revision: sql`${outfitEntries.revision} + 1` })
+      .where(eq(outfitEntries.id, input.entryId)),
+  ]);
   // Design 163: a PUBLIC kit's page lists its pieces.
   if (entry.audience === WORLD_AUDIENCE) {
     purge(kitCacheTags(input.userId, input.entryId));

@@ -85,7 +85,10 @@ export function PrivateRunLine({
 }>): JSX.Element {
   // A3 read again (after a refused press) brings the stored value; the
   // switch follows the revision that came with it on its own.
-  const [isCounted, setIsCounted] = useFollowedState(totals.countInTotals);
+  const [isCounted, setIsCounted] = useFollowedState(
+    totals.countInTotals,
+    totals.revision,
+  );
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const askToConfirm = useUnconfirmedRefusal();
 
