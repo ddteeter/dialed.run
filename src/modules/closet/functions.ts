@@ -21,6 +21,7 @@ import {
   deleteDraft,
   draftGarmentInput,
   draftIdInput,
+  draftOrBack,
   listDrafts,
   pasteDrafts,
   pasteDraftsInput,
@@ -191,6 +192,18 @@ export const listDraftsFn = createServerFn({ method: "GET" }).handler(
     return listDrafts(client, userId, draftReads(userId, client));
   },
 );
+
+/**
+One draft for its page in F; a draft already gone sends the runner back.
+*/
+export const getDraftFn = createServerFn({ method: "GET" })
+  .validator((data: unknown) => draftIdInput.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    const client = db();
+    const drafts = await listDrafts(client, userId, draftReads(userId, client));
+    return draftOrBack(drafts, data.draftId);
+  });
 
 /**
 A draft added from F, as the runner confirmed or fixed it.

@@ -12,3 +12,4 @@ export {
   pasteDrafts,
   type DraftReads,
 } from "./service";
+export { draftOrBack } from "./view";

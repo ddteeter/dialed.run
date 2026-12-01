@@ -10,6 +10,7 @@ import {
   DRAFTS_POLL_MS,
   draftLink,
   draftOf,
+  draftOrBack,
   draftsHeading,
   draftsPollMs,
   rowName,
@@ -196,5 +197,19 @@ describe("draftLink", () => {
         values: { brand: "Bandit" },
       });
     }
+  });
+});
+
+describe("draftOrBack", () => {
+  it("gives the draft, or sends a missing one back to the list", () => {
+    const one = row("filled");
+    expect(draftOrBack([one], one.id)).toBe(one);
+    let thrown: unknown;
+    try {
+      draftOrBack([one], "d9");
+    } catch (error: unknown) {
+      thrown = error;
+    }
+    expect(isRedirect(thrown)).toBe(true);
   });
 });

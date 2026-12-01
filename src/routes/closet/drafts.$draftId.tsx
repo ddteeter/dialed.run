@@ -3,11 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { requireSession } from "../../modules/auth/functions";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
 import { DraftBack } from "../../modules/closet/drafts/components/DraftBack";
-import { assertDrafted, draftLink, draftOf } from "../../modules/closet/client";
+import { draftLink } from "../../modules/closet/client";
 import {
   addDraftFn,
   closetNearbyFn,
-  listDraftsFn,
+  getDraftFn,
   removeDraftFn,
   removePhotoFn,
   uploadPhotoFn,
@@ -26,14 +26,12 @@ import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 export const Route = createFileRoute("/closet/drafts/$draftId")({
   loader: async ({ location, params }) => {
     await requireSession(location);
-    const [drafts, nearby, units, bell] = await Promise.all([
-      listDraftsFn(),
+    const [draft, nearby, units, bell] = await Promise.all([
+      getDraftFn({ data: { draftId: params.draftId } }),
       closetNearbyFn(),
       viewerUnitsQuery(),
       bellStateFn(),
     ]);
-    const draft = draftOf(drafts, params.draftId);
-    assertDrafted(draft);
     return { draft, nearby, units, bell };
   },
   component: DraftPage,

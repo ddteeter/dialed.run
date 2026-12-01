@@ -127,6 +127,20 @@ export function assertDrafted(
 }
 
 /**
+ * The runner's draft for its page, or back to the list: the lookup and
+ * its redirect run in the draft page's server function, so neither ships
+ * in the client entry chunk.
+ */
+export function draftOrBack(
+  drafts: readonly DraftRow[],
+  draftId: string,
+): DraftRow {
+  const draft = draftOf(drafts, draftId);
+  assertDrafted(draft);
+  return draft;
+}
+
+/**
  * What F opens a draft with (24a's `link`): its read's own state and
  * fill, so filled fields carry FROM LINK and a miss shows its band, and
  * the poll only while the read runs. A draft with no read opens as a
