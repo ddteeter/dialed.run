@@ -80,6 +80,69 @@ its transitive conflicts. Merge main into that one's branch by hand.
 close its PR with a comment, or add an `ignore` for that major in
 `dependabot.yml` saying why and until when.
 
+## Alerts
+
+Design 317. Two kinds of alert reach this repo and the site with no PR
+behind them:
+
+- **Dependabot alerts** open when an advisory is published for a version
+  in the lockfile. A security update fixes a transitive dependency only
+  by bumping its parent, so when the parent pins the vulnerable version
+  even at its latest release, no PR opens and nothing else happens.
+- **CodeQL alerts** open on main when a rule is added or improved, or
+  the query suite changes, against code no PR touched. One that a PR adds
+  is the PR's to fix: main's ruleset blocks the merge until it is (a
+  false positive is an owner question, never a dismissal by the lane).
+
+**The record is GitHub's alert state and private drafts** (owner,
+2026-11-30). An open alert with no draft in the dialed.run Project is
+untriaged; a draft names its alerts by `alert-key:` lines and holds the
+disposition. Every alert-derived item stays a private draft until the
+alert is fixed, dependency alerts included: a PR, an issue, a commit or
+a lane message names the draft, never the alert's package and file side
+by side.
+
+`npm run alerts` prints every open alert in both repos with why it is
+still open: for Dependabot, the dependents whose ranges refuse the fix,
+read from the lockfile (`pinned`), or `awaiting-update` when a refresh
+or the weekly PR will fix it; for CodeQL, the zone (`shipped`, `test`,
+`archive`, `tooling`). `npm run alerts -- draft` drafts every untriaged
+alert, one draft per package held by the same pins; the coordinator runs
+it at the start of each wave. `npm run alerts -- sla` is the weekly run
+on the owner's machine: it drafts alerts a week old that no wave has
+reached and marks a draft once an alert passes its window. Both take
+`--dry-run`. Its output names open alerts, so it goes nowhere but the
+terminal and the private Project.
+
+**Windows**: a draft within 7 days; then resolved within 14 days for a
+runtime dependency or code under `src/` rated high or critical, 30 for
+anything else. Resolved is one of:
+
+- **fixed in a lane.** A runtime dependency or shipped code takes the
+  D-204 route (`.claude/rules/publishing.md`, "Security fixes");
+- **overridden** past the pin (§Overrides);
+- **dismissed with the owner's approval**, asked in the wave's batched
+  owner questions, never by an agent alone. The dismissal's comment names
+  the blocker and what would reopen it;
+- **updated**, when `awaiting-update` and the weekly PR lands.
+
+## Overrides
+
+`overrides` in package.json forces a version past a dependent's range.
+It is for a fix a parent's pin holds back. Nothing tells you when the
+parent catches up, so `test/architecture/overrides.node.test.ts` fails an
+override pinned to an exact version once every dependent in its scope
+takes that version by its own range, or once nothing installed depends
+on it. Remove the override then. Each override has a line below, which
+the same test reads. An edit to `overrides` is package.json outside its
+dependency lists, so it needs the `owner-approved` label.
+
+- `vite-plus` › `@vitest/browser-playwright`:
+  eslint-plugin-better-tailwindcss's optional oxlint peer drags in
+  vite-plus, whose `@vitest/browser-playwright` peer conflicts with ours;
+  this points it at our own copy. Neither oxlint nor vite-plus is
+  installed.
+
 ## Setup (owner, once)
 
 GitHub settings, invisible in the diff. Do them in this order, after the
@@ -101,7 +164,8 @@ PR that adds the workflows has merged:
    workspace, with a monthly spend limit (one major's review is about
    $1–3).
 4. **Settings → General**: Allow auto-merge on.
-5. **Settings → Code security**: Dependabot alerts and security updates on.
+5. **Settings → Code security**: Dependabot alerts and security updates
+   on, and CodeQL default setup with the extended query suite.
 6. **Settings → Actions → General**:
    - Require approval for all external contributors' fork PRs.
    - Allow GitHub's actions, verified creators' actions, and these:
@@ -114,7 +178,10 @@ PR that adds the workflows has merged:
      GitHub counts a workflow listed in `.github/workflows/actions.lock` as
      pinned, so tag `uses:` lines pass it (D-182).
 7. **Branch protection on `main`**: add `e2e (build)` to the required
-   checks.
+   checks, and **Require code scanning results** with CodeQL at alerts
+   "Errors" and security alerts "High or higher" (design 317). It blocks
+   while CodeQL's analysis of the PR is still running, and does not apply
+   to Dependabot's PRs.
 
 Rotate the App's private key yearly (generate a new one, replace the
 secret, delete the old key). The Anthropic key rotates the same way.
