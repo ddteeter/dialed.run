@@ -144,7 +144,8 @@ function keepDroppedFocus(end: HTMLParagraphElement | null): void {
  *
  * The pill is SECONDARY_PILL, full width as R65·384 draws it on a phone;
  * at 720 and wider it hugs its label as every column's button does
- * (R54·167.2), which 384 names no exception to. A failure is the band
+ * (R54·167.2), which 384 names no exception to; Design 391 (#1423)
+ * asks whether it should. A failure is the band
  * every control uses (D-216, the owner's later call on #1355), not the
  * single line the board draws.
  */
