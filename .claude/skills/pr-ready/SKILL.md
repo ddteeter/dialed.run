@@ -188,6 +188,13 @@ queues pushes; you never wait for another lane yourself.
   that timed out or ran cold takes a rebase, not a re-run. A lane
   dispatched by a coordinator messages it on `green`; the coordinator
   merges and cleans up.
+- Code scanning is not a check, so `green` can still mean a PR that
+  cannot merge: main's ruleset blocks one whose CodeQL analysis raises an
+  alert at high or above, or an error (design 317). The PR's "Code
+  scanning" section names it. Fix it in the PR. A false positive is a
+  question for the owner, who dismisses or doesn't
+  (`docs/dependencies.md` §Alerts); a lane never dismisses one. The fix's
+  commit and PR body describe the change, not the hole it closes.
 
 A push is not done until its checks are green: CI covers the client-bundle
 build and browser e2e, which the local gates do not.

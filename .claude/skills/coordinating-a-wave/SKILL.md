@@ -12,7 +12,7 @@ A wave is 3–4 lanes working in parallel, each in its own worktree and its own 
 ## 1 · Starting a wave
 
 1. **Read the handoff.** The previous coordinator leaves a `wave-N-handoff` memory. Read it first, then the memories it links to.
-2. **Pick the scope from the tracker.** Lane items are open issues in the dialed.run Project (`docs/agents/issue-tracker.md`): status Ready, the Friends gate view first. `npm run track -- list ready` lists them. Re-read each issue's cited lines against main before dispatch, and close anything already done with a comment that says where.
+2. **Pick the scope from the tracker.** Lane items are open issues in the dialed.run Project (`docs/agents/issue-tracker.md`): status Ready, the Friends gate view first. `npm run track -- list ready` lists them. Re-read each issue's cited lines against main before dispatch, and close anything already done with a comment that says where. Then triage the alerts (§Alerts at wave start, below): what they need joins the list you confirm in step 3.
 3. **Confirm the lane list with the owner** (AskUserQuestion), naming each lane and its items. Four lanes is the safe maximum, because the push gate is machine-wide and serial (~26 minutes a push).
 4. **Make the worktrees.** Use `git worktree add -b <type>/wN-<slug> .claude/worktrees/wN-<slug> origin/main` (`docs/workflow.md` §Worktrees). Run it as a `&&` chain and never put `;` after a `cd`: a failed `worktree add` followed by `;` once ran edits and `npm ci` in the primary checkout.
 5. **Reserve design and migration numbers.** Check `ls docs/designs`, the migrations folders and anything other sessions have claimed (ListAgents, ask). Two sessions once picked design 180 in the same afternoon, and a lane once waited 12 h for a migration number. A lane that adds a migration gets its number in its brief (`.claude/rules/schema.md`, law 11).
@@ -37,6 +37,19 @@ Pass specs by reference, never pasted. Each brief contains:
 - the PR body carries `Closes #N` for every issue the lane finishes. Anything it defers or finds becomes a new issue the lane opens itself, within its scope (labels and milestone per `docs/agents/issue-tracker.md`), listed in the PR's Deferred section. `docs/deferred.md` is a frozen archive;
 - don't edit `docs/decisions.md`: an owner answer the lane gets goes on its issue as a comment, and the coordinator writes the D-row;
 - design-deltas and deploy steps go in files of the lane's own, never in the shared documents (#875): its "Built …" section in `docs/design-deltas/<design number>-<slug>.md`, and anything to deploy in `docs/launch/deployment-plan/<design number>-<slug>.md`, under the plan heading it extends (both folders' READMEs say how).
+
+### Alerts at wave start
+
+Dependabot and CodeQL alerts open on main with no PR behind them (design 317, `docs/dependencies.md` §Alerts). Every alert-derived item is a private draft in the Project until its alert is fixed, and the owner approves every dismissal (owner, 2026-11-30).
+
+1. Run `npm run alerts -- draft`. It prints each open alert in both repos with why it is still open, and drafts the untriaged ones, one draft per package held by the same pins. Its output names open alerts: keep it out of briefs' public parts, issues, PRs and commits.
+2. Write a disposition into each new draft, and into each draft marked `past-window`:
+   - **runtime dependency or code under `src/`**: a lane on the D-204 route (`.claude/rules/publishing.md`, "Security fixes"), its design doc in the private home;
+   - **dev dependency, tooling, test or archive**: one hygiene lane for the wave, or the lane that already owns the file. An override past a pin is a `package.json` edit, so it needs the `owner-approved` label;
+   - **a dismissal**: propose it in the wave's batched owner questions, kept as private drafts rather than issues in Needs owner. Only the owner dismisses;
+   - **`awaiting-update`**: nothing; the weekly Dependabot PR fixes it.
+3. A lane's brief names its draft, never the alert's package or rule beside a file. The lane's PR describes the change, not the hole.
+4. Mark Done each draft the report lists under "drafts whose alerts closed".
 
 ## 2 · Running it
 
