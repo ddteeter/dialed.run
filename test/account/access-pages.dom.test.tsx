@@ -570,6 +570,14 @@ const DESK: AccessDesk = {
   ],
 };
 
+/**
+D7's fixture with a second code still live, so a copy can move between rows.
+*/
+const TWO_LIVE: AccessDesk = {
+  ...DESK,
+  codes: [...DESK.codes, code({ id: "c4", code: "DIAL-ROAD", usedBy: [] })],
+};
+
 type RowFn = (input: { data: { id: string } }) => Promise<unknown>;
 type RestoreFn = (input: {
   data: { id: string; revokedAt: number };
@@ -1199,6 +1207,113 @@ describe("D7 · Access", () => {
       expect(statusOf("codes")).toHaveTextContent("Link copied.");
     });
     expect(props.copy).toHaveBeenCalledWith(joinLink("DIAL-TR8K"));
+  });
+
+  it("says COPIED beside the row's Copy link, for the eye only, on that row alone (#1315)", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    const copyButton = within(rowOf("DIAL-TR8K")).getByRole("button", {
+      name: "Copy link",
+    });
+    expect(screen.queryByText("Copied")).toBeNull();
+    await user.click(copyButton);
+    const tag = await within(rowOf("DIAL-TR8K")).findByText("Copied");
+    // Design 382's tag: MONO.xs teal, beside the press, never said twice.
+    expect(tag).toHaveClass("text-mono-xs", "text-dialed-text");
+    expect(tag).toHaveAttribute("aria-hidden", "true");
+    expect(tag.parentElement?.previousElementSibling).toBe(copyButton);
+    expect(screen.getAllByText("Copied")).toHaveLength(1);
+    expect(within(rowOf("DIAL-ROAD")).queryByText("Copied")).toBeNull();
+    // The page's one status region still says it.
+    expect(statusOf("codes")).toHaveTextContent("Link copied.");
+  });
+
+  it("moves COPIED to the next row copied, and shows none for a copy that fails", async () => {
+    const copy = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockResolvedValueOnce()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new Error("denied"));
+    const { user } = await desk({ copy, desk: TWO_LIVE });
+    const copyOf = (text: string) =>
+      within(rowOf(text)).getByRole("button", { name: "Copy link" });
+    await user.click(copyOf("DIAL-TR8K"));
+    await within(rowOf("DIAL-TR8K")).findByText("Copied");
+    await user.click(copyOf("DIAL-ROAD"));
+    await within(rowOf("DIAL-ROAD")).findByText("Copied");
+    expect(screen.getAllByText("Copied")).toHaveLength(1);
+    await user.click(copyOf("DIAL-TR8K"));
+    await screen.findByRole("textbox", { name: "Invite link" });
+    expect(screen.queryByText("Copied")).toBeNull();
+  });
+
+  it("clears COPIED on the next revoke, and on the next code made", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Copy link" }),
+    );
+    await within(rowOf("DIAL-TR8K")).findByText("Copied");
+    await user.click(
+      within(rowOf("DIAL-ROAD")).getByRole("button", { name: "Revoke" }),
+    );
+    expect(screen.queryByText("Copied")).toBeNull();
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Copy link" }),
+    );
+    await within(rowOf("DIAL-TR8K")).findByText("Copied");
+    await user.click(screen.getByRole("button", { name: "Create code" }));
+    await waitFor(() => {
+      expect(part("status-line")).toHaveTextContent(
+        "DIAL-NEW2 made · link copied",
+      );
+    });
+    expect(screen.queryByText("Copied")).toBeNull();
+  });
+
+  it("clears COPIED when an Undo is pressed", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    // The reload brings the revoke's time, and with it the Undo.
+    await waitFor(() => {
+      expect(undo()).not.toHaveAttribute("aria-busy");
+    });
+    await user.click(
+      within(rowOf("DIAL-ROAD")).getByRole("button", {
+        name: "Copy link",
+      }),
+    );
+    await within(rowOf("DIAL-ROAD")).findByText("Copied");
+    const undoButton = undo();
+    if (undoButton === null) throw new Error("no Undo");
+    await user.click(undoButton);
+    expect(screen.queryByText("Copied")).toBeNull();
+  });
+
+  it("keeps the made line until the next thing done on Codes, a copy or a revoke (#1315)", async () => {
+    const { user } = await desk();
+    const create = screen.getByRole("button", { name: "Create code" });
+    await user.click(create);
+    await waitFor(() => {
+      expect(part("status-line")).toHaveTextContent(
+        "DIAL-NEW2 made · link copied",
+      );
+    });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Copy link" }),
+    );
+    await within(rowOf("DIAL-TR8K")).findByText("Copied");
+    expect(part("status-line")).toHaveTextContent("");
+    await user.click(create);
+    await waitFor(() => {
+      expect(part("status-line")).toHaveTextContent(
+        "DIAL-NEW2 made · link copied",
+      );
+    });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    expect(part("status-line")).toHaveTextContent("");
   });
 
   it("shows the link selected on its row when the browser will not copy (round 28 #9)", async () => {

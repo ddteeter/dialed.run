@@ -11,6 +11,7 @@ import {
   inFlight,
   Mono,
   MONO_CASED_CLASS,
+  OutcomeTag,
   TextField,
   useFormSubmit,
   useIdempotencyKey,
@@ -160,24 +161,27 @@ function undoOf(
 /**
  * What a code's actions cell says: Undo while its revoke can still be
  * taken back, its two actions while it works, and why not once it does
- * not.
+ * not. COPIED sits beside Copy link once its link is on the clipboard
+ * (#1315, the tag Design 382 drew as SAVED).
  */
 function CodeActions({
   code,
-  isHeld,
-  onCopy,
-  onRevoke,
-  onUndo,
+  state,
+  on,
 }: Readonly<{
   code: DeskCode;
-  isHeld: boolean;
-  onCopy: () => void;
-  onRevoke: () => void;
-  /**
-  `undefined` while the revoke is still on its way (`undoOf`).
-  */
-  onUndo: (() => void) | undefined;
+  state: Pick<CodeRowState, "isHeld" | "isCopied">;
+  on: Readonly<{
+    copy: () => void;
+    revoke: () => void;
+    /**
+    `undefined` while the revoke is still on its way (`undoOf`).
+    */
+    undo: (() => void) | undefined;
+  }>;
 }>): JSX.Element {
+  const { isHeld, isCopied } = state;
+  const { copy: onCopy, revoke: onRevoke, undo: onUndo } = on;
   if (isHeld) {
     // D-92, round 29 #5: from T1 roles, never opacity — REVOKED in
     // `--quiet` MONO.xs, and Undo in ink, semibold and underlined.
@@ -221,6 +225,11 @@ function CodeActions({
       >
         Copy link
       </button>
+      {isCopied ? (
+        <span className="flex items-center">
+          <OutcomeTag>Copied</OutcomeTag>
+        </span>
+      ) : undefined}
       <button
         type="button"
         className="target text-quiet underline"
@@ -268,6 +277,10 @@ interface CodeRowState {
   readonly asOf: number;
   readonly isNew: boolean;
   readonly isHeld: boolean;
+  /**
+  Whether this row's Copy link last worked, and nothing has happened since.
+  */
+  readonly isCopied: boolean;
   readonly uncopiedLink: string | undefined;
 }
 
@@ -343,10 +356,8 @@ function CodeRow({
         </span>
         <CodeActions
           code={code}
-          isHeld={state.isHeld}
-          onCopy={onCopy}
-          onRevoke={onRevoke}
-          onUndo={onUndo}
+          state={state}
+          on={{ copy: onCopy, revoke: onRevoke, undo: onUndo }}
         />
       </span>
       {/* Under the row, the grid's full width. */}
@@ -568,6 +579,60 @@ type CodeActions = Readonly<{
 }>;
 
 /**
+ * What Codes shows of its copies (#1315): the made line over the list,
+ * COPIED beside the row whose link was copied, and the band with the link
+ * selected beside the row whose copy failed. Nothing is on a timer
+ * (owner, 2026-11-29: temporary, and long enough to read): the line and
+ * the tag stay until the next thing the operator does on Codes, or until
+ * they leave it. The band stays until a copy works.
+ */
+function useCopies(link: {
+  linkFor: (code: string) => string;
+  copy: (text: string) => Promise<void>;
+}) {
+  const { linkFor, copy } = link;
+  const [madeStatus, setMadeStatus] = useState("");
+  const [copied, setCopied] = useState<string>();
+  const [uncopied, setUncopied] = useState<string>();
+  const wasCopied = async (code: string): Promise<boolean> => {
+    try {
+      await copy(linkFor(code));
+      setUncopied(undefined);
+      return true;
+    } catch {
+      setUncopied(code);
+      return false;
+    }
+  };
+  const clear = () => {
+    setMadeStatus("");
+    setCopied(undefined);
+  };
+  return {
+    madeStatus,
+    copied,
+    uncopied,
+    clear,
+    /**
+    Copy link on a row: its outcome, and COPIED on that row when it worked.
+    */
+    copyRow: async (code: string): Promise<boolean> => {
+      clear();
+      const isCopied = await wasCopied(code);
+      setCopied(isCopied ? code : undefined);
+      return isCopied;
+    },
+    /**
+    A code just made: its link copied, and the line saying so.
+    */
+    copyMade: async (code: string): Promise<void> => {
+      clear();
+      setMadeStatus(madeLine(code, await wasCopied(code)));
+    },
+  };
+}
+
+/**
  * D7's Codes: the form that makes one (its link copied as it is made),
  * each code's uses, Copy link, and Revoke with ten seconds of Undo on the
  * row. Copy's outcome goes to `DeskCodes`' status region through
@@ -591,7 +656,8 @@ function CodesSection({
   onChanged: () => Promise<void>;
   announce: (said: string) => void;
 }>): JSX.Element {
-  const { linkFor, copy } = link;
+  const { linkFor } = link;
+  const copies = useCopies(link);
   const revoking = useRowAction({
     kind: "revoke",
     act: actions.revoke,
@@ -615,26 +681,14 @@ function CodesSection({
   // is React's own setter, stable across renders, so the timer is armed
   // once per hold and not again on every render.
   useReleaseHold(holding, setHolding, isRevokeFailed || undoing.isFailed);
-  const [madeStatus, setMadeStatus] = useState("");
   // The code "+ N more" opened in the pane (R55·200), read from the list
   // each render so a reload's counts show in it.
   const [openId, setOpenId] = useState<string>();
   const open = codes.find((code) => code.id === openId);
-  // Codes made on this page load wear NEW until it reloads; codes whose
-  // copy failed show their link selected. Both by the code itself, which
-  // a new row has before the reload gives it an id.
+  // Codes made on this page load wear NEW until it reloads; a copy's
+  // outcome shows on its row. Both by the code itself, which a new row
+  // has before the reload gives it an id.
   const [made, setMade] = useState<readonly string[]>([]);
-  const [uncopied, setUncopied] = useState<string>();
-  const wasCopied = async (code: string): Promise<boolean> => {
-    try {
-      await copy(linkFor(code));
-      setUncopied(undefined);
-      return true;
-    } catch {
-      setUncopied(code);
-      return false;
-    }
-  };
   return (
     <section aria-labelledby="desk-codes" className="flex flex-col gap-4">
       <h1 id="desk-codes" className="m-0 font-display text-title uppercase">
@@ -649,13 +703,13 @@ function CodesSection({
           createCode={actions.createCode}
           onCreated={async (code) => {
             setMade((previous) => [...previous, code]);
-            setMadeStatus(madeLine(code, await wasCopied(code)));
+            await copies.copyMade(code);
             await onChanged();
           }}
         />
       </div>
       <p role="status" data-part="status-line" className="m-0">
-        <Mono step="xs">{madeStatus}</Mono>
+        <Mono step="xs">{copies.madeStatus}</Mono>
       </p>
       <DeskDetail
         onUnpick={() => {
@@ -681,19 +735,26 @@ function CodesSection({
                 asOf,
                 isNew: made.includes(code.code),
                 isHeld: code.id === holding && !isRevokeFailed,
+                isCopied: copies.copied === code.code,
                 uncopiedLink:
-                  uncopied === code.code ? linkFor(code.code) : undefined,
+                  copies.uncopied === code.code
+                    ? linkFor(code.code)
+                    : undefined,
               }}
               onCopy={() => {
-                void wasCopied(code.code).then((isCopied) => {
+                void copies.copyRow(code.code).then((isCopied) => {
                   announce(isCopied ? "Link copied." : "Link not copied.");
                 });
               }}
               onRevoke={() => {
+                copies.clear();
                 setHolding(code.id);
                 revoking.run({ id: code.id });
               }}
-              onUndo={undoOf(code, undoing.run)}
+              onUndo={undoOf(code, (data) => {
+                copies.clear();
+                undoing.run(data);
+              })}
               onMore={() => {
                 setOpenId(code.id);
               }}

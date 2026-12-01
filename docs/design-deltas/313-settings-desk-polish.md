@@ -31,6 +31,20 @@ page.
 pressed and show the tag too. Each is the only switch on its surface, so
 its tag stays until that switch is pressed again.
 
+**Desk › Codes** (#1315)
+
+- **COPIED.** A copy that works puts the outcome tag beside that row's
+  Copy link, between it and Revoke. The page has one: copying another row
+  moves it there, and a copy that fails shows none, only the NOT COPIED
+  band with the link selected, as before.
+- **The made line is temporary** (owner, 2026-11-29). "{CODE} made · link
+  copied" over the list, and COPIED, both clear on the next thing done on
+  Codes (a copy, a revoke, an Undo, a new code), or when the operator
+  leaves. Neither is on a timer, so each stays as long as it takes to read.
+  "Link copied." in the page's status region is unchanged.
+- **Revoke needed nothing.** Its row is held the moment Revoke is pressed:
+  the code struck through, REVOKED and Undo in place of its actions.
+
 **Desk › Domains** (379, #1310)
 
 - **Placement.** Its rail entry is after Codes, before Runners.
