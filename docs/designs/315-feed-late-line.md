@@ -77,7 +77,13 @@ after navigating to the feed at its top, and its assertions hold.
 
 - Closes: #1366
 
-## Open questions
+- Opens: #1443 (Design ask: the eyebrow on 383's frames)
 
-- 383 gives "damp" only. "dry" and "rain" follow it as the app draws them
-  (`feels 36° rain`), with no new words.
+## Owner's calls
+
+- 383 gives "damp" only. "dry" and "rain" follow it, in the words the app
+  already uses, so a wet hour says `feels 36° rain` (owner, 2026-12-01).
+- 383's frames draw the eyebrow as SAME CONDITIONS alone. The ruling
+  doesn't name the eyebrow, so the built one stays, with the feels range
+  and the precip word. #1443 asks Design whether the board meant it to
+  change (owner, 2026-12-01).
