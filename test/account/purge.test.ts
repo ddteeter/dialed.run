@@ -22,6 +22,7 @@ import {
   dataExports,
   rateLimits,
   emailVerifications,
+  closetDrafts,
   entryPhotos,
   entryTags,
   follows,
@@ -266,6 +267,12 @@ async function seedAccount(): Promise<Seeded> {
       kind: "entry",
       idempotencyKey: newUlid(),
       targetId: entryId,
+      createdAt: NOW,
+    }),
+    core.insert(closetDrafts).values({
+      id: newUlid(),
+      userId,
+      url: `https://shop.example/${userId}`,
       createdAt: NOW,
     }),
     core.insert(wardrobeItems).values([
@@ -849,6 +856,10 @@ async function footprint(seeded: Seeded) {
       .select()
       .from(wardrobeItems)
       .where(eq(wardrobeItems.userId, userId)),
+    drafts: await core
+      .select()
+      .from(closetDrafts)
+      .where(eq(closetDrafts.userId, userId)),
     imports: await core
       .select()
       .from(imports)
@@ -906,6 +917,7 @@ const GONE = {
   handleLimits: [],
   resetLinks: [],
   garments: [],
+  drafts: [],
   imports: [],
   strava: [],
   exports: [],

@@ -1,0 +1,411 @@
+import { and, eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import { closetDrafts, wardrobeItems } from "../../src/db/schema-core";
+import { primaryCoreDb } from "../../src/env";
+import { chunked } from "../../src/lib/chunked";
+import { newUlid } from "../../src/lib/ids";
+import {
+  addDraft,
+  addFilledDrafts,
+  deleteDraft,
+  listDrafts,
+  OPEN_DRAFTS_CAP,
+  pasteDrafts,
+} from "../../src/modules/closet/drafts";
+import type {
+  LinkReadAnswer,
+  ReadFill,
+} from "../../src/modules/closet/drafts/service";
+
+const NOW = 1_800_000_000;
+const link = (name: string) => `https://shop.example/p/${name}`;
+const readOf = (url: string) => `read:${url}`;
+
+/**
+ * Enrichment's reads, answering as each case needs: a link with no
+ * answer of its own is read and pending, its read id `read:<url>`.
+ */
+function reads({
+  answers = {},
+  fills = {},
+}: {
+  answers?: Readonly<Record<string, LinkReadAnswer>>;
+  fills?: Readonly<Record<string, ReadFill>>;
+} = {}) {
+  const asked: string[] = [];
+  const filled: (readonly string[])[] = [];
+  return {
+    asked,
+    filled,
+    read: (url: string) => {
+      asked.push(url);
+      return Promise.resolve(
+        answers[url] ?? { readId: readOf(url), state: "pending" as const },
+      );
+    },
+    fills: (readIds: readonly string[], now: number) => {
+      expect(now).toBe(NOW);
+      filled.push(readIds);
+      const found = readIds.flatMap((id) => {
+        const fill = fills[id];
+        return fill === undefined ? [] : [[id, fill] as const];
+      });
+      return Promise.resolve(new Map(found));
+    },
+  };
+}
+
+async function draftsOf(userId: string) {
+  return primaryCoreDb()
+    .select({ url: closetDrafts.url, readId: closetDrafts.readId })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId))
+    .orderBy(closetDrafts.url);
+}
+
+/**
+`count` drafts for the runner, inserted in runs D1 will take.
+*/
+async function seedMany(userId: string, count: number) {
+  const rows = Array.from({ length: count }, (_, n) => ({
+    id: newUlid(),
+    userId,
+    url: link(`held-${String(n)}`),
+    createdAt: NOW,
+  }));
+  for (const chunk of chunked(rows, 16)) {
+    await primaryCoreDb().insert(closetDrafts).values(chunk);
+  }
+}
+
+async function seedDraft(
+  userId: string,
+  url: string,
+  readId: string | undefined,
+  createdAt = NOW,
+) {
+  const id = newUlid();
+  await primaryCoreDb()
+    .insert(closetDrafts)
+    .values({ id, userId, url, readId, createdAt });
+  return id;
+}
+
+const harrier = {
+  category: "top",
+  name: "Harrier",
+  brand: "Tracksmith",
+  type: "longSleeve",
+} as const;
+
+describe("pasteDrafts", () => {
+  it("reads each link once and drafts it with its read", async () => {
+    const userId = newUlid();
+    const fake = reads();
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      [link("b"), "Harrier", link("a"), link("b")].join("\n"),
+      fake,
+      NOW,
+    );
+    expect(outcome).toStrictEqual({
+      drafted: 2,
+      notLinks: ["Harrier"],
+      noReadsLeft: [],
+      noRoom: [],
+    });
+    expect(fake.asked).toStrictEqual([link("b"), link("a")]);
+    expect(await draftsOf(userId)).toStrictEqual([
+      { url: link("a"), readId: readOf(link("a")) },
+      { url: link("b"), readId: readOf(link("b")) },
+    ]);
+  });
+
+  it("drafts and reads nothing again for a link already drafted", async () => {
+    const userId = newUlid();
+    await pasteDrafts(primaryCoreDb(), userId, link("a"), reads(), NOW);
+    const again = reads();
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      `${link("a")}\n${link("c")}`,
+      again,
+      NOW,
+    );
+    expect(again.asked).toStrictEqual([link("c")]);
+    expect(outcome.drafted).toBe(1);
+    expect(await draftsOf(userId)).toHaveLength(2);
+  });
+
+  it("leaves a link past the day's reads in the box, and reads the rest", async () => {
+    const userId = newUlid();
+    const fake = reads({
+      answers: {
+        [link("b")]: {
+          readId: undefined,
+          state: "unread",
+          reason: "over-limit",
+        },
+      },
+    });
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      [link("a"), link("b"), link("c")].join("\n"),
+      fake,
+      NOW,
+    );
+    expect(outcome.noReadsLeft).toStrictEqual([link("b")]);
+    expect(outcome.drafted).toBe(2);
+    expect(fake.asked).toStrictEqual([link("a"), link("b"), link("c")]);
+    const drafted = await draftsOf(userId);
+    expect(drafted.map((row) => row.url)).toStrictEqual([link("a"), link("c")]);
+  });
+
+  it("drafts a denied or failed read with no read, for the runner", async () => {
+    const userId = newUlid();
+    await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      `${link("a")}\n${link("b")}`,
+      reads({
+        answers: {
+          [link("a")]: {
+            readId: undefined,
+            state: "unread",
+            reason: "denied",
+          },
+          [link("b")]: {
+            readId: undefined,
+            state: "unread",
+            reason: "failed",
+          },
+        },
+      }),
+      NOW,
+    );
+    const drafted = await draftsOf(userId);
+    expect(drafted.map((row) => row.url)).toStrictEqual([link("a"), link("b")]);
+    expect(drafted).toHaveLength(2);
+    expect(drafted[0]?.readId).toBeNull();
+    expect(drafted[1]?.readId).toBeNull();
+  });
+
+  it("drafts only the room left under the open drafts cap", async () => {
+    const userId = newUlid();
+    expect(OPEN_DRAFTS_CAP).toBe(100);
+    await seedMany(userId, OPEN_DRAFTS_CAP - 1);
+    const fake = reads();
+    const overCap = Array.from({ length: 50 }, (_, n) =>
+      link(`new-${String(n)}`),
+    );
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      [link("held-0"), ...overCap, link("past-the-paste")].join("\n"),
+      fake,
+      NOW,
+    );
+    expect(fake.asked).toStrictEqual([link("new-0")]);
+    expect(outcome.drafted).toBe(1);
+    expect(outcome.noRoom).toStrictEqual([
+      ...overCap.slice(1),
+      link("past-the-paste"),
+    ]);
+    expect(await draftsOf(userId)).toHaveLength(OPEN_DRAFTS_CAP);
+  });
+
+  it("drafts nothing past a full closet of drafts, and reads nothing", async () => {
+    const userId = newUlid();
+    await seedMany(userId, OPEN_DRAFTS_CAP + 1);
+    const fake = reads();
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      link("one-more"),
+      fake,
+      NOW,
+    );
+    expect(fake.asked).toStrictEqual([]);
+    expect(outcome).toStrictEqual({
+      drafted: 0,
+      notLinks: [],
+      noReadsLeft: [],
+      noRoom: [link("one-more")],
+    });
+  });
+});
+
+describe("listDrafts", () => {
+  it("gives each draft its state from its read, oldest first, the runner's own", async () => {
+    const userId = newUlid();
+    const ids = {
+      unread: await seedDraft(userId, link("e-unread"), undefined, NOW - 50),
+      reading: await seedDraft(userId, link("d-reading"), "r1", NOW - 40),
+      missed: await seedDraft(userId, link("c-missed"), "r2", NOW - 30),
+      noType: await seedDraft(userId, link("b-no-type"), "r3", NOW - 20),
+      noName: await seedDraft(userId, link("a-no-name"), "r4", NOW - 10),
+      filled: await seedDraft(userId, link("0-filled"), "r5", NOW),
+      lost: await seedDraft(userId, link("lost"), "r6", NOW + 10),
+    };
+    await seedDraft(newUlid(), link("someone-else"), "r5");
+    const fake = reads({
+      fills: {
+        r1: { state: "pending", values: { name: "Half" } },
+        r2: { state: "missed", values: {} },
+        r3: { state: "filled", values: { category: "top", name: "Harrier" } },
+        r4: { state: "filled", values: { category: "top", type: "tee" } },
+        r5: { state: "filled", values: harrier },
+      },
+    });
+    const rows = await listDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(fake.filled).toStrictEqual([["r1", "r2", "r3", "r4", "r5", "r6"]]);
+    expect(rows).toStrictEqual([
+      { id: ids.unread, url: link("e-unread"), state: "needs-you", values: {} },
+      {
+        id: ids.reading,
+        url: link("d-reading"),
+        state: "reading",
+        values: { name: "Half" },
+      },
+      { id: ids.missed, url: link("c-missed"), state: "needs-you", values: {} },
+      {
+        id: ids.noType,
+        url: link("b-no-type"),
+        state: "needs-you",
+        values: { category: "top", name: "Harrier" },
+      },
+      {
+        id: ids.noName,
+        url: link("a-no-name"),
+        state: "needs-you",
+        values: { category: "top", type: "tee" },
+      },
+      {
+        id: ids.filled,
+        url: link("0-filled"),
+        state: "filled",
+        values: harrier,
+        garment: harrier,
+      },
+      { id: ids.lost, url: link("lost"), state: "needs-you", values: {} },
+    ]);
+  });
+
+  it("asks for no fills when no draft has a read", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("a"), undefined);
+    const fake = reads();
+    const rows = await listDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(fake.filled).toStrictEqual([]);
+    expect(rows.map((row) => row.state)).toStrictEqual(["needs-you"]);
+  });
+
+  it("lists one paste's drafts in the order pasted", async () => {
+    const userId = newUlid();
+    const pasted = ["m", "z", "a", "q", "b"].map((name) => link(name));
+    await pasteDrafts(primaryCoreDb(), userId, pasted.join("\n"), reads(), NOW);
+    const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
+    expect(rows.map((row) => row.url)).toStrictEqual(pasted);
+  });
+
+  it("breaks a tie in age by id", async () => {
+    const userId = newUlid();
+    const first = "01M8S0QKNX0000000000000001";
+    const second = "01M8S0QKNX0000000000000002";
+    await primaryCoreDb()
+      .insert(closetDrafts)
+      .values([
+        { id: second, userId, url: link("a"), createdAt: NOW },
+        { id: first, userId, url: link("z"), createdAt: NOW },
+      ]);
+    const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
+    expect(rows.map((row) => row.id)).toStrictEqual([first, second]);
+  });
+});
+
+async function piecesOf(userId: string) {
+  return primaryCoreDb()
+    .select({
+      id: wardrobeItems.id,
+      name: wardrobeItems.name,
+      key: wardrobeItems.idempotencyKey,
+    })
+    .from(wardrobeItems)
+    .where(eq(wardrobeItems.userId, userId));
+}
+
+describe("addDraft", () => {
+  it("adds the piece under the draft's key and the draft goes, once under a retry", async () => {
+    const userId = newUlid();
+    const draftId = await seedDraft(userId, link("a"), "r1");
+    const item = await addDraft(primaryCoreDb(), userId, draftId, harrier);
+    const again = await addDraft(primaryCoreDb(), userId, draftId, harrier);
+    expect(again.id).toBe(item.id);
+    expect(await piecesOf(userId)).toStrictEqual([
+      { id: item.id, name: "Harrier", key: draftId },
+    ]);
+    expect(await draftsOf(userId)).toStrictEqual([]);
+  });
+
+  it("leaves another runner's draft where it is", async () => {
+    const owner = newUlid();
+    const draftId = await seedDraft(owner, link("a"), "r1");
+    await addDraft(primaryCoreDb(), newUlid(), draftId, harrier);
+    expect(await draftsOf(owner)).toHaveLength(1);
+  });
+});
+
+describe("addFilledDrafts", () => {
+  it("adds the FILLED drafts ten at a time and never one that needs the runner", async () => {
+    const userId = newUlid();
+    const fills: Record<string, ReadFill> = {
+      missed: { state: "missed", values: harrier },
+    };
+    await seedDraft(userId, link("needs"), "missed", NOW - 1);
+    for (let n = 0; n < 12; n += 1) {
+      const readId = `r${String(n)}`;
+      fills[readId] = {
+        state: "filled",
+        values: { ...harrier, name: `Piece ${String(n)}` },
+      };
+      await seedDraft(userId, link(readId), readId, NOW + n);
+    }
+    const fake = reads({ fills });
+    expect(
+      await addFilledDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ added: 10, remaining: 2 });
+    const added = await piecesOf(userId);
+    expect(
+      added.map((p) => p.name).toSorted((a, b) => a.localeCompare(b)),
+    ).toStrictEqual(
+      Array.from({ length: 10 }, (_, n) => `Piece ${String(n)}`).toSorted(
+        (a, b) => a.localeCompare(b),
+      ),
+    );
+    expect(
+      await addFilledDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ added: 2, remaining: 0 });
+    expect(await piecesOf(userId)).toHaveLength(12);
+    expect(await draftsOf(userId)).toStrictEqual([
+      { url: link("needs"), readId: "missed" },
+    ]);
+  });
+});
+
+describe("deleteDraft", () => {
+  it("deletes the runner's own draft and nobody else's", async () => {
+    const owner = newUlid();
+    const kept = await seedDraft(owner, link("kept"), undefined);
+    const gone = await seedDraft(owner, link("gone"), undefined);
+    await deleteDraft(primaryCoreDb(), newUlid(), kept);
+    await deleteDraft(primaryCoreDb(), owner, gone);
+    const left = await primaryCoreDb()
+      .select({ id: closetDrafts.id })
+      .from(closetDrafts)
+      .where(and(eq(closetDrafts.userId, owner)));
+    expect(left).toStrictEqual([{ id: kept }]);
+  });
+});

@@ -1,0 +1,292 @@
+/**
+ * Draft pieces from a bulk paste (Design 390.4–390.5, design 319).
+ *
+ * A paste reads each link once, through enrichment's link read, and keeps
+ * a `closet_drafts` row per link it drafted. A draft stores whose it is,
+ * its link and its read, nothing more: what it is filled with and its
+ * state are read from the read whenever the list loads, through the same
+ * mapping that fills F, so a draft and the form cannot fill differently.
+ *
+ * The reads are handed in (`DraftReads`) rather than imported, so the
+ * paths here are tested against a read that answers exactly as each case
+ * needs, and the server functions hand in enrichment's.
+ */
+import { and, asc, eq } from "drizzle-orm";
+import { monotonicFactory } from "ulidx";
+import type { drizzle } from "drizzle-orm/d1";
+
+import type { PrimaryCoreDb } from "../../../env";
+import { closetDrafts } from "../../../db/schema-core";
+import { chunked } from "../../../lib/chunked";
+import { garmentSchema, type Garment } from "../../../lib/contracts";
+import { nowSeconds } from "../../../lib/now";
+import {
+  createItem,
+  withResolvedProduct,
+  type WardrobeItemRow,
+} from "../service";
+import { linesOf } from "./lines";
+
+type Db = ReturnType<typeof drizzle>;
+
+/**
+The most drafts a runner holds open at once (owner, 2026-12-01).
+*/
+export const OPEN_DRAFTS_CAP = 100;
+
+/**
+ * Drafts per insert: D1 refuses a statement with more than 100 bound
+ * parameters, a draft binds five, and a paste can draft fifty.
+ */
+const DRAFTS_PER_INSERT = 16;
+
+/**
+What enrichment's link read answers for one link.
+*/
+export interface LinkReadAnswer {
+  readonly readId: string | undefined;
+  readonly state: "filled" | "pending" | "unread";
+  readonly reason?: "over-limit" | "denied" | "not-a-link" | "failed";
+}
+
+/**
+What a read gives a draft: its state, and the form's starting values.
+*/
+export interface ReadFill {
+  readonly state: "filled" | "pending" | "missed";
+  readonly values: Readonly<Record<string, unknown>>;
+}
+
+export interface DraftReads {
+  /**
+  Read one link for the runner: never throws, counted against their day.
+  */
+  readonly read: (url: string) => Promise<LinkReadAnswer>;
+  /**
+  Every read's fill at once, keyed by read id.
+  */
+  readonly fills: (
+    readIds: readonly string[],
+    now: number,
+  ) => Promise<ReadonlyMap<string, ReadFill>>;
+}
+
+/**
+ * What a paste did, and the lines that stay in the box, each list as
+ * typed and in the order pasted.
+ */
+export interface PasteOutcome {
+  readonly drafted: number;
+  /**
+  "These lines aren't links."
+  */
+  readonly notLinks: readonly string[];
+  /**
+  "NO READS LEFT TODAY": links the day's reads could not cover.
+  */
+  readonly noReadsLeft: readonly string[];
+  /**
+  Links past the paste's cap or the runner's open drafts.
+  */
+  readonly noRoom: readonly string[];
+}
+
+/**
+ * Read a paste into drafts.
+ *
+ * Each link not already a draft is read in turn, up to the room left
+ * under `OPEN_DRAFTS_CAP`. A link the day's reads cannot cover is left in
+ * the box rather than drafted (owner, 2026-12-01), and the rest are still
+ * read: a catalogue hit costs no read. A denied link, or a read that
+ * failed, is drafted with no read and needs the runner.
+ *
+ * **Re-runnable** (law 1, law 8b). The reads come first and are each
+ * idempotent on the link, and the drafts are one batch whose unique
+ * (runner, link) pair makes a second paste of a link, or a retried paste,
+ * draft nothing new. Two pastes at once can each fill the room they read
+ * as free, so the cap holds to within one paste: a bound on the table,
+ * not a promise.
+ */
+export async function pasteDrafts(
+  db: PrimaryCoreDb,
+  userId: string,
+  text: string,
+  reads: Pick<DraftReads, "read">,
+  now = nowSeconds(),
+): Promise<PasteOutcome> {
+  const { links, notLinks, overCap } = linesOf(text);
+  const held = await db
+    .select({ url: closetDrafts.url })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId));
+  const drafted = new Set(held.map((row) => row.url));
+  const fresh = links.filter((link) => !drafted.has(link));
+  const room = Math.max(0, OPEN_DRAFTS_CAP - held.length);
+
+  // Monotonic, so one paste's drafts, which share a second, list in the
+  // order pasted (`listDrafts` breaks a tie in age by id).
+  const nextId = monotonicFactory();
+  const rows: (typeof closetDrafts.$inferInsert)[] = [];
+  const noReadsLeft: string[] = [];
+  for (const url of fresh.slice(0, room)) {
+    const answer = await reads.read(url);
+    if (answer.reason === "over-limit") noReadsLeft.push(url);
+    else
+      rows.push({
+        id: nextId(),
+        userId,
+        url,
+        readId: answer.readId,
+        createdAt: now,
+      });
+  }
+  const [first, ...rest] = chunked(rows, DRAFTS_PER_INSERT).map((chunk) =>
+    // batch-unguarded -- a link another paste drafted first is that paste's draft, so skipping it is the idempotent answer
+    db.insert(closetDrafts).values(chunk).onConflictDoNothing(),
+  );
+  if (first !== undefined) await db.batch([first, ...rest]);
+  return {
+    drafted: rows.length,
+    notLinks,
+    noReadsLeft,
+    noRoom: [...fresh.slice(room), ...overCap],
+  };
+}
+
+/**
+ * A draft's state on the list (390.4): FILLED when its read is done and
+ * its fill is a whole garment with a type, READING while its read is out,
+ * NEEDS YOU otherwise: no read, a read that missed, or a fill the runner
+ * has to finish.
+ */
+export type DraftState = "filled" | "reading" | "needs-you";
+
+export interface DraftRow {
+  readonly id: string;
+  readonly url: string;
+  readonly state: DraftState;
+  readonly values: Readonly<Record<string, unknown>>;
+  /**
+  The fill as a garment, for "Add N filled pieces"; FILLED drafts only.
+  */
+  readonly garment?: Garment;
+}
+
+/**
+ * The runner's drafts, oldest first, each with its state and its fill:
+ * one read of the drafts and one of their reads.
+ */
+export async function listDrafts(
+  db: Db,
+  userId: string,
+  reads: Pick<DraftReads, "fills">,
+  now = nowSeconds(),
+): Promise<DraftRow[]> {
+  const drafts = await db
+    .select({
+      id: closetDrafts.id,
+      url: closetDrafts.url,
+      readId: closetDrafts.readId,
+    })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId))
+    .orderBy(asc(closetDrafts.createdAt), asc(closetDrafts.id));
+  const readIds: string[] = [];
+  for (const draft of drafts) {
+    if (draft.readId !== null) readIds.push(draft.readId);
+  }
+  const fills: ReadonlyMap<string, ReadFill> =
+    readIds.length === 0
+      ? new Map<string, ReadFill>()
+      : await reads.fills(readIds, now);
+  return drafts.map((draft) => {
+    const fill = draft.readId === null ? undefined : fills.get(draft.readId);
+    return { id: draft.id, url: draft.url, ...stateOf(fill) };
+  });
+}
+
+function stateOf(
+  fill: ReadFill | undefined,
+): Pick<DraftRow, "state" | "values" | "garment"> {
+  if (fill === undefined) return { state: "needs-you", values: {} };
+  if (fill.state === "pending")
+    return { state: "reading", values: fill.values };
+  // FILLED is "category and type known" (390.4), on a fill that is a
+  // whole garment: one that also names it, as F's save requires.
+  const garment =
+    fill.state === "filled"
+      ? garmentSchema.safeParse(fill.values).data
+      : undefined;
+  return garment?.type === undefined
+    ? { state: "needs-you", values: fill.values }
+    : { state: "filled", values: fill.values, garment };
+}
+
+/**
+ * A draft added to the closet: F's save, then the draft gone.
+ *
+ * The save is closet's create path (`withResolvedProduct`, `createItem`)
+ * with the draft's id as its idempotency key (law 8b), so the piece links
+ * its product and takes its read exactly as F's save does. Two steps, in
+ * the order that fails safely (law 1): a save whose delete failed leaves
+ * the draft, and adding it again returns the same piece and deletes it.
+ * The delete is scoped to the runner, so another runner's draft id
+ * deletes nothing.
+ */
+export async function addDraft(
+  db: PrimaryCoreDb,
+  userId: string,
+  draftId: string,
+  submitted: Garment,
+): Promise<WardrobeItemRow> {
+  const garment = await withResolvedProduct(db, submitted, userId);
+  const item = await createItem(db, userId, garment, "manual", draftId);
+  await deleteDraft(db, userId, draftId);
+  return item;
+}
+
+/**
+The most drafts one "Add N filled pieces" call adds; the page asks again.
+*/
+export const FILLED_ADDS_PER_CALL = 10;
+
+/**
+ * "Add N filled pieces" (390.4): each FILLED draft added as its fill
+ * stands, size and colour empty and the closet's default visibility.
+ * NEEDS YOU is never added without the runner. Bounded per call, so one
+ * request's work stays small; `remaining` is how many FILLED drafts are
+ * left for the page's next call.
+ */
+export async function addFilledDrafts(
+  db: PrimaryCoreDb,
+  userId: string,
+  reads: Pick<DraftReads, "fills">,
+  now = nowSeconds(),
+): Promise<{ added: number; remaining: number }> {
+  const drafts = await listDrafts(db, userId, reads, now);
+  const filled: { id: string; garment: Garment }[] = [];
+  for (const draft of drafts) {
+    if (draft.garment !== undefined) {
+      filled.push({ id: draft.id, garment: draft.garment });
+    }
+  }
+  const batch = filled.slice(0, FILLED_ADDS_PER_CALL);
+  for (const draft of batch) {
+    await addDraft(db, userId, draft.id, draft.garment);
+  }
+  return { added: batch.length, remaining: filled.length - batch.length };
+}
+
+/**
+ * The draft gone: added or discarded. Deleting a draft that is already
+ * gone, or another runner's, deletes nothing.
+ */
+export async function deleteDraft(
+  db: Db,
+  userId: string,
+  draftId: string,
+): Promise<void> {
+  await db
+    .delete(closetDrafts)
+    .where(and(eq(closetDrafts.id, draftId), eq(closetDrafts.userId, userId)));
+}
