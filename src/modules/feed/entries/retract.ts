@@ -52,6 +52,7 @@ import {
 } from "../../../lib/cache-tags";
 import { runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
+import { photoKeyKept } from "./create-keys";
 import {
   type OutboxDebtOf,
   outboxInsert,
@@ -524,6 +525,8 @@ export function photoDeletion(
   return [
     settleOpenReviews(db, "photo", [photoId], settledBy),
     screeningDeletes(db, "entry", [photoId]),
+    // Its upload's key outlives it (design 321), read off the row first.
+    photoKeyKept(db, photoId),
     db.delete(entryPhotos).where(eq(entryPhotos.id, photoId)),
   ];
 }

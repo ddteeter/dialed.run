@@ -4,6 +4,7 @@ import {
   ForbiddenError,
   getEntryDetail,
 } from "../../src/modules/feed/entries/entries";
+import { NotFoundError } from "../../src/lib/errors";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -1159,6 +1160,144 @@ describe("a photo's key outlives the photo (design 321, #1404)", () => {
     ]);
     puts.mockRestore();
     deletes.mockRestore();
+  });
+
+  it("answers a racing copy's stored photo, keeps one row, and drops its own object", async () => {
+    const { userId, entryId } = await aKit();
+    const idempotencyKey = newUlid();
+    const racerId = newUlid();
+    const first = entryPhotoKeyFor(userId, entryId, racerId);
+    // A copy of this upload, sent at once, stores its photo and its key
+    // while this one is being encoded: the kit had room for both.
+    const put = env.MEDIA.put.bind(env.MEDIA);
+    const puts = vi
+      .spyOn(env.MEDIA, "put")
+      .mockImplementation(async (...args) => {
+        const core = drizzle(env.DIALED_CORE);
+        await core.insert(entryPhotos).values({
+          id: racerId,
+          entryId,
+          photoKey: first,
+          position: 0,
+          idempotencyKey,
+        });
+        await core.insert(idempotencyKeys).values({
+          userId,
+          kind: "entry_photo",
+          idempotencyKey,
+          targetId: first,
+          createdAt: nowSeconds(),
+        });
+        return put(...args);
+      });
+    const deletes = vi.spyOn(env.MEDIA, "delete");
+
+    const answered = await uploadPhoto({
+      idempotencyKey,
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    });
+
+    expect(answered).toBe(first);
+    expect(await photosOn(entryId)).toStrictEqual([{ key: first }]);
+    expect(deletes).toHaveBeenCalledExactlyOnceWith(puts.mock.calls[0]?.[0]);
+    puts.mockRestore();
+    deletes.mockRestore();
+  });
+
+  it("stores nothing on a kit retracted while the upload was encoded, says so, and drops its object (predates design 321)", async () => {
+    const { userId, entryId } = await aKit();
+    const put = env.MEDIA.put.bind(env.MEDIA);
+    const puts = vi
+      .spyOn(env.MEDIA, "put")
+      .mockImplementation(async (...args) => {
+        await drizzle(env.DIALED_CORE)
+          .delete(outfitEntries)
+          .where(eq(outfitEntries.id, entryId));
+        return put(...args);
+      });
+    const deletes = vi.spyOn(env.MEDIA, "delete");
+
+    await expect(
+      uploadPhoto({
+        idempotencyKey: newUlid(),
+        userId,
+        entryId,
+        contentType: "image/jpeg",
+        bytes: JPEG_BYTES,
+      }),
+    ).rejects.toThrow(new NotFoundError("entry not found"));
+
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
+    expect(deletes).toHaveBeenCalledExactlyOnceWith(puts.mock.calls[0]?.[0]);
+    puts.mockRestore();
+    deletes.mockRestore();
+  });
+
+  it("keeps the key of a photo the Worker before 0004 stored as the photo is deleted, so its late copy stores nothing", async () => {
+    const { userId, entryId } = await aKit();
+    const idempotencyKey = newUlid();
+    const photoId = newUlid();
+    const key = entryPhotoKeyFor(userId, entryId, photoId);
+    // Its key on the photo's row only, as the old Worker wrote it.
+    await drizzle(env.DIALED_CORE).insert(entryPhotos).values({
+      id: photoId,
+      entryId,
+      photoKey: key,
+      position: 0,
+      idempotencyKey,
+    });
+
+    await deleteEntryPhoto(
+      primaryCoreDb(),
+      userId,
+      photoId,
+      quiet,
+      purgePublicPages,
+    );
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "entry_photo", key: idempotencyKey, targetId: key },
+    ]);
+    const put = vi.spyOn(env.MEDIA, "put");
+    const again = await uploadPhoto({
+      idempotencyKey,
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    });
+    expect(again).toBe(key);
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    expect(put).not.toHaveBeenCalled();
+    put.mockRestore();
+  });
+
+  it("keeps no key for a deleted photo that had none", async () => {
+    const { userId, entryId } = await aKit();
+    const photoId = newUlid();
+    await drizzle(env.DIALED_CORE)
+      .insert(entryPhotos)
+      .values({
+        id: photoId,
+        entryId,
+        photoKey: entryPhotoKeyFor(userId, entryId, photoId),
+        position: 0,
+      });
+
+    await deleteEntryPhoto(
+      primaryCoreDb(),
+      userId,
+      photoId,
+      quiet,
+      purgePublicPages,
+    );
+
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
   });
 
   it("answers the stored key, and writes no row, when the key's row is there before the row is stored", async () => {

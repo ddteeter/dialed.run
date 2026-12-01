@@ -468,9 +468,7 @@ describe("saving a row", () => {
 
   it("is idempotent on a replayed Enter, and rewrites neither the kit nor the verdict", async () => {
     // Law 8b, by the row's key (design 321, #1404): a repeat answers the
-    // entry the first call made and writes nothing. It used to write the
-    // replay's verdict over the first, which let a late duplicate undo a
-    // verdict changed since.
+    // entry the first call made and writes nothing.
     const userId = await makeUser();
     const first = await makeItem({ userId, name: "Janji half-zip" });
     const second = await makeItem({ userId, name: "Tracksmith tee" });
@@ -489,15 +487,10 @@ describe("saving a row", () => {
       userId,
       runId,
       itemIds: [second],
-      verdict: 2,
+      verdict: -1,
     });
 
     expect(two).toStrictEqual(one);
-    const [entry] = await coreDb()
-      .select()
-      .from(outfitEntries)
-      .where(eq(outfitEntries.id, one.entryId));
-    expect(entry?.verdict).toBe(-1);
     const items = await coreDb()
       .select({ itemId: outfitEntryItems.itemId })
       .from(outfitEntryItems)
@@ -505,7 +498,42 @@ describe("saving a row", () => {
     expect(items.map((item) => item.itemId)).toStrictEqual([first]);
   });
 
-  it("answers the entry it made and the revision it is at, for the row's next press (design 321)", async () => {
+  it("refuses a repeat whose verdict the runner changed after its answer was lost, and writes nothing", async () => {
+    // It used to write the repeat's verdict over the first, which let a
+    // late duplicate undo a verdict changed since; then it answered the
+    // first and the table said the new verdict was saved (design 321).
+    const userId = await makeUser();
+    const runId = await runAt(userId, NOW - DAY, 3);
+    const idempotencyKey = newUlid();
+    const one = await saveBacklogRow({
+      idempotencyKey,
+      userId,
+      runId,
+      itemIds: [],
+      verdict: -1,
+    });
+
+    await expect(
+      saveBacklogRow({
+        idempotencyKey,
+        userId,
+        runId,
+        itemIds: [],
+        verdict: 2,
+      }),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    const [entry] = await coreDb()
+      .select({
+        verdict: outfitEntries.verdict,
+        revision: outfitEntries.revision,
+      })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.id, one.entryId));
+    expect(entry).toStrictEqual({ verdict: -1, revision: 0 });
+  });
+
+  it("answers the revision the create made, not the one the kit is at now, for the row's next press (design 321)", async () => {
     const userId = await makeUser();
     const runId = await runAt(userId, NOW - DAY, 3);
     const press = {
@@ -519,24 +547,20 @@ describe("saving a row", () => {
     const made = await saveBacklogRow(press);
     expect(made).toStrictEqual({ entryId: made.entryId, revision: 0 });
 
-    // Judged again since: a repeat of the first press answers the entry
-    // at the revision it is at now.
-    await judgeKit({
-      userId,
-      entryId: made.entryId,
-      verdict: 1,
-      seenRevision: 0,
-    });
-    await judgeKit({
-      userId,
-      entryId: made.entryId,
-      verdict: 2,
-      seenRevision: 1,
-    });
+    // Its pieces changed in another tab since, at the same verdict: a
+    // repeat of the first press, its answer lost, still answers 0, so the
+    // row's next press, over pieces it never showed, is refused.
+    await coreDb()
+      .update(outfitEntries)
+      .set({ revision: 2 })
+      .where(eq(outfitEntries.id, made.entryId));
     expect(await saveBacklogRow(press)).toStrictEqual({
       entryId: made.entryId,
-      revision: 2,
+      revision: 0,
     });
+    await expect(
+      judgeKit({ userId, entryId: made.entryId, verdict: 1, seenRevision: 0 }),
+    ).rejects.toThrow(changedSinceLoaded());
   });
 
   it("refuses a row pressed with a new key over a run that has a kit since", async () => {

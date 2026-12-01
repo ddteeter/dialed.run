@@ -1,8 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import { idempotencyKeys } from "../../../db/schema-core";
+import {
+  entryPhotos,
+  idempotencyKeys,
+  outfitEntries,
+} from "../../../db/schema-core";
 import { nowSeconds } from "../../../lib/now";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
@@ -70,4 +74,42 @@ export function keyRow(
       ),
     )
     .onConflictDoNothing();
+}
+
+/**
+ * A photo's key, kept as it is deleted (design 321): the key on the
+ * photo's own row, written to this table if no row has it yet. Every
+ * upload since 0004 wrote one, and 0004 brought the older ones over, but
+ * the Worker before it kept serving until the deploy was promoted, and an
+ * upload it took then has its key only on the photo. Taken off without
+ * this, a late copy of that upload would find no key and store the photo
+ * again. In the photo's deletion batch, before the row goes.
+ */
+export function photoKeyKept(
+  database: DrizzleD1Database<Record<string, unknown>>,
+  photoId: string,
+) {
+  // The photo, only when it carries a key: one made by anything but a
+  // form has none to keep.
+  const keyedPhoto = and(
+    eq(entryPhotos.id, photoId),
+    isNotNull(entryPhotos.idempotencyKey),
+  );
+  const kept = database
+    .select({
+      userId: outfitEntries.userId,
+      kind: sql<CreateKind>`'entry_photo'`.as(idempotencyKeys.kind.name),
+      idempotencyKey: entryPhotos.idempotencyKey,
+      targetId: entryPhotos.photoKey,
+      createdAt: sql<number>`${nowSeconds()}`.as(
+        idempotencyKeys.createdAt.name,
+      ),
+    })
+    .from(entryPhotos)
+    .innerJoin(outfitEntries, eq(outfitEntries.id, entryPhotos.entryId))
+    .where(keyedPhoto);
+  // batch-unguarded -- a photo whose key is already kept, or that has none,
+  // or that is gone since the read, has nothing to keep, and its deletion
+  // stands
+  return database.insert(idempotencyKeys).select(kept).onConflictDoNothing();
 }

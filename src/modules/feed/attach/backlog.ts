@@ -8,6 +8,7 @@ import {
   garmentNamesByIds,
 } from "../conditions";
 import { attachKit } from "../entries";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
 import type {
@@ -360,14 +361,28 @@ export async function saveBacklogRow(input: {
 }): Promise<{ entryId: string; revision: number }> {
   const entryId = await attachKit(input);
   // The revision the row's next press holds: a row saved once is judged
-  // over its kit from then on (design 321), never created again. A repeat
-  // after a Retract answers an entry that is gone, at 0, which its next
-  // press then finds gone.
-  const revision = await firstColumnWhere(
+  // over its kit from then on (design 321), never created again. It is
+  // the one the create made, 0, not the entry's revision now: a repeat
+  // answered after another tab changed the kit must not hand the row a
+  // revision for pieces and a verdict it never showed. A repeat after a
+  // Retract answers an entry that is gone, which its next press finds gone.
+  const stored = await firstColumnWhere(
     primaryCoreDb(),
     outfitEntries,
-    outfitEntries.revision,
+    outfitEntries.verdict,
     eq(outfitEntries.id, entryId),
   );
-  return { entryId, revision: revision ?? 0 };
+  // A repeat by the row's key whose verdict the runner changed after its
+  // answer was lost: the first press stands, and this one is refused
+  // rather than said saved, so the table never shows a verdict the kit
+  // does not hold.
+  if (stored !== undefined && stored !== input.verdict) {
+    throw changedSinceLoaded();
+  }
+  return { entryId, revision: CREATED_REVISION };
 }
+
+/**
+The revision an entry is made at (`outfit_entries.revision`'s default).
+*/
+const CREATED_REVISION = 0;

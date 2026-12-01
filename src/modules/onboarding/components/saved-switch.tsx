@@ -255,9 +255,12 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
     props.initialRevision,
   );
   const revision = useSeenRevision(props.initialRevision);
-  const control = useSavedSwitch<[boolean]>({
-    action: (next) =>
-      revision.save(() => props.save(next, revision.seen), props.onStale),
+  // The press carries the revision it was made at, so Try again sends
+  // that one, not one a read since has brought (design 321): a retry of
+  // a press whose answer was lost must not ride on a newer revision.
+  const control = useSavedSwitch<[boolean, number]>({
+    action: (next, seen) =>
+      revision.save(() => props.save(next, seen), props.onStale),
     onSuccess: (next) => {
       setIsOn(next);
       props.onSaved?.(next);
@@ -275,7 +278,7 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
         isOn={isShownOn}
         tag={switchTag(control.tag)}
         onChange={(next) => {
-          void control.run(next);
+          void control.run(next, revision.seen);
         }}
       />
       {props.children?.(isOn)}

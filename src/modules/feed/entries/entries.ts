@@ -18,6 +18,7 @@ import {
   inArray,
   isNotNull,
   ne,
+  notExists,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -36,6 +37,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { columnQuery } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import type {
   Audience,
@@ -184,36 +186,8 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
     forbidden: "cannot attach a kit to another user's run",
   });
 
-  // fallow-ignore-next-line code-duplication -- read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index
-  const [existing] = await database
-    .select({ id: outfitEntries.id, userId: outfitEntries.userId })
-    .from(outfitEntries)
-    .where(eq(outfitEntries.runId, input.runId))
-    .limit(1);
-  if (existing) {
-    requireOwner(
-      existing,
-      input.userId,
-      "run already has another user's entry",
-    );
-    if (input.verdict !== undefined) {
-      // A copy of this press may have made the entry since the key was
-      // read: the entry and its key land in one batch, so with the entry
-      // there, its key is too. Its answer is that entry; any other press
-      // over a kit made since is refused.
-      const racing = await keyedTarget(database, keyed);
-      if (racing !== undefined) return racing;
-      throw changedSinceLoaded();
-    }
-    // The press's key names the entry it was answered with, so a late
-    // duplicate after that entry's Retract finds it and makes nothing.
-    await keyRow(database, {
-      ...keyed,
-      targetId: existing.id,
-      while: sql`1`,
-    });
-    return existing.id;
-  }
+  const existing = await entryOnRun(database, input.runId);
+  if (existing) return answeredOver(database, input, existing);
 
   // Equivalent mutant: with no items, the ownership read matches nothing
   // and the loop below has nothing to check, so removing the guard changes
@@ -238,7 +212,16 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   // Held to the run still being there as the batch runs (#1091), and
   // guarded: a run its runner deleted since the read stops the batch, so
   // no entry, copy or kit row is left naming it.
-  const runIsThere = runStillThere(database, input.runId);
+  // And to the run still having no entry: a press from another tab, by
+  // another key, that made one since the read above is answered as the
+  // read would have been, rather than failing on the run's UNIQUE index
+  // with its key unwritten (design 321).
+  const runIsThere = sql`${runStillThere(database, input.runId)} AND ${notExists(
+    database
+      .select({ one: sql`1` })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.runId, input.runId)),
+  )}`;
   const insertEntry = database.insert(outfitEntries).select(
     rowWhere(
       outfitEntries,
@@ -278,8 +261,60 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
     kitRowsOf(database, entryId, [...input.itemIds]),
   ]);
   if (attached.ok) return entryId;
-  if (attached.missed === "kit-run") throw new NotFoundError("run not found");
+  if (attached.missed === "kit-run") {
+    const since = await entryOnRun(database, input.runId);
+    if (since === undefined) throw new NotFoundError("run not found");
+    return answeredOver(database, input, since);
+  }
   return (await keyedTarget(database, keyed)) ?? entryId;
+}
+
+/**
+ * The entry a run has, if any: at most one (UNIQUE `entries_run`).
+ */
+async function entryOnRun(database: PrimaryCoreDb, runId: string) {
+  // fallow-ignore-next-line code-duplication -- read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index
+  const [entry] = await database
+    .select({ id: outfitEntries.id, userId: outfitEntries.userId })
+    .from(outfitEntries)
+    .where(eq(outfitEntries.runId, runId))
+    .limit(1);
+  return entry;
+}
+
+/**
+ * A create pressed over a run that has an entry: found by the read, or
+ * made by another press while this one's batch waited.
+ */
+async function answeredOver(
+  database: PrimaryCoreDb,
+  input: AttachKitInput,
+  entry: { id: string; userId: string },
+): Promise<string> {
+  requireOwner(entry, input.userId, "run already has another user's entry");
+  const keyed = {
+    userId: input.userId,
+    kind: "entry",
+    key: input.idempotencyKey,
+  } as const;
+  if (input.verdict !== undefined) {
+    // A copy of this press may have made the entry since the key was
+    // read: the entry and its key land in one batch, so with the entry
+    // there, its key is too. Its answer is that entry; any other press
+    // over a kit made since is refused.
+    const racing = await keyedTarget(database, keyed);
+    if (racing !== undefined) return racing;
+    throw changedSinceLoaded();
+  }
+  // The press's key names the entry it was answered with, so a late
+  // duplicate after that entry's Retract finds it and makes nothing.
+  await keyRow(database, { ...keyed, targetId: entry.id, while: sql`1` });
+  // Answered by the key, not the entry: a copy of this press that made a
+  // kit since the key was read named that kit, and if the runner has
+  // retracted it and made another, this press's answer is still the one
+  // that copy made, so nothing pressed with it (a held photo) reaches
+  // the new kit.
+  return (await keyedTarget(database, keyed)) ?? entry.id;
 }
 
 /**
@@ -484,7 +519,20 @@ export async function submitVerdict(
   // Stryker disable next-line ConditionalExpression
   if (first === undefined) return;
   const saved = await runGuarded(database, [first, ...rest]);
-  if (!saved.ok) throw changedSinceLoaded();
+  if (
+    !saved.ok &&
+    !(await doesHoldAlready(database, {
+      entryId: input.entryId,
+      runId: owned.runId,
+      verdict: input.verdict,
+      audience,
+      tags: input.tags,
+      flags: flagOf,
+      effort: input.effort,
+    }))
+  ) {
+    throw changedSinceLoaded();
+  }
   // Design 163: a PUBLIC kit's page shows its verdict, and a
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
@@ -492,6 +540,60 @@ export async function submitVerdict(
   if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
+}
+
+/**
+ * Whether a refused save asked for what the kit already holds: its
+ * verdict, audience, tags, the flags it named and its effort. Such a
+ * press is a retry of one that landed, its answer lost, and is answered
+ * as saved, as a switch's is (design 321), rather than refused for as
+ * long as its form holds the revision it opened with.
+ */
+async function doesHoldAlready(
+  database: PrimaryCoreDb,
+  asked: Readonly<{
+    entryId: string;
+    runId: string;
+    verdict: number;
+    audience: WritableAudience;
+    tags: readonly EntryTag[];
+    flags: ReadonlyMap<string, ItemFlag | undefined>;
+    effort: Effort | undefined;
+  }>,
+): Promise<boolean> {
+  const [[entry], tagRows, flagRows, [run]] = await database.batch([
+    database
+      .select({
+        verdict: outfitEntries.verdict,
+        audience: outfitEntries.audience,
+      })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.id, asked.entryId))
+      .limit(1),
+    columnQuery(
+      database,
+      entryTagsTable,
+      entryTagsTable.tag,
+      eq(entryTagsTable.entryId, asked.entryId),
+    ),
+    database
+      .select({ itemId: outfitEntryItems.itemId, flag: outfitEntryItems.flag })
+      .from(outfitEntryItems)
+      .where(eq(outfitEntryItems.entryId, asked.entryId)),
+    columnQuery(database, runs, runs.effort, eq(runs.id, asked.runId)),
+  ]);
+  const tags = new Set(tagRows.map((row) => row.value));
+  const flags = new Map(flagRows.map((row) => [row.itemId, row.flag]));
+  return (
+    entry?.verdict === asked.verdict &&
+    entry.audience === asked.audience &&
+    tags.size === new Set(asked.tags).size &&
+    asked.tags.every((tag) => tags.has(tag)) &&
+    [...asked.flags].every(
+      ([itemId, flag]) => (flags.get(itemId) ?? undefined) === flag,
+    ) &&
+    (asked.effort === undefined || run?.value === asked.effort)
+  );
 }
 
 /**
@@ -538,9 +640,22 @@ export async function judgeKit(input: {
     ...guarded(database, heldUpdate, "kit-revision"),
     entryHalfStatement(database, input.entryId),
   ]);
-  if (!judged.ok) throw changedSinceLoaded();
   // The revision it left, which the row's next press holds.
-  return { entryId: input.entryId, revision: input.seenRevision + 1 };
+  if (judged.ok) {
+    return { entryId: input.entryId, revision: input.seenRevision + 1 };
+  }
+  // A retry of a press that landed, its answer lost, finds the verdict it
+  // asked for, and is answered with the revision that holds it, as a
+  // switch's is (design 321).
+  const [stored] = await database
+    .select({
+      verdict: outfitEntries.verdict,
+      revision: outfitEntries.revision,
+    })
+    .from(outfitEntries)
+    .where(eq(outfitEntries.id, input.entryId));
+  if (stored?.verdict !== input.verdict) throw changedSinceLoaded();
+  return { entryId: input.entryId, revision: stored.revision };
 }
 
 interface OwnEntryRow {

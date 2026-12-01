@@ -5,13 +5,19 @@
  * this branch yet). Originals only for now; derived sizes follow 101's
  * photon-wasm benchmark rather than duplicating a wasm pipeline here.
  */
-import { and, eq, exists, ne, or, sql } from "drizzle-orm";
+import { and, eq, exists, ne, notExists, or, sql } from "drizzle-orm";
 
-import { entryPhotos, outfitEntries } from "../../../db/schema-core";
+import {
+  entryPhotos,
+  idempotencyKeys,
+  outfitEntries,
+} from "../../../db/schema-core";
 import { coreDb, env, primaryCoreDb } from "../../../env";
 import type { PrimaryCoreDb } from "../../../env";
 import { doesConditionHold } from "../../../lib/sql/condition";
+import { NotFoundError } from "../../../lib/errors";
 import { newUlid } from "../../../lib/ids";
+import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
   PHOTO_LIMIT_REACHED,
@@ -260,13 +266,45 @@ function insertWhileRoom(
   screenStatus: (typeof entryPhotos.$inferInsert)["screenStatus"],
 ) {
   const inKit = sql`(SELECT count(*) FROM ${entryPhotos} WHERE ${entryPhotos.entryId} = ${row.entryId})`;
-  const room = sql`${inKit} < ${MAX_PHOTOS_PER_ENTRY} AND ${photosHeldBelowLimit(database, uploaderId)}`;
+  const room = sql`${inKit} < ${MAX_PHOTOS_PER_ENTRY} AND ${photosHeldBelowLimit(database, uploaderId)} AND ${stillOpen(database, uploaderId, row)}`;
   return database
     .insert(entryPhotos)
     .select(
       sql`SELECT ${row.id}, ${row.entryId}, ${row.photoKey}, ${inKit}, ${row.idempotencyKey}, ${row.fingerprint}, ${screenStatus} WHERE ${room}`,
     )
     .returning({ id: entryPhotos.id });
+}
+
+/**
+ * What else the photo's row waits on (design 321): its kit still there,
+ * so an upload still being encoded when the runner retracted the kit, and
+ * its media was cleared, stores nothing on a kit nobody can reach; and
+ * its key not taken, so a copy of this upload racing it is answered with
+ * the first one's photo, rather than failing on the photo's own UNIQUE
+ * key and leaving its bytes behind.
+ */
+function stillOpen(
+  database: ReturnType<typeof db>,
+  uploaderId: string,
+  row: PhotoRow,
+) {
+  const kit = columnQuery(
+    database,
+    outfitEntries,
+    outfitEntries.id,
+    eq(outfitEntries.id, row.entryId),
+  );
+  const key = columnQuery(
+    database,
+    idempotencyKeys,
+    idempotencyKeys.targetId,
+    and(
+      eq(idempotencyKeys.userId, uploaderId),
+      eq(idempotencyKeys.kind, "entry_photo"),
+      eq(idempotencyKeys.idempotencyKey, row.idempotencyKey),
+    ),
+  );
+  return and(exists(kit), notExists(key));
 }
 
 export type PhotoRow = Readonly<{
@@ -334,7 +372,9 @@ export async function storeRow(
     kind: "entry_photo",
     key: row.idempotencyKey,
   });
-  return already === undefined ? whyRefused(uploaderId) : { already };
+  return already === undefined
+    ? whyRefused(uploaderId, row.entryId)
+    : { already };
 }
 
 /**
@@ -363,22 +403,34 @@ function keyOf(
 /**
 Why a photo's row was not written.
 */
-type Refused = "full" | "still-held";
+type Refused = "full" | "still-held" | "gone";
 
 /**
 The error each refusal is answered with.
 */
-function refusalOf(refused: Refused): InvalidPhotoError {
+function refusalOf(refused: Refused): Error {
+  if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
     : new InvalidPhotoError(PHOTOS_STILL_HELD);
 }
 
 /**
- * Which room the refused insert lacked: the runner's held photos at their
- * limit, read again from the primary, or else the kit's four places.
+ * Which room the refused insert lacked: the kit itself, retracted since
+ * the upload began, then the runner's held photos at their limit, each
+ * read again from the primary, or else the kit's four places.
  */
-async function whyRefused(uploaderId: string): Promise<Refused> {
+async function whyRefused(
+  uploaderId: string,
+  entryId: string,
+): Promise<Refused> {
+  const kit = await firstColumnWhere(
+    primaryCoreDb(),
+    outfitEntries,
+    outfitEntries.id,
+    eq(outfitEntries.id, entryId),
+  );
+  if (kit === undefined) return "gone";
   return (await hasHeldPhotoRoom(uploaderId)) ? "full" : "still-held";
 }
 

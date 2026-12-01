@@ -710,6 +710,26 @@ describe("the PUBLIC PROFILE switches, held to their revisions (design 321)", ()
     });
   });
 
+  it("try again with the revision the press was made at, though the page was read since", async () => {
+    const user = userEvent.setup();
+    const save = downed();
+    const { rerender } = render(
+      switches({ save, revisions: { publicProfile: 4, publicCloset: 7 } }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+    await screen.findByText("Not changed");
+    rerender(
+      switches({ save, revisions: { publicProfile: 8, publicCloset: 9 } }),
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicProfile: true, seenRevision: 4 },
+    });
+  });
+
   it("ask the page to read itself again on a refusal, and band its cause with no Try again", async () => {
     const user = userEvent.setup();
     const onStale = vi.fn();

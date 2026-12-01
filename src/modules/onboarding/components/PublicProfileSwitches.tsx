@@ -96,12 +96,10 @@ export function PublicProfileSwitches({
   // One switch's answer, as pressed: its press adds the revision it holds.
   type PublicProfileChoice =
     { publicProfile: boolean } | { publicCloset: boolean };
-  const control = useSavedSwitch<[PublicProfileChoice]>({
-    action: async (choice) => {
-      const seenRevision =
-        "publicProfile" in choice
-          ? revisions.publicProfile
-          : revisions.publicCloset;
+  // The press carries the revision it was made at, so Try again sends
+  // that one, not one a read since has brought (design 321).
+  const control = useSavedSwitch<[PublicProfileChoice, number]>({
+    action: async (choice, seenRevision) => {
       onSaved(
         await whileFresh(
           () => save({ data: { ...choice, seenRevision } }),
@@ -136,7 +134,7 @@ export function PublicProfileSwitches({
         tag={tagOf("publicProfile")}
         onToggle={(next) => {
           setFlipped("publicProfile");
-          void control.run({ publicProfile: next });
+          void control.run({ publicProfile: next }, revisions.publicProfile);
         }}
       />
       {publicProfile ? (
@@ -151,7 +149,7 @@ export function PublicProfileSwitches({
           tag={tagOf("publicCloset")}
           onToggle={(next) => {
             setFlipped("publicCloset");
-            void control.run({ publicCloset: next });
+            void control.run({ publicCloset: next }, revisions.publicCloset);
           }}
         />
       ) : undefined}

@@ -70,6 +70,8 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/feed/entries/band-signals.ts": "own",
   "src/modules/feed/consensus/consensus.ts": "floor",
   "src/modules/feed/conditions/entries-query.ts": "machinery",
+  // Keeps a deleted photo's upload key, naming its owner (design 321).
+  "src/modules/feed/entries/create-keys.ts": "machinery",
   "src/modules/feed/entries/entries.ts": "floor",
   "src/modules/feed/following/feed.ts": "floor",
   "src/modules/feed/following/follow-notices.ts": "actor",

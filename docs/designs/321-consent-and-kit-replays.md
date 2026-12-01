@@ -36,7 +36,8 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   next press holds the newer revision. A switch whose stored value already
   equals what it asked for answers success (a retry of a press that landed
   is not "changed"). Each write returns the new revision, and the screen
-  keeps it as its next seen.
+  keeps it as its next seen. A switch's Try again resends the revision its
+  press was made at, never one a read brought since.
 - **Creates take a key with a tombstone.** New core table `idempotency_keys`
   (`user_id`, `kind` ∈ `entry` | `entry_photo`, `idempotency_key`,
   `target_id`, `created_at`; unique on the first three), written by a
@@ -45,7 +46,12 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   writes nothing. `attachKitAction` (key minted when A2 mounts) and a
   backlog row with no kit use it; `uploadPhoto` moves its key check from
   `entry_photos.idempotency_key` to this table (the column stays; its drop
-  is a later contract step, #1433).
+  is a later contract step, #1433). Deleting a photo writes its key from
+  that column if no row has it, for an upload the Worker before 0004 took
+  while the deploy was not yet promoted. A photo's insert waits on its
+  kit still being there and its key not taken, so a copy racing it is
+  answered with the first, and an upload outliving a Retract stores
+  nothing (that last predates this design).
 - **The verdict** (`submitVerdict`) and **a backlog row over a kit**
   update by `id AND revision = <seen>`, guarded with `runGuarded`, so a miss
   writes no tag, flag or effort either. The backlog's one POST splits in
@@ -54,7 +60,14 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   `judgeBacklogKitAction` (a kit: `{ entryId, seenRevision, verdict }`,
   `judgeKit`). `attachKit` loses its bare-id verdict write. A2 pressed over
   a run that has an entry writes its key naming that entry, so its late
-  duplicate after a Retract makes nothing too.
+  duplicate after a Retract makes nothing too, and answers whatever its
+  key names. A create whose run gained an entry from another tab while its
+  batch waited is answered the same way, not failed on the UNIQUE index.
+  A backlog create answers revision 0, the one it made, and a repeat by
+  its key with another verdict is refused.
+- **A retry of a save that landed** (its answer lost) answers success when
+  the kit holds what it asked: for `submitVerdict` the verdict, audience,
+  tags, the flags it named and its effort; for `judgeKit` the verdict.
 - **Change pieces** (`changePieces`, added by the coordinator 2026-12-01:
   #1404's class, and the replay column held it on #1404) sends the
   revision its page opened with. Its batch moves the revision only from

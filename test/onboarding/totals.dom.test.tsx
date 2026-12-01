@@ -446,6 +446,24 @@ describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
     });
   });
 
+  it("tries again with the revision its press was made at, though the page was read since", async () => {
+    // A press whose answer was lost must not ride, on Try again, on a
+    // revision a read brought since (design 321).
+    const user = userEvent.setup();
+    const save = answered();
+    save.mockRejectedValueOnce(new Error("D1 down"));
+    await renderWithRouter(<ReadAgain save={save} />);
+
+    await user.click(totalsBox());
+    await screen.findByText("Not changed");
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 2 },
+    });
+  });
+
   it("reads the page again on a refusal, and bands its cause with no Try again", async () => {
     const user = userEvent.setup();
     const onStale = vi.fn();
