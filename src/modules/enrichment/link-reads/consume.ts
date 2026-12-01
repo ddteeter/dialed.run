@@ -23,6 +23,10 @@ type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
   html: string;
   url: string;
+  /**
+  Where it is kept, which the finished read names with what it found.
+  */
+  key: string;
 }
 
 /**
@@ -94,7 +98,9 @@ async function pageFor(
 ): Promise<Page | "deferred" | "miss"> {
   if (row.snapshotR2Key !== null) {
     const html = await readSnapshot(row.snapshotR2Key);
-    if (html !== undefined) return { html, url: row.url };
+    if (html !== undefined) {
+      return { html, url: row.url, key: row.snapshotR2Key };
+    }
   }
   return (await canSpendPageFetch(deps.db))
     ? beforeStored(() => fetchAndStore(deps, row))
@@ -110,22 +116,25 @@ async function fetchAndStore(
     proxyApiKey: deps.proxyApiKey,
     claimProxy: () => canSpendProxyFor(deps.db, row.id),
   });
+  // Denied first, so a denied landing is recorded wherever it lands.
   if (
-    isHomeLanding(page.finalUrl) ||
-    (await deps.isLandingDenied(row.url, page.finalUrl))
+    (await deps.isLandingDenied(row.url, page.finalUrl)) ||
+    isHomeLanding(page.finalUrl)
   )
     return "miss";
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
     .set({ snapshotR2Key: key })
-    .where(eq(linkReads.id, row.id));
-  return { html: page.html, url: page.finalUrl };
+    .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
+  return { html: page.html, url: page.finalUrl, key };
 }
 
 /**
- * The ladder and the model over the page, the answer on the row, and,
- * inside the deadline, on the product a save named while it ran.
+ * The ladder and the model over the page, the answer on the row with the
+ * page it came from, and, inside the deadline, on the product a save
+ * named while it ran. Two deliveries at once each keep their own page, so
+ * the one that finishes first names the page its answer read.
  */
 async function finishRead(
   deps: EnrichmentDeps,
@@ -139,6 +148,7 @@ async function finishRead(
     .set({
       status: "done",
       extracted: JSON.stringify(validExtracted(result.extracted)),
+      snapshotR2Key: page.key,
       rung,
       tries: sql`NULL`,
     })

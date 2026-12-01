@@ -62,16 +62,32 @@ export async function applyIfOwed(
     !isWithinDeadline(read.claimedAt, now)
   )
     return;
-  const recorded = await firstColumnWhere(
-    db,
-    productSnapshots,
-    productSnapshots.id,
-    and(
-      eq(productSnapshots.productId, productId),
-      eq(productSnapshots.r2Key, snapshotR2Key),
-    ),
-  );
-  if (recorded !== undefined) return;
+  await applyUnlessRecorded(db, read, productId);
+}
+
+/**
+ * `applyReadTo`, unless the read's page is already recorded against the
+ * product, which it writes last: a redelivery, or a save replayed under
+ * its key, applies nothing twice. A read with no stored page has no mark
+ * and is applied.
+ */
+async function applyUnlessRecorded(
+  db: PrimaryCoreDb,
+  read: ReadRow,
+  productId: string,
+): Promise<void> {
+  if (read.snapshotR2Key !== null) {
+    const recorded = await firstColumnWhere(
+      db,
+      productSnapshots,
+      productSnapshots.id,
+      and(
+        eq(productSnapshots.productId, productId),
+        eq(productSnapshots.r2Key, read.snapshotR2Key),
+      ),
+    );
+    if (recorded !== undefined) return;
+  }
   await applyReadTo(db, read, productId);
 }
 
@@ -87,6 +103,10 @@ export async function applyIfOwed(
  * A read that finished with no extraction (the seeded rows, which only
  * point at a product) is `none`: applying an empty answer would mark the
  * product read and stop its own enrichment ever running.
+ *
+ * **What the naming returns decides**, not the row read before it: a read
+ * the consumer finished in between had no product to apply to, so the
+ * save applies it.
  */
 export async function useReadOnSave(
   db: PrimaryCoreDb,
@@ -94,20 +114,19 @@ export async function useReadOnSave(
   productId: string,
 ): Promise<"applied" | "waiting" | "none"> {
   if (read === undefined || read.status === "failed") return "none";
-  const isRunning = read.status === "pending";
-  if (!isRunning && read.extracted === null) return "none";
+  if (read.status === "done" && read.extracted === null) return "none";
   // The read's first product stays: it is the shared row a later paste of
   // the link fills from.
   const [named] = await db
     .update(linkReads)
     .set({ productId })
     .where(and(eq(linkReads.id, read.id), isNull(linkReads.productId)))
-    .returning({ id: linkReads.id });
-  if (isRunning) {
-    return named !== undefined || read.productId === productId
-      ? "waiting"
-      : "none";
+    .returning();
+  const latest = named ?? read;
+  if (latest.status === "failed") return "none";
+  if (latest.status === "pending") {
+    return latest.productId === productId ? "waiting" : "none";
   }
-  await applyReadTo(db, read, productId);
+  await applyUnlessRecorded(db, latest, productId);
   return "applied";
 }

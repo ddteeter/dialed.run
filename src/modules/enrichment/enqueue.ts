@@ -32,8 +32,9 @@ import { canSpendRunnerRequest } from "./spend-limit";
  * nothing is asked; the garment saves all the same.
  *
  * **A link that was read first is not read again** (design 318): when the
- * save's `link` has a read, the read is applied to the product, or waits
- * to be, and nothing is queued or counted (`useReadOnSave`).
+ * save's `link` is the product's source and has a read, the read is
+ * applied to the product, or waits to be, and nothing is queued or
+ * counted (`useReadOnSave`).
  */
 export async function enqueueEnrichment(
   db: PrimaryCoreDb,
@@ -44,7 +45,9 @@ export async function enqueueEnrichment(
 ): Promise<RequestOutcome> {
   const productId = product.id;
   try {
-    if (link !== undefined) {
+    // Only the product's own page: a link pasted under the name of a
+    // product another page already sources reads some other piece.
+    if (link !== undefined && link === product.sourceUrl) {
       const read = await readRowOf(db, link);
       if ((await useReadOnSave(db, read, productId)) !== "none") {
         return "skipped";

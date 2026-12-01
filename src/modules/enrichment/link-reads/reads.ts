@@ -3,7 +3,10 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { brands, linkReads, products } from "../../../db/schema-core";
-import { productLinkSchema } from "../../../lib/contracts";
+import {
+  productLinkSchema,
+  type ExtractedProduct,
+} from "../../../lib/contracts";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { didClaim } from "../../../lib/sql/claim";
@@ -158,7 +161,15 @@ async function claimRead(
       { id: linkReads.id, status: linkReads.status },
       existing.id,
       ["failed"],
-      { status: "pending", claimedAt: now, createdAt: now, tries: sql`NULL` },
+      // A fresh page: the one it failed on may have been the shop's bad
+      // day, so it is fetched again rather than read back.
+      {
+        status: "pending",
+        claimedAt: now,
+        createdAt: now,
+        tries: sql`NULL`,
+        snapshotR2Key: sql`NULL`,
+      },
     );
     return wasClaimed ? existing.id : undefined;
   }
@@ -236,13 +247,36 @@ async function valuesOfRows(
   for (const row of rows) {
     const product =
       row.productId === null ? undefined : facts.get(row.productId);
+    const extracted = storedExtraction(row.extracted);
     const values =
       product === undefined
-        ? fillFromExtracted(storedExtraction(row.extracted))
-        : fillFromProduct(product);
+        ? fillFromExtracted(extracted)
+        : fillFromProduct(withReadBeneath(product, extracted));
     answers.set(row.id, { state: readStateOf(row, values, now), values });
   }
   return answers;
+}
+
+/**
+ * A catalogue hit's product, with what its link's read found beneath it:
+ * the product's own value wins, a person's edits included, and the read
+ * fills only what the product leaves blank, as a read that landed after
+ * its deadline left it (design 318).
+ */
+function withReadBeneath(
+  product: ProductFacts,
+  extracted: ExtractedProduct,
+): ProductFacts {
+  return {
+    ...product,
+    categoryHint: product.categoryHint ?? extracted.categoryHint,
+    type: product.type ?? extracted.type,
+    layer: product.layer ?? extracted.layer,
+    weight: product.weight ?? extracted.weight,
+    fabric: product.fabric ?? extracted.fabric,
+    windResistant: product.windResistant ?? extracted.windResistant,
+    waterResistant: product.waterResistant ?? extracted.waterResistant,
+  };
 }
 
 /**

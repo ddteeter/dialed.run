@@ -95,13 +95,13 @@ export function fillFromExtracted(extracted: ExtractedProduct): LinkFill {
 export interface ProductFacts {
   brand: string;
   name: string;
-  categoryHint?: string | null;
-  type?: string | null;
-  layer?: string | null;
-  weight?: string | null;
-  fabric?: string | null;
-  windResistant?: boolean | null;
-  waterResistant?: boolean | null;
+  categoryHint?: string | null | undefined;
+  type?: string | null | undefined;
+  layer?: string | null | undefined;
+  weight?: string | null | undefined;
+  fabric?: string | null | undefined;
+  windResistant?: boolean | null | undefined;
+  waterResistant?: boolean | null | undefined;
 }
 
 /**

@@ -442,6 +442,18 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(false);
   });
 
+  it("records a denied landing on a site's home page as denied", async () => {
+    await denyDomain("spam.example", newUlid(), "spam");
+    const productId = await pendingProduct();
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(redirectingTo("https://spam.example/")),
+    );
+
+    expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
+  });
+
   it("asks with the link as typed and the page it ended on", async () => {
     const productId = await pendingProduct();
     const isLandingDenied = vi.fn(() => Promise.resolve(false));

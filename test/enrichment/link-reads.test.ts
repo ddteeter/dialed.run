@@ -23,6 +23,7 @@ import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import { ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY } from "../../src/modules/enrichment/spend-limit";
+import { useReadOnSave } from "../../src/modules/enrichment/link-reads/attach";
 import { createOrGetBrand } from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
 import { isDeniedOnLanding } from "../../src/modules/safety/rules";
@@ -343,6 +344,41 @@ describe("readProductLink: the paste", () => {
     expect(answer.state === "filled" && answer.values.brand).toMatch(/^Brand /);
   });
 
+  it("fills what the product leaves blank from what its read found, the product's own values first", async () => {
+    const productId = await aProduct({ weight: "heavy" });
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      productId,
+      extracted: JSON.stringify({
+        weight: "light",
+        layer: "outer",
+        type: "jacket",
+        categoryHint: "top",
+        windResistant: true,
+      }),
+    });
+
+    const answer = await readProductLink(
+      db(),
+      link,
+      newUlid(),
+      pasteDeps().deps,
+    );
+
+    expect(answer).toMatchObject({
+      state: "filled",
+      values: {
+        weight: "heavy",
+        layer: "outer",
+        type: "jacket",
+        category: "top",
+        windResistant: true,
+      },
+    });
+  });
+
   it("fills a finished read from what it found", async () => {
     const link = aLink();
     await insertRead({
@@ -396,6 +432,7 @@ describe("readProductLink: the paste", () => {
       createdAt: long,
       claimedAt: long,
       tries: 3,
+      snapshotR2Key: `link-reads/old/snapshot-1.html`,
     });
     const { sent, deps } = pasteDeps();
 
@@ -406,6 +443,8 @@ describe("readProductLink: the paste", () => {
     const row = await readRow(readId);
     expect(row.status).toBe("pending");
     expect(row.tries).toBeNull();
+    // The page it failed on is fetched again, not read back.
+    expect(row.snapshotR2Key).toBeNull();
   });
 
   it("never throws: a database that fails answers unread", async () => {
@@ -561,6 +600,60 @@ describe("the read-link job", () => {
     );
   });
 
+  it("asks safety about a landing on a home page, so a denied one is recorded", async () => {
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    const isLandingDenied = vi.fn(() => Promise.resolve(false));
+
+    const outcome = await consume(
+      readId,
+      redirecting(link, "https://spam.example/"),
+      { isLandingDenied },
+    );
+
+    await expectLandedMiss(readId, outcome);
+    expect(isLandingDenied).toHaveBeenCalledWith(link, "https://spam.example/");
+  });
+
+  it("names the page its answer read, though another delivery stored one meanwhile", async () => {
+    const readId = await insertRead();
+    const deps = consumerDeps(serving(PAGE));
+    deps.model.extract.mockImplementation(async () => {
+      // The other delivery stores its page while this one asks the model.
+      await db()
+        .update(linkReads)
+        .set({ snapshotR2Key: "link-reads/theirs.html" })
+        .where(eq(linkReads.id, readId));
+      return MODEL_ANSWER;
+    });
+
+    await consume(readId, serving(PAGE), deps);
+
+    const row = await readRow(readId);
+    expect(row.status).toBe("done");
+    expect(row.snapshotR2Key).toMatch(
+      new RegExp(String.raw`^link-reads/${readId}/snapshot-\d+\.html$`, "u"),
+    );
+  });
+
+  it("leaves the page of a read another delivery finished during the fetch", async () => {
+    const readId = await insertRead();
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      await db()
+        .update(linkReads)
+        .set({ status: "done", snapshotR2Key: "link-reads/theirs.html" })
+        .where(eq(linkReads.id, readId));
+      return new Response(PAGE);
+    });
+
+    await consume(readId, fetchImpl);
+
+    expect(await readRow(readId)).toMatchObject({
+      status: "done",
+      snapshotR2Key: "link-reads/theirs.html",
+    });
+  });
+
   it("reads a page that lands on another product's path as before", async () => {
     const link = aLink();
     const readId = await insertRead({ url: link });
@@ -709,6 +802,79 @@ describe("a save with a link that was read first", () => {
       extractionStatus: "done",
     });
     expect(await readRow(readId)).toMatchObject({ productId });
+  });
+
+  it("applies a read only to the product whose page it is", async () => {
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      rung: "llm",
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+    // A product another page already sources, named under this link.
+    const productId = await aProduct({ sourceUrl: aLink() });
+
+    await enqueueEnrichment(
+      db(),
+      await productRow(productId),
+      newUlid(),
+      vi.fn(),
+      link,
+    );
+
+    const product = await productRow(productId);
+    expect(product.type).toBeNull();
+    expect(product.layer).toBeNull();
+  });
+
+  it("applies a read the consumer finished between the save's look and its naming", async () => {
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    const productId = await aProduct({ sourceUrl: link });
+    const seen = await readRow(readId);
+    await db()
+      .update(linkReads)
+      .set({
+        status: "done",
+        rung: "llm",
+        extracted: JSON.stringify(MODEL_ANSWER),
+      })
+      .where(eq(linkReads.id, readId));
+
+    expect(await useReadOnSave(db(), seen, productId)).toBe("applied");
+    expect(await productRow(productId)).toMatchObject({
+      type: "tee",
+      extractionStatus: "done",
+    });
+  });
+
+  it("applies a finished read once, however often the save is replayed", async () => {
+    const link = aLink();
+    await insertRead({
+      url: link,
+      status: "done",
+      rung: "llm",
+      extracted: JSON.stringify(MODEL_ANSWER),
+      snapshotR2Key: `link-reads/${newUlid()}/snapshot-1.html`,
+    });
+    const productId = await aProduct({ sourceUrl: link });
+
+    for (let i = 0; i < 2; i += 1) {
+      await enqueueEnrichment(
+        db(),
+        await productRow(productId),
+        newUlid(),
+        vi.fn(),
+        link,
+      );
+    }
+
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, productId));
+    expect(snapshots).toHaveLength(1);
   });
 
   it("names the product on a read still running, for the job to apply", async () => {

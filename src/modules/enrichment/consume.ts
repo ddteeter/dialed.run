@@ -322,9 +322,10 @@ async function fetchAndStore(
     proxyApiKey: deps.proxyApiKey,
     claimProxy: () => canSpendProxyFor(deps.db, productId),
   });
+  // Denied first, so a denied landing is recorded wherever it lands.
   if (
-    isHomeLanding(page.finalUrl) ||
-    (await deps.isLandingDenied(sourceUrl, page.finalUrl))
+    (await deps.isLandingDenied(sourceUrl, page.finalUrl)) ||
+    isHomeLanding(page.finalUrl)
   ) {
     await dropSource(deps.db, productId);
     return;
