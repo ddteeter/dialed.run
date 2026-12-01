@@ -81,6 +81,34 @@ const DISCONNECTED = {
 
 const AN_ADDRESS = { address: "someone@example.test" } as const;
 
+/**
+One of each kind checked as "always": each goes as owed, whoever it is to.
+*/
+const LINK = "https://dialed.run/account/verify?token=t";
+const NOTHING_REVERSES = [
+  { kind: "verify_email", url: LINK },
+  { kind: "reset_password", url: LINK },
+  { kind: "email_change", url: LINK, newEmail: "new@example.com" },
+  { kind: "email_changed", newEmail: "new@example.com" },
+  { kind: "access_confirm", url: LINK },
+  { kind: "content_removed", subject: "photo", reason: "it's spam" },
+  { kind: "deletion_link", url: LINK, until: "Fri, Dec 4" },
+  {
+    kind: "digest",
+    day: "Tue Sep 16",
+    waiting: 4,
+    screenerUnfinished: 1,
+    bansThisWeek: 2,
+  },
+  { kind: "removal_due", subject: "photo", dueAt: PURGE_AFTER },
+  { kind: "removal_requested", dueAt: PURGE_AFTER, isOurs: true },
+  { kind: "removal_request_decided", outcome: "removed" },
+  { kind: "removal_reminder", dueAt: PURGE_AFTER },
+  { kind: "removal_reminder_summary", count: 3 },
+  { kind: "takedown_valve", perHour: 10 },
+  { kind: "export_ready", token: "0123456789abcdef0123456789abcdef" },
+] as const satisfies readonly EmailPayload["template"][];
+
 async function pending(): Promise<string> {
   const { userId } = await seedUser();
   await db
@@ -317,6 +345,13 @@ describe("the other kinds", () => {
       ),
     ).toBe(true);
   });
+
+  it.each(NOTHING_REVERSES)(
+    "send $kind, which nothing reverses",
+    async (template) => {
+      expect(await doesHoldNow(owed({ to: AN_ADDRESS, template }))).toBe(true);
+    },
+  );
 });
 
 describe("the handler", () => {
