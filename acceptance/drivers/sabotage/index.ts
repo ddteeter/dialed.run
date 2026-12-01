@@ -23,6 +23,7 @@ A Call that knows nothing: the same answer for every runner and hour.
 const NO_CALL = () =>
   Promise.resolve({
     confidence: "best-guess" as const,
+    verdictsSoFar: 0,
     kit: [],
     cohortRunners: [],
   });

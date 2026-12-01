@@ -14,7 +14,7 @@
  * P1's `ops.ts`.
  */
 import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
-import { coreDb, primaryCoreDb, waitUntil } from "../../../src/env";
+import { coreDb, primaryCoreDb } from "../../../src/env";
 import type { WritableAudience } from "../../../src/lib/contracts";
 import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
 import {
@@ -75,6 +75,7 @@ export function runsPort(userId: string): RunsPort {
         });
         // submitManualRun's handler, as it reads.
         const { idempotencyKey, ...draft } = data;
+        const attaching: Promise<unknown>[] = [];
         const created = await saveManualRun(
           primaryCoreDb(),
           userId,
@@ -82,10 +83,16 @@ export function runsPort(userId: string): RunsPort {
           idempotencyKey,
           {
             attach: attachObservation,
-            keepAlive: waitUntil,
+            keepAlive: (work) => {
+              attaching.push(work);
+            },
             report: captureException,
           },
         );
+        // The handler lets the weather land after it answers; the runner
+        // is on to the kit by then. Here the next step reads it, so the
+        // run's weather lands first.
+        await Promise.all(attaching);
         return { runId: created.id };
       }, refusalOf),
     wear: (runId, pieceIds) =>
