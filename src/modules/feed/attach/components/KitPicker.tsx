@@ -45,13 +45,10 @@ function everything(group: PickerGroup): readonly PickerItem[] {
  * kit**, whether or not it matches (#1257; the owner, 2026-11-28: a piece
  * picked under ALL › gave no sign on A2, "That seems confusing"). A piece
  * pressed on A2 stays too after it leaves the kit, until the page is left,
- * so a tile never vanishes under the finger that unpicked it. Each keeps
- * its place in `pickerGroups`' order, so a picked piece the filter hides
- * comes after the matches.
+ * so a tile never vanishes under the finger that unpicked it.
  *
- * **A marked guess** until Design answers: drawn as a pressed tile, with
- * no mark of its own (Design 376, #1305), and counted on its `+ CATEGORY`
- * chip (Design 377, #1306).
+ * A row draws the ones the filter would hide in a row of their own, after
+ * the matches, under one label (Round 65 · 376, #1305): `PieceRow`.
  */
 function useMatchingOrKept(selected: ReadonlySet<string>): {
   matchingOrKept: Shown;
@@ -316,62 +313,197 @@ export function KitList({
       )}
       <div data-slot="kit-list" className="flex flex-col gap-3">
         {rows.map((group) => (
-          <div key={group.group} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <Mono step="xs" className="text-muted">
-                {countLine(group)}
-              </Mono>
-              <button
-                type="button"
-                aria-haspopup={opens}
-                aria-label={`All ${uiGroupLabels[group.group]}`}
-                onClick={() => {
-                  onOpen(group.group);
-                }}
-                className="target flex items-center font-semibold text-cold-text"
-              >
-                <Mono step="xs">All &rsaquo;</Mono>
-              </button>
-            </div>
-            {/* `-m-1 p-1`: the pressed ring sits 4px outside the well,
-                and a scrolling row clips what overflows it. */}
-            <div className="-m-1 flex gap-2 overflow-x-auto p-1">
-              {shown(group).map((item) => (
-                <PieceTile
-                  key={item.id}
-                  item={item}
-                  pressed={selected.has(item.id)}
-                  onToggle={() => {
-                    keep(item.id);
-                    onToggle(item.id);
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+          <PieceRow
+            key={group.group}
+            group={group}
+            tiles={shown(group)}
+            outside={isFiltered ? outsideWords(conditions, units) : undefined}
+            countLine={countLine(group)}
+            opens={opens}
+            picks={{
+              selected,
+              onToggle: (itemId) => {
+                keep(itemId);
+                onToggle(itemId);
+              },
+            }}
+            onOpen={onOpen}
+          />
         ))}
         {chips.length === 0 ? undefined : (
           <div className="flex flex-wrap gap-2">
             {chips.map((group) => (
-              <button
+              <CategoryChip
                 key={group.group}
-                type="button"
-                aria-haspopup={opens}
-                onClick={() => {
-                  onOpen(group.group);
-                }}
-                className="target flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet"
-              >
-                <Mono step="xs">
-                  + {uiGroupLabels[group.group]} {shown(group).length}
-                </Mono>
-              </button>
+                group={group}
+                shown={shown(group).length}
+                picked={
+                  group.items.filter((item) => selected.has(item.id)).length
+                }
+                opens={opens}
+                onOpen={onOpen}
+              />
             ))}
           </div>
         )}
       </div>
       <FieldMessage name="kit" error={error} />
     </section>
+  );
+}
+
+/**
+ * The label over a row's pieces the filter would hide (Round 65 · 376):
+ * "Picked · outside feels 36°", in the feels-like the filter matches on
+ * (D-212). Nothing to say without conditions, where nothing is hidden.
+ */
+function outsideWords(
+  conditions: Conditions | undefined,
+  units: Units,
+): string | undefined {
+  if (conditions === undefined) return undefined;
+  const feels = measuredLine(
+    [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
+    units,
+  ).shown;
+  return `Picked · outside ${feels}`;
+}
+
+/**
+ * One row of tiles (TOPS, OUTER, BOTTOMS): its count and ALL ›, then its
+ * pieces. With the filter on, a piece it would hide — in the kit, or
+ * pressed on this page — sits in its own row after the matches, under
+ * `outside`'s one MONO.xs label in ink-2 (`--quiet`). The tile itself is a
+ * normal pressed tile, with no mark (Round 65 · 376, #1305). Unpicked, it
+ * stays until the runner leaves, and the row and its label go with it.
+ */
+interface PieceRowProps {
+  group: PickerGroup;
+  tiles: readonly PickerItem[];
+  /**
+  The outside row's label, while the filter is on; nothing while it is off.
+  */
+  outside: string | undefined;
+  countLine: string;
+  opens: "dialog" | undefined;
+  /**
+  The kit so far, and what a tile's press does to it.
+  */
+  picks: {
+    selected: ReadonlySet<string>;
+    onToggle: (itemId: string) => void;
+  };
+  onOpen: (group: UiGroup) => void;
+}
+
+function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
+  const { group, tiles, outside } = props;
+  const { selected, onToggle } = props.picks;
+  const inside = tiles.filter((item) => outside === undefined || item.matches);
+  const apart = tiles.filter((item) => !inside.includes(item));
+  const tileRow = (items: readonly PickerItem[]) => (
+    // `-m-1 p-1`: the pressed ring sits 4px outside the well, and a
+    // scrolling row clips what overflows it.
+    <div className="-m-1 flex gap-2 overflow-x-auto p-1">
+      {items.map((item) => (
+        <PieceTile
+          key={item.id}
+          item={item}
+          pressed={selected.has(item.id)}
+          onToggle={() => {
+            onToggle(item.id);
+          }}
+        />
+      ))}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Mono step="xs" className="text-muted">
+          {props.countLine}
+        </Mono>
+        <button
+          type="button"
+          aria-haspopup={props.opens}
+          aria-label={`All ${uiGroupLabels[group.group]}`}
+          onClick={() => {
+            props.onOpen(group.group);
+          }}
+          className="target flex items-center font-semibold text-cold-text"
+        >
+          <Mono step="xs">All &rsaquo;</Mono>
+        </button>
+      </div>
+      {tileRow(inside)}
+      {apart.length === 0 ? undefined : (
+        <div data-part="outside-row" className="flex flex-col gap-2">
+          <Mono step="xs" className="text-quiet">
+            {outside}
+          </Mono>
+          {tileRow(apart)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The chip's two looks: the outline every chip wears, and pressed — chalk,
+ * the ground's ink filled — while it holds picks (Round 65 · 377).
+ */
+const CATEGORY_CHIP_CLASS = {
+  resting:
+    "target flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet",
+  picked:
+    "target flex items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground",
+} as const;
+
+/**
+ * A "+ CATEGORY" chip: a group A2 draws no tiles for, which opens A2b.
+ * Holding picks, the count alone could not say so, so the chip is pressed
+ * and its count becomes the picks — "+ Gloves · 1 picked" — and its name
+ * says both, "Gloves, 3 pieces, 1 picked" (Round 65 · 377, #1306). It
+ * names no picked piece, and it is not a toggle, so it has no
+ * `aria-pressed`: opening it is unchanged.
+ */
+function CategoryChip({
+  group,
+  shown,
+  picked,
+  opens,
+  onOpen,
+}: Readonly<{
+  group: PickerGroup;
+  shown: number;
+  picked: number;
+  opens: "dialog" | undefined;
+  onOpen: (group: UiGroup) => void;
+}>): JSX.Element {
+  const label = uiGroupLabels[group.group];
+  const isHolding = picked > 0;
+  return (
+    <button
+      type="button"
+      aria-haspopup={opens}
+      aria-label={
+        isHolding
+          ? `${label}, ${counted(shown, "piece", "pieces")}, ${String(picked)} picked`
+          : undefined
+      }
+      onClick={() => {
+        onOpen(group.group);
+      }}
+      className={
+        isHolding ? CATEGORY_CHIP_CLASS.picked : CATEGORY_CHIP_CLASS.resting
+      }
+    >
+      <Mono step="xs">
+        {isHolding
+          ? `+ ${label} · ${String(picked)} picked`
+          : `+ ${label} ${String(shown)}`}
+      </Mono>
+    </button>
   );
 }
 
