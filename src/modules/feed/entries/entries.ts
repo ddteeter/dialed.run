@@ -429,8 +429,13 @@ export async function submitVerdict(
   // this batch lands, so it cannot re-share a kit made PRIVATE since, or
   // put back the verdict, tags, flags or effort it had.
   // `caption` is not written: cut for v1 (D-167), column kept.
+  const held = heldTo(input);
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({ verdict: input.verdict, audience, revision: held.revision })
+    .where(held.where);
   const statements = [
-    ...heldEntryWrite(database, input, { verdict: input.verdict, audience }),
+    ...guarded(database, heldUpdate, "kit-revision"),
     // The verdict and audience into the run's copy (D-175), read back
     // from the row the statement above just wrote.
     entryHalfStatement(database, input.entryId),
@@ -490,27 +495,23 @@ export async function submitVerdict(
 }
 
 /**
- * An entry's write held to the revision its screen loaded (design 321,
- * #1404), and guarded: it moves the revision on only from the one seen,
- * so a late duplicate of an older press finds a newer revision and its
- * batch lands nothing. A3's save, a backlog row's judgement and Change
- * pieces each spread it first into their batch.
+ * What holds an entry's write to the revision its screen loaded (design
+ * 321, #1404): the revision it moves on to, and the WHERE that lets it
+ * move only from the one seen. Guarded at each write, a late duplicate of
+ * an older press finds a newer revision and its batch lands nothing. Each
+ * write names its own columns beside it, so a write of the verdict or the
+ * audience still reads as one where it is made (D-175's copy).
  */
-export function heldEntryWrite(
-  database: PrimaryCoreDb,
+export function heldTo(
   held: Readonly<{ entryId: string; seenRevision: number }>,
-  set: Partial<Pick<typeof outfitEntries.$inferInsert, "verdict" | "audience">>,
 ) {
-  const write = database
-    .update(outfitEntries)
-    .set({ ...set, revision: sql`${outfitEntries.revision} + 1` })
-    .where(
-      and(
-        eq(outfitEntries.id, held.entryId),
-        eq(outfitEntries.revision, held.seenRevision),
-      ),
-    );
-  return guarded(database, write, "kit-revision");
+  return {
+    revision: sql<number>`${outfitEntries.revision} + 1`,
+    where: and(
+      eq(outfitEntries.id, held.entryId),
+      eq(outfitEntries.revision, held.seenRevision),
+    ),
+  };
 }
 
 /**
@@ -528,8 +529,13 @@ export async function judgeKit(input: {
 }): Promise<{ entryId: string; revision: number }> {
   const database = primaryCoreDb();
   await ownEntry(database, input.entryId, input.userId);
+  const held = heldTo(input);
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({ verdict: input.verdict, revision: held.revision })
+    .where(held.where);
   const judged = await runGuarded(database, [
-    ...heldEntryWrite(database, input, { verdict: input.verdict }),
+    ...guarded(database, heldUpdate, "kit-revision"),
     entryHalfStatement(database, input.entryId),
   ]);
   if (!judged.ok) throw changedSinceLoaded();

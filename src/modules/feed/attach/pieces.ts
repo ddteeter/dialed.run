@@ -24,11 +24,11 @@ import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import type { Audience } from "../../../lib/contracts";
 import { WORLD_AUDIENCE } from "../../../lib/contracts";
 import { ForbiddenError } from "../../../lib/errors";
-import { runGuarded } from "../../../lib/sql/batch-guard";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { selectOwnedRow } from "../../../lib/sql/owned";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import type { Conditions } from "../conditions";
-import { heldEntryWrite, kitRowsOf, ownEntry } from "../entries";
+import { heldTo, kitRowsOf, ownEntry } from "../entries";
 import { ownRunConditions } from "./attach-context";
 import { pickerGroups, type PickerGroup } from "./picker";
 
@@ -182,8 +182,13 @@ export async function changePieces(
   // A changed kit is a new revision of the entry (design 321): a verdict
   // or a backlog row loaded over the old pieces is then refused, rather
   // than saved against pieces it never showed.
+  const held = heldTo(input);
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({ revision: held.revision })
+    .where(held.where);
   const saved = await runGuarded(database, [
-    ...heldEntryWrite(database, input, {}),
+    ...guarded(database, heldUpdate, "kit-revision"),
     first,
     ...rest,
   ]);
