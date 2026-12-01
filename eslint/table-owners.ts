@@ -206,6 +206,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   },
   product_corrections: forgottenBy("products"),
   product_snapshots: { owner: "enrichment" },
+  link_reads: { owner: "enrichment" },
 
   // Kits and the feed.
   outfit_entries: {

@@ -9,7 +9,8 @@ import {
   MAX_PRODUCT_LINK_LENGTH,
   productLinkSchema,
 } from "./common";
-import { fabricSchema, weightSchema } from "./garments";
+import { allGarmentTypes } from "./garment-fields";
+import { layeredAttributes } from "./garments";
 
 // ---- Products (D-26/D-31/D-34) --------------------------------------------
 
@@ -61,17 +62,19 @@ export const fabricPartsSchema = z.array(fabricPartSchema);
 export type FabricPart = z.infer<typeof fabricPartSchema>;
 
 /**
-What the extraction ladder emits; every field independently optional.
-*/
+ * What the extraction ladder emits; every field independently optional.
+ *
+ * The attributes are a garment's own (`layeredAttributes`), and `type`
+ * (design 318) is any category's: whether it suits a garment's category
+ * is asked where the garment borrows it.
+ */
 export const extractedProductSchema = z.object({
   name: z.string().optional(),
   brand: z.string().optional(),
   categoryHint: z.string().optional(),
+  type: z.enum(allGarmentTypes).optional(),
   fabricComposition: fabricCompositionSchema.optional(),
-  weight: weightSchema.optional(),
-  fabric: fabricSchema.optional(),
-  windResistant: z.boolean().optional(),
-  waterResistant: z.boolean().optional(),
+  ...layeredAttributes,
   imageUrl: httpsUrlSchema.optional(),
   extras: z.record(z.string(), z.unknown()).optional(),
 });

@@ -222,13 +222,20 @@ const garmentBase = z.strictObject({
   estTempLowC: z.number().optional(),
   estTempHighC: z.number().optional(),
 });
-const layered = garmentBase.extend({
+/**
+ * A top's or a bottom's attributes, each optional: one shape for the
+ * garment and for what enrichment reads off a product page
+ * (`extractedProductSchema`, design 318), so the two cannot name a
+ * different attribute or take a different value.
+ */
+export const layeredAttributes = {
   layer: layerSchema.optional(),
   weight: weightSchema.optional(),
   fabric: fabricSchema.optional(),
   windResistant: z.boolean().optional(),
   waterResistant: z.boolean().optional(),
-});
+};
+const layered = garmentBase.extend(layeredAttributes);
 /**
  * Sign-in and sign-up, the two forms with no server function of their own —
  * Better Auth owns the endpoints, so this schema is the *only* validation

@@ -107,9 +107,9 @@ interface Column {
 
 /**
  * A column whose cell is the value itself. `T` is inferred from `pick`, so
- * `write` is typed to its own column with no cast — the reason this is a
- * function of four closures rather than a table keyed by field name, which
- * TypeScript can only type as the intersection of every column.
+ * `write` is typed to its own column with no cast. `sameNamed` below is
+ * this for a finding written as found; the category hint uses it directly,
+ * because its finding is mapped on the way in.
  */
 function plain<T extends Cell>(
   field: string,
@@ -134,19 +134,31 @@ function plain<T extends Cell>(
 }
 
 /**
- * The two nullable flags are one idea, and they are the one place a
- * field-name key works: both columns are `boolean | null` and both findings
- * `boolean | undefined`, so the write is typed as their intersection and
- * the intersection is still `boolean`. Weight and fabric are different
- * enums, which is why they cannot join this and are spelled out below.
+ * The fields whose finding fits its column as found: same name on both
+ * sides, and a value the column takes. Weight, fabric, layer, type and
+ * the two flags are this; the composition and the category hint are not,
+ * since each is turned into something else on the way in.
  */
-function flag(field: "windResistant" | "waterResistant"): Column {
+type SameNamed = {
+  [K in keyof ExtractedProduct & keyof ProductRow]-?: NonNullable<
+    ExtractedProduct[K]
+  > extends NonNullable<ProductRow[K]> & Cell
+    ? K
+    : never;
+}[keyof ExtractedProduct & keyof ProductRow];
+
+/**
+ * A column written with its finding unchanged. `SameNamed` is what makes
+ * the write sound: only a key whose finding is a value of its column can
+ * be named here, so the patch takes the value as it is.
+ */
+function sameNamed(field: SameNamed): Column {
   return plain(
     field,
     (row) => row[field],
     (extracted) => extracted[field],
     (patch, value) => {
-      patch[field] = value;
+      Object.assign(patch, { [field]: value });
     },
   );
 }
@@ -167,24 +179,10 @@ const COLUMNS: readonly Column[] = [
       };
     },
   },
-  plain(
-    "weight",
-    (row) => row.weight,
-    (extracted) => extracted.weight,
-    (patch, weight) => {
-      patch.weight = weight;
-    },
-  ),
-  plain(
-    "fabric",
-    (row) => row.fabric,
-    (extracted) => extracted.fabric,
-    (patch, fabric) => {
-      patch.fabric = fabric;
-    },
-  ),
-  flag("windResistant"),
-  flag("waterResistant"),
+  sameNamed("weight"),
+  sameNamed("fabric"),
+  sameNamed("windResistant"),
+  sameNamed("waterResistant"),
   plain(
     "categoryHint",
     (row) => row.categoryHint,
@@ -193,6 +191,9 @@ const COLUMNS: readonly Column[] = [
       patch.categoryHint = category;
     },
   ),
+  // Design 318: what the page says the product is and how it is worn.
+  sameNamed("type"),
+  sameNamed("layer"),
 ];
 
 export interface ApplyReport {
