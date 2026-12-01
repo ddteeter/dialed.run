@@ -26,6 +26,11 @@ interface PickerItem {
   matches: boolean;
   untested: boolean;
   /**
+   * A retired piece already on the kit, which only Change pieces is handed
+   * (`onKit`): drawn at its group's end with a RETIRED mark (R66·387).
+   */
+  retired: boolean;
+  /**
    * Where the tile's photo is served from, read as the closet's own tile
    * reads it (`photoUrlFor`), or nothing when the piece has none — the
    * tile then draws the hatch and the type word (Round 55 · 239).
@@ -51,8 +56,9 @@ export interface PickerGroup {
  * The runner's closet, grouped and matched. Retired pieces are left out —
  * a retired garment never joins a new kit — except `onKit`'s: the pieces
  * a logged kit already holds, which Change pieces draws pressed so the
- * runner can keep them or take them off (#1258; a marked guess, Design
- * 387, #1399). Left out, a save would drop them without a word.
+ * runner can keep them or take them off (#1258), at the end of their
+ * group, marked RETIRED (R66·387, #1429). Left out, a save would drop
+ * them without a word.
  */
 export async function pickerGroups(
   userId: string,
@@ -90,6 +96,7 @@ export async function pickerGroups(
       layer: item.layer,
       matches: isMatches,
       untested: !hasRange,
+      retired: item.retired,
       photo: photoUrlFor(item),
       typeWord: typeWordOf(item.category, item.type),
     });
@@ -101,7 +108,11 @@ export async function pickerGroups(
     const nonMatching = groupItems.filter((i) => !i.matches);
     return {
       group,
-      items: [...matching, ...nonMatching],
+      // A retired piece last in its group (R66·387), the matches first
+      // among the rest.
+      items: [...matching, ...nonMatching].toSorted(
+        (a, b) => Number(a.retired) - Number(b.retired),
+      ),
       matchCount: matching.length,
       hiddenByFilterCount: nonMatching.length,
     };

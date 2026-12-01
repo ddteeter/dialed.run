@@ -37,6 +37,7 @@ function piece(
     layer: NOTHING,
     matches: true,
     untested: false,
+    retired: false,
     photo: undefined,
     typeWord: "Top",
     ...overrides,
@@ -307,6 +308,105 @@ describe("ChangePieces: the save bar names what a save loses", () => {
     expect(saveWords()?.textContent).toBe(
       "Winter tights comes off, and its [Too much] flag with it. This run is on the feed, so runners see the new pieces.",
     );
+  });
+});
+
+/**
+ * The tights retired: on the kit, so Change pieces is handed them, last
+ * in their group with their mark.
+ */
+function retiredTights(flag: "too_much" | undefined) {
+  const base = context();
+  return context({
+    groups: base.groups.map((group) =>
+      group.group === "bottoms"
+        ? {
+            ...group,
+            items: [
+              piece(SPLITS, 'Bandit 5" split', {
+                category: "bottom",
+                typeWord: "Bottom",
+              }),
+              piece(TIGHTS, "Winter tights", {
+                category: "bottom",
+                typeWord: "Bottom",
+                retired: true,
+              }),
+            ],
+          }
+        : group,
+    ),
+    pieces: [
+      { itemId: HALF_ZIP, flag: undefined },
+      { itemId: TIGHTS, flag },
+      { itemId: SOCKS, flag: undefined },
+    ],
+  });
+}
+
+describe("ChangePieces: a retired piece on the kit (R66·387, #1429)", () => {
+  it("is pressed with a RETIRED mark, and the live pieces carry none", async () => {
+    await renderFeedScreen(changing({ context: retiredTights("too_much") }));
+
+    const tights = screen.getByRole("button", {
+      name: "Winter tights Retired",
+    });
+    expect(tights).toHaveAttribute("aria-pressed", "true");
+    const mark = within(tights).getByText("Retired");
+    expect(mark).toHaveClass("font-mono", "text-mono-xs", "text-muted");
+    expect(
+      within(
+        screen.getByRole("button", { name: 'Bandit 5" split' }),
+      ).queryByText("Retired"),
+    ).toBeNull();
+  });
+
+  it("says it can't go back on after its flag sentence, as it comes off", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights("too_much") }));
+    const tights = screen.getByRole("button", {
+      name: "Winter tights Retired",
+    });
+
+    await user.click(tights);
+
+    expect(saveWords()?.textContent).toBe(
+      "Winter tights comes off, and its [Too much] flag with it. It's retired, so it can't go back on. ",
+    );
+    expect(tights).toBeVisible();
+    expect(tights).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(tights);
+    expect(saveWords()).toBeNull();
+  });
+
+  it("names a retired piece with no flag, then says it can't go back on (owner, 2026-12-01)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights(undefined) }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Winter tights Retired" }),
+    );
+
+    expect(saveWords()?.textContent).toBe(
+      "Winter tights comes off. It's retired, so it can't go back on. ",
+    );
+  });
+
+  it("marks it in A2b's list too", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights(undefined) }));
+
+    await user.click(screen.getByRole("button", { name: "All Bottoms" }));
+    const sheet = await screen.findByRole("dialog", { name: "Bottoms" });
+
+    const row = within(sheet).getByRole("checkbox", {
+      name: "Winter tights Retired",
+    });
+    expect(row).toBeChecked();
+    expect(
+      within(sheet).getByRole("checkbox", { name: 'Bandit 5" split' }),
+    ).not.toBeChecked();
   });
 });
 

@@ -158,17 +158,23 @@ export function ChangePieces(props: Readonly<ChangePiecesProps>): JSX.Element {
 }
 
 /**
-A piece on the kit that carries a flag.
-*/
-interface Flagged {
+ * A piece coming off the kit that the save ask names: one with a flag on
+ * it, which goes with it (R65·380), or a retired one, which can't go back
+ * on (R66·387).
+ */
+interface Losing {
   itemId: string;
-  flag: NonNullable<PiecesContext["pieces"][number]["flag"]>;
+  name: string | undefined;
+  flag: PiecesContext["pieces"][number]["flag"];
+  isRetired: boolean;
 }
 
 /**
  * What a save loses, said before it is pressed (Round 65 · 380): each
- * piece coming off with a flag on it, by the name its tile shows, and on
- * a shared entry that runners see the new pieces. Nothing when neither.
+ * piece coming off with a flag on it, by the name its tile shows, then,
+ * for a retired one, that it can't go back on (R66·387, #1429; a retired
+ * piece with no flag is named too, owner, 2026-12-01); and on a shared
+ * entry that runners see the new pieces. Nothing when none of these.
  */
 function SaveWords({
   context,
@@ -177,28 +183,44 @@ function SaveWords({
   context: PiecesContext;
   selected: ReadonlySet<string>;
 }>): JSX.Element | undefined {
-  const names = new Map(
+  const items = new Map(
     context.groups.flatMap((group) =>
-      group.items.map((item) => [item.id, fullName(item)] as const),
+      group.items.map((item) => [item.id, item] as const),
     ),
   );
-  const losing = context.pieces.filter(
-    (piece): piece is Flagged =>
-      piece.flag !== undefined && !selected.has(piece.itemId),
-  );
+  const losing: Losing[] = context.pieces
+    .filter((piece) => !selected.has(piece.itemId))
+    .map((piece) => {
+      const item = items.get(piece.itemId);
+      return {
+        itemId: piece.itemId,
+        name: item === undefined ? undefined : fullName(item),
+        flag: piece.flag,
+        isRetired: item?.retired === true,
+      };
+    })
+    .filter((piece) => piece.flag !== undefined || piece.isRetired);
   const isShared = isStrangerAudience(context.audience);
   if (!isShared && losing.length === 0) return undefined;
   return (
     <p data-part="save-words" className="m-0 text-body">
       {losing.map((piece) => (
         <span key={piece.itemId}>
-          {names.get(piece.itemId)} comes off, and its{" "}
-          {/* D's own mark for a flag, `[TOO MUCH]` (a marked guess,
-              Design 389, #1401). */}
-          <Bracketed step="xs" className="font-semibold">
-            {ITEM_FLAG_LABELS[piece.flag]}
-          </Bracketed>{" "}
-          flag with it.{" "}
+          {piece.name} comes off
+          {piece.flag === undefined ? (
+            ". "
+          ) : (
+            <>
+              , and its{" "}
+              {/* D's own mark for a flag, `[TOO MUCH]` (a marked guess,
+                  Design 389, #1401). */}
+              <Bracketed step="xs" className="font-semibold">
+                {ITEM_FLAG_LABELS[piece.flag]}
+              </Bracketed>{" "}
+              flag with it.{" "}
+            </>
+          )}
+          {piece.isRetired ? `${RETIRED_CANT_GO_BACK} ` : undefined}
         </span>
       ))}
       {isShared
@@ -207,6 +229,12 @@ function SaveWords({
     </p>
   );
 }
+
+/**
+ * Said of a retired piece coming off (R66·387): Change pieces showed it
+ * only because the kit held it, and once saved off it is gone from A2.
+ */
+export const RETIRED_CANT_GO_BACK = "It's retired, so it can't go back on.";
 
 /**
  * "← Back" above the title, to the entry the pieces are for — as A2's
