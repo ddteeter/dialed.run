@@ -16,6 +16,7 @@ import {
   homeZoneOf,
   startAtTimeOfDay,
   timeOfDay,
+  viewerClockDayLabel,
   viewerClockLabel,
   viewerDayTimeLabel,
   spanLabel,
@@ -194,7 +195,9 @@ describe("runDayOf (R-96)", () => {
     expect(runDayOf(lateFriday, undefined, "America/Chicago")).toBe(
       dayLabel(lateFriday, "America/Chicago"),
     );
-    expect(runDayOf(lateFriday, undefined, undefined)).toBe(dayLabel(lateFriday));
+    expect(runDayOf(lateFriday, undefined, undefined)).toBe(
+      dayLabel(lateFriday),
+    );
     expect(dayLabel(lateFriday)).not.toBe(
       dayLabel(lateFriday, "America/Chicago"),
     );
@@ -458,5 +461,41 @@ describe("spanLabel", () => {
     [3 * 86_400 + 3600, "3d"],
   ])("says %d seconds as %s", (seconds, said) => {
     expect(spanLabel(seconds)).toBe(said);
+  });
+});
+
+describe("viewerClockDayLabel", () => {
+  // Chicago, 2026-12-01 (CST, UTC-6).
+  const CHICAGO = { homeZone: "America/Chicago" };
+  const EIGHT_AM = Date.UTC(2026, 11, 1, 14) / 1000;
+  const EIGHT_PM = Date.UTC(2026, 11, 2, 2) / 1000;
+  const HOUR = 60 * 60;
+
+  it.each([
+    ["later today", EIGHT_AM, EIGHT_PM, "8:00 PM"],
+    ["a day later", EIGHT_PM, EIGHT_PM + 24 * HOUR, "8:00 PM tomorrow"],
+    ["ten minutes on", EIGHT_PM, EIGHT_PM + 600, "8:10 PM"],
+    // 11:30 PM CST is already the 2nd in UTC: the day is the viewer's.
+    [
+      "past midnight",
+      EIGHT_PM + 3.5 * HOUR,
+      EIGHT_PM + 4.5 * HOUR,
+      "12:30 AM tomorrow",
+    ],
+  ])(
+    "reads a window ending %s on the viewer's clock",
+    (_, now, until, label) => {
+      expect(viewerClockDayLabel(until, CHICAGO, now)).toBe(label);
+    },
+  );
+
+  it("marks a UTC clock before tomorrow", () => {
+    const viewer = { homeZone: undefined };
+    expect(viewerClockDayLabel(EIGHT_PM + 24 * HOUR, viewer, EIGHT_PM)).toBe(
+      "2:00 AM UTC tomorrow",
+    );
+    expect(viewerClockDayLabel(EIGHT_PM + HOUR, viewer, EIGHT_PM)).toBe(
+      "3:00 AM UTC",
+    );
   });
 });
