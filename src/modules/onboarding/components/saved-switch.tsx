@@ -155,12 +155,10 @@ A switch's tag, drawn beside it: SAVED, NOT SAVED, or nothing.
 export function switchTag(
   outcome: SwitchOutcome | undefined,
 ): JSX.Element | undefined {
-  if (outcome === undefined) return undefined;
-  return outcome === "saved" ? (
-    <OutcomeTag>{SAVED_TAG}</OutcomeTag>
-  ) : (
+  if (outcome === "saved") return <OutcomeTag>{SAVED_TAG}</OutcomeTag>;
+  return outcome === "failed" ? (
     <OutcomeTag isFailed>{NOT_SAVED_TAG}</OutcomeTag>
-  );
+  ) : undefined;
 }
 
 /**
