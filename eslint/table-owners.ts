@@ -192,6 +192,10 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
       },
     },
   },
+  closet_drafts: {
+    owner: "closet",
+    others: { account: { delete: true, why: purge } },
+  },
   brands: { owner: "products" },
   products: {
     owner: "products",

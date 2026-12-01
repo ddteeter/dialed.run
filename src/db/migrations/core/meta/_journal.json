@@ -50,6 +50,13 @@
       "when": 1796215437730,
       "tag": "0006_add_link_reads_and_product_layer",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796244391281,
+      "tag": "0007_add_closet_drafts",
+      "breakpoints": true
     }
   ]
 }
