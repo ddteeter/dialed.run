@@ -476,6 +476,17 @@ const inputSources: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
+/**
+ * The files that hold a named validator a server function passes whole,
+ * `.validator(photoUploadFrom)`: one that reads a multipart body, which a
+ * one-line `schema.parse` cannot. The text check follows such a name here
+ * and counts it as a parse only when its own body parses the schema.
+ */
+const validatorSources: Record<string, string> = import.meta.glob(
+  "../../src/modules/feed/entries/photos.ts",
+  { query: "?raw", import: "default", eager: true },
+);
+
 const OWN_SETTING =
   "the runner's own setting, set to the value sent; nobody else writes it";
 
@@ -532,12 +543,21 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "email/functions.ts unsubscribeFn": {
     idempotent: "turns an email off, the safe direction for a duplicate",
   },
-  "email/functions.ts resubscribeFn": { open: 1403 },
-  "email/functions.ts saveNotificationSettingsFn": { open: 1403 },
+  "email/functions.ts resubscribeFn": {
+    seen: ["resubscribeInput", "seenRevision"],
+  },
+  "email/functions.ts saveNotificationSettingsFn": {
+    seen: ["notificationSettingsInput", "seenRevision"],
+  },
   // ---- feed
-  "feed/functions.ts attachKitAction": { open: 1404 },
-  "feed/functions.ts submitVerdictAction": { open: 1404 },
-  "feed/functions.ts saveBacklogRowAction": { open: 1404 },
+  "feed/functions.ts attachKitAction": { key: "attachKitInput" },
+  "feed/functions.ts submitVerdictAction": {
+    seen: ["submitVerdictInput", "seenRevision"],
+  },
+  "feed/functions.ts saveBacklogRowAction": { key: "saveBacklogRowInput" },
+  "feed/functions.ts judgeBacklogKitAction": {
+    seen: ["judgeBacklogKitInput", "seenRevision"],
+  },
   "feed/functions.ts changePiecesAction": { open: 1404 },
   "feed/functions.ts recordVerdictPromptedAction": "claim",
   "feed/functions.ts setUsefulAction": {
@@ -547,7 +567,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts unfollowAction": {
     idempotent: "deletes the runner's own follow, which they can make again",
   },
-  "feed/functions.ts uploadPhotoAction": { open: 1404 },
+  "feed/functions.ts uploadPhotoAction": { key: "uploadPhotoFields" },
   "feed/functions.ts retractEntryAction": {
     idempotent: "deletes by id, and a deleted entry can't come back",
   },
@@ -572,9 +592,15 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "a one-way flag that nothing sets back",
   },
   "onboarding/functions.ts saveUnitsFn": { idempotent: OWN_SETTING },
-  "onboarding/functions.ts saveSharingFn": { open: 1403 },
-  "onboarding/functions.ts setPublicProfileFn": { open: 1403 },
-  "onboarding/functions.ts setCountInTotalsFn": { open: 1403 },
+  "onboarding/functions.ts saveSharingFn": {
+    seen: ["saveSharingInput", "seenRevision"],
+  },
+  "onboarding/functions.ts setPublicProfileFn": {
+    seen: ["publicProfileInput", "seenRevision"],
+  },
+  "onboarding/functions.ts setCountInTotalsFn": {
+    seen: ["countInTotalsInput", "seenRevision"],
+  },
   "onboarding/functions.ts markPrivacySeenFn": {
     idempotent: "a later stamp clears the same tag",
   },
@@ -717,12 +743,43 @@ function doesDeclare(
 }
 
 /**
+ * Each named validator's text, by its bare name.
+ */
+function validatorDeclarations(): Map<string, string> {
+  return new Map(
+    declarationsIn(validatorSources).map(({ name, body }) => [
+      name.slice(name.lastIndexOf(" ") + 1),
+      body,
+    ]),
+  );
+}
+
+const VALIDATOR_PASSED = /\.validator\(\s*(\w+)\s*\)/u;
+
+/**
+ * Whether `body` parses `schema`: itself, or through the named validator
+ * it passes whole, whose own text parses it.
+ */
+function doesParse(
+  validators: ReadonlyMap<string, string>,
+  body: string,
+  schema: string,
+): boolean {
+  const parse = new RegExp(String.raw`\b${schema}\.parse\(`, "u");
+  if (parse.test(body)) return true;
+  const passed = VALIDATOR_PASSED.exec(body)?.[1];
+  const helper = passed === undefined ? undefined : validators.get(passed);
+  return helper !== undefined && parse.test(helper);
+}
+
+/**
  * What the text says of a `key` or `seen` row, or `undefined` when it
- * holds: the body parses the schema named, and the schema declares the
- * field.
+ * holds: the body parses the schema named, itself or through a named
+ * validator that does, and the schema declares the field.
  */
 function textRefusal(
   declared: ReadonlyMap<string, readonly string[]>,
+  validators: ReadonlyMap<string, string>,
   body: string,
   replay: Replay,
 ): string | undefined {
@@ -731,7 +788,7 @@ function textRefusal(
   }
   const [schema, field] =
     "key" in replay ? [replay.key, "idempotencyKey"] : replay.seen;
-  if (!new RegExp(String.raw`\b${schema}\.parse\(`, "u").test(body)) {
+  if (!doesParse(validators, body, schema)) {
     return `does not parse ${schema}`;
   }
   return doesDeclare(declared, schema, field)
@@ -761,13 +818,14 @@ describe("every POST says how a late duplicate is made harmless (#1376)", () => 
 
   it("holds each key and seen-state row to the text", () => {
     const declared = inputDeclarations();
+    const validators = validatorDeclarations();
     const refused = found
       .map(({ name, body }) => {
         const replay = REPLAYS[name];
         const said =
           replay === undefined
             ? undefined
-            : textRefusal(declared, body, replay);
+            : textRefusal(declared, validators, body, replay);
         return said === undefined ? undefined : `${name}: ${said}`;
       })
       .filter((line) => line !== undefined);
@@ -798,7 +856,31 @@ describe("the replay text check", () => {
     ["anything", { open: 1 }, undefined],
     ["anything", { idempotent: "why" }, undefined],
   ])("reads %s as %j: %s", (body, replay, expected) => {
-    expect(textRefusal(declared, body, replay)).toBe(expected);
+    expect(textRefusal(declared, new Map(), body, replay)).toBe(expected);
+  });
+
+  const validators = new Map([
+    ["parsing", "function parsing(i) { return base.parse(read(i)); }"],
+    ["passing", "function passing(i) { return read(i); }"],
+  ]);
+
+  it.each<[string, Replay, string | undefined]>([
+    [".validator(parsing)", { key: "base" }, undefined],
+    [".validator(passing)", { key: "base" }, "does not parse base"],
+    [".validator(parsing)", { key: "built" }, "does not parse built"],
+    [".validator(unknown)", { key: "base" }, "does not parse base"],
+    ["parsing(input)", { key: "base" }, "does not parse base"],
+  ])(
+    "follows a named validator: %s as %j: %s",
+    (body, replay, expected) => {
+      expect(textRefusal(declared, validators, body, replay)).toBe(expected);
+    },
+  );
+
+  it("reads the validators it follows", () => {
+    expect(validatorDeclarations().get("photoUploadFrom")).toMatch(
+      /\buploadPhotoFields\.parse\(/u,
+    );
   });
 
   it("follows a schema built from another, but not without end", () => {
