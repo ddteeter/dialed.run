@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { products, wardrobeItems } from "../../../src/db/schema-core";
-import { env } from "../../../src/env";
+import { env, primaryCoreDb } from "../../../src/env";
 import { estimateTempRange } from "../../../src/lib/contracts/thermal";
 import { newUlid } from "../../../src/lib/ids";
 import { callRequestFor } from "../../../src/modules/call/request";
@@ -58,7 +58,7 @@ describe("the request's closet", () => {
 
   it("carries the range the runner set on a piece", async () => {
     const userId = await aRunner();
-    const piece = await createItem(core(), userId, {
+    const piece = await createItem(primaryCoreDb(), userId, {
       category: "top",
       name: "Set by hand",
       weight: "heavy",
@@ -74,7 +74,7 @@ describe("the request's closet", () => {
   it("carries the thermal tables' guess for a piece with a weight and no range of its own", async () => {
     const userId = await aRunner();
     const tights = { category: "bottom", weight: "mid" } as const;
-    const piece = await createItem(core(), userId, {
+    const piece = await createItem(primaryCoreDb(), userId, {
       ...tights,
       name: "Mid tights",
     });
@@ -127,7 +127,7 @@ describe("the request's closet", () => {
       userId,
       kit: { verdict: 0, pieces: [{ itemId: kept }, { itemId: retired }] },
     });
-    await retireItem(core(), userId, retired);
+    await retireItem(primaryCoreDb(), userId, retired);
     await settled();
 
     const request = await callRequestFor(
