@@ -1075,6 +1075,12 @@
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/sax"
     },
     {
+      "name": "@types/semver",
+      "version": "7.8.0",
+      "licence": "MIT",
+      "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/semver"
+    },
+    {
       "name": "@types/validator",
       "version": "13.15.10",
       "licence": "MIT",
@@ -1210,6 +1216,12 @@
       "version": "3.10.1",
       "licence": "MIT",
       "project": "https://prettier.io"
+    },
+    {
+      "name": "semver",
+      "version": "7.8.6",
+      "licence": "ISC",
+      "project": "https://github.com/npm/node-semver#readme"
     },
     {
       "name": "tsx",
