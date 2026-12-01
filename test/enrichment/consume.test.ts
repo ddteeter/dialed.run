@@ -422,6 +422,26 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
   });
 
+  it("lets the link go when it lands on the shop's home page, asking no model", async () => {
+    const productId = await pendingProduct();
+    const fetchImpl = redirectingTo("https://shop.example.com/en-us");
+    const deps = depsWith(fetchImpl);
+    const message = jobFor(productId);
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(deps.model.extract).not.toHaveBeenCalled();
+    expect(await snapshotsOf(productId)).toEqual([]);
+    const row = await rowOf(productId);
+    expect(row.extractionStatus).toBe("none");
+    expect(row.sourceUrl).toBeNull();
+    // A dead link, not a denied one.
+    expect(await isDeniedLink(URL_UNDER_TEST)).toBe(false);
+  });
+
   it("asks with the link as typed and the page it ended on", async () => {
     const productId = await pendingProduct();
     const isLandingDenied = vi.fn(() => Promise.resolve(false));

@@ -34,6 +34,11 @@ const corpusEntrySchema = z.object({
   A garment category, so a gap in the corpus is visible in the results.
   */
   category: z.string(),
+  /**
+   * Where the production fetch path (Firecrawl's `metadata.url`) ended,
+   * when a redirect took it off the URL. Read 2026-12-01.
+   */
+  landedAt: z.string().optional(),
 });
 export type CorpusEntry = z.infer<typeof corpusEntrySchema>;
 

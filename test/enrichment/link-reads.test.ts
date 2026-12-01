@@ -151,11 +151,50 @@ async function productRow(productId: string) {
   return row;
 }
 
-async function consume(readId: string, fetchImpl: typeof fetch) {
+async function consume(
+  readId: string,
+  fetchImpl: typeof fetch,
+  overrides: Partial<ReturnType<typeof consumerDeps>> = {},
+) {
   const message = fakeMessage("m1", { type: "read-link", readId });
-  const deps = consumerDeps(fetchImpl);
+  const deps = { ...consumerDeps(fetchImpl), ...overrides };
   await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
   return { message, deps };
+}
+
+/**
+A link that 302s to `landing`, which serves the page.
+*/
+function redirecting(link: string, landing: string) {
+  const impl: typeof fetch = (input) =>
+    Promise.resolve(
+      new Request(input).url === link
+        ? new Response(undefined, {
+            status: 302,
+            headers: { location: landing },
+          })
+        : new Response(PAGE),
+    );
+  return vi.fn(impl);
+}
+
+/**
+ * A read that missed where it landed: failed with its try counted, no page
+ * kept, and no model asked.
+ */
+async function expectLandedMiss(
+  readId: string,
+  outcome: Awaited<ReturnType<typeof consume>>,
+): Promise<void> {
+  expect(outcome.message.ack).toHaveBeenCalledOnce();
+  const row = await readRow(readId);
+  expect(row).toMatchObject({ status: "failed", tries: 1 });
+  expect(row.snapshotR2Key).toBeNull();
+  expect(row.extracted).toBeNull();
+  expect(outcome.deps.model.extract).not.toHaveBeenCalled();
+  expect(outcome.deps.captureException).not.toHaveBeenCalled();
+  const kept = await env.MEDIA.list({ prefix: `link-reads/${readId}/` });
+  expect(kept.objects).toEqual([]);
 }
 
 describe("readProductLink: the paste", () => {
@@ -481,6 +520,54 @@ describe("the read-link job", () => {
     expect(message.ack).toHaveBeenCalledOnce();
     expect(await readRow(readId)).toMatchObject({ status: "failed", tries: 1 });
     expect(deps.captureException).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the shop's home page", "https://shop.example.com/"],
+    ["a locale's home page", "https://shop.example.com/en-us/?ref=gone"],
+  ])(
+    "misses a read that lands on %s, before the model is asked",
+    async (_, landing) => {
+      const link = aLink();
+      const readId = await insertRead({ url: link });
+      const fetchImpl = redirecting(link, landing);
+
+      const outcome = await consume(readId, fetchImpl);
+
+      await expectLandedMiss(readId, outcome);
+      // The redirect and the landing: nothing after it.
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("misses a read that lands somewhere denied, keeping nothing", async () => {
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    const isLandingDenied = vi.fn(() => Promise.resolve(true));
+
+    const outcome = await consume(
+      readId,
+      redirecting(link, "https://spam.example/tee"),
+      { isLandingDenied },
+    );
+
+    await expectLandedMiss(readId, outcome);
+    expect(isLandingDenied).toHaveBeenCalledWith(
+      link,
+      "https://spam.example/tee",
+    );
+  });
+
+  it("reads a page that lands on another product's path as before", async () => {
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+
+    await consume(
+      readId,
+      redirecting(link, "https://shop.example.com/en-us/products/tee"),
+    );
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
   });
 
   it("applies the answer to a product a save named inside the deadline", async () => {

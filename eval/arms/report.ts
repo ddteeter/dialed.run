@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isHomeLanding } from "../../src/modules/enrichment/home-landing";
 import { pageTextFor } from "../../src/modules/enrichment/model/page-text";
 import { CORPUS } from "../corpus";
 import { cachedPage } from "../page-cache";
@@ -173,6 +174,53 @@ function table(header: readonly string[], rows: readonly string[][]): string {
   ].join("\n");
 }
 
+/**
+ * Production's home-redirect guard (owner, 2026-12-01, `isHomeLanding`):
+ * a fetch that landed on the shop's home page is a miss before the model
+ * is asked. Applied after the fact to the chosen arm's own records, on the
+ * pages whose landing the corpus records: there the read answers nothing,
+ * spends nothing and takes no model time. No model is asked again.
+ */
+const GUARDED_ARM = "gpt-6-luna@none";
+
+const GUARDED_MISS: Pick<
+  CallRecord,
+  "outcome" | "detail" | "answer" | "signals" | "usage" | "latencyMs"
+> = {
+  outcome: "ok",
+  detail: "landed on the shop's home page",
+  answer: {},
+  signals: {},
+  usage: [],
+  latencyMs: 0,
+};
+
+function withHomeGuard(records: readonly CallRecord[]): CallRecord[] {
+  const homes = new Set(
+    CORPUS.filter(
+      (entry) => entry.landedAt !== undefined && isHomeLanding(entry.landedAt),
+    ).map((entry) => entry.url),
+  );
+  return records.map((record) => ({
+    ...record,
+    arm: `${record.arm}+home-guard`,
+    ...(homes.has(record.url) && GUARDED_MISS),
+  }));
+}
+
+/**
+Each arm's records, with the guarded arm's re-score after it.
+*/
+function recordsOf(arm: string): [string, CallRecord[]][] {
+  const records = readRecords(arm);
+  return arm === GUARDED_ARM
+    ? [
+        [arm, records],
+        [`${arm}+home-guard`, withHomeGuard(records)],
+      ]
+    : [[arm, records]];
+}
+
 function main(): void {
   const gold = loadGold();
   const pageTexts = new Map(
@@ -190,17 +238,19 @@ function main(): void {
   );
   const arms = ARM_ORDER.filter((arm) => present.has(arm));
   const scored = new Map<string, Scored[]>(
-    arms.map((arm) => [
-      arm,
-      readRecords(arm).map((record) => {
-        const entry = gold.get(record.url);
-        const text = pageTexts.get(record.url);
-        if (entry === undefined || text === undefined) {
-          throw new Error(`no gold or page for ${record.url}`);
-        }
-        return { record, scores: scoresFor(record, entry, text) };
-      }),
-    ]),
+    arms
+      .flatMap((arm) => recordsOf(arm))
+      .map(([arm, records]) => [
+        arm,
+        records.map((record) => {
+          const entry = gold.get(record.url);
+          const text = pageTexts.get(record.url);
+          if (entry === undefined || text === undefined) {
+            throw new Error(`no gold or page for ${record.url}`);
+          }
+          return { record, scores: scoresFor(record, entry, text) };
+        }),
+      ]),
   );
 
   const sections = [
@@ -234,6 +284,7 @@ const NOTES = [
   "- **The structured arms are told what each field means** (`FIELD_GUIDE` in `eval/arms/contract.ts`, carried as the schema's descriptions), with production's prompt otherwise restated; Decisions, Clairic and Clef get the same text as instructions. `imageUrl` is left out of the schema (out of scope), so token counts run a little under production's.",
   "- **Prompt caching is defeated on purpose** with a unique `prompt_cache_key` per call: production reads each page once.",
   "- **p05 and p12 hold no product** (a redirect to Satisfy's home page and a Smartwool 404). The page URL in the prompt still names the product, so an arm that names it there has read the URL, not the page.",
+  "- **`gpt-6-luna@none+home-guard` is `@none`'s own records under production's home-redirect guard** (`isHomeLanding`, the owner's pick, 2026-12-01). On a page whose fetch landed on the shop's home page, the read is a miss before the model is asked: it answers nothing, spends nothing and takes no model time. `corpus.json`'s `landedAt` records where the production fetch path (Firecrawl's final URL, read 2026-12-01) ended; p05 is the only page it moves. No model was asked again.",
 ].join("\n");
 
 function header(scored: ReadonlyMap<string, Scored[]>): string {

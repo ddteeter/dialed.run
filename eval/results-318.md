@@ -20,6 +20,7 @@ Prices (per million tokens). Luna: OpenAI pricing page, Standard, short context.
 - **The structured arms are told what each field means** (`FIELD_GUIDE` in `eval/arms/contract.ts`, carried as the schema's descriptions), with production's prompt otherwise restated; Decisions, Clairic and Clef get the same text as instructions. `imageUrl` is left out of the schema (out of scope), so token counts run a little under production's.
 - **Prompt caching is defeated on purpose** with a unique `prompt_cache_key` per call: production reads each page once.
 - **p05 and p12 hold no product** (a redirect to Satisfy's home page and a Smartwool 404). The page URL in the prompt still names the product, so an arm that names it there has read the URL, not the page.
+- **`gpt-6-luna@none+home-guard` is `@none`'s own records under production's home-redirect guard** (`isHomeLanding`, the owner's pick, 2026-12-01). On a page whose fetch landed on the shop's home page, the read is a miss before the model is asked: it answers nothing, spends nothing and takes no model time. `corpus.json`'s `landedAt` records where the production fetch path (Firecrawl's final URL, read 2026-12-01) ended; p05 is the only page it moves. No model was asked again.
 
 ## Pages
 
@@ -52,29 +53,31 @@ Prices (per million tokens). Luna: OpenAI pricing page, Standard, short context.
 
 Correct answers out of 22, averaged over the runs. Wind and water show the lenient score in brackets (`false` where the page says nothing counted right). **comp** is strict (every gold fibre and percentage in the verbatim, and the verbatim copied from the page); **fibres** drops the copy check; **parts** scores the parsed parts. **gold-null** counts abstentions on fields whose gold is "not stated" (all runs, all fields). **choice** is the seven choice fields together; **all** is the ten scored fields.
 
-| arm                         | name | brand | cat  | type | layer | weight | fabric | wind        | water       | comp | fibres | parts | gold-null | choice | all |
-| --------------------------- | ---- | ----- | ---- | ---- | ----- | ------ | ------ | ----------- | ----------- | ---- | ------ | ----- | --------- | ------ | --- |
-| `gpt-5.6-luna`              | 22.0 | 22.0  | 22.0 | 22.0 | 22.0  | 21.3   | 20.7   | 21.3 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.0  | 178/180   | 98%    | 98% |
-| `gpt-6-luna@none`           | 21.0 | 22.0  | 21.0 | 20.0 | 22.0  | 21.7   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.3 | 22.0   | 21.7  | 168/180   | 97%    | 97% |
-| `gpt-6-luna@low`            | 21.0 | 22.0  | 21.0 | 19.7 | 22.0  | 21.7   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 22.0  | 167/180   | 97%    | 97% |
-| `gpt-6-luna@default`        | 21.0 | 22.0  | 21.7 | 21.7 | 22.0  | 22.0   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.0  | 178/180   | 99%    | 98% |
-| `decisions+gpt-6-luna@none` | 21.0 | 22.0  | 21.0 | 22.0 | 22.0  | 21.0   | 20.0   | 21.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.7  | 171/180   | 97%    | 97% |
-| `clairic`                   | 21.0 | 22.0  | 20.0 | 20.0 | 20.0  | 22.0   | 21.0   | 22.0 (22.0) | 22.0 (22.0) | 20.0 | 20.0   | 9.0   | 159/180   | 95%    | 95% |
-| `clairic+clef`              | 21.0 | 22.0  | 21.0 | 19.0 | 20.0  | 22.0   | 21.0   | 22.0 (22.0) | 22.0 (22.0) | 20.0 | 20.0   | 9.0   | 159/180   | 95%    | 95% |
+| arm                          | name | brand | cat  | type | layer | weight | fabric | wind        | water       | comp | fibres | parts | gold-null | choice | all |
+| ---------------------------- | ---- | ----- | ---- | ---- | ----- | ------ | ------ | ----------- | ----------- | ---- | ------ | ----- | --------- | ------ | --- |
+| `gpt-5.6-luna`               | 22.0 | 22.0  | 22.0 | 22.0 | 22.0  | 21.3   | 20.7   | 21.3 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.0  | 178/180   | 98%    | 98% |
+| `gpt-6-luna@none`            | 21.0 | 22.0  | 21.0 | 20.0 | 22.0  | 21.7   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.3 | 22.0   | 21.7  | 168/180   | 97%    | 97% |
+| `gpt-6-luna@none+home-guard` | 22.0 | 22.0  | 22.0 | 21.0 | 22.0  | 21.7   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.3 | 22.0   | 21.7  | 177/180   | 99%    | 99% |
+| `gpt-6-luna@low`             | 21.0 | 22.0  | 21.0 | 19.7 | 22.0  | 21.7   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 22.0  | 167/180   | 97%    | 97% |
+| `gpt-6-luna@default`         | 21.0 | 22.0  | 21.7 | 21.7 | 22.0  | 22.0   | 21.3   | 22.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.0  | 178/180   | 99%    | 98% |
+| `decisions+gpt-6-luna@none`  | 21.0 | 22.0  | 21.0 | 22.0 | 22.0  | 21.0   | 20.0   | 21.0 (22.0) | 22.0 (22.0) | 21.0 | 22.0   | 21.7  | 171/180   | 97%    | 97% |
+| `clairic`                    | 21.0 | 22.0  | 20.0 | 20.0 | 20.0  | 22.0   | 21.0   | 22.0 (22.0) | 22.0 (22.0) | 20.0 | 20.0   | 9.0   | 159/180   | 95%    | 95% |
+| `clairic+clef`               | 21.0 | 22.0  | 21.0 | 19.0 | 20.0  | 22.0   | 21.0   | 22.0 (22.0) | 22.0 (22.0) | 20.0 | 20.0   | 9.0   | 159/180   | 95%    | 95% |
 
 ## Latency, tokens and cost
 
 Latency is wall time per read across every call, failures included (arm 3: the two calls sent together). Tokens and cost are means over answered calls; output tokens include reasoning (in brackets).
 
-| arm                         | calls | ok  | timeout | rate_limited | http_error | unreadable | p50 s | p90 s | max s | in tokens | out tokens (reasoning) | cost / read | cost / 1000 reads |
-| --------------------------- | ----- | --- | ------- | ------------ | ---------- | ---------- | ----- | ----- | ----- | --------- | ---------------------- | ----------- | ----------------- |
-| `gpt-5.6-luna`              | 66    | 66  | 0       | 0            | 0          | 0          | 5.6   | 8.4   | 13.4  | 5595      | 375 (233)              | $0.00157    | $1.57             |
-| `gpt-6-luna@none`           | 66    | 66  | 0       | 0            | 0          | 0          | 2.5   | 3.7   | 10.2  | 5595      | 151 (0)                | $0.00063    | $0.63             |
-| `gpt-6-luna@low`            | 66    | 66  | 0       | 0            | 0          | 0          | 2.7   | 4.5   | 6.6   | 5595      | 187 (35)               | $0.00065    | $0.65             |
-| `gpt-6-luna@default`        | 66    | 66  | 0       | 0            | 0          | 0          | 5.5   | 9.4   | 11.7  | 5595      | 404 (239)              | $0.00076    | $0.76             |
-| `decisions+gpt-6-luna@none` | 66    | 66  | 0       | 0            | 0          | 0          | 2.5   | 3.5   | 6.0   | 11465     | 144 (0)                | $0.00122    | $1.22             |
-| `clairic`                   | 66    | 66  | 0       | 0            | 0          | 0          | 14.0  | 34.0  | 51.3  | 97797     | 94 (0)                 | $0.02347    | $23.47            |
-| `clairic+clef`              | 66    | 66  | 0       | 0            | 0          | 0          | 14.9  | 36.9  | 109.7 | 104728    | 94 (0)                 | $0.02513    | $25.13            |
+| arm                          | calls | ok  | timeout | rate_limited | http_error | unreadable | p50 s | p90 s | max s | in tokens | out tokens (reasoning) | cost / read | cost / 1000 reads |
+| ---------------------------- | ----- | --- | ------- | ------------ | ---------- | ---------- | ----- | ----- | ----- | --------- | ---------------------- | ----------- | ----------------- |
+| `gpt-5.6-luna`               | 66    | 66  | 0       | 0            | 0          | 0          | 5.6   | 8.4   | 13.4  | 5595      | 375 (233)              | $0.00157    | $1.57             |
+| `gpt-6-luna@none`            | 66    | 66  | 0       | 0            | 0          | 0          | 2.5   | 3.7   | 10.2  | 5595      | 151 (0)                | $0.00063    | $0.63             |
+| `gpt-6-luna@none+home-guard` | 66    | 66  | 0       | 0            | 0          | 0          | 2.5   | 3.7   | 10.2  | 5263      | 148 (0)                | $0.00060    | $0.60             |
+| `gpt-6-luna@low`             | 66    | 66  | 0       | 0            | 0          | 0          | 2.7   | 4.5   | 6.6   | 5595      | 187 (35)               | $0.00065    | $0.65             |
+| `gpt-6-luna@default`         | 66    | 66  | 0       | 0            | 0          | 0          | 5.5   | 9.4   | 11.7  | 5595      | 404 (239)              | $0.00076    | $0.76             |
+| `decisions+gpt-6-luna@none`  | 66    | 66  | 0       | 0            | 0          | 0          | 2.5   | 3.5   | 6.0   | 11465     | 144 (0)                | $0.00122    | $1.22             |
+| `clairic`                    | 66    | 66  | 0       | 0            | 0          | 0          | 14.0  | 34.0  | 51.3  | 97797     | 94 (0)                 | $0.02347    | $23.47            |
+| `clairic+clef`               | 66    | 66  | 0       | 0            | 0          | 0          | 14.9  | 36.9  | 109.7 | 104728    | 94 (0)                 | $0.02513    | $25.13            |
 
 ## Calibration
 
@@ -109,6 +112,11 @@ Fields an arm got wrong on a majority of its runs of a page: `page: answer (gold
 - **name** — p05: MothTech™ T-Shirt (–)
 - **cat** — p05: top (–)
 - **type** — p05: tee (–); p09: tights (–)
+- **comp** — p04: PacerWeaveTM body: 91% recycled polyester & 9% spandex ⏎ … (91% polyester, 9% spandex)
+
+### `gpt-6-luna@none+home-guard`
+
+- **type** — p09: tights (–)
 - **comp** — p04: PacerWeaveTM body: 91% recycled polyester & 9% spandex ⏎ … (91% polyester, 9% spandex)
 
 ### `gpt-6-luna@low`

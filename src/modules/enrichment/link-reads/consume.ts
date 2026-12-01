@@ -7,6 +7,7 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { beforeStored } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
+import { isHomeLanding } from "../home-landing";
 import { runLadder } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
@@ -60,7 +61,7 @@ export async function processReadJob(
   try {
     const page = await pageFor(deps, row);
     if (page === "deferred") return;
-    if (page === "denied") {
+    if (page === "miss") {
       await markReadFailed(deps, row.id);
       return;
     }
@@ -78,13 +79,13 @@ export async function processReadJob(
 /**
  * The page to read: the one this read already stored, or a fresh fetch —
  * `deferred` when the hour's fetches are spent (the read stays `pending`
- * for the sweep), `denied` when the link landed somewhere denied (R-176),
- * which keeps nothing.
+ * for the sweep), `miss` when the link landed somewhere denied (R-176) or
+ * on the shop's home page (`isHomeLanding`), which keeps nothing.
  */
 async function pageFor(
   deps: EnrichmentDeps,
   row: ReadRow,
-): Promise<Page | "deferred" | "denied"> {
+): Promise<Page | "deferred" | "miss"> {
   if (row.snapshotR2Key !== null) {
     const html = await readSnapshot(row.snapshotR2Key);
     if (html !== undefined) return { html, url: row.url };
@@ -97,13 +98,17 @@ async function pageFor(
 async function fetchAndStore(
   deps: EnrichmentDeps,
   row: ReadRow,
-): Promise<Page | "denied"> {
+): Promise<Page | "miss"> {
   const page = await fetchProductPage(row.url, {
     fetchImpl: deps.fetchImpl ?? fetch,
     proxyApiKey: deps.proxyApiKey,
     claimProxy: () => canSpendProxyFor(deps.db, row.id),
   });
-  if (await deps.isLandingDenied(row.url, page.finalUrl)) return "denied";
+  if (
+    isHomeLanding(page.finalUrl) ||
+    (await deps.isLandingDenied(row.url, page.finalUrl))
+  )
+    return "miss";
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)

@@ -15,6 +15,7 @@ import { applyExtraction, type ApplyReport } from "../products";
 import { abandonedBefore } from "./abandon";
 import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
 import { fetchProductPage } from "./fetch-page";
+import { isHomeLanding } from "./home-landing";
 import { runLadder, type LadderResult } from "./ladder";
 import { UnreadableAnswerError } from "./model/chat-completions";
 import { isTerminalFailure, rungAfterModel } from "./model-turn";
@@ -253,13 +254,13 @@ async function extractFrom(
 }
 
 /**
- * A read that landed somewhere denied (R-176, design 171): nothing it
- * found is kept, and the product lets go of the link. Back to `none` with
- * no `source_url`, so the next runner's link becomes its source and asks
- * again — not `failed`, which the sweep would re-drive into the same
- * denied page every hour for a day.
+ * A read that landed somewhere denied (R-176, design 171), or on the
+ * shop's home page (`isHomeLanding`): nothing it found is kept, and the
+ * product lets go of the link. Back to `none` with no `source_url`, so the
+ * next runner's link becomes its source and asks again — not `failed`,
+ * which the sweep would re-drive into the same page every hour for a day.
  */
-async function dropDeniedSource(db: Db, productId: string): Promise<void> {
+async function dropSource(db: Db, productId: string): Promise<void> {
   await db
     .update(products)
     .set({ sourceUrl: sql`NULL`, extractionStatus: "none" })
@@ -275,7 +276,9 @@ async function dropDeniedSource(db: Db, productId: string): Promise<void> {
  *
  * **Where the page landed is checked before anything is kept** (R-176): a
  * link that redirected to a denied site leaves no snapshot and no specs
- * behind, and is denied wherever it would show.
+ * behind, and is denied wherever it would show. One that landed on the
+ * shop's home page (`isHomeLanding`) is let go the same way, before the
+ * model is asked about a page of other products.
  */
 async function fetchAndExtract(
   deps: EnrichmentDeps,
@@ -319,8 +322,11 @@ async function fetchAndStore(
     proxyApiKey: deps.proxyApiKey,
     claimProxy: () => canSpendProxyFor(deps.db, productId),
   });
-  if (await deps.isLandingDenied(sourceUrl, page.finalUrl)) {
-    await dropDeniedSource(deps.db, productId);
+  if (
+    isHomeLanding(page.finalUrl) ||
+    (await deps.isLandingDenied(sourceUrl, page.finalUrl))
+  ) {
+    await dropSource(deps.db, productId);
     return;
   }
   const fetchedAt = Date.now();
