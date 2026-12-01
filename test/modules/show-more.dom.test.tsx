@@ -99,6 +99,18 @@ describe("Show more", () => {
     expect(showMore()).toHaveClass("w-full");
   });
 
+  it("hugs its label at 720 and wider, centred, over a band at the column's width (R66·391)", () => {
+    render(
+      <Probe nextCursor={FIRST_CURSOR} loadPage={vi.fn<LoadFeedPage>()} />,
+    );
+
+    expect(showMore()).toHaveClass("target", "wide:w-fit", "wide:self-center");
+    // The column stretches what it holds, so the band keeps its whole
+    // width and its centre is the pill's (D-216).
+    const foot = document.querySelector('[data-part="show-more"]');
+    expect(foot).not.toHaveClass("wide:items-center");
+  });
+
   it("asks for the page after the last card and appends it", async () => {
     const user = userEvent.setup();
     const loadPage = vi.fn<LoadFeedPage>(() =>

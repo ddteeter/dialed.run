@@ -126,6 +126,16 @@ const FOOT_CLASS = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
 const END_CLASS = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
 
 /**
+ * The pill: SECONDARY_PILL, full width on a phone as R65·384 draws it,
+ * hugging its label at 720 and wider per R54·167.2, and centred there
+ * (R66·391). The hug is a width, so the column would leave it at the
+ * start; `self-center` moves the pill alone, and the failure band under
+ * it keeps the column's whole width, which centres it under the pill
+ * too, as it is under every control (D-216).
+ */
+const PILL_CLASS = `target ${SECONDARY_PILL} wide:self-center`;
+
+/**
  * Focus stays where the runner pressed (R65·384). The press that reaches
  * the last page takes the pill away, which drops its focus to the page;
  * the line in its place takes it instead. Focus a runner moved elsewhere
@@ -142,12 +152,10 @@ function keepDroppedFocus(end: HTMLParagraphElement | null): void {
  * breathes as "Showing more" while the page loads (round 13: the rest
  * verb in -ing).
  *
- * The pill is SECONDARY_PILL, full width as R65·384 draws it on a phone;
- * at 720 and wider it hugs its label as every column's button does
- * (R54·167.2), which 384 names no exception to; Design 391 (#1423)
- * asks whether it should. A failure is the band
- * every control uses (D-216, the owner's later call on #1355), not the
- * single line the board draws.
+ * The pill is full width on a phone, and hugs its label, centred, at 720
+ * and wider (`PILL_CLASS`, R66·391). A failure is the band every control
+ * uses (D-216, the owner's later call on #1355), not the single line the
+ * board draws.
  */
 export function ShowMore({ pages }: Readonly<{ pages: FeedPages }>) {
   const { cursor, isPaged, control } = pages;
@@ -169,7 +177,7 @@ export function ShowMore({ pages }: Readonly<{ pages: FeedPages }>) {
         onClick={() => {
           void control.run(cursor);
         }}
-        className={`target ${SECONDARY_PILL}`}
+        className={PILL_CLASS}
       >
         <PendingLabel
           label="Show more"
