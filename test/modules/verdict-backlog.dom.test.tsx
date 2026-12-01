@@ -16,9 +16,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import { defaultUnits } from "../../src/lib/contracts";
 import type { BacklogRow, Conditions } from "../../src/lib/contracts";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { VerdictBacklog } from "../../src/modules/runs/components/VerdictBacklog";
 import type { VerdictBacklogProps } from "../../src/modules/runs/components/VerdictBacklog";
 import { bracketed } from "../ui/bracketed";
+
+/**
+ * Any law 8b key (design 321). `expect.any` is typed `any`; `unknown`
+ * keeps it out of no-unsafe-assignment.
+ */
+const A_KEY: unknown = expect.any(String);
 
 /**
  * DS2's table, driven the way a runner drives it — on the keyboard.
@@ -73,9 +80,15 @@ const bare = row({
 async function renderTable(
   rows: readonly BacklogRow[],
   saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW" }),
+  judgeKit = vi.fn().mockResolvedValue({ entryId: "01JUDGED" }),
 ) {
   const element: ReactElement = (
-    <VerdictBacklog rows={rows} units={defaultUnits} saveRow={saveRow} />
+    <VerdictBacklog
+      rows={rows}
+      units={defaultUnits}
+      saveRow={saveRow}
+      judgeKit={judgeKit}
+    />
   );
   const rootRoute = createRootRoute({ component: () => element });
   const router = createRouter({
@@ -96,7 +109,12 @@ async function renderTableWatching(
   saveRow: VerdictBacklogProps["saveRow"],
 ) {
   const element: ReactElement = (
-    <VerdictBacklog rows={rows} units={defaultUnits} saveRow={saveRow} />
+    <VerdictBacklog
+      rows={rows}
+      units={defaultUnits}
+      saveRow={saveRow}
+      judgeKit={vi.fn()}
+    />
   );
   const rootRoute = createRootRoute({ component: () => element });
   const router = createRouter({
@@ -110,6 +128,29 @@ async function renderTableWatching(
 }
 
 const rowsOf = () => screen.getAllByRole("row").slice(1);
+
+/**
+A ULID, as `newUlid` mints one.
+*/
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/u;
+
+/**
+The Use button in one row.
+*/
+const useIn = (index: number): HTMLElement =>
+  within(rowsOf()[index] ?? document.body).getByRole("button", {
+    name: "Use",
+  });
+
+/**
+ * The law 8b key each `saveRow` call sent, in order (design 321).
+ */
+function keysSent(saveRow: ReturnType<typeof vi.fn>): unknown[] {
+  return saveRow.mock.calls.map(
+    (call: unknown[]) =>
+      (call[0] as { data: { idempotencyKey: unknown } }).data.idempotencyKey,
+  );
+}
 /**
  * The first row's conditions as the desk's column draws them. A card draws
  * the same component inside the run's line instead (R59·320), so a query
@@ -270,6 +311,7 @@ describe("VerdictBacklog: a run that already has a kit", () => {
       entryId: "01ENT3",
       itemIds: ["01ITEM9"],
       itemNames: ["Houdini"],
+      revision: 4,
     },
     suggestion: undefined,
   });
@@ -286,27 +328,39 @@ describe("VerdictBacklog: a run that already has a kit", () => {
     expect(screen.queryByText("No usual kit here ·")).toBeNull();
   });
 
-  it("saves the verdict against the kit it showed", async () => {
-    const saveRow = await renderTable([kitted]);
+  it("judges the kit it showed, held to the revision the table loaded", async () => {
+    // Design 321 (#1404): a row over a kit is judgeKit's, never a second
+    // create, so a late duplicate of it cannot revert a verdict changed
+    // since.
+    const judgeKit = vi.fn().mockResolvedValue({ entryId: "01ENT3" });
+    const saveRow = vi.fn();
+    await renderTable([kitted], saveRow, judgeKit);
 
     fireEvent.keyDown(here(), { key: "4" });
     fireEvent.keyDown(here(), { key: "Enter" });
 
     await waitFor(() => {
-      expect(saveRow).toHaveBeenCalledWith({
-        data: { runId: "01RUN3", itemIds: ["01ITEM9"], verdict: 1 },
+      expect(judgeKit).toHaveBeenCalledExactlyOnceWith({
+        data: { entryId: "01ENT3", verdict: 1, seenRevision: 4 },
       });
     });
+    expect(saveRow).not.toHaveBeenCalled();
   });
 
   it("says an entry saved with nothing on it has no kit, and still saves", async () => {
-    const saveRow = await renderTable([
-      row({
-        runId: "01RUN4",
-        kit: { entryId: "01ENT4", itemIds: [], itemNames: [] },
-        suggestion: undefined,
-      }),
-    ]);
+    const judgeKit = vi.fn().mockResolvedValue({ entryId: "01ENT4" });
+    const saveRow = vi.fn();
+    await renderTable(
+      [
+        row({
+          runId: "01RUN4",
+          kit: { entryId: "01ENT4", itemIds: [], itemNames: [], revision: 0 },
+          suggestion: undefined,
+        }),
+      ],
+      saveRow,
+      judgeKit,
+    );
 
     expect(screen.getByText("No kit on this run")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Pick" })).toBeNull();
@@ -314,10 +368,11 @@ describe("VerdictBacklog: a run that already has a kit", () => {
     fireEvent.keyDown(here(), { key: "Enter" });
 
     await waitFor(() => {
-      expect(saveRow).toHaveBeenCalledWith({
-        data: { runId: "01RUN4", itemIds: [], verdict: 0 },
+      expect(judgeKit).toHaveBeenCalledWith({
+        data: { entryId: "01ENT4", verdict: 0, seenRevision: 0 },
       });
     });
+    expect(saveRow).not.toHaveBeenCalled();
   });
 });
 
@@ -427,6 +482,7 @@ describe("VerdictBacklog: saving", () => {
           runId: "01RUN1",
           itemIds: ["01ITEM1", "01ITEM2"],
           verdict: 0,
+          idempotencyKey: A_KEY,
         },
       });
     });
@@ -557,6 +613,36 @@ describe("VerdictBacklog: saving", () => {
     expect(rowsOf()[0]).not.toHaveAttribute("data-failed");
     expect(document.querySelector("[data-slot='row-failure']")).toBeNull();
     expect(saveRow).toHaveBeenCalledTimes(2);
+    // Law 8b (design 321): the retry is the same press, so it resends the
+    // row's key rather than minting another.
+    const [first, again] = keysSent(saveRow);
+    expect(first).toMatch(ULID);
+    expect(again).toBe(first);
+  });
+
+  it("gives each row a key of its own", async () => {
+    const saveRow = await renderTable([
+      row(),
+      row({ runId: "01RUN5", startedAt: WEDNESDAY }),
+    ]);
+
+    fireEvent.click(useIn(0));
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+    });
+    fireEvent.click(useIn(1));
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(saveRow).toHaveBeenCalledTimes(2);
+    });
+    const [first, second] = keysSent(saveRow);
+    expect(first).toMatch(ULID);
+    expect(second).toMatch(ULID);
+    expect(second).not.toBe(first);
   });
 
   it("keeps the band on its own row while another row is being worked", async () => {
@@ -589,7 +675,12 @@ describe("VerdictBacklog: saving", () => {
 
     await waitFor(() => {
       expect(saveRow).toHaveBeenCalledWith({
-        data: { runId: "01RUN1", itemIds: ["01ITEM1", "01ITEM2"], verdict: 2 },
+        data: {
+          runId: "01RUN1",
+          itemIds: ["01ITEM1", "01ITEM2"],
+          verdict: 2,
+          idempotencyKey: A_KEY,
+        },
       });
     });
   });
@@ -1074,6 +1165,42 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
     expect(invalidate).not.toHaveBeenCalled();
     expect(screen.queryByText(bracketed("All logged"))).toBeNull();
   });
+  it("reads the table again when a row is refused as stale, and its band says why", async () => {
+    // Design 321: a row pressed on an old revision is refused, and the
+    // table is read again so its next press holds the one there now.
+    const saveRow = vi.fn().mockRejectedValue(changedSinceLoaded());
+    const invalidate = await renderTableWatching([row()], saveRow);
+
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    const band = await waitFor(() => {
+      const found = document.querySelector("[data-slot='row-failure']");
+      expect(found).not.toBeNull();
+      return found;
+    });
+    expect(band).toHaveTextContent("This changed since the page loaded.");
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(rowsOf()[0]).not.toHaveAttribute("data-saved");
+  });
+
+  it("does not read the table again for a failure that is not a refusal", async () => {
+    const saveRow = vi.fn().mockRejectedValue(new Error("offline"));
+    const invalidate = await renderTableWatching([row()], saveRow);
+
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-failed", "true");
+    });
+    expect(
+      document.querySelector("[data-slot='row-failure']"),
+    ).toHaveTextContent("Our end failed. Nothing changed.");
+    expect(invalidate).not.toHaveBeenCalled();
+  });
 });
 
 describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", () => {
@@ -1158,6 +1285,7 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
           runId: "01RUN1",
           itemIds: ["01ITEM1", "01ITEM2"],
           verdict: 1,
+          idempotencyKey: A_KEY,
         },
       });
     });

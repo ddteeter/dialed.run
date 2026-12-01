@@ -48,7 +48,13 @@ import {
 } from "../fixtures/scenes";
 
 import { queriesDuring } from "../d1-spy";
-import { makeEntry, makeRun, makeUser, resetTables } from "../feed/helpers";
+import {
+  keyRowsOf,
+  makeEntry,
+  makeRun,
+  makeUser,
+  resetTables,
+} from "../feed/helpers";
 import { noPurge } from "../purge-spy";
 import { firstBatchAfter, opened } from "./helpers";
 
@@ -87,6 +93,7 @@ async function posted(
   const { userId, entryId } = kit ?? (await aKit());
   const key = await uploadPhoto(
     {
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -340,6 +347,13 @@ describe("a copy of a removed image is held for review (D-147)", () => {
     expect(
       told.map((row) => row.subjectId ?? "").toSorted(byText),
     ).toStrictEqual(kept);
+    // A held copy's key is written beside its row, and a refused one's is
+    // not, so its retry can still store (design 321, #1404).
+    const keyed = await keyRowsOf(kit.userId);
+    expect(
+      keyed.map((row) => entryPhotoIdOf(row.targetId)).toSorted(byText),
+    ).toStrictEqual(kept);
+    expect(keyed.every((row) => row.kind === "entry_photo")).toBe(true);
   });
 
   it("writes no held copy, and takes back its Review row and notice, when the runner's held photos have no room", async () => {
@@ -355,12 +369,13 @@ describe("a copy of a removed image is held for review (D-147)", () => {
       id,
       entryId: kit.entryId,
       photoKey: entryPhotoKeyFor(kit.userId, kit.entryId, id),
-      idempotencyKey: undefined,
+      idempotencyKey: newUlid(),
       fingerprint: kept.fingerprint,
     });
 
     expect(outcome).toBe("still-held");
     expect(await photoRow(id)).toBeUndefined();
+    expect(await keyRowsOf(kit.userId)).toStrictEqual([]);
     const queued = await queueRows();
     expect(queued.filter((row) => row.subjectId === id)).toStrictEqual([]);
     expect(

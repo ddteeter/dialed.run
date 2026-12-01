@@ -5,7 +5,7 @@
  * this branch yet). Originals only for now; derived sizes follow 101's
  * photon-wasm benchmark rather than duplicating a wasm pipeline here.
  */
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, exists, ne, or, sql } from "drizzle-orm";
 
 import {
   entryPhotos,
@@ -14,9 +14,7 @@ import {
   reviewQueue,
 } from "../../../db/schema-core";
 import { coreDb, env, primaryCoreDb } from "../../../env";
-import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { doesConditionHold } from "../../../lib/sql/condition";
-import { orSqlNull } from "../../../lib/sql/sql-null";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import {
@@ -29,6 +27,8 @@ import { fingerprintOf } from "../../../lib/photo-fingerprint";
 import type { z } from "zod";
 
 import { uploadPhotoFields } from "../inputs";
+import { keyRow, keyedTarget } from "./create-keys";
+import { ownEntry } from "./entries";
 import {
   ENTRY_PHOTO_ROOT,
   QUARANTINE_ROOT,
@@ -36,7 +36,6 @@ import {
   entryPhotoKeyFor,
 } from "../../../lib/entry-photo-key";
 import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
-import { requireOwned } from "../../../lib/sql/owned";
 import type { TaggedScope } from "../../../lib/cache-tags";
 import { claimLimit } from "../../ops/limits";
 import { syncPublicPhotosLater } from "../../ops/public-web";
@@ -80,7 +79,12 @@ export interface UploadPhotoInput {
   entryId: string;
   contentType: string;
   bytes: ArrayBuffer;
-  idempotencyKey?: string | undefined;
+  /**
+   * Law 8b's, minted when the photo is picked. Its row (`idempotency_keys`)
+   * outlives the photo (design 321, #1404), so a repeat after Delete photo
+   * finds it and puts nothing back.
+   */
+  idempotencyKey: string;
 }
 
 /**
@@ -112,40 +116,28 @@ export async function uploadPhoto(
   const refusal = photoRefusal(uploaded);
   if (refusal !== undefined) throw new InvalidPhotoError(refusal);
 
-  const database = db();
-  const [entry] = await database
-    .select({ userId: outfitEntries.userId })
-    .from(outfitEntries)
-    .where(eq(outfitEntries.id, input.entryId))
-    .limit(1);
-  requireOwned(entry, input.userId, {
-    missing: "entry not found",
-    forbidden: "cannot add photos to another user's entry",
-    // fallow-ignore-next-line code-duplication -- both are law 8b's idempotency check through firstColumnWhere; the scope column and the UNIQUE index behind it differ
-  });
-
   // A repeat of a submission we already stored returns the key it made
-  // (law 8b). Worth more here than on a plain row insert: without it a
+  // (law 8b), even once that photo is deleted: its key's row outlives it
+  // (design 321, #1404), so a late duplicate after Delete photo puts
+  // nothing back. Worth more here than on a plain row insert: without it a
   // double-submit costs an R2 put as well as a duplicate row, and burns
-  // one of the four photo slots on the same image.
-  //
-  // Matched in SQL against the UNIQUE (entry_id, idempotency_key) index
-  // rather than by scanning the rows fetched below — the index makes it a
-  // seek, and an in-memory `.find` over a capped list is the habit that
-  // breaks the moment the cap moves.
-  if (input.idempotencyKey !== undefined) {
-    const already = await firstColumnWhere(
-      database,
-      entryPhotos,
-      entryPhotos.photoKey,
-      and(
-        eq(entryPhotos.entryId, input.entryId),
-        eq(entryPhotos.idempotencyKey, input.idempotencyKey),
-      ),
-    );
-    if (already !== undefined) return already;
-  }
+  // one of the four photo slots on the same image. A seek on the key
+  // table's unique index, from the primary its row is written to.
+  const already = await keyedTarget(primaryCoreDb(), {
+    userId: input.userId,
+    kind: "entry_photo",
+    key: input.idempotencyKey,
+  });
+  if (already !== undefined) return already;
 
+  await ownEntry(
+    primaryCoreDb(),
+    input.entryId,
+    input.userId,
+    "cannot add photos to another user's entry",
+  );
+
+  const database = db();
   const existing = await database
     .select({ id: entryPhotos.id })
     .from(entryPhotos)
@@ -272,7 +264,7 @@ function insertWhileRoom(
   return database
     .insert(entryPhotos)
     .select(
-      sql`SELECT ${row.id}, ${row.entryId}, ${row.photoKey}, ${inKit}, ${orSqlNull(row.idempotencyKey)}, ${row.fingerprint}, ${screenStatus} WHERE ${room}`,
+      sql`SELECT ${row.id}, ${row.entryId}, ${row.photoKey}, ${inKit}, ${row.idempotencyKey}, ${row.fingerprint}, ${screenStatus} WHERE ${room}`,
     )
     .returning({ id: entryPhotos.id });
 }
@@ -281,7 +273,7 @@ export type PhotoRow = Readonly<{
   id: string;
   entryId: string;
   photoKey: string;
-  idempotencyKey: string | undefined;
+  idempotencyKey: string;
   fingerprint: string;
 }>;
 
@@ -312,7 +304,14 @@ export async function storeRow(
     nowSeconds(),
   );
   if (!isHeld) {
-    const written = await insertWhileRoom(database, uploaderId, row, "pending");
+    const [written] = await database.batch([
+      // batch-unguarded -- a row refused for want of room is answered with
+      // why, and its key's row below is written only beside it
+      insertWhileRoom(database, uploaderId, row, "pending"),
+      // batch-unguarded -- written only while the photo's row is there, so
+      // a row refused for room leaves no key and a retry can still store it
+      keyOf(database, uploaderId, row),
+    ]);
     return written.length === 0 ? await whyRefused(uploaderId) : undefined;
   }
   const [written] = await database.batch([
@@ -320,6 +319,9 @@ export async function storeRow(
     // row and notice back in the batch below, which `written` decides
     // (#1373: one guarded batch instead)
     insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
+    // batch-unguarded -- written only while the photo's row is there, so
+    // a row refused for room leaves no key and a retry can still store it
+    keyOf(database, uploaderId, row),
     enqueueForReview(database, {
       subjectType: "photo",
       subjectId: row.id,
@@ -341,6 +343,29 @@ export async function storeRow(
     database.delete(notifications).where(toldRow),
   ]);
   return whyRefused(uploaderId);
+}
+
+/**
+ * The upload's key row (design 321, #1404), naming the stored key the
+ * first call answers with, written only while the photo's own row is
+ * there as the batch runs.
+ */
+function keyOf(
+  database: ReturnType<typeof db>,
+  uploaderId: string,
+  row: PhotoRow,
+) {
+  const photoRow = database
+    .select({ one: sql`1` })
+    .from(entryPhotos)
+    .where(eq(entryPhotos.id, row.id));
+  return keyRow(database, {
+    userId: uploaderId,
+    kind: "entry_photo",
+    key: row.idempotencyKey,
+    targetId: row.photoKey,
+    while: exists(photoRow),
+  });
 }
 
 /**

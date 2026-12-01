@@ -33,6 +33,7 @@ import {
   makeVerifiedUser,
   resetSafetyTables,
 } from "./helpers";
+import { revisionOf } from "../feed/helpers";
 
 /**
  * Design 163's test plan: "each retraction path emits the entry's and
@@ -65,12 +66,13 @@ async function photoOn(userId: string, entryId: string): Promise<string> {
   return photoId;
 }
 
-function save(
+async function save(
   userId: string,
   entryId: string,
   audience: "private" | "runners" | "world",
 ) {
   return {
+    seenRevision: await revisionOf(entryId),
     userId,
     entryId,
     verdict: 0,
@@ -93,7 +95,7 @@ describe("a runner's own kit", () => {
     const { userId, entryId } = await kit(from);
     const spy = purgeSpy();
 
-    await submitVerdict(save(userId, entryId, to), spy.purge);
+    await submitVerdict(await save(userId, entryId, to), spy.purge);
 
     expect(spy.calls).toStrictEqual([[`entry:${entryId}`, `runner:${userId}`]]);
   });
@@ -102,7 +104,7 @@ describe("a runner's own kit", () => {
     const { userId, entryId } = await kit("private");
     const spy = purgeSpy();
 
-    await submitVerdict(save(userId, entryId, "runners"), spy.purge);
+    await submitVerdict(await save(userId, entryId, "runners"), spy.purge);
 
     expect(spy.calls).toStrictEqual([]);
   });

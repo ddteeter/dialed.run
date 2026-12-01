@@ -71,7 +71,9 @@ import {
 import { judgedFeelsLikeC } from "../judged-conditions";
 import { countedUsefulOf, hasReacted, usefulCount } from "./reactions";
 import { audienceAsChosen, defaultAudienceFor } from "./share-default";
+import { keyRow, keyedTarget } from "./create-keys";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 type EntryTag = (typeof entryTags)[number];
 type ItemFlag = z.infer<typeof itemFlagSchema>;
@@ -93,6 +95,12 @@ export interface AttachKitInput {
   runId: string;
   itemIds: readonly string[];
   /**
+   * Law 8b's key, minted when the screen mounts (design 321, #1404). Its
+   * row (`idempotency_keys`) outlives the entry, so a repeat after Retract
+   * finds it and makes nothing.
+   */
+  idempotencyKey: string;
+  /**
    * The verdict to stamp as the entry is created, for a caller that has
    * the kit and the judgement at the same moment.
    *
@@ -107,13 +115,30 @@ export interface AttachKitInput {
 }
 
 /**
- * Idempotent by design (law 1): re-submitting the same run returns the
- * existing entry instead of erroring, so a retried request never
- * double-attaches.
+ * Idempotent by its key (law 8b, design 321): a repeat of a press whose
+ * key has a row answers the entry that press made and writes nothing,
+ * even after a Retract deleted it, so a late duplicate never makes the kit
+ * again at the runner's default audience. The key's row is written in the
+ * entry's own batch, guarded, so two copies racing past the read make one
+ * entry between them.
+ *
+ * A run already has at most one entry (UNIQUE `entries_run`). A2 pressed
+ * again over a run that has one, by a newer key, is answered with it, and
+ * writes only its key's row naming it: this has never replaced a kit. A judged create (a
+ * backlog row) over a run that has one is refused, since the row it was
+ * pressed on showed no kit: it changed since the page loaded.
  */
 export async function attachKit(input: AttachKitInput): Promise<string> {
   // fallow-ignore-next-line code-duplication -- two owner-scoped reads in one function, over runs and over entries; see the note on the second
   const database = primaryCoreDb();
+  const keyed = {
+    userId: input.userId,
+    kind: "entry",
+    key: input.idempotencyKey,
+  } as const;
+  const made = await keyedTarget(database, keyed);
+  if (made !== undefined) return made;
+
   const [runRow] = await database
     // fallow-ignore-next-line code-duplication -- read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them
     .select({ id: runs.id, userId: runs.userId })
@@ -137,26 +162,14 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
       input.userId,
       "run already has another user's entry",
     );
-    // A repeat of a judged save — the same `Enter`, replayed. The kit is
-    // left exactly as the first call attached it (this has never replaced
-    // items) and only the verdict is written, so a retry is idempotent in
-    // the way law 8b means: it returns the row the first call made rather
-    // than erroring, and it does not quietly rewrite the outfit.
-    if (input.verdict !== undefined) {
-      // With its half of the run's copy, read back from the row it wrote.
-      await database.batch([
-        database
-          .update(outfitEntries)
-          .set({ verdict: input.verdict })
-          .where(eq(outfitEntries.id, existing.id)),
-        entryHalfStatement(database, existing.id),
-      ]);
-    }
-    // Already idempotent, and by a natural key: a run has exactly one entry
-    // (UNIQUE `entries_run`), so the run id *is* the key and no column is
-    // needed — task 108 requirement 1, prefer a natural key over inventing
-    // one. Pinned by test/idempotency.test.ts so a refactor cannot quietly
-    // drop it.
+    if (input.verdict !== undefined) throw changedSinceLoaded();
+    // The press's key names the entry it was answered with, so a late
+    // duplicate after that entry's Retract finds it and makes nothing.
+    await keyRow(database, {
+      ...keyed,
+      targetId: existing.id,
+      while: sql`1`,
+    });
     return existing.id;
   }
 
@@ -235,14 +248,19 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   // The entry's half of its run's copy (D-175) reads the row back, so it
   // follows the insert in the same batch.
   const copy = entryHalfStatement(database, entryId);
+  const key = keyRow(database, { ...keyed, targetId: entryId, while: sql`1` });
   const attached = await runGuarded(database, [
+    // First, so a copy of this press racing past the read above finds the
+    // key taken and makes nothing.
+    ...guarded(database, key, "kit-key"),
     ...guarded(database, insertEntry, "kit-run"),
     copy,
     // A bare kit selects no garments, so writes no row.
     kitRowsOf(database, entryId, [...input.itemIds]),
   ]);
-  if (!attached.ok) throw new NotFoundError("run not found");
-  return entryId;
+  if (attached.ok) return entryId;
+  if (attached.missed === "kit-run") throw new NotFoundError("run not found");
+  return (await keyedTarget(database, keyed)) ?? entryId;
 }
 
 /**
@@ -300,18 +318,25 @@ export interface SubmitVerdictInput {
   tags: readonly EntryTag[];
   itemFlags: readonly ItemFlagInput[];
   effort?: Effort | undefined;
+  /**
+  The entry's revision as A3 loaded it (design 321, #1404).
+  */
+  seenRevision: number;
 }
 
 /**
- * The entry, if the runner owns it. It authorizes the verdict's batch, so
- * it reads the primary (#1324): a replica a moment behind could still
- * show an entry its owner has just taken back.
+ * The entry, if the runner owns it: not found, or forbidden in the words
+ * the caller's press is refused with. It authorizes a write's batch, so it
+ * reads the primary (#1324): a replica a moment behind could still show an
+ * entry its owner has just taken back. The verdict, the backlog's judgement,
+ * a kit photo and Change pieces all open with it.
  */
-async function assertOwnsEntry(
+export async function ownEntry(
   database: PrimaryCoreDb,
   entryId: string,
   userId: string,
-): Promise<{ id: string; userId: string; runId: string; audience: string }> {
+  forbidden = "cannot modify another user's entry",
+): Promise<{ id: string; userId: string; runId: string; audience: Audience }> {
   // fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic
   const [entry] = await database
     .select({
@@ -323,10 +348,7 @@ async function assertOwnsEntry(
     .from(outfitEntries)
     .where(eq(outfitEntries.id, entryId))
     .limit(1);
-  return requireOwned(entry, userId, {
-    missing: "entry not found",
-    forbidden: "cannot modify another user's entry",
-  });
+  return requireOwned(entry, userId, { missing: "entry not found", forbidden });
 }
 
 /**
@@ -349,7 +371,7 @@ export async function submitVerdict(
   purge: PurgeTags,
 ): Promise<void> {
   const database = primaryCoreDb();
-  const owned = await assertOwnsEntry(database, input.entryId, input.userId);
+  const owned = await ownEntry(database, input.entryId, input.userId);
 
   const entryItemRows = await database
     .select({ itemId: outfitEntryItems.itemId })
@@ -378,15 +400,26 @@ export async function submitVerdict(
     input.audience,
   );
 
+  // Held to the revision A3 loaded (design 321, #1404), and guarded: a
+  // late duplicate of an older save finds a newer revision, and nothing in
+  // this batch lands, so it cannot re-share a kit made PRIVATE since, or
+  // put back the verdict, tags, flags or effort it had.
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({
+      verdict: input.verdict,
+      audience,
+      revision: sql`${outfitEntries.revision} + 1`,
+      // `caption` is not written: cut for v1 (D-167), column kept.
+    })
+    .where(
+      and(
+        eq(outfitEntries.id, input.entryId),
+        eq(outfitEntries.revision, input.seenRevision),
+      ),
+    );
   const statements = [
-    database
-      .update(outfitEntries)
-      .set({
-        verdict: input.verdict,
-        audience,
-        // `caption` is not written: cut for v1 (D-167), column kept.
-      })
-      .where(eq(outfitEntries.id, input.entryId)),
+    ...guarded(database, heldUpdate, "kit-revision"),
     // The verdict and audience into the run's copy (D-175), read back
     // from the row the statement above just wrote.
     entryHalfStatement(database, input.entryId),
@@ -434,7 +467,8 @@ export async function submitVerdict(
   // cannot promise one.
   // Stryker disable next-line ConditionalExpression
   if (first === undefined) return;
-  await database.batch([first, ...rest]);
+  const saved = await runGuarded(database, [first, ...rest]);
+  if (!saved.ok) throw changedSinceLoaded();
   // Design 163: a PUBLIC kit's page shows its verdict, and a
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
@@ -442,6 +476,41 @@ export async function submitVerdict(
   if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
+}
+
+/**
+ * A judgement alone on a kit the runner already has: the verdict backlog's
+ * row over a run with an entry (design 321, #1404). Held to the entry's
+ * revision as the table loaded it, and guarded, so a late duplicate after
+ * the verdict changed (on A3, or another row press) writes nothing and is
+ * refused. The run's copy of the verdict (D-175) lands in the same batch.
+ */
+export async function judgeKit(input: {
+  userId: string;
+  entryId: string;
+  verdict: number;
+  seenRevision: number;
+}): Promise<{ entryId: string }> {
+  const database = primaryCoreDb();
+  await ownEntry(database, input.entryId, input.userId);
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({
+      verdict: input.verdict,
+      revision: sql`${outfitEntries.revision} + 1`,
+    })
+    .where(
+      and(
+        eq(outfitEntries.id, input.entryId),
+        eq(outfitEntries.revision, input.seenRevision),
+      ),
+    );
+  const judged = await runGuarded(database, [
+    ...guarded(database, heldUpdate, "kit-revision"),
+    entryHalfStatement(database, input.entryId),
+  ]);
+  if (!judged.ok) throw changedSinceLoaded();
+  return { entryId: input.entryId };
 }
 
 interface OwnEntryRow {
@@ -723,6 +792,12 @@ export interface EntryDetail extends EntryRunFields {
   A3's effort row (G5): the author's only, like the per-item flags.
   */
   effort: RunEffort | undefined;
+  /**
+   * The entry's revision, which A3's save sends back as the state it saw
+   * (design 321, #1404): the author's only, since how often a kit was
+   * changed is nobody else's.
+   */
+  revision: number | undefined;
 }
 
 /**
@@ -872,6 +947,7 @@ export async function getEntryDetail(
     conditions: observations.get(run.id),
     underReview: isUnderReviewForAuthor(entry, viewerId),
     effort: isOwner ? runEffortOf(run) : undefined,
+    revision: isOwner ? entry.revision : undefined,
   };
 }
 

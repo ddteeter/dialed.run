@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { JSX, Ref } from "react";
 
 import { ControlFailureBand, ToggleField } from "../../../ui";
+import { whileFresh } from "../../../lib/seen-revision";
 import type { PublicProfilePress } from "../inputs";
 import type { PublicProfileState } from "../public-profile";
 import {
@@ -9,7 +10,6 @@ import {
   switchTag,
   toggleFieldProps,
   useSavedSwitch,
-  whileFresh,
 } from "./saved-switch";
 import type { SwitchOutcome } from "./saved-switch";
 

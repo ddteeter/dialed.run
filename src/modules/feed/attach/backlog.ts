@@ -11,7 +11,7 @@ import { attachKit } from "../entries";
 import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
 import type {
   Backlog,
-  BacklogKit,
+  BacklogOwnKit,
   BacklogSuggestion,
 } from "../../../lib/contracts";
 import { forIds } from "../../../lib/for-ids";
@@ -209,12 +209,15 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   //
   // The kits already on the rows are read in the same pass as the
   // suggested ones: one read for every entry the table names.
-  const kits = await kitsFor({
-    entryIds: matched
-      .flatMap(({ best }) => best ?? [])
-      .map((best) => best.entry.id),
-    runIds: unjudged.map((run) => run.id),
-  });
+  const [kits, owned] = await Promise.all([
+    kitsFor({
+      entryIds: matched
+        .flatMap(({ best }) => best ?? [])
+        .map((best) => best.entry.id),
+      runIds: unjudged.map((run) => run.id),
+    }),
+    ownEntriesOf(unjudged.map((run) => run.id)),
+  ]);
 
   return {
     rows: matched.map(({ run, conditions, best }) => ({
@@ -223,7 +226,7 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
       durationS: run.durationS,
       distanceM: run.distanceM,
       conditions,
-      kit: existingKit(run.entryId, kits),
+      kit: existingKit(owned.get(run.id), kits),
       suggestion: suggestionFrom(best, kits),
     })),
   };
@@ -237,12 +240,50 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
  * `attachKit` would not do.
  */
 function existingKit(
-  entryId: string | null,
+  own: OwnEntry | undefined,
   kits: ReadonlyMap<string, Kit>,
-): BacklogKit | undefined {
-  if (entryId === null) return undefined;
-  const kit = kits.get(entryId) ?? { itemIds: [], itemNames: [] };
-  return { entryId, itemIds: kit.itemIds, itemNames: kit.itemNames };
+): BacklogOwnKit | undefined {
+  if (own === undefined) return undefined;
+  const kit = kits.get(own.entryId) ?? { itemIds: [], itemNames: [] };
+  return {
+    entryId: own.entryId,
+    itemIds: kit.itemIds,
+    itemNames: kit.itemNames,
+    revision: own.revision,
+  };
+}
+
+interface OwnEntry {
+  entryId: string;
+  revision: number;
+}
+
+/**
+ * The entry each row's run already has, with its revision (design 321,
+ * #1404): what a row over a kit sends back with its verdict, so a late
+ * duplicate of it cannot undo a verdict changed since. By run, so a run
+ * with no entry simply has none here. One read for the table.
+ */
+async function ownEntriesOf(
+  runIds: readonly string[],
+): Promise<Map<string, OwnEntry>> {
+  const database = coreDb();
+  const rows = await forIds([...runIds], () =>
+    database
+      .select({
+        runId: outfitEntries.runId,
+        entryId: outfitEntries.id,
+        revision: outfitEntries.revision,
+      })
+      .from(outfitEntries)
+      .where(inArray(outfitEntries.runId, [...runIds])),
+  );
+  return new Map(
+    rows.map((row) => [
+      row.runId,
+      { entryId: row.entryId, revision: row.revision },
+    ]),
+  );
 }
 
 /**
@@ -296,19 +337,16 @@ function suggestionFrom(
  *
  * So the verdict rides on `attachKit`, which is still the only function
  * in the codebase that creates an outfit entry — there is no second write
- * path, only an entry that can be born judged.
+ * path, only an entry that can be born judged. It carries the row's key
+ * (law 8b, design 321), so a late duplicate after a Retract makes nothing;
+ * a row over a run that has a kit is `judgeKit`'s instead.
  */
 export async function saveBacklogRow(input: {
   userId: string;
   runId: string;
   itemIds: readonly string[];
   verdict: number;
+  idempotencyKey: string;
 }): Promise<{ entryId: string }> {
-  const entryId = await attachKit({
-    userId: input.userId,
-    runId: input.runId,
-    itemIds: input.itemIds,
-    verdict: input.verdict,
-  });
-  return { entryId };
+  return { entryId: await attachKit(input) };
 }

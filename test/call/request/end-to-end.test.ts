@@ -23,6 +23,7 @@ import {
 import { NO_ZONE } from "../../onboarding/zone-deps";
 import { mockVisualCrossing } from "../../weather/fixtures/visual-crossing-observation";
 import { NO_DROPS, resetTables } from "./fixtures";
+import { revisionOf } from "../../feed/helpers";
 
 /**
  * The path a Call takes, end to end: a runner made by the app's own
@@ -96,12 +97,14 @@ async function logged(userId: string, outing: Outing): Promise<void> {
     ? attachObservation(runId)
     : recordManualObservation(runId, outing.typedC));
   const entryId = await attachKit({
+    idempotencyKey: newUlid(),
     userId,
     runId,
     itemIds: outing.worn.map((piece) => piece.itemId),
   });
   await submitVerdict(
     {
+      seenRevision: await revisionOf(entryId),
       userId,
       entryId,
       verdict: outing.verdict,

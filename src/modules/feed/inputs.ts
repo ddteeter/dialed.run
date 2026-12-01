@@ -18,6 +18,7 @@ import {
 } from "../../lib/contracts";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { allowedPhotoTypes } from "../../lib/photo-constraints";
+import { seenRevisionSchema } from "../../lib/seen-revision";
 
 /**
  * The most pieces a kit holds: the picker's cap, and so the most item
@@ -32,6 +33,9 @@ export const MAX_KIT_ITEMS = 40;
 export const attachKitInput = z.object({
   runId: ulidSchema,
   itemIds: z.array(ulidSchema).max(MAX_KIT_ITEMS),
+  // Law 8b's, minted when A2 mounts (design 321, #1404). Its row outlives
+  // the entry, so a late duplicate after a Retract makes nothing.
+  idempotencyKey: ulidSchema,
 });
 
 /**
@@ -98,6 +102,10 @@ export const submitVerdictInput = z.object({
   // Sent only when the runner tapped an effort (G5): the run already holds
   // the watch's prefill, so a tap is the only change there is to save.
   effort: effortSchema.optional(),
+  // The entry's revision as A3 loaded it (design 321, #1404): the save
+  // lands only on that revision, so a late duplicate of an older save
+  // cannot re-share a kit made PRIVATE since, or revert its verdict.
+  seenRevision: seenRevisionSchema,
 });
 
 /**
@@ -112,6 +120,20 @@ export const saveBacklogRowInput = z.object({
   runId: attachKitInput.shape.runId,
   itemIds: attachKitInput.shape.itemIds,
   verdict: submitVerdictInput.shape.verdict,
+  // The row's own key (law 8b, design 321): it makes the entry, and a late
+  // duplicate after a Retract makes nothing.
+  idempotencyKey: attachKitInput.shape.idempotencyKey,
+});
+
+/**
+ * A backlog row over a kit its run already has: the verdict alone, held
+ * to the entry's revision as the table loaded it (design 321, #1404), so
+ * a late duplicate cannot revert a verdict changed since.
+ */
+export const judgeBacklogKitInput = z.object({
+  entryId: ulidSchema,
+  verdict: submitVerdictInput.shape.verdict,
+  seenRevision: submitVerdictInput.shape.seenRevision,
 });
 
 export const bandCountsInput = z.object({
@@ -187,5 +209,7 @@ export const uploadPhotoFields = z.object({
   entryId: ulidSchema,
   contentType: z.enum(allowedPhotoTypes),
   // A multipart field, so it arrives as a string like every other one.
-  idempotencyKey: ulidSchema.optional(),
+  // Law 8b's, minted when the photo is picked; its row outlives the photo
+  // (design 321, #1404).
+  idempotencyKey: ulidSchema,
 });

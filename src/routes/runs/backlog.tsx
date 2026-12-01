@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
+  judgeBacklogKitAction,
   saveBacklogRowAction,
   verdictBacklogQuery,
   viewerUnitsQuery,
@@ -38,6 +39,7 @@ function VerdictBacklogPage() {
         rows={backlog.rows}
         units={units}
         saveRow={saveBacklogRowAction}
+        judgeKit={judgeBacklogKitAction}
       />
     </BelledLayout>
   );

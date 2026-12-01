@@ -21,6 +21,7 @@ import {
   publicProfileInput,
   itemBandStatInput,
   piecesEntryInput,
+  judgeBacklogKitInput,
   saveBacklogRowInput,
   searchInput,
   submitVerdictInput,
@@ -50,6 +51,7 @@ import {
   attachKit,
   entryDetailForViewer,
   itemBandWearStat,
+  judgeKit,
   recordVerdictPrompted,
   shouldPromptForVerdict,
   submitVerdict,
@@ -98,11 +100,7 @@ export const attachKitAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => attachKitInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    const entryId = await attachKit({
-      userId,
-      runId: data.runId,
-      itemIds: data.itemIds,
-    });
+    const entryId = await attachKit({ userId, ...data });
     return { entryId };
   });
 
@@ -165,6 +163,15 @@ export const saveBacklogRowAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return saveBacklogRow({ userId, ...data });
+  });
+
+// A backlog row over a kit its run already has: the verdict alone, held to
+// the entry's revision as the table loaded it (design 321, #1404).
+export const judgeBacklogKitAction = createServerFn({ method: "POST" })
+  .validator((input: unknown) => judgeBacklogKitInput.parse(input))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    return judgeKit({ userId, ...data });
   });
 
 export const verdictBandCountsQuery = createServerFn({ method: "GET" })

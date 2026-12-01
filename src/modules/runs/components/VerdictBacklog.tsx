@@ -6,6 +6,8 @@ import type { VerdictValue } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
 import type { Units } from "../../../lib/contracts";
 import { dayLabel, proseDayLabel } from "../../../lib/dates";
+import { newUlid } from "../../../lib/ids";
+import { whileFresh } from "../../../lib/seen-revision";
 import {
   Bracketed,
   classifyFailure,
@@ -320,11 +322,40 @@ const WIDEST_VERDICT = verdictKeys
   .map((slot) => slot.label)
   .toSorted((a, b) => b.length - a.length)[0];
 
+/**
+ * Each row's law 8b key, minted the first time the row is saved and
+ * resent on every retry of it (design 321).
+ */
+function useRowKeys(): (runId: string) => string {
+  const [keys] = useState(() => new Map<string, string>());
+  return (runId) => {
+    const key = keys.get(runId) ?? newUlid();
+    keys.set(runId, key);
+    return key;
+  };
+}
+
 export interface VerdictBacklogProps {
   rows: readonly BacklogRow[];
   units: Units;
+  /**
+   * A row with no kit yet: the kit and the verdict, with the row's own key
+   * (law 8b, design 321), so a late duplicate after a Retract makes nothing.
+   */
   saveRow: (input: {
-    data: { runId: string; itemIds: string[]; verdict: number };
+    data: {
+      runId: string;
+      itemIds: string[];
+      verdict: number;
+      idempotencyKey: string;
+    };
+  }) => Promise<unknown>;
+  /**
+   * A row over a kit its run already has: the verdict alone, held to the
+   * entry's revision as the table loaded it (design 321, #1404).
+   */
+  judgeKit: (input: {
+    data: { entryId: string; verdict: number; seenRevision: number };
   }) => Promise<unknown>;
 }
 
@@ -332,6 +363,7 @@ export function VerdictBacklog({
   rows,
   units,
   saveRow,
+  judgeKit,
 }: Readonly<VerdictBacklogProps>): JSX.Element {
   const [selected, setSelected] = useState(0);
   const [verdicts, setVerdicts] = useState<ReadonlyMap<string, VerdictValue>>(
@@ -344,6 +376,7 @@ export function VerdictBacklog({
     new Map(),
   );
   const [said, setSaid] = useState("");
+  const keyOf = useRowKeys();
   const router = useRouter();
 
   function use(row: BacklogRow, kit: BacklogSuggestion): void {
@@ -380,9 +413,28 @@ export function VerdictBacklog({
     setFailures(without(failures, row.runId));
     setSaving(row.runId);
     try {
-      await saveRow({
-        data: { runId: row.runId, itemIds: [...kit.itemIds], verdict },
-      });
+      // A row refused for holding an old revision reads the table again,
+      // so its next press holds the one there now (design 321).
+      await whileFresh(
+        () =>
+          row.kit === undefined
+            ? saveRow({
+                data: {
+                  runId: row.runId,
+                  itemIds: [...kit.itemIds],
+                  verdict,
+                  idempotencyKey: keyOf(row.runId),
+                },
+              })
+            : judgeKit({
+                data: {
+                  entryId: row.kit.entryId,
+                  verdict,
+                  seenRevision: row.kit.revision,
+                },
+              }),
+        () => void router.invalidate(),
+      );
       const nowSaved = new Set(saved).add(row.runId);
       setSaved(nowSaved);
       setSaid(`Saved ${runDay(row)}.`);

@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from "react";
 
 import { FormStatus, Icon, Page } from "../../../ui";
 import type { WritableAudience } from "../../../lib/contracts";
+import { whileFresh } from "../../../lib/seen-revision";
 import type { SharingPress } from "../inputs";
 import type { CurrentSettings } from "../profile";
 import type { SettingsSection } from "../route-decisions";
@@ -20,7 +21,7 @@ import {
   SharingForm,
   UnitsForm,
 } from "./Settings";
-import { SwitchTagScope, whileFresh } from "./saved-switch";
+import { SwitchTagScope } from "./saved-switch";
 import { TotalsSwitch } from "./TotalsSwitch";
 
 /*

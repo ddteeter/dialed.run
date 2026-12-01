@@ -54,6 +54,7 @@ import {
   makeVerifiedUser,
   resetSafetyTables,
 } from "./helpers";
+import { revisionOf } from "../feed/helpers";
 
 /**
  * Design 163 step 8, the legal review's ask: every path that takes a kit
@@ -263,9 +264,10 @@ describe("every other retraction deletes the public copy", () => {
   it.each<[string, (copy: Copied, purge: PurgeTags) => Promise<unknown>]>([
     [
       "the runner takes the kit off PUBLIC",
-      (copy, purge) =>
+      async (copy, purge) =>
         submitVerdict(
           {
+            seenRevision: await revisionOf(copy.entryId),
             userId: copy.userId,
             entryId: copy.entryId,
             verdict: 0,

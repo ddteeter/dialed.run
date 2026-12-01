@@ -28,6 +28,7 @@ import {
   NOW,
   resetTables,
 } from "./helpers";
+import { revisionOf } from "./helpers";
 
 /**
  * Change pieces (Round 65 · 380, #1258): a logged kit's pieces change in
@@ -65,12 +66,14 @@ async function judgedKit(
   });
   const shell = await makeItem({ userId, name: "Wind shell", layer: "outer" });
   const entryId = await attachKit({
+    idempotencyKey: newUlid(),
     userId,
     runId,
     itemIds: [halfZip, tights, socks],
   });
   await submitVerdict(
     {
+      seenRevision: await revisionOf(entryId),
       userId,
       entryId,
       verdict: 1,
@@ -424,7 +427,12 @@ describe("changePieces keeps the kit's order", () => {
     const first = await makeItem({ userId, name: "First" });
     const gone = await makeItem({ userId, name: "Gone" });
     const added = await makeItem({ userId, name: "Added" });
-    const entryId = await attachKit({ userId, runId, itemIds: [first] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [first],
+    });
     await changePieces({ userId, entryId, itemIds: [first, gone] }, noPurge());
 
     await changePieces({ userId, entryId, itemIds: [added, first] }, noPurge());
@@ -480,7 +488,12 @@ describe("piecesContext", () => {
     const late = await makeItem({ userId, name: "Late" });
     const early = await makeItem({ userId, name: "Early" });
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [early] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [early],
+    });
     await changePieces({ userId, entryId, itemIds: [early, late] }, noPurge());
 
     const context = await piecesContext(userId, entryId);

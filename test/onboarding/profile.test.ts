@@ -699,6 +699,12 @@ describe("savePreferences and currentSettings", () => {
       publicCloset: false,
       username: undefined,
       place: undefined,
+      revisions: {
+        countInTotals: 0,
+        publicProfile: 0,
+        publicCloset: 0,
+        defaultAudience: 0,
+      },
     });
   });
 

@@ -82,6 +82,7 @@ describe("the status region on first paint", () => {
           conditions: undefined,
           underReview: false,
           effort: undefined,
+          revision: undefined,
           viewerHasReacted: false,
         }}
       />,

@@ -23,6 +23,7 @@ import {
 
 import { makeEntry, makeRun, makeUser, resetTables } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
 
 /**
  * D-142 on the kit-photo path (design 146): the upload's fingerprint is
@@ -44,6 +45,7 @@ async function posted(bytes: Uint8Array) {
   const entryId = await makeEntry({ userId, runId });
   const key = await uploadPhoto(
     {
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",

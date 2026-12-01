@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ControlRefusal } from "./control-refusal";
+import { ControlRefusal, controlRefusalMessage } from "./control-refusal";
 
 /**
  * The state a screen saw, sent back with a press (design 321, #1403,
@@ -28,4 +28,21 @@ The refusal a press whose revision has moved on is answered with.
 */
 export function changedSinceLoaded(): ControlRefusal {
   return new ControlRefusal(CHANGED_SINCE_LOADED);
+}
+
+/**
+ * A press, with the page read again if the server refused it: a refusal
+ * of a press held to a revision means the screen is behind, and its next
+ * press should hold what the page reads now.
+ */
+export async function whileFresh<T>(
+  press: () => Promise<T>,
+  onStale: (() => void) | undefined,
+): Promise<T> {
+  try {
+    return await press();
+  } catch (error) {
+    if (controlRefusalMessage(error) !== undefined) onStale?.();
+    throw error;
+  }
 }

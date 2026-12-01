@@ -24,9 +24,9 @@ import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import type { Audience } from "../../../lib/contracts";
 import { WORLD_AUDIENCE } from "../../../lib/contracts";
 import { ForbiddenError } from "../../../lib/errors";
-import { requireOwned, selectOwnedRow } from "../../../lib/sql/owned";
+import { selectOwnedRow } from "../../../lib/sql/owned";
 import type { Conditions } from "../conditions";
-import { kitRowsOf } from "../entries";
+import { kitRowsOf, ownEntry } from "../entries";
 import { ownRunConditions } from "./attach-context";
 import { pickerGroups, type PickerGroup } from "./picker";
 
@@ -134,19 +134,12 @@ export async function changePieces(
   purge: PurgeTags,
 ): Promise<void> {
   const database = primaryCoreDb();
-  const [found] = await database
-    .select({
-      id: outfitEntries.id,
-      userId: outfitEntries.userId,
-      audience: outfitEntries.audience,
-    })
-    .from(outfitEntries)
-    .where(eq(outfitEntries.id, input.entryId))
-    .limit(1);
-  const entry = requireOwned(found, input.userId, {
-    missing: "entry not found",
-    forbidden: "cannot change another user's kit",
-  });
+  const entry = await ownEntry(
+    database,
+    input.entryId,
+    input.userId,
+    "cannot change another user's kit",
+  );
 
   const kitRows = await database
     .select({ itemId: outfitEntryItems.itemId })

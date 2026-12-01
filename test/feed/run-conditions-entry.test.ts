@@ -10,14 +10,16 @@ import { primaryCoreDb } from "../../src/env";
 import { isStrangerAudience } from "../../src/lib/contracts";
 import {
   attachKit,
+  judgeKit,
   submitVerdict,
 } from "../../src/modules/feed/entries/entries";
 import {
   deleteRuns,
   retractEntries,
 } from "../../src/modules/feed/entries/retract";
-import { makeRun, makeVerifiedUser, resetTables } from "./helpers";
+import { makeRun, makeVerifiedUser, resetTables, revisionOf } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
 
 /**
  * Feed's half of `run_conditions` (D-175, design 189): the entry's
@@ -82,7 +84,7 @@ describe("the entry half, written with the entry", () => {
   it("is written as a kit is attached, shared by the runner's default", async () => {
     const userId = await makeVerifiedUser();
     const runId = await runOf(userId);
-    await attachKit({ userId, runId, itemIds: [] });
+    await attachKit({ idempotencyKey: newUlid(), userId, runId, itemIds: [] });
     const row = await expectCopiesEntry(runId);
     expect(row?.entryShared).toBe(true);
     expect(row?.verdict).toBeNull();
@@ -96,27 +98,44 @@ describe("the entry half, written with the entry", () => {
       .set({ defaultAudience: "private" })
       .where(eq(userProfiles.userId, userId));
     const runId = await runOf(userId);
-    await attachKit({ userId, runId, itemIds: [] });
+    await attachKit({ idempotencyKey: newUlid(), userId, runId, itemIds: [] });
     const row = await expectCopiesEntry(runId);
     expect(row?.entryShared).toBe(false);
   });
 
-  it("carries a verdict stamped as the kit is attached, and a replayed one", async () => {
+  it("carries a verdict stamped as the kit is attached, and a later judgement of it", async () => {
     const userId = await makeVerifiedUser();
     const runId = await runOf(userId);
-    await attachKit({ userId, runId, itemIds: [], verdict: -1 });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+      verdict: -1,
+    });
     const first = await expectCopiesEntry(runId);
     expect(first?.verdict).toBe(-1);
-    // The same Enter again, with a different verdict: the entry exists.
-    await attachKit({ userId, runId, itemIds: [], verdict: 2 });
-    const replayed = await expectCopiesEntry(runId);
-    expect(replayed?.verdict).toBe(2);
+    // A backlog row over the kit now: judgeKit, not a second attach
+    // (design 321, #1404), with its half of the run's copy.
+    await judgeKit({
+      userId,
+      entryId,
+      verdict: 2,
+      seenRevision: await revisionOf(entryId),
+    });
+    const judged = await expectCopiesEntry(runId);
+    expect(judged?.verdict).toBe(2);
   });
 
   it("follows the verdict and the audience a save writes, both ways", async () => {
     const userId = await makeVerifiedUser();
     const runId = await runOf(userId);
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
     const save = {
       userId,
       entryId,
@@ -124,7 +143,12 @@ describe("the entry half, written with the entry", () => {
       itemFlags: [],
     };
     await submitVerdict(
-      { ...save, verdict: 1, audience: "private" },
+      {
+        ...save,
+        verdict: 1,
+        audience: "private",
+        seenRevision: await revisionOf(entryId),
+      },
       purgePublicPages,
     );
     expect(await expectCopiesEntry(runId)).toMatchObject({
@@ -132,7 +156,12 @@ describe("the entry half, written with the entry", () => {
       entryShared: false,
     });
     await submitVerdict(
-      { ...save, verdict: -2, audience: "runners" },
+      {
+        ...save,
+        verdict: -2,
+        audience: "runners",
+        seenRevision: await revisionOf(entryId),
+      },
       purgePublicPages,
     );
     expect(await expectCopiesEntry(runId)).toMatchObject({
@@ -153,7 +182,13 @@ describe("the entry half, written with the entry", () => {
       precipClass: "damp",
       source: "visualcrossing",
     });
-    await attachKit({ userId, runId, itemIds: [], verdict: 0 });
+    await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+      verdict: 0,
+    });
     expect(await copyOf(runId)).toMatchObject({
       feelsLikeC: 3,
       minFeelsLikeC: 1,
@@ -170,7 +205,13 @@ describe("the copy as entries and runs go", () => {
   it("clears the entry half when the entry is retracted, and keeps the run's", async () => {
     const userId = await makeVerifiedUser();
     const runId = await runOf(userId);
-    const entryId = await attachKit({ userId, runId, itemIds: [], verdict: 1 });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+      verdict: 1,
+    });
     await core()
       .update(runConditions)
       .set({ feelsLikeC: 6 })
@@ -190,8 +231,13 @@ describe("the copy as entries and runs go", () => {
     const other = await makeVerifiedUser();
     const runId = await runOf(userId);
     const theirs = await runOf(other);
-    await attachKit({ userId, runId, itemIds: [] });
-    await attachKit({ userId: other, runId: theirs, itemIds: [] });
+    await attachKit({ idempotencyKey: newUlid(), userId, runId, itemIds: [] });
+    await attachKit({
+      idempotencyKey: newUlid(),
+      userId: other,
+      runId: theirs,
+      itemIds: [],
+    });
 
     await deleteRuns(core(), userId, [runId], quiet, nothingToPurge);
 

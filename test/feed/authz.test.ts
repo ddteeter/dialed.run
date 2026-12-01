@@ -26,6 +26,8 @@ import {
   NOW,
 } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
+import { revisionOf } from "./helpers";
 
 describe("authorization", () => {
   it("refuses to attach a kit to another user's run", async () => {
@@ -34,7 +36,12 @@ describe("authorization", () => {
     const runId = await makeRun({ userId: owner });
 
     await expect(
-      attachKit({ userId: attacker, runId, itemIds: [] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: attacker,
+        runId,
+        itemIds: [],
+      }),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -45,7 +52,12 @@ describe("authorization", () => {
     const strangersItem = await makeItem({ userId: stranger });
 
     await expect(
-      attachKit({ userId: owner, runId, itemIds: [strangersItem] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: owner,
+        runId,
+        itemIds: [strangersItem],
+      }),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -62,7 +74,12 @@ describe("authorization", () => {
       .where(eq(wardrobeItems.id, retired));
 
     await expect(
-      attachKit({ userId: owner, runId, itemIds: [current, retired] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: owner,
+        runId,
+        itemIds: [current, retired],
+      }),
     ).rejects.toThrow("a retired garment cannot join a new kit");
     const entries = await drizzle(env.DIALED_CORE)
       .select({ id: outfitEntries.id })
@@ -72,7 +89,12 @@ describe("authorization", () => {
 
     // The same kit without it attaches.
     await expect(
-      attachKit({ userId: owner, runId, itemIds: [current] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: owner,
+        runId,
+        itemIds: [current],
+      }),
     ).resolves.toEqual(expect.any(String));
   });
 
@@ -187,6 +209,7 @@ describe("authorization", () => {
     });
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId: owner,
         entryId,
         verdict: 1,

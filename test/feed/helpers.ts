@@ -5,12 +5,14 @@
  */
 import { drizzle } from "drizzle-orm/d1";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { user } from "../../src/db/schema-auth";
 import {
   entryTags,
   follows,
+  idempotencyKeys,
   notifications,
   outfitEntries,
   outfitEntryItems,
@@ -241,8 +243,37 @@ export async function syncRunConditions(): Promise<void> {
   for (const entry of everyEntry) await entryHalfStatement(db, entry.id);
 }
 
+/**
+ * The entry's revision as a screen loading it now would see it (design
+ * 321, #1404): what a save sends back as `seenRevision`. Zero for an
+ * entry that is not there, as a page that never loaded one would send.
+ */
+export async function revisionOf(entryId: string): Promise<number> {
+  const [row] = await coreDb()
+    .select({ revision: outfitEntries.revision })
+    .from(outfitEntries)
+    .where(eq(outfitEntries.id, entryId));
+  return row?.revision ?? 0;
+}
+
+/**
+ * The law 8b key rows a runner's creates left (design 321, #1404), with
+ * what each names.
+ */
+export async function keyRowsOf(userId: string) {
+  return coreDb()
+    .select({
+      kind: idempotencyKeys.kind,
+      key: idempotencyKeys.idempotencyKey,
+      targetId: idempotencyKeys.targetId,
+    })
+    .from(idempotencyKeys)
+    .where(eq(idempotencyKeys.userId, userId));
+}
+
 export async function resetTables(): Promise<void> {
   await deleteAllFrom(coreDb(), [
+    idempotencyKeys,
     outfitEntryItems,
     entryTags,
     notifications,

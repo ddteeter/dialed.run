@@ -40,6 +40,7 @@ import {
 
 import { nowSeconds } from "../../src/lib/now";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { revisionOf } from "./helpers";
 /**
  * The write path's refusals and the detail read's fallbacks.
  *
@@ -60,7 +61,12 @@ beforeEach(async () => {
 describe("attachKit refuses what is not the caller's", () => {
   it("says which thing was not found", async () => {
     await expect(
-      attachKit({ userId: await makeUser(), runId: newUlid(), itemIds: [] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: await makeUser(),
+        runId: newUlid(),
+        itemIds: [],
+      }),
     ).rejects.toThrow(/run not found/);
   });
 
@@ -70,7 +76,12 @@ describe("attachKit refuses what is not the caller's", () => {
     const runId = await makeRun({ userId: theirs });
 
     await expect(
-      attachKit({ userId: mine, runId, itemIds: [] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: mine,
+        runId,
+        itemIds: [],
+      }),
     ).rejects.toThrow(/another user's run/);
   });
 
@@ -81,14 +92,24 @@ describe("attachKit refuses what is not the caller's", () => {
     const owner = await makeUser();
     const other = await makeUser();
     const runId = await makeRun({ userId: owner });
-    await attachKit({ userId: owner, runId, itemIds: [] });
+    await attachKit({
+      idempotencyKey: newUlid(),
+      userId: owner,
+      runId,
+      itemIds: [],
+    });
     await db()
       .update(outfitEntries)
       .set({ userId: other })
       .where(eq(outfitEntries.runId, runId));
 
     await expect(
-      attachKit({ userId: owner, runId, itemIds: [] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: owner,
+        runId,
+        itemIds: [],
+      }),
     ).rejects.toThrow(/another user's entry/);
   });
 
@@ -99,7 +120,12 @@ describe("attachKit refuses what is not the caller's", () => {
     const notMine = await makeItem({ userId: theirs });
 
     await expect(
-      attachKit({ userId: mine, runId, itemIds: [notMine] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId: mine,
+        runId,
+        itemIds: [notMine],
+      }),
     ).rejects.toThrow(ForbiddenError);
   });
 
@@ -108,7 +134,12 @@ describe("attachKit refuses what is not the caller's", () => {
     const runId = await makeRun({ userId });
 
     await expect(
-      attachKit({ userId, runId, itemIds: [newUlid()] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId,
+        runId,
+        itemIds: [newUlid()],
+      }),
     ).rejects.toThrow(/own items/);
   });
 });
@@ -129,7 +160,12 @@ describe("attachKit beside the runner's own delete (#1091)", () => {
     );
 
     await expect(
-      attachKit({ userId, runId, itemIds: [itemId] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId,
+        runId,
+        itemIds: [itemId],
+      }),
     ).rejects.toThrow(/run not found/);
 
     expect(deleted.fired()).toBe(true);
@@ -148,7 +184,12 @@ describe("attachKit beside the runner's own delete (#1091)", () => {
       db().delete(wardrobeItems).where(eq(wardrobeItems.id, gone)),
     );
 
-    const entryId = await attachKit({ userId, runId, itemIds: [kept, gone] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [kept, gone],
+    });
 
     expect(deleted.fired()).toBe(true);
     const rows = await db()
@@ -170,7 +211,12 @@ describe("attachKit follows the runner's sharing default", () => {
     const runId = await makeRun({ userId });
     const before = nowSeconds();
 
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     const [entry] = await db()
       .select()
@@ -184,7 +230,12 @@ describe("attachKit follows the runner's sharing default", () => {
     const userId = await makeUser({ defaultAudience: "runners" });
     const runId = await makeRun({ userId });
 
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     const [entry] = await db()
       .select()
@@ -199,7 +250,12 @@ describe("attachKit follows the runner's sharing default", () => {
     const userId = await makeUser({ defaultAudience: "private" });
     const runId = await makeRun({ userId });
 
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     const [entry] = await db()
       .select()
@@ -212,7 +268,12 @@ describe("attachKit follows the runner's sharing default", () => {
     const userId = newUlid();
     const runId = await makeRun({ userId });
 
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     const [entry] = await db()
       .select()
@@ -226,7 +287,12 @@ describe("submitVerdict stores the chosen audience", () => {
   it("writes the audience, both ways", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
     const stored = async () => {
       const [entry] = await db()
         .select({ audience: outfitEntries.audience })
@@ -237,6 +303,7 @@ describe("submitVerdict stores the chosen audience", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -250,6 +317,7 @@ describe("submitVerdict stores the chosen audience", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -268,6 +336,7 @@ describe("submitVerdict refuses what is not the caller's", () => {
     await expect(
       submitVerdict(
         {
+          seenRevision: 0,
           userId: await makeUser(),
           entryId: newUlid(),
           verdict: 0,
@@ -284,11 +353,17 @@ describe("submitVerdict refuses what is not the caller's", () => {
     const owner = await makeUser();
     const other = await makeUser();
     const runId = await makeRun({ userId: owner });
-    const entryId = await attachKit({ userId: owner, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId: owner,
+      runId,
+      itemIds: [],
+    });
 
     await expect(
       submitVerdict(
         {
+          seenRevision: await revisionOf(entryId),
           userId: other,
           entryId,
           verdict: 0,
@@ -310,7 +385,12 @@ async function ownEntry(): Promise<{
   const userId = await makeUser();
   const runId = await makeRun({ userId });
   const itemId = await makeItem({ userId });
-  const entryId = await attachKit({ userId, runId, itemIds: [itemId] });
+  const entryId = await attachKit({
+    idempotencyKey: newUlid(),
+    userId,
+    runId,
+    itemIds: [itemId],
+  });
   return { userId, entryId, itemId };
 }
 
@@ -320,6 +400,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: -1,
@@ -334,6 +415,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 1,
@@ -351,6 +433,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
     const { userId, entryId } = await ownEntry();
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -363,6 +446,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -382,6 +466,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -396,6 +481,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -416,6 +502,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
       entryId,
       verdict: 0 as const,
       audience: "runners" as const,
+      seenRevision: await revisionOf(entryId),
       tags: [],
       itemFlags: [
         { itemId, flag: "not_enough" as const },
@@ -445,6 +532,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -471,6 +559,7 @@ describe("submitVerdict writes the whole submission or none of it", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -500,7 +589,12 @@ describe("getEntryDetail copes with what is missing", () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
     const itemId = await makeItem({ userId, name: "Doomed", category: "top" });
-    const entryId = await attachKit({ userId, runId, itemIds: [itemId] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [itemId],
+    });
     await db().delete(wardrobeItems).where(eq(wardrobeItems.id, itemId));
 
     const detail = await getEntryDetail(entryId, userId);
@@ -519,6 +613,7 @@ describe("getEntryDetail copes with what is missing", () => {
     const typed = await makeItem({ userId, category: "top", type: "jacket" });
     const untyped = await makeItem({ userId, category: "socks" });
     const entryId = await attachKit({
+      idempotencyKey: newUlid(),
       userId,
       runId,
       itemIds: [typed, untyped],
@@ -540,9 +635,15 @@ describe("getEntryDetail copes with what is missing", () => {
     const viewer = await makeUser();
     const runId = await makeRun({ userId });
     const itemId = await makeItem({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [itemId] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [itemId],
+    });
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -568,7 +669,12 @@ describe("getEntryDetail copes with what is missing", () => {
 async function unratedEntry(): Promise<{ userId: string; entryId: string }> {
   const userId = await makeUser();
   const runId = await makeRun({ userId });
-  const entryId = await attachKit({ userId, runId, itemIds: [] });
+  const entryId = await attachKit({
+    idempotencyKey: newUlid(),
+    userId,
+    runId,
+    itemIds: [],
+  });
   return { userId, entryId };
 }
 
@@ -593,6 +699,7 @@ describe("the verdict prompt", () => {
     const { userId, entryId } = await unratedEntry();
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -652,6 +759,7 @@ describe("the verdict prompt", () => {
     await recordVerdictPrompted(userId, newUlid());
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -704,12 +812,14 @@ async function ratedEntryInBand(params: {
     feelsLikeC: params.feelsLikeC,
   });
   const entryId = await attachKit({
+    idempotencyKey: newUlid(),
     userId: params.userId,
     runId,
     itemIds: params.itemIds ?? [],
   });
   await submitVerdict(
     {
+      seenRevision: await revisionOf(entryId),
       userId: params.userId,
       entryId,
       verdict: params.verdict,
@@ -867,9 +977,15 @@ describe("getEntryDetail says what the card shows", () => {
       .update(wardrobeItems)
       .set({ brand: "Janji" })
       .where(eq(wardrobeItems.id, itemId));
-    const entryId = await attachKit({ userId, runId, itemIds: [itemId] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [itemId],
+    });
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: -2,
@@ -895,7 +1011,12 @@ describe("getEntryDetail says what the card shows", () => {
   it("copes with an author who has no profile row", async () => {
     const userId = newUlid();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     const detail = await getEntryDetail(entryId, userId);
 
@@ -905,7 +1026,12 @@ describe("getEntryDetail says what the card shows", () => {
   it("answers with nothing when the run behind the entry is gone", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
     await db().delete(runs).where(eq(runs.id, runId));
 
     expect(await getEntryDetail(entryId, userId)).toBeUndefined();
@@ -918,9 +1044,15 @@ describe("the band windows leave out what they cannot place", () => {
     // anyway puts it in whichever band the caller asked about.
     const userId = await makeUser();
     const runId = await makeRun({ userId, lat: 67.11, lng: -93.27 });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -943,7 +1075,12 @@ describe("the verdict prompt notification", () => {
   it("says what it is about, stamped in epoch seconds", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
     const before = nowSeconds();
 
     await recordVerdictPrompted(userId, entryId);
@@ -963,7 +1100,12 @@ describe("entryDetailForViewer", () => {
     const owner = await makeUser();
     const reactor = await makeVerifiedUser();
     const runId = await makeRun({ userId: owner });
-    const entryId = await attachKit({ userId: owner, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId: owner,
+      runId,
+      itemIds: [],
+    });
     await setUsefulReaction(entryId, reactor, true);
 
     const asReactor = await entryDetailForViewer(entryId, reactor);
@@ -979,7 +1121,12 @@ describe("entryDetailForViewer", () => {
     // is a query that can only answer wrongly.
     const owner = await makeUser();
     const runId = await makeRun({ userId: owner });
-    const entryId = await attachKit({ userId: owner, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId: owner,
+      runId,
+      itemIds: [],
+    });
 
     const detail = await entryDetailForViewer(entryId, undefined);
 

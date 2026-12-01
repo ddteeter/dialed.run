@@ -21,6 +21,7 @@ import { PUBLIC_PREVIEW_LINE } from "../../src/ui/audience";
 import { DURATION } from "../../src/ui/motion";
 import { verdictHue } from "../../src/ui/verdict-hue";
 import { VerdictForm } from "../../src/modules/feed/entries/components/VerdictForm";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
 import { PrivateRunLine } from "../../src/modules/onboarding/components/PrivateRunLine";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
@@ -85,6 +86,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     conditions: undefined,
     underReview: false,
     effort: undefined,
+    revision: 3,
     viewerHasReacted: false,
     ...overrides,
   };
@@ -2833,5 +2835,62 @@ describe("VerdictForm: A3b at the desk is a push (Round 54 · 164.3)", () => {
         { itemId: CAP, flag: "not_enough" },
       ],
     });
+  });
+});
+
+/**
+Picks Dialed and presses Log it.
+*/
+async function logDialed(): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("radio", { name: "Dialed" }));
+  await user.click(screen.getByRole("button", { name: "Log it" }));
+}
+
+describe("VerdictForm: the revision it loaded (design 321, #1404)", () => {
+  it("sends the entry's revision back as the state it saw", async () => {
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    await renderWithRouter(form({ entry: { revision: 7 }, submitVerdict }));
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 7,
+    });
+  });
+
+  it("sends revision 0 for an entry read without one", async () => {
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    await renderWithRouter(
+      form({ entry: { revision: undefined }, submitVerdict }),
+    );
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 0,
+    });
+  });
+
+  it("says why a save refused as stale was not saved", async () => {
+    await renderWithRouter(
+      form({ submitVerdict: () => Promise.reject(changedSinceLoaded()) }),
+    );
+
+    await logDialed();
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeVisible();
   });
 });

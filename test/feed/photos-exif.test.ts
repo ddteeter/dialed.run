@@ -28,6 +28,7 @@ import {
   oversizedJpegHeader,
   tinyJpeg,
 } from "./photos-fixture";
+import { newUlid } from "../../src/lib/ids";
 
 /**
  * SAF-1 and SAF-2 on the server: what a phone photo carries does not
@@ -67,6 +68,7 @@ describe("an entry photo (SAF-1)", () => {
     // original bytes, exactly as the phone wrote them.
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -92,6 +94,7 @@ describe("an entry photo (SAF-1)", () => {
 
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/png",
@@ -156,6 +159,7 @@ describe("the pixel budget (SAF-2)", () => {
     await expect(
       uploadPhoto(
         {
+          idempotencyKey: newUlid(),
           userId,
           entryId,
           contentType: "image/jpeg",
@@ -198,6 +202,7 @@ describe("the pixel budget (SAF-2)", () => {
     await expect(
       uploadPhoto(
         {
+          idempotencyKey: newUlid(),
           userId,
           entryId,
           contentType: "image/jpeg",

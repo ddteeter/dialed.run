@@ -196,6 +196,9 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "feed/functions.ts verdictBacklogQuery": "unconfirmed",
   "feed/functions.ts unjudgedRunCountQuery": "unconfirmed",
   "feed/functions.ts saveBacklogRowAction": "unconfirmed",
+  // The same row's verdict over a kit the run already has (design 321):
+  // the runner's own judgement, as the row above.
+  "feed/functions.ts judgeBacklogKitAction": "unconfirmed",
   "feed/functions.ts verdictBandCountsQuery": "unconfirmed",
   "feed/functions.ts bandSignalsQuery": "unconfirmed",
   "feed/functions.ts bandRunsQuery": "unconfirmed",

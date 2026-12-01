@@ -110,6 +110,8 @@ const ID_NAMES: Readonly<Record<string, string>> = {
   request_id: "an access request",
   review_id: "a review",
   run_id: "a run",
+  target_id:
+    "what a create key made: an entry, or a photo's stored key (design 321)",
 };
 
 const HOLDS_RUNNER = new Set(["runner", "operator", "subject"]);

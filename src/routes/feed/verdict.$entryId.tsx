@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { bandFloorC } from "../../lib/contracts/temperature";
+import { whileFresh } from "../../lib/seen-revision";
 import { getSession } from "../../modules/auth/functions";
 import { VerdictForm } from "../../modules/feed/entries/components/VerdictForm";
 import {
@@ -117,7 +118,14 @@ function VerdictPage() {
         history={history}
         units={units}
         homeZone={homeZone}
-        submitVerdict={submitVerdictAction}
+        // A save refused for holding an old revision reads A3 again, so
+        // the next Log it holds the one there now (design 321, #1404).
+        submitVerdict={(input) =>
+          whileFresh(
+            () => submitVerdictAction(input),
+            () => void router.invalidate(),
+          )
+        }
         itemBandWearStat={itemBandWearStatQuery}
         isVerified={isVerified}
         push={{

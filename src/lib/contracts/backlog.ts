@@ -20,6 +20,14 @@ export interface BacklogKit {
   itemNames: readonly string[];
 }
 
+/**
+ * The kit a row's run already has, with the entry's revision as the table
+ * loaded it, which the row's save sends back (design 321, #1404).
+ */
+export interface BacklogOwnKit extends BacklogKit {
+  revision: number;
+}
+
 export interface BacklogSuggestion extends BacklogKit {
   /**
   When the run that kit was worn on started, so the cell can say which day
@@ -46,7 +54,7 @@ export interface BacklogRow {
    * replaces a kit, so offering another here would save a verdict against
    * a kit the runner never saw.
    */
-  kit: BacklogKit | undefined;
+  kit: BacklogOwnKit | undefined;
   /**
   What the outfit cell offers a run with no kit yet; none for one that has.
   */

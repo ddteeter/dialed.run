@@ -17,7 +17,7 @@ import {
   useControlAction,
 } from "../../../ui";
 import type { ControlAction, FieldProps } from "../../../ui";
-import { controlRefusalMessage } from "../../../lib/control-refusal";
+import { whileFresh } from "../../../lib/seen-revision";
 
 /**
  * What a switch that saves as it changes says once the save lands
@@ -331,21 +331,6 @@ export function useSeenRevision(initial: number): {
   };
 }
 
-/**
- * A press, with the page read again if the server refused it: a refusal
- * of a press held to a revision means the screen is behind (design 321).
- */
-export async function whileFresh<T>(
-  press: () => Promise<T>,
-  onStale: (() => void) | undefined,
-): Promise<T> {
-  try {
-    return await press();
-  } catch (error) {
-    if (controlRefusalMessage(error) !== undefined) onStale?.();
-    throw error;
-  }
-}
 
 /**
  * A saved-on-toggle switch's field props: described by its sub-line,

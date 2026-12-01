@@ -370,11 +370,9 @@ export function VerdictForm({
     sentence: NotedSentence | undefined;
   }>();
   const effort = useEffortPick(entry.effort);
-  // `entry.id`, not an `entryId` prop beside it — the same duplication
-  // EntryDetail carried: two sources for one fact, one from the URL params
-  // and one from the loader, which a route can silently disagree with
-  // itself about.
-  const entryId = entry.id;
+  // The payload reads `entry.id`, not an `entryId` prop beside it — the
+  // same duplication EntryDetail carried: two sources for one fact, one
+  // from the URL params and one from the loader.
 
   // Equivalent mutant on the fallback: every item is seeded above, so the
   // lookup always finds one. The `??` is `noUncheckedIndexedAccess`'s, not
@@ -439,24 +437,8 @@ export function VerdictForm({
     },
   });
 
-  function payload() {
-    return {
-      entryId,
-      verdict,
-      audience,
-      tags: [...tags] as (typeof entryTags)[number][],
-      itemFlags: entry.items.map((item) => {
-        // `=== "none"` alone: an item with no entry reads as undefined,
-        // which is already the answer this returns for it.
-        const flagValue = flags[item.itemId];
-        return {
-          itemId: item.itemId,
-          flag: flagValue === "none" ? undefined : flagValue,
-        };
-      }),
-      ...(effort.pickedByRunner && { effort: effort.effort }),
-    };
-  }
+  const payload = () =>
+    verdictPayload({ entry, verdict, audience, tags, flags, effort });
 
   // After Log it the form becomes its own receipt (design round 20): the
   // answer stays on screen, read-only, and Noted takes the submit's place.
@@ -631,6 +613,55 @@ export function VerdictForm({
       </DeskSplit>
     </FlowStep>
   );
+}
+
+/**
+The payload's per-item flags: "none" is the default and is not sent.
+*/
+function itemFlagsOf(
+  items: Entry["items"],
+  flags: Readonly<Record<string, ItemFlagChoice>>,
+) {
+  return items.map((item) => {
+    // `=== "none"` alone: an item with no entry reads as undefined,
+    // which is already the answer this returns for it.
+    const flagValue = flags[item.itemId];
+    return {
+      itemId: item.itemId,
+      flag: flagValue === "none" ? undefined : flagValue,
+    };
+  });
+}
+
+/**
+ * The submission's payload, in the shape `submitVerdictInput` validates.
+ * The `seenRevision` is the entry as A3 loaded it (design 321, #1404); A3 is
+ * its author's page, so the revision is there.
+ */
+function verdictPayload({
+  entry,
+  verdict,
+  audience,
+  tags,
+  flags,
+  effort,
+}: Readonly<{
+  entry: Entry;
+  verdict: number | undefined;
+  audience: WritableAudience;
+  tags: ReadonlySet<string>;
+  flags: Readonly<Record<string, ItemFlagChoice>>;
+  effort: ReturnType<typeof useEffortPick>;
+}>) {
+  return {
+    entryId: entry.id,
+    verdict,
+    audience,
+    tags: [...tags] as (typeof entryTags)[number][],
+    itemFlags: itemFlagsOf(entry.items, flags),
+    ...(effort.pickedByRunner && { effort: effort.effort }),
+    seenRevision: entry.revision ?? 0,
+  };
 }
 
 /**

@@ -47,7 +47,16 @@ import {
   type CategoryScores,
 } from "../../src/modules/safety/screening/classifier/moderation";
 
-import { makeEntry, makeRun, makeUser, resetTables } from "./helpers";
+import {
+  keyRowsOf,
+  makeEntry,
+  makeRun,
+  makeUser,
+  resetTables,
+} from "./helpers";
+import { deleteEntryPhoto } from "../../src/modules/feed/entries/retract";
+import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
 
@@ -66,6 +75,7 @@ describe("entry photos", () => {
     const entryId = await makeEntry({ userId, runId });
 
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -86,6 +96,7 @@ describe("entry photos", () => {
     const entryId = await makeEntry({ userId, runId });
 
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -109,6 +120,7 @@ describe("entry photos", () => {
     const entryId = await makeEntry({ userId: owner, runId });
 
     const attempt = uploadPhoto({
+      idempotencyKey: newUlid(),
       userId: attacker,
       entryId,
       contentType: "image/jpeg",
@@ -125,6 +137,7 @@ describe("entry photos", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/gif",
@@ -140,6 +153,7 @@ describe("entry photos", () => {
 
     for (let index = 0; index < MAX_PHOTOS_PER_ENTRY; index += 1) {
       await uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -149,6 +163,7 @@ describe("entry photos", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -173,6 +188,7 @@ describe("entry photos", () => {
       audience: "private",
     });
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId: owner,
       entryId,
       contentType: "image/jpeg",
@@ -209,6 +225,7 @@ describe("entry photos: the rules, and what they say", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/gif",
@@ -218,6 +235,7 @@ describe("entry photos: the rules, and what they say", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId: newUlid(),
         contentType: "image/jpeg",
@@ -232,6 +250,7 @@ describe("entry photos: the rules, and what they say", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -245,6 +264,7 @@ describe("entry photos: the rules, and what they say", () => {
     exactlyTen.set(new Uint8Array(JPEG_BYTES));
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -257,6 +277,7 @@ describe("entry photos: the rules, and what they say", () => {
     const { userId, entryId } = await ownEntry();
     for (let index = 0; index < MAX_PHOTOS_PER_ENTRY; index += 1) {
       await uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -266,6 +287,7 @@ describe("entry photos: the rules, and what they say", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -283,6 +305,7 @@ describe("entry photos: the rules, and what they say", () => {
     const { userId, entryId } = await ownEntry();
 
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/webp",
@@ -308,6 +331,7 @@ describe("entry photos: the rules, and what they say", () => {
 
     await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/webp",
@@ -334,7 +358,13 @@ describe("entry photos: the rules, and what they say", () => {
     };
 
     await uploadPhoto(
-      { userId, entryId, contentType: "image/jpeg", bytes: JPEG_BYTES },
+      {
+        idempotencyKey: newUlid(),
+        userId,
+        entryId,
+        contentType: "image/jpeg",
+        bytes: JPEG_BYTES,
+      },
       { classify, publish },
     );
 
@@ -373,12 +403,14 @@ describe("entry photos: the rules, and what they say", () => {
     const { userId, entryId } = await ownEntry();
 
     const first = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
       bytes: JPEG_BYTES,
     });
     const second = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -398,6 +430,7 @@ describe("entry photos: the rules, and what they say", () => {
     // and "visible by default" is the wrong way to be wrong about it.
     const { userId, entryId } = await ownEntry();
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -413,6 +446,7 @@ describe("entry photos: the rules, and what they say", () => {
   it("hands back the stored object for a key it wrote", async () => {
     const { userId, entryId } = await ownEntry();
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -475,11 +509,13 @@ describe("photoUploadFrom", () => {
     expect(upload.file.size).toBe(10);
   });
 
-  it("takes an upload with no idempotency key", () => {
-    const upload = photoUploadFrom(
-      formWith({ entryId: newUlid(), photo: jpeg() }),
-    );
-    expect(upload.idempotencyKey).toBeUndefined();
+  it("refuses an upload with no idempotency key (design 321, #1404)", () => {
+    // Required now: its row outlives the photo, so a late duplicate after
+    // Delete photo finds it and puts nothing back. A body without one
+    // could not be told from a new upload.
+    expect(() =>
+      photoUploadFrom(formWith({ entryId: newUlid(), photo: jpeg() })),
+    ).toThrow(/idempotencyKey/);
   });
 
   it("refuses a body that is not multipart", () => {
@@ -505,7 +541,11 @@ describe("photoUploadFrom", () => {
     ).toThrow(/too large/);
     expect(() =>
       photoUploadFrom(
-        formWith({ entryId: newUlid(), photo: jpeg(MAX_PHOTO_BYTES) }),
+        formWith({
+          entryId: newUlid(),
+          photo: jpeg(MAX_PHOTO_BYTES),
+          idempotencyKey: newUlid(),
+        }),
       ),
     ).not.toThrow();
   });
@@ -548,6 +588,7 @@ async function ownedPhoto(audience: Audience = "runners") {
   const entryId = await makeEntry({ userId, runId, audience });
   const key = await uploadPhoto(
     {
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -651,6 +692,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     const attempts = await Promise.allSettled(
       Array.from({ length: 8 }, () =>
         uploadPhoto({
+          idempotencyKey: newUlid(),
           userId,
           entryId,
           contentType: "image/jpeg",
@@ -696,6 +738,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -716,6 +759,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
 
     await expect(
       uploadPhoto({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -743,6 +787,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await heldGarmentPhotos(userId, PHOTOS_HELD_AT_ONCE - 1);
 
     const key = await uploadPhoto({
+      idempotencyKey: newUlid(),
       userId,
       entryId,
       contentType: "image/jpeg",
@@ -765,10 +810,10 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     };
 
     // No classifier answers here, so the first stays waiting to be screened.
-    await uploadPhoto(upload);
-    await expect(uploadPhoto(upload)).rejects.toThrow(
-      new InvalidPhotoError(PHOTOS_STILL_HELD),
-    );
+    await uploadPhoto({ ...upload, idempotencyKey: newUlid() });
+    await expect(
+      uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
+    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
   });
 
   it("takes one of two uploads sent at once for the runner's last held place, and keeps no object for the other", async () => {
@@ -784,8 +829,8 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     };
 
     const attempts = await Promise.allSettled([
-      uploadPhoto(upload),
-      uploadPhoto(upload),
+      uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
+      uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
     ]);
 
     const taken = attempts.filter((a) => a.status === "fulfilled");
@@ -821,11 +866,12 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       id,
       entryId,
       photoKey: entryPhotoKeyFor(userId, entryId, id),
-      idempotencyKey: undefined,
+      idempotencyKey: newUlid(),
       fingerprint: "0000000000000000",
     });
 
     expect(outcome).toBe("still-held");
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
     expect(
       await drizzle(env.DIALED_CORE)
         .select({ id: entryPhotos.id })
@@ -847,19 +893,24 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       bytes: JPEG_BYTES,
     };
     for (let index = 0; index < MAX_PHOTOS_PER_ENTRY; index += 1) {
-      await uploadPhoto(upload);
+      await uploadPhoto({ ...upload, idempotencyKey: newUlid() });
     }
     const id = newUlid();
+    const idempotencyKey = newUlid();
 
     const outcome = await storeRow(drizzle(env.DIALED_CORE), userId, {
       id,
       entryId,
       photoKey: entryPhotoKeyFor(userId, entryId, id),
-      idempotencyKey: undefined,
+      idempotencyKey,
       fingerprint: "0000000000000000",
     });
 
     expect(outcome).toBe("full");
+    // Its key's row is written only beside the photo's (design 321).
+    const keyed = await keyRowsOf(userId);
+    expect(keyed).toHaveLength(MAX_PHOTOS_PER_ENTRY);
+    expect(keyed.map((row) => row.key)).not.toContain(idempotencyKey);
   });
 
   it("counts each upload once, and a repeat of one submission not again", async () => {
@@ -893,14 +944,19 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       contentType: "image/jpeg",
       bytes: JPEG_BYTES,
     };
-    const first = await uploadPhotoAnswer(upload);
+    const first = await uploadPhotoAnswer({
+      ...upload,
+      idempotencyKey: newUlid(),
+    });
     expect("key" in first && first.key.includes(entryId)).toBe(true);
 
     await drizzle(env.DIALED_CORE)
       .update(rateLimits)
       .set({ count: PHOTO_UPLOADS_PER_DAY })
       .where(eq(rateLimits.subject, userId));
-    expect(await uploadPhotoAnswer(upload)).toStrictEqual({
+    expect(
+      await uploadPhotoAnswer({ ...upload, idempotencyKey: newUlid() }),
+    ).toStrictEqual({
       refusal: "That's 50 photos today. You can add more tomorrow.",
     });
   });
@@ -913,6 +969,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
 
     expect(
       await uploadPhotoAnswer({
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -928,6 +985,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     const userId = await makeUser();
     await expect(
       uploadPhotoAnswer({
+        idempotencyKey: newUlid(),
         userId,
         entryId: newUlid(),
         contentType: "image/jpeg",
@@ -936,11 +994,124 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     ).rejects.toThrow("entry not found");
     await expect(
       uploadPhotoAnswer({
+        idempotencyKey: newUlid(),
         userId,
         entryId: newUlid(),
         contentType: "image/gif",
         bytes: JPEG_BYTES,
       }),
     ).rejects.toBeInstanceOf(InvalidPhotoError);
+  });
+});
+
+function quiet(): void {
+  /*
+   * Delete photo reports what it could not reach; nothing here is.
+   */
+}
+
+async function aKit() {
+  const userId = await makeUser();
+  const entryId = await makeEntry({
+    userId,
+    runId: await makeRun({ userId }),
+  });
+  return { userId, entryId };
+}
+
+function photosOn(entryId: string) {
+  return drizzle(env.DIALED_CORE)
+    .select({ key: entryPhotos.photoKey })
+    .from(entryPhotos)
+    .where(eq(entryPhotos.entryId, entryId));
+}
+
+describe("a photo's key outlives the photo (design 321, #1404)", () => {
+  beforeEach(resetTables);
+
+  it("writes the key's row, of kind entry_photo, naming the stored key", async () => {
+    const { userId, entryId } = await aKit();
+    const idempotencyKey = newUlid();
+
+    const key = await uploadPhoto({
+      idempotencyKey,
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    });
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "entry_photo", key: idempotencyKey, targetId: key },
+    ]);
+  });
+
+  it("stores nothing when it repeats after Delete photo, and answers the first key", async () => {
+    const { userId, entryId } = await aKit();
+    const upload = {
+      idempotencyKey: newUlid(),
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    };
+    const key = await uploadPhoto(upload);
+    await deleteEntryPhoto(
+      primaryCoreDb(),
+      userId,
+      entryPhotoIdOf(key),
+      quiet,
+      purgePublicPages,
+    );
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    const put = vi.spyOn(env.MEDIA, "put");
+
+    const again = await uploadPhoto(upload);
+
+    expect(again).toBe(key);
+    expect(await photosOn(entryId)).toStrictEqual([]);
+    expect(put).not.toHaveBeenCalled();
+    put.mockRestore();
+  });
+
+  it("leaves no key row for an upload the full kit refused, so its retry can still store", async () => {
+    const { userId, entryId } = await aKit();
+    const keys: string[] = [];
+    for (let index = 0; index < MAX_PHOTOS_PER_ENTRY; index += 1) {
+      keys.push(
+        await uploadPhoto({
+          idempotencyKey: newUlid(),
+          userId,
+          entryId,
+          contentType: "image/jpeg",
+          bytes: JPEG_BYTES,
+        }),
+      );
+    }
+    const refused = {
+      idempotencyKey: newUlid(),
+      userId,
+      entryId,
+      contentType: "image/jpeg",
+      bytes: JPEG_BYTES,
+    };
+
+    await expect(uploadPhoto(refused)).rejects.toBeInstanceOf(
+      InvalidPhotoError,
+    );
+    const keyed = await keyRowsOf(userId);
+    expect(keyed.map((row) => row.key)).not.toContain(refused.idempotencyKey);
+
+    await deleteEntryPhoto(
+      primaryCoreDb(),
+      userId,
+      entryPhotoIdOf(keys[0] ?? ""),
+      quiet,
+      purgePublicPages,
+    );
+    const stored = await uploadPhoto(refused);
+
+    expect(keys).not.toContain(stored);
+    expect(await photosOn(entryId)).toContainEqual({ key: stored });
   });
 });
