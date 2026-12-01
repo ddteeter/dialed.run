@@ -20,8 +20,6 @@ export const pasteDraftsInput = z.object({
   text: z.string().max(PASTE_TEXT_MAX, "Paste fewer links at once."),
 });
 
-export const draftIdInput = z.object({ draftId: ulidSchema });
-
 export const draftGarmentInput = z.object({
   draftId: ulidSchema,
   garment: garmentSchema,

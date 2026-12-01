@@ -73,6 +73,8 @@ import { Route as TakedownConfirmRouteImport } from './routes/takedown/confirm'
 import { Route as AccountExportTokenRouteImport } from './routes/account/export.$token'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiStravaKeyRouteImport } from './routes/api/strava.$key'
+import { Route as ClosetDraftsIndexRouteImport } from './routes/closet/drafts.index'
+import { Route as ClosetDraftsDraftIdRouteImport } from './routes/closet/drafts.$draftId'
 import { Route as ClosetEditItemIdRouteImport } from './routes/closet/edit.$itemId'
 import { Route as DeskKitEntryIdRouteImport } from './routes/desk/kit.$entryId'
 import { Route as DeskReviewPhotoSplatRouteImport } from './routes/desk/review-photo.$'
@@ -408,6 +410,16 @@ const ApiStravaKeyRoute = ApiStravaKeyRouteImport.update({
   path: '/api/strava/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClosetDraftsIndexRoute = ClosetDraftsIndexRouteImport.update({
+  id: '/closet/drafts/',
+  path: '/closet/drafts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClosetDraftsDraftIdRoute = ClosetDraftsDraftIdRouteImport.update({
+  id: '/closet/drafts/$draftId',
+  path: '/closet/drafts/$draftId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClosetEditItemIdRoute = ClosetEditItemIdRouteImport.update({
   id: '/closet/edit/$itemId',
   path: '/closet/edit/$itemId',
@@ -545,6 +557,7 @@ export interface FileRoutesByFullPath {
   '/account/export/$token': typeof AccountExportTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/strava/$key': typeof ApiStravaKeyRoute
+  '/closet/drafts/$draftId': typeof ClosetDraftsDraftIdRoute
   '/closet/edit/$itemId': typeof ClosetEditItemIdRoute
   '/desk/kit/$entryId': typeof DeskKitEntryIdRoute
   '/desk/review-photo/$': typeof DeskReviewPhotoSplatRoute
@@ -557,6 +570,7 @@ export interface FileRoutesByFullPath {
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
   '/onboarding/settings/$section': typeof OnboardingSettingsSectionRoute
   '/runs/import/$importId': typeof RunsImportImportIdRoute
+  '/closet/drafts/': typeof ClosetDraftsIndexRoute
   '/onboarding/settings/': typeof OnboardingSettingsIndexRoute
   '/closet/photo/$itemId/$size': typeof ClosetPhotoItemIdSizeRoute
 }
@@ -624,6 +638,7 @@ export interface FileRoutesByTo {
   '/account/export/$token': typeof AccountExportTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/strava/$key': typeof ApiStravaKeyRoute
+  '/closet/drafts/$draftId': typeof ClosetDraftsDraftIdRoute
   '/closet/edit/$itemId': typeof ClosetEditItemIdRoute
   '/desk/kit/$entryId': typeof DeskKitEntryIdRoute
   '/desk/review-photo/$': typeof DeskReviewPhotoSplatRoute
@@ -636,6 +651,7 @@ export interface FileRoutesByTo {
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
   '/onboarding/settings/$section': typeof OnboardingSettingsSectionRoute
   '/runs/import/$importId': typeof RunsImportImportIdRoute
+  '/closet/drafts': typeof ClosetDraftsIndexRoute
   '/onboarding/settings': typeof OnboardingSettingsIndexRoute
   '/closet/photo/$itemId/$size': typeof ClosetPhotoItemIdSizeRoute
 }
@@ -705,6 +721,7 @@ export interface FileRoutesById {
   '/account/export/$token': typeof AccountExportTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/strava/$key': typeof ApiStravaKeyRoute
+  '/closet/drafts/$draftId': typeof ClosetDraftsDraftIdRoute
   '/closet/edit/$itemId': typeof ClosetEditItemIdRoute
   '/desk/kit/$entryId': typeof DeskKitEntryIdRoute
   '/desk/review-photo/$': typeof DeskReviewPhotoSplatRoute
@@ -717,6 +734,7 @@ export interface FileRoutesById {
   '/og/kit/$entryId': typeof OgKitEntryIdRoute
   '/onboarding/settings/$section': typeof OnboardingSettingsSectionRoute
   '/runs/import/$importId': typeof RunsImportImportIdRoute
+  '/closet/drafts/': typeof ClosetDraftsIndexRoute
   '/onboarding/settings/': typeof OnboardingSettingsIndexRoute
   '/closet/photo/$itemId/$size': typeof ClosetPhotoItemIdSizeRoute
 }
@@ -787,6 +805,7 @@ export interface FileRouteTypes {
     | '/account/export/$token'
     | '/api/auth/$'
     | '/api/strava/$key'
+    | '/closet/drafts/$draftId'
     | '/closet/edit/$itemId'
     | '/desk/kit/$entryId'
     | '/desk/review-photo/$'
@@ -799,6 +818,7 @@ export interface FileRouteTypes {
     | '/og/kit/$entryId'
     | '/onboarding/settings/$section'
     | '/runs/import/$importId'
+    | '/closet/drafts/'
     | '/onboarding/settings/'
     | '/closet/photo/$itemId/$size'
   fileRoutesByTo: FileRoutesByTo
@@ -866,6 +886,7 @@ export interface FileRouteTypes {
     | '/account/export/$token'
     | '/api/auth/$'
     | '/api/strava/$key'
+    | '/closet/drafts/$draftId'
     | '/closet/edit/$itemId'
     | '/desk/kit/$entryId'
     | '/desk/review-photo/$'
@@ -878,6 +899,7 @@ export interface FileRouteTypes {
     | '/og/kit/$entryId'
     | '/onboarding/settings/$section'
     | '/runs/import/$importId'
+    | '/closet/drafts'
     | '/onboarding/settings'
     | '/closet/photo/$itemId/$size'
   id:
@@ -946,6 +968,7 @@ export interface FileRouteTypes {
     | '/account/export/$token'
     | '/api/auth/$'
     | '/api/strava/$key'
+    | '/closet/drafts/$draftId'
     | '/closet/edit/$itemId'
     | '/desk/kit/$entryId'
     | '/desk/review-photo/$'
@@ -958,6 +981,7 @@ export interface FileRouteTypes {
     | '/og/kit/$entryId'
     | '/onboarding/settings/$section'
     | '/runs/import/$importId'
+    | '/closet/drafts/'
     | '/onboarding/settings/'
     | '/closet/photo/$itemId/$size'
   fileRoutesById: FileRoutesById
@@ -1019,6 +1043,7 @@ export interface RootRouteChildren {
   AccountExportTokenRoute: typeof AccountExportTokenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiStravaKeyRoute: typeof ApiStravaKeyRoute
+  ClosetDraftsDraftIdRoute: typeof ClosetDraftsDraftIdRoute
   ClosetEditItemIdRoute: typeof ClosetEditItemIdRoute
   FeedAttachRunIdRoute: typeof FeedAttachRunIdRoute
   FeedEntryEntryIdRoute: typeof FeedEntryEntryIdRoute
@@ -1029,6 +1054,7 @@ export interface RootRouteChildren {
   OgKitEntryIdRoute: typeof OgKitEntryIdRoute
   OnboardingSettingsSectionRoute: typeof OnboardingSettingsSectionRoute
   RunsImportImportIdRoute: typeof RunsImportImportIdRoute
+  ClosetDraftsIndexRoute: typeof ClosetDraftsIndexRoute
   OnboardingSettingsIndexRoute: typeof OnboardingSettingsIndexRoute
   ClosetPhotoItemIdSizeRoute: typeof ClosetPhotoItemIdSizeRoute
 }
@@ -1483,6 +1509,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStravaKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/closet/drafts/': {
+      id: '/closet/drafts/'
+      path: '/closet/drafts'
+      fullPath: '/closet/drafts/'
+      preLoaderRoute: typeof ClosetDraftsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/closet/drafts/$draftId': {
+      id: '/closet/drafts/$draftId'
+      path: '/closet/drafts/$draftId'
+      fullPath: '/closet/drafts/$draftId'
+      preLoaderRoute: typeof ClosetDraftsDraftIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/closet/edit/$itemId': {
       id: '/closet/edit/$itemId'
       path: '/closet/edit/$itemId'
@@ -1671,6 +1711,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountExportTokenRoute: AccountExportTokenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiStravaKeyRoute: ApiStravaKeyRoute,
+  ClosetDraftsDraftIdRoute: ClosetDraftsDraftIdRoute,
   ClosetEditItemIdRoute: ClosetEditItemIdRoute,
   FeedAttachRunIdRoute: FeedAttachRunIdRoute,
   FeedEntryEntryIdRoute: FeedEntryEntryIdRoute,
@@ -1681,6 +1722,7 @@ const rootRouteChildren: RootRouteChildren = {
   OgKitEntryIdRoute: OgKitEntryIdRoute,
   OnboardingSettingsSectionRoute: OnboardingSettingsSectionRoute,
   RunsImportImportIdRoute: RunsImportImportIdRoute,
+  ClosetDraftsIndexRoute: ClosetDraftsIndexRoute,
   OnboardingSettingsIndexRoute: OnboardingSettingsIndexRoute,
   ClosetPhotoItemIdSizeRoute: ClosetPhotoItemIdSizeRoute,
 }

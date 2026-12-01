@@ -25,6 +25,11 @@ import {
   withResolvedProduct,
   type WardrobeItemRow,
 } from "../service";
+import type {
+  LinkFill,
+  LinkRead,
+  StartingValues,
+} from "../../enrichment/link-reads";
 import { linesOf } from "./lines";
 
 type Db = ReturnType<typeof drizzle>;
@@ -40,35 +45,18 @@ export const OPEN_DRAFTS_CAP = 100;
  */
 const DRAFTS_PER_INSERT = 16;
 
-/**
-What enrichment's link read answers for one link.
-*/
-export interface LinkReadAnswer {
-  readonly readId: string | undefined;
-  readonly state: "filled" | "pending" | "unread";
-  readonly reason?: "over-limit" | "denied" | "not-a-link" | "failed";
-}
-
-/**
-What a read gives a draft: its state, and the form's starting values.
-*/
-export interface ReadFill {
-  readonly state: "filled" | "pending" | "missed";
-  readonly values: Readonly<Record<string, unknown>>;
-}
-
 export interface DraftReads {
   /**
   Read one link for the runner: never throws, counted against their day.
   */
-  readonly read: (url: string) => Promise<LinkReadAnswer>;
+  readonly read: (url: string) => Promise<LinkRead>;
   /**
   Every read's fill at once, keyed by read id.
   */
   readonly fills: (
     readIds: readonly string[],
     now: number,
-  ) => Promise<ReadonlyMap<string, ReadFill>>;
+  ) => Promise<ReadonlyMap<string, StartingValues>>;
 }
 
 /**
@@ -130,15 +118,17 @@ export async function pasteDrafts(
   const noReadsLeft: string[] = [];
   for (const url of fresh.slice(0, room)) {
     const answer = await reads.read(url);
-    if (answer.reason === "over-limit") noReadsLeft.push(url);
-    else
-      rows.push({
-        id: nextId(),
-        userId,
-        url,
-        readId: answer.readId,
-        createdAt: now,
-      });
+    if (answer.state === "unread" && answer.reason === "over-limit") {
+      noReadsLeft.push(url);
+      continue;
+    }
+    rows.push({
+      id: nextId(),
+      userId,
+      url,
+      readId: answer.readId,
+      createdAt: now,
+    });
   }
   const [first, ...rest] = chunked(rows, DRAFTS_PER_INSERT).map((chunk) =>
     // batch-unguarded -- a link another paste drafted first is that paste's draft, so skipping it is the idempotent answer
@@ -164,8 +154,12 @@ export type DraftState = "filled" | "reading" | "needs-you";
 export interface DraftRow {
   readonly id: string;
   readonly url: string;
+  /**
+  Its read, for F to poll while it is READING; none for a draft unread.
+  */
+  readonly readId?: string;
   readonly state: DraftState;
-  readonly values: Readonly<Record<string, unknown>>;
+  readonly values: LinkFill;
   /**
   The fill as a garment, for "Add N filled pieces"; FILLED drafts only.
   */
@@ -195,27 +189,35 @@ export async function listDrafts(
   for (const draft of drafts) {
     if (draft.readId !== null) readIds.push(draft.readId);
   }
-  const fills: ReadonlyMap<string, ReadFill> =
+  const fills: ReadonlyMap<string, StartingValues> =
     readIds.length === 0
-      ? new Map<string, ReadFill>()
+      ? new Map<string, StartingValues>()
       : await reads.fills(readIds, now);
   return drafts.map((draft) => {
     const fill = draft.readId === null ? undefined : fills.get(draft.readId);
-    return { id: draft.id, url: draft.url, ...stateOf(fill) };
+    return {
+      id: draft.id,
+      url: draft.url,
+      ...(draft.readId !== null && { readId: draft.readId }),
+      ...stateOf(draft.url, fill),
+    };
   });
 }
 
 function stateOf(
-  fill: ReadFill | undefined,
+  url: string,
+  fill: StartingValues | undefined,
 ): Pick<DraftRow, "state" | "values" | "garment"> {
   if (fill === undefined) return { state: "needs-you", values: {} };
-  if (fill.state === "pending")
+  if (fill.state === "pending") {
     return { state: "reading", values: fill.values };
+  }
   // FILLED is "category and type known" (390.4), on a fill that is a
-  // whole garment: one that also names it, as F's save requires.
+  // whole garment: one that also names it, as F's save requires. The link
+  // goes with it, so the save applies the read as F's does.
   const garment =
     fill.state === "filled"
-      ? garmentSchema.safeParse(fill.values).data
+      ? garmentSchema.safeParse({ ...fill.values, productUrl: url }).data
       : undefined;
   return garment?.type === undefined
     ? { state: "needs-you", values: fill.values }
@@ -281,7 +283,7 @@ export async function addFilledDrafts(
  * The draft gone: added or discarded. Deleting a draft that is already
  * gone, or another runner's, deletes nothing.
  */
-export async function deleteDraft(
+async function deleteDraft(
   db: Db,
   userId: string,
   draftId: string,

@@ -3,16 +3,12 @@
  * a draft piece the runner adds or discards. The rest of the closet, and
  * the routes, reach them only through here.
  */
-export { linesOf, PASTE_LINK_CAP, type PastedLines } from "./lines";
+export { draftGarmentInput, pasteDraftsInput } from "./inputs";
 export {
   addDraft,
   addFilledDrafts,
-  deleteDraft,
   listDrafts,
-  OPEN_DRAFTS_CAP,
   pasteDrafts,
   type DraftReads,
-  type DraftRow,
-  type DraftState,
-  type PasteOutcome,
 } from "./service";
+export { assertDrafted, draftOf } from "./view";

@@ -506,6 +506,35 @@ export function FormField({
 }
 
 /**
+ * A text control's own props, wired: `field()`'s, described by the hint
+ * or the message, with the per-instance id the label points at, and the
+ * value with the change that reports it. One answer for the single-line
+ * control and the many-line one, so neither can lose an attribute the
+ * other keeps.
+ */
+function textControlProps(
+  wiring: Readonly<{
+    name: string;
+    field: FieldOf;
+    hint?: ReactNode;
+    error?: string | undefined;
+    value: string;
+    onChange: (value: string) => void;
+  }>,
+  id: string,
+) {
+  const { name, field, hint, error, value, onChange } = wiring;
+  return {
+    ...described(field(name, id), id, { hint, error }),
+    id,
+    value,
+    onChange: (event: Readonly<{ target: { value: string } }>) => {
+      onChange(event.target.value);
+    },
+  };
+}
+
+/**
  * A single-line text control, wired.
  *
  * `FormField` owns the label, the mark and the message; this owns the
@@ -582,21 +611,65 @@ export function TextField({
       action={action}
     >
       <input
-        {...described(field(name, id), id, { hint, error })}
-        id={id}
+        {...textControlProps({ name, field, hint, error, value, onChange }, id)}
         type={type}
         autoComplete={autoComplete}
         list={list}
         placeholder={placeholder}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
         onBlur={(event) => {
           onBlur?.(event.target.value);
         }}
         // A long link is one line, cut at its end while unfocused (#93).
         className="w-full border-none bg-transparent text-ellipsis"
+      />
+    </FormField>
+  );
+}
+
+/**
+ * A many-line text control, wired as `TextField` is: the bulk paste's
+ * "Product links" box (Design 390.4), one link a line.
+ *
+ * The box is `FormField`'s, so its edge, its focus ring and its error
+ * mark are the single-line field's; the area inside it is taller, in
+ * mono, because what goes in it is addresses (390.4 draws them so). It
+ * does not wrap a line: a link is one line, and a wrapped one would read
+ * as two.
+ */
+interface TextAreaFieldProps {
+  readonly name: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly field: FieldOf;
+  readonly error?: string | undefined;
+  readonly hint?: ReactNode;
+  /**
+  How many lines the box shows before it scrolls.
+  */
+  readonly rows: number;
+  readonly placeholder?: string | undefined;
+}
+
+export function TextAreaField(props: TextAreaFieldProps): JSX.Element {
+  const id = useId();
+  return (
+    <FormField
+      name={props.name}
+      id={id}
+      label={props.label}
+      error={props.error}
+      hint={props.hint}
+    >
+      <textarea
+        {...textControlProps(props, id)}
+        rows={props.rows}
+        wrap="off"
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        placeholder={props.placeholder}
+        className="w-full resize-none self-stretch border-none bg-transparent py-3 font-mono text-mono-md"
       />
     </FormField>
   );

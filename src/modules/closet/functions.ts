@@ -5,8 +5,24 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 
-import { coreDb, primaryCoreDb } from "../../env";
+import { coreDb, env, primaryCoreDb } from "../../env";
+import { noInput } from "../../lib/no-input";
 import { requireUserId } from "../auth";
+import {
+  readProductLink,
+  startingValuesForMany,
+} from "../enrichment/link-reads";
+import { captureException } from "../ops/sentry";
+import { isDeniedLink } from "../safety/rules";
+import {
+  addDraft,
+  addFilledDrafts,
+  draftGarmentInput,
+  listDrafts,
+  pasteDrafts,
+  pasteDraftsInput,
+  type DraftReads,
+} from "./drafts";
 import {
   closetFiltersInput,
   itemIdInput,
@@ -125,4 +141,67 @@ export const removePhotoFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     await removeItemPhoto(primaryCoreDb(), userId, data.itemId);
+  });
+
+/**
+ * Enrichment's link reads for one runner's drafts (design 319), with this
+ * Worker's bindings: each link read on the primary, since the read claims
+ * a row, and the fills from `client`.
+ */
+function draftReads(
+  userId: string,
+  client: ReturnType<typeof coreDb>,
+): DraftReads {
+  return {
+    read: (url) =>
+      readProductLink(primaryCoreDb(), url, userId, {
+        queue: env.ENRICHMENT_QUEUE,
+        captureException,
+        isDenied: isDeniedLink,
+      }),
+    fills: (readIds, now) => startingValuesForMany(client, readIds, now),
+  };
+}
+
+/**
+The bulk paste (390.4): each link read and drafted.
+*/
+export const pasteDraftsFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => pasteDraftsInput.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    const client = primaryCoreDb();
+    return pasteDrafts(client, userId, data.text, draftReads(userId, client));
+  });
+
+/**
+The runner's drafts, each with its state and fill; the list polls it.
+*/
+export const listDraftsFn = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const userId = await requireUserId();
+    const client = db();
+    return listDrafts(client, userId, draftReads(userId, client));
+  },
+);
+
+/**
+A draft added from F, as the runner confirmed or fixed it.
+*/
+export const addDraftFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => draftGarmentInput.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId();
+    return addDraft(primaryCoreDb(), userId, data.draftId, data.garment);
+  });
+
+/**
+"Add N filled pieces": one bounded run, which the page repeats.
+*/
+export const addFilledDraftsFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => noInput.parse(data))
+  .handler(async () => {
+    const userId = await requireUserId();
+    const client = primaryCoreDb();
+    return addFilledDrafts(client, userId, draftReads(userId, client));
   });

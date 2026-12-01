@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { closetDrafts, wardrobeItems } from "../../src/db/schema-core";
@@ -8,15 +8,14 @@ import { newUlid } from "../../src/lib/ids";
 import {
   addDraft,
   addFilledDrafts,
-  deleteDraft,
   listDrafts,
   OPEN_DRAFTS_CAP,
   pasteDrafts,
-} from "../../src/modules/closet/drafts";
-import type {
-  LinkReadAnswer,
-  ReadFill,
 } from "../../src/modules/closet/drafts/service";
+import type {
+  LinkRead,
+  StartingValues,
+} from "../../src/modules/enrichment/link-reads";
 
 const NOW = 1_800_000_000;
 const link = (name: string) => `https://shop.example/p/${name}`;
@@ -30,8 +29,8 @@ function reads({
   answers = {},
   fills = {},
 }: {
-  answers?: Readonly<Record<string, LinkReadAnswer>>;
-  fills?: Readonly<Record<string, ReadFill>>;
+  answers?: Readonly<Record<string, LinkRead>>;
+  fills?: Readonly<Record<string, StartingValues>>;
 } = {}) {
   const asked: string[] = [];
   const filled: (readonly string[])[] = [];
@@ -41,7 +40,11 @@ function reads({
     read: (url: string) => {
       asked.push(url);
       return Promise.resolve(
-        answers[url] ?? { readId: readOf(url), state: "pending" as const },
+        answers[url] ?? {
+          readId: readOf(url),
+          state: "pending" as const,
+          values: {},
+        },
       );
     },
     fills: (readIds: readonly string[], now: number) => {
@@ -144,7 +147,6 @@ describe("pasteDrafts", () => {
     const fake = reads({
       answers: {
         [link("b")]: {
-          readId: undefined,
           state: "unread",
           reason: "over-limit",
         },
@@ -173,12 +175,10 @@ describe("pasteDrafts", () => {
       reads({
         answers: {
           [link("a")]: {
-            readId: undefined,
             state: "unread",
             reason: "denied",
           },
           [link("b")]: {
-            readId: undefined,
             state: "unread",
             reason: "failed",
           },
@@ -266,31 +266,47 @@ describe("listDrafts", () => {
       { id: ids.unread, url: link("e-unread"), state: "needs-you", values: {} },
       {
         id: ids.reading,
+        readId: "r1",
         url: link("d-reading"),
         state: "reading",
         values: { name: "Half" },
       },
-      { id: ids.missed, url: link("c-missed"), state: "needs-you", values: {} },
+      {
+        id: ids.missed,
+        readId: "r2",
+        url: link("c-missed"),
+        state: "needs-you",
+        values: {},
+      },
       {
         id: ids.noType,
+        readId: "r3",
         url: link("b-no-type"),
         state: "needs-you",
         values: { category: "top", name: "Harrier" },
       },
       {
         id: ids.noName,
+        readId: "r4",
         url: link("a-no-name"),
         state: "needs-you",
         values: { category: "top", type: "tee" },
       },
       {
         id: ids.filled,
+        readId: "r5",
         url: link("0-filled"),
         state: "filled",
         values: harrier,
-        garment: harrier,
+        garment: { ...harrier, productUrl: link("0-filled") },
       },
-      { id: ids.lost, url: link("lost"), state: "needs-you", values: {} },
+      {
+        id: ids.lost,
+        readId: "r6",
+        url: link("lost"),
+        state: "needs-you",
+        values: {},
+      },
     ]);
   });
 
@@ -332,6 +348,7 @@ async function piecesOf(userId: string) {
       id: wardrobeItems.id,
       name: wardrobeItems.name,
       key: wardrobeItems.idempotencyKey,
+      link: wardrobeItems.productUrl,
     })
     .from(wardrobeItems)
     .where(eq(wardrobeItems.userId, userId));
@@ -344,9 +361,11 @@ describe("addDraft", () => {
     const item = await addDraft(primaryCoreDb(), userId, draftId, harrier);
     const again = await addDraft(primaryCoreDb(), userId, draftId, harrier);
     expect(again.id).toBe(item.id);
-    expect(await piecesOf(userId)).toStrictEqual([
-      { id: item.id, name: "Harrier", key: draftId },
-    ]);
+    const pieces = await piecesOf(userId);
+    expect(
+      pieces.map(({ id, name, key }) => ({ id, name, key })),
+    ).toStrictEqual([{ id: item.id, name: "Harrier", key: draftId }]);
+    expect(pieces[0]?.link).toBeNull();
     expect(await draftsOf(userId)).toStrictEqual([]);
   });
 
@@ -361,7 +380,7 @@ describe("addDraft", () => {
 describe("addFilledDrafts", () => {
   it("adds the FILLED drafts ten at a time and never one that needs the runner", async () => {
     const userId = newUlid();
-    const fills: Record<string, ReadFill> = {
+    const fills: Record<string, StartingValues> = {
       missed: { state: "missed", values: harrier },
     };
     await seedDraft(userId, link("needs"), "missed", NOW - 1);
@@ -379,11 +398,14 @@ describe("addFilledDrafts", () => {
     ).toStrictEqual({ added: 10, remaining: 2 });
     const added = await piecesOf(userId);
     expect(
-      added.map((p) => p.name).toSorted((a, b) => a.localeCompare(b)),
+      added
+        .map((p) => `${p.name} ${p.link ?? ""}`)
+        .toSorted((a, b) => a.localeCompare(b)),
     ).toStrictEqual(
-      Array.from({ length: 10 }, (_, n) => `Piece ${String(n)}`).toSorted(
-        (a, b) => a.localeCompare(b),
-      ),
+      Array.from({ length: 10 }, (_, n) => {
+        const readId = `r${String(n)}`;
+        return `Piece ${String(n)} ${link(readId)}`;
+      }).toSorted((a, b) => a.localeCompare(b)),
     );
     expect(
       await addFilledDrafts(primaryCoreDb(), userId, fake, NOW),
@@ -392,20 +414,5 @@ describe("addFilledDrafts", () => {
     expect(await draftsOf(userId)).toStrictEqual([
       { url: link("needs"), readId: "missed" },
     ]);
-  });
-});
-
-describe("deleteDraft", () => {
-  it("deletes the runner's own draft and nobody else's", async () => {
-    const owner = newUlid();
-    const kept = await seedDraft(owner, link("kept"), undefined);
-    const gone = await seedDraft(owner, link("gone"), undefined);
-    await deleteDraft(primaryCoreDb(), newUlid(), kept);
-    await deleteDraft(primaryCoreDb(), owner, gone);
-    const left = await primaryCoreDb()
-      .select({ id: closetDrafts.id })
-      .from(closetDrafts)
-      .where(and(eq(closetDrafts.userId, owner)));
-    expect(left).toStrictEqual([{ id: kept }]);
   });
 });

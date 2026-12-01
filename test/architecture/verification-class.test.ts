@@ -177,6 +177,12 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "closet/functions.ts deleteItemFn": "unconfirmed",
   "closet/functions.ts addFromTapListFn": "unconfirmed",
   "closet/functions.ts uploadPhotoFn": "unconfirmed",
+  // Design 319: a runner's own drafts, seen by nobody else; the reads are
+  // open to an unconfirmed runner (owner, 2026-12-01).
+  "closet/functions.ts pasteDraftsFn": "unconfirmed",
+  "closet/functions.ts listDraftsFn": "unconfirmed",
+  "closet/functions.ts addDraftFn": "unconfirmed",
+  "closet/functions.ts addFilledDraftsFn": "unconfirmed",
   "closet/functions.ts removePhotoFn": "unconfirmed",
   // ---- enrichment
   // Design 318: a read is a shop's page, makes no product, and is counted

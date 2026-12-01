@@ -78,6 +78,7 @@ export {
   SECONDARY_PILL_INLINE,
   Select,
   SubmitButton,
+  TextAreaField,
   TextField,
   ToggleField,
 } from "./form";

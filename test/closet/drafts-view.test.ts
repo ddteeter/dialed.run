@@ -1,0 +1,161 @@
+import { isRedirect } from "@tanstack/react-router";
+import { describe, expect, it } from "vitest";
+
+import type { DraftRow } from "../../src/modules/closet/drafts/service";
+import {
+  addEveryFilled,
+  addFilledLabel,
+  assertDrafted,
+  countLine,
+  DRAFTS_POLL_MS,
+  draftOf,
+  draftsHeading,
+  draftsPollMs,
+  rowName,
+  STATE_TAGS,
+  subLine,
+} from "../../src/modules/closet/drafts/view";
+
+function row(
+  state: DraftRow["state"],
+  values: DraftRow["values"] = {},
+): DraftRow {
+  return { id: "d1", url: "https://shop.example/p/1", state, values };
+}
+
+describe("the drafts list's words", () => {
+  it("heads the list with its count", () => {
+    expect(draftsHeading(1)).toBe("1 draft");
+    expect(draftsHeading(5)).toBe("5 drafts");
+    expect(draftsHeading(0)).toBe("0 drafts");
+  });
+
+  it("counts each state the list holds, in order, and leaves out the rest", () => {
+    expect(
+      countLine([
+        row("needs-you"),
+        row("filled"),
+        row("reading"),
+        row("filled"),
+        row("reading"),
+      ]),
+    ).toBe("2 filled · 2 reading · 1 needs you");
+    expect(countLine([row("reading"), row("needs-you")])).toBe(
+      "1 reading · 1 needs you",
+    );
+    expect(countLine([row("filled")])).toBe("1 filled");
+    expect(countLine([])).toBe("");
+  });
+
+  it("names a row by its read, or its link until then", () => {
+    expect(rowName(row("filled", { name: "Merino half-zip" }))).toBe(
+      "Merino half-zip",
+    );
+    expect(rowName(row("reading"))).toBe("https://shop.example/p/1");
+  });
+
+  it("says a row's page is being read while it is", () => {
+    expect(subLine(row("reading", { brand: "Harrier" }))).toBe(
+      "Reading the page",
+    );
+  });
+
+  it("gives a read row its brand and type, or its category without one", () => {
+    expect(
+      subLine(
+        row("filled", {
+          brand: "Harrier",
+          category: "top",
+          type: "longSleeve",
+        }),
+      ),
+    ).toBe("Harrier · L/S crew");
+    expect(
+      subLine(row("needs-you", { brand: "Bandit", category: "bottom" })),
+    ).toBe("Bandit · Bottom");
+    expect(subLine(row("needs-you", { category: "top", type: "tee" }))).toBe(
+      "Tee",
+    );
+    expect(subLine(row("needs-you", { brand: "Bandit" }))).toBe("Bandit");
+  });
+
+  it("says a row with nothing read could not be read", () => {
+    expect(subLine(row("needs-you"))).toBe("Couldn't read the page");
+    expect(subLine(row("needs-you", { name: "Only a name" }))).toBe(
+      "Couldn't read the page",
+    );
+  });
+
+  it("tags each state in 390.4's words", () => {
+    expect(STATE_TAGS).toStrictEqual({
+      filled: "Filled",
+      reading: "[Reading]",
+      "needs-you": "Needs you",
+    });
+  });
+
+  it("counts the filled pieces on the add-all button", () => {
+    expect(addFilledLabel(1)).toBe("Add 1 filled piece");
+    expect(addFilledLabel(2)).toBe("Add 2 filled pieces");
+  });
+});
+
+describe("draftsPollMs", () => {
+  it("asks again every few seconds while a draft is reading, and not otherwise", () => {
+    expect(DRAFTS_POLL_MS).toBe(3000);
+    expect(draftsPollMs([row("filled"), row("reading")])).toBe(3000);
+    expect(draftsPollMs([row("filled"), row("needs-you")])).toBe(false);
+    expect(draftsPollMs([])).toBe(false);
+  });
+});
+
+describe("addEveryFilled", () => {
+  it("asks until none is left, and totals what it added", async () => {
+    const runs = [
+      { added: 10, remaining: 12 },
+      { added: 10, remaining: 2 },
+      { added: 2, remaining: 0 },
+    ];
+    let calls = 0;
+    const total = await addEveryFilled(() => {
+      const run = runs[calls] ?? { added: 0, remaining: 0 };
+      calls += 1;
+      return Promise.resolve(run);
+    });
+    expect(total).toBe(22);
+    expect(calls).toBe(3);
+  });
+
+  it("stops at a run that added nothing, whatever it says is left", async () => {
+    let calls = 0;
+    const total = await addEveryFilled(() => {
+      calls += 1;
+      return Promise.resolve({ added: calls === 1 ? 3 : 0, remaining: 4 });
+    });
+    expect(total).toBe(3);
+    expect(calls).toBe(2);
+  });
+});
+
+describe("draftOf and assertDrafted", () => {
+  it("finds the draft by its id, and nothing for another", () => {
+    const one = row("filled");
+    const two = { ...row("reading"), id: "d2" };
+    expect(draftOf([one, two], "d2")).toBe(two);
+    expect(draftOf([one, two], "d9")).toBeUndefined();
+  });
+
+  it("lets a draft through, and sends a missing one back to the list", () => {
+    expect(() => {
+      assertDrafted(row("filled"));
+    }).not.toThrow();
+    let thrown: unknown;
+    try {
+      assertDrafted(undefined);
+    } catch (error: unknown) {
+      thrown = error;
+    }
+    expect(isRedirect(thrown)).toBe(true);
+    expect(thrown).toMatchObject({ options: { to: "/closet/drafts" } });
+  });
+});
