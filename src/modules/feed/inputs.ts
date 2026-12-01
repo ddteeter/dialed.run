@@ -35,6 +35,22 @@ export const attachKitInput = z.object({
 });
 
 /**
+ * Change pieces (Round 65 · 380, #1258): the entry, and the kit it is to
+ * hold from now on, whole. Round 20's rule holds here as on A2 — there
+ * has to be a piece — and its sentence is here, in the schema, where A2's
+ * `kitChoice` reads it too, so the screen and the server refuse alike.
+ */
+export const changePiecesInput = z.object({
+  entryId: ulidSchema,
+  itemIds: attachKitInput.shape.itemIds.min(1, "Pick at least one piece."),
+});
+
+/**
+The entry whose pieces are changing, and nothing else.
+*/
+export const piecesEntryInput = changePiecesInput.pick({ entryId: true });
+
+/**
  * One schema for both surfaces that take a coordinate: the prefill lookup
  * and the conditions consensus ask the same question of the same input.
  */

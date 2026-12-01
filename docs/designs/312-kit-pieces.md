@@ -23,8 +23,11 @@ owner approved the words on 2026-11-30).
 
 **Change pieces (#1258).**
 
-- **Server: `feed/entries/pieces.ts`.** This is a new file, kept out of
-  `entries.ts`, which #1395 is also changing.
+- **Server: `feed/attach/pieces.ts`.** This is a new file in `attach`,
+  because the screen is A2 and attach's server code already imports
+  `entries`. Its added rows reuse `entries`' `kitRowsOf`, which now takes an
+  extra condition. That is the only change to `entries.ts`, which #1395 is
+  also changing.
   - `piecesContext(userId, entryId)` returns the entry's run conditions, the
     picker groups, the entry's pieces and their flags, and the audience.
   - `changePieces({userId, entryId, itemIds}, purge)` checks on the primary
