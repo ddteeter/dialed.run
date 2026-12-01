@@ -74,6 +74,7 @@ describe("words", () => {
       "noVerdictsSaid",
       "confidentSaid",
       "probableSaid",
+      "borrowedInBandSaid",
     ]);
     for (const key of said) {
       const text = words[key as keyof typeof words].text;

@@ -90,10 +90,15 @@ export const words = {
   // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
   borrowed: { origin: "board", text: "Borrowed call" },
   // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
-  // at 84°, not from you."
+  // at 84°, not from you." A sentence names its band as feels-like
+  // (R65·378: "at feels 32–41°"), said as a measured line says "feels".
   borrowedInBand: {
     origin: "guess",
-    text: "You've logged {runs} in {band}. This comes from {source}, not from you.",
+    text: "You've logged {runs} at feels {band}. This comes from {source}, not from you.",
+  },
+  borrowedInBandSaid: {
+    origin: "said",
+    text: "You've logged {runs} at feels like {band}. This comes from {source}, not from you.",
   },
   borrowedNoBand: {
     origin: "guess",

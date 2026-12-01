@@ -62,7 +62,7 @@ function borrowedBody(result: CallResult, unit: TempUnit): Line {
   const runs = runsWord(result.personalRunsInBand);
   return {
     shown: fill("borrowedInBand", { runs, band: band.shown, source }),
-    said: fill("borrowedInBand", { runs, band: band.said, source }),
+    said: fill("borrowedInBandSaid", { runs, band: band.said, source }),
   };
 }
 
