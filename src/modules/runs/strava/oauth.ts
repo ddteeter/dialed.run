@@ -509,7 +509,13 @@ async function disconnect(
     ),
     ...told(),
   ]);
-  if (!removed.ok) throw changedSinceLoaded();
+  if (!removed.ok) {
+    // Gone another way between the read and the batch (Strava's side, the
+    // purge, or the runner's other tab): done, and nothing of ours to
+    // revoke. One that stands is not the one the page showed.
+    if ((await getStravaConnection(db, userId)) === undefined) return;
+    throw changedSinceLoaded();
+  }
 
   // Fast path. If it fails the row stays, and the daily digest re-dispatches
   // it — so this is an optimisation, not the guarantee.

@@ -7,7 +7,7 @@
 import { primaryCoreDb } from "../../src/env";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { z } from "zod";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   notifications,
@@ -26,6 +26,7 @@ import {
   getStravaConnection,
 } from "../../src/modules/runs/strava/oauth";
 import { oweInCore } from "../queue-fakes";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 /**
 A connection's time as a row made before it was kept holds it.
@@ -213,6 +214,71 @@ describe("the runner's own disconnect holds to the connection shown (#1408)", ()
         ),
     ).toStrictEqual([]);
     expect(await disconnectEmailsTo(userId)).toStrictEqual([]);
+  });
+
+  it("is done when the connection went another way between its read and its batch (#1408)", async () => {
+    const { userId, refreshToken } = await seedConnection();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const gone = () =>
+      beforeNextWriteBatch(() =>
+        coreDb()
+          .delete(stravaConnections)
+          .where(eq(stravaConnections.userId, userId)),
+      );
+
+    // The runner's own press, and an account deletion's.
+    gone();
+    await disconnectStravaAndTell(
+      primaryCoreDb(),
+      undefined,
+      userId,
+      noReports(),
+      oweInCore,
+      SHOWN,
+    );
+    vi.restoreAllMocks();
+    await coreDb()
+      .insert(stravaConnections)
+      .values({ userId, athleteId: "again", refreshToken, ...SHOWN });
+    gone();
+    await disconnectStrava(primaryCoreDb(), undefined, userId, noReports());
+
+    expect(await disconnectEmailsTo(userId)).toStrictEqual([]);
+    expect(
+      await coreDb()
+        .select()
+        .from(stravaRevocations)
+        .where(eq(stravaRevocations.refreshToken, refreshToken)),
+    ).toStrictEqual([]);
+  });
+
+  it("refuses when a reconnect replaced the connection between its read and its batch (#1408)", async () => {
+    const { userId } = await seedConnection();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    beforeNextWriteBatch(() =>
+      coreDb()
+        .update(stravaConnections)
+        .set({ connectedAt: 2000 })
+        .where(eq(stravaConnections.userId, userId)),
+    );
+
+    await expect(
+      disconnectStravaAndTell(
+        primaryCoreDb(),
+        undefined,
+        userId,
+        noReports(),
+        oweInCore,
+        SHOWN,
+      ),
+    ).rejects.toThrow("This changed since the page loaded.");
+    expect(await getStravaConnection(coreDb(), userId)).toMatchObject({
+      connectedAt: 2000,
+    });
   });
 
   it("disconnects one made before its time was kept, shown as none", async () => {
