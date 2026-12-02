@@ -26,7 +26,7 @@ views {
       notes '''
         **Guard: one read a link.** The link is unique on `link_reads`, so every runner who pastes it shares one read.
 
-        A read that names a product is a catalogue hit, and fills from the product. A finished read fills from what it found, and one still running answers `pending`. Nothing is counted or sent for any of them.
+        A read that names a product is a catalogue hit, and fills from the product. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
 
         A read that failed inside its first day answers as a miss. Past that day it is read again, below.
       '''
