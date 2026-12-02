@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { follows, userProfiles } from "../../src/db/schema-core";
+import {
+  blocks,
+  follows,
+  idempotencyKeys,
+  userProfiles,
+} from "../../src/db/schema-core";
 import { coreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
@@ -29,7 +34,7 @@ describe("blocking", () => {
     await blockRunner(me, them);
     expect(await isBlocked(me, them)).toBe(true);
 
-    await unblockRunner(me, them);
+    await unblockRunner(me, await asListed(me, them));
     expect(await isBlocked(me, them)).toBe(false);
   });
 
@@ -41,7 +46,7 @@ describe("blocking", () => {
     await blockRunner(me, other);
     await blockRunner(them, me);
 
-    await unblockRunner(me, them);
+    await unblockRunner(me, await asListed(me, them));
 
     expect(await isBlocked(me, them)).toBe(false);
     expect(await isBlocked(me, other)).toBe(true);
@@ -57,6 +62,64 @@ describe("blocking", () => {
 
     const roster = await blockedRunners(me);
     expect(roster).toHaveLength(1);
+  });
+
+  it("blocks nothing and ends no follow on a late duplicate of a keyed Block after an Unblock (#1405)", async () => {
+    const me = await makeUser();
+    const them = await makeUser();
+    await blockRunner(me, them, "block-key");
+    await unblockRunner(me, await asListed(me, them));
+    // They follow each other again since.
+    await coreDb()
+      .insert(follows)
+      .values([
+        { followerId: me, followeeId: them, createdAt: nowSeconds() },
+        { followerId: them, followeeId: me, createdAt: nowSeconds() },
+      ]);
+
+    await blockRunner(me, them, "block-key");
+
+    expect(await isBlocked(me, them)).toBe(false);
+    expect(await followCount(me, them)).toBe(2);
+    expect(await keysOf(me)).toStrictEqual([
+      { kind: "block", idempotencyKey: "block-key", targetId: them },
+    ]);
+  });
+
+  it("keeps a keyed Block's key only where the block was made", async () => {
+    const me = await makeUser();
+    // An invented id blocks nobody (design 232), so its key names nothing.
+    await blockRunner(me, newUlid(), "nobody-key");
+    expect(await keysOf(me)).toStrictEqual([]);
+  });
+
+  it("refuses a late Unblock after the runner blocked again since, and keeps the new block (#1405)", async () => {
+    const me = await makeUser();
+    const them = await makeUser();
+    await blockRunner(me, them, "first");
+    const first = await asListed(me, them);
+    await unblockRunner(me, first);
+    await blockRunner(me, them, "second");
+    // The second block, made after the page listed the first.
+    await coreDb()
+      .update(blocks)
+      .set({ createdAt: first.blockedAt + 60 })
+      .where(eq(blocks.blockerId, me));
+
+    await expect(unblockRunner(me, first)).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+    expect(await isBlocked(me, them)).toBe(true);
+  });
+
+  it("answers an Unblock that finds no block as done", async () => {
+    const me = await makeUser();
+    const them = await makeUser();
+    await blockRunner(me, them);
+    const listed = await asListed(me, them);
+    await unblockRunner(me, listed);
+    await unblockRunner(me, listed);
+    expect(await isBlocked(me, them)).toBe(false);
   });
 
   it("refuses a self-block", async () => {
@@ -289,3 +352,42 @@ describe("what a block may name (design 232)", () => {
     expect(await blockedCount(me)).toBe(2);
   });
 });
+
+/**
+The block as W2 lists it: the runner, and when the block was made.
+*/
+async function asListed(
+  blockerId: string,
+  blockedId: string,
+): Promise<{ userId: string; blockedAt: number }> {
+  const roster = await blockedRunners(blockerId);
+  const listed = roster.find((runner) => runner.userId === blockedId);
+  if (listed === undefined) throw new Error("not listed");
+  return { userId: listed.userId, blockedAt: listed.blockedAt };
+}
+
+/**
+How many follows run between the pair, either way.
+*/
+async function followCount(one: string, other: string): Promise<number> {
+  const rows = await coreDb().select().from(follows);
+  return rows.filter(
+    (row) =>
+      (row.followerId === one && row.followeeId === other) ||
+      (row.followerId === other && row.followeeId === one),
+  ).length;
+}
+
+/**
+The keys a runner's creates left.
+*/
+async function keysOf(userId: string) {
+  return coreDb()
+    .select({
+      kind: idempotencyKeys.kind,
+      idempotencyKey: idempotencyKeys.idempotencyKey,
+      targetId: idempotencyKeys.targetId,
+    })
+    .from(idempotencyKeys)
+    .where(eq(idempotencyKeys.userId, userId));
+}

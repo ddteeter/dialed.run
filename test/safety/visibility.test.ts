@@ -34,6 +34,7 @@ import {
 import { banUser, unbanUser } from "../../src/modules/safety/runners/bans";
 import {
   blockRunner,
+  blockedRunners,
   unblockRunner,
 } from "../../src/modules/safety/reports/blocks";
 import { fileReport } from "../../src/modules/safety/reports/reports";
@@ -257,7 +258,11 @@ describe("a block (SAF-12)", () => {
     // The block ended the pair's follows (SA-L02), and unblocking
     // re-follows nobody (W2): the entries are visible again, and leave
     // the Following feed until someone follows again.
-    await unblockRunner(first.author, second.author);
+    const [listed] = await blockedRunners(first.author);
+    await unblockRunner(first.author, {
+      userId: second.author,
+      blockedAt: listed?.blockedAt ?? 0,
+    });
     const unfollowed = { ...SEEN, inFeed: false };
     expect(
       await sightings(first.author, second.entryId, second.photoKey),

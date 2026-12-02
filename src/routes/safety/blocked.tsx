@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { getSession } from "../../modules/auth/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
@@ -41,6 +41,7 @@ export const Route = createFileRoute("/safety/blocked")({
  */
 function BlockedPage() {
   const { blocked, bell, viewer } = Route.useLoaderData();
+  const router = useRouter();
 
   return (
     <BelledLayout {...bell}>
@@ -48,6 +49,7 @@ function BlockedPage() {
         <BlockedRunners
           blocked={blocked}
           unblock={unblockRunnerAction}
+          onStale={() => void router.invalidate()}
           viewer={viewer}
         />
       </SettingsSubPage>

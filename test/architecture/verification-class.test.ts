@@ -674,8 +674,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   // ---- safety
   "safety/functions.ts fileReportAction": "claim",
-  "safety/functions.ts blockRunnerAction": { open: 1405 },
-  "safety/functions.ts unblockRunnerAction": { open: 1405 },
+  "safety/functions.ts blockRunnerAction": { key: "blockRunnerInput" },
+  "safety/functions.ts unblockRunnerAction": {
+    seen: ["unblockRunnerInput", "blockedAt"],
+  },
   "safety/functions.ts takedownRequestFn": { key: "takedownRequestInput" },
   "safety/functions.ts confirmTakedownFn": "claim",
   "safety/functions.ts blockTakedownRequesterAction": "claim",

@@ -73,6 +73,7 @@ import { deniedDomains, denyDomain, undenyDomain } from "./rules/denylist";
 import {
   banUserInput,
   blockRunnerInput,
+  unblockRunnerInput,
   copyrightHoldInput,
   deskKitInput,
   counterNoticeInput,
@@ -133,15 +134,15 @@ export const blockRunnerAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => blockRunnerInput.parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
-    await blockRunner(blockerId, data.userId);
+    await blockRunner(blockerId, data.userId, data.idempotencyKey);
     return { blocked: true };
   });
 
 export const unblockRunnerAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => blockRunnerInput.parse(input))
+  .validator((input: unknown) => unblockRunnerInput.parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
-    await unblockRunner(blockerId, data.userId);
+    await unblockRunner(blockerId, data);
     return { blocked: false };
   });
 

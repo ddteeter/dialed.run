@@ -19,6 +19,7 @@ import {
   SubmitButton,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../../ui";
 import {
   profileReportReasonLabels,
@@ -165,11 +166,10 @@ export function ReportSheet({
   }) => Promise<FileReportResult>;
   /**
    * R55·214's "Block without reporting", on a profile's sheet: a block
-   * with no reason, after its own confirm. Absent where there is nobody
-   * to block.
+   * with no reason, after its own confirm, carrying the key the sheet
+   * minted (law 8b, #1405). Absent where there is nobody to block.
    */
-  blockRunner?:
-    ((input: { data: { userId: string } }) => Promise<unknown>) | undefined;
+  blockRunner?: BlockRunner | undefined;
   onFiled: () => void;
 }>): JSX.Element {
   // `undefined` rather than `""` for "not chosen yet": that is what
@@ -185,6 +185,7 @@ export function ReportSheet({
   // rather than closing, so the other sites are said where it was sent.
   const [isReceipt, setIsReceipt] = useState(false);
   const refused = useReportRefusal();
+  const blockKey = useIdempotencyKey();
 
   function finish(): void {
     onFiled();
@@ -209,24 +210,7 @@ export function ReportSheet({
     refusal: refused.refusal,
   });
 
-  if (isReceipt) {
-    // The native close hands focus back to the Report link, which leads
-    // nowhere now; it moves on once that has happened (round 42).
-    const closeReceipt = () => {
-      finish();
-      globalThis.setTimeout(focusPageHeading, 0);
-    };
-    return (
-      <Sheet
-        open={open}
-        onClose={closeReceipt}
-        kicker="Report sent"
-        label="Thanks for telling us."
-      >
-        <IntimateReceipt onDone={closeReceipt} />
-      </Sheet>
-    );
-  }
+  if (isReceipt) return <ReceiptSheet open={open} onFinish={finish} />;
 
   if (refused.isGone) {
     return (
@@ -347,20 +331,62 @@ export function ReportSheet({
           <SubmitButton
             label="Send report"
             pendingLabel="Sending"
-            pending={form.pending && sentBy === "report"}
+            pending={isSentBy(form.pending, sentBy, "report")}
           />
           <BlockWays
             name={blockableName}
-            pending={form.pending && sentBy === "block"}
+            pending={isSentBy(form.pending, sentBy, "block")}
             onSendAndBlock={() => {
               send("block");
             }}
-            blockOnly={blockOnlyAct(subject.authorId, blockRunner, finish)}
+            blockOnly={blockOnlyAct(
+              subject.authorId,
+              blockRunner,
+              blockKey,
+              finish,
+            )}
           />
         </SheetFooter>
       </form>
     </Sheet>
   );
+}
+
+/**
+ * Round 42: the receipt an intimate-image report leaves in place of the
+ * form.
+ */
+function ReceiptSheet({
+  open,
+  onFinish,
+}: Readonly<{ open: boolean; onFinish: () => void }>): JSX.Element {
+  // The native close hands focus back to the Report link, which leads
+  // nowhere now; it moves on once that has happened (round 42).
+  const closeReceipt = () => {
+    onFinish();
+    globalThis.setTimeout(focusPageHeading, 0);
+  };
+  return (
+    <Sheet
+      open={open}
+      onClose={closeReceipt}
+      kicker="Report sent"
+      label="Thanks for telling us."
+    >
+      <IntimateReceipt onDone={closeReceipt} />
+    </Sheet>
+  );
+}
+
+/**
+ * Whether the in-flight send is the one this button made (R54·166.6).
+ */
+function isSentBy(
+  isPending: boolean,
+  sentBy: "report" | "block" | undefined,
+  which: "report" | "block",
+): boolean {
+  return isPending && sentBy === which;
 }
 
 /**
@@ -574,18 +600,28 @@ function ConsequenceLine({
 }
 
 /**
+The block press, as the route hands it in: the runner, and its key.
+*/
+type BlockRunner = (input: {
+  data: { userId: string; idempotencyKey: string };
+}) => Promise<unknown>;
+
+/**
  * R55·214's block with no report and no reason, as an act for its
- * confirm, or nothing where there is nobody to block or no way to.
+ * confirm, or nothing where there is nobody to block or no way to. Every
+ * try of one press sends one key; a block that landed takes a fresh one,
+ * so a later block from the same sheet, after an Unblock, is its own.
  */
 function blockOnlyAct(
   userId: string | undefined,
-  blockRunner:
-    ((input: { data: { userId: string } }) => Promise<unknown>) | undefined,
+  blockRunner: BlockRunner | undefined,
+  key: ReturnType<typeof useIdempotencyKey>,
   onBlocked: () => void,
 ): (() => Promise<void>) | undefined {
   if (userId === undefined || blockRunner === undefined) return undefined;
   return async () => {
-    await blockRunner({ data: { userId } });
+    await blockRunner({ data: { userId, idempotencyKey: key.idempotencyKey } });
+    key.rotate();
     onBlocked();
   };
 }

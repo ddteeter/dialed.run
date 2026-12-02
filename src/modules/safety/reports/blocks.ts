@@ -20,9 +20,12 @@ import { and, count, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { blocks, follows, userProfiles } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
+import { doesStillStandAfter } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { counted } from "../limits";
 
 function db() {
@@ -40,17 +43,33 @@ export class SelfBlockError extends Error {
  * blocked is a no-op, not an error, because the UI offers no way to tell
  * and a retried submit must not fail (law 8b).
  *
+ * **A press's key outlives the block** (design 324, #1405): a Block from a
+ * screen carries one, written in the block's batch and kept after an
+ * Unblock, so a late duplicate of the press after the runner unblocked
+ * (and the two followed each other again) finds it and changes nothing.
+ *
  * **A conditional insert** (design 232): a row is written only for a
  * runner who exists (has a profile, as anyone a runner can see does), so
- * an invented id writes nothing. There is no cap on how many (owner,
- * 2026-11-16): a real block is one small row.
+ * an invented id writes nothing, and keeps no key. There is no cap on how
+ * many (owner, 2026-11-16): a real block is one small row.
  */
 export async function blockRunner(
   blockerId: string,
   blockedId: string,
+  key?: string,
 ): Promise<void> {
   if (blockerId === blockedId) throw new SelfBlockError();
-  const database = db();
+  const database = primaryCoreDb();
+  const press =
+    key === undefined
+      ? undefined
+      : { userId: blockerId, kind: "block" as const, key };
+  if (
+    press !== undefined &&
+    (await keyedTarget(database, press)) !== undefined
+  ) {
+    return;
+  }
   // The pair's follows, in either direction. Built before the batch so the
   // predicate is not nested inside the batch call.
   const pairFollows = or(
@@ -75,6 +94,17 @@ export async function blockRunner(
     // batch-unguarded -- a pair with no follow between them has none to end,
     // and they end only where the block before it stands (`blockStands`)
     database.delete(follows).where(and(pairFollows, blockStands)),
+    ...(press === undefined
+      ? []
+      : [
+          // batch-unguarded -- a runner who is not there was blocked by
+          // nothing, so the key names nothing either (`runnerExists`)
+          keyRow(database, {
+            ...press,
+            targetId: blockedId,
+            while: runnerExists,
+          }),
+        ]),
   ]);
 }
 
@@ -106,12 +136,23 @@ function followBetween(followerId: string, followeeId: string) {
  * Unblocks, taking effect immediately. W2: "Unblocking takes effect
  * immediately and doesn't re-follow anyone" — so this touches `blocks` and
  * nothing else. Restoring a follow would be inventing an intent.
+ *
+ * **Held to the block W2 listed** (design 324, #1405), by when it was
+ * made: a late duplicate of an Unblock, after the runner blocked them
+ * again, is refused and leaves the new block. The roster read the time
+ * after the block was made, so only a block, a load, the press and a
+ * second block all in one second could share it. A block that is gone
+ * (a retry of an Unblock that landed) is done.
  */
 export async function unblockRunner(
   blockerId: string,
-  blockedId: string,
+  shown: Readonly<{ userId: string; blockedAt: number }>,
 ): Promise<void> {
-  await db().delete(blocks).where(blockBetween(blockerId, blockedId));
+  const pair = blockBetween(blockerId, shown.userId);
+  const asShown = and(pair, eq(blocks.createdAt, shown.blockedAt));
+  if (await doesStillStandAfter(db(), blocks, { asShown, stands: pair })) {
+    throw changedSinceLoaded();
+  }
 }
 
 /**

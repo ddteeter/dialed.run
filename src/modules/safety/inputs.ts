@@ -89,8 +89,23 @@ export const fileReportInput = z.discriminatedUnion("subjectType", [
 ]);
 export type FileReportValues = z.infer<typeof fileReportInput>;
 
+/**
+ * R55·214's Block without reporting: the runner, and the key the sheet
+ * minted when it opened (law 8b), which outlives the block, so a late
+ * duplicate after an Unblock blocks nothing (#1405).
+ */
 export const blockRunnerInput = z.object({
   userId: rowIdSchema,
+  idempotencyKey: ulidSchema,
+});
+
+/**
+ * W2's Unblock: the runner, and when the block was made as the roster
+ * listed it, so a late duplicate after a second block is refused (#1405).
+ */
+export const unblockRunnerInput = z.object({
+  userId: rowIdSchema,
+  blockedAt: seenTimeSchema,
 });
 
 /**

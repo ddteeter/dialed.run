@@ -28,6 +28,7 @@ import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { DELETION_GRACE_S } from "../../../lib/contracts";
 import { homeZoneOf, proseDayLabel } from "../../../lib/dates";
 import type { ViewerZone } from "../../../lib/dates";
+import { doesStillStandAfter } from "../../../lib/sql/held-delete";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { emailDebt } from "../../email";
@@ -246,19 +247,13 @@ export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
     eq(accountDeletions.cause, "asked"),
     isNull(accountDeletions.closedUnder18At),
   );
-  // One batch: the read sees exactly what the delete left, so a claim
-  // still there is one the runner can no longer keep.
-  const [, left] = await db.batch([
-    // batch-unguarded -- the read after it sees what this left: a claim still
-    // there is one the purge started on or the Desk's age closure holds
-    // (`too-late`), and no claim at all is kept already
-    db.delete(accountDeletions).where(theirsToKeep),
-    db
-      .select({ userId: accountDeletions.userId })
-      .from(accountDeletions)
-      .where(mine),
-  ]);
-  return left.length === 0 ? "kept" : "too-late";
+  // A claim still there is one the purge started on or the Desk's age
+  // closure holds (`too-late`), and no claim at all is kept already.
+  const isHeld = await doesStillStandAfter(db, accountDeletions, {
+    asShown: theirsToKeep,
+    stands: mine,
+  });
+  return isHeld ? "too-late" : "kept";
 }
 
 /**
