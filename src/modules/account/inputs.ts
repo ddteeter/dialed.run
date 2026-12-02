@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import {
+  changeEmailSchema,
   requestAccessSchema,
   themeChoiceSchema,
   usernameInput,
@@ -44,8 +45,6 @@ export const accessConfirmInput = z.object({
   token: z.string().min(1).max(128),
 });
 
-export { changeEmailSchema as changeEmailInput } from "../../lib/contracts";
-
 /**
  * D7's New code (undrawn beyond "a label, a uses limit"): the label names
  * who it is for, and the limit is a whole number from 1 to 100.
@@ -79,6 +78,13 @@ export const requestAccessInput = requestAccessSchema.extend({
   turnstileToken: turnstileTokenSchema,
   ...idempotentPress.shape,
 });
+
+/**
+ * ACC-8's change as the server takes it: the form's fields and the press's
+ * key (law 8b, #1408), so a late duplicate sends no second link over a
+ * later request's.
+ */
+export const changeEmailPress = changeEmailSchema.extend(idempotentPress.shape);
 
 /**
 One request or one code, by id — D7's row actions.

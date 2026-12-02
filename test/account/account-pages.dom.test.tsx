@@ -15,7 +15,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { EMAIL_UNCONFIRMED_CODE } from "../../src/lib/auth-signal";
 import { currentPasswordLimited } from "../../src/lib/contracts";
@@ -1069,13 +1069,29 @@ function renderChange(
     answer?: ChangeResult;
   }> = {},
 ) {
-  const request = vi.fn(() =>
-    Promise.resolve(options.answer ?? ({ status: "sent" } as const)),
+  const request = vi.fn<(input: { data: ChangeSent }) => Promise<ChangeResult>>(
+    () => Promise.resolve(options.answer ?? ({ status: "sent" } as const)),
   );
   render(
     <ChangeEmail current="old@example.com" request={request} viewer={OWED} />,
   );
   return { request, user: userEvent.setup() };
+}
+
+/**
+What ChangeEmail sends: the fields, and the press's key (law 8b).
+*/
+interface ChangeSent {
+  email: string;
+  currentPassword: string;
+  idempotencyKey: string;
+}
+
+/**
+The key each request carried, in order.
+*/
+function keysSent(request: Mock<(input: { data: ChangeSent }) => unknown>) {
+  return request.mock.calls.map(([input]) => input.data.idempotencyKey);
 }
 
 const newEmailField = () => screen.getByRole("textbox", { name: "New email" });
@@ -1125,9 +1141,13 @@ describe("ChangeEmail (ACC-8)", () => {
     await fillChange(user, "new@example.com");
     await user.click(sendLink());
 
-    expect(request).toHaveBeenCalledWith({
-      data: { email: "new@example.com", currentPassword: PASSWORD },
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0]?.[0].data).toMatchObject({
+      email: "new@example.com",
+      currentPassword: PASSWORD,
     });
+    // With the press's key, minted when the form mounted (law 8b).
+    expect(keysSent(request)[0]).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     const sent = await screen.findByText(/^Sent ✓/u);
     expect(sent.closest("p")).toHaveTextContent(
       "Sent ✓ Open the link we sent to the new address. Your email stays old@example.com until you do.",
@@ -1179,6 +1199,27 @@ describe("ChangeEmail (ACC-8)", () => {
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("resends a press's key on Try again, and sends a new one once a link has gone (#1408)", async () => {
+    const { request, user } = renderChange({
+      answer: { status: "limited", until: UNTIL },
+    });
+    await fillChange(user, "new@example.com");
+    await user.click(sendLink());
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    request.mockResolvedValue({ status: "sent" });
+    await user.click(sendLink());
+    await screen.findByText(/^Sent ✓/u);
+    await user.click(sendLink());
+
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(4);
+    });
+    const [first, retried, sent, next] = keysSent(request);
+    expect(retried).toBe(first);
+    expect(sent).toBe(first);
+    expect(next).not.toBe(sent);
   });
 
   it("bands the runner's own hourly count of address changes", async () => {

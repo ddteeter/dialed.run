@@ -1349,6 +1349,80 @@ describe("requestEmailChange", () => {
     });
   });
 
+  it("sends nothing again for a late duplicate of a press, and leaves a later request's link (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const first = change(userId, "first@example.com");
+    await requestEmailChange(db, first, mail, later.owed, NOW);
+    await requestEmailChange(
+      db,
+      change(userId, "second@example.com"),
+      mail,
+      later.owed,
+      NOW,
+    );
+    await later.settled();
+    const counted = await db.select().from(rateLimits);
+
+    expect(
+      await requestEmailChange(db, first, mail, later.owed, NOW),
+    ).toStrictEqual({ status: "sent" });
+    await later.settled();
+
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([
+      "first@example.com",
+      "second@example.com",
+    ]);
+    // The second request's link still stands, and no count was spent.
+    expect(
+      await readEmailLink(db, tokenIn(mail.sent[1]), CONFIRM_PURPOSES),
+    ).toMatchObject({ email: "second@example.com" });
+    expect(await db.select().from(rateLimits)).toStrictEqual(counted);
+  });
+
+  it("owes no second notice for a late duplicate naming a taken address (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const held = await seedUser({
+      email: `held-${newUlid().toLowerCase()}@example.com`,
+    });
+    const press = change(userId, held.email);
+
+    const answers = [
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+    ];
+    expect(answers).toStrictEqual([{ status: "sent" }, { status: "sent" }]);
+
+    await later.settled();
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("keys only a press that sent: the same press with the right password then goes (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const press = change(userId, "fresh@example.com");
+
+    await requestEmailChange(
+      db,
+      { ...press, checkPassword: () => Promise.resolve({ status: "wrong" }) },
+      mail,
+      later.owed,
+      NOW,
+    );
+    expect(
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+    ).toStrictEqual({ status: "sent" });
+
+    await later.settled();
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([
+      "fresh@example.com",
+    ]);
+  });
+
   it("reports a link that would not send, and keeps the link's row (SA-L18)", async () => {
     const mail = fakeMail();
     mail.failing(true);
@@ -1548,6 +1622,8 @@ function change(
     userId,
     newEmail,
     currentPassword: TYPED,
+    // A press of its own each time, unless a test repeats one.
+    idempotencyKey: newUlid(),
     checkPassword: check,
   };
 }

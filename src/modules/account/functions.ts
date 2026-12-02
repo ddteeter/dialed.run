@@ -45,7 +45,7 @@ import { confirmDeletionLink, readDeletionLanding } from "./data/deletion-link";
 import {
   acceptTermsInput,
   accessConfirmInput,
-  changeEmailInput,
+  changeEmailPress,
   claimUsernamePress,
   keepMyAccountInput,
   keepPlaceholderInput,
@@ -245,7 +245,7 @@ export const confirmEmailFn = createServerFn({ method: "POST" })
  * current password is proved.
  */
 export const requestEmailChangeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => changeEmailInput.parse(data))
+  .validator((data: unknown) => changeEmailPress.parse(data))
   .handler(async ({ data }) =>
     requestEmailChange(
       primaryCoreDb(),
@@ -254,6 +254,7 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
         userId: await verifiedUserId(),
         newEmail: data.email,
         currentPassword: data.currentPassword,
+        idempotencyKey: data.idempotencyKey,
         checkPassword: checkCurrentPassword,
       },
       emailDepsFromEnv(),

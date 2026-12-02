@@ -1307,6 +1307,7 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "garment_photo",
         // A product correction's filing; its target is the product.
         "correction",
+        "email_change",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

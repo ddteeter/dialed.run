@@ -527,7 +527,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "account/functions.ts confirmDeletionLinkFn": "claim",
   "account/functions.ts confirmEmailFn": "claim",
-  "account/functions.ts requestEmailChangeFn": { open: 1408 },
+  "account/functions.ts requestEmailChangeFn": { key: "changeEmailPress" },
   "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },

@@ -9,6 +9,7 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
+  changeEmailPress,
   claimUsernamePress,
   codeRevisionInput,
   keepMyAccountInput,
@@ -251,5 +252,22 @@ describe("keepMyAccountInput (#1408)", () => {
     for (const purgeAfter of [undefined, -1, 1.5]) {
       expect(keepMyAccountInput.safeParse({ purgeAfter }).success).toBe(false);
     }
+  });
+});
+
+describe("changeEmailPress (#1408)", () => {
+  const fields = { email: "new@example.com", currentPassword: "typed-one" };
+
+  it("takes the form's fields and the press's key", () => {
+    expect(
+      changeEmailPress.parse({ ...fields, idempotencyKey: "press-1" }),
+    ).toStrictEqual({ ...fields, idempotencyKey: "press-1" });
+  });
+
+  it("refuses a change that carries no key", () => {
+    expect(changeEmailPress.safeParse(fields).success).toBe(false);
+    expect(
+      changeEmailPress.safeParse({ ...fields, idempotencyKey: "" }).success,
+    ).toBe(false);
   });
 });
