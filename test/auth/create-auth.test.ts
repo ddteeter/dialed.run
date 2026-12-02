@@ -219,6 +219,19 @@ describe("the deployment's origin", () => {
     ["a bare host", "dialed.run"],
     ["a scheme with no host", "https://"],
     ["another scheme to this machine", "ftp://localhost"],
+    // An origin and nothing else (#1288): every email link is built on it.
+    ["a path", "https://dialed.run/app"],
+    ["a trailing slash", "https://dialed.run/"],
+    [
+      "a trailing slash to this machine",
+      ["http:", "//localhost:3000/"].join(""),
+    ],
+    ["a query", "https://dialed.run?x=1"],
+    ["an empty query", "https://dialed.run?"],
+    ["a fragment", "https://dialed.run#top"],
+    ["user info", "https://admin@dialed.run"],
+    ["the default port spelled out", "https://dialed.run:443"],
+    ["an upper-case host", "https://Dialed.run"],
   ])("refuses %s", (_label, origin) => {
     expect(() => deploymentOrigin(origin)).toThrow(
       /^BETTER_AUTH_URL is not an https origin, or http on this machine: auth will not start$/u,

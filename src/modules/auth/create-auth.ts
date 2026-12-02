@@ -180,10 +180,13 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
 
 /**
  * An origin auth may run on: an https one, spelled as `deploymentPosture`
- * reads it, or plain http on this machine.
+ * reads it, or plain http on this machine. An origin and nothing else,
+ * spelled as the URL standard spells it: every email link is built on it,
+ * so a path, a trailing `/`, a query or a fragment would point each one
+ * somewhere wrong (#1288).
  */
 function isServedOrigin(origin: string): boolean {
-  if (!URL.canParse(origin)) return false;
+  if (!URL.canParse(origin) || new URL(origin).origin !== origin) return false;
   if (deploymentPosture(origin).secureCookies) return true;
   return (
     origin.startsWith("http://") && LOCAL_HOSTS.has(new URL(origin).hostname)
