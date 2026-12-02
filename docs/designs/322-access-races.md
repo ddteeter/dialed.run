@@ -36,8 +36,7 @@ for any try.
 
 The marketing site's cross-site POST (`/api/access-requests`) sends no
 key. It writes `NULL`, which a unique index never matches, so that path
-behaves as it does today. A follow-up issue asks the site's form to send
-one.
+behaves as it does today. #1462 asks the site's form to send one.
 
 **Origin (#1288).** `isServedOrigin` also requires
 `new URL(origin).origin === origin`. That refuses a path (a trailing `/`
@@ -79,8 +78,8 @@ runner sees changes.
 ## Issues
 
 - Closes: #1279, #1411, #1280, #1288.
-- Opens: the marketing site's request form sends no idempotency key
-  (number in the PR).
+- Opens: #1462, the marketing site's request form sends no idempotency
+  key.
 
 ## Open questions
 

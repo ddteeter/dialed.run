@@ -25,26 +25,46 @@ describe("resendInput", () => {
 });
 
 describe("requestAccessInput", () => {
-  it("keeps the turnstile token alongside the request's own fields", () => {
+  it("keeps the turnstile token and the form's key alongside the request's own fields", () => {
     expect(
       requestAccessInput.parse({
         email: "a@b.com",
         note: "",
         turnstileToken: "tok",
+        idempotencyKey: "k",
       }),
-    ).toStrictEqual({ email: "a@b.com", note: "", turnstileToken: "tok" });
+    ).toStrictEqual({
+      email: "a@b.com",
+      note: "",
+      turnstileToken: "tok",
+      idempotencyKey: "k",
+    });
   });
 
   it("is optional, and accepts a token far short of the 2048 cap", () => {
-    const parsed = requestAccessInput.parse({ email: "a@b.com", note: "" });
+    const parsed = requestAccessInput.parse({
+      email: "a@b.com",
+      note: "",
+      idempotencyKey: "k",
+    });
     expect(parsed.turnstileToken).toBeUndefined();
     expect(
       requestAccessInput.safeParse({
         email: "a@b.com",
         note: "",
         turnstileToken: "short-token",
+        idempotencyKey: "k",
       }).success,
     ).toBe(true);
+  });
+
+  it("refuses a request with no key, or an empty one (law 8b, #1280)", () => {
+    for (const keyed of [{}, { idempotencyKey: "" }]) {
+      expect(
+        requestAccessInput.safeParse({ email: "a@b.com", note: "", ...keyed })
+          .success,
+      ).toBe(false);
+    }
   });
 });
 

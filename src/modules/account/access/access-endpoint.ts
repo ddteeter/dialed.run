@@ -116,6 +116,8 @@ export async function receiveAccessRequest(
       },
       isLimited: deps.isLimited,
       blockedRegion: blockedRegionOf(request),
+      // M5 sends no key yet (#1462), so each of its requests is new.
+      idempotencyKey: undefined,
     },
     deps.verify,
     deps.mail,
