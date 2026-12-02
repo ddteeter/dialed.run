@@ -66,6 +66,8 @@ const MERINO: ExtractedProduct = {
   windResistant: false,
   waterResistant: true,
   categoryHint: "top",
+  type: "tee",
+  layer: "base",
 };
 
 describe("applyExtraction: filling", () => {
@@ -81,6 +83,8 @@ describe("applyExtraction: filling", () => {
         "windResistant",
         "waterResistant",
         "categoryHint",
+        "type",
+        "layer",
       ],
       refreshed: [],
       kept: [],
@@ -97,6 +101,8 @@ describe("applyExtraction: filling", () => {
     expect(row.windResistant).toBe(false);
     expect(row.waterResistant).toBe(true);
     expect(row.categoryHint).toBe("top");
+    expect(row.type).toBe("tee");
+    expect(row.layer).toBe("base");
     expect(row.extractionStatus).toBe("done");
 
     // The ledger: the full find, the rung, and the precedence record.
@@ -110,6 +116,8 @@ describe("applyExtraction: filling", () => {
         windResistant: false,
         waterResistant: true,
         categoryHint: "top",
+        type: "tee",
+        layer: "base",
       },
     });
   });

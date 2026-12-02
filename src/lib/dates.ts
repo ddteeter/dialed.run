@@ -393,6 +393,25 @@ export function viewerClockLabel(
 }
 
 /**
+ * When a day-long window ends, on the viewer's clock (design 318, #1421):
+ * "8:00 PM" when that is later on the viewer's today, "8:00 PM tomorrow"
+ * when it is not — the day compared in their zone, never UTC's — and
+ * "8:00 PM UTC tomorrow" on a UTC clock. A window of at most a day ends
+ * today or tomorrow, so nothing further is said.
+ */
+export function viewerClockDayLabel(
+  epochSeconds: number,
+  viewer: ViewerZone | undefined,
+  now: number,
+): string {
+  const zone = clockZoneOf(viewer);
+  const clock = viewerClockLabel(epochSeconds, viewer);
+  return calendarDay(epochSeconds, zone) === calendarDay(now, zone)
+    ? clock
+    : `${clock} tomorrow`;
+}
+
+/**
  * The zone a run is read in: where it was observed (R-96), else its
  * runner's saved place, else none, which reads as UTC (owner, 2026-11-20,
  * #925). Each is kept only if `Intl` accepts it, since both are written

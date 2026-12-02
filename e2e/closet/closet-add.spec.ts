@@ -37,6 +37,8 @@ test("F puts what it is before its link, and draws its own ▾", async ({
   await page.setViewportSize(PHONE);
   await page.goto("/closet/new");
   await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   const category = page.getByLabel("Category");
   await expect(category).toBeVisible();
   // Round 35 #52b: what it is comes first, at every width — and round 43
@@ -79,6 +81,8 @@ test("F's product link: a non-link is refused on leaving the box, a shortener at
   const name = `Pegasus ${String(Date.now()).slice(-6)}`;
   await page.goto("/closet/new");
   await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await page.getByLabel("Category").selectOption("shoes");
   await page.getByLabel("Brand").fill("Nike");
   await page.getByLabel("Model / name").fill(name);
@@ -115,6 +119,8 @@ test("W3 · Pick another swaps the photo in place, and that one is attached", as
 }) => {
   await page.goto("/closet/new");
   await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   const well = page.locator("[data-part='photo-well']");
   await page.setInputFiles('[data-part="photo-well"] input[type="file"]', {
     name: "houdini-first.png",
@@ -184,9 +190,11 @@ test("F at the desk · what is already in your closet, by category and type", as
   try {
     await page.goto("/closet/new");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Add a garment" }),
+      page.getByRole("heading", { level: 1, name: "Add a piece" }),
     ).toBeVisible();
     await hydrated(page);
+    // Design 390.1: F opens on the paste; this spec is about F itself.
+    await page.getByRole("button", { name: "Add by hand" }).click();
     // Round 26 #9: the way back reads "← Closet".
     await expect(
       page.getByRole("link", { name: "Closet" }).first(),
@@ -242,6 +250,8 @@ test("F · a brand written in katakana saves like any other (R-137)", async ({
   try {
     await page.goto("/closet/new");
     await hydrated(page);
+    // Design 390.1: F opens on the paste; this spec is about F itself.
+    await page.getByRole("button", { name: "Add by hand" }).click();
     await page.getByLabel("Brand").fill("ミズノ");
     await page.getByLabel("Model / name").fill("ウエーブライダー 28");
     await page.getByLabel("Category").selectOption("shoes");

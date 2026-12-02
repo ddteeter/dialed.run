@@ -51,6 +51,7 @@ import type { TempRange } from "../../lib/contracts/thermal";
 import { estimateTempRange } from "../../lib/contracts/thermal";
 import { isUnconfirmed } from "../account/verification";
 import { enqueueEnrichment } from "../enrichment";
+import { readingProductIds } from "../enrichment/link-reads";
 import {
   outboxInsert,
   oweOutbox,
@@ -753,6 +754,11 @@ export interface ClosetItemView {
   effective: EffectiveAttributes;
   tempRange: TempRange | undefined;
   performance: ItemPerformance | undefined;
+  /**
+   * Whether the piece's link is still being read (Design 390.2): saved
+   * mid-read, its tile reads [READING] until the read is done.
+   */
+  reading: boolean;
 }
 
 export interface ClosetListing {
@@ -776,7 +782,7 @@ function toItemView(
   row: WardrobeItemRow,
   defaults: ProductAttributeDefaults | undefined,
   performance: ItemPerformance | undefined,
-): ClosetItemView {
+): Omit<ClosetItemView, "reading"> {
   const effective = mergeWithProductDefaults(row, defaults);
   return {
     item: row,
@@ -799,8 +805,9 @@ export function shouldIncludeByPerformanceFilter(
 
 /**
  * Rows as the closet shows them: each with its product's defaults merged
- * in, its working range, and its record. One read of the defaults for
- * every linked product and one of the runner's history, however many rows.
+ * in, its working range, its record, and whether its link is still being
+ * read. One read of the defaults for every linked product, one of the
+ * runner's history and one of the reads, however many rows.
  * Shared by C's listing and F's "Already in your closet".
  */
 export async function viewsOf(
@@ -811,12 +818,13 @@ export async function viewsOf(
   // Stryker disable next-line MethodExpression
   const linkedProductIds = rows.map((row) => row.productId).filter(isLinked);
   const productIds = [...new Set(linkedProductIds)];
-  const [defaultsByProduct, performanceByItem] = await Promise.all([
+  const [defaultsByProduct, performanceByItem, reading] = await Promise.all([
     getProductAttributeDefaultsBulk(db, productIds),
     computeUserPerformance(db, userId),
+    readingProductIds(db, productIds),
   ]);
-  return rows.map((row) =>
-    toItemView(
+  return rows.map((row) => ({
+    ...toItemView(
       row,
       // Equivalent mutant: `Map#get` of a null key answers undefined, so
       // both arms agree. The check says the intent — an unlinked item has
@@ -825,7 +833,8 @@ export async function viewsOf(
       row.productId === null ? undefined : defaultsByProduct.get(row.productId),
       performanceByItem.get(row.id),
     ),
-  );
+    reading: reading.has(row.productId),
+  }));
 }
 
 export async function listItems(
@@ -857,7 +866,10 @@ export async function listItems(
   return { items: views, totalCount: rows.length };
 }
 
-export interface ItemDetail extends ClosetItemView {
+/**
+ * A piece's own page. No `reading`: [READING] is the closet tile's (390.2).
+ */
+export interface ItemDetail extends Omit<ClosetItemView, "reading"> {
   productDefaults: ProductAttributeDefaults | undefined;
   /**
    * Design round 10 §AG. Read here and not in `listItems`, because the
@@ -1110,7 +1122,7 @@ export interface OverSharedRows {
  * and the whole save would fail rather than a bad hint being ignored.
  */
 export async function productLinkFor(
-  db: Db,
+  db: PrimaryCoreDb,
   typed: Readonly<{
     brand: string;
     name: string;
@@ -1122,13 +1134,22 @@ export async function productLinkFor(
   const claim = await claimSharedRows(db, createdBy, typed.brand, typed.name);
   if (!claim.isAllowed) return { until: claim.until };
   const link = typed.productUrl ?? undefined;
+  const allowedLink = (await isDeniedLink(link)) ? undefined : link;
   const { product } = await resolveProduct(db, {
     brandName: typed.brand,
     productName: typed.name,
-    sourceUrl: (await isDeniedLink(link)) ? undefined : link,
+    sourceUrl: allowedLink,
     createdBy,
   });
-  await enqueueEnrichment(db, product, createdBy, captureException);
+  // The link's read, when it was pasted first (design 318), else the
+  // product's own enrichment.
+  await enqueueEnrichment(
+    db,
+    product,
+    createdBy,
+    captureException,
+    allowedLink,
+  );
   const allowed: readonly string[] = garmentTypesFor(typed.category);
   // Equivalent mutant on the null check: `allowed.includes(null)` is already
   // false, so dropping it changes no answer. It is here because `includes`

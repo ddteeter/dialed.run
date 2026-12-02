@@ -7,6 +7,7 @@
 export {
   claimEmailSend,
   claimLimit,
+  claimRateLimit,
   claimRunnerChange,
   claimSignInTry,
   countLimit,

@@ -1,0 +1,137 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+
+import type { PrimaryCoreDb } from "../../../env";
+import { linkReads, productSnapshots } from "../../../db/schema-core";
+import { firstColumnWhere } from "../../../lib/sql/keyed-read";
+import { applyExtraction, fillPiecesSavedSince } from "../../products";
+import { recordSnapshot } from "../snapshot";
+import { storedExtraction } from "./fill";
+import { isWithinDeadline } from "./state";
+
+type ReadRow = typeof linkReads.$inferSelect;
+
+/**
+ * A finished read, applied to the product a save named (design 318): its
+ * page recorded against the product, so the page is not fetched twice, and
+ * what it found written through `applyExtraction`, whose ledger keeps
+ * every field a person typed or corrected.
+ *
+ * The snapshot's time is the read's claim: the fetch followed it within
+ * the deadline, and `product_snapshots` wants a time for its order, not a
+ * receipt.
+ *
+ * **The snapshot goes last**, so it says the read was applied whole
+ * (`applyIfOwed`): an apply that throws first (`ExtractionConflictError`,
+ * safe to run again) leaves none, and the queue's retry applies it.
+ */
+export async function applyReadTo(
+  db: PrimaryCoreDb,
+  read: ReadRow,
+  productId: string,
+): Promise<void> {
+  const rung = read.rung ?? "none";
+  await applyExtraction(db, productId, storedExtraction(read.extracted), rung);
+  if (read.snapshotR2Key !== null) {
+    await recordSnapshot(db, {
+      productId,
+      url: read.url,
+      r2Key: read.snapshotR2Key,
+      rung,
+      fetchedAt: (read.claimedAt ?? read.createdAt) * 1000,
+    });
+  }
+}
+
+/**
+ * A finished read, applied to the product a save named while it ran, and
+ * the type and layer of the pieces saved meanwhile filled, if it is still
+ * inside its deadline and not applied already: the consumer's
+ * last step, and a redelivery's whole job when the apply threw after the
+ * read was marked `done`. Applied is its page recorded against the
+ * product, which `applyReadTo` writes last. A read with no stored page
+ * has no such mark, and only the delivery that finished it applies it.
+ */
+export async function applyIfOwed(
+  db: PrimaryCoreDb,
+  read: ReadRow,
+  now: number,
+): Promise<void> {
+  const { productId, snapshotR2Key } = read;
+  if (
+    productId === null ||
+    snapshotR2Key === null ||
+    !isWithinDeadline(read.claimedAt, now)
+  )
+    return;
+  await applyUnlessRecorded(db, read, productId);
+  // The pieces saved while it ran take what has no default (390.2).
+  await fillPiecesSavedSince(db, productId, read.claimedAt ?? read.createdAt);
+}
+
+/**
+ * `applyReadTo`, unless the read's page is already recorded against the
+ * product, which it writes last: a redelivery, or a save replayed under
+ * its key, applies nothing twice. A read with no stored page has no mark
+ * and is applied.
+ */
+async function applyUnlessRecorded(
+  db: PrimaryCoreDb,
+  read: ReadRow,
+  productId: string,
+): Promise<void> {
+  // `IS`, not `=`, so a read with no page needs no branch of its own: a
+  // snapshot's key is never null, so `IS NULL` finds nothing and the read
+  // is applied.
+  const thisPage = and(
+    eq(productSnapshots.productId, productId),
+    sql`${productSnapshots.r2Key} IS ${read.snapshotR2Key}`,
+  );
+  const recorded = await firstColumnWhere(
+    db,
+    productSnapshots,
+    productSnapshots.id,
+    thisPage,
+  );
+  if (recorded !== undefined) return;
+  await applyReadTo(db, read, productId);
+}
+
+/**
+ * What a save does with its link's read: `applied` when the read had
+ * finished with an answer (named and applied now), `waiting` when it is
+ * still running and names this product (the consumer applies it if it
+ * lands inside the deadline), and `none` when there is no read to use, so
+ * the product's own enrichment is asked for as it always was. A running
+ * read that names another product is `none`: the consumer applies only to
+ * the product it names.
+ *
+ * A read that finished with no extraction (the seeded rows, which only
+ * point at a product) is `none`: applying an empty answer would mark the
+ * product read and stop its own enrichment ever running.
+ *
+ * **What the naming returns decides**, not the row read before it: a read
+ * the consumer finished in between had no product to apply to, so the
+ * save applies it.
+ */
+export async function useReadOnSave(
+  db: PrimaryCoreDb,
+  read: ReadRow | undefined,
+  productId: string,
+): Promise<"applied" | "waiting" | "none"> {
+  if (read === undefined || read.status === "failed") return "none";
+  if (read.status === "done" && read.extracted === null) return "none";
+  // The read's first product stays: it is the shared row a later paste of
+  // the link fills from.
+  const [named] = await db
+    .update(linkReads)
+    .set({ productId })
+    .where(and(eq(linkReads.id, read.id), isNull(linkReads.productId)))
+    .returning();
+  const latest = named ?? read;
+  if (latest.status === "failed") return "none";
+  if (latest.status === "pending") {
+    return latest.productId === productId ? "waiting" : "none";
+  }
+  await applyUnlessRecorded(db, latest, productId);
+  return "applied";
+}

@@ -33,6 +33,7 @@ describe("extractionModelFor", () => {
 const requestSchema = z.object({
   model: z.string(),
   provider: z.unknown().optional(),
+  reasoning_effort: z.string().optional(),
 });
 
 function sentBody(fetchImpl: ReturnType<typeof answering>) {
@@ -64,7 +65,8 @@ describe("the choice the eval makes (D-32)", () => {
     });
 
     const body = sentBody(fetchImpl);
-    expect(body.model).toBe("gpt-5.6-luna");
+    expect(body.model).toBe("gpt-6-luna");
+    expect(body.reasoning_effort).toBe("none");
     expect(body.provider).toBeUndefined();
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       "https://api.openai.com/v1/chat/completions",

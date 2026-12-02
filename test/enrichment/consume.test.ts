@@ -6,6 +6,7 @@ import {
   rateLimits,
   gaveUp,
   linkLandings,
+  linkReads,
   products,
   productSnapshots,
 } from "../../src/db/schema-core";
@@ -30,7 +31,7 @@ import {
 import { MAX_OPEN_TAGS } from "../../src/modules/enrichment/html";
 import { pageFailureReason } from "../../src/modules/enrichment/bounds";
 import { UnreadableAnswerError } from "../../src/modules/enrichment/model/chat-completions";
-import type { EnrichJob } from "../../src/modules/enrichment/queue-messages";
+import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import {
   requestEnrichment,
   retryFailedEnrichment,
@@ -422,6 +423,38 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
   });
 
+  it("lets the link go when it lands on the shop's home page, asking no model", async () => {
+    const productId = await pendingProduct();
+    const fetchImpl = redirectingTo("https://shop.example.com/en-us");
+    const deps = depsWith(fetchImpl);
+    const message = jobFor(productId);
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(deps.model.extract).not.toHaveBeenCalled();
+    expect(await snapshotsOf(productId)).toEqual([]);
+    const row = await rowOf(productId);
+    expect(row.extractionStatus).toBe("none");
+    expect(row.sourceUrl).toBeNull();
+    // A dead link, not a denied one.
+    expect(await isDeniedLink(URL_UNDER_TEST)).toBe(false);
+  });
+
+  it("records a denied landing on a site's home page as denied", async () => {
+    await denyDomain("spam.example", newUlid(), "spam");
+    const productId = await pendingProduct();
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(redirectingTo("https://spam.example/")),
+    );
+
+    expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
+  });
+
   it("asks with the link as typed and the page it ended on", async () => {
     const productId = await pendingProduct();
     const isLandingDenied = vi.fn(() => Promise.resolve(false));
@@ -762,6 +795,90 @@ describe("handleEnrichmentDlqBatch", () => {
     );
     expect(message.ack).toHaveBeenCalledTimes(1);
     expect(deps.captureException).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+A pending link read, as a paste leaves it.
+*/
+async function pendingRead(): Promise<string> {
+  const id = newUlid();
+  const now = nowSeconds();
+  await db()
+    .insert(linkReads)
+    .values({
+      id,
+      // The link is unique on link_reads: one read per test.
+      url: `${URL_UNDER_TEST}?read=${id}`,
+      status: "pending",
+      claimedAt: now,
+      createdAt: now,
+    });
+  return id;
+}
+
+async function readRowOf(readId: string) {
+  const [row] = await db()
+    .select()
+    .from(linkReads)
+    .where(eq(linkReads.id, readId));
+  if (row === undefined) throw new Error("read vanished");
+  return row;
+}
+
+function endsPartWay(): never {
+  throw new Error("ended part-way");
+}
+
+describe("what a failed delivery reports, by the kind of job", () => {
+  it("names the product for an enrich job", async () => {
+    const productId = await pendingProduct();
+    const message = jobFor(productId);
+    const deps = { ...depsWith(serving(PAGE)), ladder: endsPartWay };
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.retry).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "ended part-way" }),
+      { queue: "dialed-enrichment", messageId: "m1", productId },
+    );
+  });
+
+  it("names the read for a read-link job, and no product", async () => {
+    const readId = await pendingRead();
+    const message = fakeMessage("m1", { type: "read-link", readId });
+    const deps = { ...depsWith(serving(PAGE)), ladder: endsPartWay };
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.retry).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).toHaveBeenCalledTimes(1);
+    const context: unknown = deps.captureException.mock.calls[0]?.[1];
+    expect(context).toStrictEqual({
+      queue: "dialed-enrichment",
+      messageId: "m1",
+      readId,
+    });
+  });
+});
+
+describe("handleEnrichmentDlqBatch: a read-link job", () => {
+  it("fails a pending read, counts its try, and acks", async () => {
+    const readId = await pendingRead();
+    const message = fakeMessage("m1", { type: "read-link", readId });
+
+    await handleEnrichmentDlqBatch(
+      batchOf("dialed-enrichment-dlq", [message]),
+      depsWith(serving(PAGE)),
+      4,
+    );
+
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(await readRowOf(readId)).toMatchObject({
+      status: "failed",
+      tries: 1,
+    });
   });
 });
 
@@ -1894,9 +2011,9 @@ async function failedWithUnreadPage(): Promise<string> {
 A queue that keeps what it is sent, so a person's ask can be consumed.
 */
 function keepingQueue() {
-  const sent: EnrichJob[] = [];
+  const sent: EnrichmentMessage[] = [];
   const queue = {
-    send: (message: EnrichJob) => {
+    send: (message: EnrichmentMessage) => {
       sent.push(message);
       return Promise.resolve();
     },
@@ -1908,7 +2025,7 @@ function keepingQueue() {
 Every job `sent` delivered once to the consumer.
 */
 async function consumeSent(
-  sent: readonly EnrichJob[],
+  sent: readonly EnrichmentMessage[],
   deps: Parameters<typeof handleEnrichmentBatch>[1],
 ): Promise<void> {
   const messages = sent.map((job, index) =>

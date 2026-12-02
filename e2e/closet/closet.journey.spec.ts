@@ -4,7 +4,8 @@
  * retire confirm), §AH (colour as a constraint), round 26 #9 (Show retired
  * (N)), round 28 #5 (W3 confirm: Check the blur, Use this photo, as the
  * closet's sheet), D-75 (F's TYPE), round 43 #93 and #95 (F's product
- * link, and E's shop page), R-94 (C's rail: GROUP, WORKS AT, COVERAGE,
+ * link, and E's shop page), Design 390.1 (the add opens on the paste: one
+ * piece by hand, one from its link), R-94 (C's rail: GROUP, WORKS AT, COVERAGE,
  * and the phone's chips, design 174), and the tile's photo, record and
  * range with the rail's empty groups left out (round 27 #31b, round 47
  * #112b and #115-117) — one journey, one video.
@@ -69,6 +70,11 @@ test("add garments with product identity -> detail in round 22's order -> retire
   );
   await page.getByRole("link", { name: "Add a piece" }).click();
   await hydrated(page);
+  // Design 390.1: the add opens on the paste, with the two other ways on
+  // under it. Shoes with no page to hand: by hand, today's F.
+  await scene(page, "F · link first: paste one, or add by hand");
+  await expect(page.getByLabel("Paste a product link")).toBeVisible();
+  await page.getByRole("button", { name: "Add by hand" }).click();
   // The click is a client-side navigation, so the hydrated flag is
   // already set from the closet page: wait for F itself before reading it.
   const category = page.getByLabel("Category");
@@ -90,17 +96,22 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await scene(page, "A second piece, another category, same discipline");
   await page.getByRole("link", { name: "Add a piece" }).click();
   await hydrated(page);
+  // Design 390.1: this one has its shop page. Pasted without its scheme,
+  // it is read with https:// (round 43 #93), and F opens on it, the link
+  // leading and every field open while the page is read (390.2).
+  await scene(page, "F · the product link leads: paste it, and F opens on it");
+  await page.getByLabel("Paste a product link").fill("patagonia.com/houdini");
+  await page.getByRole("button", { name: "Continue" }).click();
+  const link = page.getByLabel(/Product link/);
+  await expect(link).toHaveValue("https://patagonia.com/houdini");
+  // What the runner sets is theirs: a read that lands meanwhile fills
+  // only what is still empty, so the steps below hold either way.
   await page.getByLabel("Category").selectOption("top");
   // D-75: round 26's TYPE, under the category, the contract's types.
   await scene(page, "F · TYPE, under the category: what shape it is");
   await page.getByRole("radio", { name: "Jacket" }).check();
   await page.getByLabel("Brand").fill("Patagonia");
   await page.getByLabel("Model / name").fill("Houdini Jacket");
-  // Round 43 #93: a link pasted without its scheme gets https:// on save.
-  await scene(page, "F · the product link, after what it is");
-  const link = page.getByLabel(/Product link/);
-  await link.fill("patagonia.com/houdini");
-  await link.blur();
   await page.getByLabel("Layer").selectOption("outer");
   await page.getByLabel("Weight").selectOption("light");
   await page.getByLabel("Wind resistant").check();

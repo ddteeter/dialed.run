@@ -25,6 +25,7 @@ import { z } from "zod";
 
 import {
   fabricSchema,
+  productLinkSchema,
   garmentCategories,
   garmentSchema,
   layerSchema,
@@ -55,8 +56,10 @@ const formValues = z.object({
   layer: z.union([layerSchema, unanswered]),
   weight: z.union([weightSchema, unanswered]),
   fabric: z.union([fabricSchema, unanswered]),
-  windResistant: z.boolean(),
-  waterResistant: z.boolean(),
+  // Absent is unstated: a switch F sends while its link's read may still
+  // answer it (Design 390.2), so the product's default shows through.
+  windResistant: z.boolean().optional(),
+  waterResistant: z.boolean().optional(),
 });
 
 /**
@@ -105,10 +108,16 @@ function toGarmentInput(values: z.output<typeof formValues>): unknown {
   if (hasGarmentAttribute(category, "fabric") && values.fabric !== "") {
     attributes.fabric = values.fabric;
   }
-  if (hasGarmentAttribute(category, "windResistant")) {
+  if (
+    hasGarmentAttribute(category, "windResistant") &&
+    values.windResistant !== undefined
+  ) {
     attributes.windResistant = values.windResistant;
   }
-  if (hasGarmentAttribute(category, "waterResistant")) {
+  if (
+    hasGarmentAttribute(category, "waterResistant") &&
+    values.waterResistant !== undefined
+  ) {
     attributes.waterResistant = values.waterResistant;
   }
 
@@ -147,3 +156,16 @@ The form's own shape, derived from the schema rather than written beside
 it — a hand-kept copy is a rival truth (CLAUDE.md, "Derive, don't mirror").
 */
 export type GarmentFormValues = z.input<typeof garmentFormSchema>;
+
+/**
+ * F's first step (Design 390.1): one pasted link, checked as the save
+ * checks it (`productLinkSchema`, the same words F's link field shows on
+ * blur) after `withScheme`. An empty box is checked as it is, so Continue
+ * asks for a link; "Add by hand" is the way on without one.
+ */
+export const pasteLinkSchema = z.object({
+  productUrl: z
+    .string()
+    .transform((value) => withScheme(value) ?? value)
+    .pipe(productLinkSchema),
+});

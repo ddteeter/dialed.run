@@ -9,7 +9,7 @@
   "cf.mediaBackupBucket": "The daily copy of garment and kit photos",
   "cf.importsQueue": "ImportJob, and Strava's reminder, revoke and deauthorize jobs",
   "cf.importsDlq": "Import jobs that failed every retry",
-  "cf.enrichmentQueue": "EnrichJob: a product id, not the work",
+  "cf.enrichmentQueue": "EnrichJob or read-link: a row id, not the work",
   "cf.enrichmentDlq": "Enrichment jobs that failed every retry",
   "cf.exportsQueue": "One data export a delivery",
   "cf.exportsDlq": "Exports that failed every retry",
@@ -17,6 +17,6 @@
   "cf.app.cronDaily1200": "The daily digest: re-drives what is still owed and reports what is wrong",
   "cf.app.cronHourly00": "Retries weather for runs still waiting on conditions, with other hourly upkeep",
   "cf.app.cronHourly15": "Retries photo screenings still pending, with other hourly upkeep",
-  "cf.app.cronHourly30": "Re-drives product enrichment still owed, with other hourly upkeep",
+  "cf.app.cronHourly30": "Re-drives product enrichment and link reads still owed, with other hourly upkeep",
   "cf.emailSending": "Cloudflare's email sending: every message the app sends leaves through it"
 }

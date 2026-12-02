@@ -1,6 +1,5 @@
-import type { drizzle } from "drizzle-orm/d1";
-
-import { env } from "../../env";
+import { env, type PrimaryCoreDb } from "../../env";
+import { readRowOf, useReadOnSave } from "./link-reads";
 import { isClaimable, requestEnrichment, type RequestOutcome } from "./request";
 import type { RequestDeps } from "./request";
 import { canSpendRunnerRequest } from "./spend-limit";
@@ -31,15 +30,30 @@ import { canSpendRunnerRequest } from "./spend-limit";
  * request that could claim the product is counted, so re-saving a garment
  * whose product is done or in flight spends nothing. Over the day's count
  * nothing is asked; the garment saves all the same.
+ *
+ * **A link that was read first is not read again** (design 318): when the
+ * save's `link` is the product's source and has a read, the read is
+ * applied to the product, or waits to be, and nothing is queued or
+ * counted (`useReadOnSave`).
  */
 export async function enqueueEnrichment(
-  db: ReturnType<typeof drizzle>,
+  db: PrimaryCoreDb,
   product: Parameters<typeof isClaimable>[0] & Readonly<{ id: string }>,
   requestedBy: string,
   captureException: RequestDeps["captureException"],
+  link?: string,
 ): Promise<RequestOutcome> {
   const productId = product.id;
   try {
+    // Only the product's own page: a link pasted under the name of a
+    // product another page already sources reads some other piece. A save
+    // without a link is "undefined" here, which no source (a URL) can be.
+    if (String(link) === product.sourceUrl) {
+      const read = await readRowOf(db, product.sourceUrl);
+      if ((await useReadOnSave(db, read, productId)) !== "none") {
+        return "skipped";
+      }
+    }
     // In this order: a request that could not go is never counted.
     if (
       !isClaimable(product) ||

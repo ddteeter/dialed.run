@@ -43,7 +43,7 @@ model {
   extend cf.app.closet {
     saveGarment = inRequest 'createItemFn / updateItemFn' {
       technology 'in the request: one attempt, the runner is waiting'
-      description 'Saves a garment; a product link asks for enrichment'
+      description 'Saves a garment; a product link uses its read, or asks for enrichment'
     }
   }
   extend cf.app.enrichment {
@@ -56,7 +56,20 @@ model {
     }
     deadLetter = offQueue 'enrichment dead-letter consumer' {
       technology 'off the queue: after 3 failed retries'
-      description 'Marks the product failed'
+      description 'Marks the product, or the link\'s read, failed'
+    }
+    // A pasted link's read: read before any product is named (design 318).
+    readLink = inRequest 'readProductLinkFn' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'The paste: answers from the link\'s read, or claims one and sends read-link'
+    }
+    readPoll = inRequest 'linkReadQuery' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'What a running read fills now, asked while the form waits'
+    }
+    readConsumer = offQueue 'read-link consumer' {
+      technology 'off the queue: seconds later, at least once'
+      description 'Reads a pasted link\'s page onto its read, and onto the product a save named in time'
     }
   }
   extend cf.app.ops {
@@ -291,6 +304,21 @@ model {
   cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends them again'
   operator -> cf.app.ops.deskRetry 'presses Retry on a given-up product'
   cf.app.ops.deskRetry -[recovery]-> cf.app.enrichment.request 'asks for enrichment again'
+  cf.app.closet.saveGarment -> cf.app.enrichment.linkReads 'uses the link\'s read'
+
+  runner -> cf.app.enrichment.readLink 'pastes a product link'
+  cf.app.enrichment.readLink -> cf.coreDb 'finds or claims the link\'s read'
+  cf.app.enrichment.readLink -[async]-> cf.enrichmentQueue 'sends read-link'
+  cf.enrichmentQueue -[async]-> cf.app.enrichment.readConsumer 'delivers read-link'
+  cf.app.enrichment.readConsumer -> shop 'fetches the page'
+  cf.app.enrichment.readConsumer -> cf.mediaBucket 'stores and reuses the page'
+  cf.app.enrichment.readConsumer -> openai 'asks for what the ladder left blank'
+  cf.app.enrichment.readConsumer -> cf.coreDb 'writes the read: done, and applies it in time'
+  runner -> cf.app.enrichment.readPoll 'asks how the read stands'
+  cf.app.enrichment.readPoll -> cf.coreDb 'reads the read and its product'
+  cf.app.cronHourly30 -[recovery]-> cf.coreDb 'gives up day-old reads'
+  cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends stalled reads again'
+  cf.app.enrichment.deadLetter -[recovery]-> cf.coreDb 'marks the read failed'
 
   runner -> cf.app.feed.followingQuery 'opens the Following feed'
   cf.app.feed.followingQuery -> cf.app.feed.following 'asks for a page'

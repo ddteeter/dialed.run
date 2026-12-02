@@ -670,6 +670,9 @@ export const products = /*#__PURE__*/ sqliteTable(
     // right relationship against the wrong column name, since the two
     // hold different vocabularies.
     type: text("type"),
+    // The layer the product's page reads as (design 318), applied by
+    // enrichment like weight and fabric and lent to a garment's blank.
+    layer: text("layer", { enum: garmentLayers }),
     fabricComposition: text("fabric_composition"),
     fabricParts: text("fabric_parts"),
     weight: text("weight", { enum: garmentWeights }),
@@ -761,6 +764,51 @@ export const productSnapshots = /*#__PURE__*/ sqliteTable(
     // reads, and the Desk's "is there a stored page to re-run" (D6), which
     // had no index and scanned every snapshot.
     index("product_snapshots_product_fetched").on(t.productId, t.fetchedAt),
+  ],
+);
+
+/**
+ * A product link's read, before anyone has named the product (design 318,
+ * owner 2026-12-01). One row per link, as `productLinkSchema` stores it:
+ * F's paste reads here first, and a link whose row has a product is a
+ * catalogue hit. Additive: a new table.
+ *
+ * - **No user id.** The runner's count is in `rate_limits`; the row is the
+ *   shop's page and what was read off it, so the purge has nothing here.
+ * - `extracted` is what the ladder found (`extractedProductSchema`, JSON),
+ *   and `snapshot_r2_key` the page it read, which a save hands to the
+ *   product it names so the page is not fetched twice.
+ * - `product_id` is set when a save names the product, or by the seed for
+ *   a product that already had the link.
+ * - `claimed_at` starts the read's two-minute deadline (390.3); `tries`
+ *   counts the consumer's failed tries for the sweep.
+ */
+export const linkReads = /*#__PURE__*/ sqliteTable(
+  "link_reads",
+  {
+    id: text("id").primaryKey(),
+    url: text("url").notNull(),
+    status: text("status", { enum: ["pending", "done", "failed"] }).notNull(),
+    extracted: text("extracted"),
+    rung: text("rung", {
+      enum: ["jsonld", "shopify", "og", "text", "llm", "none"],
+    }),
+    snapshotR2Key: text("snapshot_r2_key"),
+    productId: text("product_id"),
+    claimedAt: integer("claimed_at"),
+    tries: integer("tries"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    // The paste's lookup, and what makes a link's read one row.
+    uniqueIndex("link_reads_url").on(t.url),
+    // A save's "is this product's read still running", and the closet
+    // tile's [READING].
+    index("link_reads_product").on(t.productId),
+    // The hourly sweep's re-drive: `pending` past its grace, by claim.
+    index("link_reads_pending")
+      .on(t.claimedAt)
+      .where(sql`${t.status} = 'pending'`),
   ],
 );
 

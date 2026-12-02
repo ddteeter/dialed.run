@@ -332,6 +332,10 @@ the run started.
 The flow is the [`enrichmentStory`](https://ddteeter.github.io/dialed.run/#/view/enrichmentStory/) view of the model in
 `docs/diagrams/`, with [`enrichmentExtraction`](https://ddteeter.github.io/dialed.run/#/view/enrichmentExtraction/) for the
 fetch and the read, and [`enrichmentRecovery`](https://ddteeter.github.io/dialed.run/#/view/enrichmentRecovery/) for a lost step.
+A link pasted before the piece is named is read on its own (design 318):
+[`linkReadStory`](https://ddteeter.github.io/dialed.run/#/view/linkReadStory/), with
+[`linkReadRecovery`](https://ddteeter.github.io/dialed.run/#/view/linkReadRecovery/) for a lost step. A save whose link
+has a read uses it rather than asking for enrichment.
 
 Pasted product URL → server function validates https + resolves/creates the
 product row (garment saves immediately, never blocked) → enqueue EnrichJob on
@@ -496,6 +500,7 @@ exception, the human never polls dashboards.
 What picks up a lost step is drawn per flow in the model in
 `docs/diagrams/`: [`importRecovery`](https://ddteeter.github.io/dialed.run/#/view/importRecovery/),
 [`enrichmentRecovery`](https://ddteeter.github.io/dialed.run/#/view/enrichmentRecovery/),
+[`linkReadRecovery`](https://ddteeter.github.io/dialed.run/#/view/linkReadRecovery/),
 [`publicPhotosRecovery`](https://ddteeter.github.io/dialed.run/#/view/publicPhotosRecovery/),
 [`exportRecovery`](https://ddteeter.github.io/dialed.run/#/view/exportRecovery/),
 [`deletionRecovery`](https://ddteeter.github.io/dialed.run/#/view/deletionRecovery/),

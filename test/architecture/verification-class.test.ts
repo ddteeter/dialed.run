@@ -178,6 +178,11 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "closet/functions.ts addFromTapListFn": "unconfirmed",
   "closet/functions.ts uploadPhotoFn": "unconfirmed",
   "closet/functions.ts removePhotoFn": "unconfirmed",
+  // ---- enrichment
+  // Design 318: a read is a shop's page, makes no product, and is counted
+  // per runner; an unconfirmed runner reads too (owner, 2026-12-01).
+  "enrichment/functions.ts readProductLinkFn": "unconfirmed",
+  "enrichment/functions.ts linkReadQuery": "unconfirmed",
   // ---- email
   "email/functions.ts unsubscribeLinkQuery": "sessionless",
   "email/functions.ts unsubscribeFn": "sessionless",
@@ -549,6 +554,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "email/functions.ts saveNotificationSettingsFn": {
     seen: ["notificationSettingsInput", "seenRevision"],
   },
+  // ---- enrichment
+  // Insert-once on the link (`link_reads_url`), and a failed read is
+  // claimed back by a compare-and-swap: a duplicate paste finds the
+  // link's read and answers from it, spending no read.
+  "enrichment/functions.ts readProductLinkFn": "claim",
   // ---- feed
   "feed/functions.ts attachKitAction": { key: "attachKitInput" },
   "feed/functions.ts submitVerdictAction": {

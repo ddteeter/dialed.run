@@ -779,6 +779,42 @@ describe("ClosetGrid: what a tile says", () => {
     ).toHaveTextContent(/^\[Generic\]\[Retired\]$/);
   });
 
+  it("tags a piece whose link is still being read [READING], on its own (Design 390.2)", async () => {
+    const reading = itemView({ ...harrier, reading: true });
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([reading])}
+      />,
+    );
+
+    const tags = tagsOf(screen.getByRole("link", { name: /Harrier/ }));
+    expect(tags).toHaveTextContent(/^\[Reading\]$/);
+    expect(tags?.querySelector("[data-part='reading-tag']")).toHaveTextContent(
+      /^\[Reading\]$/,
+    );
+  });
+
+  it("carries [READING] beside [RETIRED] when a read piece is retired", async () => {
+    const both = itemView({
+      ...harrier,
+      item: { ...harrier.item, retired: true },
+      reading: true,
+    });
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([both])}
+        initialShowRetired
+      />,
+    );
+    expect(
+      tagsOf(screen.getByRole("link", { name: /Harrier/ })),
+    ).toHaveTextContent(/^\[Retired\]\[Reading\]$/);
+  });
+
   // R-94: the range used to print the stored Celsius to everyone.
   it("prints the range in the runner's unit", async () => {
     await renderWithRouter(

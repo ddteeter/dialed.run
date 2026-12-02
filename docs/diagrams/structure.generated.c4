@@ -29,7 +29,7 @@ model {
       description 'The daily copy of garment and kit photos'
     }
     enrichmentQueue = queue 'Queue: dialed-enrichment' {
-      description 'EnrichJob: a product id, not the work'
+      description 'EnrichJob or read-link: a row id, not the work'
     }
     enrichmentDlq = queue 'Queue: dialed-enrichment-dlq' {
       description 'Enrichment jobs that failed every retry'
@@ -74,7 +74,9 @@ model {
     closet = module 'closet'
     dispatch = module 'dispatch'
     email = module 'email'
-    enrichment = module 'enrichment'
+    enrichment = module 'enrichment' {
+      linkReads = module 'enrichment/link-reads'
+    }
     feed = module 'feed' {
       attach = module 'feed/attach'
       conditions = module 'feed/conditions'
@@ -136,7 +138,7 @@ model {
     }
     cronHourly30 = onCron 'Cron: every hour at :30' {
       technology '30 * * * * (enrichment-retry)'
-      description 'Re-drives product enrichment still owed, with other hourly upkeep'
+      description 'Re-drives product enrichment and link reads still owed, with other hourly upkeep'
     }
   }
 
@@ -221,6 +223,7 @@ model {
   cf.app.closet -[imports]-> cf.app.account.verification
   cf.app.closet -[wiring]-> cf.app.auth
   cf.app.closet -[imports]-> cf.app.enrichment
+  cf.app.closet -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet -[imports]-> cf.app.ops.limits
   cf.app.closet -[imports]-> cf.app.ops.outbox
   cf.app.closet -[imports]-> cf.app.ops.sentry
@@ -257,9 +260,13 @@ model {
   cf.app.dispatch -[imports]-> cf.app.weather
   cf.app.dispatch -[imports]-> cf.app.weather.backlog
   cf.app.email -[wiring]-> cf.app.auth
+  cf.app.enrichment -[wiring]-> cf.app.auth
   cf.app.enrichment -[imports]-> cf.app.ops.gaveUp
   cf.app.enrichment -[imports]-> cf.app.ops.limits
+  cf.app.enrichment -[wiring]-> cf.app.ops.sentry
   cf.app.enrichment -[imports]-> cf.app.products
+  cf.app.enrichment -[wiring]-> cf.app.safety.rules
+  cf.app.enrichment.linkReads -[imports]-> cf.app.products
   cf.app.feed -[wiring]-> cf.app.auth
   cf.app.feed -[wiring]-> cf.app.ops.publicWeb
   cf.app.feed -[wiring]-> cf.app.ops.sentry

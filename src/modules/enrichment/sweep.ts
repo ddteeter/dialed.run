@@ -21,6 +21,7 @@ import {
   extractionPending,
   sweepOwed,
 } from "./abandon";
+import { redispatchStalledReads } from "./link-reads/sweep";
 import type { EnrichJob } from "./queue-messages";
 import type { RequestDeps } from "./request";
 
@@ -101,6 +102,11 @@ export async function redispatchStalledEnrichments(
   // the failed half goes unlimited, since a day's failed pastes is small
   // where a stuck-pending backlog is not.
   const db = coreDb();
+  // A link's reads, on the same hour (design 318).
+  await redispatchStalledReads(db, anomalies, {
+    queue,
+    captureException: report,
+  });
   const pending = await stalledPending(
     db,
     {
@@ -141,8 +147,8 @@ export async function redispatchStalledEnrichments(
         ),
     ),
   );
-  // fallow-ignore-next-line code-duplication -- the third caller of redispatchEach, beside imports and revocations: the loop is extracted, and what rhymes is the call, which names a different table, queue and sentence
   const stalled = [...pending, ...failedIds.map((id) => ({ id }))];
+  // fallow-ignore-next-line code-duplication -- the third caller of redispatchEach, beside imports and revocations: the loop is extracted, and what rhymes is the call, which names a different table, queue and sentence
   await redispatchEach(anomalies, stalled, {
     queue,
     captureException: report,

@@ -26,7 +26,14 @@ import {
  * nothing left to route. The id is OpenAI's own — no `openai/` prefix, which
  * is OpenRouter's namespace.
  */
-const MODEL = "gpt-5.6-luna";
+const MODEL = "gpt-6-luna";
+
+/**
+ * Its reasoning effort: `none`. Design 318's eval (`eval/results-318.md`)
+ * scored it a point under the default on these pages at half the latency,
+ * and F's read is now something a runner watches fill.
+ */
+const REASONING_EFFORT = "none";
 
 /**
  * The decision, with the key handed in rather than read.
@@ -48,6 +55,7 @@ export function extractionModelFor(
   return createChatCompletionsModel(apiKey, {
     endpoint: OPENAI_ENDPOINT,
     model: MODEL,
+    reasoningEffort: REASONING_EFFORT,
     fetchImpl,
   });
 }

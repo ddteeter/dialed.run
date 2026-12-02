@@ -108,7 +108,7 @@ listed.
 - [ ] C, the grid: each garment is one stop that says its name and category,
       not a photo, then a name, then a type.
 - [ ] Condition filters say which filter is on.
-- [ ] F, Add a garment: Category and Type first, then Brand and Name. Each
+- [ ] F, Add a piece: the link to paste first; by hand, Category and Type first, then Brand and Name. Each
       select says its label and value, and the brand suggestions are
       reachable.
 - [ ] Garment detail: the stats are read as values with units, and Retire

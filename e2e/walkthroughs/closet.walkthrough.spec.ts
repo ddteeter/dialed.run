@@ -28,6 +28,8 @@ test("the closet: real products, a record per piece, retire not delete", async (
 
   await page.getByRole("link", { name: "Add a piece" }).click();
   await hydrated(page);
+  // Design 390.1: the add opens on the paste; this walk adds by hand.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await expect(page.getByLabel("Category")).toBeVisible();
   await expect(page.getByLabel("Brand")).toBeVisible();
   await expect(page.getByLabel("Model / name")).toBeVisible();
@@ -55,6 +57,8 @@ test("the closet: real products, a record per piece, retire not delete", async (
   await hydrated(page);
   await page.getByRole("link", { name: "Add a piece" }).click();
   await hydrated(page);
+  // Design 390.1: the add opens on the paste; this walk adds by hand.
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await page.getByLabel("Category").selectOption("top");
   await expect(page.getByRole("radio", { name: "Jacket" })).toBeVisible();
   await expect(page.getByLabel("Layer")).toBeVisible();

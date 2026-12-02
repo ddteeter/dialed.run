@@ -186,6 +186,10 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
         why: "a Desk Remove's version hold refuses its batch through the garment's visibility (garment-moderation.ts); closet's clearedPhoto takes the photo off",
       },
       safety: { update: ["visibility"], why: statusColumn },
+      products: {
+        update: ["type", "layer"],
+        why: "a piece saved while its link was read takes the read's type and layer where it has none (design 318, 390.2; owner, 2026-12-01)",
+      },
     },
   },
   brands: { owner: "products" },
@@ -206,6 +210,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   },
   product_corrections: forgottenBy("products"),
   product_snapshots: { owner: "enrichment" },
+  link_reads: { owner: "enrichment" },
 
   // Kits and the feed.
   outfit_entries: {

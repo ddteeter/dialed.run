@@ -28,11 +28,11 @@ status
 Nothing saved. One field needs a fix.
 end of status
 link, Closet
-heading, Add a garment, level 1
+heading, Add a piece, level 1
 form
 Category
 combobox, Category, shoes, has popup listbox, not expanded
-option, Top, top, selected, position 1, set size 8
+option, Top, top, not selected, position 1, set size 8
 option, Bottom, bottom, not selected, position 2, set size 8
 option, Headwear, headwear, not selected, position 3, set size 8
 option, Neckwear, neckwear, not selected, position 4, set size 8

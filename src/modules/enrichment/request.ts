@@ -5,7 +5,7 @@ import { products } from "../../db/schema-core";
 import { nowSeconds } from "../../lib/now";
 import { didClaim } from "../../lib/sql/claim";
 import { abandonedBefore } from "./abandon";
-import type { EnrichJob } from "./queue-messages";
+import type { EnrichmentMessage } from "./queue-messages";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -14,7 +14,7 @@ export interface RequestDeps {
   The shape of `env.ENRICHMENT_QUEUE.send` and nothing more, so a test can
   hand in a spy without restating a queue's response type.
   */
-  queue: { send: (message: EnrichJob) => Promise<unknown> };
+  queue: { send: (message: EnrichmentMessage) => Promise<unknown> };
   captureException: (error: unknown, context: Record<string, string>) => void;
 }
 

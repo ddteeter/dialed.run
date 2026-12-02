@@ -29,8 +29,14 @@ import {
   GLOBAL_SUBJECT,
   type RateLimitKind,
 } from "../../lib/contracts/rate-limits";
+import type { ExtractionModel } from "../../lib/contracts";
 import { nowSeconds } from "../../lib/now";
-import { forgetRateLimit, isWithinRateLimit } from "../ops/limits";
+import {
+  claimRateLimit,
+  forgetRateLimit,
+  isWithinRateLimit,
+  type SendClaim,
+} from "../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -62,13 +68,37 @@ function acrossEveryone(kind: RateLimitKind, limit: number, windowS: number) {
 }
 
 /**
-One runner's enrichment request today, if they have one left.
+ * One of a runner's enrichment requests or link reads, if they have one
+ * left, and when they have more if not: the window is a day from their
+ * first, not a calendar day, so bulk paste can say "You can read these at
+ * {time}" (owner, 2026-12-01, on #1421).
+ */
+export function claimRunnerRequest(
+  db: Db,
+  userId: string,
+  now = nowSeconds(),
+): Promise<SendClaim> {
+  return claimRateLimit(
+    db,
+    "enrich-runner",
+    userId,
+    ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY,
+    DAY_S,
+    now,
+  );
+}
+
+/**
+`claimRunnerRequest`'s answer as yes or no, for a save that only needs that.
 */
-export const canSpendRunnerRequest = perSubject(
-  "enrich-runner",
-  ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY,
-  DAY_S,
-);
+export async function canSpendRunnerRequest(
+  db: Db,
+  userId: string,
+  now = nowSeconds(),
+): Promise<boolean> {
+  const claim = await claimRunnerRequest(db, userId, now);
+  return claim.isAllowed;
+}
 
 /**
 One page fetch this hour, if any is left.
@@ -113,3 +143,36 @@ export const canSpendModelCall = acrossEveryone(
   MODEL_CALLS_PER_HOUR,
   HOUR_S,
 );
+
+/**
+ * Whether the consumer may not ask the model now: one is configured and
+ * the hour's model calls are spent (`spend-limit.ts`). Asked before the
+ * ladder reads the page, and over it nothing is written to the product: it
+ * stays `pending` for the hourly sweep. Writing the deterministic answer
+ * alone would mark the product `done`, which is never claimed again. The Desk's re-run is
+ * the operator's own press and does not ask (owner, 2026-11-21).
+ */
+export async function isModelCallSpent(
+  db: Db,
+  model: ExtractionModel | undefined,
+): Promise<boolean> {
+  return model !== undefined && !(await canSpendModelCall(db));
+}
+
+/**
+ * One proxy call for this product, or this link's read (design 318, its
+ * id as the subject): the product's own count for the day
+ * first, so a product that has had its call spends nothing shared, then
+ * the day's count across everyone. When the day's count refuses, the
+ * product's count is forgotten, so the product has its call still when
+ * the day's count has room again.
+ */
+export async function canSpendProxyFor(
+  db: Db,
+  productId: string,
+): Promise<boolean> {
+  if (!(await canSpendProductProxyCall(db, productId))) return false;
+  if (await canSpendProxyCall(db)) return true;
+  await forgetProductProxyCall(db, productId);
+  return false;
+}

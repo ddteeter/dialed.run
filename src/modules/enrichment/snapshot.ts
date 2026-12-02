@@ -37,7 +37,23 @@ export async function putSnapshot(
   html: string,
   fetchedAt: number,
 ): Promise<string> {
-  const key = snapshotKey(productId, fetchedAt);
+  return putPage(snapshotKey(productId, fetchedAt), html);
+}
+
+/**
+ * Where a link's read keeps the page it read (design 318), before any
+ * product is named: its own prefix, so nothing that walks a product's
+ * pages finds it, and a save that names the product records this key
+ * against it rather than storing the page again.
+ */
+export function readSnapshotKey(readId: string, fetchedAt: number): string {
+  return `link-reads/${readId}/snapshot-${String(fetchedAt)}.html`;
+}
+
+/**
+The page at `key` in R2, and the key back.
+*/
+export async function putPage(key: string, html: string): Promise<string> {
   // Kept as text, not as a page (SA-M7): it is read back only as a string
   // (`readSnapshot`), so nothing gains from a type a browser renders.
   await env.MEDIA.put(key, html, {
