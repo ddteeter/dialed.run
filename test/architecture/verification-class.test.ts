@@ -553,6 +553,23 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "closet/functions.ts addFromTapListFn": { open: 1407 },
   "closet/functions.ts uploadPhotoFn": { open: 1407 },
   "closet/functions.ts removePhotoFn": { open: 1407 },
+  // Drafts (design 319). A paste is insert-once on its link
+  // (`closet_drafts_user_url`), so a double press drafts nothing twice,
+  // but a late one after the draft was added or removed drafts it again.
+  "closet/functions.ts pasteDraftsFn": { open: 1407 },
+  "closet/functions.ts readWaitingDraftsFn": {
+    idempotent:
+      "reads only the drafts still waiting when it lands, and each read is insert-once on its link",
+  },
+  // The piece is created under the draft's id as its key, and the draft
+  // goes: a duplicate finds the piece, or, once the piece is gone too,
+  // no draft to add ("This draft was removed.").
+  "closet/functions.ts addDraftFn": "claim",
+  "closet/functions.ts addFilledDraftsFn": "claim",
+  "closet/functions.ts removeDraftFn": {
+    idempotent:
+      "deletes by id, and a removed draft can't come back; a link pasted again is a new draft",
+  },
   // ---- email
   "email/functions.ts unsubscribeFn": {
     idempotent: "turns an email off, the safe direction for a duplicate",

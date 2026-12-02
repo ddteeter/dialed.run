@@ -107,6 +107,7 @@ const ID_NAMES: Readonly<Record<string, string>> = {
   photo_id: "a photo",
   product_id: "a product",
   provider_id: "an auth provider",
+  read_id: "a link read (design 318)",
   request_id: "an access request",
   review_id: "a review",
   run_id: "a run",

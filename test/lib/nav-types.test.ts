@@ -213,6 +213,8 @@ describe("which type an edge resolves to", () => {
     for (const [from, to] of [
       ["/closet", "/closet/g1"],
       ["/closet/g1", "/closet/edit/g1"],
+      ["/closet/new", "/closet/drafts"],
+      ["/closet/drafts", "/closet/drafts/d1"],
       ["/feed", "/feed/entry/e1"],
       ["/feed/me", "/feed/entry/e1"],
       ["/feed/entry/e1", "/feed/u/u1"],

@@ -204,6 +204,11 @@ const NAV: readonly Edge[] = [
     to: [
       "/closet/$itemId",
       "/closet/edit/$itemId",
+      // A draft's F (design 319): a page forward from the drafts, as
+      // Garment detail is from the closet. `/closet/$itemId` claims the
+      // drafts themselves, `/closet/drafts`, a push from the closet's add.
+      // Not a NAV row; added under the header's ownership rule.
+      "/closet/drafts/$draftId",
       "/feed/entry/$entryId",
       // Change pieces (Round 65 · 380): a page forward from the entry, as
       // Edit garment is from its detail. Not a NAV row; added under the
