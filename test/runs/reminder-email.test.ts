@@ -472,30 +472,39 @@ describe("the consumer owes it in the bell row's batch", () => {
     // Delivery 1 pairs the run already uploaded and loses its ack. The run
     // is now paired, so a redelivery that re-asked "is there an unpaired
     // upload?" would hear no, and write a stale reminder with an email.
-    const { userId, athleteId } = await connectedRunner();
-    const runId = newUlid();
-    await core()
-      .insert(runs)
-      .values({
-        id: runId,
-        userId,
-        source: "file",
-        startedAt: nowSeconds() - 2000,
-        durationS: 1800,
-        distanceM: 5000,
-        title: "Already uploaded",
-      });
-    const job = reminderJob(athleteId);
-    await deliver(job);
-    const [paired] = await core()
-      .select({ at: runs.reminderMatchedAt })
-      .from(runs)
-      .where(eq(runs.id, runId));
-    expect(paired?.at).toBe(job.eventTime);
+    // The clock is held still (#1295): the pairing stamps our own time at
+    // delivery, not the event's, and the job is built a moment earlier, so
+    // a second ticking over between them made the two differ by one.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(nowSeconds() * 1000);
+    try {
+      const { userId, athleteId } = await connectedRunner();
+      const runId = newUlid();
+      await core()
+        .insert(runs)
+        .values({
+          id: runId,
+          userId,
+          source: "file",
+          startedAt: nowSeconds() - 2000,
+          durationS: 1800,
+          distanceM: 5000,
+          title: "Already uploaded",
+        });
+      const job = reminderJob(athleteId);
+      await deliver(job);
+      const [paired] = await core()
+        .select({ at: runs.reminderMatchedAt })
+        .from(runs)
+        .where(eq(runs.id, runId));
+      expect(paired?.at).toBe(job.eventTime);
 
-    await deliver(job);
-    expect(await reminderRows(userId)).toStrictEqual([]);
-    expect(await owedFor(userId)).toStrictEqual([]);
+      await deliver(job);
+      expect(await reminderRows(userId)).toStrictEqual([]);
+      expect(await owedFor(userId)).toStrictEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reckons the runner's day and clock in their zone", async () => {
