@@ -111,8 +111,18 @@ describe("natural keys: no column needed, property pinned", () => {
     const runId = await makeRun({ userId });
     const itemId = await makeItem({ userId });
 
-    const first = await attachKit({ userId, runId, itemIds: [itemId] });
-    const second = await attachKit({ userId, runId, itemIds: [itemId] });
+    const first = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [itemId],
+    });
+    const second = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [itemId],
+    });
     expect(second).toBe(first);
   });
 
@@ -136,7 +146,12 @@ describe("natural keys: no column needed, property pinned", () => {
     });
 
     await expect(
-      attachKit({ userId, runId, itemIds: [itemId] }),
+      attachKit({
+        idempotencyKey: newUlid(),
+        userId,
+        runId,
+        itemIds: [itemId],
+      }),
     ).rejects.toThrow(/kit row refused/);
 
     const orphans = await db()

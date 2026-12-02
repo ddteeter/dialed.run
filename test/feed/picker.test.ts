@@ -272,6 +272,33 @@ describe("pickerGroups", () => {
     expect(await pickerGroups(userId, CONDITIONS)).toStrictEqual([]);
   });
 
+  it("draws a retired piece on the kit last in its group, marked, matches first among the rest (R66·387)", async () => {
+    // Made first, and first by name, and in range: only `retired` puts it
+    // at the end.
+    const userId = await makeUser();
+    const onKit = await makeItem({ userId, name: "Aardvark tights" });
+    const outside = await makeItem({ userId, name: "Middle" });
+    const inRange = await makeItem({ userId, name: "Zebra" });
+    await withRange(onKit, 0, 10);
+    await withRange(outside, 20, 30);
+    await withRange(inRange, 0, 10);
+    await db()
+      .update(wardrobeItems)
+      .set({ retired: true })
+      .where(eq(wardrobeItems.id, onKit));
+
+    const [group] = await pickerGroups(userId, CONDITIONS, [onKit]);
+
+    expect(
+      group?.items.map(({ name, retired }) => ({ name, retired })),
+    ).toStrictEqual([
+      { name: "Zebra", retired: false },
+      { name: "Middle", retired: false },
+      { name: "Aardvark tights", retired: true },
+    ]);
+    expect(group?.matchCount).toBe(2);
+  });
+
   it("offers nothing belonging to anyone else", async () => {
     const mine = await makeUser();
     const theirs = await makeUser();

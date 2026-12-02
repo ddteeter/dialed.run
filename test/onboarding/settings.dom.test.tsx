@@ -60,6 +60,12 @@ const ANSWERED: CurrentSettings = {
   publicCloset: false,
   username: "maya_runs",
   place: undefined,
+  revisions: {
+    countInTotals: 0,
+    publicProfile: 0,
+    publicCloset: 0,
+    defaultAudience: 0,
+  },
 };
 
 /**
@@ -262,6 +268,12 @@ describe("the index (U1/N)", () => {
           publicCloset: false,
           username: undefined,
           place: undefined,
+          revisions: {
+            countInTotals: 0,
+            publicProfile: 0,
+            publicCloset: 0,
+            defaultAudience: 0,
+          },
         }}
         runReminderEmail={false}
         isPrivacyReviewDue={false}
@@ -483,7 +495,7 @@ describe("the sub-pages", () => {
 
   it("are Units and Privacy by their section, each with its own form", async () => {
     const saveUnits = vi.fn().mockResolvedValue(undefined);
-    const saveSharing = vi.fn().mockResolvedValue(undefined);
+    const saveSharing = vi.fn().mockResolvedValue({ revision: 1 });
     const saveCountInTotals = vi.fn().mockResolvedValue(undefined);
     const { unmount } = await renderWithRouter(
       <SettingsSectionPage
@@ -535,7 +547,7 @@ describe("the sub-pages", () => {
     );
     await userEvent.setup().click(screen.getByRole("button", { name: "Save" }));
     expect(saveSharing).toHaveBeenCalledWith({
-      data: { defaultAudience: "runners" },
+      data: { defaultAudience: "runners", seenRevision: 0 },
     });
     expect(saveUnits).not.toHaveBeenCalled();
     // D-108's switch sits beside the default and saves on its own.

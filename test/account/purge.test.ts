@@ -28,6 +28,7 @@ import {
   followNotices,
   heldTakeDowns,
   productCorrections,
+  idempotencyKeys,
   imports,
   inviteCodes,
   inviteRedemptions,
@@ -258,6 +259,15 @@ async function seedAccount(): Promise<Seeded> {
       createdAt: NOW,
     }),
     conditionsCopy(runIds, userId),
+    // The key of the kit their form created (design 321), which outlives
+    // the entry but not the account.
+    core.insert(idempotencyKeys).values({
+      userId,
+      kind: "entry",
+      idempotencyKey: newUlid(),
+      targetId: entryId,
+      createdAt: NOW,
+    }),
     core.insert(wardrobeItems).values([
       {
         id: garmentIds[0] ?? "",
@@ -706,6 +716,10 @@ async function footprint(seeded: Seeded) {
       .select()
       .from(runConditions)
       .where(eq(runConditions.userId, userId)),
+    createKeys: await core
+      .select()
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, userId)),
     manualConditions: await weather
       .select()
       .from(manualConditions)
@@ -865,6 +879,7 @@ const GONE = {
   account: [],
   profile: [],
   runConditions: [],
+  createKeys: [],
   runs: [],
   manualConditions: [],
   entries: [],

@@ -5,19 +5,19 @@
  * this branch yet). Originals only for now; derived sizes follow 101's
  * photon-wasm benchmark rather than duplicating a wasm pipeline here.
  */
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, exists, ne, notExists, or, sql } from "drizzle-orm";
 
 import {
   entryPhotos,
-  notifications,
+  idempotencyKeys,
   outfitEntries,
-  reviewQueue,
 } from "../../../db/schema-core";
 import { coreDb, env, primaryCoreDb } from "../../../env";
-import { firstColumnWhere } from "../../../lib/sql/keyed-read";
+import type { PrimaryCoreDb } from "../../../env";
 import { doesConditionHold } from "../../../lib/sql/condition";
-import { orSqlNull } from "../../../lib/sql/sql-null";
+import { NotFoundError } from "../../../lib/errors";
 import { newUlid } from "../../../lib/ids";
+import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
   PHOTO_LIMIT_REACHED,
@@ -29,6 +29,9 @@ import { fingerprintOf } from "../../../lib/photo-fingerprint";
 import type { z } from "zod";
 
 import { uploadPhotoFields } from "../inputs";
+import { keyRow, keyedTarget } from "./create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { ownEntry } from "./entries";
 import {
   ENTRY_PHOTO_ROOT,
   QUARANTINE_ROOT,
@@ -36,7 +39,6 @@ import {
   entryPhotoKeyFor,
 } from "../../../lib/entry-photo-key";
 import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
-import { requireOwned } from "../../../lib/sql/owned";
 import type { TaggedScope } from "../../../lib/cache-tags";
 import { claimLimit } from "../../ops/limits";
 import { syncPublicPhotosLater } from "../../ops/public-web";
@@ -80,7 +82,12 @@ export interface UploadPhotoInput {
   entryId: string;
   contentType: string;
   bytes: ArrayBuffer;
-  idempotencyKey?: string | undefined;
+  /**
+   * Law 8b's, minted when the photo is picked. Its row (`idempotency_keys`)
+   * outlives the photo (design 321, #1404), so a repeat after Delete photo
+   * finds it and puts nothing back.
+   */
+  idempotencyKey: string;
 }
 
 /**
@@ -112,40 +119,28 @@ export async function uploadPhoto(
   const refusal = photoRefusal(uploaded);
   if (refusal !== undefined) throw new InvalidPhotoError(refusal);
 
-  const database = db();
-  const [entry] = await database
-    .select({ userId: outfitEntries.userId })
-    .from(outfitEntries)
-    .where(eq(outfitEntries.id, input.entryId))
-    .limit(1);
-  requireOwned(entry, input.userId, {
-    missing: "entry not found",
-    forbidden: "cannot add photos to another user's entry",
-    // fallow-ignore-next-line code-duplication -- both are law 8b's idempotency check through firstColumnWhere; the scope column and the UNIQUE index behind it differ
-  });
-
   // A repeat of a submission we already stored returns the key it made
-  // (law 8b). Worth more here than on a plain row insert: without it a
+  // (law 8b), even once that photo is deleted: its key's row outlives it
+  // (design 321, #1404), so a late duplicate after Delete photo puts
+  // nothing back. Worth more here than on a plain row insert: without it a
   // double-submit costs an R2 put as well as a duplicate row, and burns
-  // one of the four photo slots on the same image.
-  //
-  // Matched in SQL against the UNIQUE (entry_id, idempotency_key) index
-  // rather than by scanning the rows fetched below — the index makes it a
-  // seek, and an in-memory `.find` over a capped list is the habit that
-  // breaks the moment the cap moves.
-  if (input.idempotencyKey !== undefined) {
-    const already = await firstColumnWhere(
-      database,
-      entryPhotos,
-      entryPhotos.photoKey,
-      and(
-        eq(entryPhotos.entryId, input.entryId),
-        eq(entryPhotos.idempotencyKey, input.idempotencyKey),
-      ),
-    );
-    if (already !== undefined) return already;
-  }
+  // one of the four photo slots on the same image. A seek on the key
+  // table's unique index, from the primary its row is written to.
+  const already = await keyedTarget(primaryCoreDb(), {
+    userId: input.userId,
+    kind: "entry_photo",
+    key: input.idempotencyKey,
+  });
+  if (already !== undefined) return already;
 
+  await ownEntry(
+    primaryCoreDb(),
+    input.entryId,
+    input.userId,
+    "cannot add photos to another user's entry",
+  );
+
+  const database = db();
   const existing = await database
     .select({ id: entryPhotos.id })
     .from(entryPhotos)
@@ -174,7 +169,7 @@ export async function uploadPhoto(
   await env.MEDIA.put(key, stored, {
     httpMetadata: { contentType: "image/jpeg" },
   });
-  const outcome = await storeRow(database, input.userId, {
+  const outcome = await storeRow(primaryCoreDb(), input.userId, {
     id: photoId,
     entryId: input.entryId,
     photoKey: key,
@@ -188,8 +183,11 @@ export async function uploadPhoto(
   // being encoded (SA-M14), or another of the runner's uploads took the
   // last of their held photos' room: its object goes too, and the kit and
   // the count stay where they were.
+  // A copy of this upload stored first (design 321): this one's object
+  // goes, and the answer is the copy's.
   if (outcome !== undefined) {
     await env.MEDIA.delete(key);
+    if (typeof outcome === "object") return outcome.already;
     throw refusalOf(outcome);
   }
 
@@ -268,20 +266,52 @@ function insertWhileRoom(
   screenStatus: (typeof entryPhotos.$inferInsert)["screenStatus"],
 ) {
   const inKit = sql`(SELECT count(*) FROM ${entryPhotos} WHERE ${entryPhotos.entryId} = ${row.entryId})`;
-  const room = sql`${inKit} < ${MAX_PHOTOS_PER_ENTRY} AND ${photosHeldBelowLimit(database, uploaderId)}`;
+  const room = sql`${inKit} < ${MAX_PHOTOS_PER_ENTRY} AND ${photosHeldBelowLimit(database, uploaderId)} AND ${stillOpen(database, uploaderId, row)}`;
   return database
     .insert(entryPhotos)
     .select(
-      sql`SELECT ${row.id}, ${row.entryId}, ${row.photoKey}, ${inKit}, ${orSqlNull(row.idempotencyKey)}, ${row.fingerprint}, ${screenStatus} WHERE ${room}`,
+      sql`SELECT ${row.id}, ${row.entryId}, ${row.photoKey}, ${inKit}, ${row.idempotencyKey}, ${row.fingerprint}, ${screenStatus} WHERE ${room}`,
     )
     .returning({ id: entryPhotos.id });
+}
+
+/**
+ * What else the photo's row waits on (design 321): its kit still there,
+ * so an upload still being encoded when the runner retracted the kit, and
+ * its media was cleared, stores nothing on a kit nobody can reach; and
+ * its key not taken, so a copy of this upload racing it is answered with
+ * the first one's photo, rather than failing on the photo's own UNIQUE
+ * key and leaving its bytes behind.
+ */
+function stillOpen(
+  database: ReturnType<typeof db>,
+  uploaderId: string,
+  row: PhotoRow,
+) {
+  const kit = columnQuery(
+    database,
+    outfitEntries,
+    outfitEntries.id,
+    eq(outfitEntries.id, row.entryId),
+  );
+  const key = columnQuery(
+    database,
+    idempotencyKeys,
+    idempotencyKeys.targetId,
+    and(
+      eq(idempotencyKeys.userId, uploaderId),
+      eq(idempotencyKeys.kind, "entry_photo"),
+      eq(idempotencyKeys.idempotencyKey, row.idempotencyKey),
+    ),
+  );
+  return and(exists(kit), notExists(key));
 }
 
 export type PhotoRow = Readonly<{
   id: string;
   entryId: string;
   photoKey: string;
-  idempotencyKey: string | undefined;
+  idempotencyKey: string;
   fingerprint: string;
 }>;
 
@@ -292,15 +322,15 @@ export type PhotoRow = Readonly<{
  * flag is, with a Review row and its uploader's notice (D-162) in the same
  * batch. Says whether it was held, or refused because the kit was full or
  * the runner's held photos had no room; `undefined` is a row stored for
- * screening. The match is read first, since a batch cannot branch on its
- * own results; a held batch whose row was refused takes its Review row and
- * notice back, which name a photo nobody can reach.
+ * screening, and `already` the stored key a copy of this upload made
+ * first (design 321). The match is read first, since a batch cannot
+ * branch on its own results.
  */
 export async function storeRow(
-  database: ReturnType<typeof db>,
+  database: PrimaryCoreDb,
   uploaderId: string,
   row: PhotoRow,
-): Promise<"held" | Refused | undefined> {
+): Promise<"held" | Refused | { already: string } | undefined> {
   // From the primary (design 143): what was kept is an operator's write,
   // not this runner's, so the session's bookmark does not promise a replica
   // has it. Read from one, a copy posted seconds after its takedown would
@@ -311,57 +341,96 @@ export async function storeRow(
     uploaderId,
     nowSeconds(),
   );
-  if (!isHeld) {
-    const written = await insertWhileRoom(database, uploaderId, row, "pending");
-    return written.length === 0 ? await whyRefused(uploaderId) : undefined;
-  }
-  const [written] = await database.batch([
-    // batch-unguarded -- a row refused for want of room takes its Review
-    // row and notice back in the batch below, which `written` decides
-    // (#1373: one guarded batch instead)
-    insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
-    enqueueForReview(database, {
-      subjectType: "photo",
-      subjectId: row.id,
-      source: "fingerprint",
-    }),
-    screeningHoldNotice(database, uploaderId, row.id),
-  ]);
-  if (written.length > 0) return "held";
-  const queuedRow = and(
-    eq(reviewQueue.subjectType, "photo"),
-    eq(reviewQueue.subjectId, row.id),
-  );
-  const toldRow = and(
-    eq(notifications.userId, uploaderId),
-    eq(notifications.subjectId, row.id),
-  );
-  await database.batch([
-    database.delete(reviewQueue).where(queuedRow),
-    database.delete(notifications).where(toldRow),
-  ]);
-  return whyRefused(uploaderId);
+  // The key's row is guarded (design 321): it is written only beside the
+  // photo's own row, and never over a key a copy of this upload has
+  // already stored. A miss rolls the whole batch back, the Review row and
+  // notice of a held one included, so nothing is left naming a photo
+  // nobody can reach, and a copy still being encoded after the first was
+  // stored and deleted cannot put the photo back.
+  const stored = isHeld
+    ? await runGuarded(database, [
+        // batch-unguarded -- a row refused for want of room writes nothing,
+        // and the key's guard below, which needs it, then rolls back the rest
+        insertWhileRoom(database, uploaderId, row, "hidden_pending_review"),
+        ...guarded(database, keyOf(database, uploaderId, row), "photo-key"),
+        enqueueForReview(database, {
+          subjectType: "photo",
+          subjectId: row.id,
+          source: "fingerprint",
+        }),
+        screeningHoldNotice(database, uploaderId, row.id),
+      ])
+    : await runGuarded(database, [
+        // batch-unguarded -- a row refused for want of room writes nothing,
+        // and the key's guard below, which needs it, then rolls back the rest
+        insertWhileRoom(database, uploaderId, row, "pending"),
+        ...guarded(database, keyOf(database, uploaderId, row), "photo-key"),
+      ]);
+  if (stored.ok) return isHeld ? "held" : undefined;
+  const already = await keyedTarget(primaryCoreDb(), {
+    userId: uploaderId,
+    kind: "entry_photo",
+    key: row.idempotencyKey,
+  });
+  return already === undefined
+    ? whyRefused(uploaderId, row.entryId)
+    : { already };
+}
+
+/**
+ * The upload's key row (design 321, #1404), naming the stored key the
+ * first call answers with, written only while the photo's own row is
+ * there as the batch runs.
+ */
+function keyOf(
+  database: ReturnType<typeof db>,
+  uploaderId: string,
+  row: PhotoRow,
+) {
+  const photoRow = database
+    .select({ one: sql`1` })
+    .from(entryPhotos)
+    .where(eq(entryPhotos.id, row.id));
+  return keyRow(database, {
+    userId: uploaderId,
+    kind: "entry_photo",
+    key: row.idempotencyKey,
+    targetId: row.photoKey,
+    while: exists(photoRow),
+  });
 }
 
 /**
 Why a photo's row was not written.
 */
-type Refused = "full" | "still-held";
+type Refused = "full" | "still-held" | "gone";
 
 /**
 The error each refusal is answered with.
 */
-function refusalOf(refused: Refused): InvalidPhotoError {
+function refusalOf(refused: Refused): Error {
+  if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
     : new InvalidPhotoError(PHOTOS_STILL_HELD);
 }
 
 /**
- * Which room the refused insert lacked: the runner's held photos at their
- * limit, read again from the primary, or else the kit's four places.
+ * Which room the refused insert lacked: the kit itself, retracted since
+ * the upload began, then the runner's held photos at their limit, each
+ * read again from the primary, or else the kit's four places.
  */
-async function whyRefused(uploaderId: string): Promise<Refused> {
+async function whyRefused(
+  uploaderId: string,
+  entryId: string,
+): Promise<Refused> {
+  const kit = await firstColumnWhere(
+    primaryCoreDb(),
+    outfitEntries,
+    outfitEntries.id,
+    eq(outfitEntries.id, entryId),
+  );
+  if (kit === undefined) return "gone";
   return (await hasHeldPhotoRoom(uploaderId)) ? "full" : "still-held";
 }
 

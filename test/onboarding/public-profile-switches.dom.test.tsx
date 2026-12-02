@@ -4,11 +4,19 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { HandleForm } from "../../src/modules/account/handles/components/HandleForm";
 import type { HandleClaim } from "../../src/modules/account/handles/username";
 import {
@@ -20,7 +28,7 @@ import {
   PublicProfileSwitches,
 } from "../../src/modules/onboarding/components/PublicProfileSwitches";
 import { SettingsSectionPage } from "../../src/modules/onboarding/components/SettingsSubPage";
-import type { PublicProfileChoice } from "../../src/modules/onboarding/inputs";
+import type { PublicProfilePress } from "../../src/modules/onboarding/inputs";
 import type { CurrentSettings } from "../../src/modules/onboarding/profile";
 import type { PublicProfileState } from "../../src/modules/onboarding/public-profile";
 import { noCalibration } from "./no-calibration";
@@ -53,6 +61,7 @@ function state(overrides: Partial<PublicProfileState>): PublicProfileState {
     publicProfile: false,
     publicCloset: false,
     defaultAudience: "runners",
+    revisions: { publicProfile: 0, publicCloset: 0, defaultAudience: 0 },
     ...overrides,
   };
 }
@@ -66,6 +75,7 @@ function switches(
       publicCloset={false}
       handle="maya_runs"
       notice={undefined}
+      revisions={{ publicProfile: 0, publicCloset: 0 }}
       save={vi.fn()}
       onSaved={vi.fn()}
       {...props}
@@ -126,20 +136,26 @@ describe("the PUBLIC PROFILE switches", () => {
     const { rerender } = render(switches({ save, onSaved }));
 
     await user.click(screen.getByRole("switch", { name: "Public profile" }));
-    expect(save).toHaveBeenCalledWith({ data: { publicProfile: true } });
+    expect(save).toHaveBeenCalledWith({
+      data: { publicProfile: true, seenRevision: 0 },
+    });
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledWith(saved);
     });
 
     rerender(switches({ save, onSaved, publicProfile: true }));
     await user.click(screen.getByRole("switch", { name: "Show my closet" }));
-    expect(save).toHaveBeenLastCalledWith({ data: { publicCloset: true } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicCloset: true, seenRevision: 0 },
+    });
 
     rerender(
       switches({ save, onSaved, publicProfile: true, publicCloset: true }),
     );
     await user.click(screen.getByRole("switch", { name: "Public profile" }));
-    expect(save).toHaveBeenLastCalledWith({ data: { publicProfile: false } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicProfile: false, seenRevision: 0 },
+    });
   });
 
   it("are read-only while a save is in flight, the pressed one showing the press (Design 382)", async () => {
@@ -202,8 +218,14 @@ describe("the PUBLIC PROFILE switches", () => {
 
   it("tag SAVED beside the switch that saved, and move the tag to the next one pressed", async () => {
     const user = userEvent.setup();
-    const save = vi.fn((input: { data: PublicProfileChoice }) =>
-      Promise.resolve(state({ publicProfile: true, ...input.data })),
+    const save = vi.fn(({ data }: { data: PublicProfilePress }) =>
+      Promise.resolve(
+        state(
+          "publicCloset" in data
+            ? { publicProfile: true, publicCloset: data.publicCloset }
+            : { publicProfile: data.publicProfile },
+        ),
+      ),
     );
     render(switches({ save, publicProfile: true }));
     const profile = screen.getByRole("switch", { name: "Public profile" });
@@ -250,6 +272,12 @@ const PUBLIC_DEFAULT: CurrentSettings = {
   publicCloset: true,
   username: "maya_runs",
   place: undefined,
+  revisions: {
+    countInTotals: 0,
+    publicProfile: 0,
+    publicCloset: 0,
+    defaultAudience: 0,
+  },
 };
 
 function privacy(
@@ -259,7 +287,7 @@ function privacy(
   >[0]["savePublicProfile"],
   saveSharing: Parameters<typeof SettingsSectionPage>[0]["saveSharing"] = vi
     .fn()
-    .mockResolvedValue(undefined),
+    .mockResolvedValue({ revision: 1 }),
   pickUsername: PickUsernameForm = vi.fn(),
 ) {
   return (
@@ -280,6 +308,13 @@ function privacy(
 
 function newRuns() {
   return screen.getByRole("group", { name: "Who sees new runs" });
+}
+
+function checkedRow() {
+  return within(newRuns())
+    .getAllByRole("radio")
+    .find((radio) => radio instanceof HTMLInputElement && radio.checked)
+    ?.getAttribute("value");
 }
 
 function rowValues() {
@@ -319,7 +354,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
     const user = userEvent.setup();
     const saveTotals = vi
       .fn()
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ countInTotals: false, revision: 1 })
       .mockRejectedValueOnce(new Error("D1 down"));
     await renderWithRouter(
       <SettingsSectionPage
@@ -327,7 +362,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
         current={PUBLIC_DEFAULT}
         isVerified
         saveUnits={vi.fn()}
-        saveSharing={vi.fn().mockResolvedValue(undefined)}
+        saveSharing={vi.fn().mockResolvedValue({ revision: 1 })}
         saveCountInTotals={saveTotals}
         savePublicProfile={vi.fn()}
         pickUsername={vi.fn()}
@@ -367,8 +402,10 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
         current={PUBLIC_DEFAULT}
         isVerified
         saveUnits={vi.fn()}
-        saveSharing={vi.fn().mockResolvedValue(undefined)}
-        saveCountInTotals={vi.fn().mockResolvedValue(undefined)}
+        saveSharing={vi.fn().mockResolvedValue({ revision: 1 })}
+        saveCountInTotals={vi
+          .fn()
+          .mockResolvedValue({ countInTotals: false, revision: 1 })}
         savePublicProfile={vi
           .fn()
           .mockResolvedValue(state({ defaultAudience: "runners" }))}
@@ -408,11 +445,11 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
         current={PUBLIC_DEFAULT}
         isVerified
         saveUnits={vi.fn()}
-        saveSharing={vi.fn().mockResolvedValue(undefined)}
+        saveSharing={vi.fn().mockResolvedValue({ revision: 1 })}
         saveCountInTotals={vi
           .fn()
           .mockRejectedValueOnce(new Error("D1 down"))
-          .mockResolvedValueOnce(undefined)}
+          .mockResolvedValueOnce({ countInTotals: false, revision: 1 })}
         savePublicProfile={vi
           .fn()
           .mockResolvedValue(state({ defaultAudience: "runners" }))}
@@ -510,7 +547,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
       .mockResolvedValue(
         state({ publicProfile: true, defaultAudience: "private" }),
       );
-    const saveSharing = vi.fn().mockResolvedValue(undefined);
+    const saveSharing = vi.fn().mockResolvedValue({ revision: 1 });
     await renderWithRouter(
       privacy(
         {
@@ -527,7 +564,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(saveSharing).toHaveBeenCalledWith({
-        data: { defaultAudience: "private" },
+        data: { defaultAudience: "private", seenRevision: 0 },
       });
     });
 
@@ -613,7 +650,7 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
     const save = vi
       .fn()
       .mockResolvedValue(state({ defaultAudience: "runners" }));
-    const saveSharing = vi.fn().mockResolvedValue(undefined);
+    const saveSharing = vi.fn().mockResolvedValue({ revision: 1 });
     await renderWithRouter(
       privacy(
         { ...PUBLIC_DEFAULT, defaultAudience: "runners" },
@@ -625,12 +662,499 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(saveSharing).toHaveBeenCalledWith({
-        data: { defaultAudience: "world" },
+        data: { defaultAudience: "world", seenRevision: 0 },
       });
     });
 
     await user.click(screen.getByRole("switch", { name: "Public profile" }));
     expect(await screen.findByText(MOVED)).toBeVisible();
+  });
+});
+
+const CHANGED = changedSinceLoaded().message;
+
+/**
+A save the server refuses, as a press held to an old revision is.
+*/
+function refused() {
+  return vi.fn().mockRejectedValue(changedSinceLoaded());
+}
+
+/**
+A save that fails on our end, not a refusal.
+*/
+function downed() {
+  return vi.fn().mockRejectedValue(new Error("D1 down"));
+}
+
+describe("the PUBLIC PROFILE switches, held to their revisions (design 321)", () => {
+  it("send each switch's own revision", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn().mockResolvedValue(state({ publicProfile: true }));
+    render(
+      switches({
+        save,
+        publicProfile: true,
+        revisions: { publicProfile: 4, publicCloset: 7 },
+      }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: "Show my closet" }));
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicCloset: true, seenRevision: 7 },
+    });
+    await screen.findByText("Saved");
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicProfile: false, seenRevision: 4 },
+    });
+  });
+
+  it("try again with the revision the press was made at, though the page was read since", async () => {
+    const user = userEvent.setup();
+    const save = downed();
+    const { rerender } = render(
+      switches({ save, revisions: { publicProfile: 4, publicCloset: 7 } }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+    await screen.findByText("Not changed");
+    rerender(
+      switches({ save, revisions: { publicProfile: 8, publicCloset: 9 } }),
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith({
+      data: { publicProfile: true, seenRevision: 4 },
+    });
+  });
+
+  it("ask the page to read itself again on a refusal, and band its cause with no Try again", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    const onSaved = vi.fn();
+    render(
+      switches({
+        save: refused(),
+        onSaved,
+        onStale,
+      }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+
+    const cause = await screen.findByText(CHANGED);
+    expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
+      /^Not changed/u,
+    );
+    expect(onStale).toHaveBeenCalledOnce();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("do not ask for a read on a failure that is not a refusal", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    render(
+      switches({
+        save: downed(),
+        onStale,
+      }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: "Public profile" }));
+
+    expect(await screen.findByText("Not changed")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(onStale).not.toHaveBeenCalled();
+  });
+});
+
+/**
+Privacy as loaded with its own revision for every control.
+*/
+const HELD: CurrentSettings = {
+  ...PUBLIC_DEFAULT,
+  revisions: {
+    countInTotals: 1,
+    publicProfile: 2,
+    publicCloset: 3,
+    defaultAudience: 4,
+  },
+};
+
+type SaveSharing = Parameters<typeof SettingsSectionPage>[0]["saveSharing"];
+type SaveProfile = Parameters<
+  typeof SettingsSectionPage
+>[0]["savePublicProfile"];
+type SaveTotals = Parameters<
+  typeof SettingsSectionPage
+>[0]["saveCountInTotals"];
+
+/**
+ * Privacy whose loaded settings a button replaces, as the page's re-read
+ * after a refused press does.
+ */
+function ReadablePrivacy({
+  first,
+  reread,
+  saves,
+  onStale,
+}: Readonly<{
+  first: CurrentSettings;
+  reread: CurrentSettings;
+  saves: {
+    sharing: SaveSharing;
+    profile: SaveProfile;
+    totals: SaveTotals;
+  };
+  onStale?: () => void;
+}>): ReactElement {
+  const [current, setCurrent] = useState(first);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCurrent(reread);
+        }}
+      >
+        Read again
+      </button>
+      <SettingsSectionPage
+        section="sharing"
+        current={current}
+        isVerified
+        saveUnits={vi.fn()}
+        saveSharing={saves.sharing}
+        saveCountInTotals={saves.totals}
+        savePublicProfile={saves.profile}
+        onStale={onStale}
+        pickUsername={vi.fn()}
+        markPrivacySeen={() => Promise.resolve()}
+        calibrate={noCalibration()}
+      />
+    </>
+  );
+}
+
+function sharingSave() {
+  return vi.fn<SaveSharing>().mockResolvedValue({ revision: 10 });
+}
+
+function totalsSave() {
+  return vi.fn<SaveTotals>((input) =>
+    Promise.resolve({
+      countInTotals: input.data.countInTotals,
+      revision: input.data.seenRevision + 1,
+    }),
+  );
+}
+
+async function renderPrivacy(
+  props: Partial<Parameters<typeof ReadablePrivacy>[0]> & {
+    saves: Parameters<typeof ReadablePrivacy>[0]["saves"];
+  },
+) {
+  await renderWithRouter(
+    <ReadablePrivacy first={HELD} reread={HELD} {...props} />,
+  );
+}
+
+function profileSwitch() {
+  return screen.getByRole("switch", { name: "Public profile" });
+}
+
+function closetSwitch() {
+  return screen.getByRole("switch", { name: "Show my closet" });
+}
+
+function totalsSwitch() {
+  return screen.getByRole("switch", {
+    name: "Count my runs in anonymous totals",
+  });
+}
+
+describe("Privacy, each control held to its own revision (design 321)", () => {
+  it("sends the loaded revision of each: the default, each profile switch and the totals", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi.fn<SaveProfile>().mockResolvedValue(
+        state({
+          publicProfile: true,
+          defaultAudience: "world",
+          revisions: { publicProfile: 2, publicCloset: 13, defaultAudience: 4 },
+        }),
+      ),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({ saves });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenCalledWith({
+        data: { defaultAudience: "world", seenRevision: 4 },
+      });
+    });
+    await user.click(closetSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicCloset: false, seenRevision: 3 },
+    });
+    await screen.findByText("Saved");
+    await user.click(totalsSwitch());
+    expect(saves.totals).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 1 },
+    });
+    await waitFor(() => {
+      expect(totalsSwitch()).not.toHaveAttribute("readonly");
+    });
+    await user.click(profileSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicProfile: false, seenRevision: 2 },
+    });
+  });
+
+  it("sends the revision the last default save answered, and keeps the switches' own", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: vi
+        .fn<SaveSharing>()
+        .mockResolvedValueOnce({ revision: 10 })
+        .mockResolvedValueOnce({ revision: 11 }),
+      profile: vi.fn<SaveProfile>(),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({ saves });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenLastCalledWith({
+        data: { defaultAudience: "world", seenRevision: 10 },
+      });
+    });
+    await user.click(closetSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicCloset: false, seenRevision: 3 },
+    });
+  });
+
+  it("sends the revisions a profile save answered, the moved default's among them", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi
+        .fn<SaveProfile>()
+        .mockResolvedValueOnce(
+          state({
+            publicProfile: false,
+            publicCloset: true,
+            defaultAudience: "runners",
+            revisions: {
+              publicProfile: 20,
+              publicCloset: 30,
+              defaultAudience: 40,
+            },
+          }),
+        )
+        .mockResolvedValue(
+          state({
+            publicProfile: true,
+            publicCloset: true,
+            defaultAudience: "runners",
+            revisions: {
+              publicProfile: 21,
+              publicCloset: 30,
+              defaultAudience: 40,
+            },
+          }),
+        ),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({ saves });
+
+    await user.click(profileSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicProfile: false, seenRevision: 2 },
+    });
+    await screen.findByText("New runs now default to Shared.");
+
+    await user.click(profileSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicProfile: true, seenRevision: 20 },
+    });
+    await waitFor(() => {
+      expect(profileSwitch()).not.toHaveAttribute("readonly");
+    });
+    await user.click(closetSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicCloset: false, seenRevision: 30 },
+    });
+    await waitFor(() => {
+      expect(closetSwitch()).not.toHaveAttribute("readonly");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenLastCalledWith({
+        data: { defaultAudience: "runners", seenRevision: 40 },
+      });
+    });
+  });
+
+  it("starts again from a newer read: its settings, and its revisions for every press", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi
+        .fn<SaveProfile>()
+        .mockResolvedValueOnce(
+          state({
+            publicProfile: true,
+            publicCloset: true,
+            revisions: {
+              publicProfile: 52,
+              publicCloset: 60,
+              defaultAudience: 54,
+            },
+          }),
+        )
+        .mockResolvedValue(state({ defaultAudience: "runners" })),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({
+      saves,
+      reread: {
+        ...HELD,
+        defaultAudience: "runners",
+        publicCloset: false,
+        countInTotals: false,
+        revisions: {
+          countInTotals: 51,
+          publicProfile: 52,
+          publicCloset: 53,
+          defaultAudience: 54,
+        },
+      },
+    });
+    expect(closetSwitch()).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(closetSwitch()).not.toBeChecked();
+    // NEW RUNS starts again from the default the read brought.
+    expect(checkedRow()).toBe("runners");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenCalledWith({
+        data: { defaultAudience: "runners", seenRevision: 54 },
+      });
+    });
+    await user.click(closetSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicCloset: true, seenRevision: 53 },
+    });
+    await screen.findByText("Saved");
+    await user.click(totalsSwitch());
+    expect(saves.totals).toHaveBeenLastCalledWith({
+      data: { countInTotals: true, seenRevision: 51 },
+    });
+    await waitFor(() => {
+      expect(totalsSwitch()).not.toHaveAttribute("readonly");
+    });
+    await user.click(profileSwitch());
+    expect(saves.profile).toHaveBeenLastCalledWith({
+      data: { publicProfile: false, seenRevision: 52 },
+    });
+    // The read's default was not PUBLIC, so the profile going off moved
+    // nothing.
+    await waitFor(() => {
+      expect(rowValues()).toStrictEqual(["private", "runners"]);
+    });
+    expect(screen.queryByText(MOVED)).toBeNull();
+  });
+
+  it("drops a pick made before a profile switch's save moves the default's revision, and saves from the default it answered", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi.fn<SaveProfile>().mockResolvedValue(
+        state({
+          publicProfile: true,
+          publicCloset: false,
+          defaultAudience: "private",
+          revisions: { publicProfile: 2, publicCloset: 4, defaultAudience: 9 },
+        }),
+      ),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({
+      saves,
+      first: { ...HELD, defaultAudience: "runners" },
+    });
+    const pickPublic = within(newRuns())
+      .getAllByRole("radio")
+      .find((radio) => radio.getAttribute("value") === "world");
+    if (pickPublic === undefined) throw new Error("no PUBLIC row");
+    await user.click(pickPublic);
+    expect(checkedRow()).toBe("world");
+
+    await user.click(closetSwitch());
+    await screen.findByText("Saved");
+
+    expect(checkedRow()).toBe("private");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenCalledExactlyOnceWith({
+        data: { defaultAudience: "private", seenRevision: 9 },
+      });
+    });
+  });
+
+  it("keeps NEW RUNS' refusal in its band, and reads nothing again for it, nor for another failure", async () => {
+    // A form, as A3 is: a read would start it again and take its band away.
+    for (const [failure, cause] of [
+      [changedSinceLoaded(), CHANGED],
+      [new Error("D1 down"), "Our end failed. Nothing changed."],
+    ] as const) {
+      const user = userEvent.setup();
+      const onStale = vi.fn();
+      const saves = {
+        sharing: vi.fn<SaveSharing>().mockRejectedValue(failure),
+        profile: vi.fn<SaveProfile>(),
+        totals: totalsSave(),
+      };
+      await renderPrivacy({ saves, onStale });
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText(cause)).toBeVisible();
+      expect(screen.getByText("Nothing saved")).toBeVisible();
+      expect(onStale).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("hands a refused switch's read to the page, the profile's and the totals' alike", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi.fn<SaveProfile>().mockRejectedValue(changedSinceLoaded()),
+      totals: vi.fn<SaveTotals>().mockRejectedValue(changedSinceLoaded()),
+    };
+    await renderPrivacy({ saves, onStale });
+
+    await user.click(profileSwitch());
+    await screen.findByText(CHANGED);
+    expect(onStale).toHaveBeenCalledTimes(1);
+
+    await user.click(totalsSwitch());
+    await waitFor(() => {
+      expect(onStale).toHaveBeenCalledTimes(2);
+    });
   });
 });
 

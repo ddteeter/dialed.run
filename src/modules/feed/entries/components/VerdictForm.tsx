@@ -360,8 +360,8 @@ export function VerdictForm({
    */
   push: { isPushed: boolean; onPush: () => void; onDone: () => void };
 }>) {
-  const { verdict, setVerdict, tags, setTags, flags, setFlags } =
-    useAnswer(entry);
+  const given = useAnswer(entry);
+  const { verdict, setVerdict, tags, setTags, flags, setFlags } = given;
   const [audience, setAudience] = useHeldAudience(entry.audience, isVerified);
   // Present once the verdict is saved. The sentence inside it can still be
   // absent: the save landed and only the record's count failed to come
@@ -370,11 +370,9 @@ export function VerdictForm({
     sentence: NotedSentence | undefined;
   }>();
   const effort = useEffortPick(entry.effort);
-  // `entry.id`, not an `entryId` prop beside it — the same duplication
-  // EntryDetail carried: two sources for one fact, one from the URL params
-  // and one from the loader, which a route can silently disagree with
-  // itself about.
-  const entryId = entry.id;
+  // The payload reads `entry.id`, not an `entryId` prop beside it — the
+  // same duplication EntryDetail carried: two sources for one fact, one
+  // from the URL params and one from the loader.
 
   // Equivalent mutant on the fallback: every item is seeded above, so the
   // lookup always finds one. The `??` is `noUncheckedIndexedAccess`'s, not
@@ -439,24 +437,15 @@ export function VerdictForm({
     },
   });
 
-  function payload() {
-    return {
-      entryId,
+  const payload = () =>
+    verdictPayload(entry, {
       verdict,
       audience,
-      tags: [...tags] as (typeof entryTags)[number][],
-      itemFlags: entry.items.map((item) => {
-        // `=== "none"` alone: an item with no entry reads as undefined,
-        // which is already the answer this returns for it.
-        const flagValue = flags[item.itemId];
-        return {
-          itemId: item.itemId,
-          flag: flagValue === "none" ? undefined : flagValue,
-        };
-      }),
-      ...(effort.pickedByRunner && { effort: effort.effort }),
-    };
-  }
+      tags,
+      flags,
+      effort,
+      seenRevision: given.seenRevision,
+    });
 
   // After Log it the form becomes its own receipt (design round 20): the
   // answer stays on screen, read-only, and Noted takes the submit's place.
@@ -634,6 +623,51 @@ export function VerdictForm({
 }
 
 /**
+The payload's per-item flags: "none" is the default and is not sent.
+*/
+function itemFlagsOf(
+  items: Entry["items"],
+  flags: Readonly<Record<string, ItemFlagChoice>>,
+) {
+  return items.map((item) => {
+    // `=== "none"` alone: an item with no entry reads as undefined,
+    // which is already the answer this returns for it.
+    const flagValue = flags[item.itemId];
+    return {
+      itemId: item.itemId,
+      flag: flagValue === "none" ? undefined : flagValue,
+    };
+  });
+}
+
+/**
+ * The submission's payload, in the shape `submitVerdictInput` validates.
+ * The `seenRevision` is the entry as A3 opened it (design 321, #1404).
+ */
+function verdictPayload(
+  entry: Entry,
+  answer: Readonly<{
+    seenRevision: number;
+    verdict: number | undefined;
+    audience: WritableAudience;
+    tags: ReadonlySet<string>;
+    flags: Readonly<Record<string, ItemFlagChoice>>;
+    effort: ReturnType<typeof useEffortPick>;
+  }>,
+) {
+  const { effort } = answer;
+  return {
+    entryId: entry.id,
+    verdict: answer.verdict,
+    audience: answer.audience,
+    tags: [...answer.tags] as (typeof entryTags)[number][],
+    itemFlags: itemFlagsOf(entry.items, answer.flags),
+    ...(effort.pickedByRunner && { effort: effort.effort }),
+    seenRevision: answer.seenRevision,
+  };
+}
+
+/**
  * The answer as the chip rule reads it: Fine is the default and is never
  * a chip, so "none" is simply not a choice here.
  */
@@ -676,7 +710,11 @@ function useAnswer(entry: Entry) {
       entry.items.map((item) => [item.itemId, item.flag ?? "none"]),
     ),
   );
-  return { verdict, setVerdict, tags, setTags, flags, setFlags };
+  // The entry's revision as A3 opened it (design 321, #1404), kept for the
+  // page's life: A3 read again (the totals switch's refusal) brings a newer
+  // one, and a save of the answer held here must not ride on it.
+  const [seenRevision] = useState(entry.revision ?? 0);
+  return { verdict, setVerdict, tags, setTags, flags, setFlags, seenRevision };
 }
 
 /**

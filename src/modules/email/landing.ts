@@ -16,7 +16,8 @@ import type { PrimaryCoreDb } from "../../env";
 import { user } from "../../db/schema-auth";
 import type { EmailPreferenceKind } from "../../lib/contracts/email";
 import { firstColumnWhere } from "../../lib/sql/keyed-read";
-import { isEmailWanted, setEmailPreference } from "./preferences";
+import { emailSwitchOf, setEmailPreference } from "./preferences";
+import type { EmailSwitch } from "./preferences";
 import { verifiedUnsubscribe } from "./unsubscribe";
 
 type Db = ReturnType<typeof drizzle>;
@@ -35,6 +36,11 @@ export type SubscriptionLanding =
        * can open.
        */
       readonly email: string;
+      /**
+       * The switch's revision as the landing saw it, which "Turn them
+       * back on" sends back (design 321, #1403).
+       */
+      readonly revision: number;
     }
   | { readonly state: "invalid" };
 
@@ -76,12 +82,13 @@ async function signedFor(
  */
 function landingOf(
   signed: Readonly<{ kind: EmailPreferenceKind; email: string }>,
-  isOn: boolean,
+  stored: EmailSwitch,
 ): SubscriptionLanding {
   return {
-    state: isOn ? "ask" : "off",
+    state: stored.email ? "ask" : "off",
     kind: signed.kind,
     email: signed.email,
+    revision: stored.revision,
   };
 }
 
@@ -98,7 +105,7 @@ export async function readByLink(
   const signed = await signedFor(db, secret, search);
   return signed === undefined
     ? { state: "invalid" }
-    : landingOf(signed, await isEmailWanted(db, signed.userId, signed.kind));
+    : landingOf(signed, await emailSwitchOf(db, signed.userId, signed.kind));
 }
 
 /**
@@ -111,11 +118,18 @@ export async function switchByLink(
   secret: string | undefined,
   search: unknown,
   isOn: boolean,
+  seenRevision?: number,
 ): Promise<SubscriptionLanding> {
   const signed = await signedFor(db, secret, search);
   if (signed === undefined) return { state: "invalid" };
-  await setEmailPreference(db, signed.userId, signed.kind, isOn);
-  return landingOf(signed, isOn);
+  const stored = await setEmailPreference(
+    db,
+    signed.userId,
+    signed.kind,
+    isOn,
+    seenRevision,
+  );
+  return landingOf(signed, stored);
 }
 
 /**

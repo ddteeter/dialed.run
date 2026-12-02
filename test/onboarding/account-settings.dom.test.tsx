@@ -6,8 +6,11 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 
 import {
   AccountIndex,
@@ -140,21 +143,62 @@ describe("AccountIndex (U1 Account)", () => {
   });
 });
 
-function renderForm(
-  isOn = true,
-  save = vi.fn<(input: { data: { runReminder: boolean } }) => Promise<unknown>>(
-    () => Promise.resolve(),
-  ),
-) {
+type SaveReminder = Parameters<typeof NotificationSettings>[0]["save"];
+
+/**
+ * The server's answer to a press held to a revision (design 321): the
+ * next revision.
+ */
+function answered() {
+  return vi.fn<SaveReminder>((input) =>
+    Promise.resolve({ revision: input.data.seenRevision + 1 }),
+  );
+}
+
+function renderForm(isOn = true, save = answered(), onStale?: () => void) {
   const user = userEvent.setup();
   const view = renderWithRouter(
     <NotificationSettings
-      current={{ email: "maya@example.com", runReminder: isOn }}
+      current={{
+        email: "maya@example.com",
+        runReminder: isOn,
+        runReminderRevision: 0,
+      }}
       save={save}
+      onStale={onStale}
       changeEmail={<span>Change email</span>}
     />,
   );
   return { save, user, view };
+}
+
+/**
+ * Notifications whose loaded revision a button replaces, as the page's
+ * re-read after a refused press does.
+ */
+function ReadAgain({ save }: Readonly<{ save: SaveReminder }>): ReactElement {
+  const [revision, setRevision] = useState(4);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setRevision(11);
+        }}
+      >
+        Read again
+      </button>
+      <NotificationSettings
+        current={{
+          email: "maya@example.com",
+          runReminder: true,
+          runReminderRevision: revision,
+        }}
+        save={save}
+        changeEmail={<span>Change email</span>}
+      />
+    </>
+  );
 }
 
 describe("NotificationSettings", () => {
@@ -226,7 +270,7 @@ describe("NotificationSettings", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     await user.click(email);
     expect(save).toHaveBeenCalledExactlyOnceWith({
-      data: { runReminder: false },
+      data: { runReminder: false, seenRevision: 0 },
     });
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(/^Saved\.$/u);
@@ -236,7 +280,9 @@ describe("NotificationSettings", () => {
 
     // Again: the status clears as the next save starts, so it is heard.
     await user.click(email);
-    expect(save).toHaveBeenLastCalledWith({ data: { runReminder: true } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { runReminder: true, seenRevision: 1 },
+    });
     await waitFor(() => {
       expect(email).toBeChecked();
     });
@@ -245,10 +291,11 @@ describe("NotificationSettings", () => {
 
   it("keeps the switch as it was under Not changed when the save fails, and Try again saves it", async () => {
     const save = vi
-      .fn<(input: { data: { runReminder: boolean } }) => Promise<unknown>>()
+      .fn<SaveReminder>()
       .mockRejectedValueOnce(new Error("D1 down"))
-      .mockResolvedValueOnce(undefined);
-    const { user, view } = renderForm(true, save);
+      .mockResolvedValueOnce({ revision: 1 });
+    const onStale = vi.fn();
+    const { user, view } = renderForm(true, save, onStale);
     await view;
     const email = screen.getByRole("switch", { name: "Email" });
     await user.click(email);
@@ -259,14 +306,63 @@ describe("NotificationSettings", () => {
     });
     expect(email).toBeChecked();
     expect(screen.getByText("Not changed")).toBeVisible();
+    // Not a refusal: the page has nothing newer to read.
+    expect(onStale).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(save).toHaveBeenLastCalledWith({ data: { runReminder: false } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { runReminder: false, seenRevision: 0 },
+    });
     await waitFor(() => {
       expect(email).not.toBeChecked();
     });
     expect(screen.getByRole("status")).toHaveTextContent(/^Saved\.$/u);
     expect(screen.queryByText("Not changed")).toBeNull();
+  });
+
+  it("sends a newer loaded revision once the page is read again (design 321)", async () => {
+    const user = userEvent.setup();
+    const save = answered();
+    await renderWithRouter(<ReadAgain save={save} />);
+    const email = screen.getByRole("switch", { name: "Email" });
+
+    await user.click(email);
+    expect(save).toHaveBeenLastCalledWith({
+      data: { runReminder: false, seenRevision: 4 },
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/^Saved\.$/u);
+    });
+
+    // The read brings the value first loaded, on, at a newer revision: the
+    // switch follows the read, not the press it made since.
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    expect(email).toBeChecked();
+    await user.click(email);
+    expect(save).toHaveBeenLastCalledWith({
+      data: { runReminder: false, seenRevision: 11 },
+    });
+  });
+
+  it("reads the page again when a press is refused, and bands its cause with no Try again (design 321)", async () => {
+    const onStale = vi.fn();
+    const { user, view } = renderForm(
+      true,
+      vi.fn<SaveReminder>().mockRejectedValue(changedSinceLoaded()),
+      onStale,
+    );
+    await view;
+    const email = screen.getByRole("switch", { name: "Email" });
+
+    await user.click(email);
+
+    const cause = await screen.findByText(changedSinceLoaded().message);
+    expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
+      /^Not changed/u,
+    );
+    expect(onStale).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(email).toBeChecked();
   });
 
   it("starts from what is saved", async () => {

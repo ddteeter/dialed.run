@@ -37,6 +37,7 @@ import {
   makeVerifiedUser,
   resetSafetyTables,
 } from "./helpers";
+import { newUlid } from "../../src/lib/ids";
 
 // A real JPEG: stored photos are re-encoded (task 128 · SAF-1).
 const PHOTO_BYTES = new Uint8Array(await tinyJpeg()).buffer;
@@ -114,6 +115,7 @@ describe("uploading an entry photo", () => {
     const userId = await userOf(entryId);
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -136,6 +138,7 @@ describe("uploading an entry photo", () => {
 
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -170,6 +173,7 @@ describe("uploading an entry photo", () => {
 
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -193,6 +197,7 @@ describe("uploading an entry photo", () => {
 
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -215,6 +220,7 @@ describe("uploading an entry photo", () => {
     // waits.
     const key = await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
@@ -316,6 +322,7 @@ describe("what the screening verdict keeps off a stranger's screen", () => {
     });
     await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId: author,
         entryId,
         contentType: "image/jpeg",
@@ -348,6 +355,7 @@ describe("what the screening verdict keeps off a stranger's screen", () => {
     });
     await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId: author,
         entryId,
         contentType: "image/jpeg",
@@ -374,6 +382,7 @@ describe("what the screening verdict keeps off a stranger's screen", () => {
     });
     await uploadPhoto(
       {
+        idempotencyKey: newUlid(),
         userId: author,
         entryId,
         contentType: "image/jpeg",
@@ -399,6 +408,7 @@ async function flaggedPhoto(): Promise<{ key: string; owner: string }> {
   const owner = await userOf(entryId);
   const key = await uploadPhoto(
     {
+      idempotencyKey: newUlid(),
       userId: owner,
       entryId,
       contentType: "image/jpeg",

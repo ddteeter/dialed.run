@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { FormStatus, Icon, Page } from "../../../ui";
+import type { WritableAudience } from "../../../lib/contracts";
+import { newUlid } from "../../../lib/ids";
+import type { SharingPress } from "../inputs";
 import type { CurrentSettings } from "../profile";
 import type { SettingsSection } from "../route-decisions";
 import type { PublicProfileState } from "../public-profile";
@@ -124,9 +127,14 @@ type SectionPageProps = Readonly<{
   */
   isVerified: boolean;
   saveUnits: Parameters<typeof UnitsForm>[0]["saveUnits"];
-  saveSharing: Parameters<typeof SharingForm>[0]["saveSharing"];
+  saveSharing: (input: { data: SharingPress }) => Promise<{ revision: number }>;
   saveCountInTotals: Parameters<typeof TotalsSwitch>[0]["save"];
   savePublicProfile: Parameters<typeof PublicProfileSwitches>[0]["save"];
+  /**
+   * Re-reads the page after a press its control had moved on from (design
+   * 321, #1403), so it shows where it stands and its next press holds it.
+   */
+  onStale?: (() => void) | undefined;
   /**
   The username form Privacy's sheet holds for a runner with no handle yet.
   */
@@ -207,26 +215,11 @@ function PrivacySections({
   savePublicProfile,
   pickUsername,
   markPrivacySeen,
+  onStale,
 }: SectionPageProps): JSX.Element {
   useStampOnOpen(markPrivacySeen);
   const [status, setStatus] = useState("");
-  const [profile, setProfile] = useState({
-    publicProfile: current.publicProfile,
-    publicCloset: current.publicCloset,
-  });
-  const [savedDefault, setSavedDefault] = useState(current.defaultAudience);
-  const [hasMoved, setHasMoved] = useState(false);
-
-  function onProfileSaved(state: PublicProfileState): void {
-    setHasMoved(
-      savedDefault === "world" && state.defaultAudience !== savedDefault,
-    );
-    setProfile({
-      publicProfile: state.publicProfile,
-      publicCloset: state.publicCloset,
-    });
-    setSavedDefault(state.defaultAudience);
-  }
+  const privacy = usePrivacyState(current);
 
   return (
     <SwitchTagScope>
@@ -234,14 +227,27 @@ function PrivacySections({
       <SubPageGroup title={SHARE_DEFAULT_LEGEND}>
         <SharingForm
           onStatus={setStatus}
-          key={String(profile.publicProfile)}
+          // Started again from the saved default after a profile switch's
+          // save (which can change its rows, or its revision) and after the
+          // page is read again (design 321): a pick held from before would
+          // otherwise ride on the newer revision. Not after its own save,
+          // whose "Privacy saved." the remount would cut off.
+          key={privacy.generation}
           current={{
-            defaultAudience: savedDefault,
-            publicProfile: profile.publicProfile,
+            defaultAudience: privacy.savedDefault,
+            publicProfile: privacy.profile.publicProfile,
           }}
-          saveSharing={async (input) => {
-            await saveSharing(input);
-            setSavedDefault(input.data.defaultAudience);
+          // A form, so not read again after a refusal (design 321), as A3
+          // is not: the read would start it again and take its band away.
+          // The band says why, and a reload shows the default as it is.
+          saveSharing={async ({ data }) => {
+            const saved = await saveSharing({
+              data: {
+                ...data,
+                seenRevision: privacy.revisions.defaultAudience,
+              },
+            });
+            privacy.onDefaultSaved(data.defaultAudience, saved.revision);
           }}
         />
       </SubPageGroup>
@@ -253,10 +259,12 @@ function PrivacySections({
         initialHandle={current.username}
         pickUsername={pickUsername}
         switches={{
-          ...profile,
-          notice: hasMoved ? DEFAULT_MOVED_LINE : undefined,
+          ...privacy.profile,
+          revisions: privacy.revisions,
+          notice: privacy.hasMoved ? DEFAULT_MOVED_LINE : undefined,
           save: savePublicProfile,
-          onSaved: onProfileSaved,
+          onSaved: privacy.onProfileSaved,
+          onStale,
           onAnnounce: setStatus,
         }}
       />
@@ -264,13 +272,81 @@ function PrivacySections({
       <SubPageGroup title="Anonymous totals">
         <TotalsSwitch
           initial={current.countInTotals}
+          initialRevision={current.revisions.countInTotals}
           isVerified={isVerified}
           save={saveCountInTotals}
+          onStale={onStale}
           onAnnounce={setStatus}
         />
       </SubPageGroup>
     </SwitchTagScope>
   );
+}
+
+/**
+ * What Privacy holds of its saved state between saves: the PUBLIC PROFILE
+ * pair, the default they may move, and each control's revision (design
+ * 321, #1403), kept from each save's answer. When the page is read again
+ * (after a press refused for holding an old revision) it starts again
+ * from what was read, so the next press holds the newer revisions.
+ */
+function usePrivacyState(current: CurrentSettings) {
+  const [loaded, setLoaded] = useState(current);
+  const [profile, setProfile] = useState(profileOf(current));
+  const [savedDefault, setSavedDefault] = useState(current.defaultAudience);
+  const [revisions, setRevisions] = useState(groupRevisionsOf(current));
+  const [hasMoved, setHasMoved] = useState(false);
+  // A fresh token whenever the default can have moved under NEW RUNS'
+  // pick: only that it changed matters, so it is not a count.
+  const [generation, setGeneration] = useState(newUlid);
+  if (current !== loaded) {
+    setLoaded(current);
+    setGeneration(newUlid());
+    setProfile(profileOf(current));
+    setSavedDefault(current.defaultAudience);
+    setRevisions(groupRevisionsOf(current));
+  }
+  return {
+    profile,
+    savedDefault,
+    revisions,
+    hasMoved,
+    generation,
+    onProfileSaved: (state: PublicProfileState): void => {
+      setGeneration(newUlid());
+      setHasMoved(
+        savedDefault === "world" && state.defaultAudience !== savedDefault,
+      );
+      setProfile(profileOf(state));
+      setSavedDefault(state.defaultAudience);
+      setRevisions(state.revisions);
+    },
+    onDefaultSaved: (defaultAudience: WritableAudience, revision: number) => {
+      setSavedDefault(defaultAudience);
+      setRevisions((held) => ({ ...held, defaultAudience: revision }));
+    },
+  };
+}
+
+/**
+ * The revisions Privacy holds itself: the profile pair's and the
+ * default's. The totals switch holds its own.
+ */
+function groupRevisionsOf(current: CurrentSettings) {
+  const { publicProfile, publicCloset, defaultAudience } = current.revisions;
+  return { publicProfile, publicCloset, defaultAudience };
+}
+
+/**
+The PUBLIC PROFILE pair, from what was read or what a save answered.
+*/
+function profileOf(
+  state: Readonly<{ publicProfile: boolean; publicCloset: boolean }>,
+) {
+  return {
+    publicProfile: state.publicProfile,
+    publicCloset: state.publicCloset,
+  };
 }
 
 /**

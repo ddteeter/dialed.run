@@ -226,6 +226,10 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     others: { safety: { update: ["screenStatus"], why: statusColumn } },
   },
   entry_tags: { owner: "feed" },
+  idempotency_keys: {
+    owner: "feed",
+    others: { account: { delete: true, why: purge } },
+  },
   follows: {
     owner: "feed",
     others: {
@@ -315,12 +319,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     others: { account: { update: ["reporterId"], why: purge } },
   },
   review_audit: { owner: "safety" },
-  review_queue: {
-    owner: "safety",
-    others: {
-      feed: { delete: true, why: "deleting a photo takes its queue rows" },
-    },
-  },
+  review_queue: { owner: "safety" },
   takedown_blocks: { owner: "safety" },
   takedown_requests: { owner: "safety" },
 

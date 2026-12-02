@@ -7,7 +7,11 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { coreDb, env, primaryCoreDb } from "../../env";
 import { requireUserId } from "../auth";
-import { linkSearchInput, notificationSettingsInput } from "./inputs";
+import {
+  linkSearchInput,
+  notificationSettingsInput,
+  resubscribeInput,
+} from "./inputs";
 import { readByLink, switchByLink } from "./landing";
 import { setEmailPreference } from "./preferences";
 import { notificationSettings } from "./settings";
@@ -39,9 +43,15 @@ export const unsubscribeFn = createServerFn({ method: "POST" })
 "Turn them back on", on the same page, with the same signed link.
 */
 export const resubscribeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => linkSearchInput.parse(data))
+  .validator((data: unknown) => resubscribeInput.parse(data))
   .handler(async ({ data }) =>
-    switchByLink(primaryCoreDb(), env.UNSUBSCRIBE_SECRET, data.search, true),
+    switchByLink(
+      primaryCoreDb(),
+      env.UNSUBSCRIBE_SECRET,
+      data.search,
+      true,
+      data.seenRevision,
+    ),
   );
 
 /**
@@ -53,11 +63,12 @@ export const notificationSettingsQuery = createServerFn({
 
 export const saveNotificationSettingsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => notificationSettingsInput.parse(data))
-  .handler(async ({ data }) => {
-    await setEmailPreference(
-      db(),
+  .handler(async ({ data }) =>
+    setEmailPreference(
+      primaryCoreDb(),
       await requireUserId(),
       "run_reminder",
       data.runReminder,
-    );
-  });
+      data.seenRevision,
+    ),
+  );

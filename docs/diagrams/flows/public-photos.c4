@@ -17,10 +17,10 @@ views {
         A runner who has not confirmed their email keeps the kit private, whatever they chose.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict (database.batch)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, runGuarded
     cf.app.feed.verdict -> cf.coreDb 'writes the verdict, the audience, the tags and the flags, in one batch' {
       notes '''
-        **Guard: the same values.** A repeat writes what the first one wrote.
+        **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a repeat, or a save from a page that is behind, writes nothing and is refused: "This changed since the page loaded."
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)

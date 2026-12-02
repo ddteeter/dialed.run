@@ -10,6 +10,7 @@ import {
   bandSignalsInput,
   coordinatesInput,
   entryIdInput,
+  judgeBacklogKitInput,
   publicKitInput,
   publicProfileInput,
   handleInput,
@@ -32,11 +33,18 @@ import {
 describe("attachKitInput", () => {
   it("takes a run and the kit worn on it", () => {
     expect(
-      attachKitInput.safeParse({ runId: newUlid(), itemIds: [newUlid()] })
-        .success,
+      attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
+        runId: newUlid(),
+        itemIds: [newUlid()],
+      }).success,
     ).toBe(true);
     expect(
-      attachKitInput.safeParse({ runId: newUlid(), itemIds: [] }).success,
+      attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
+        runId: newUlid(),
+        itemIds: [],
+      }).success,
     ).toBe(true);
   });
 
@@ -45,22 +53,47 @@ describe("attachKitInput", () => {
     // of pieces; anything near this is a bug or an attack.
     const ids = Array.from({ length: 40 }, () => newUlid());
     expect(
-      attachKitInput.safeParse({ runId: newUlid(), itemIds: ids }).success,
+      attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
+        runId: newUlid(),
+        itemIds: ids,
+      }).success,
     ).toBe(true);
     expect(
       attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
         runId: newUlid(),
         itemIds: [...ids, newUlid()],
       }).success,
     ).toBe(false);
   });
 
-  it("refuses ids that are not ULIDs", () => {
-    expect(attachKitInput.safeParse({ runId: "12", itemIds: [] }).success).toBe(
-      false,
-    );
+  it("needs law 8b's key, and a ULID for it (design 321, #1404)", () => {
+    const press = { runId: newUlid(), itemIds: [] };
+    expect(attachKitInput.safeParse(press).success).toBe(false);
     expect(
-      attachKitInput.safeParse({ runId: newUlid(), itemIds: ["nope"] }).success,
+      attachKitInput.safeParse({ ...press, idempotencyKey: "retry-1" }).success,
+    ).toBe(false);
+    const key = newUlid();
+    expect(
+      attachKitInput.parse({ ...press, idempotencyKey: key }).idempotencyKey,
+    ).toBe(key);
+  });
+
+  it("refuses ids that are not ULIDs", () => {
+    expect(
+      attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
+        runId: "12",
+        itemIds: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
+        runId: newUlid(),
+        itemIds: ["nope"],
+      }).success,
     ).toBe(false);
   });
 });
@@ -88,6 +121,7 @@ describe("submitVerdictInput: the runner's effort (G5)", () => {
     audience: "runners",
     tags: [],
     itemFlags: [],
+    seenRevision: 0,
   };
 
   it("takes an effort only when one was tapped", () => {
@@ -111,7 +145,24 @@ describe("submitVerdictInput", () => {
     audience: "runners",
     tags: [],
     itemFlags: [],
+    seenRevision: 0,
   };
+
+  it("needs the revision A3 loaded: a whole number, zero or more (design 321)", () => {
+    expect(
+      submitVerdictInput.safeParse({ ...valid, seenRevision: undefined })
+        .success,
+    ).toBe(false);
+    expect(
+      submitVerdictInput.parse({ ...valid, seenRevision: 3 }),
+    ).toMatchObject({ seenRevision: 3 });
+    expect(
+      submitVerdictInput.safeParse({ ...valid, seenRevision: -1 }).success,
+    ).toBe(false);
+    expect(
+      submitVerdictInput.safeParse({ ...valid, seenRevision: 1.5 }).success,
+    ).toBe(false);
+  });
 
   it("takes the whole submission", () => {
     expect(submitVerdictInput.safeParse(valid).success).toBe(true);
@@ -308,8 +359,11 @@ describe("uploadPhotoFields", () => {
     // feed had its own copy of this list before.
     for (const contentType of allowedPhotoTypes) {
       expect(
-        uploadPhotoFields.safeParse({ entryId: newUlid(), contentType })
-          .success,
+        uploadPhotoFields.safeParse({
+          entryId: newUlid(),
+          contentType,
+          idempotencyKey: newUlid(),
+        }).success,
         contentType,
       ).toBe(true);
     }
@@ -317,11 +371,19 @@ describe("uploadPhotoFields", () => {
       uploadPhotoFields.safeParse({
         entryId: newUlid(),
         contentType: "image/gif",
+        idempotencyKey: newUlid(),
       }).success,
     ).toBe(false);
   });
 
-  it("takes an idempotency key, and needs it to be a ULID", () => {
+  it("needs an idempotency key, and needs it to be a ULID", () => {
+    // Required since design 321 (#1404): its row outlives the photo.
+    expect(
+      uploadPhotoFields.safeParse({
+        entryId: newUlid(),
+        contentType: "image/jpeg",
+      }).success,
+    ).toBe(false);
     expect(
       uploadPhotoFields.safeParse({
         entryId: newUlid(),
@@ -344,13 +406,26 @@ describe("saveBacklogRowInput", () => {
     // DS2's row is A3's three inputs laid flat, so its schema is those
     // two screens' own fields rather than a third list. A parsed row that
     // came back empty would send `attachKit` a kit for no run at all.
+    const idempotencyKey = newUlid();
     const parsed = saveBacklogRowInput.safeParse({
       runId: newUlid(),
       itemIds: [newUlid()],
       verdict: -1,
+      idempotencyKey,
     });
     expect(parsed.success).toBe(true);
     expect(parsed.success && parsed.data.verdict).toBe(-1);
+    expect(parsed.success && parsed.data.idempotencyKey).toBe(idempotencyKey);
+  });
+
+  it("needs the row's own key (design 321)", () => {
+    expect(
+      saveBacklogRowInput.safeParse({
+        runId: newUlid(),
+        itemIds: [],
+        verdict: 0,
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects a verdict off the scale, because it reads the scale", () => {
@@ -361,6 +436,7 @@ describe("saveBacklogRowInput", () => {
         runId: newUlid(),
         itemIds: [],
         verdict: -3,
+        idempotencyKey: newUlid(),
       }).success,
     ).toBe(false);
   });
@@ -371,7 +447,37 @@ describe("saveBacklogRowInput", () => {
         runId: "the-monday-one",
         itemIds: [],
         verdict: 0,
+        idempotencyKey: newUlid(),
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("judgeBacklogKitInput (design 321, #1404)", () => {
+  const valid = { entryId: newUlid(), verdict: 1, seenRevision: 2 };
+
+  it("takes the entry, the verdict and the revision the row loaded", () => {
+    expect(judgeBacklogKitInput.parse(valid)).toStrictEqual(valid);
+  });
+
+  it("needs each of the three", () => {
+    const noEntry = { ...valid, entryId: undefined };
+    const noVerdict = { ...valid, verdict: undefined };
+    const noRevision = { ...valid, seenRevision: undefined };
+    expect(judgeBacklogKitInput.safeParse(noEntry).success).toBe(false);
+    expect(judgeBacklogKitInput.safeParse(noVerdict).success).toBe(false);
+    expect(judgeBacklogKitInput.safeParse(noRevision).success).toBe(false);
+  });
+
+  it("reads the scale, the id and the revision from the sheet's own fields", () => {
+    expect(
+      judgeBacklogKitInput.safeParse({ ...valid, verdict: 3 }).success,
+    ).toBe(false);
+    expect(
+      judgeBacklogKitInput.safeParse({ ...valid, entryId: "12" }).success,
+    ).toBe(false);
+    expect(
+      judgeBacklogKitInput.safeParse({ ...valid, seenRevision: -1 }).success,
     ).toBe(false);
   });
 });
@@ -429,6 +535,7 @@ function verdict(itemFlags: unknown[]) {
     audience: "private",
     tags: [],
     itemFlags,
+    seenRevision: 0,
   });
 }
 
@@ -452,12 +559,14 @@ describe("the bounds on a verdict and a page cursor (SA-M17)", () => {
     const ids = (n: number) => Array.from({ length: n }, () => newUlid());
     expect(
       attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
         runId: newUlid(),
         itemIds: ids(MAX_KIT_ITEMS),
       }).success,
     ).toBe(true);
     expect(
       attachKitInput.safeParse({
+        idempotencyKey: newUlid(),
         runId: newUlid(),
         itemIds: ids(MAX_KIT_ITEMS + 1),
       }).success,

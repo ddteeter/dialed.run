@@ -36,6 +36,13 @@
       "when": 1796144574108,
       "tag": "0004_add_takedown_requests_created_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796181191807,
+      "tag": "0005_add_replay_guards",
+      "breakpoints": true
     }
   ]
 }

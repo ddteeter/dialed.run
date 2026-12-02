@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { UnconfirmedRefusalAnswer } from "../../src/ui";
 
 import {
@@ -28,6 +29,10 @@ import {
   TOTALS_ON_UNCONFIRMED,
   TotalsSwitch,
 } from "../../src/modules/onboarding/components/TotalsSwitch";
+import type {
+  CountInTotalsPress,
+  CountInTotalsState,
+} from "../../src/modules/onboarding/inputs";
 
 /**
  * D-108's in-app half: Settings › Privacy's "Count my runs in anonymous
@@ -43,6 +48,26 @@ async function renderWithRouter(element: ReactElement) {
   return render(<RouterProvider router={router} />);
 }
 
+/**
+ * The server's answer to a press held to a revision (design 321): the
+ * value asked for, and the next revision.
+ */
+function answered() {
+  return vi.fn((input: { data: CountInTotalsPress }) =>
+    Promise.resolve<CountInTotalsState>({
+      countInTotals: input.data.countInTotals,
+      revision: input.data.seenRevision + 1,
+    }),
+  );
+}
+
+/**
+A save's answer, as the server gives it.
+*/
+function stored(isCounted: boolean, revision = 1): CountInTotalsState {
+  return { countInTotals: isCounted, revision };
+}
+
 function totalsBox() {
   return screen.getByRole("switch", { name: TOTALS_LABEL });
 }
@@ -51,21 +76,23 @@ function totalsBox() {
 A totals switch whose saved value a button replaces, as a route reload does.
 */
 function Reloaded(): ReactElement {
-  const [initial, setInitial] = useState(true);
+  // The reload brings the value as saved, at the revision its save left.
+  const [saved, setSaved] = useState({ initial: true, revision: 0 });
   return (
     <>
       <button
         type="button"
         onClick={() => {
-          setInitial(false);
+          setSaved({ initial: false, revision: 1 });
         }}
       >
         Reload
       </button>
       <TotalsSwitch
         isVerified
-        initial={initial}
-        save={vi.fn().mockResolvedValue(undefined)}
+        initial={saved.initial}
+        initialRevision={saved.revision}
+        save={answered()}
       />
     </>
   );
@@ -84,11 +111,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("is on by default with the on line, and links how the guides are made", async () => {
     await renderWithRouter(
-      <TotalsSwitch
-        isVerified
-        initial
-        save={vi.fn().mockResolvedValue(undefined)}
-      />,
+      <TotalsSwitch isVerified initial initialRevision={0} save={answered()} />,
     );
     expect(totalsBox()).toBeChecked();
     expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
@@ -113,9 +136,14 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("moves as it is pressed, keeps the saved line until the save lands, then tags it SAVED (Design 382)", async () => {
     const user = userEvent.setup();
-    const pending = Promise.withResolvers<undefined>();
+    const pending = Promise.withResolvers<CountInTotalsState>();
     await renderWithRouter(
-      <TotalsSwitch isVerified initial save={vi.fn(() => pending.promise)} />,
+      <TotalsSwitch
+        isVerified
+        initial
+        initialRevision={0}
+        save={vi.fn(() => pending.promise)}
+      />,
     );
 
     await user.click(totalsBox());
@@ -123,7 +151,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
     expect(screen.queryByText("Saved")).toBeNull();
 
-    pending.resolve(undefined);
+    pending.resolve(stored(false));
     const tag = await screen.findByText("Saved");
     expect(totalsBox().closest("label")).toContainElement(tag);
     expect(totalsBox()).not.toBeChecked();
@@ -132,12 +160,14 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("keeps its tag, alone on its surface, until it is pressed again", async () => {
     const user = userEvent.setup();
-    const second = Promise.withResolvers<undefined>();
+    const second = Promise.withResolvers<CountInTotalsState>();
     const save = vi
       .fn()
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(stored(false))
       .mockReturnValueOnce(second.promise);
-    await renderWithRouter(<TotalsSwitch isVerified initial save={save} />);
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial initialRevision={0} save={save} />,
+    );
 
     await user.click(totalsBox());
     expect(await screen.findByText("Saved")).toBeInTheDocument();
@@ -145,18 +175,20 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     await user.click(totalsBox());
     expect(totalsBox()).toBeChecked();
     expect(screen.queryByText("Saved")).toBeNull();
-    second.resolve(undefined);
+    second.resolve(stored(true, 2));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
 
   it("flips back on a failure, tagged NOT SAVED, and Try again clears the tag until it lands", async () => {
     const user = userEvent.setup();
-    const retrying = Promise.withResolvers<undefined>();
+    const retrying = Promise.withResolvers<CountInTotalsState>();
     const save = vi
       .fn()
       .mockRejectedValueOnce(new Error("D1 down"))
       .mockReturnValueOnce(retrying.promise);
-    await renderWithRouter(<TotalsSwitch isVerified initial save={save} />);
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial initialRevision={0} save={save} />,
+    );
 
     await user.click(totalsBox());
     const tag = await screen.findByText("Not saved");
@@ -168,22 +200,32 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     expect(screen.queryByText("Not saved")).toBeNull();
     // Try again repeats the press, which the switch shows until it lands.
     expect(totalsBox()).not.toBeChecked();
-    retrying.resolve(undefined);
+    retrying.resolve(stored(false));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(save).toHaveBeenLastCalledWith({ data: { countInTotals: false } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 0 },
+    });
   });
 
   it("saves off on toggle, with no confirm, and swaps to the off line", async () => {
     const user = userEvent.setup();
-    const save = vi.fn().mockResolvedValue(undefined);
+    const save = answered();
     const onSaved = vi.fn();
     await renderWithRouter(
-      <TotalsSwitch isVerified initial save={save} onSaved={onSaved} />,
+      <TotalsSwitch
+        isVerified
+        initial
+        initialRevision={0}
+        save={save}
+        onSaved={onSaved}
+      />,
     );
 
     await user.click(totalsBox());
 
-    expect(save).toHaveBeenCalledWith({ data: { countInTotals: false } });
+    expect(save).toHaveBeenCalledWith({
+      data: { countInTotals: false, seenRevision: 0 },
+    });
     await waitFor(() => {
       expect(totalsBox()).not.toBeChecked();
     });
@@ -197,7 +239,9 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
   });
 
   it("is a switch at its row's right, its label naming the row (R54·166.3/166.5)", async () => {
-    await renderWithRouter(<TotalsSwitch isVerified initial save={vi.fn()} />);
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial initialRevision={0} save={vi.fn()} />,
+    );
     const row = totalsBox().closest("label");
     expect(row).toHaveClass("justify-between", "font-semibold");
     expect(row?.lastElementChild).toBe(totalsBox());
@@ -210,7 +254,8 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
       <TotalsSwitch
         isVerified
         initial
-        save={vi.fn().mockResolvedValue(undefined)}
+        initialRevision={0}
+        save={answered()}
         onAnnounce={onAnnounce}
       />,
     );
@@ -225,16 +270,23 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("saves back on from off", async () => {
     const user = userEvent.setup();
-    const save = vi.fn().mockResolvedValue(undefined);
+    const save = answered();
     await renderWithRouter(
-      <TotalsSwitch isVerified initial={false} save={save} />,
+      <TotalsSwitch
+        isVerified
+        initial={false}
+        initialRevision={0}
+        save={save}
+      />,
     );
     expect(totalsBox()).not.toBeChecked();
     expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
 
     await user.click(totalsBox());
 
-    expect(save).toHaveBeenCalledWith({ data: { countInTotals: true } });
+    expect(save).toHaveBeenCalledWith({
+      data: { countInTotals: true, seenRevision: 0 },
+    });
     await waitFor(() => {
       expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
     });
@@ -247,10 +299,16 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     const save = vi
       .fn()
       .mockRejectedValueOnce(new Error("D1 down"))
-      .mockResolvedValue(undefined);
+      .mockResolvedValue(stored(false));
     const onSaved = vi.fn();
     await renderWithRouter(
-      <TotalsSwitch isVerified initial save={save} onSaved={onSaved} />,
+      <TotalsSwitch
+        isVerified
+        initial
+        initialRevision={0}
+        save={save}
+        onSaved={onSaved}
+      />,
     );
 
     await user.click(totalsBox());
@@ -265,7 +323,9 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     await waitFor(() => {
       expect(totalsBox()).not.toBeChecked();
     });
-    expect(save).toHaveBeenLastCalledWith({ data: { countInTotals: false } });
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 0 },
+    });
     expect(screen.queryByText("Not changed")).toBeNull();
   });
 
@@ -280,15 +340,22 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("tells an unconfirmed runner what will count, and saves off with no confirm sheet", async () => {
     const user = userEvent.setup();
-    const save = vi.fn().mockResolvedValue(undefined);
+    const save = answered();
     await renderWithRouter(
-      <TotalsSwitch initial isVerified={false} save={save} />,
+      <TotalsSwitch
+        initial
+        isVerified={false}
+        initialRevision={0}
+        save={save}
+      />,
     );
     expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON_UNCONFIRMED);
 
     await user.click(totalsBox());
 
-    expect(save).toHaveBeenCalledWith({ data: { countInTotals: false } });
+    expect(save).toHaveBeenCalledWith({
+      data: { countInTotals: false, seenRevision: 0 },
+    });
     await waitFor(() => {
       expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF_UNCONFIRMED);
     });
@@ -297,25 +364,167 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
   it("holds the box read-only while the save is in flight", async () => {
     const user = userEvent.setup();
-    const pending = Promise.withResolvers<undefined>();
+    const pending = Promise.withResolvers<CountInTotalsState>();
     const save = vi.fn(() => pending.promise);
-    await renderWithRouter(<TotalsSwitch isVerified initial save={save} />);
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial initialRevision={0} save={save} />,
+    );
 
     await user.click(totalsBox());
     expect(totalsBox()).toHaveAttribute("readonly");
-    pending.resolve(undefined);
+    pending.resolve(stored(false));
     await waitFor(() => {
       expect(totalsBox()).not.toHaveAttribute("readonly");
     });
   });
 });
 
+/**
+ * A totals switch whose loaded revision a button replaces, as the page's
+ * re-read after a refused press does.
+ */
+function ReadAgain({
+  save,
+}: Readonly<{ save: ReturnType<typeof answered> }>): ReactElement {
+  const [revision, setRevision] = useState(2);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setRevision(9);
+        }}
+      >
+        Read again
+      </button>
+      <TotalsSwitch isVerified initial initialRevision={revision} save={save} />
+    </>
+  );
+}
+
+const CHANGED = changedSinceLoaded().message;
+
+describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
+  it("sends the loaded revision first, then the one each save answered", async () => {
+    const user = userEvent.setup();
+    const save = answered();
+    await renderWithRouter(
+      <TotalsSwitch isVerified initial initialRevision={5} save={save} />,
+    );
+
+    await user.click(totalsBox());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 5 },
+    });
+    await screen.findByText("Saved");
+
+    await user.click(totalsBox());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: true, seenRevision: 6 },
+    });
+  });
+
+  it("sends a newer loaded revision once the page is read again", async () => {
+    const user = userEvent.setup();
+    const save = answered();
+    await renderWithRouter(<ReadAgain save={save} />);
+
+    await user.click(totalsBox());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 2 },
+    });
+    await screen.findByText("Saved");
+
+    // The save answered 3; the read brings 9, which is newer, and with
+    // it the value it read, on: the switch follows the read, not the
+    // press it made since.
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    expect(totalsBox()).toBeChecked();
+    await user.click(totalsBox());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 9 },
+    });
+  });
+
+  it("tries again with the revision its press was made at, though the page was read since", async () => {
+    // A press whose answer was lost must not ride, on Try again, on a
+    // revision a read brought since (design 321).
+    const user = userEvent.setup();
+    const save = answered();
+    save.mockRejectedValueOnce(new Error("D1 down"));
+    await renderWithRouter(<ReadAgain save={save} />);
+
+    await user.click(totalsBox());
+    await screen.findByText("Not changed");
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 2 },
+    });
+  });
+
+  it("reads the page again on a refusal, and bands its cause with no Try again", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    await renderWithRouter(
+      <TotalsSwitch
+        isVerified
+        initial
+        initialRevision={1}
+        save={vi.fn().mockRejectedValue(changedSinceLoaded())}
+        onStale={onStale}
+      />,
+    );
+
+    await user.click(totalsBox());
+
+    const cause = await screen.findByText(CHANGED);
+    expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
+      /^Not changed/u,
+    );
+    expect(onStale).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(totalsBox()).toBeChecked();
+  });
+
+  it("does not read the page again on a failure that is not a refusal", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    await renderWithRouter(
+      <TotalsSwitch
+        isVerified
+        initial
+        initialRevision={1}
+        save={vi.fn().mockRejectedValue(new Error("D1 down"))}
+        onStale={onStale}
+      />,
+    );
+
+    await user.click(totalsBox());
+
+    expect(await screen.findByText("Not changed")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText(CHANGED)).toBeNull();
+    expect(onStale).not.toHaveBeenCalled();
+  });
+});
+
+interface TotalsRead {
+  countInTotals: boolean;
+  revision: number;
+}
+
 function line(props: { isVerified: boolean; countInTotals: boolean }) {
   return (
     <PrivateRunLine
       hintId="hint"
-      {...props}
-      saveCountInTotals={vi.fn().mockResolvedValue(undefined)}
+      isVerified={props.isVerified}
+      totals={{
+        countInTotals: props.countInTotals,
+        revision: 0,
+        save: answered(),
+      }}
     />
   );
 }
@@ -462,5 +671,170 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
     // opens it again.
     await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
     expect(screen.getByRole("dialog", { name: "Privacy" })).toBeVisible();
+  });
+});
+
+function sheetSwitch() {
+  return within(screen.getByRole("dialog", { name: "Privacy" })).getByRole(
+    "switch",
+  );
+}
+
+describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
+  it("sends the revision A3 loaded, and after Done and Change, the one its last save answered", async () => {
+    const user = userEvent.setup();
+    const save = answered();
+    await renderWithRouter(
+      <PrivateRunLine
+        hintId="hint"
+        isVerified
+        totals={{ countInTotals: true, revision: 7, save }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 7 },
+    });
+    await screen.findByText("Saved");
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: true, seenRevision: 8 },
+    });
+    await waitFor(() => {
+      expect(sheetSwitch()).toBeChecked();
+    });
+    await waitFor(() => {
+      expect(sheetSwitch()).not.toHaveAttribute("readonly");
+    });
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 9 },
+    });
+  });
+
+  it("follows A3 read again: the value it brings, and the revision", async () => {
+    const user = userEvent.setup();
+    const save = answered();
+    function ReadAgain({ next }: Readonly<{ next: TotalsRead }>) {
+      const [totals, setTotals] = useState<TotalsRead>({
+        countInTotals: true,
+        revision: 7,
+      });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setTotals(next);
+            }}
+          >
+            Read again
+          </button>
+          <PrivateRunLine
+            hintId="hint"
+            isVerified
+            totals={{ ...totals, save }}
+          />
+        </>
+      );
+    }
+    const { unmount, container } = await renderWithRouter(
+      <ReadAgain next={{ countInTotals: true, revision: 12 }} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 12 },
+    });
+    unmount();
+
+    const again = await renderWithRouter(
+      <ReadAgain next={{ countInTotals: false, revision: 13 }} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+    expect(again.container.querySelector("#hint")?.textContent).toBe(
+      PRIVATE_NOT_SHOWN,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("follows A3 read again at a newer revision even when it brings the value first loaded", async () => {
+    // A press here turned it off; the read since says on, at a newer
+    // revision, and the read is the truth (design 321).
+    const user = userEvent.setup();
+    const save = answered();
+    function ReadAgain() {
+      const [totals, setTotals] = useState<TotalsRead>({
+        countInTotals: true,
+        revision: 7,
+      });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setTotals({ countInTotals: true, revision: 12 });
+            }}
+          >
+            Read again
+          </button>
+          <PrivateRunLine
+            hintId="hint"
+            isVerified
+            totals={{ ...totals, save }}
+          />
+        </>
+      );
+    }
+    const { container } = await renderWithRouter(<ReadAgain />);
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+    await screen.findByText("Saved");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(container.querySelector("#hint")?.textContent).toBe(
+      PRIVATE_NOT_SHOWN,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(container.querySelector("#hint")?.textContent).toBe(
+      `${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED}`,
+    );
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    expect(sheetSwitch()).toBeChecked();
+    await user.click(sheetSwitch());
+    expect(save).toHaveBeenLastCalledWith({
+      data: { countInTotals: false, seenRevision: 12 },
+    });
+  });
+
+  it("asks A3 to read itself again when the sheet's press is refused", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    await renderWithRouter(
+      <PrivateRunLine
+        hintId="hint"
+        isVerified
+        totals={{
+          countInTotals: true,
+          revision: 7,
+          save: vi.fn().mockRejectedValue(changedSinceLoaded()),
+          onStale,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(sheetSwitch());
+
+    expect(await screen.findByText(CHANGED)).toBeVisible();
+    expect(onStale).toHaveBeenCalledOnce();
   });
 });

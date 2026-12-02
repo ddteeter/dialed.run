@@ -186,7 +186,7 @@ interface AttachKitProps {
     data: { bandFloorC: number };
   }) => Promise<readonly BandRun[]>;
   attachKit: (input: {
-    data: { runId: string; itemIds: string[] };
+    data: { runId: string; itemIds: string[]; idempotencyKey: string };
   }) => Promise<{ entryId: string }>;
   uploadPhoto: (input: {
     data: FormData;
@@ -365,6 +365,10 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
   // the photo and goes on: attaching again would be answered with this same
   // entry and the kit it already has.
   const [attached, setAttached] = useState<string | undefined>();
+  // Law 8b's key for the attach, minted as A2 mounts and resent on every
+  // retry (design 321, #1404): its row outlives the entry, so a late
+  // duplicate after a Retract makes nothing.
+  const [attachKey] = useState(newUlid);
 
   /**
    * The held photo, sent to the entry the attach made — then on to A3.
@@ -383,7 +387,9 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
       // The entry, and only the entry: this is what "Nothing attached" is
       // about. The photo belongs to an entry and there is none until this
       // returns, so it goes after, and its failure is its own.
-      const { entryId } = await attachKit({ data: { runId, itemIds } });
+      const { entryId } = await attachKit({
+        data: { runId, itemIds, idempotencyKey: attachKey },
+      });
       setAttached(entryId);
       await sendPhotoThenGo(entryId);
     },

@@ -8,6 +8,7 @@ import { newUlid } from "../../src/lib/ids";
 import {
   CITY_UNCONFIRMED,
   calibrationInput,
+  saveSharingInput,
   sharingInput,
 } from "../../src/modules/onboarding/inputs";
 import { placeInput } from "../../src/lib/contracts/city-lookup";
@@ -699,6 +700,12 @@ describe("savePreferences and currentSettings", () => {
       publicCloset: false,
       username: undefined,
       place: undefined,
+      revisions: {
+        countInTotals: 0,
+        publicProfile: 0,
+        publicCloset: 0,
+        defaultAudience: 0,
+      },
     });
   });
 
@@ -789,6 +796,20 @@ describe("sharingInput", () => {
     );
     // The previous bundle's boolean is refused, not guessed at.
     expect(sharingInput.safeParse({ shareDefault: true }).success).toBe(false);
+  });
+});
+
+describe("saveSharingInput", () => {
+  it("keeps the revision of the default the page loaded (design 321)", () => {
+    expect(
+      saveSharingInput.parse({ defaultAudience: "private", seenRevision: 2 }),
+    ).toStrictEqual({ defaultAudience: "private", seenRevision: 2 });
+  });
+
+  it("refuses a save that carries no revision", () => {
+    expect(
+      saveSharingInput.safeParse({ defaultAudience: "private" }).success,
+    ).toBe(false);
   });
 });
 

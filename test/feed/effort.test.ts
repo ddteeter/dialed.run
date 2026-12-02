@@ -10,6 +10,8 @@ import {
 } from "../../src/modules/feed/entries/entries";
 import { makeRun, makeUser, resetTables } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
+import { revisionOf } from "./helpers";
 
 /**
  * A3's effort (design G5): the watch's prefill is the run's until the
@@ -36,7 +38,12 @@ async function watchRatedEntry(): Promise<{
     .update(runs)
     .set({ rpe: 6, effort: "steady", effortSource: "watch" })
     .where(eq(runs.id, runId));
-  const entryId = await attachKit({ userId, runId, itemIds: [] });
+  const entryId = await attachKit({
+    idempotencyKey: newUlid(),
+    userId,
+    runId,
+    itemIds: [],
+  });
   return { userId, runId, entryId };
 }
 
@@ -63,7 +70,10 @@ describe("submitVerdict and the run's effort", () => {
   it("leaves the watch's effort alone when the runner did not tap", async () => {
     const { userId, runId, entryId } = await watchRatedEntry();
 
-    await submitVerdict({ userId, entryId, ...verdict }, purgePublicPages);
+    await submitVerdict(
+      { seenRevision: await revisionOf(entryId), userId, entryId, ...verdict },
+      purgePublicPages,
+    );
 
     expect(await storedEffort(runId)).toEqual({
       rpe: 6,
@@ -76,7 +86,13 @@ describe("submitVerdict and the run's effort", () => {
     const { userId, runId, entryId } = await watchRatedEntry();
 
     await submitVerdict(
-      { userId, entryId, ...verdict, effort: "race" },
+      {
+        seenRevision: await revisionOf(entryId),
+        userId,
+        entryId,
+        ...verdict,
+        effort: "race",
+      },
       purgePublicPages,
     );
 
@@ -101,7 +117,13 @@ describe("the entry detail's effort", () => {
   it("drops the rating once the pick is the runner's", async () => {
     const { userId, entryId } = await watchRatedEntry();
     await submitVerdict(
-      { userId, entryId, ...verdict, effort: "easy" },
+      {
+        seenRevision: await revisionOf(entryId),
+        userId,
+        entryId,
+        ...verdict,
+        effort: "easy",
+      },
       purgePublicPages,
     );
 
@@ -114,7 +136,12 @@ describe("the entry detail's effort", () => {
   it("is empty for a run nothing has rated", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     expect(await effortOf(entryId, userId)).toEqual({
       chosen: undefined,
@@ -126,6 +153,7 @@ describe("the entry detail's effort", () => {
     const { userId, entryId } = await watchRatedEntry();
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         ...verdict,

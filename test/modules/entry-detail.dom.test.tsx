@@ -60,6 +60,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     conditions: undefined,
     underReview: false,
     effort: undefined,
+    revision: undefined,
     viewerHasReacted: false,
     ...overrides,
   };

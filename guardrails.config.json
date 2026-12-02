@@ -356,11 +356,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/feed/entries/photos.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- both are law 8b's idempotency check through firstColumnWhere; the scope column and the UNIQUE index behind it differ",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: both are law 8b's idempotency check through firstColumnWhere; the scope column and the UNIQUE index behind it differ.",
-      "count": 1
-    },
-    {
       "key": "src/modules/closet/components/GarmentForm.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField",
       "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField.",
       "count": 1

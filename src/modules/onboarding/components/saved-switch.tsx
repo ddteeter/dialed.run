@@ -17,6 +17,7 @@ import {
   useControlAction,
 } from "../../../ui";
 import type { ControlAction, FieldProps } from "../../../ui";
+import { whileFresh } from "../../../lib/seen-revision";
 
 /**
  * What a switch that saves as it changes says once the save lands
@@ -207,8 +208,21 @@ type SavedSwitchRowProps = Readonly<{
   name: string;
   label: string;
   initial: boolean;
+  /**
+  The switch's revision as loaded, which its first press sends (design 321).
+  */
+  initialRevision: number;
   describedBy: string;
-  save: (isOn: boolean) => Promise<unknown>;
+  /**
+   * Saves the switch, held to the revision the screen holds (design 321,
+   * #1403): answers the new revision, which the next press sends.
+   */
+  save: (isOn: boolean, seenRevision: number) => Promise<SavedRevision>;
+  /**
+   * Re-reads the page after a press its switch had moved on from, so the
+   * switch shows where it stands and its next press holds that.
+   */
+  onStale?: (() => void) | undefined;
   /**
   Tells a caller that shows the setting elsewhere what it now is.
   */
@@ -233,17 +247,20 @@ type SavedSwitchRowProps = Readonly<{
  * (Notifications' "when").
  */
 export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
-  const [isOn, setIsOn] = useState(props.initial);
   // The saved value can arrive after the first render: Back to a settings
   // page draws the route's cached data, then its reload. The switch
   // follows the newer saved value rather than keeping the first one.
-  const [savedInitial, setSavedInitial] = useState(props.initial);
-  if (props.initial !== savedInitial) {
-    setSavedInitial(props.initial);
-    setIsOn(props.initial);
-  }
-  const control = useSavedSwitch<[boolean]>({
-    action: props.save,
+  const [isOn, setIsOn] = useFollowedState(
+    props.initial,
+    props.initialRevision,
+  );
+  const revision = useSeenRevision(props.initialRevision);
+  // The press carries the revision it was made at, so Try again sends
+  // that one, not one a read since has brought (design 321): a retry of
+  // a press whose answer was lost must not ride on a newer revision.
+  const control = useSavedSwitch<[boolean, number]>({
+    action: (next, seen) =>
+      revision.save(() => props.save(next, seen), props.onStale),
     onSuccess: (next) => {
       setIsOn(next);
       props.onSaved?.(next);
@@ -261,7 +278,7 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
         isOn={isShownOn}
         tag={switchTag(control.tag)}
         onChange={(next) => {
-          void control.run(next);
+          void control.run(next, revision.seen);
         }}
       />
       {props.children?.(isOn)}
@@ -272,6 +289,57 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
       />
     </>
   );
+}
+
+/**
+What a save held to a revision answers: the revision it left.
+*/
+export interface SavedRevision {
+  revision: number;
+}
+
+/**
+ * State that starts at `loaded` and starts again whenever a newer
+ * `version` of it arrives (the page read again), keeping what was set in
+ * between until then. Followed by version, not by value: a page read
+ * again can bring back the value first loaded while a press here changed
+ * it since, and the newer read is still the truth (design 321).
+ */
+export function useFollowedState<T>(
+  loaded: T,
+  version: number,
+): [T, (value: T) => void] {
+  const [value, setValue] = useState(loaded);
+  const [held, setHeld] = useState(version);
+  if (version !== held) {
+    setHeld(version);
+    setValue(loaded);
+  }
+  return [value, setValue];
+}
+
+/**
+ * The revision a control holds as the state its screen saw (design 321,
+ * #1403): the loaded one, the one each save answers after it, and a newer
+ * loaded one when the page is read again. `save` runs a press, keeps what
+ * it answers, and on a refusal asks the page to read itself again
+ * (`onStale`), since the press was refused for holding an old revision.
+ */
+export function useSeenRevision(initial: number): {
+  seen: number;
+  save: (
+    press: () => Promise<SavedRevision>,
+    onStale: (() => void) | undefined,
+  ) => Promise<void>;
+} {
+  const [seen, setSeen] = useFollowedState(initial, initial);
+  return {
+    seen,
+    save: async (press, onStale) => {
+      const { revision } = await whileFresh(press, onStale);
+      setSeen(revision);
+    },
+  };
 }
 
 /**

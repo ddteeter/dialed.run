@@ -738,10 +738,21 @@ function FixedEmail({ text }: Readonly<{ text: string }>): JSX.Element {
 export function NotificationSettings({
   current,
   save,
+  onStale,
   changeEmail,
 }: Readonly<{
-  current: { email: string; runReminder: boolean };
-  save: (input: { data: { runReminder: boolean } }) => Promise<unknown>;
+  current: { email: string; runReminder: boolean; runReminderRevision: number };
+  /**
+   * Saves the switch, held to the revision the page holds (design 321,
+   * #1403), and answers the new one.
+   */
+  save: (input: {
+    data: { runReminder: boolean; seenRevision: number };
+  }) => Promise<{ revision: number }>;
+  /**
+  Re-reads the page after a press the switch had moved on from.
+  */
+  onStale?: (() => void) | undefined;
   /**
   The "Change email" link, the route's to wire.
   */
@@ -759,8 +770,12 @@ export function NotificationSettings({
           name="runReminder"
           label="Email"
           initial={current.runReminder}
+          initialRevision={current.runReminderRevision}
           describedBy={whenId}
-          save={(runReminder) => save({ data: { runReminder } })}
+          save={(runReminder, seenRevision) =>
+            save({ data: { runReminder, seenRevision } })
+          }
+          onStale={onStale}
         />
       </NotificationKind>
       <NotificationKind

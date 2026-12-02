@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { bandFloorC } from "../../lib/contracts/temperature";
 import { getSession } from "../../modules/auth/functions";
@@ -48,14 +48,13 @@ export const Route = createFileRoute("/feed/verdict/$entryId")({
       .emailVerified,
   }),
   loader: async ({ params, context }) => {
-    const [found, units, { countInTotals }, bell, { homeZone }] =
-      await Promise.all([
-        entryDetailQuery({ data: { entryId: params.entryId } }),
-        viewerUnitsQuery(),
-        countInTotalsQuery(),
-        bellStateFn(),
-        viewerZoneFn(),
-      ]);
+    const [found, units, totals, bell, { homeZone }] = await Promise.all([
+      entryDetailQuery({ data: { entryId: params.entryId } }),
+      viewerUnitsQuery(),
+      countInTotalsQuery(),
+      bellStateFn(),
+      viewerZoneFn(),
+    ]);
     const entry = orBackToFeed(found);
     // R-140: the band where it was, as on the entry page — a runner is sent
     // here straight after logging, which is when a removal is likeliest to
@@ -69,7 +68,8 @@ export const Route = createFileRoute("/feed/verdict/$entryId")({
       units,
       homeZone,
       isVerified: context.isVerified,
-      countInTotals,
+      countInTotals: totals.countInTotals,
+      countInTotalsRevision: totals.revision,
       bell,
       ...(await bandContextFor(entry, bandFloorC, async (bandFloor) => {
         const [counts, signals, runs] = await Promise.all([
@@ -99,9 +99,11 @@ function VerdictPage() {
     homeZone,
     isVerified,
     countInTotals,
+    countInTotalsRevision,
     removals,
     bell,
   } = Route.useLoaderData();
+  const router = useRouter();
   const { specifics } = Route.useSearch();
   const navigate = Route.useNavigate();
 
@@ -115,6 +117,9 @@ function VerdictPage() {
         history={history}
         units={units}
         homeZone={homeZone}
+        // Not read again after a save refused as stale (design 321): the
+        // choices A3 holds would then ride on the newer revision. The band
+        // says why, and a reload shows the kit as it is.
         submitVerdict={submitVerdictAction}
         itemBandWearStat={itemBandWearStatQuery}
         isVerified={isVerified}
@@ -131,8 +136,12 @@ function VerdictPage() {
           <PrivateRunLine
             hintId={hintId}
             isVerified={isVerified}
-            countInTotals={countInTotals}
-            saveCountInTotals={setCountInTotalsFn}
+            totals={{
+              countInTotals,
+              revision: countInTotalsRevision,
+              save: setCountInTotalsFn,
+              onStale: () => void router.invalidate(),
+            }}
           />
         )}
       />

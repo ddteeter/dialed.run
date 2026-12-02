@@ -34,6 +34,12 @@ import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 import { atWidth, expectBellEnding, withBell } from "./feed-fixtures";
 
 /**
+ * Any law 8b key (design 321). `expect.any` is typed `any`; `unknown`
+ * keeps it out of no-unsafe-assignment.
+ */
+const A_KEY: unknown = expect.any(String);
+
+/**
  * Attach the kit (screen A2), to round 22's two frames and round 20's
  * rules: the picker from the first frame, only most-likely waiting, a kit
  * required, the photo here rather than on A3, and a failed attach that
@@ -101,6 +107,7 @@ function piece(
     untested: false,
     photo: undefined,
     typeWord: "Top",
+    retired: false,
     ...overrides,
   };
 }
@@ -170,7 +177,7 @@ interface Overrides {
   context?: AttachContext;
   prefillFor?: () => Promise<PrefillCandidate | undefined>;
   attachKit?: (input: {
-    data: { runId: string; itemIds: string[] };
+    data: { runId: string; itemIds: string[]; idempotencyKey: string };
   }) => Promise<{ entryId: string }>;
   uploadPhoto?: (input: {
     data: FormData;
@@ -791,7 +798,11 @@ describe("AttachKit: most likely", () => {
 
     await waitFor(() => {
       expect(attachKit).toHaveBeenCalledWith({
-        data: { runId: "01RUN", itemIds: [HOUDINI] },
+        data: {
+          runId: "01RUN",
+          itemIds: [HOUDINI],
+          idempotencyKey: A_KEY,
+        },
       });
     });
   });
@@ -809,7 +820,11 @@ describe("AttachKit: most likely", () => {
       expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
     });
     expect(attachKit).toHaveBeenCalledWith({
-      data: { runId: "01RUN", itemIds: [HOUDINI, TIGHTS] },
+      data: {
+        runId: "01RUN",
+        itemIds: [HOUDINI, TIGHTS],
+        idempotencyKey: A_KEY,
+      },
     });
   });
 
@@ -1552,7 +1567,11 @@ describe("AttachKit: a kit is required", () => {
       expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
     });
     expect(attachKit).toHaveBeenCalledWith({
-      data: { runId: "01RUN", itemIds: [HOUDINI, TIGHTS] },
+      data: {
+        runId: "01RUN",
+        itemIds: [HOUDINI, TIGHTS],
+        idempotencyKey: A_KEY,
+      },
     });
   });
 
@@ -1648,7 +1667,7 @@ describe("AttachKit: a failed attach (round 23, item 9)", () => {
     const attachKit = vi
       .fn<
         (input: {
-          data: { runId: string; itemIds: string[] };
+          data: { runId: string; itemIds: string[]; idempotencyKey: string };
         }) => Promise<{ entryId: string }>
       >()
       .mockRejectedValueOnce(new Error("D1 unavailable"))
@@ -1677,8 +1696,19 @@ describe("AttachKit: a failed attach (round 23, item 9)", () => {
       expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
     });
     expect(attachKit).toHaveBeenLastCalledWith({
-      data: { runId: "01RUN", itemIds: [HOUDINI] },
+      data: {
+        runId: "01RUN",
+        itemIds: [HOUDINI],
+        idempotencyKey: A_KEY,
+      },
     });
+    // Law 8b (design 321, #1404): the retry is the same press, so it
+    // resends the key minted as the screen mounted, never a new one.
+    const [first, again] = attachKit.mock.calls.map(
+      ([input]) => input.data.idempotencyKey,
+    );
+    expect(first).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
+    expect(again).toBe(first);
   });
 });
 

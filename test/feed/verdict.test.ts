@@ -16,6 +16,8 @@ import {
   resetTables,
 } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
+import { revisionOf } from "./helpers";
 
 describe("verdict flow (A3)", () => {
   beforeEach(resetTables);
@@ -23,7 +25,12 @@ describe("verdict flow (A3)", () => {
   it("saves an entry with a null verdict when the kit is attached", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     expect(await shouldPromptForVerdict(userId, entryId)).toBe(true);
   });
@@ -31,7 +38,12 @@ describe("verdict flow (A3)", () => {
   it("prompts once for a missing verdict, then never again", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     expect(await shouldPromptForVerdict(userId, entryId)).toBe(true);
     await recordVerdictPrompted(userId, entryId);
@@ -46,10 +58,16 @@ describe("verdict flow (A3)", () => {
   it("stops prompting once the entry actually gets a verdict", async () => {
     const userId = await makeUser();
     const runId = await makeRun({ userId });
-    const entryId = await attachKit({ userId, runId, itemIds: [] });
+    const entryId = await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId,
+      itemIds: [],
+    });
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -81,9 +99,15 @@ describe("verdict flow (A3)", () => {
         tempC: 6,
         feelsLikeC: 6,
       });
-      const entryId = await attachKit({ userId, runId, itemIds: [] });
+      const entryId = await attachKit({
+        idempotencyKey: newUlid(),
+        userId,
+        runId,
+        itemIds: [],
+      });
       await submitVerdict(
         {
+          seenRevision: await revisionOf(entryId),
           userId,
           entryId,
           verdict,
@@ -122,7 +146,7 @@ describe("verdict flow (A3)", () => {
         tempC: 6,
         feelsLikeC: 6,
       });
-      await attachKit({ userId, runId, itemIds });
+      await attachKit({ idempotencyKey: newUlid(), userId, runId, itemIds });
     };
 
     await wear([item], 0);

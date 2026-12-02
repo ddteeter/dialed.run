@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import type { JSX, Ref } from "react";
 
 import { ControlFailureBand, ToggleField } from "../../../ui";
-import type { PublicProfileChoice } from "../inputs";
+import { whileFresh } from "../../../lib/seen-revision";
+import type { PublicProfilePress } from "../inputs";
 import type { PublicProfileState } from "../public-profile";
 import {
   SwitchStatus,
@@ -65,25 +66,46 @@ export function PublicProfileSwitches({
   handle,
   notice,
   isJustShown = false,
+  revisions,
   save,
   onSaved,
+  onStale,
   onAnnounce,
 }: Readonly<{
   publicProfile: boolean;
   publicCloset: boolean;
+  /**
+   * Each switch's revision as the page holds it, which its press sends
+   * (design 321, #1403). The page keeps them from each save's answer.
+   */
+  revisions: { publicProfile: number; publicCloset: number };
   handle: string;
   notice: string | undefined;
   isJustShown?: boolean | undefined;
-  save: (input: { data: PublicProfileChoice }) => Promise<PublicProfileState>;
+  save: (input: { data: PublicProfilePress }) => Promise<PublicProfileState>;
   onSaved: (state: PublicProfileState) => void;
+  /**
+  Re-reads the page after a press its switch had moved on from.
+  */
+  onStale?: (() => void) | undefined;
   /**
   The screen's one status region, when the screen has one (`SwitchStatus`).
   */
   onAnnounce?: ((status: string) => void) | undefined;
 }>): JSX.Element {
-  const control = useSavedSwitch<[PublicProfileChoice]>({
-    action: async (choice) => {
-      onSaved(await save({ data: choice }));
+  // One switch's answer, as pressed: its press adds the revision it holds.
+  type PublicProfileChoice =
+    { publicProfile: boolean } | { publicCloset: boolean };
+  // The press carries the revision it was made at, so Try again sends
+  // that one, not one a read since has brought (design 321).
+  const control = useSavedSwitch<[PublicProfileChoice, number]>({
+    action: async (choice, seenRevision) => {
+      onSaved(
+        await whileFresh(
+          () => save({ data: { ...choice, seenRevision } }),
+          onStale,
+        ),
+      );
     },
   });
   // The group's two switches, by the field each press sends. Every key of
@@ -112,7 +134,7 @@ export function PublicProfileSwitches({
         tag={tagOf("publicProfile")}
         onToggle={(next) => {
           setFlipped("publicProfile");
-          void control.run({ publicProfile: next });
+          void control.run({ publicProfile: next }, revisions.publicProfile);
         }}
       />
       {publicProfile ? (
@@ -127,7 +149,7 @@ export function PublicProfileSwitches({
           tag={tagOf("publicCloset")}
           onToggle={(next) => {
             setFlipped("publicCloset");
-            void control.run({ publicCloset: next });
+            void control.run({ publicCloset: next }, revisions.publicCloset);
           }}
         />
       ) : undefined}

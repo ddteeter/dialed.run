@@ -1,4 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 
 import { HandleForm } from "../../../modules/account/handles/components/HandleForm";
 import { claimUsernameFn } from "../../../modules/account/functions";
@@ -45,6 +49,7 @@ export const Route = createFileRoute("/onboarding/settings/$section")({
 function SectionPage() {
   const { section, current, isVerified, bell } = Route.useLoaderData();
   const navigate = useNavigate();
+  const router = useRouter();
 
   return (
     <BelledLayout {...bell}>
@@ -56,6 +61,7 @@ function SectionPage() {
         saveSharing={saveSharingFn}
         saveCountInTotals={setCountInTotalsFn}
         savePublicProfile={setPublicProfileFn}
+        onStale={() => void router.invalidate()}
         markPrivacySeen={() => markPrivacySeenFn({ data: {} })}
         calibrate={{
           locate: geolocate,

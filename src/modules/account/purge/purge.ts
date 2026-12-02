@@ -60,6 +60,7 @@ import {
   follows,
   followNotices,
   heldTakeDowns,
+  idempotencyKeys,
   imports,
   inviteCodes,
   inviteRedemptions,
@@ -841,6 +842,9 @@ async function deleteAccountRows(
     productCorrections,
     // The copies of their runs' conditions (D-175).
     runConditions,
+    // The keys of what their forms created (design 321), which outlive the
+    // kits and photos they made, but not the account.
+    idempotencyKeys,
   ] as const;
   // The trailing rows below share the same "found by nothing but the
   // runner's id" shape as `byUserId`, just on a column that is not always

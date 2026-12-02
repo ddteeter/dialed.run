@@ -17,6 +17,8 @@ import { core } from "../email/helpers";
 import { makeRun, makeUser, resetTables } from "../feed/helpers";
 import type { Audience } from "../../src/lib/contracts";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { newUlid } from "../../src/lib/ids";
+import { revisionOf } from "../feed/helpers";
 
 /**
  * Decision D-50: an unconfirmed account's entries save private, and
@@ -97,6 +99,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
     expect(await defaultAudienceFor(db, userId)).toBe("private");
 
     const entryId = await attachKit({
+      idempotencyKey: newUlid(),
       userId,
       runId: await makeRun({ userId }),
       itemIds: [],
@@ -106,6 +109,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
     await confirm(userId);
     expect(await defaultAudienceFor(db, userId)).toBe("runners");
     const after = await attachKit({
+      idempotencyKey: newUlid(),
       userId,
       runId: await makeRun({ userId }),
       itemIds: [],
@@ -118,6 +122,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
   it("stay private when a verdict is saved with the share toggle on", async () => {
     const userId = await runner({ isVerified: false });
     const entryId = await attachKit({
+      idempotencyKey: newUlid(),
       userId,
       runId: await makeRun({ userId }),
       itemIds: [],
@@ -125,6 +130,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
 
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -139,6 +145,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
     await confirm(userId);
     await submitVerdict(
       {
+        seenRevision: await revisionOf(entryId),
         userId,
         entryId,
         verdict: 0,
@@ -154,6 +161,7 @@ describe("an unconfirmed runner's entries (D-50)", () => {
   it("stay private when a verdict is saved PUBLIC (round 41 #86a)", async () => {
     const userId = await runner({ isVerified: false });
     const entryId = await attachKit({
+      idempotencyKey: newUlid(),
       userId,
       runId: await makeRun({ userId }),
       itemIds: [],
@@ -167,11 +175,17 @@ describe("an unconfirmed runner's entries (D-50)", () => {
       itemFlags: [],
     } as const;
 
-    await submitVerdict(publicVerdict, purgePublicPages);
+    await submitVerdict(
+      { ...publicVerdict, seenRevision: await revisionOf(entryId) },
+      purgePublicPages,
+    );
     expect(await storedAudience(entryId)).toEqual(PRIVATE);
 
     await confirm(userId);
-    await submitVerdict(publicVerdict, purgePublicPages);
+    await submitVerdict(
+      { ...publicVerdict, seenRevision: await revisionOf(entryId) },
+      purgePublicPages,
+    );
     expect(await storedAudience(entryId)).toEqual({ audience: "world" });
   });
 

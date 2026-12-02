@@ -335,6 +335,21 @@ export interface CurrentSettings extends Preferences {
    * gets no weather.
    */
   place: { label: string | undefined; lat: number; lng: number } | undefined;
+  /**
+   * Each Privacy control's revision as loaded (design 321, #1403): what
+   * its first press sends as the state it saw. 0 with no row.
+   */
+  revisions: PrivacyRevisions;
+}
+
+/**
+The revision of each of Privacy's saved choices.
+*/
+export interface PrivacyRevisions {
+  countInTotals: number;
+  publicProfile: number;
+  publicCloset: number;
+  defaultAudience: number;
 }
 
 /**
@@ -376,7 +391,30 @@ export async function currentSettings(
     publicCloset: row?.publicCloset ?? false,
     username: row?.username ?? undefined,
     place: savedPlace(row),
+    revisions: revisionsOf(row),
   };
+}
+
+/**
+ * Privacy's revisions from the row, or every one at 0 with no row, as the
+ * columns' defaults say.
+ */
+function revisionsOf(
+  row: typeof userProfiles.$inferSelect | undefined,
+): PrivacyRevisions {
+  return row === undefined
+    ? {
+        countInTotals: 0,
+        publicProfile: 0,
+        publicCloset: 0,
+        defaultAudience: 0,
+      }
+    : {
+        countInTotals: row.countInTotalsRevision,
+        publicProfile: row.publicProfileRevision,
+        publicCloset: row.publicClosetRevision,
+        defaultAudience: row.defaultAudienceRevision,
+      };
 }
 
 /**

@@ -210,6 +210,12 @@ function PieceTile({
       <span className="line-clamp-2 text-small wrap-break-word">
         {fullName(item)}
       </span>
+      {/* A retired piece on the kit, at its group's end (R66·387). */}
+      {item.retired ? (
+        <Mono step="xs" className="text-muted">
+          Retired
+        </Mono>
+      ) : undefined}
     </button>
   );
 }
@@ -796,6 +802,11 @@ function PickBody({
               <span>{fullName(item)}</span>
               {item.untested ? (
                 <Bracketed className="text-muted">untested</Bracketed>
+              ) : undefined}
+              {item.retired ? (
+                <Mono step="xs" className="text-muted">
+                  Retired
+                </Mono>
               ) : undefined}
             </label>
           </li>

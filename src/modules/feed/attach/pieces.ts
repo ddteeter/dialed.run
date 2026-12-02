@@ -24,9 +24,11 @@ import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import type { Audience } from "../../../lib/contracts";
 import { WORLD_AUDIENCE } from "../../../lib/contracts";
 import { ForbiddenError } from "../../../lib/errors";
-import { requireOwned, selectOwnedRow } from "../../../lib/sql/owned";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { selectOwnedRow } from "../../../lib/sql/owned";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import type { Conditions } from "../conditions";
-import { kitRowsOf } from "../entries";
+import { heldTo, kitRowsOf, ownEntry } from "../entries";
 import { ownRunConditions } from "./attach-context";
 import { pickerGroups, type PickerGroup } from "./picker";
 
@@ -52,6 +54,11 @@ export interface PiecesContext {
   Who sees the kit: on a shared one, the save says runners see the change.
   */
   audience: Audience;
+  /**
+  The entry's revision as this read found it, which the save sends back as
+  the state it saw (design 321).
+  */
+  revision: number;
 }
 
 /**
@@ -89,6 +96,7 @@ export async function piecesContext(
       flag: row.flag ?? undefined,
     })),
     audience: entry.audience,
+    revision: entry.revision,
   };
 }
 
@@ -113,6 +121,10 @@ export interface ChangePiecesInput {
   The kit as it is to be, whole: what is not in it comes off.
   */
   itemIds: readonly string[];
+  /**
+  The entry's revision the screen loaded (design 321).
+  */
+  seenRevision: number;
 }
 
 /**
@@ -121,9 +133,12 @@ export interface ChangePiecesInput {
  * loses its row, flag and all; a piece added comes with no flag. The
  * verdict, the tags and the effort are not touched.
  *
- * Idempotent by its shape (law 8b): it writes the difference between the
- * kit and the list, so a replay of the same list finds none and writes
- * nothing. It edits rather than creates, so it needs no key.
+ * Held to the revision the screen loaded (design 321, #1404): the batch
+ * moves the entry's revision only from the one seen, guarded, so a late
+ * duplicate of an older press, after the kit changed since, is refused
+ * with "This changed since the page loaded." and writes nothing. A press
+ * whose list is the kit as it stands, a retry of one that landed among
+ * them, finds no difference and answers as saved: it changes nothing.
  *
  * A piece added must be the runner's own and not retired, as A2 holds a
  * new kit to (`attachKit`); a retired piece already on the kit may stay,
@@ -134,19 +149,12 @@ export async function changePieces(
   purge: PurgeTags,
 ): Promise<void> {
   const database = primaryCoreDb();
-  const [found] = await database
-    .select({
-      id: outfitEntries.id,
-      userId: outfitEntries.userId,
-      audience: outfitEntries.audience,
-    })
-    .from(outfitEntries)
-    .where(eq(outfitEntries.id, input.entryId))
-    .limit(1);
-  const entry = requireOwned(found, input.userId, {
-    missing: "entry not found",
-    forbidden: "cannot change another user's kit",
-  });
+  const entry = await ownEntry(
+    database,
+    input.entryId,
+    input.userId,
+    "cannot change another user's kit",
+  );
 
   const kitRows = await database
     .select({ itemId: outfitEntryItems.itemId })
@@ -171,7 +179,20 @@ export async function changePieces(
   const [first, ...rest] = statements;
   // The same kit again: nothing to write, and nothing changed to purge.
   if (first === undefined) return;
-  await database.batch([first, ...rest]);
+  // A changed kit is a new revision of the entry (design 321): a verdict
+  // or a backlog row loaded over the old pieces is then refused, rather
+  // than saved against pieces it never showed.
+  const held = heldTo(input);
+  const heldUpdate = database
+    .update(outfitEntries)
+    .set({ revision: held.revision })
+    .where(held.where);
+  const saved = await runGuarded(database, [
+    ...guarded(database, heldUpdate, "kit-revision"),
+    first,
+    ...rest,
+  ]);
+  if (!saved.ok) throw changedSinceLoaded();
   // Design 163: a PUBLIC kit's page lists its pieces.
   if (entry.audience === WORLD_AUDIENCE) {
     purge(kitCacheTags(input.userId, input.entryId));

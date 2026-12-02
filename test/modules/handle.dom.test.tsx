@@ -215,6 +215,7 @@ function entry(isUnderReview: boolean): Entry {
     conditions: undefined,
     underReview: isUnderReview,
     effort: undefined,
+    revision: undefined,
     viewerHasReacted: false,
   };
 }

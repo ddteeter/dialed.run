@@ -7,6 +7,7 @@ import { ChangePieces } from "../../src/modules/feed/attach/components/ChangePie
 import type { PiecesContext } from "../../src/modules/feed/attach/pieces";
 import type { PickerGroup } from "../../src/modules/feed/attach/picker";
 import type { UiGroup } from "../../src/modules/feed/groups";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { CHALK_PILL, QUIET_CANCEL } from "../../src/ui";
 import { expectTheColumn } from "../ui/the-column";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
@@ -37,6 +38,7 @@ function piece(
     layer: NOTHING,
     matches: true,
     untested: false,
+    retired: false,
     photo: undefined,
     typeWord: "Top",
     ...overrides,
@@ -61,6 +63,7 @@ const conditions = {
 function context(overrides: Partial<PiecesContext> = {}): PiecesContext {
   return {
     entryId: "01ENTRY",
+    revision: 4,
     conditions,
     groups: [
       {
@@ -107,7 +110,7 @@ function context(overrides: Partial<PiecesContext> = {}): PiecesContext {
 }
 
 type Save = (input: {
-  data: { entryId: string; itemIds: string[] };
+  data: { entryId: string; itemIds: string[]; seenRevision: number };
 }) => Promise<unknown>;
 
 interface Options {
@@ -310,6 +313,105 @@ describe("ChangePieces: the save bar names what a save loses", () => {
   });
 });
 
+/**
+ * The tights retired: on the kit, so Change pieces is handed them, last
+ * in their group with their mark.
+ */
+function retiredTights(flag: "too_much" | undefined) {
+  const base = context();
+  return context({
+    groups: base.groups.map((group) =>
+      group.group === "bottoms"
+        ? {
+            ...group,
+            items: [
+              piece(SPLITS, 'Bandit 5" split', {
+                category: "bottom",
+                typeWord: "Bottom",
+              }),
+              piece(TIGHTS, "Winter tights", {
+                category: "bottom",
+                typeWord: "Bottom",
+                retired: true,
+              }),
+            ],
+          }
+        : group,
+    ),
+    pieces: [
+      { itemId: HALF_ZIP, flag: undefined },
+      { itemId: TIGHTS, flag },
+      { itemId: SOCKS, flag: undefined },
+    ],
+  });
+}
+
+describe("ChangePieces: a retired piece on the kit (R66·387, #1429)", () => {
+  it("is pressed with a RETIRED mark, and the live pieces carry none", async () => {
+    await renderFeedScreen(changing({ context: retiredTights("too_much") }));
+
+    const tights = screen.getByRole("button", {
+      name: "Winter tights Retired",
+    });
+    expect(tights).toHaveAttribute("aria-pressed", "true");
+    const mark = within(tights).getByText("Retired");
+    expect(mark).toHaveClass("font-mono", "text-mono-xs", "text-muted");
+    expect(
+      within(
+        screen.getByRole("button", { name: 'Bandit 5" split' }),
+      ).queryByText("Retired"),
+    ).toBeNull();
+  });
+
+  it("says it can't go back on after its flag sentence, as it comes off", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights("too_much") }));
+    const tights = screen.getByRole("button", {
+      name: "Winter tights Retired",
+    });
+
+    await user.click(tights);
+
+    expect(saveWords()?.textContent).toBe(
+      "Winter tights comes off, and its [Too much] flag with it. It's retired, so it can't go back on. ",
+    );
+    expect(tights).toBeVisible();
+    expect(tights).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(tights);
+    expect(saveWords()).toBeNull();
+  });
+
+  it("names a retired piece with no flag, then says it can't go back on (owner, 2026-12-01)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights(undefined) }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Winter tights Retired" }),
+    );
+
+    expect(saveWords()?.textContent).toBe(
+      "Winter tights comes off. It's retired, so it can't go back on. ",
+    );
+  });
+
+  it("marks it in A2b's list too", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(changing({ context: retiredTights(undefined) }));
+
+    await user.click(screen.getByRole("button", { name: "All Bottoms" }));
+    const sheet = await screen.findByRole("dialog", { name: "Bottoms" });
+
+    const row = within(sheet).getByRole("checkbox", {
+      name: "Winter tights Retired",
+    });
+    expect(row).toBeChecked();
+    expect(
+      within(sheet).getByRole("checkbox", { name: 'Bandit 5" split' }),
+    ).not.toBeChecked();
+  });
+});
+
 describe("ChangePieces: saving", () => {
   it("saves the kit as picked, then goes back to the entry", async () => {
     const user = userEvent.setup();
@@ -325,7 +427,11 @@ describe("ChangePieces: saving", () => {
       expect(onSaved).toHaveBeenCalledOnce();
     });
     expect(changePieces).toHaveBeenCalledExactlyOnceWith({
-      data: { entryId: "01ENTRY", itemIds: [HALF_ZIP, SOCKS, SPLITS] },
+      data: {
+        entryId: "01ENTRY",
+        itemIds: [HALF_ZIP, SOCKS, SPLITS],
+        seenRevision: 4,
+      },
     });
   });
 
@@ -422,7 +528,7 @@ describe("ChangePieces: saving", () => {
       expect(onSaved).toHaveBeenCalledOnce();
     });
     expect(changePieces).toHaveBeenLastCalledWith({
-      data: { entryId: "01ENTRY", itemIds: [HALF_ZIP, SOCKS] },
+      data: { entryId: "01ENTRY", itemIds: [HALF_ZIP, SOCKS], seenRevision: 4 },
     });
   });
 
@@ -437,5 +543,38 @@ describe("ChangePieces: saving", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
+  });
+});
+
+describe("ChangePieces holds the revision it opened with (design 321)", () => {
+  it("says why a save refused as stale was not saved, and presses again on the same revision", async () => {
+    const user = userEvent.setup();
+    const changePieces = vi.fn<Save>(() =>
+      Promise.reject(changedSinceLoaded()),
+    );
+    const onSaved = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    await renderFeedScreen(changing({ changePieces, onSaved }));
+
+    await user.click(screen.getByRole("button", { name: "Winter tights" }));
+    await user.click(save());
+
+    const bar = document.querySelector<HTMLElement>("[data-slot='save-bar']");
+    expect(
+      await within(bar ?? document.body).findByText(
+        "This changed since the page loaded.",
+      ),
+    ).toBeVisible();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    // A refusal in the server's words takes no Try again (Round 60); the
+    // page is not read again, so the next press holds the same revision.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await user.click(save());
+    await waitFor(() => {
+      expect(changePieces).toHaveBeenCalledTimes(2);
+    });
+    expect(changePieces).toHaveBeenLastCalledWith({
+      data: { entryId: "01ENTRY", itemIds: [HALF_ZIP, SOCKS], seenRevision: 4 },
+    });
   });
 });

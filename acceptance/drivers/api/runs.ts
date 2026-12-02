@@ -16,7 +16,12 @@
 import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
 import { coreDb, primaryCoreDb } from "../../../src/env";
 import type { WritableAudience } from "../../../src/lib/contracts";
-import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
+import { newUlid } from "../../../src/lib/ids";
+import {
+  attachKit,
+  entryDetailForViewer,
+  submitVerdict,
+} from "../../../src/modules/feed/entries";
 import {
   attachKitInput,
   submitVerdictInput,
@@ -97,18 +102,22 @@ export function runsPort(userId: string): RunsPort {
       }, refusalOf),
     wear: (runId, pieceIds) =>
       attempt(async () => {
-        const data = attachKitInput.parse({ runId, itemIds: pieceIds });
-        const kitId = await attachKit({
-          userId,
-          runId: data.runId,
-          itemIds: data.itemIds,
+        // A2 mints its key as it mounts (design 321).
+        const data = attachKitInput.parse({
+          runId,
+          itemIds: pieceIds,
+          idempotencyKey: newUlid(),
         });
+        const kitId = await attachKit({ userId, ...data });
         return { kitId };
       }, refusalOf),
     giveVerdict: (kitId, verdict, audience, flags = []) =>
       attempt(async () => {
+        // A3 sends back the revision its loader read (design 321).
+        const opened = await entryDetailForViewer(kitId, userId);
         const data = submitVerdictInput.parse({
           entryId: kitId,
+          seenRevision: opened?.revision ?? 0,
           verdict,
           audience: AUDIENCE_OF[audience],
           tags: [],

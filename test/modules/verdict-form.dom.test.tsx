@@ -21,6 +21,7 @@ import { PUBLIC_PREVIEW_LINE } from "../../src/ui/audience";
 import { DURATION } from "../../src/ui/motion";
 import { verdictHue } from "../../src/ui/verdict-hue";
 import { VerdictForm } from "../../src/modules/feed/entries/components/VerdictForm";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
 import { PrivateRunLine } from "../../src/modules/onboarding/components/PrivateRunLine";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
@@ -85,6 +86,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     conditions: undefined,
     underReview: false,
     effort: undefined,
+    revision: 3,
     viewerHasReacted: false,
     ...overrides,
   };
@@ -1376,7 +1378,9 @@ describe("VerdictForm: tags and sharing", () => {
     const submitVerdict = vi.fn<
       (input: { data: Record<string, unknown> }) => Promise<unknown>
     >(() => Promise.resolve());
-    const saveCountInTotals = vi.fn(() => Promise.resolve());
+    const saveCountInTotals = vi.fn(() =>
+      Promise.resolve({ countInTotals: false, revision: 4 }),
+    );
     await renderWithRouter(
       form({
         entry: { audience: "private" },
@@ -1385,8 +1389,11 @@ describe("VerdictForm: tags and sharing", () => {
           <PrivateRunLine
             hintId={hintId}
             isVerified
-            countInTotals
-            saveCountInTotals={saveCountInTotals}
+            totals={{
+              countInTotals: true,
+              revision: 3,
+              save: saveCountInTotals,
+            }}
           />
         ),
       }),
@@ -1407,7 +1414,7 @@ describe("VerdictForm: tags and sharing", () => {
     );
     await waitFor(() => {
       expect(saveCountInTotals).toHaveBeenCalledWith({
-        data: { countInTotals: false },
+        data: { countInTotals: false, seenRevision: 3 },
       });
     });
     await user.click(within(sheet).getByRole("button", { name: "Done" }));
@@ -2828,5 +2835,100 @@ describe("VerdictForm: A3b at the desk is a push (Round 54 · 164.3)", () => {
         { itemId: CAP, flag: "not_enough" },
       ],
     });
+  });
+});
+
+/**
+Picks Dialed and presses Log it.
+*/
+async function logDialed(): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("radio", { name: "Dialed" }));
+  await user.click(screen.getByRole("button", { name: "Log it" }));
+}
+
+describe("VerdictForm: the revision it loaded (design 321, #1404)", () => {
+  it("sends the entry's revision back as the state it saw", async () => {
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    await renderWithRouter(form({ entry: { revision: 7 }, submitVerdict }));
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 7,
+    });
+  });
+
+  it("keeps the revision it opened with when A3 is read again with a newer one", async () => {
+    // A3 read again (the totals switch's refusal) brings the entry at a
+    // newer revision; the answer held on screen was given over the one it
+    // opened with, and a Log it of it must not ride on the newer one.
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    function ReadAgain(): JSX.Element {
+      const [revision, setRevision] = useState(7);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRevision(12);
+            }}
+          >
+            Read again
+          </button>
+          {form({ entry: { revision }, submitVerdict })}
+        </>
+      );
+    }
+    await renderWithRouter(<ReadAgain />);
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Read again" }));
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 7,
+    });
+  });
+
+  it("sends revision 0 for an entry read without one", async () => {
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    await renderWithRouter(
+      form({ entry: { revision: undefined }, submitVerdict }),
+    );
+
+    await logDialed();
+
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      seenRevision: 0,
+    });
+  });
+
+  it("says why a save refused as stale was not saved", async () => {
+    await renderWithRouter(
+      form({ submitVerdict: () => Promise.reject(changedSinceLoaded()) }),
+    );
+
+    await logDialed();
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeVisible();
   });
 });
