@@ -39,7 +39,7 @@ seconds time's parse. So:
 | Force rename         | `shown`; left out = no handle shown       | another handle now: `moved`, no write        |
 | Decline request      | `updatedAt` as listed                     | `access_requests.updated_at`                 |
 | Revoke / Undo (D7)   | `revision` / the revision Revoke returned | **new** `invite_codes.revision`              |
-| Claim handle         | `shown`; left out on a first pick         | `user_profiles.username IS <shown>`          |
+| Claim handle         | `shown`, and `idempotencyKey`             | `username IS <shown>`; key row if it lands   |
 | Keep placeholder     | the placeholder handle shown              | `username = <shown>` (each rename mints one) |
 | Mark all read        | `through`, the newest markable row        | `(created_at, id) <= through`                |
 | Disconnect Strava    | `connectedAt`, `null` for none kept       | `strava_connections.connected_at IS <seen>`  |
@@ -51,8 +51,8 @@ seconds time's parse. So:
   sends it, and Restore lands only on it. Three presses in one second are
   three revisions. `DeskCode` carries `revision` in place of `revokedAt`
   for the hold. The time is still shown.
-- **Keys.** `idempotency_keys.kind` gains `block`, `domain_deny` and
-  `email_change` (a TS enum: 0005 has no CHECK, so no SQL). The key row
+- **Keys.** `idempotency_keys.kind` gains `block`, `domain_deny`,
+  `email_change` and `handle_claim` (a TS enum: 0005 has no CHECK, so no SQL). The key row
   goes first in the create's batch, `guarded`, and the batch runs through
   `runGuarded`. A twin press that read no key either, and wrote it first,
   leaves this one writing nothing, so it cannot put a block back after
@@ -105,14 +105,28 @@ seconds time's parse. So:
 - **Email change.** The key is checked after the password and before
   the rate-limit claims, so a retry spends nothing. The taken-address
   branch writes the key too, so a duplicate sends no second notice. A
-  press refused for its password or a limit writes no key, and the form
-  rotates its key only on "sent".
+  press refused for its password or a limit writes no key. The key row
+  is first in the batch with the link or the notice, and guarded, as
+  Block's is; it names nobody, since the address may be another
+  runner's. The form takes a new key on "sent" and when the address is
+  edited.
 - **Handle claim (PR B).** O0, Settings › Username and the onboarding
   Privacy sheet send `shown`. A handle other than the one shown is
   refused before the screening call. The same hold is folded into the
   take and the retire, so a handle that moves during the screen is
-  neither retired nor replaced. Saving the handle already held still
-  keeps it, which makes a retry of a landed claim `claimed`.
+  neither retired nor replaced, and the claim is refused rather than
+  answered `taken`. Saving the handle already held still keeps it, which
+  makes a retry of a landed claim `claimed`. `shown` alone cannot tell
+  a late duplicate from a deliberate return (alpha to bravo and back to
+  alpha), so the claim takes a key too (kind `handle_claim`), kept only
+  with a claim that landed and guarded in its batch: a refused claim
+  keeps none, so the same press can land later. The form holds to the
+  handle it last saved until the page shows another (Settings stays
+  mounted after a save), and O0's loader returns the handle held, so a
+  first pick reached again by Back from O1 is held to it.
+- **Strava reminder timing (PR B).** The reminder's bell row and email
+  are timed after its reads, just before their batch, so a list loaded
+  while they ran cannot end above it.
 - **Mark all read (PR B).** A notice raised again keeps its id and takes
   a new `created_at`, so `id` alone cannot bound the list. The bound is
   the row value `(created_at, id)` in the list's own order, and
@@ -124,7 +138,9 @@ seconds time's parse. So:
   newer request stands.
 - **Disconnect Strava (PR B).** The delete, its revoke and the email go
   in one `runGuarded` batch held to the connection shown, and a miss is
-  refused. An account deletion's silent disconnect is not held. T3 reads
+  refused, unless the connection went another way meanwhile (Strava's
+  side, the purge, another tab), which is done. An account deletion's
+  silent disconnect is not held. T3 reads
   `StravaStatus`, a union with `connectedAt` when connected.
 - **Send and block (#1472).** The report and its block were two writes,
   so a Worker that stopped between them filed the report and lost the
@@ -136,11 +152,29 @@ seconds time's parse. So:
 - **Not here:** #1406's deletion-link send, which lane 25b built in
   #1477 (design 323).
 
+## Accepted risks
+
+- **An email-change link that committed but did not go.** The free
+  address's link row and the press's key commit in one batch; the send
+  follows (law 8c: D1 and the mail API are two systems). A Worker that
+  stops between them leaves no outbox row, and a retry of that press
+  answers "sent". The runner sees no email and presses again; the form
+  took a new key on "sent", so that press sends. This is 8c's "neither":
+  the failure is visible, and the runner can retry.
+- **Two Strava connections made in the same second.** Disconnect is held
+  to `connected_at`, a seconds time. Two OAuth callbacks finishing in
+  one second, with a page loaded between them, share it, and a late
+  Disconnect from that page removes the replacement and revokes its
+  grant. It leans on the seen-value rule above (coordinator,
+  2026-12-02): a seconds time is safe when the page read it after the
+  write, and this ABA lies inside one second. The runner sees "not
+  connected" on T3 and connects again.
+
 ## Contract touches
 
 - Schema (additive, core **0009_add_invite_code_revision**, on 25a's
   0008, law 11):
-  `invite_codes.revision integer NOT NULL DEFAULT 0`, and the three new
+  `invite_codes.revision integer NOT NULL DEFAULT 0`, and the new
   `kind` values (no SQL).
 - `eslint/table-owners.ts`, `DIRECTION_LISTS.floor` and one
   `stryker.conf.json` line (owner's grant, above).
