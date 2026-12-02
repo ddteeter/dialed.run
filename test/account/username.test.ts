@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   accountDeletions,
+  idempotencyKeys,
   rateLimits,
   userProfiles,
   usernameHistory,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
@@ -705,7 +707,130 @@ describe("claimUsername", () => {
       expect(await historyOf(userId)).toStrictEqual([]);
     });
   });
+
+  describe("keyed by its press (#1408)", () => {
+    it("answers a late duplicate as claimed after the runner went back to the handle it was pressed from, and moves nothing", async () => {
+      const userId = await runner({ username: "alpha_one" });
+      const first = { shown: "alpha_one", key: newUlid() };
+      await claimUsername(
+        db,
+        userId,
+        "bravo_one",
+        CLEAR,
+        purgePublicPages,
+        first,
+      );
+      await claimUsername(db, userId, "alpha_one", CLEAR, purgePublicPages, {
+        shown: "bravo_one",
+        key: newUlid(),
+      });
+
+      // The first press again, days on: its page showed alpha_one, which
+      // the runner holds again.
+      expect(
+        await claimUsername(
+          db,
+          userId,
+          "bravo_one",
+          CLEAR,
+          purgePublicPages,
+          first,
+        ),
+      ).toStrictEqual({ kind: "claimed", username: "bravo_one" });
+      expect(await handleOf(userId)).toBe("alpha_one");
+    });
+
+    it("keeps the key of a claim that landed, naming nobody", async () => {
+      const userId = await runner({ username: "keyed_from" });
+      const key = newUlid();
+      await claimUsername(db, userId, "keyed_to", CLEAR, purgePublicPages, {
+        shown: "keyed_from",
+        key,
+      });
+
+      expect(await keysOf(userId)).toStrictEqual([
+        { kind: "handle_claim", idempotencyKey: key, targetId: "" },
+      ]);
+    });
+
+    it("keeps no key for a claim refused, so the same press can land later", async () => {
+      const userId = await runner({ username: "refused_from" });
+      const holder = await runner({ username: "held_elsewhere" });
+      const press = { shown: "refused_from", key: newUlid() };
+      expect(
+        await claimUsername(
+          db,
+          userId,
+          "held_elsewhere",
+          CLEAR,
+          purgePublicPages,
+          press,
+        ),
+      ).toMatchObject({ kind: "taken" });
+      expect(await keysOf(userId)).toStrictEqual([]);
+
+      await db
+        .update(userProfiles)
+        .set({ username: "gave_it_up" })
+        .where(eq(userProfiles.userId, holder));
+      await db
+        .delete(usernameHistory)
+        .where(eq(usernameHistory.userId, holder));
+      expect(
+        await claimUsername(
+          db,
+          userId,
+          "held_elsewhere",
+          CLEAR,
+          purgePublicPages,
+          press,
+        ),
+      ).toStrictEqual({ kind: "claimed", username: "held_elsewhere" });
+    });
+
+    it("writes nothing when a twin of the press keyed it first, and answers claimed", async () => {
+      const userId = await runner({ username: "twin_from" });
+      const key = newUlid();
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      // The twin's key lands after this press read none.
+      const gap = beforeNextWriteBatch(() =>
+        db.insert(idempotencyKeys).values({
+          userId,
+          kind: "handle_claim",
+          idempotencyKey: key,
+          targetId: "",
+          createdAt: nowSeconds(),
+        }),
+      );
+
+      expect(
+        await claimUsername(db, userId, "twin_to", CLEAR, purgePublicPages, {
+          shown: "twin_from",
+          key,
+        }),
+      ).toStrictEqual({ kind: "claimed", username: "twin_to" });
+      expect(gap.fired()).toBe(true);
+      expect(await handleOf(userId)).toBe("twin_from");
+      expect(await historyOf(userId)).toStrictEqual([]);
+    });
+  });
 });
+
+/**
+ * The press keys this runner keeps.
+ */
+async function keysOf(userId: string) {
+  return db
+    .select({
+      kind: idempotencyKeys.kind,
+      idempotencyKey: idempotencyKeys.idempotencyKey,
+      targetId: idempotencyKeys.targetId,
+    })
+    .from(idempotencyKeys)
+    .where(eq(idempotencyKeys.userId, userId));
+}
 
 describe("isReservedHandle", () => {
   it("refuses the list's names and their obvious disguises", () => {

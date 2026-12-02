@@ -1307,7 +1307,11 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "garment_photo",
         // A product correction's filing; its target is the product.
         "correction",
+        // An email change's press; it names nobody, since the address
+        // may be another runner's (design 324).
         "email_change",
+        // A handle claim's press, kept only with a claim that landed.
+        "handle_claim",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

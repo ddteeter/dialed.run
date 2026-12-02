@@ -28,7 +28,7 @@ export const Route = createFileRoute("/onboarding/handle")({
 });
 
 function HandlePage() {
-  const { notice } = Route.useLoaderData();
+  const { notice, current } = Route.useLoaderData();
   const navigate = useNavigate();
   const router = useRouter();
 
@@ -37,6 +37,7 @@ function HandlePage() {
       <Page width="step">
         <OnboardingHandle
           notice={notice}
+          current={current}
           claim={claimUsernameFn}
           keep={keepPlaceholderFn}
           onFirstHandle={() => navigate({ to: "/onboarding/calibrate" })}

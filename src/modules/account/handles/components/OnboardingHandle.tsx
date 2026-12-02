@@ -72,6 +72,7 @@ function KeepPlaceholder({
  */
 export function OnboardingHandle({
   notice,
+  current,
   claim,
   keep,
   onFirstHandle,
@@ -79,6 +80,11 @@ export function OnboardingHandle({
   onStale,
 }: Readonly<{
   notice: RenameNotice | undefined;
+  /**
+   * The handle held now, if any: a first pick reached again by Back from
+   * O1 is held to it (#1408), not to having none.
+   */
+  current?: string | undefined;
   claim: Claim;
   keep: Keep;
   /**
@@ -100,6 +106,7 @@ export function OnboardingHandle({
         <HandleForm
           carry="page"
           claim={claim}
+          shown={current}
           onStale={onStale}
           submitLabel="Next"
           pendingLabel="Checking"

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newUlid } from "../../src/lib/ids";
 
 import {
   acceptTermsInput,
@@ -215,22 +216,38 @@ describe("acceptTermsInput (ACC-6)", () => {
 });
 
 describe("claimUsernamePress (#1408)", () => {
-  it("takes the handle typed and the one the page showed, stored as typed is", () => {
-    expect(
-      claimUsernamePress.parse({ username: "Next_One", shown: "First_One" }),
-    ).toStrictEqual({ username: "next_one", shown: "first_one" });
-  });
+  const idempotencyKey = newUlid();
 
-  it("takes a first pick, which showed no handle", () => {
-    expect(claimUsernamePress.parse({ username: "first_one" })).toStrictEqual({
-      username: "first_one",
+  it("takes the handle typed, the one the page showed, and the press's key, stored as typed is", () => {
+    expect(
+      claimUsernamePress.parse({
+        username: "Next_One",
+        shown: "First_One",
+        idempotencyKey,
+      }),
+    ).toStrictEqual({
+      username: "next_one",
+      shown: "first_one",
+      idempotencyKey,
     });
   });
 
-  it("refuses a shown handle that is not one", () => {
+  it("takes a first pick, which showed no handle", () => {
     expect(
-      claimUsernamePress.safeParse({ username: "first_one", shown: "x" })
-        .success,
+      claimUsernamePress.parse({ username: "first_one", idempotencyKey }),
+    ).toStrictEqual({ username: "first_one", idempotencyKey });
+  });
+
+  it("refuses a shown handle that is not one, and a press with no key", () => {
+    expect(
+      claimUsernamePress.safeParse({
+        username: "first_one",
+        shown: "x",
+        idempotencyKey,
+      }).success,
+    ).toBe(false);
+    expect(
+      claimUsernamePress.safeParse({ username: "first_one" }).success,
     ).toBe(false);
   });
 });

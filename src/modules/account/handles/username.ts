@@ -41,11 +41,13 @@ import { orSqlNull } from "../../../lib/sql/sql-null";
 import { homeZoneOf, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import {
   isProfaneHandle,
   readBackDigits,
 } from "../../../lib/contracts/profanity";
 import { followRowsNaming, followRowsOpeningWith } from "../../notifications";
+import { keyedTarget, keyRow } from "../../ops/create-keys";
 import { claimLimit } from "../../ops/limits";
 import { purgePublicPages } from "../../ops/public-web";
 import { isPlaceholderHandle } from "../../safety/runners";
@@ -418,6 +420,53 @@ function retireCurrent(
  */
 export interface HandleShown {
   readonly shown: string | undefined;
+  /**
+   * The press's key (law 8b), kept only with a claim that landed: a
+   * duplicate of it is answered as claimed and writes nothing, even after
+   * the runner went back to the handle it was pressed from (#1408).
+   */
+  readonly key?: string | undefined;
+}
+
+/**
+ * Whether this press was answered already: its key is kept.
+ */
+async function isAnswered(
+  db: PrimaryCoreDb,
+  press: ReturnType<typeof pressOf>,
+): Promise<boolean> {
+  return press !== undefined && (await keyedTarget(db, press)) !== undefined;
+}
+
+/**
+ * The press's key for the claim's batch, only where the claim landed,
+ * and guarded: a twin of this press that keyed it first leaves this one
+ * writing nothing. Nothing for a claim with no key.
+ */
+function claimKeyed(
+  db: PrimaryCoreDb,
+  press: ReturnType<typeof pressOf>,
+  holdsTyped: SQL | undefined,
+) {
+  if (press === undefined) return [] as const;
+  return guarded(
+    db,
+    keyRow(db, {
+      ...press,
+      targetId: "",
+      while: sql`exists (select 1 from ${userProfiles} where ${holdsTyped})`,
+    }),
+    "handle-claim-press",
+  );
+}
+
+/**
+ * The claim's press, for its key row, or none for a claim with no key.
+ */
+function pressOf(userId: string, held: HandleShown | undefined) {
+  return held?.key === undefined
+    ? undefined
+    : ({ userId, kind: "handle_claim", key: held.key } as const);
 }
 
 /**
@@ -462,7 +511,7 @@ function refuseIfMoved(
  * showed another handle than the one held now is refused (#1408).
  */
 async function settledFirst(
-  db: Db,
+  db: PrimaryCoreDb,
   claim: Readonly<{
     userId: string;
     typed: string;
@@ -471,6 +520,10 @@ async function settledFirst(
   profile: Readonly<{ username: string | null }> | undefined,
 ): Promise<HandleClaim | undefined> {
   const { userId, typed, held } = claim;
+  if (await isAnswered(db, pressOf(userId, held))) {
+    // A press already answered: claimed then, whatever is held now.
+    return { kind: "claimed", username: typed };
+  }
   if (profile?.username === typed) {
     // Saving the handle you hold is a choice to keep it — on O0's re-pick,
     // the placeholder itself — so an owed re-pick is settled here too, or
@@ -574,8 +627,20 @@ export async function claimUsername(
     asShown,
   );
   const holdsTyped = and(eq(userProfiles.userId, userId), sameHandle(typed));
+  const press = pressOf(userId, held);
+  /**
+   * The batch refused the claim: someone gave this handle up after the
+   * read above said it was free, a parallel change used the runner's last
+   * rename, or the handle the page showed moved while the screen was asked
+   * (#1408), which is no answer about `typed` and so is refused.
+   */
+  const refusal = async (): Promise<HandleClaim> => {
+    refuseIfMoved(held, await profileOf(db, userId));
+    const standing = await renameStanding(db, userId, typed, now);
+    return standing.within ? await taken() : tooOften(standing);
+  };
   try {
-    const results = await db.batch([
+    const ran = await runGuarded(db, [
       retireCurrent(db, { userId, typed, at: now, asShown }),
       ensureProfile(db, userId),
       // The verdict beside the handle it is about, so the two cannot
@@ -583,9 +648,8 @@ export async function claimUsername(
       // batch-unguarded -- the claim, set only where D-56 and the rename cap
       // still allow it: on a refusal `retireCurrent` before it wrote nothing
       // either (the same conditions), the history delete after it is held to
-      // the claim having landed (`stillHolds`), and the read that ends the
-      // batch notices. Each statement carries its own hold, so nothing has to
-      // fail
+      // the claim having landed (`stillHolds`), and the read after them
+      // notices. Each statement carries its own hold, so nothing has to fail
       db
         .update(userProfiles)
         .set({
@@ -600,20 +664,17 @@ export async function claimUsername(
       // landed (`stillHolds`)
       db.delete(usernameHistory).where(takenBack),
       holdersNow(db, holdsTyped),
+      ...claimKeyed(db, press, holdsTyped),
     ]);
-    const holders = results[4];
-    // Nothing held means the batch refused the claim: someone gave this
-    // handle up after the read above said it was free, or a parallel
-    // change used the runner's last rename.
-    if (holders.length === 0) {
-      // Or the handle the page showed moved while the screen was asked
-      // (#1408): that is no answer about `typed`, so it is refused.
-      refuseIfMoved(held, await profileOf(db, userId));
-      const standing = await renameStanding(db, userId, typed, now);
-      return standing.within ? await taken() : tooOften(standing);
+    if (ran.ok && ran.results[4].length > 0) {
+      purge(profileCacheTags(userId, typed));
+      return { kind: "claimed", username: typed };
     }
-    purge(profileCacheTags(userId, typed));
-    return { kind: "claimed", username: typed };
+    // A miss is the key's: its twin's answer stands, or the claim did not
+    // land and so the key was not written.
+    return (await isAnswered(db, press))
+      ? { kind: "claimed", username: typed }
+      : await refusal();
   } catch (error: unknown) {
     if (isHandleIndexViolation(error)) return taken();
     throw error;

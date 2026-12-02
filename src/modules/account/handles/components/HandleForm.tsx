@@ -12,6 +12,7 @@ import {
   Spoken,
   SubmitButton,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../../ui";
 import { capRefusal, capSaid, HANDLE_COPY, takenMessage } from "../handle-copy";
 import { whileFresh } from "../../../../lib/seen-revision";
@@ -68,8 +69,37 @@ function HandleHint({
  * one the page showed (`shown`).
  */
 export type Claim = (input: {
-  data: { username: string; shown?: string | undefined };
+  data: {
+    username: string;
+    shown?: string | undefined;
+    idempotencyKey: string;
+  };
 }) => Promise<HandleClaim>;
+
+/**
+ * What a claim press carries beyond the handle typed (#1408): its key,
+ * resent on a retry and new once a claim lands or the handle is edited,
+ * and the handle the runner holds as this form last knew it. That is the
+ * page's `shown` until a claim from this form lands; Settings stays
+ * mounted after a save, so its next change is held to the handle just
+ * saved, until the page shows another.
+ */
+function useClaimPress(shown: string | undefined) {
+  const { idempotencyKey, rotate } = useIdempotencyKey();
+  const [landed, setLanded] = useState<
+    { from: string | undefined; to: string } | undefined
+  >();
+  const held =
+    landed !== undefined && landed.from === shown ? landed.to : shown;
+  return {
+    press: (username: string) => ({ username, shown: held, idempotencyKey }),
+    claimed: (username: string) => {
+      setLanded({ from: shown, to: username });
+      rotate();
+    },
+    edited: rotate,
+  };
+}
 
 /**
  * The handle field and its one submit — O0 and Settings › Username are
@@ -130,6 +160,7 @@ export function HandleForm({
       // Settings › Username stays on its page: the status says it saved.
     });
   const [typed, setTyped] = useState(initial);
+  const press = useClaimPress(shown);
   // The last refused claim; drawn only when it is the cap's.
   const [limited, setLimited] = useState<HandleClaim | undefined>();
   /**
@@ -138,7 +169,10 @@ export function HandleForm({
    * One handler for both, so neither branch is one the hook never takes.
    */
   function settle(result: HandleClaim): void | Promise<void> {
-    if (result.kind === "claimed") return onSuccess(result.username);
+    if (result.kind === "claimed") {
+      press.claimed(result.username);
+      return onSuccess(result.username);
+    }
     setLimited(result);
   }
   const form = useFormSubmit({
@@ -146,7 +180,7 @@ export function HandleForm({
     action: async (values) => {
       setLimited(undefined);
       const result = await whileFresh(
-        () => claim({ data: { ...values, shown } }),
+        () => claim({ data: press.press(values.username) }),
         onStale,
       );
       if (result.kind === "taken") {
@@ -219,6 +253,10 @@ export function HandleForm({
           value={typed}
           onChange={(event) => {
             setTyped(normalizeUsername(event.target.value));
+            // An edited handle is another press: the first may have
+            // landed with its answer lost, and its key would answer this
+            // one as claimed.
+            press.edited();
           }}
           className="w-full border-none bg-transparent"
         />

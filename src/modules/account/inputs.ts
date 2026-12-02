@@ -144,6 +144,7 @@ export const themeInput = z.object({ theme: themeChoiceSchema });
  */
 export const claimUsernamePress = usernameInput.extend({
   shown: usernameSchema.optional(),
+  ...idempotentPress.shape,
 });
 
 /**

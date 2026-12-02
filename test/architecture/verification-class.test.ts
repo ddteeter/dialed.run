@@ -515,9 +515,7 @@ const OWN_SETTING =
 
 const REPLAYS: Readonly<Record<string, Replay>> = {
   // ---- account
-  "account/functions.ts claimUsernameFn": {
-    seen: ["claimUsernamePress", "shown"],
-  },
+  "account/functions.ts claimUsernameFn": { key: "claimUsernamePress" },
   "account/functions.ts keepPlaceholderFn": {
     seen: ["keepPlaceholderInput", "shown"],
   },

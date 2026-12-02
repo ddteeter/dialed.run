@@ -112,7 +112,7 @@ export const claimUsernameFn = createServerFn({ method: "POST" })
       data.username,
       handleScreenFromEnv(captureException),
       purgePublicPagesFor(userId),
-      { shown: data.shown },
+      { shown: data.shown, key: data.idempotencyKey },
     );
   });
 
@@ -129,7 +129,16 @@ export const usernameQuery = createServerFn({ method: "GET" }).handler(
  * was taken, what stands in for it, and why — or nothing, which is O0.
  */
 export const renameNoticeQuery = createServerFn({ method: "GET" }).handler(
-  async () => ({ notice: await renameNoticeOf(db(), await requireUserId()) }),
+  async () => {
+    const userId = await requireUserId();
+    // The handle held now too: Back from O1 opens the first pick again,
+    // and its claim is held to what the runner holds (#1408).
+    const [notice, current] = await Promise.all([
+      renameNoticeOf(db(), userId),
+      usernameOf(db(), userId),
+    ]);
+    return { notice, current };
+  },
 );
 
 /**
