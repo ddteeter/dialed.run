@@ -6,6 +6,11 @@ import {
   removalDecisionInput,
 } from "../../src/modules/safety";
 import {
+  denyDomainPress,
+  unblockRequesterInput,
+  unblockRunnerInput,
+} from "../../src/modules/safety/inputs";
+import {
   banUserInput,
   blockRunnerInput,
   denyDomainInput,
@@ -166,14 +171,66 @@ describe("filing a report", () => {
 });
 
 describe("blocking", () => {
-  it("takes a user id", () => {
-    expect(blockRunnerInput.parse({ userId: "u-1" })).toEqual({
+  const idempotencyKey = newUlid();
+
+  it("takes a user id and the press's key", () => {
+    expect(blockRunnerInput.parse({ userId: "u-1", idempotencyKey })).toEqual({
       userId: "u-1",
+      idempotencyKey,
     });
   });
 
-  it("refuses an empty one", () => {
-    expect(blockRunnerInput.safeParse({ userId: "" }).success).toBe(false);
+  it("refuses an empty id, and a press with no key or one that is not a ULID (#1405)", () => {
+    for (const press of [
+      { userId: "", idempotencyKey },
+      { userId: "u-1" },
+      { userId: "u-1", idempotencyKey: "not-a-key" },
+    ]) {
+      expect(blockRunnerInput.safeParse(press).success).toBe(false);
+    }
+  });
+
+  it("takes an Unblock with the block's time as listed, and refuses one without it", () => {
+    expect(
+      unblockRunnerInput.parse({ userId: "u-1", blockedAt: 1_800_000_000 }),
+    ).toStrictEqual({ userId: "u-1", blockedAt: 1_800_000_000 });
+    for (const blockedAt of [undefined, -1, 1.5]) {
+      expect(
+        unblockRunnerInput.safeParse({ userId: "u-1", blockedAt }).success,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("Review's takedown Unblock (#1405)", () => {
+  it("takes the key and when its block was made, and refuses it without the time", () => {
+    expect(
+      unblockRequesterInput.parse({ key: "a@example.com", createdAt: 7 }),
+    ).toStrictEqual({ key: "a@example.com", createdAt: 7 });
+    expect(
+      unblockRequesterInput.safeParse({ key: "a@example.com" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("Deny domain's press (#1405)", () => {
+  it("takes the form's fields and its key, and refuses it without one", () => {
+    const idempotencyKey = newUlid();
+    expect(
+      denyDomainPress.parse({
+        domain: "spam.example",
+        reason: "fraud",
+        idempotencyKey,
+      }),
+    ).toStrictEqual({
+      domain: "spam.example",
+      reason: "fraud",
+      idempotencyKey,
+    });
+    expect(
+      denyDomainPress.safeParse({ domain: "spam.example", reason: "fraud" })
+        .success,
+    ).toBe(false);
   });
 });
 
@@ -642,21 +699,50 @@ describe("RECEIVED ON (round 39 #73)", () => {
 describe("garmentMatchActionInput (design 159)", () => {
   const itemId = newUlid();
 
-  it("takes a garment's Remove or quarantine with its reason", () => {
+  const photoKey = `items/u/${itemId}/${newUlid()}`;
+
+  it("takes a garment's Remove or quarantine with its reason and the photo it was made on", () => {
     for (const action of ["remove", "quarantine"] as const) {
       expect(
-        garmentMatchActionInput.parse({ itemId, action, reason: "spam" }),
-      ).toStrictEqual({ itemId, action, reason: "spam" });
+        garmentMatchActionInput.parse({
+          itemId,
+          action,
+          reason: "spam",
+          photoKey,
+        }),
+      ).toStrictEqual({ itemId, action, reason: "spam", photoKey });
     }
+  });
+
+  it("refuses a decision that names no photo, an empty one or one too long to be a key (#1406)", () => {
+    for (const named of [{}, { photoKey: "" }, { photoKey: "k".repeat(257) }]) {
+      expect(
+        garmentMatchActionInput.safeParse({
+          itemId,
+          action: "remove",
+          reason: "spam",
+          ...named,
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      garmentMatchActionInput.safeParse({
+        itemId,
+        action: "remove",
+        reason: "spam",
+        photoKey: "k".repeat(256),
+      }).success,
+    ).toBe(true);
   });
 
   it("refuses an Approve, a missing reason and an id that is not a garment's", () => {
     expect(
-      garmentMatchActionInput.safeParse({ itemId, action: "approve" }).success,
+      garmentMatchActionInput.safeParse({ itemId, action: "approve", photoKey })
+        .success,
     ).toBe(false);
     expect(
-      garmentMatchActionInput.safeParse({ itemId, action: "remove" }).error
-        ?.issues,
+      garmentMatchActionInput.safeParse({ itemId, action: "remove", photoKey })
+        .error?.issues,
     ).toMatchObject([
       { path: ["reason"], message: "Pick why it's coming down." },
     ]);
@@ -665,6 +751,7 @@ describe("garmentMatchActionInput (design 159)", () => {
         itemId: "not-an-id",
         action: "remove",
         reason: "spam",
+        photoKey,
       }).success,
     ).toBe(false);
   });

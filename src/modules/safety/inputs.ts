@@ -174,6 +174,9 @@ export const garmentMatchActionInput = z.object({
   itemId: ulidSchema,
   action: z.enum(["remove", "quarantine"]),
   reason: removalReasonSchema,
+  // The photo the Desk showed (#1406): a decision made on it takes down
+  // nothing once the owner has replaced it.
+  photoKey: z.string().min(1).max(256),
 });
 
 export type GarmentMatchActionValues = z.infer<typeof garmentMatchActionInput>;

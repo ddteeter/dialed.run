@@ -58,6 +58,7 @@ import {
   wasModerated,
   type RemovalReason,
 } from "../../safety/rules";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { garmentPhotoForgotten } from "../../safety/screening";
 import { quarantineInsert, uploaderContextOf } from "../../safety/takedowns";
 
@@ -80,6 +81,13 @@ export interface GarmentModeration {
    * an error is that failure.
    */
   heldTo?: HeldTo | undefined;
+  /**
+   * The photo the decision was made on, when the Desk showed one (copy
+   * search's match, #1406): a garment whose photo is another now is
+   * refused before anything is written, since that photo is not the one
+   * judged. A Review row holds to its queue row instead (`heldTo`).
+   */
+  photoKey?: string | undefined;
 }
 
 /**
@@ -436,6 +444,9 @@ export async function moderateGarmentPhoto(
     return (await wasModerated(db, "garment", input.itemId))
       ? "already_removed"
       : "not_found";
+  }
+  if (input.photoKey !== undefined && input.photoKey !== found.photoKey) {
+    throw changedSinceLoaded();
   }
   const { userId, id: itemId } = found.item;
   const { statements, debts, kept, landing } =

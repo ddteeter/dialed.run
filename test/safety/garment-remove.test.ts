@@ -369,6 +369,39 @@ describe("a garment photo's Remove tells its owner (R-167, design 159)", () => {
     expect(await core().select().from(removedFingerprints)).toStrictEqual([]);
   });
 
+  it("refuses a match decision on a photo its owner has replaced since, and touches nothing (#1406)", async () => {
+    const { owner, itemId, photoKey } = await heldGarment();
+    const newKey = await replacedPhoto(owner, itemId);
+
+    for (const action of ["remove", "quarantine"] as const) {
+      await expect(
+        moderateGarmentPhoto(
+          core(),
+          { actorId: "rev", itemId, action, reason: "spam", photoKey },
+          quiet,
+        ),
+      ).rejects.toThrow("This changed since the page loaded.");
+    }
+
+    const garment = await garmentOf(itemId);
+    expect(garment?.photoKey).toBe(newKey);
+    expect(await core().select().from(moderationActions)).toStrictEqual([]);
+    expect(await bellOf(owner)).toStrictEqual([]);
+  });
+
+  it("takes down the photo the decision names when it is still the garment's", async () => {
+    const { itemId, photoKey } = await heldGarment();
+    expect(
+      await moderateGarmentPhoto(
+        core(),
+        { actorId: "rev", itemId, action: "remove", reason: "spam", photoKey },
+        quiet,
+      ),
+    ).toBe("removed");
+    const garment = await garmentOf(itemId);
+    expect(garment?.photoKey).toBeNull();
+  });
+
   it("answers a repeat as already removed, telling the owner once", async () => {
     const { owner, itemId } = await heldGarment();
     const input = {

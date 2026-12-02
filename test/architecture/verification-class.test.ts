@@ -616,7 +616,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts decideReviewAction": {
     seen: ["reviewActionInput", "shown"],
   },
-  "feed/functions.ts decideGarmentMatchAction": { open: 1406 },
+  "feed/functions.ts decideGarmentMatchAction": {
+    seen: ["garmentMatchActionInput", "photoKey"],
+  },
   "feed/functions.ts takedownAction": "claim",
   "feed/functions.ts caseOverDeleteAction": "claim",
   "feed/functions.ts decideRemovalRequestAction": "claim",
