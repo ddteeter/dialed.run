@@ -261,11 +261,16 @@ export const forceRenameInput = z.object({
 });
 
 /**
-An act on an account from D8, by id alone: Send deletion link.
+An account on D8, by id: what each act on it extends.
 */
-export const accountInput = z.object({
+const accountInput = z.object({
   userId: rowIdSchema,
 });
+
+/**
+The closure a D8 page showed, by its time.
+*/
+const shownClosureSchema = z.number().int().nonnegative();
 
 /**
  * Reopen account (#1346): the account, and the closure the page showed,
@@ -273,7 +278,16 @@ export const accountInput = z.object({
  * account was closed again lifts nothing.
  */
 export const unbanUserInput = accountInput.extend({
-  bannedAt: z.number().int().nonnegative(),
+  bannedAt: shownClosureSchema,
+});
+
+/**
+ * Send deletion link (#1406): the account, and the closure the page
+ * showed. The link is held to it, so a late duplicate after a Reopen and
+ * a new closure sends nothing.
+ */
+export const deletionLinkInput = accountInput.extend({
+  bannedAt: shownClosureSchema,
 });
 
 /**

@@ -49,7 +49,13 @@ import { captureException } from "../ops/sentry";
 import { settleOwedEmail } from "../ops/owed-email";
 
 import { keepAccount } from "./runners/account-flags";
-import { banEmail, banUser, reopenEmailFor, unbanUser } from "./runners/bans";
+import {
+  banEmail,
+  banUser,
+  deskReopenAnswer,
+  reopenEmailFor,
+  unbanUser,
+} from "./runners/bans";
 import { accountCount, listAccounts } from "../account/access";
 import { forceRename, reviewFlaggedHandle } from "../account/handles";
 import { placeholderHandle, renameRecord } from "./runners/rename";
@@ -85,7 +91,7 @@ import {
   runnersFilterInput,
   runRemovalsInput,
   unbanUserInput,
-  accountInput,
+  deletionLinkInput,
   keepAccountInput,
   reportersInput,
 } from "./inputs";
@@ -358,7 +364,8 @@ export const unbanUserAction = createServerFn({ method: "POST" })
     // lift's batch only while the account is still closed, and sent by the
     // fast path only when the lift reopened it (`unbanUser`).
     const debt = oweOutbox(await reopenEmailFor(data.userId));
-    const { isReopened } = await unbanUser(data.userId, unbannedBy, {
+    // A lift that did not land is refused, never read as done (#1285).
+    const outcome = await unbanUser(data.userId, unbannedBy, {
       // The closure the page showed (#1346).
       seenBannedAt: data.bannedAt,
       reopening: {
@@ -374,19 +381,24 @@ export const unbanUserAction = createServerFn({ method: "POST" })
           reopenDeletionWrites(database, data.userId, stillBanned),
       },
     });
-    return { banned: !isReopened };
+    return deskReopenAnswer(outcome);
   });
 
 /**
  * D8's "Send deletion link" on a closed account (round 64 #372): a
- * single-use link to the account's own address, for 7 days. Admin-only;
- * the read that allows it is the primary's.
+ * single-use link to the account's own address, for 7 days, held to the
+ * closure the page showed (#1406). Admin-only; the read that allows it is
+ * the primary's.
  */
 export const sendDeletionLinkAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => accountInput.parse(input))
+  .validator((input: unknown) => deletionLinkInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    return sendDeletionLink(primaryCoreDb(), data.userId, emailDepsFromEnv());
+    return sendDeletionLink(
+      primaryCoreDb(),
+      { userId: data.userId, seenBannedAt: data.bannedAt },
+      emailDepsFromEnv(),
+    );
   });
 
 /**

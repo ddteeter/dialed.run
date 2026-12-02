@@ -3,6 +3,7 @@ import type { JSX } from "react";
 
 import { DELETION_LINK_TTL_S } from "../../../../lib/contracts/garments";
 import { proseDayLabel } from "../../../../lib/dates";
+import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
   CHALK_PILL,
@@ -20,32 +21,49 @@ import {
   closedLineOf,
   closedPanelOf,
   closedStatusOf,
+  hasClosedActs,
   type ClosedPanel,
 } from "./closed-panel";
 
 /**
-Send deletion link: an act on the account by id.
-*/
-type OnAccount = (input: { data: { userId: string } }) => Promise<unknown>;
-/**
-Reopen account: the account, and the closure the page showed (#1346).
-*/
-type OnReopen = (input: {
+ * Reopen account (#1346) and Send deletion link (#1406): the account, and
+ * the closure the page showed. A press the page is behind is refused as
+ * "This changed since the page loaded.", and the page reads itself again.
+ */
+type OnClosed = (input: {
   data: { userId: string; bannedAt: number };
 }) => Promise<unknown>;
+
+/**
+ * A press on the closed account, held to the closure the page showed: it
+ * fails under `kicker`, and a refusal reads the page again (`whileFresh`),
+ * since the page is behind.
+ */
+function useClosedPress(
+  act: OnClosed,
+  kicker: string,
+  press: Readonly<{ userId: string; bannedAt: number; onDone: () => void }>,
+) {
+  const { userId, bannedAt, onDone } = press;
+  return useControlAction({
+    action: () => whileFresh(() => act({ data: { userId, bannedAt } }), onDone),
+    kicker,
+    onSuccess: onDone,
+  });
+}
 
 interface PanelProps {
   readonly runner: DeskRunner;
   /**
-  When it was closed: Reopen is held to this closure (#1346).
+  When it was closed: Reopen and the link are held to this closure.
   */
   readonly bannedAt: number;
   /**
   The page's load time, in epoch seconds: what the link's state is read at.
   */
   readonly now: number;
-  readonly reopen: OnReopen;
-  readonly sendLink: OnAccount;
+  readonly reopen: OnClosed;
+  readonly sendLink: OnClosed;
   readonly onDone: () => void;
 }
 
@@ -54,7 +72,8 @@ interface PanelProps {
  * deletion stands, and the acts it has left. "Send deletion link" sits
  * beside Reopen, the same kind of pill, and neither is the panel's
  * primary: the Desk offers deletion, it doesn't do it. Once the runner
- * has chosen deletion there are none, since Reopen can't undo it.
+ * has chosen deletion there are none, since Reopen can't undo it, nor
+ * once the purge has started (#1285).
  */
 export function ClosedAccountPanel(props: PanelProps): JSX.Element {
   const panel = closedPanelOf(props.runner, props.now);
@@ -73,9 +92,9 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
           )}
         </div>
       )}
-      {panel.kind === "deleting" ? undefined : (
+      {hasClosedActs(panel) ? (
         <ClosedActs {...props} panel={panel} />
-      )}
+      ) : undefined}
     </section>
   );
 }
@@ -95,16 +114,17 @@ function ClosedActs({
 }: PanelProps & { readonly panel: ClosedPanel }): JSX.Element {
   // The pills until the ask opens; "cancelled" is the pills again, focused.
   const [phase, setPhase] = useState<"asking" | "cancelled">();
-  const reopening = useControlAction({
-    action: () => reopen({ data: { userId: runner.userId, bannedAt } }),
-    kicker: "Still closed",
-    onSuccess: onDone,
+  const reopening = useClosedPress(reopen, "Still closed", {
+    userId: runner.userId,
+    bannedAt,
+    onDone,
   });
   const focusPill = useFocusWhen(phase === "cancelled");
   if (phase === "asking") {
     return (
       <LinkAsk
         runner={runner}
+        bannedAt={bannedAt}
         now={now}
         sendLink={sendLink}
         onDone={onDone}
@@ -157,21 +177,23 @@ function ClosedActs({
  */
 function LinkAsk({
   runner,
+  bannedAt,
   now,
   sendLink,
   onDone,
   onCancel,
 }: Readonly<{
   runner: DeskRunner;
+  bannedAt: number;
   now: number;
-  sendLink: OnAccount;
+  sendLink: OnClosed;
   onDone: () => void;
   onCancel: () => void;
 }>): JSX.Element {
-  const sending = useControlAction({
-    action: () => sendLink({ data: { userId: runner.userId } }),
-    kicker: "Not sent",
-    onSuccess: onDone,
+  const sending = useClosedPress(sendLink, "Not sent", {
+    userId: runner.userId,
+    bannedAt,
+    onDone,
   });
   // Desk days are UTC.
   const until = proseDayLabel(now + DELETION_LINK_TTL_S);

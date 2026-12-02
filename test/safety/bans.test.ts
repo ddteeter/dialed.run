@@ -29,6 +29,7 @@ import {
   reopenEmailFor,
   banStateOf,
   banUser,
+  deskReopenAnswer,
   unbanUser,
   type Reopening,
   type ReopenDeletion,
@@ -234,7 +235,10 @@ describe("banning", () => {
       noPurge,
     );
     await expectChanged(
-      banUser({ userId, reason: "spam", rule: "spam", bannedBy: "op" }, noPurge),
+      banUser(
+        { userId, reason: "spam", rule: "spam", bannedBy: "op" },
+        noPurge,
+      ),
     );
 
     const told = await core()
@@ -392,7 +396,8 @@ describe("banning", () => {
       .insert(accountDeletions)
       .values({ userId, requestedAt: NOW, purgeAfter: NOW + 500 });
     const age = await ageClosure(core(), userId, true);
-    if (age.email === undefined) throw new Error("an age closure owes its email");
+    if (age.email === undefined)
+      throw new Error("an age closure owes its email");
     const debt = oweOutbox(age.email);
     // Keep, between the read and the close.
     await core().delete(accountDeletions);
@@ -779,6 +784,20 @@ describe("unbanning", () => {
     // They sign in again, which is correct — the rows were deleted, not
     // suspended, and inventing new ones would be forging a login.
     expect(await sessionCountOf(userId)).toBe(0);
+  });
+});
+
+describe("deskReopenAnswer (#1285)", () => {
+  it("answers a lift that landed as reopened", () => {
+    expect(deskReopenAnswer({ isReopened: true })).toStrictEqual({
+      banned: false,
+    });
+  });
+
+  it("refuses a lift that did not land with the band's line, never as done", () => {
+    expect(() => deskReopenAnswer({ isReopened: false })).toThrow(
+      "This changed since the page loaded.",
+    );
   });
 });
 

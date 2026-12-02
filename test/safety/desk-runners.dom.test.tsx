@@ -24,6 +24,7 @@ import {
   Takedown,
   takedownMessage,
 } from "../../src/modules/safety/takedowns/components/Takedown";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { DeskRunner } from "../../src/modules/safety/runners/runners";
 import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
@@ -99,6 +100,7 @@ const LEAVING = {
   requestedAt: NOW_S - DAY_S,
   purgeAfter: NOW_S + 6 * DAY_S,
   cause: "asked",
+  purgeStartedAt: undefined,
 } as const;
 
 const COUNTS = { all: 412, reported: 9, closed: 6, flagged: 0 } as const;
@@ -1102,7 +1104,10 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     );
 
     await user.click(sendIt);
-    expect(sendLink).toHaveBeenCalledWith({ data: { userId: "u-bo" } });
+    // Held to the closure the page showed (#1406).
+    expect(sendLink).toHaveBeenCalledWith({
+      data: { userId: "u-bo", bannedAt: BO_CLOSED_AT },
+    });
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalled();
     });
@@ -1143,6 +1148,43 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
 
     expect(await screen.findByText("Not sent")).toBeInTheDocument();
     expect(screen.getByText(/^Send a deletion link to/u)).toBeInTheDocument();
+  });
+
+  it("says NOT SENT and why when the page is behind, and reads it again (#1406)", async () => {
+    const sendLink = vi
+      .fn<Props["sendLink"]>()
+      .mockRejectedValue(changedSinceLoaded());
+    const user = userEvent.setup();
+    const { router } = await renderDesk({ runners: [bo], sendLink });
+    const invalidate = vi.spyOn(router, "invalidate");
+    await user.click(screen.getByRole("button", { name: "—" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Send link" }));
+
+    expect(await screen.findByText("Not sent")).toBeInTheDocument();
+    expect(
+      screen.getByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("does not read the page again for a send that failed on the way", async () => {
+    const sendLink = vi
+      .fn<Props["sendLink"]>()
+      .mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    const { router } = await renderDesk({ runners: [bo], sendLink });
+    const invalidate = vi.spyOn(router, "invalidate");
+    await user.click(screen.getByRole("button", { name: "—" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Send link" }));
+
+    expect(await screen.findByText("Not sent")).toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it("says when a live link went and until when, and offers only Reopen", async () => {
@@ -1212,6 +1254,44 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     expect(screen.getAllByText(bracketed("PENDING DELETE"))).not.toHaveLength(
       0,
     );
+  });
+
+  it("offers no pills once the purge started, and says so (#1285)", async () => {
+    await openClosed({
+      banReason: "Says 15",
+      deletion: { ...LEAVING, cause: "under_18", purgeStartedAt: NOW_S },
+    });
+    expect(screen.getByText("Under 18 · closed Nov 26")).toBeInTheDocument();
+    expect(
+      screen.getByText(bracketed("Deletion started Nov 27")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("It can't be stopped or reopened now."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reopen account" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Send deletion link|Send again/u }),
+    ).toBeNull();
+  });
+
+  it("says STILL CLOSED and why when Reopen is refused, and reads the page again (#1285)", async () => {
+    const unban = vi
+      .fn<Props["unban"]>()
+      .mockRejectedValue(changedSinceLoaded());
+    const user = userEvent.setup();
+    const { router } = await renderDesk({
+      unban,
+      runners: [{ ...bo, deletion: { ...LEAVING, cause: "under_18" } }],
+    });
+    const invalidate = vi.spyOn(router, "invalidate");
+    await user.click(screen.getByRole("button", { name: "—" }));
+    await user.click(screen.getByRole("button", { name: "Reopen account" }));
+
+    expect(await screen.findByText("Still closed")).toBeInTheDocument();
+    expect(
+      screen.getByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalled();
   });
 
   it("shows an age closure as Under 18, its deletion, and Reopen only", async () => {

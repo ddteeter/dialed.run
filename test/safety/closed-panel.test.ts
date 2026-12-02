@@ -5,6 +5,7 @@ import {
   closedLineOf,
   closedPanelOf,
   closedStatusOf,
+  hasClosedActs,
 } from "../../src/modules/safety/runners/components/closed-panel";
 
 /**
@@ -51,7 +52,12 @@ describe("closedPanelOf", () => {
     expect(
       closedPanelOf(
         {
-          deletion: { requestedAt: NOW, purgeAfter: NOW + 7, cause: "asked" },
+          deletion: {
+            requestedAt: NOW,
+            purgeAfter: NOW + 7,
+            cause: "asked",
+            purgeStartedAt: undefined,
+          },
           deletionLink,
         },
         NOW,
@@ -68,12 +74,68 @@ describe("closedPanelOf", () => {
             requestedAt: NOW,
             purgeAfter: NOW + 7,
             cause: "under_18",
+            purgeStartedAt: undefined,
           },
           deletionLink,
         },
         NOW,
       ),
     ).toStrictEqual({ kind: "age", closedAt: NOW, purgeAfter: NOW + 7 });
+  });
+
+  it("reads a started purge over its cause, and keeps an age closure's day (#1285)", () => {
+    const started = {
+      requestedAt: NOW,
+      purgeAfter: NOW + 7,
+      purgeStartedAt: NOW + 8,
+    };
+    expect(
+      closedPanelOf(
+        {
+          deletion: { ...started, cause: "asked" },
+          deletionLink: undefined,
+        },
+        NOW,
+      ),
+    ).toStrictEqual({
+      kind: "purging",
+      startedAt: NOW + 8,
+      closedForAgeAt: undefined,
+    });
+    expect(
+      closedPanelOf(
+        {
+          deletion: { ...started, cause: "under_18" },
+          deletionLink: undefined,
+        },
+        NOW,
+      ),
+    ).toStrictEqual({
+      kind: "purging",
+      startedAt: NOW + 8,
+      closedForAgeAt: NOW,
+    });
+  });
+});
+
+describe("hasClosedActs", () => {
+  it("leaves acts while Reopen can still work, and none once it can't", () => {
+    expect(hasClosedActs({ kind: "offer" })).toBe(true);
+    expect(hasClosedActs({ kind: "sent", sentAt: NOW, until: NOW })).toBe(true);
+    expect(hasClosedActs({ kind: "expired", expiredAt: NOW })).toBe(true);
+    expect(hasClosedActs({ kind: "age", closedAt: NOW, purgeAfter: NOW })).toBe(
+      true,
+    );
+    expect(
+      hasClosedActs({ kind: "deleting", confirmedAt: NOW, purgeAfter: NOW }),
+    ).toBe(false);
+    expect(
+      hasClosedActs({
+        kind: "purging",
+        startedAt: NOW,
+        closedForAgeAt: undefined,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -108,6 +170,17 @@ describe("closedStatusOf (round 64's words, Desk days in UTC)", () => {
       tag: "Deletes Dec 4",
       line: "Reopening before then also cancels the deletion.",
     });
+    // Owner, 2026-12-02 (#1285).
+    expect(
+      closedStatusOf({
+        kind: "purging",
+        startedAt: NOW + 7 * DAY,
+        closedForAgeAt: NOW,
+      }),
+    ).toStrictEqual({
+      tag: "Deletion started Dec 4",
+      line: "It can't be stopped or reopened now.",
+    });
   });
 });
 
@@ -118,5 +191,18 @@ describe("closedLineOf", () => {
     expect(
       closedLineOf({ kind: "age", closedAt: NOW, purgeAfter: NOW }, "Says 15"),
     ).toBe("Under 18 · closed Nov 27");
+    // A started purge keeps the age closure's line, and any other's reason.
+    expect(
+      closedLineOf(
+        { kind: "purging", startedAt: NOW, closedForAgeAt: NOW - DAY },
+        "Says 15",
+      ),
+    ).toBe("Under 18 · closed Nov 26");
+    expect(
+      closedLineOf(
+        { kind: "purging", startedAt: NOW, closedForAgeAt: undefined },
+        "Spam",
+      ),
+    ).toBe("Spam");
   });
 });

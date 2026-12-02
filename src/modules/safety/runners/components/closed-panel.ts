@@ -12,7 +12,10 @@ import type { DeskRunner } from "../runners";
  * - `deleting`: the runner chose deletion, so no pills — Reopen can't
  *   undo it (owner, 2026-11-27);
  * - `age`: the Desk closed it for age, so Reopen only, which cancels the
- *   deletion too.
+ *   deletion too;
+ * - `purging`: the deletion's purge has started, whoever scheduled it, so
+ *   no pills — nothing can stop it now (#1285). `closedForAgeAt` is when
+ *   an age closure closed it, which the heading line still says.
  */
 export type ClosedPanel =
   | { readonly kind: "offer" }
@@ -27,30 +30,45 @@ export type ClosedPanel =
       readonly kind: "age";
       readonly closedAt: number;
       readonly purgeAfter: number;
+    }
+  | {
+      readonly kind: "purging";
+      readonly startedAt: number;
+      readonly closedForAgeAt: number | undefined;
     };
 
 /**
  * The panel's state at `now`, the page's load time. A deletion decides
- * it whatever the link says; a link that was used without one (the purge
- * took its deletion) offers a new one.
+ * it whatever the link says, and a started purge whatever the deletion's
+ * cause; a link that was used without one (the purge took its deletion)
+ * offers a new one.
  */
 export function closedPanelOf(
   runner: Pick<DeskRunner, "deletion" | "deletionLink">,
   now: number,
 ): ClosedPanel {
   const { deletion, deletionLink: link } = runner;
+  // An age closure's deletion is written in the closure's own batch, so
+  // its request is when the account was closed.
+  const closedForAgeAt =
+    deletion?.cause === "under_18" ? deletion.requestedAt : undefined;
+  if (deletion?.purgeStartedAt !== undefined) {
+    return {
+      kind: "purging",
+      startedAt: deletion.purgeStartedAt,
+      closedForAgeAt,
+    };
+  }
   if (deletion !== undefined) {
-    // An age closure's deletion is written in the closure's own batch, so
-    // its request is when the account was closed.
-    return deletion.cause === "under_18"
+    return closedForAgeAt === undefined
       ? {
-          kind: "age",
-          closedAt: deletion.requestedAt,
+          kind: "deleting",
+          confirmedAt: deletion.requestedAt,
           purgeAfter: deletion.purgeAfter,
         }
       : {
-          kind: "deleting",
-          confirmedAt: deletion.requestedAt,
+          kind: "age",
+          closedAt: closedForAgeAt,
           purgeAfter: deletion.purgeAfter,
         };
   }
@@ -99,6 +117,13 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
         line: "Reopening before then also cancels the deletion.",
       };
     }
+    // Owner, 2026-12-02 (#1285).
+    case "purging": {
+      return {
+        tag: `Deletion started ${monthDayLabel(panel.startedAt)}`,
+        line: "It can't be stopped or reopened now.",
+      };
+    }
   }
   // `offer`: nothing is sent, so there is nothing to say.
   return undefined;
@@ -106,14 +131,35 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
 
 /**
  * The line under the panel's heading: the operator's own reason, as
- * built, or — for an age closure (owner, 2026-11-27) — "Under 18" and the
- * day it was closed.
+ * built, or — for an age closure (owner, 2026-11-27), its purge started
+ * or not — "Under 18" and the day it was closed.
  */
 export function closedLineOf(
   panel: ClosedPanel,
   banReason = "No reason recorded.",
 ): string {
-  return panel.kind === "age"
-    ? `Under 18 · closed ${monthDayLabel(panel.closedAt)}`
-    : banReason;
+  const closedForAgeAt = closedForAgeOf(panel);
+  return closedForAgeAt === undefined
+    ? banReason
+    : `Under 18 · closed ${monthDayLabel(closedForAgeAt)}`;
+}
+
+function closedForAgeOf(panel: ClosedPanel): number | undefined {
+  switch (panel.kind) {
+    case "age": {
+      return panel.closedAt;
+    }
+    case "purging": {
+      return panel.closedForAgeAt;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether the panel has acts left: none once the runner chose deletion,
+ * since Reopen can't undo it, or once its purge started (#1285).
+ */
+export function hasClosedActs(panel: ClosedPanel): boolean {
+  return panel.kind !== "deleting" && panel.kind !== "purging";
 }

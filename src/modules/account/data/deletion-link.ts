@@ -37,6 +37,7 @@ import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { deliverEmail, emailDebt, type EmailDeps } from "../../email";
 import { viewerZone } from "../../notifications";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
@@ -69,7 +70,7 @@ interface ClosedAccount {
   readonly email: string;
   readonly handle: string | undefined;
   /**
-  The closure read, which the link's claim is held to (#1379).
+  When it was closed: a send must match the closure the Desk showed (#1406).
   */
   readonly bannedAt: number;
 }
@@ -96,16 +97,24 @@ async function closedAccountOf(
       };
 }
 
-export type SendResult =
-  | { readonly status: "sent"; readonly expiresAt: number }
-  | { readonly status: "refused" };
-
-const REFUSED: SendResult = { status: "refused" };
+export interface SendResult {
+  readonly status: "sent";
+  readonly expiresAt: number;
+}
 
 /**
  * The Desk's "Send deletion link" (round 64 #372): for a closed account
  * with no deletion scheduled and no link live, a fresh link to its own
  * address. `db` is the primary's: this read authorises the write.
+ *
+ * **Held to the closure the Desk showed** (#1406): `seenBannedAt` is the
+ * closure on the operator's page, and the read and the claim both hold to
+ * it, so a late duplicate of a press made under an earlier closure sends
+ * nothing under a later one. Every refusal — reopened or closed again
+ * since, a deletion scheduled, a link live — is the page being behind
+ * (it offers the pill only when none of those holds), so it throws the
+ * band's "This changed since the page loaded." and the page reads itself
+ * again.
  *
  * The link goes straight after the write, never through the outbox,
  * which would hold the live link (as the confirm links). A send that
@@ -117,32 +126,35 @@ const REFUSED: SendResult = { status: "refused" };
  */
 export async function sendDeletionLink(
   db: PrimaryCoreDb,
-  userId: string,
+  press: Readonly<{ userId: string; seenBannedAt: number }>,
   deps: EmailDeps,
   now = nowSeconds(),
 ): Promise<SendResult> {
+  const { userId, seenBannedAt } = press;
   const account = await closedAccountOf(db, userId);
   if (
-    account === undefined ||
+    account?.bannedAt !== seenBannedAt ||
     (await pendingDeletionOf(db, userId)) !== undefined
   ) {
-    return REFUSED;
+    throw changedSinceLoaded();
   }
-  // Held to the closure read (#1379): a Reopen since, or a new closure,
-  // writes no link.
+  const expiresAt = now + DELETION_LINK_TTL_S;
+  // Read before the claim (#1277), which needs nothing from it: a read
+  // that fails then leaves no link behind it.
+  const until = deletionDay(expiresAt, await viewerZone(db, userId));
+  // Held to the closure the Desk showed (#1379, #1406): a Reopen since, or
+  // a new closure, writes no link.
   const claimed = await claimFreshEmailLink(
     db,
     {
       userId,
       purpose: "delete",
       email: account.email,
-      heldTo: sql`exists (select 1 from ${userProfiles} where ${eq(userProfiles.userId, userId)} and ${eq(userProfiles.bannedAt, account.bannedAt)})`,
+      heldTo: sql`exists (select 1 from ${userProfiles} where ${eq(userProfiles.userId, userId)} and ${eq(userProfiles.bannedAt, seenBannedAt)})`,
     },
     now,
   );
-  if (claimed === undefined) return REFUSED;
-  const expiresAt = now + DELETION_LINK_TTL_S;
-  const until = deletionDay(expiresAt, await viewerZone(db, userId));
+  if (claimed === undefined) throw changedSinceLoaded();
   try {
     await deliverEmail(
       db,

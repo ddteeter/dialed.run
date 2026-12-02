@@ -301,6 +301,7 @@ describe("D8 Runners: state and flag (PR#126-1, D-161 1)", () => {
       requestedAt: 3,
       purgeAfter: 4,
       cause: "under_18",
+      purgeStartedAt: 5,
     });
 
     const all = await listed("all");
@@ -310,15 +311,23 @@ describe("D8 Runners: state and flag (PR#126-1, D-161 1)", () => {
       isUsed: true,
     });
     expect(rows.get(age)?.deletionLink).toBeUndefined();
+    // A started purge too (#1285): the panel offers no Reopen over it.
     expect(rows.get(age)?.deletion).toStrictEqual({
       requestedAt: 3,
       purgeAfter: 4,
       cause: "under_18",
+      purgeStartedAt: 5,
     });
     expect(rows.get(sent)?.maskedEmail).toBe(maskedAddress("sent@example.com"));
   });
 
   it("reads PENDING DELETE from a deletion request, and CLOSED over it", async () => {
+    const LEAVING_ROW = {
+      requestedAt: 1,
+      purgeAfter: 2,
+      cause: "asked",
+      purgeStartedAt: undefined,
+    };
     const leaving = await runner("leaving@example.com");
     const closed = await runner("closed@example.com");
     const active = await runner("active@example.com");
@@ -346,8 +355,8 @@ describe("D8 Runners: state and flag (PR#126-1, D-161 1)", () => {
       new Map(rows.map((row) => [row.userId, row.deletion])),
     ).toStrictEqual(
       new Map([
-        [leaving, { requestedAt: 1, purgeAfter: 2, cause: "asked" }],
-        [closed, { requestedAt: 1, purgeAfter: 2, cause: "asked" }],
+        [leaving, LEAVING_ROW],
+        [closed, LEAVING_ROW],
         [active, undefined],
       ]),
     );

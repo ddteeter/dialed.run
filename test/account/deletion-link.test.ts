@@ -28,6 +28,7 @@ import {
   issueEmailLink,
   LINK_SEND_WINDOW_S,
 } from "../../src/modules/account/verification/email-links";
+import { env } from "../../src/env";
 import { beforeNextWrite } from "../before-write-batch";
 import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
 
@@ -40,6 +41,21 @@ import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
 
 const db = core();
 const NOW = 1_800_000_000;
+/**
+When `closedRunner` closes an account.
+*/
+const CLOSED_AT = NOW - 60;
+/**
+The band's line for a press the page is behind (#1406).
+*/
+const CHANGED = "This changed since the page loaded.";
+
+/**
+A Desk press of "Send deletion link" on the closure `closedRunner` made.
+*/
+function pressFor(userId: string, seenBannedAt = CLOSED_AT) {
+  return { userId, seenBannedAt };
+}
 const DAY = (at: number) => proseDayLabel(at, "UTC");
 
 beforeEach(async () => {
@@ -63,7 +79,7 @@ async function closedRunner(
     userId: seeded.userId,
     ...(options.handle !== undefined && { username: options.handle }),
     ...(options.timeZone !== undefined && { timeZone: options.timeZone }),
-    bannedAt: NOW - 60,
+    bannedAt: CLOSED_AT,
     banReason: "Spam",
   });
   return seeded;
@@ -150,7 +166,7 @@ function effectsFor(mail: ReturnType<typeof fakeMail>) {
 
 async function sentToken(userId: string): Promise<string> {
   const mail = fakeMail();
-  await sendDeletionLink(db, userId, mail, NOW);
+  await sendDeletionLink(db, pressFor(userId), mail, NOW);
   return tokenIn(mail.sent[0]);
 }
 
@@ -166,7 +182,9 @@ describe("sendDeletionLink (round 64 #372)", () => {
   it("sends a closed account one link, to its own address, until a week on", async () => {
     const { userId, email } = await closedRunner({ handle: "runner_1290" });
     const mail = fakeMail();
-    expect(await sendDeletionLink(db, userId, mail, NOW)).toStrictEqual({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).toStrictEqual({
       status: "sent",
       expiresAt: NOW + DELETION_LINK_TTL_S,
     });
@@ -197,28 +215,35 @@ describe("sendDeletionLink (round 64 #372)", () => {
     const { userId } = await closedRunner({ timeZone: "Pacific/Honolulu" });
     const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_LINK_TTL_S;
     const mail = fakeMail();
-    await sendDeletionLink(db, userId, mail, at);
+    await sendDeletionLink(db, pressFor(userId), mail, at);
     expect(mail.sent[0]?.text).toContain("until Thu, Jan 7.");
   });
 
   it("says the account without a handle for a runner who has none", async () => {
     const { userId } = await closedRunner();
     const mail = fakeMail();
-    await sendDeletionLink(db, userId, mail, NOW);
+    await sendDeletionLink(db, pressFor(userId), mail, NOW);
     expect(mail.sent[0]?.text).toContain("Your account is closed.");
   });
 
   it("sends nothing while a link is live, and a fresh one once it ran out", async () => {
     const { userId } = await closedRunner();
     const mail = fakeMail();
-    await sendDeletionLink(db, userId, mail, NOW);
-    expect(
-      await sendDeletionLink(db, userId, mail, NOW + DELETION_LINK_TTL_S - 1),
-    ).toStrictEqual({ status: "refused" });
+    await sendDeletionLink(db, pressFor(userId), mail, NOW);
+    await expect(
+      sendDeletionLink(
+        db,
+        pressFor(userId),
+        mail,
+        NOW + DELETION_LINK_TTL_S - 1,
+      ),
+    ).rejects.toThrow(CHANGED);
     expect(mail.sent).toHaveLength(1);
 
     const later = NOW + DELETION_LINK_TTL_S;
-    expect(await sendDeletionLink(db, userId, mail, later)).toStrictEqual({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, later),
+    ).toStrictEqual({
       status: "sent",
       expiresAt: later + DELETION_LINK_TTL_S,
     });
@@ -251,10 +276,10 @@ describe("sendDeletionLink (round 64 #372)", () => {
       "gone-runner",
       leaving.userId,
     ]) {
-      expect(
-        await sendDeletionLink(db, userId, mail, NOW),
+      await expect(
+        sendDeletionLink(db, pressFor(userId), mail, NOW),
         userId,
-      ).toStrictEqual({ status: "refused" });
+      ).rejects.toThrow(CHANGED);
     }
     expect(mail.sent).toStrictEqual([]);
     expect(await linkRows()).toStrictEqual([]);
@@ -264,14 +289,79 @@ describe("sendDeletionLink (round 64 #372)", () => {
     const { userId } = await closedRunner();
     const mail = fakeMail();
     mail.failing(true);
-    await expect(sendDeletionLink(db, userId, mail, NOW)).rejects.toThrow(
-      "send failed",
-    );
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow("send failed");
     expect(await linkRows()).toStrictEqual([]);
     mail.failing(false);
-    expect(await sendDeletionLink(db, userId, mail, NOW)).toMatchObject({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).toMatchObject({
       status: "sent",
     });
+  });
+});
+
+describe("sendDeletionLink, held to the closure the Desk showed (#1406)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends nothing for a press made under an earlier closure", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    await expect(
+      sendDeletionLink(db, pressFor(userId, CLOSED_AT - 1), mail, NOW),
+    ).rejects.toThrow(CHANGED);
+    expect(await linkRows()).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+  });
+
+  it("sends nothing when the closure changes between the read and the claim", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    // Reopened and closed again, at the same second as the press's read:
+    // the claim holds to the closure shown, not to the one read.
+    beforeNextWrite(() =>
+      db
+        .update(userProfiles)
+        .set({ bannedAt: CLOSED_AT + 1 })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow(CHANGED);
+    expect(await linkRows()).toStrictEqual([]);
+  });
+});
+
+describe("sendDeletionLink, when the zone read fails (#1277)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("claims no link, so the next press sends", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    const binding = env.DIALED_CORE;
+    const prepare = binding.prepare.bind(binding);
+    const zoneRead = vi
+      .spyOn(binding, "prepare")
+      .mockImplementation((query) => {
+        if (query.startsWith('select "time_zone" from "user_profiles"')) {
+          throw new Error("zone read failed");
+        }
+        return prepare(query);
+      });
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow("zone read failed");
+    expect(await linkRows()).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    zoneRead.mockRestore();
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).toMatchObject({ status: "sent" });
   });
 });
 
@@ -289,9 +379,9 @@ describe("sendDeletionLink, held to the closure it read (#1379)", () => {
         .set({ bannedAt: orSqlNull(undefined) })
         .where(eq(userProfiles.userId, userId)),
     );
-    expect(await sendDeletionLink(db, userId, mail, NOW)).toStrictEqual({
-      status: "refused",
-    });
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow(CHANGED);
     expect(reopen.fired()).toBe(true);
     expect(await linkRows()).toStrictEqual([]);
     expect(mail.sent).toStrictEqual([]);
@@ -306,16 +396,16 @@ describe("sendDeletionLink, held to the closure it read (#1379)", () => {
         .set({ bannedAt: NOW - 5 })
         .where(eq(userProfiles.userId, userId)),
     );
-    expect(await sendDeletionLink(db, userId, mail, NOW)).toStrictEqual({
-      status: "refused",
-    });
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow(CHANGED);
     expect(await linkRows()).toStrictEqual([]);
   });
 
   it("writes no fresh link over one that ran out, once the account was reopened", async () => {
     const { userId, email } = await closedRunner();
     const mail = fakeMail();
-    await sendDeletionLink(db, userId, mail, NOW);
+    await sendDeletionLink(db, pressFor(userId), mail, NOW);
     const later = NOW + DELETION_LINK_TTL_S;
     beforeNextWrite(() =>
       db
@@ -323,9 +413,9 @@ describe("sendDeletionLink, held to the closure it read (#1379)", () => {
         .set({ bannedAt: orSqlNull(undefined) })
         .where(eq(userProfiles.userId, userId)),
     );
-    expect(await sendDeletionLink(db, userId, mail, later)).toStrictEqual({
-      status: "refused",
-    });
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, later),
+    ).rejects.toThrow(CHANGED);
     // The run-out link is left as it was: no fresh one over it.
     expect(await linkRows()).toStrictEqual([
       {
@@ -342,7 +432,9 @@ describe("sendDeletionLink, held to the closure it read (#1379)", () => {
   it("sends while the closure it read still stands", async () => {
     const { userId } = await closedRunner();
     const untouched = beforeNextWrite(() => Promise.resolve());
-    expect(await sendDeletionLink(db, userId, fakeMail(), NOW)).toMatchObject({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), fakeMail(), NOW),
+    ).toMatchObject({
       status: "sent",
     });
     expect(untouched.fired()).toBe(true);
@@ -356,7 +448,7 @@ describe("sendDeletionLink, when a send does not finish (#1359, #1278)", () => {
     // The Worker stops mid-send: the send never answers.
     void sendDeletionLink(
       db,
-      userId,
+      pressFor(userId),
       { ...mail, send: async () => new Promise(vi.fn()) },
       NOW,
     );
@@ -365,12 +457,19 @@ describe("sendDeletionLink, when a send does not finish (#1359, #1278)", () => {
     });
     // Ten minutes from the press (design 307), not the link's week.
     expect(await linkRows()).toMatchObject([{ expiresAt: NOW + 10 * 60 }]);
-    expect(
-      await sendDeletionLink(db, userId, mail, NOW + LINK_SEND_WINDOW_S - 1),
-    ).toStrictEqual({ status: "refused" });
+    await expect(
+      sendDeletionLink(
+        db,
+        pressFor(userId),
+        mail,
+        NOW + LINK_SEND_WINDOW_S - 1,
+      ),
+    ).rejects.toThrow(CHANGED);
 
     const later = NOW + LINK_SEND_WINDOW_S;
-    expect(await sendDeletionLink(db, userId, mail, later)).toStrictEqual({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, later),
+    ).toStrictEqual({
       status: "sent",
       expiresAt: later + DELETION_LINK_TTL_S,
     });
@@ -385,7 +484,7 @@ describe("sendDeletionLink, when a send does not finish (#1359, #1278)", () => {
     const pending: { fail?: (error: Error) => void } = {};
     const first = sendDeletionLink(
       db,
-      userId,
+      pressFor(userId),
       {
         ...mail,
         send: async () =>
@@ -400,7 +499,9 @@ describe("sendDeletionLink, when a send does not finish (#1359, #1278)", () => {
     });
     // The window runs out, and another press sends its own link.
     const later = NOW + LINK_SEND_WINDOW_S;
-    expect(await sendDeletionLink(db, userId, mail, later)).toMatchObject({
+    expect(
+      await sendDeletionLink(db, pressFor(userId), mail, later),
+    ).toMatchObject({
       status: "sent",
     });
     pending.fail?.(new Error("send failed"));

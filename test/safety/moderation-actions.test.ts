@@ -92,7 +92,7 @@ import {
 import {
   runnersFilterInput,
   unbanUserInput,
-  accountInput,
+  deletionLinkInput,
 } from "../../src/modules/safety/inputs";
 
 import { moderationActionInsertWhere } from "../../src/modules/safety/rules/moderation-actions";
@@ -1821,37 +1821,29 @@ describe("bans are audited", () => {
   });
 });
 
-describe("accountInput and unbanUserInput", () => {
-  it("takes a user id", () => {
-    expect(accountInput.parse({ userId: "u-1" })).toEqual({
-      userId: "u-1",
-    });
-  });
+describe("unbanUserInput and deletionLinkInput", () => {
+  const shown = { userId: "u-1", bannedAt: 40 };
 
-  it("refuses an empty one", () => {
-    expect(accountInput.safeParse({ userId: "" }).success).toBe(false);
-  });
-
-  it("bounds it, since it is not always a ULID", () => {
-    expect(accountInput.safeParse({ userId: "x".repeat(65) }).success).toBe(
+  it.each([
+    ["unbanUserInput", unbanUserInput],
+    ["deletionLinkInput", deletionLinkInput],
+  ])("%s takes the account and the closure the page showed", (_, input) => {
+    expect(input.parse(shown)).toEqual({ userId: "u-1", bannedAt: 40 });
+    expect(input.safeParse({ ...shown, userId: "" }).success).toBe(false);
+    // Bounded, since it is not always a ULID.
+    expect(input.safeParse({ ...shown, userId: "x".repeat(65) }).success).toBe(
       false,
     );
-    expect(accountInput.safeParse({ userId: "x".repeat(64) }).success).toBe(
+    expect(input.safeParse({ ...shown, userId: "x".repeat(64) }).success).toBe(
       true,
     );
-  });
-
-  it("holds Reopen to the closure the page showed, by its time (#1346)", () => {
-    expect(unbanUserInput.parse({ userId: "u-1", bannedAt: 40 })).toEqual({
-      userId: "u-1",
-      bannedAt: 40,
-    });
     for (const bannedAt of [undefined, -1, 1.5]) {
       expect(
-        unbanUserInput.safeParse({ userId: "u-1", bannedAt }).success,
+        input.safeParse({ ...shown, bannedAt }).success,
         String(bannedAt),
       ).toBe(false);
     }
+    expect(input.safeParse({ ...shown, bannedAt: 0 }).success).toBe(true);
   });
 });
 

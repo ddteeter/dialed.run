@@ -130,13 +130,11 @@ describe("Review · Blocked", () => {
   });
 
   it("carries its form as the page, and says it is unblocking while it waits", async () => {
-    const unblock = vi
-      .fn<UnblockFn>()
-      .mockReturnValue(
-        new Promise(() => {
-          // Never answers: the press stays pending.
-        }),
-      );
+    const unblock = vi.fn<UnblockFn>().mockReturnValue(
+      new Promise(() => {
+        // Never answers: the press stays pending.
+      }),
+    );
     render(<TakedownBlocks blocks={[address]} unblock={unblock} />);
     const user = userEvent.setup();
     carriedSince();
@@ -149,9 +147,7 @@ describe("Review · Blocked", () => {
   });
 
   it("asks of an address as an address", async () => {
-    render(
-      <TakedownBlocks blocks={[address]} unblock={vi.fn<UnblockFn>()} />,
-    );
+    render(<TakedownBlocks blocks={[address]} unblock={vi.fn<UnblockFn>()} />);
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Unblock" }));

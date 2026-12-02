@@ -663,7 +663,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts unbanUserAction": {
     seen: ["unbanUserInput", "bannedAt"],
   },
-  "safety/functions.ts sendDeletionLinkAction": { open: 1406 },
+  "safety/functions.ts sendDeletionLinkAction": {
+    seen: ["deletionLinkInput", "bannedAt"],
+  },
   "safety/functions.ts keepAccountAction": {
     seen: ["keepAccountInput", "flaggedAt"],
   },

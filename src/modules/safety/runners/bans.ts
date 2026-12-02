@@ -33,6 +33,7 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { emailDebt } from "../../email";
 import { followRowsNaming } from "../../notifications";
 
@@ -324,6 +325,20 @@ export async function unbanUser(
   const isReopened = recorded.length > 0;
   if (isReopened) await reopening?.settle();
   return { isReopened };
+}
+
+/**
+ * Reopen's answer to the Desk (#1285): a lift that did not land is
+ * refused with the band's "This changed since the page loaded.", never
+ * read as done. The page offers Reopen only where it can work, so a miss
+ * is always something since the load: a purge started, the runner
+ * confirmed their deletion, or a Reopen or a new closure.
+ */
+export function deskReopenAnswer(outcome: {
+  readonly isReopened: boolean;
+}): { readonly banned: false } {
+  if (!outcome.isReopened) throw changedSinceLoaded();
+  return { banned: false };
 }
 
 /**

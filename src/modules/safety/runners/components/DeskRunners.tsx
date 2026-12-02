@@ -61,13 +61,10 @@ type Ban = (input: {
   data: { userId: string; reason: string; rule: ClosureRule; seenAt: number };
 }) => Promise<unknown>;
 /**
-Send deletion link: an act on the account by id.
-*/
-type OnAccount = (input: { data: { userId: string } }) => Promise<unknown>;
-/**
-Reopen account names the closure the page showed, by its time (#1346).
-*/
-type OnReopen = (input: {
+ * Reopen account (#1346) and Send deletion link (#1406) name the closure
+ * the page showed, by its time.
+ */
+type OnClosed = (input: {
   data: { userId: string; bannedAt: number };
 }) => Promise<unknown>;
 /**
@@ -624,9 +621,9 @@ function RunnerPanels({
   acts: Readonly<{
     rename: Rename;
     ban: Ban;
-    unban: OnReopen;
+    unban: OnClosed;
     keep: OnFlag;
-    sendLink: OnAccount;
+    sendLink: OnClosed;
   }>;
   now: number;
   onDone: () => void;
@@ -705,9 +702,9 @@ export function DeskRunners({
   counts: RunnerCounts;
   rename: Rename;
   ban: Ban;
-  unban: OnReopen;
+  unban: OnClosed;
   keep: OnFlag;
-  sendLink: OnAccount;
+  sendLink: OnClosed;
 }>): JSX.Element {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | undefined>();
