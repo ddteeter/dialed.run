@@ -18,7 +18,7 @@ import { rowWhere } from "../../../lib/sql/row-where";
  * late duplicate of the create found nothing and made the kit, or the
  * photo, again. Nothing deletes these rows but the account's purge.
  */
-export type CreateKind = (typeof idempotencyKeys.$inferInsert)["kind"];
+type CreateKind = (typeof idempotencyKeys.$inferInsert)["kind"];
 
 /**
  * What the first call with this key made, or nothing: the entry's id, or
