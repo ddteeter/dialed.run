@@ -303,6 +303,8 @@ describe("NotificationList · moderation notices (C8, D-132, D-145)", () => {
 });
 
 describe("NotificationList · Mark all read", () => {
+  type MarkAllRead = Parameters<typeof NotificationList>[0]["markAllRead"];
+
   it("clears them all and reloads the screen", async () => {
     const user = userEvent.setup();
     const markAllRead = vi.fn(() => Promise.resolve());
@@ -414,7 +416,7 @@ describe("NotificationList · Mark all read", () => {
   it("tries again from the band", async () => {
     const user = userEvent.setup();
     const markAllRead = vi
-      .fn<() => Promise<unknown>>()
+      .fn<MarkAllRead>()
       .mockRejectedValueOnce(new Error("D1 went away"))
       .mockResolvedValueOnce(undefined);
     await renderWithRouter(
@@ -433,6 +435,35 @@ describe("NotificationList · Mark all read", () => {
       expect(screen.queryByText("Nothing marked")).toBeNull();
     });
     expect(markAllRead).toHaveBeenCalledTimes(2);
+    // A retry is the same press, held to the same list.
+    expect(markAllRead.mock.calls).toStrictEqual([
+      [{ data: { through: { createdAt: 1_755_000_000, id: "01N" } } }],
+      [{ data: { through: { createdAt: 1_755_000_000, id: "01N" } } }],
+    ]);
+  });
+
+  it("holds the press to the newest row it would clear, past a verdict still owed above it (#1408)", async () => {
+    const user = userEvent.setup();
+    const markAllRead = vi.fn<MarkAllRead>(() => Promise.resolve());
+    await renderWithRouter(
+      <NotificationList
+        viewer={OWED}
+        notifications={[
+          notification({ id: "03OWED", markable: false }),
+          { ...notification({ id: "02CLEARS" }), createdAt: 1_754_999_000 },
+          { ...notification({ id: "01OLDER" }), createdAt: 1_754_000_000 },
+        ]}
+        markAllRead={markAllRead}
+      />,
+    );
+
+    await user.click(markAll());
+
+    await waitFor(() => {
+      expect(markAllRead).toHaveBeenCalledExactlyOnceWith({
+        data: { through: { createdAt: 1_754_999_000, id: "02CLEARS" } },
+      });
+    });
   });
 });
 

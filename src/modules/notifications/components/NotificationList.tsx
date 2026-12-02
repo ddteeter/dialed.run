@@ -30,7 +30,14 @@ type NotificationRow = Awaited<ReturnType<typeof listNotifications>>[number];
  */
 export interface NotificationListProps {
   notifications: readonly NotificationRow[];
-  markAllRead: () => Promise<unknown>;
+  /**
+   * The press, held to the list it was made on (#1408): it marks the rows
+   * at or below `through`, the newest it would clear, so a notice that
+   * arrived or was raised again since stays unread.
+   */
+  markAllRead: (input: {
+    data: { through: { createdAt: number; id: string } };
+  }) => Promise<unknown>;
   /**
    * Whose clock the times read on: the home place's, or marked UTC (R-96).
    */
@@ -118,7 +125,8 @@ function MarkAllRow({
 }: Readonly<Omit<NotificationListProps, "viewer">>): JSX.Element {
   const navigate = useNavigate();
   const marking = useControlAction({
-    action: markAllRead,
+    action: (through: { createdAt: number; id: string }) =>
+      markAllRead({ data: { through } }),
     kicker: "Nothing marked",
     // Back to the same screen, so the loader re-runs and the rows come
     // back as the server now has them rather than as this guesses.
@@ -127,7 +135,8 @@ function MarkAllRow({
   const unread = notifications.filter(
     (notification) => !notification.read,
   ).length;
-  const hasMarkable = notifications.some(
+  // Newest first, so the first markable row is the newest one it clears.
+  const newestMarkable = notifications.find(
     (notification) => notification.markable,
   );
   return (
@@ -139,14 +148,17 @@ function MarkAllRow({
         <Mono step="xs" className="text-muted">
           {unread === 0 ? "All read" : `${String(unread)} unread`}
         </Mono>
-        {hasMarkable ? (
+        {newestMarkable === undefined ? undefined : (
           <button
             type="button"
             data-part="mark-all"
             data-state={marking.pending ? "pending" : "rest"}
             {...inFlight(marking.pending)}
             onClick={() => {
-              void marking.run();
+              void marking.run({
+                createdAt: newestMarkable.createdAt,
+                id: newestMarkable.id,
+              });
             }}
             className="target cursor-pointer border-none bg-transparent p-0 text-body font-bold text-ink underline underline-offset-4"
           >
@@ -156,7 +168,7 @@ function MarkAllRow({
               pending={marking.pending}
             />
           </button>
-        ) : undefined}
+        )}
       </div>
       <ControlFailureBand
         failure={marking.failure}

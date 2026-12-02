@@ -36,7 +36,7 @@ function NotificationsPage() {
       <Page>
         <NotificationList
           notifications={notifications}
-          markAllRead={() => markAllNotificationsReadFn({ data: {} })}
+          markAllRead={markAllNotificationsReadFn}
           viewer={viewer}
         />
       </Page>

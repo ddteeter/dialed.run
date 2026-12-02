@@ -358,20 +358,25 @@ export async function bellState(
 }
 
 /**
- * Marks everything read **except a verdict still owed.** Round 22: *"Verdict
- * rows stay unread until the verdict is logged — marking can't clear a
- * to-do."* A `kit_reminder`'s subject is its run, so the reminders left
+ * Marks everything the list showed read **except a verdict still owed.**
+ * Round 22: *"Verdict rows stay unread until the verdict is logged —
+ * marking can't clear a to-do."* A `kit_reminder`'s subject is its run, so the reminders left
  * unread are exactly those whose run is still in the waiting set; once the
  * verdict lands, the next mark-all takes them with the rest.
  */
 export async function markAllNotificationsRead(
   db: NotificationsDb,
   userId: string,
+  through: Readonly<{ createdAt: number; id: string }>,
 ): Promise<void> {
+  // Only what the list showed (#1408): the rows at or below its newest, in
+  // the list's own order. A notice that arrived since, or was raised again
+  // since (a new time on its old row), stays unread.
+  const listed = sql`(${notifications.createdAt}, ${notifications.id}) <= (${through.createdAt}, ${through.id})`;
   await db
     .update(notifications)
     .set({ read: true })
-    .where(and(unreadOf(userId), notOwed(db, userId)));
+    .where(and(unreadOf(userId), notOwed(db, userId), listed));
 }
 
 /**

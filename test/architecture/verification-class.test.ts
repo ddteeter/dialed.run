@@ -639,7 +639,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts caseOverDeleteAction": "claim",
   "feed/functions.ts decideRemovalRequestAction": "claim",
   // ---- notifications
-  "notifications/functions.ts markAllNotificationsReadFn": { open: 1408 },
+  "notifications/functions.ts markAllNotificationsReadFn": {
+    seen: ["markAllReadInput", "through"],
+  },
   // ---- onboarding
   "onboarding/functions.ts saveCalibrationFn": { idempotent: OWN_SETTING },
   "onboarding/functions.ts saveConditionsCityAction": {

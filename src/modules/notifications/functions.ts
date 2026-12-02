@@ -5,11 +5,11 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 
-import { noInput } from "../../lib/no-input";
 import { requireUserId, requireUserIdBeforeTerms } from "../auth";
 import { runnerVisibleToViewer } from "../safety/rules";
 import { runsAwaitingVerdict } from "../runs";
 import { notificationsDb } from "./db";
+import { markAllReadInput } from "./inputs";
 import {
   bellState,
   listNotifications,
@@ -37,10 +37,10 @@ export const viewerZoneFn = createServerFn({ method: "GET" }).handler(
 );
 
 export const markAllNotificationsReadFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => {
+  .validator((data: unknown) => markAllReadInput.parse(data))
+  .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await markAllNotificationsRead(notificationsDb(), userId);
+    await markAllNotificationsRead(notificationsDb(), userId, data.through);
   });
 
 /**
