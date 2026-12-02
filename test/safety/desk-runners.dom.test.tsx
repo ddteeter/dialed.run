@@ -1220,6 +1220,32 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     ).toBeInTheDocument();
   });
 
+  it("puts the send's band away with the ask on Cancel", async () => {
+    const user = userEvent.setup();
+    const sendLink = vi
+      .fn<Props["sendLink"]>()
+      .mockRejectedValue(changedSinceLoaded());
+    await renderWithRouter(<NextList lists={[[bo]]} sendLink={sendLink} />);
+    await user.click(screen.getByRole("button", { name: "—" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Send link" }));
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Not sent", { exact: true })).toBeNull();
+    expect(
+      screen.queryByText("This changed since the page loaded."),
+    ).toBeNull();
+  });
+
   it("does not read the page again for a send that failed on the way", async () => {
     const sendLink = vi
       .fn<Props["sendLink"]>()
@@ -1312,9 +1338,7 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
       deletion: { ...LEAVING, cause: "under_18", purgeStartedAt: NOW_S },
     });
     expect(screen.getByText("Under 18 · closed Nov 26")).toBeInTheDocument();
-    expect(
-      screen.getByText(bracketed("Deletion started")),
-    ).toBeInTheDocument();
+    expect(screen.getByText(bracketed("Deletion started"))).toBeInTheDocument();
     expect(
       screen.getByText("It can't be stopped or reopened now."),
     ).toBeInTheDocument();

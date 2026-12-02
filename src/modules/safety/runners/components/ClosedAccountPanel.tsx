@@ -119,7 +119,8 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
  * replaces the pills in place, and Cancel hands focus back to the pill.
  * The ask stays open only while the panel still offers a link: a page
  * read again after a refusal (another operator sent one) closes it, and
- * the pills carry the send's band, so the refusal is still said.
+ * the pills carry the send's band, so the refusal is still said. Cancel
+ * puts the send, and its band, away.
  */
 function ClosedActs({
   runner,
@@ -176,7 +177,7 @@ function ClosedActs({
         ) : undefined}
       </div>
       <PressBand press={reopening} />
-      <PressBand press={sending} />
+      {phase === "asking" ? <PressBand press={sending} /> : undefined}
     </>
   );
 }
