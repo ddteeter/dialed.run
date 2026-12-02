@@ -74,7 +74,7 @@ applied like the other attributes, and offered as F's defaults.
 
 - Schema: one core migration, both additive, **approved by the owner
   2026-12-01**: the `link_reads` table, and `products.layer` (nullable
-  enum), as core `0005` (coordinator-24, law 11).
+  enum), as core `0006` (coordinator-24, law 11).
 - `extractedProductSchema`: `type`, `layer` (optional). Queue: one variant.
 - Bindings: none, unless the eval picks Clairic (an AI binding: owner).
 - Routes: none new. Screen: F, as Design 390 rules it (#1422, Round 66
