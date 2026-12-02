@@ -81,9 +81,12 @@ describe("blocking", () => {
 
     expect(await isBlocked(me, them)).toBe(false);
     expect(await followCount(me, them)).toBe(2);
+    // The key names nobody, so the blocked runner's purge leaves nothing
+    // of them in it.
     expect(await keysOf(me)).toStrictEqual([
-      { kind: "block", idempotencyKey: "block-key", targetId: them },
+      { kind: "block", idempotencyKey: "block-key", targetId: "" },
     ]);
+    expect(JSON.stringify(await keysOf(me))).not.toContain(them);
   });
 
   it("keeps a keyed Block's key only where the block was made", async () => {

@@ -40,6 +40,11 @@ export class SelfBlockError extends Error {
 }
 
 /**
+A key row's target when what the key made is someone else's.
+*/
+const NAMES_NOBODY = "";
+
+/**
  * Blocks `blockedId` for `blockerId`. Idempotent: blocking someone already
  * blocked is a no-op, not an error, because the UI offers no way to tell
  * and a retried submit must not fail (law 8b).
@@ -100,7 +105,10 @@ export async function blockRunner(
         userId: blockerId,
         kind: "block",
         key,
-        targetId: blockedId,
+        // Names nobody: the key outlives the block, and the blocked
+        // runner's purge, which forgets them everywhere, could not find
+        // it. Only the key is ever read.
+        targetId: NAMES_NOBODY,
         while: runnerExists,
       }),
       "block-press",
