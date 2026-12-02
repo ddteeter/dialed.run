@@ -20,28 +20,31 @@ the page loaded."), shown in the control's own failure band, and the page
 is read again (`whileFresh`). A press whose result already stands answers
 success, and so does a retried undo that finds nothing.
 
-**Which seen value.** A seconds time is enough when the page _read_ it
-after the write: then an ABA needs the write, a page load, the press and
-the rewrite all inside one second. A value a press's own answer hands
-back gets a counter instead (design 321's reason). So:
+**Which seen value.** The rule (coordinator, 2026-12-02): **a seconds
+time is a safe seen value only when the page read it after the write.**
+Then an ABA needs the write, a page load, the press and the rewrite all
+inside one second. A value a press's own answer hands back (Undo's) gets
+a counter instead (design 321's reason), since two presses in one second
+would share it (#1418). `seenTimeSchema` in `lib/seen-revision.ts` is the
+seconds time's parse. So:
 
-| press                | input carries                               | held to                                      |
-| -------------------- | ------------------------------------------- | -------------------------------------------- |
-| Block (W2, H)        | `idempotencyKey` (kind `block`)             | key row; tombstone                           |
-| Unblock (W2 roster)  | `blockedAt` as listed                       | `blocks.created_at`                          |
-| Deny domain          | `idempotencyKey` (kind `domain_deny`)       | key row; tombstone                           |
-| Takedown Unblock     | `createdAt` as listed                       | `takedown_blocks.created_at`                 |
-| Garment match        | `photoKey` the Desk showed                  | `versionHeld`'s photo, the seen one          |
-| Record NCMEC report  | `seen: { reportedAt, reportId }`            | both, null-safe (`IS`)                       |
-| Force rename         | `shown`, required, `null` = no handle shown | `null` and a handle now: `moved`, no write   |
-| Decline request      | `updatedAt` as listed                       | `access_requests.updated_at`                 |
-| Revoke / Undo (D7)   | `revision` / the revision Revoke returned   | **new** `invite_codes.revision`              |
-| Claim handle (O0)    | `shown`, the handle the page showed         | `user_profiles.username IS <shown>`          |
-| Keep placeholder     | the placeholder handle shown                | `username = <shown>` (each rename mints one) |
-| Mark all read        | `through`, the newest id the list showed    | `notifications.id <= through` (ULIDs)        |
-| Disconnect Strava    | `connectedAt` as shown                      | `strava_connections.connected_at IS <seen>`  |
-| Keep account         | `purgeAfter` the page showed                | `account_deletions.purge_after`              |
-| Request email change | `idempotencyKey` (kind `email_change`)      | key row in both branches; tombstone          |
+| press                | input carries                             | held to                                      |
+| -------------------- | ----------------------------------------- | -------------------------------------------- |
+| Block (W2, H)        | `idempotencyKey` (kind `block`)           | key row; tombstone                           |
+| Unblock (W2 roster)  | `blockedAt` as listed                     | `blocks.created_at`                          |
+| Deny domain          | `idempotencyKey` (kind `domain_deny`)     | key row; tombstone                           |
+| Takedown Unblock     | `createdAt` as listed                     | `takedown_blocks.created_at`                 |
+| Garment match        | `photoKey` the tile showed                | another photo now: refused, nothing written  |
+| Record NCMEC report  | `seenReportedAt`, `null` = not yet        | `ncmec_reported_at IS <seen>`, audit too     |
+| Force rename         | `shown`; left out = no handle shown       | another handle now: `moved`, no write        |
+| Decline request      | `updatedAt` as listed                     | `access_requests.updated_at`                 |
+| Revoke / Undo (D7)   | `revision` / the revision Revoke returned | **new** `invite_codes.revision`              |
+| Claim handle (O0)    | `shown`, the handle the page showed       | `user_profiles.username IS <shown>`          |
+| Keep placeholder     | the placeholder handle shown              | `username = <shown>` (each rename mints one) |
+| Mark all read        | `through`, the newest id the list showed  | `notifications.id <= through` (ULIDs)        |
+| Disconnect Strava    | `connectedAt` as shown                    | `strava_connections.connected_at IS <seen>`  |
+| Keep account         | `purgeAfter` the page showed              | `account_deletions.purge_after`              |
+| Request email change | `idempotencyKey` (kind `email_change`)    | key row in both branches; tombstone          |
 
 - **Invite codes (#1418, #1406).** One column, `revision`, bumped by
   every revoke and restore. Revoke answers the revision it wrote, Undo
@@ -52,22 +55,54 @@ back gets a counter instead (design 321's reason). So:
   `email_change` (a TS enum: 0005 has no CHECK, so no SQL). The key row
   goes in the same batch as the create. A repeat answers as the first
   did and writes nothing. The purge already deletes every row of a user
-  (design 321), and a test pins the new kinds. `create-keys.ts` moves
-  out of `feed/entries`, since safety and account now write it too.
-  **Guess** (asked of the coordinator): a floor unit `ops/create-keys`
-  that owns `idempotency_keys`.
+  (design 321), and `test/account/purge.test.ts` seeds one key of every
+  kind. `create-keys.ts` moves out of `feed/entries` to the floor unit
+  `ops/create-keys` (owner's grant, 2026-12-02, recorded on #1405): ops
+  owns `idempotency_keys` in `eslint/table-owners.ts` (account keeps its
+  purge delete), the unit joins `DIRECTION_LISTS.floor`, and the ops
+  entry of `stryker.conf.json` gains `src/modules/ops/create-keys/**/*.ts`.
+- **Required keys.** Block's and Deny's keys are required, as 25a's
+  request-access key is: a tab open across the deploy sends none and is
+  refused at the parse, and a reload mints one. Neither press is one a
+  runner loses work over.
+- **Held deletes.** `lib/sql/held-delete.ts`'s `heldDelete` deletes the
+  row as shown and reads, in the same batch, whether a row still stands
+  where the press looked: `deleted`, `gone` (done) or `changed`
+  (refused). Unblock, the takedown Unblock and Keep account use it.
+- **NCMEC.** The form shows only until the record is reported (Round
+  68), so it sends `null`. The audit row goes first in the batch so it
+  and the update read the same state. A retry whose number already
+  stands answers `recorded` and writes no second audit row; any other
+  press on a record reported since is refused, so a late duplicate
+  cannot put back a number since corrected.
+- **Garment match.** A mismatch is refused before anything is written
+  (no audit row, no notice), not recorded against the old version as
+  the in-batch `versionHeld` race still is: the Desk never decided on
+  the photo there now. The tile stays, so the reviewer can search again.
+- **Force rename.** `ForceRenameRequest.shown` is a key every caller
+  states, `undefined` meaning the page showed no handle. The wire is
+  unchanged: D8 already omitted `shown` exactly then, so a tab open
+  across the deploy behaves the same.
+- **Re-reading the page.** Where the row on screen is the loader's
+  (W2's Blocked list, Review's Blocked, D7), a refusal also re-reads the
+  page through `whileFresh`. Garment match (a search result) and the
+  NCMEC row (which keeps its own state) show the band only.
 - **Email change.** The key is checked after the password and before
   the rate-limit claims, so a retry spends nothing. The taken-address
   branch writes the key too, so a duplicate sends no second notice.
-- **Not here:** #1406's deletion-link send is 25b's (lane 25b).
+- **Not here:** #1406's deletion-link send is 25b's (lane 25b). W1's
+  "Send and block" still blocks on a late duplicate: whether a second
+  one on a subject already reported should block is a product call
+  (#1468).
 
 ## Contract touches
 
-- Schema (additive, core **0009_add_invite_code_revision**, provisional):
+- Schema (additive, core **0009_add_invite_code_revision**; generated as
+  0006 on this branch and renumbered at the rebase, law 11):
   `invite_codes.revision integer NOT NULL DEFAULT 0`, and the three new
   `kind` values (no SQL).
-- `eslint/table-owners.ts` (owner's grant, through the coordinator) and,
-  if the guess holds, `DIRECTION_LISTS.floor`.
+- `eslint/table-owners.ts`, `DIRECTION_LISTS.floor` and one
+  `stryker.conf.json` line (owner's grant, above).
 - Bindings, queues, crons and routes: **none**. The routes change wiring
   only.
 - Screens: W2, H, O0, Settings · Account (email, Strava), Notifications,
@@ -92,13 +127,16 @@ flow.
 
 ## Issues
 
-- Closes: #1405, #1408, #1418. #1406 closes once 25b's deletion-link
-  part is in too.
+- PR A (this branch): closes #1405 and #1418, and builds #1406 but for
+  the deletion-link send (25b's). #1406 closes with whichever of the two
+  lands second.
+- PR B (`fix/w25-account-replays`): closes #1408.
+- Deferred: #1468 (Send and block).
 
-## Open questions
+## Decided
 
-- **Split (proposed to the coordinator):** PR A, Desk and safety (#1405,
-  #1406, #1418, with the migration). PR B, the runner's account (#1408).
-- The create-keys home (above).
-- `claimUsernameFn` is on #1408 but was not in the lane brief. It is
-  taken here so #1408 can close.
+- **Split** (coordinator, 2026-12-02): PR A, Desk and safety (#1405,
+  #1406 without the deletion link, #1418, the migration), shipped third.
+  PR B, the runner's account (#1408), on A until A merges.
+- The create-keys home (owner's grant, above).
+- `claimUsernameFn` is on #1408 and is PR B's.
