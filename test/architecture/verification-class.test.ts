@@ -515,8 +515,12 @@ const OWN_SETTING =
 
 const REPLAYS: Readonly<Record<string, Replay>> = {
   // ---- account
-  "account/functions.ts claimUsernameFn": { open: 1408 },
-  "account/functions.ts keepPlaceholderFn": { open: 1408 },
+  "account/functions.ts claimUsernameFn": {
+    seen: ["claimUsernamePress", "shown"],
+  },
+  "account/functions.ts keepPlaceholderFn": {
+    seen: ["keepPlaceholderInput", "shown"],
+  },
   "account/functions.ts resendConfirmationFn": {
     idempotent:
       "reads the account as it sends; at worst it replaces an unspent link to the same inbox, within the address's limit",

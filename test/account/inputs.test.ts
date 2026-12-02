@@ -9,7 +9,9 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
+  claimUsernamePress,
   codeRevisionInput,
+  keepPlaceholderInput,
   declineRequestInput,
 } from "../../src/modules/account/inputs";
 
@@ -207,5 +209,35 @@ describe("acceptTermsInput (ACC-6)", () => {
     for (const version of [0, -1, 1.5, "2", undefined]) {
       expect(acceptTermsInput.safeParse({ version }).success).toBe(false);
     }
+  });
+});
+
+describe("claimUsernamePress (#1408)", () => {
+  it("takes the handle typed and the one the page showed, stored as typed is", () => {
+    expect(
+      claimUsernamePress.parse({ username: "Next_One", shown: "First_One" }),
+    ).toStrictEqual({ username: "next_one", shown: "first_one" });
+  });
+
+  it("takes a first pick, which showed no handle", () => {
+    expect(claimUsernamePress.parse({ username: "first_one" })).toStrictEqual({
+      username: "first_one",
+    });
+  });
+
+  it("refuses a shown handle that is not one", () => {
+    expect(
+      claimUsernamePress.safeParse({ username: "first_one", shown: "x" })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("keepPlaceholderInput (#1408)", () => {
+  it("takes the placeholder shown, and refuses a Keep that names none", () => {
+    expect(keepPlaceholderInput.parse({ shown: "runner_4821" })).toStrictEqual({
+      shown: "runner_4821",
+    });
+    expect(keepPlaceholderInput.safeParse({}).success).toBe(false);
   });
 });

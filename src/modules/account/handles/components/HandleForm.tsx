@@ -14,6 +14,7 @@ import {
   useFormSubmit,
 } from "../../../../ui";
 import { capRefusal, capSaid, HANDLE_COPY, takenMessage } from "../handle-copy";
+import { whileFresh } from "../../../../lib/seen-revision";
 import type { HandleClaim } from "../username";
 
 /**
@@ -63,6 +64,14 @@ function HandleHint({
 }
 
 /**
+ * The claim as the server function takes it: the handle typed, and the
+ * one the page showed (`shown`).
+ */
+export type Claim = (input: {
+  data: { username: string; shown?: string | undefined };
+}) => Promise<HandleClaim>;
+
+/**
  * The handle field and its one submit — O0 and Settings › Username are
  * this form with different words on the button (round 26 #7: "Settings ›
  * Username uses the same field and rule").
@@ -74,6 +83,8 @@ function HandleHint({
  */
 export function HandleForm({
   initial = "",
+  shown,
+  onStale,
   isRuleOnly = false,
   claim,
   submitLabel,
@@ -84,10 +95,20 @@ export function HandleForm({
 }: Readonly<{
   initial?: string | undefined;
   /**
+   * The handle the page showed the runner holding, or none for a first
+   * pick (#1408): the claim is held to it, so a late duplicate from a tab
+   * whose handle has changed since is refused and takes nothing back.
+   */
+  shown?: string | undefined;
+  /**
+  Reads the page again when a claim was refused for that.
+  */
+  onStale?: (() => void) | undefined;
+  /**
   The re-pick's shorter hint, the rule alone; O0's and Settings' by default.
   */
   isRuleOnly?: boolean | undefined;
-  claim: (input: { data: { username: string } }) => Promise<HandleClaim>;
+  claim: Claim;
   submitLabel: string;
   pendingLabel: string;
   successMessage: string;
@@ -124,7 +145,10 @@ export function HandleForm({
     schema: usernameInput,
     action: async (values) => {
       setLimited(undefined);
-      const result = await claim({ data: values });
+      const result = await whileFresh(
+        () => claim({ data: { ...values, shown } }),
+        onStale,
+      );
       if (result.kind === "taken") {
         throw new HandleTaken(takenMessage(result.username, result.suggestion));
       }

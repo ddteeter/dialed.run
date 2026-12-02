@@ -5,7 +5,12 @@
  */
 import { z } from "zod";
 
-import { requestAccessSchema, themeChoiceSchema } from "../../lib/contracts";
+import {
+  requestAccessSchema,
+  themeChoiceSchema,
+  usernameInput,
+  usernameSchema,
+} from "../../lib/contracts";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { rowIdSchema } from "../../lib/ids";
 import { seenRevisionSchema, seenTimeSchema } from "../../lib/seen-revision";
@@ -124,3 +129,19 @@ export const exportRequestInput = idempotentPress;
 U1 › Display › Theme's save (R48·133).
 */
 export const themeInput = z.object({ theme: themeChoiceSchema });
+
+/**
+ * A handle claim as O0 and Settings › Username send it (#1408): the
+ * handle typed, and the handle the page showed the runner holding, left
+ * out when it showed none (a first pick). A late duplicate from a tab
+ * whose handle has changed since takes nothing back.
+ */
+export const claimUsernamePress = usernameInput.extend({
+  shown: usernameSchema.optional(),
+});
+
+/**
+ * O0's Keep (#1408): the placeholder the page showed. Each rename mints a
+ * new one, so a late Keep after a second rename clears nothing.
+ */
+export const keepPlaceholderInput = z.object({ shown: usernameSchema });

@@ -628,6 +628,81 @@ describe("claimUsername", () => {
       claimUsername(failing, userId, "fine_handle", CLEAR, purgePublicPages),
     ).rejects.toThrow("the database is unavailable");
   });
+
+  describe("held to the handle the page showed (#1408)", () => {
+    it("refuses a late claim after the runner moved to another handle, and takes nothing back", async () => {
+      const userId = await runner({ username: "first_pick" });
+      // Tab one showed first_pick; tab two claims second_pick.
+      await claimUsername(db, userId, "second_pick", CLEAR, purgePublicPages);
+
+      await expect(
+        claimUsername(db, userId, "first_pick", CLEAR, purgePublicPages, {
+          shown: "first_pick",
+        }),
+      ).rejects.toThrow("This changed since the page loaded.");
+      expect(await handleOf(userId)).toBe("second_pick");
+    });
+
+    it("refuses a late first pick once a handle was picked since", async () => {
+      const userId = await runner();
+      await claimUsername(db, userId, "picked_first", CLEAR, purgePublicPages);
+
+      await expect(
+        claimUsername(db, userId, "picked_late", CLEAR, purgePublicPages, {
+          shown: undefined,
+        }),
+      ).rejects.toThrow("This changed since the page loaded.");
+      expect(await handleOf(userId)).toBe("picked_first");
+    });
+
+    it("claims as before on the handle shown, and answers a retry of a claim that landed as claimed", async () => {
+      const userId = await runner({ username: "shown_one" });
+      const press = { shown: "shown_one" };
+      expect(
+        await claimUsername(
+          db,
+          userId,
+          "next_one",
+          CLEAR,
+          purgePublicPages,
+          press,
+        ),
+      ).toStrictEqual({ kind: "claimed", username: "next_one" });
+      expect(
+        await claimUsername(
+          db,
+          userId,
+          "next_one",
+          CLEAR,
+          purgePublicPages,
+          press,
+        ),
+      ).toStrictEqual({ kind: "claimed", username: "next_one" });
+    });
+
+    it("writes nothing when the handle moves while the screen is asked", async () => {
+      const userId = await runner({ username: "before_screen" });
+      const movesDuringScreen: ScreenHandle = async () => {
+        await db
+          .update(userProfiles)
+          .set({ username: "moved_meanwhile" })
+          .where(eq(userProfiles.userId, userId));
+        return "clear";
+      };
+
+      await claimUsername(
+        db,
+        userId,
+        "wanted_one",
+        movesDuringScreen,
+        purgePublicPages,
+        { shown: "before_screen" },
+      );
+
+      expect(await handleOf(userId)).toBe("moved_meanwhile");
+      expect(await historyOf(userId)).toStrictEqual([]);
+    });
+  });
 });
 
 describe("isReservedHandle", () => {
@@ -841,7 +916,7 @@ describe("usernameOf and handleGate", () => {
       gate: "renamed",
       userId: renamed,
     });
-    await keepPlaceholder(db, renamed);
+    await keepPlaceholder(db, renamed, "runner_0042");
     expect(await handleGate(db, renamed, PUBLISHED)).toMatchObject({
       gate: "has-handle",
     });
@@ -966,7 +1041,7 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
 
   it("is nothing once no re-pick is owed, for anyone never renamed, or nobody", async () => {
     const kept = await renamedFrom("quadzilla_69");
-    await keepPlaceholder(db, kept);
+    await keepPlaceholder(db, kept, "runner_4821");
     expect(await renameNoticeOf(db, kept)).toBeUndefined();
     expect(
       await renameNoticeOf(db, await runner({ username: "dee" })),
@@ -1033,8 +1108,33 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
 
   it("keeps the placeholder on Keep", async () => {
     const userId = await renamedFrom("quadzilla_69");
-    await keepPlaceholder(db, userId);
+    await keepPlaceholder(db, userId, "runner_4821");
     expect(await usernameOf(db, userId)).toBe("runner_4821");
+  });
+
+  it("refuses a late Keep after a second rename, and leaves the new reason owed (#1408)", async () => {
+    const userId = await renamedFrom("quadzilla_69");
+    await forceRename(db, {
+      userId,
+      shown: "runner_4821",
+      typed: "runner_5555",
+      reason: "Advertising",
+      recordedAs: () => db.select().from(userProfiles).limit(0),
+    });
+
+    await expect(keepPlaceholder(db, userId, "runner_4821")).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+    expect(await renameNoticeOf(db, userId)).toMatchObject({
+      reason: "Advertising",
+    });
+  });
+
+  it("answers a retried Keep as done", async () => {
+    const userId = await renamedFrom("quadzilla_69");
+    await keepPlaceholder(db, userId, "runner_4821");
+    await keepPlaceholder(db, userId, "runner_4821");
+    expect(await renameNoticeOf(db, userId)).toBeUndefined();
   });
 });
 

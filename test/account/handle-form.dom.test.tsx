@@ -6,6 +6,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { describe, expect, it, vi } from "vitest";
 
 import { HandleForm } from "../../src/modules/account/handles/components/HandleForm";
@@ -331,7 +333,11 @@ const NOTICE = {
 /**
 O0's re-pick for NOTICE, with Keep as given and every claim succeeding.
 */
-function renderRepick(keep: () => Promise<unknown> = () => Promise.resolve()) {
+function renderRepick(
+  keep: (input: { data: { shown: string } }) => Promise<unknown> = () =>
+    Promise.resolve(),
+  onStale?: () => void,
+) {
   const claim = vi.fn((input: { data: { username: string } }) =>
     Promise.resolve<HandleClaim>({
       kind: "claimed",
@@ -347,6 +353,7 @@ function renderRepick(keep: () => Promise<unknown> = () => Promise.resolve()) {
       keep={keep}
       onFirstHandle={onFirstHandle}
       onRepicked={onRepicked}
+      onStale={onStale}
     />,
   );
   return { claim, onFirstHandle, onRepicked, user: userEvent.setup() };
@@ -387,7 +394,10 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
     await waitFor(() => {
       expect(onRepicked).toHaveBeenCalledTimes(1);
     });
-    expect(claim).toHaveBeenCalledWith({ data: { username: "quiet_mile" } });
+    // Held to the placeholder the page showed (#1408).
+    expect(claim).toHaveBeenCalledWith({
+      data: { username: "quiet_mile", shown: "runner_4821" },
+    });
     expect(onFirstHandle).not.toHaveBeenCalled();
   });
 
@@ -400,16 +410,61 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
     await waitFor(() => {
       expect(onRepicked).toHaveBeenCalledTimes(1);
     });
-    expect(keep).toHaveBeenCalledTimes(1);
+    expect(keep).toHaveBeenCalledExactlyOnceWith({
+      data: { shown: "runner_4821" },
+    });
     // R58·293: left under its primary at every width, 600, underlined.
     expect(
       screen.getByRole("button", { name: "Keep @runner_4821 for now" }),
     ).toHaveClass("self-start", "font-semibold", "underline");
   });
 
+  it("says the page changed when a later rename came first, and reads it again (#1408)", async () => {
+    const keep = vi.fn(() => Promise.reject(changedSinceLoaded()));
+    const onStale = vi.fn();
+    const { onRepicked, user } = renderRepick(keep, onStale);
+    await user.click(
+      screen.getByRole("button", { name: "Keep @runner_4821 for now" }),
+    );
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(onRepicked).not.toHaveBeenCalled();
+  });
+
+  it("says the page changed when a save finds another handle held, and reads it again (#1408)", async () => {
+    const onStale = vi.fn();
+    const claim = vi.fn(() => Promise.reject(changedSinceLoaded()));
+    render(
+      <HandleForm
+        carry="settings"
+        initial="first_pick"
+        shown="first_pick"
+        onStale={onStale}
+        claim={claim}
+        submitLabel="Save"
+        pendingLabel="Saving"
+        successMessage="Username saved."
+      />,
+    );
+    const user = userEvent.setup();
+    await user.clear(field());
+    await user.type(field(), "next_pick");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(claim).toHaveBeenCalledExactlyOnceWith({
+      data: { username: "next_pick", shown: "first_pick" },
+    });
+    expect(onStale).toHaveBeenCalledTimes(1);
+  });
+
   it("says Not kept when Keep fails, and tries it again", async () => {
     const keep = vi
-      .fn<() => Promise<unknown>>()
+      .fn<(input: { data: { shown: string } }) => Promise<unknown>>()
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValueOnce(undefined);
     const { onRepicked, user } = renderRepick(keep);

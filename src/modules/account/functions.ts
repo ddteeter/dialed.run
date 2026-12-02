@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 import { coreDb, env, primaryCoreDb, waitUntil } from "../../env";
-import { accountDeletionInput, usernameInput } from "../../lib/contracts";
+import { accountDeletionInput } from "../../lib/contracts";
 import {
   blockedRegionOf,
   isFromBlockedRegion,
@@ -47,6 +47,8 @@ import {
   acceptTermsInput,
   accessConfirmInput,
   changeEmailInput,
+  claimUsernamePress,
+  keepPlaceholderInput,
   confirmInput,
   deskRowInput,
   exportRequestInput,
@@ -101,7 +103,7 @@ function db() {
  * is free instead.
  */
 export const claimUsernameFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => usernameInput.parse(data))
+  .validator((data: unknown) => claimUsernamePress.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return claimUsername(
@@ -110,6 +112,7 @@ export const claimUsernameFn = createServerFn({ method: "POST" })
       data.username,
       handleScreenFromEnv(captureException),
       purgePublicPagesFor(userId),
+      { shown: data.shown },
     );
   });
 
@@ -133,9 +136,9 @@ export const renameNoticeQuery = createServerFn({ method: "GET" }).handler(
  * "Keep @runner_4821 for now": the re-pick is no longer owed.
  */
 export const keepPlaceholderFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => {
-    await keepPlaceholder(db(), await requireUserId());
+  .validator((data: unknown) => keepPlaceholderInput.parse(data))
+  .handler(async ({ data }) => {
+    await keepPlaceholder(primaryCoreDb(), await requireUserId(), data.shown);
   });
 
 /**
