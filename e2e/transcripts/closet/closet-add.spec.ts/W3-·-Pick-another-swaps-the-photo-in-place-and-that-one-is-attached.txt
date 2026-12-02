@@ -28,11 +28,11 @@ status
 Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.
 end of status
 link, Closet
-heading, Add a garment, level 1
+heading, Add a piece, level 1
 form
 Category
 combobox, Category, top, has popup listbox, not expanded
-option, Top, top, selected, position 1, set size 8
+option, Top, top, not selected, position 1, set size 8
 option, Bottom, bottom, not selected, position 2, set size 8
 option, Headwear, headwear, not selected, position 3, set size 8
 option, Neckwear, neckwear, not selected, position 4, set size 8
@@ -74,21 +74,21 @@ group, Attributes
 Attributes
 Layer
 combobox, Layer, has popup listbox, not expanded
-option, Not set, selected, position 1, set size 4
+option, Not set, not selected, position 1, set size 4
 option, Base, base, not selected, position 2, set size 4
 option, Mid, mid, not selected, position 3, set size 4
 option, Outer, outer, not selected, position 4, set size 4
 end of combobox, Layer, has popup listbox, not expanded
 Weight
 combobox, Weight, has popup listbox, not expanded
-option, Not set, selected, position 1, set size 4
+option, Not set, not selected, position 1, set size 4
 option, Light, light, not selected, position 2, set size 4
 option, Mid, mid, not selected, position 3, set size 4
 option, Heavy, heavy, not selected, position 4, set size 4
 end of combobox, Weight, has popup listbox, not expanded
 Fabric
 combobox, Fabric, has popup listbox, not expanded
-option, Not set, selected, position 1, set size 6
+option, Not set, not selected, position 1, set size 6
 option, Synthetic, synthetic, not selected, position 2, set size 6
 option, Merino, merino, not selected, position 3, set size 6
 option, Cotton, cotton, not selected, position 4, set size 6
