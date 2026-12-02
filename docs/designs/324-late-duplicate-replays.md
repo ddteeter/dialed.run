@@ -39,10 +39,10 @@ seconds time's parse. So:
 | Force rename         | `shown`; left out = no handle shown       | another handle now: `moved`, no write        |
 | Decline request      | `updatedAt` as listed                     | `access_requests.updated_at`                 |
 | Revoke / Undo (D7)   | `revision` / the revision Revoke returned | **new** `invite_codes.revision`              |
-| Claim handle (O0)    | `shown`, the handle the page showed       | `user_profiles.username IS <shown>`          |
+| Claim handle         | `shown`; left out on a first pick         | `user_profiles.username IS <shown>`          |
 | Keep placeholder     | the placeholder handle shown              | `username = <shown>` (each rename mints one) |
-| Mark all read        | `through`, the newest id the list showed  | `notifications.id <= through` (ULIDs)        |
-| Disconnect Strava    | `connectedAt` as shown                    | `strava_connections.connected_at IS <seen>`  |
+| Mark all read        | `through`, the newest markable row        | `(created_at, id) <= through`                |
+| Disconnect Strava    | `connectedAt`, `null` for none kept       | `strava_connections.connected_at IS <seen>`  |
 | Keep account         | `purgeAfter` the page showed              | `account_deletions.purge_after`              |
 | Request email change | `idempotencyKey` (kind `email_change`)    | key row in both branches; tombstone          |
 
@@ -104,7 +104,28 @@ seconds time's parse. So:
   refused. The row, read again, carries its own control.
 - **Email change.** The key is checked after the password and before
   the rate-limit claims, so a retry spends nothing. The taken-address
-  branch writes the key too, so a duplicate sends no second notice.
+  branch writes the key too, so a duplicate sends no second notice. A
+  press refused for its password or a limit writes no key, and the form
+  rotates its key only on "sent".
+- **Handle claim (PR B).** O0, Settings › Username and the onboarding
+  Privacy sheet send `shown`. A handle other than the one shown is
+  refused before the screening call. The same hold is folded into the
+  take and the retire, so a handle that moves during the screen is
+  neither retired nor replaced. Saving the handle already held still
+  keeps it, which makes a retry of a landed claim `claimed`.
+- **Mark all read (PR B).** A notice raised again keeps its id and takes
+  a new `created_at`, so `id` alone cannot bound the list. The bound is
+  the row value `(created_at, id)` in the list's own order, and
+  `through` is the newest markable row. Unread rows above it are owed
+  reminders, which are never marked.
+- **Keep account (PR B).** Through `heldDelete` on the request's purge
+  day. `changed` is `too-late` while the request shown still stands (its
+  purge started, or the Desk's age closure holds it), and refused when a
+  newer request stands.
+- **Disconnect Strava (PR B).** The delete, its revoke and the email go
+  in one `runGuarded` batch held to the connection shown, and a miss is
+  refused. An account deletion's silent disconnect is not held. T3 reads
+  `StravaStatus`, a union with `connectedAt` when connected.
 - **Send and block (#1472).** The report and its block were two writes,
   so a Worker that stopped between them filed the report and lost the
   block, and the retry, finding the report, never reached it. The
@@ -125,7 +146,8 @@ seconds time's parse. So:
   `stryker.conf.json` line (owner's grant, above).
 - Bindings, queues, crons and routes: **none**. The routes change wiring
   only.
-- Screens: W2, H, O0, Settings · Account (email, Strava), Notifications,
+- Screens: W2, H, O0, Settings · Username, Settings · Account (email),
+  T3 (Strava), Notifications,
   `/account/leaving`, D7 (Access, Codes), D8, Desk · Domains, Review
   (garment match, NCMEC). No new copy.
 
