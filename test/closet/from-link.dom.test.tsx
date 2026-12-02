@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  FromLink,
   noReadsLeft,
   READ_MISSED,
   ReadingMark,
@@ -122,4 +123,34 @@ describe("the hi-viz chip (Design 395.3)", () => {
       expect(chips[0]).not.toHaveTextContent(words.sentence);
     },
   );
+});
+
+describe("395.3's other half: text-safe teal, and a band with no fill", () => {
+  it("draws FROM LINK and the filled edge in the teal that is text's", () => {
+    const { container } = render(
+      <FromLink isActive isTagged>
+        <input aria-label="Brand" />
+      </FromLink>,
+    );
+    const field = container.querySelector("[data-part='link-field']");
+    const tag = field?.querySelector(":scope > span");
+
+    expect(tag).toHaveTextContent("From link");
+    expect(tag).toHaveClass("text-dialed-text");
+    expect(tag?.className).not.toMatch(/\b(?:text-teal|text-hi-?viz)/u);
+    expect(field?.className).toContain(
+      "[&_.field-box:not([data-invalid])]:border-dialed-text",
+    );
+    expect(field?.className).not.toMatch(/border-(?:teal|hi-viz)\b/u);
+  });
+
+  it("draws the miss band with an ink border and no fill", () => {
+    const { container } = render(
+      <ReadMissBand words={READ_MISSED} announce={vi.fn()} />,
+    );
+    const band = container.querySelector("[data-part='read-missed']");
+
+    expect(band).toHaveClass("border", "border-ink");
+    expect(band?.className).not.toMatch(/(?:^|\s)bg-/u);
+  });
 });
