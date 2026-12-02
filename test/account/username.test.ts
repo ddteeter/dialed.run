@@ -680,7 +680,7 @@ describe("claimUsername", () => {
       ).toStrictEqual({ kind: "claimed", username: "next_one" });
     });
 
-    it("writes nothing when the handle moves while the screen is asked", async () => {
+    it("writes nothing when the handle moves while the screen is asked, and refuses rather than call the handle taken", async () => {
       const userId = await runner({ username: "before_screen" });
       const movesDuringScreen: ScreenHandle = async () => {
         await db
@@ -690,14 +690,16 @@ describe("claimUsername", () => {
         return "clear";
       };
 
-      await claimUsername(
-        db,
-        userId,
-        "wanted_one",
-        movesDuringScreen,
-        purgePublicPages,
-        { shown: "before_screen" },
-      );
+      await expect(
+        claimUsername(
+          db,
+          userId,
+          "wanted_one",
+          movesDuringScreen,
+          purgePublicPages,
+          { shown: "before_screen" },
+        ),
+      ).rejects.toThrow("This changed since the page loaded.");
 
       expect(await handleOf(userId)).toBe("moved_meanwhile");
       expect(await historyOf(userId)).toStrictEqual([]);

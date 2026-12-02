@@ -444,6 +444,19 @@ function ensureProfile(db: Db, userId: string) {
 }
 
 /**
+ * Refuses a press from a page that showed another handle than the one
+ * held now (#1408). No `held` is a claim held to nothing.
+ */
+function refuseIfMoved(
+  held: HandleShown | undefined,
+  profile: Readonly<{ username: string | null }> | undefined,
+): void {
+  if (held !== undefined && (profile?.username ?? undefined) !== held.shown) {
+    throw changedSinceLoaded();
+  }
+}
+
+/**
  * What a claim answers before it costs a screening call or a rename:
  * saving the handle already held keeps it, and a press from a page that
  * showed another handle than the one held now is refused (#1408).
@@ -466,9 +479,7 @@ async function settledFirst(
     await keepPlaceholder(db, userId, typed);
     return { kind: "claimed", username: typed };
   }
-  if (held !== undefined && (profile?.username ?? undefined) !== held.shown) {
-    throw changedSinceLoaded();
-  }
+  refuseIfMoved(held, profile);
   return undefined;
 }
 
@@ -590,11 +601,14 @@ export async function claimUsername(
       db.delete(usernameHistory).where(takenBack),
       holdersNow(db, holdsTyped),
     ]);
-    const held = results[4];
+    const holders = results[4];
     // Nothing held means the batch refused the claim: someone gave this
     // handle up after the read above said it was free, or a parallel
     // change used the runner's last rename.
-    if (held.length === 0) {
+    if (holders.length === 0) {
+      // Or the handle the page showed moved while the screen was asked
+      // (#1408): that is no answer about `typed`, so it is refused.
+      refuseIfMoved(held, await profileOf(db, userId));
       const standing = await renameStanding(db, userId, typed, now);
       return standing.within ? await taken() : tooOften(standing);
     }
