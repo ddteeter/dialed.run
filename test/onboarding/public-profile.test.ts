@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { outfitEntries, userProfiles } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -15,6 +15,7 @@ import {
   saveSharing,
   setPublicProfile,
 } from "../../src/modules/onboarding/public-profile";
+import { beforeNextRead } from "../before-next-read";
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetTables } from "../feed/helpers";
 
@@ -103,6 +104,10 @@ async function share(
 
 beforeEach(async () => {
   await resetTables();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("saveSharing", () => {
@@ -242,6 +247,20 @@ describe("setPublicProfile", () => {
     });
     expect(await switchProfile(userId, { publicCloset: true })).toMatchObject({
       defaultAudience: "world",
+    });
+  });
+
+  it("keeps a PUBLIC default, and its revision, when Show my closet goes off", async () => {
+    const userId = await makeUser();
+    await switchProfile(userId, { publicProfile: true });
+    await share(userId, "world");
+    await switchProfile(userId, { publicCloset: true });
+
+    expect(await switchProfile(userId, { publicCloset: false })).toStrictEqual({
+      publicProfile: true,
+      publicCloset: false,
+      defaultAudience: "world",
+      revisions: { publicProfile: 1, publicCloset: 2, defaultAudience: 1 },
     });
   });
 
@@ -387,6 +406,24 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
     expect(await saveSharing(coreDb(), userId, press)).toStrictEqual({
       revision: 1,
     });
+  });
+
+  it("answers the revision it left, not a later save's that lands before the answer", async () => {
+    const userId = await makeUser();
+    // Read only for a save that wrote nothing.
+    const window = beforeNextRead(/^select .*from "user_profiles"/u, () =>
+      saveSharing(coreDb(), userId, {
+        defaultAudience: "runners",
+        seenRevision: 1,
+      }),
+    );
+    expect(
+      await saveSharing(coreDb(), userId, {
+        defaultAudience: "private",
+        seenRevision: 0,
+      }),
+    ).toStrictEqual({ revision: 1 });
+    expect(window.fired()).toBe(false);
   });
 
   it("refuses a stale PUBLIC default as changed, while the profile is on", async () => {

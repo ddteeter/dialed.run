@@ -170,7 +170,7 @@ export function ChangePieces(props: Readonly<ChangePiecesProps>): JSX.Element {
  */
 interface Losing {
   itemId: string;
-  name: string | undefined;
+  name: string;
   flag: PiecesContext["pieces"][number]["flag"];
   isRetired: boolean;
 }
@@ -189,22 +189,22 @@ function SaveWords({
   context: PiecesContext;
   selected: ReadonlySet<string>;
 }>): JSX.Element | undefined {
-  const items = new Map(
-    context.groups.flatMap((group) =>
-      group.items.map((item) => [item.id, item] as const),
-    ),
+  const flags = new Map(
+    context.pieces.map((piece) => [piece.itemId, piece.flag] as const),
   );
-  const losing: Losing[] = context.pieces
-    .filter((piece) => !selected.has(piece.itemId))
-    .map((piece) => {
-      const item = items.get(piece.itemId);
-      return {
-        itemId: piece.itemId,
-        name: item === undefined ? undefined : fullName(item),
-        flag: piece.flag,
-        isRetired: item?.retired === true,
-      };
-    })
+  // Read off the tiles, which hold every piece on the kit (`pickerGroups`
+  // draws them, retired ones too). A tile not on the kit has no flag, and
+  // is never retired, since the picker shows a retired piece only for the
+  // kit that holds it, so it is never named.
+  const losing: Losing[] = context.groups
+    .flatMap((group) => group.items)
+    .filter((item) => !selected.has(item.id))
+    .map((item) => ({
+      itemId: item.id,
+      name: fullName(item),
+      flag: flags.get(item.id),
+      isRetired: item.retired,
+    }))
     .filter((piece) => piece.flag !== undefined || piece.isRetired);
   const isShared = isStrangerAudience(context.audience);
   if (!isShared && losing.length === 0) return undefined;

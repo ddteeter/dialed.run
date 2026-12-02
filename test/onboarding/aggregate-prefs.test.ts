@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
@@ -16,6 +16,7 @@ import {
   currentSettings,
   saveCalibration,
 } from "../../src/modules/onboarding/profile";
+import { beforeNextRead } from "../before-next-read";
 import { addAccount, makeUser, resetTables } from "../feed/helpers";
 import { NO_ZONE } from "./zone-deps";
 
@@ -39,6 +40,10 @@ async function profileOf(userId: string) {
 
 beforeEach(async () => {
   await resetTables();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("add_profile_count_in_totals", () => {
@@ -131,6 +136,22 @@ describe("setCountInTotals", () => {
     });
     const row = await profileOf(userId);
     expect(row?.countInTotalsRevision).toBe(1);
+  });
+
+  it("answers what it wrote, not a later press that lands before the answer", async () => {
+    const userId = await makeUser();
+    // Read only for a press that wrote nothing: one that landed answers
+    // its own write, whatever the switch says by then.
+    const window = beforeNextRead(/^select .*from "user_profiles"/u, () =>
+      setCountInTotals(db(), userId, { countInTotals: true, seenRevision: 1 }),
+    );
+    expect(
+      await setCountInTotals(db(), userId, {
+        countInTotals: false,
+        seenRevision: 0,
+      }),
+    ).toStrictEqual({ countInTotals: false, revision: 1 });
+    expect(window.fired()).toBe(false);
   });
 
   it("makes no row for a press that saw a revision a missing row cannot have", async () => {

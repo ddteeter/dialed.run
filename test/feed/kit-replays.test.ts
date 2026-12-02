@@ -9,7 +9,7 @@ import {
   runConditions,
   runs,
 } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { ForbiddenError, NotFoundError } from "../../src/lib/errors";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -181,6 +181,21 @@ async function aRevisedKit() {
   return { userId, entryId };
 }
 
+/**
+ * How many reads of the key table a call sends: a read is billed, and a
+ * press that made its kit has its answer without one more.
+ */
+function keyReads(): { count: () => number } {
+  const binding = env.DIALED_CORE;
+  const prepare = binding.prepare.bind(binding);
+  let count = 0;
+  vi.spyOn(binding, "prepare").mockImplementation((query) => {
+    if (/^select .*from "idempotency_keys"/u.test(query)) count += 1;
+    return prepare(query);
+  });
+  return { count: () => count };
+}
+
 beforeEach(async () => {
   await resetTables();
 });
@@ -229,6 +244,33 @@ describe("attachKit's key", () => {
 
     expect(again).toBe(entryId);
     expect(await entriesOn(runId)).toStrictEqual([]);
+  });
+
+  it("answers a repeat with the entry it made after the run itself is deleted", async () => {
+    const { userId, runId } = await aRun();
+    const press = { userId, runId, itemIds: [], idempotencyKey: newUlid() };
+    const entryId = await attachKit(press);
+    await retractEntry(core(), userId, entryId, quiet, purgePublicPages);
+    await core().delete(runs).where(eq(runs.id, runId));
+
+    expect(await attachKit(press)).toBe(entryId);
+  });
+
+  it("reads its key once for a press that makes the kit", async () => {
+    const { userId, runId } = await aRun();
+    const reads = keyReads();
+
+    const entryId = await attachKit({
+      userId,
+      runId,
+      itemIds: [],
+      idempotencyKey: newUlid(),
+    });
+
+    expect(reads.count()).toBe(1);
+    expect(await entriesOn(runId)).toStrictEqual([
+      { id: entryId, verdict: undefined },
+    ]);
   });
 
   it("keeps a key to its runner: another runner's same key makes their own kit", async () => {
@@ -332,6 +374,29 @@ describe("attachKit's key", () => {
     await retractEntry(core(), userId, first, quiet, purgePublicPages);
     expect(await attachKit(later)).toBe(first);
     expect(await entriesOn(runId)).toStrictEqual([]);
+  });
+
+  it("answers A2 pressed again over a kit with it before checking the pieces, which it adds to nothing", async () => {
+    const { userId, runId } = await aRun();
+    const first = await attachKit({
+      userId,
+      runId,
+      itemIds: [],
+      idempotencyKey: newUlid(),
+    });
+    const strangers = await makeItem({ userId: await makeVerifiedUser() });
+
+    expect(
+      await attachKit({
+        userId,
+        runId,
+        itemIds: [strangers],
+        idempotencyKey: newUlid(),
+      }),
+    ).toBe(first);
+    expect(await entriesOn(runId)).toStrictEqual([
+      { id: first, verdict: undefined },
+    ]);
   });
 
   it("answers A2 with the kit another tab made by another key while its batch waited, and keeps its key naming it", async () => {
@@ -554,6 +619,64 @@ describe("submitVerdict, held to the revision A3 loaded", () => {
     },
   );
 
+  it("refuses a stale save that differs on one of two pieces' flags", async () => {
+    const userId = await makeVerifiedUser();
+    const runId = await makeRun({ userId });
+    const kept = await makeItem({ userId });
+    const changed = await makeItem({ userId });
+    const entryId = await attachKit({
+      userId,
+      runId,
+      itemIds: [kept, changed],
+      idempotencyKey: newUlid(),
+    });
+    const press = {
+      userId,
+      entryId,
+      verdict: 1,
+      audience: "runners",
+      tags: [],
+      itemFlags: [
+        { itemId: kept, flag: "too_much" },
+        { itemId: changed, flag: "too_much" },
+      ],
+      seenRevision: 0,
+    } as const;
+    await submitVerdict(press, purgePublicPages);
+    const before = await stateOf(entryId, runId);
+
+    await expect(
+      submitVerdict(
+        {
+          ...press,
+          itemFlags: [
+            { itemId: kept, flag: "too_much" },
+            { itemId: changed, flag: "not_enough" },
+          ],
+        },
+        purgePublicPages,
+      ),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    expect(await stateOf(entryId, runId)).toStrictEqual(before);
+  });
+
+  it("refuses a save whose kit was retracted after it was read", async () => {
+    const { entryId, press } = await savedOnce();
+    const window = beforeNextWriteBatch(() =>
+      retractEntry(core(), press.userId, entryId, quiet, purgePublicPages),
+    );
+
+    await expect(
+      submitVerdict(
+        { ...press, verdict: 2, seenRevision: 1 },
+        purgePublicPages,
+      ),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    expect(window.fired()).toBe(true);
+  });
+
   it("tells the edge nothing for a refused save", async () => {
     const { shared } = await savedTwice();
     const purge = vi.fn(purgePublicPages);
@@ -638,6 +761,32 @@ describe("judgeKit: a backlog row over a kit", () => {
       await judgeKit({ userId, entryId, verdict: 2, seenRevision: 0 }),
     ).toStrictEqual({ entryId, revision: 3 });
     expect(await revisionOf(entryId)).toBe(3);
+  });
+
+  it("answers the revision it left, not a later judgement's that lands before the answer", async () => {
+    const { userId, entryId } = await aKit();
+    // Read only for a judgement that wrote nothing.
+    const window = beforeNextRead(/^select "verdict", "revision" from/u, () =>
+      judgeKit({ userId, entryId, verdict: 2, seenRevision: 1 }),
+    );
+
+    expect(
+      await judgeKit({ userId, entryId, verdict: 2, seenRevision: 0 }),
+    ).toStrictEqual({ entryId, revision: 1 });
+    expect(window.fired()).toBe(false);
+  });
+
+  it("refuses one whose kit was retracted after it was read", async () => {
+    const { userId, entryId } = await aKit();
+    const window = beforeNextWriteBatch(() =>
+      retractEntry(core(), userId, entryId, quiet, purgePublicPages),
+    );
+
+    await expect(
+      judgeKit({ userId, entryId, verdict: 2, seenRevision: 0 }),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    expect(window.fired()).toBe(true);
   });
 
   it("forbids another runner's entry", async () => {

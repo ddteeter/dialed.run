@@ -107,12 +107,13 @@ export async function setEmailPreference(
   // A held press that saw anything but 0 updates its row held to it; a
   // missing row (revision 0) cannot match. Any other press is an upsert:
   // held to 0 when it saw 0, so a row made since is not written over.
+  const seen = seenRevision ?? 0;
   const [written] =
-    seenRevision !== undefined && seenRevision > 0
+    seen > 0
       ? await db
           .update(notificationPreferences)
           .set(set)
-          .where(and(key, eq(revision, seenRevision)))
+          .where(and(key, eq(revision, seen)))
           .returning(returned)
       : await db
           .insert(notificationPreferences)

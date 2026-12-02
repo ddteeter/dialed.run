@@ -523,7 +523,6 @@ export async function submitVerdict(
     !saved.ok &&
     !(await doesHoldAlready(database, {
       entryId: input.entryId,
-      runId: owned.runId,
       verdict: input.verdict,
       audience,
       tags: input.tags,
@@ -553,7 +552,6 @@ async function doesHoldAlready(
   database: PrimaryCoreDb,
   asked: Readonly<{
     entryId: string;
-    runId: string;
     verdict: number;
     audience: WritableAudience;
     tags: readonly EntryTag[];
@@ -561,13 +559,15 @@ async function doesHoldAlready(
     effort: Effort | undefined;
   }>,
 ): Promise<boolean> {
-  const [[entry], tagRows, flagRows, [run]] = await database.batch([
+  const [[entry], tagRows, flagRows] = await database.batch([
     database
       .select({
         verdict: outfitEntries.verdict,
         audience: outfitEntries.audience,
+        effort: runs.effort,
       })
       .from(outfitEntries)
+      .innerJoin(runs, eq(runs.id, outfitEntries.runId))
       .where(eq(outfitEntries.id, asked.entryId))
       .limit(1),
     columnQuery(
@@ -580,7 +580,6 @@ async function doesHoldAlready(
       .select({ itemId: outfitEntryItems.itemId, flag: outfitEntryItems.flag })
       .from(outfitEntryItems)
       .where(eq(outfitEntryItems.entryId, asked.entryId)),
-    columnQuery(database, runs, runs.effort, eq(runs.id, asked.runId)),
   ]);
   const tags = new Set(tagRows.map((row) => row.value));
   const flags = new Map(flagRows.map((row) => [row.itemId, row.flag]));
@@ -592,7 +591,7 @@ async function doesHoldAlready(
     [...asked.flags].every(
       ([itemId, flag]) => (flags.get(itemId) ?? undefined) === flag,
     ) &&
-    (asked.effort === undefined || run?.value === asked.effort)
+    (asked.effort === undefined || entry.effort === asked.effort)
   );
 }
 

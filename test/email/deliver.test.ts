@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeNextRead } from "../before-next-read";
 import { countRow, countedKeys } from "../rate-limit-rows";
 
 import { user } from "../../src/db/schema-auth";
@@ -363,6 +364,10 @@ describe("preferences", () => {
   describe("held to the revision a screen saw (design 321, #1403)", () => {
     const CHANGED = changedSinceLoaded().message;
 
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it("refuses a late on after an unsubscribe, and leaves it off", async () => {
       const { userId } = await seedUser();
       const lateOn = 1;
@@ -392,6 +397,19 @@ describe("preferences", () => {
       expect(
         await setEmailPreference(db, userId, "run_reminder", false, 0),
       ).toStrictEqual({ email: false, revision: 1 });
+    });
+
+    it("answers what it wrote, not a later press that lands before the answer", async () => {
+      const { userId } = await seedUser();
+      // Read only for a press that wrote nothing.
+      const window = beforeNextRead(
+        /^select .*from "notification_preferences"/u,
+        () => setEmailPreference(db, userId, "run_reminder", true, 1),
+      );
+      expect(
+        await setEmailPreference(db, userId, "run_reminder", false, 0),
+      ).toStrictEqual({ email: false, revision: 1 });
+      expect(window.fired()).toBe(false);
     });
 
     it("refuses a first press over a row made since, without writing it", async () => {

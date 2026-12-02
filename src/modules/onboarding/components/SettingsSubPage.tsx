@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from "react";
 
 import { FormStatus, Icon, Page } from "../../../ui";
 import type { WritableAudience } from "../../../lib/contracts";
+import { newUlid } from "../../../lib/ids";
 import type { SharingPress } from "../inputs";
 import type { CurrentSettings } from "../profile";
 import type { SettingsSection } from "../route-decisions";
@@ -295,11 +296,12 @@ function usePrivacyState(current: CurrentSettings) {
   const [savedDefault, setSavedDefault] = useState(current.defaultAudience);
   const [revisions, setRevisions] = useState(groupRevisionsOf(current));
   const [hasMoved, setHasMoved] = useState(false);
-  // Moves whenever the default can have moved under NEW RUNS' pick.
-  const [generation, setGeneration] = useState(0);
+  // A fresh token whenever the default can have moved under NEW RUNS'
+  // pick: only that it changed matters, so it is not a count.
+  const [generation, setGeneration] = useState(newUlid);
   if (current !== loaded) {
     setLoaded(current);
-    setGeneration(generation + 1);
+    setGeneration(newUlid());
     setProfile(profileOf(current));
     setSavedDefault(current.defaultAudience);
     setRevisions(groupRevisionsOf(current));
@@ -311,7 +313,7 @@ function usePrivacyState(current: CurrentSettings) {
     hasMoved,
     generation,
     onProfileSaved: (state: PublicProfileState): void => {
-      setGeneration((before) => before + 1);
+      setGeneration(newUlid());
       setHasMoved(
         savedDefault === "world" && state.defaultAudience !== savedDefault,
       );
