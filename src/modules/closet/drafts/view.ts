@@ -1,6 +1,8 @@
 import { redirect } from "@tanstack/react-router";
 
 import { garmentCategoryLabels } from "../../../lib/contracts";
+import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
+import { nowSeconds } from "../../../lib/now";
 import type { GarmentLink } from "../components/link-fill";
 import { garmentTypeLabels } from "../type-labels";
 import type { DraftRow } from "./service";
@@ -182,13 +184,25 @@ export function draftOrBack(
  * What F opens a draft with (24a's `link`): its read's own state and
  * fill, so filled fields carry FROM LINK and a miss shows its band, and
  * the poll only while the read runs. A draft with no read opens as a
- * link that will not be read.
+ * link that will not be read: under F's "No reads left" band, with when
+ * the runner's reads come back on their clock, for a NO READS LEFT draft
+ * (395.7), and under the miss band for the rest.
  */
 export function draftLink(
   row: DraftRow,
   poll: NonNullable<GarmentLink["poll"]>,
+  viewer: ViewerZone,
+  now = nowSeconds(),
 ): GarmentLink {
-  if (row.read === undefined) return { state: "unread", values: {} };
+  if (row.read === undefined) {
+    return {
+      state: "unread",
+      values: {},
+      ...(row.readsBackAt !== undefined && {
+        readsBackAt: viewerClockDayLabel(row.readsBackAt, viewer, now),
+      }),
+    };
+  }
   return {
     readId: row.read.id,
     state: row.read.state,

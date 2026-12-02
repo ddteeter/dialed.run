@@ -57,7 +57,10 @@ control under "Add by hand", at the 44px target.
 opened on the draft, under F's own heading "Add a piece" and with its
 submit "Add to closet" (395, the owner's F words). A save from a tab left
 open after the draft was removed saves nothing, and F's band reads "This
-draft was removed." (owner, 2026-12-01, on #1421).
+draft was removed." (owner, 2026-12-01, on #1421). A NO READS LEFT draft
+opens under F's own out-of-reads band, "No reads left. You can read this
+link at {time}, or fill in the rest yourself." (24a's words), and the
+others with no read open under the miss band.
 
 - **Removing a draft (Round 67's 392, #1437).** "Remove draft" is the
   quiet underlined text button under "Add to closet", on a draft in every

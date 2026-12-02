@@ -208,11 +208,37 @@ describe("draftOf and assertDrafted", () => {
 
 const poll = () => Promise.resolve({ state: "filled" as const, values: {} });
 
+const CHICAGO = { homeZone: "America/Chicago" };
+
 describe("draftLink", () => {
   it("opens a draft with no read as a link that will not be read", () => {
-    expect(draftLink(row("needs-you"), poll)).toStrictEqual({
+    expect(draftLink(row("needs-you"), poll, CHICAGO)).toStrictEqual({
       state: "unread",
       values: {},
+    });
+  });
+
+  it("opens a NO READS LEFT draft under F's band, with when the reads come back on the runner's clock", () => {
+    // 2026-12-02 14:00 UTC is 8:00 AM in Chicago; the reads come back at
+    // 8:00 PM there, the same day.
+    const now = Date.UTC(2026, 11, 2, 14) / 1000;
+    const waiting = { ...row("needs-you"), readsBackAt: now + 12 * 3600 };
+    expect(draftLink(waiting, poll, CHICAGO, now)).toStrictEqual({
+      state: "unread",
+      values: {},
+      readsBackAt: "8:00 PM",
+    });
+    expect(
+      draftLink(
+        { ...waiting, readsBackAt: now + 22 * 3600 },
+        poll,
+        CHICAGO,
+        now,
+      ),
+    ).toStrictEqual({
+      state: "unread",
+      values: {},
+      readsBackAt: "6:00 AM tomorrow",
     });
   });
 
@@ -221,7 +247,7 @@ describe("draftLink", () => {
       ...row("reading", { name: "Half" }),
       read: { id: "r1", state: "pending" as const },
     };
-    expect(draftLink(reading, poll)).toStrictEqual({
+    expect(draftLink(reading, poll, CHICAGO)).toStrictEqual({
       readId: "r1",
       state: "pending",
       values: { name: "Half" },
@@ -235,7 +261,7 @@ describe("draftLink", () => {
         ...row("needs-you", { brand: "Bandit" }),
         read: { id: "r2", state },
       };
-      expect(draftLink(done, poll)).toStrictEqual({
+      expect(draftLink(done, poll, CHICAGO)).toStrictEqual({
         readId: "r2",
         state,
         values: { brand: "Bandit" },

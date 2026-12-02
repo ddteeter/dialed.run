@@ -18,7 +18,10 @@ import {
 import { linkReadQuery } from "../../modules/enrichment/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
-import { bellStateFn } from "../../modules/notifications/functions";
+import {
+  bellStateFn,
+  viewerZoneFn,
+} from "../../modules/notifications/functions";
 import { searchBrandsFn } from "../../modules/products/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 
@@ -30,13 +33,14 @@ import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 export const Route = createFileRoute("/closet/drafts/$draftId")({
   loader: async ({ location, params }) => {
     await requireSession(location);
-    const [draft, nearby, units, bell] = await Promise.all([
+    const [draft, nearby, units, bell, zone] = await Promise.all([
       getDraftFn({ data: { draftId: params.draftId } }),
       closetNearbyFn(),
       viewerUnitsQuery(),
       bellStateFn(),
+      viewerZoneFn(),
     ]);
-    return { draft, nearby, units, bell };
+    return { draft, nearby, units, bell, zone };
   },
   component: DraftPage,
 });
@@ -64,7 +68,7 @@ function DraftPage() {
         }
         rail={{ nearby: loaded.nearby, reread: closetNearbyFn }}
         initial={{ productUrl: draft.url }}
-        link={draftLink(draft, linkReadQuery)}
+        link={draftLink(draft, linkReadQuery, loaded.zone)}
         save={async (garment) =>
           addDraftFn({ data: { draftId: draft.id, garment } })
         }
