@@ -187,7 +187,7 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   });
 
   const existing = await entryOnRun(database, input.runId);
-  if (existing) return answeredOver(database, input, existing);
+  if (existing) return await answeredOver(database, input, existing);
 
   // Equivalent mutant: with no items, the ownership read matches nothing
   // and the loop below has nothing to check, so removing the guard changes
@@ -264,7 +264,7 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   if (attached.missed === "kit-run") {
     const since = await entryOnRun(database, input.runId);
     if (since === undefined) throw new NotFoundError("run not found");
-    return answeredOver(database, input, since);
+    return await answeredOver(database, input, since);
   }
   return (await keyedTarget(database, keyed)) ?? entryId;
 }
