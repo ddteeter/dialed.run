@@ -9,7 +9,7 @@
  * (`QUARANTINE_RETENTION_SECONDS`) after the quarantine, or a year after
  * that report when it is later (`recordNcmecReport`, C12).
  */
-import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
@@ -190,6 +190,12 @@ export interface NcmecReport {
    * (#1406): the recording lands only on the record as it was shown.
    */
   readonly seenReportedAt: number | null;
+  /**
+   * The report number the Desk showed with it, or `null` for none: a
+   * correction keeps the first time, so the number is what tells one
+   * correction from the next.
+   */
+  readonly seenReportId: string | null;
 }
 
 /**
@@ -274,15 +280,13 @@ export async function recordNcmecReport(
 
 /**
  * The record as the Desk showed it: by its id, reported when it showed
- * it, or not yet.
+ * it under the number it showed, or not yet.
  */
 function recordAsShown(report: NcmecReport) {
-  const reported = quarantinedContent.ncmecReportedAt;
+  const { ncmecReportedAt, ncmecReportId } = quarantinedContent;
   return and(
     eq(quarantinedContent.id, report.recordId),
-    report.seenReportedAt === null
-      ? isNull(reported)
-      : eq(reported, report.seenReportedAt),
+    sql`${ncmecReportedAt} is ${report.seenReportedAt} and ${ncmecReportId} is ${report.seenReportId}`,
   );
 }
 

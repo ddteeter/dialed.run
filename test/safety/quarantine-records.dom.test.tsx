@@ -162,6 +162,7 @@ describe("QuarantineRecords", () => {
         recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0",
         reportId: "123456",
         seenReportedAt: NOT_SET,
+        seenReportId: NOT_SET,
       },
     });
     await waitFor(() => {
@@ -228,6 +229,7 @@ describe("QuarantineRecords", () => {
         recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0",
         reportId: undefined,
         seenReportedAt: NOT_SET,
+        seenReportId: NOT_SET,
       },
     });
   });

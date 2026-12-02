@@ -635,7 +635,7 @@ describe("Keep account (D-161 1)", () => {
 describe("the NCMEC report a quarantine records (C12)", () => {
   const recordId = newUlid();
   // Not yet reported, as Review showed it.
-  const shown = { recordId, seenReportedAt: NOT_YET };
+  const shown = { recordId, seenReportedAt: NOT_YET, seenReportId: NOT_YET };
 
   it("takes no report number as none, and an empty one the same", () => {
     expect(ncmecReportInput.parse(shown)).toStrictEqual(shown);
@@ -671,14 +671,29 @@ describe("the NCMEC report a quarantine records (C12)", () => {
   });
 
   it("takes when Review showed it reported, and refuses a press that says nothing of it (#1406)", () => {
-    expect(
-      ncmecReportInput.parse({ recordId, seenReportedAt: 1_800_000_000 }),
-    ).toStrictEqual({ recordId, seenReportedAt: 1_800_000_000 });
+    const reported = {
+      recordId,
+      seenReportedAt: 1_800_000_000,
+      seenReportId: "123-abc",
+    };
+    expect(ncmecReportInput.parse(reported)).toStrictEqual(reported);
     for (const seenReportedAt of [undefined, -1, 1.5]) {
       expect(
-        ncmecReportInput.safeParse({ recordId, seenReportedAt }).success,
+        ncmecReportInput.safeParse({ ...reported, seenReportedAt }).success,
       ).toBe(false);
     }
+  });
+
+  it("refuses a press that says nothing of the number shown, or one too long to be one (#1406)", () => {
+    for (const seenReportId of [undefined, "9".repeat(41)]) {
+      expect(
+        ncmecReportInput.safeParse({ ...shown, seenReportId }).success,
+      ).toBe(false);
+    }
+    expect(
+      ncmecReportInput.safeParse({ ...shown, seenReportId: "9".repeat(40) })
+        .success,
+    ).toBe(true);
   });
 });
 

@@ -102,7 +102,12 @@ describe("recordNcmecReport", () => {
     const recorded = await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "123456", seenReportedAt: NOT_YET },
+      {
+        recordId: id,
+        reportId: "123456",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
       now,
     );
 
@@ -134,7 +139,7 @@ describe("recordNcmecReport", () => {
     const recorded = await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, seenReportedAt: NOT_YET },
+      { recordId: id, seenReportedAt: NOT_YET, seenReportId: NOT_YET },
       now,
     );
 
@@ -150,7 +155,12 @@ describe("recordNcmecReport", () => {
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "1", seenReportedAt: NOT_YET },
+      {
+        recordId: id,
+        reportId: "1",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
       now,
     );
 
@@ -158,7 +168,7 @@ describe("recordNcmecReport", () => {
     const again = await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, seenReportedAt: now },
+      { recordId: id, seenReportedAt: now, seenReportId: "1" },
       now + 10 * DAY,
     );
 
@@ -176,14 +186,19 @@ describe("recordNcmecReport", () => {
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "1", seenReportedAt: NOT_YET },
+      {
+        recordId: id,
+        reportId: "1",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
       now,
     );
 
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "2", seenReportedAt: now },
+      { recordId: id, reportId: "2", seenReportedAt: now, seenReportId: "1" },
       now + DAY,
     );
 
@@ -197,7 +212,12 @@ describe("recordNcmecReport", () => {
   it("answers a retry of a recording that landed as recorded, writing no second audit row (#1406)", async () => {
     const now = nowSeconds();
     const id = await quarantinedAtTime(now - DAY);
-    const press = { recordId: id, reportId: "A", seenReportedAt: NOT_YET };
+    const press = {
+      recordId: id,
+      reportId: "A",
+      seenReportedAt: NOT_YET,
+      seenReportId: NOT_YET,
+    };
     const first = await recordNcmecReport(core(), ADMIN, press, now);
 
     const retried = await recordNcmecReport(core(), ADMIN, press, now + 5);
@@ -209,7 +229,11 @@ describe("recordNcmecReport", () => {
   it("answers a retry of a recording with no number as recorded too", async () => {
     const now = nowSeconds();
     const id = await quarantinedAtTime(now - DAY);
-    const press = { recordId: id, seenReportedAt: NOT_YET };
+    const press = {
+      recordId: id,
+      seenReportedAt: NOT_YET,
+      seenReportId: NOT_YET,
+    };
     await recordNcmecReport(core(), ADMIN, press, now);
 
     expect(
@@ -218,15 +242,59 @@ describe("recordNcmecReport", () => {
     expect(await auditReasons()).toStrictEqual([""]);
   });
 
+  it("refuses a replayed correction after a later one, keeping the later (#1406)", async () => {
+    const now = nowSeconds();
+    const id = await quarantinedAtTime(now - DAY);
+    await recordNcmecReport(
+      core(),
+      ADMIN,
+      {
+        recordId: id,
+        reportId: "A",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
+      now,
+    );
+    const toB = {
+      recordId: id,
+      reportId: "B",
+      seenReportedAt: now,
+      seenReportId: "A",
+    };
+    await recordNcmecReport(core(), ADMIN, toB, now + 60);
+    await recordNcmecReport(
+      core(),
+      ADMIN,
+      { recordId: id, reportId: "C", seenReportedAt: now, seenReportId: "B" },
+      now + 120,
+    );
+
+    // The time is the first recording's throughout; the number moved.
+    await expect(
+      recordNcmecReport(core(), ADMIN, toB, now + 180),
+    ).rejects.toThrow("This changed since the page loaded.");
+    expect(await recordOf(id)).toMatchObject({
+      ncmecReportedAt: now,
+      ncmecReportId: "C",
+    });
+    expect(await auditReasons()).toStrictEqual(["A", "B", "C"]);
+  });
+
   it("refuses a late duplicate after the number was corrected, keeping the correction (#1406)", async () => {
     const now = nowSeconds();
     const id = await quarantinedAtTime(now - DAY);
-    const late = { recordId: id, reportId: "A", seenReportedAt: NOT_YET };
+    const late = {
+      recordId: id,
+      reportId: "A",
+      seenReportedAt: NOT_YET,
+      seenReportId: NOT_YET,
+    };
     await recordNcmecReport(core(), ADMIN, late, now);
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "B", seenReportedAt: now },
+      { recordId: id, reportId: "B", seenReportedAt: now, seenReportId: "A" },
       now + 60,
     );
 
@@ -248,7 +316,7 @@ describe("recordNcmecReport", () => {
       await recordNcmecReport(
         core(),
         ADMIN,
-        { recordId: newUlid(), seenReportedAt: NOT_YET },
+        { recordId: newUlid(), seenReportedAt: NOT_YET, seenReportId: NOT_YET },
         now,
       ),
     ).toStrictEqual({ outcome: "gone" });
@@ -264,6 +332,7 @@ describe("recordNcmecReport", () => {
       recordNcmecReport(core(), "someone-else", {
         recordId: id,
         seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
       }),
     ).rejects.toThrow(AdminRequiredError);
     const record = await recordOf(id);
@@ -308,7 +377,12 @@ describe("the purge, against the report's year", () => {
         recordNcmecReport(
           core(),
           ADMIN,
-          { recordId: id, reportId: "9", seenReportedAt: NOT_YET },
+          {
+            recordId: id,
+            reportId: "9",
+            seenReportedAt: NOT_YET,
+            seenReportId: NOT_YET,
+          },
           now,
         ),
       ),
@@ -333,7 +407,7 @@ describe("the purge, against the report's year", () => {
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, seenReportedAt: NOT_YET },
+      { recordId: id, seenReportedAt: NOT_YET, seenReportId: NOT_YET },
       reportedAt,
     );
 
@@ -394,19 +468,24 @@ describe("recording the report, in the audit", () => {
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "1", seenReportedAt: NOT_YET },
+      {
+        recordId: id,
+        reportId: "1",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
       now,
     );
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "2", seenReportedAt: now },
+      { recordId: id, reportId: "2", seenReportedAt: now, seenReportId: "1" },
       now + DAY,
     );
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, seenReportedAt: now },
+      { recordId: id, seenReportedAt: now, seenReportId: "2" },
       now + 2 * DAY,
     );
 
@@ -446,6 +525,7 @@ describe("recording the report, in the audit", () => {
         recordId: id,
         reportId: "3",
         seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
       }),
     ).toStrictEqual({ outcome: "gone" });
     expect(await core().select().from(moderationActions)).toStrictEqual([]);
@@ -457,11 +537,13 @@ describe("recording the report, in the audit", () => {
     await recordNcmecReport(core(), ADMIN, {
       recordId: newUlid(),
       seenReportedAt: NOT_YET,
+      seenReportId: NOT_YET,
     });
     await expect(
       recordNcmecReport(core(), "someone-else", {
         recordId: id,
         seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
       }),
     ).rejects.toThrow(AdminRequiredError);
 
@@ -520,7 +602,12 @@ describe("Review's read of the quarantine", () => {
     await recordNcmecReport(
       core(),
       ADMIN,
-      { recordId: id, reportId: "7", seenReportedAt: NOT_YET },
+      {
+        recordId: id,
+        reportId: "7",
+        seenReportedAt: NOT_YET,
+        seenReportId: NOT_YET,
+      },
       now,
     );
 

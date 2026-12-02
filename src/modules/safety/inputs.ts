@@ -470,6 +470,8 @@ export const ncmecReportInput = z.object({
   // When Review showed the record reported, or `null` for not yet
   // (#1406): a late duplicate after a corrected number writes nothing.
   seenReportedAt: seenTimeSchema.nullable(),
+  // The number shown with it (#1406): a correction keeps the first time.
+  seenReportId: z.string().max(40).nullable(),
 });
 
 /**

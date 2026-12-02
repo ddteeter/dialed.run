@@ -21,6 +21,7 @@ type RecordReport = (input: {
     recordId: string;
     reportId?: string | undefined;
     seenReportedAt: number | null;
+    seenReportId: string | null;
   };
 }) => ReturnType<typeof recordNcmecReport>;
 
@@ -167,6 +168,7 @@ function QuarantineRow({
               recordId: held.id,
               reportId,
               seenReportedAt: held.ncmecReportedAt,
+              seenReportId: held.ncmecReportId,
             });
           }}
           submit={{
