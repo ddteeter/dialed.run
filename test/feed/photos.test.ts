@@ -1237,7 +1237,7 @@ describe("a photo's key outlives the photo (design 321, #1404)", () => {
     deletes.mockRestore();
   });
 
-  it("keeps the key of a photo the Worker before 0004 stored as the photo is deleted, so its late copy stores nothing", async () => {
+  it("keeps the key of a photo the Worker before 0005 stored as the photo is deleted, so its late copy stores nothing", async () => {
     const { userId, entryId } = await aKit();
     const idempotencyKey = newUlid();
     const photoId = newUlid();

@@ -47,7 +47,7 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
   backlog row with no kit use it; `uploadPhoto` moves its key check from
   `entry_photos.idempotency_key` to this table (the column stays; its drop
   is a later contract step, #1433). Deleting a photo writes its key from
-  that column if no row has it, for an upload the Worker before 0004 took
+  that column if no row has it, for an upload the Worker before 0005 took
   while the deploy was not yet promoted. A photo's insert waits on its
   kit still being there and its key not taken, so a copy racing it is
   answered with the first, and an upload outliving a Retract stores
@@ -82,7 +82,7 @@ and writes `UPDATE … WHERE <field> = <seen>`; a create takes an
 
 ## Contract touches
 
-- Schema (additive, core **0004_add_replay_guards**, coordinator
+- Schema (additive, core **0005_add_replay_guards**, coordinator
   2026-12-01): table `idempotency_keys` and six revision columns
   (`integer NOT NULL DEFAULT 0`). `idempotency_keys` is owned by feed.
 - `account/purge/purge.ts` deletes `idempotency_keys` rows, since

@@ -7,7 +7,7 @@ import { newUlid } from "../../src/lib/ids";
 import { makeEntry, makeRun, makeUser, resetTables } from "./helpers";
 
 /**
- * Migration 0004's backfill (design 321): a kit photo's key moved from its
+ * Migration 0005's backfill (design 321): a kit photo's key moved from its
  * own row to `idempotency_keys`, so the keys stored before it come with
  * it, and a retry of an upload that landed before the deploy still
  * answers the photo it made. The suite's database has every migration
@@ -15,7 +15,7 @@ import { makeEntry, makeRun, makeUser, resetTables } from "./helpers";
  * which `ON CONFLICT DO NOTHING` makes safe to repeat.
  */
 const migration: string = Object.values(
-  import.meta.glob("../../src/db/migrations/core/0004_add_replay_guards.sql", {
+  import.meta.glob("../../src/db/migrations/core/0005_add_replay_guards.sql", {
     query: "?raw",
     import: "default",
     eager: true,
@@ -53,7 +53,7 @@ beforeEach(async () => {
   await resetTables();
 });
 
-describe("migration 0004's photo key backfill", () => {
+describe("migration 0005's photo key backfill", () => {
   it("carries each keyed photo's key to its runner, naming the stored key, and skips a photo with none", async () => {
     const userId = await makeUser();
     const entryId = await makeEntry({

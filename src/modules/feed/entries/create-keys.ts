@@ -79,7 +79,7 @@ export function keyRow(
 /**
  * A photo's key, kept as it is deleted (design 321): the key on the
  * photo's own row, written to this table if no row has it yet. Every
- * upload since 0004 wrote one, and 0004 brought the older ones over, but
+ * upload since 0005 wrote one, and 0005 brought the older ones over, but
  * the Worker before it kept serving until the deploy was promoted, and an
  * upload it took then has its key only on the photo. Taken off without
  * this, a late copy of that upload would find no key and store the photo
