@@ -28,6 +28,7 @@ import type {
   PasteOutcome,
 } from "../../src/modules/closet/drafts/service";
 import { nowSeconds } from "../../src/lib/now";
+import { expectChip } from "../ui/hiviz-chip";
 
 const CHICAGO = { homeZone: "America/Chicago" };
 
@@ -281,9 +282,10 @@ describe("BulkPaste", () => {
     const done = { ...READING, state: "needs-you" as const };
     const { list } = await renderBulk([READING], { answers: [done] });
     expect(await screen.findByText(KEEP_READING)).toBeVisible();
-    expect(
+    expectChip(
       within(screen.getByRole("link")).getByText("[Reading]").parentElement,
-    ).toHaveClass("text-hiviz-text");
+      "[Reading]",
+    );
     expect(screen.getByRole("link")).toHaveTextContent("Reading the page");
     await waitFor(
       () => {
@@ -391,9 +393,10 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
   it("tags a draft out of reads NO READS LEFT, needing the runner, and says when they can read it", async () => {
     await renderBulk([waiting("w1", DAY), waiting("w2", DAY - 60), FILLED]);
     const [link] = await screen.findAllByRole("link");
-    expect(
+    expectChip(
       within(link ?? document.body).getByText("No reads left").parentElement,
-    ).toHaveClass("text-hiviz-text");
+      "No reads left",
+    );
     expect(link).not.toHaveTextContent("Couldn't read the page");
     expect(screen.getByText("1 filled · 2 needs you")).toBeVisible();
     expect(

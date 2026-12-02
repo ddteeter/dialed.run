@@ -10,6 +10,7 @@ import type { JSX, ReactNode } from "react";
 import {
   ControlFailureBand,
   FormStatus,
+  HiVizChip,
   Mono,
   PendingLabel,
   inFlight,
@@ -42,15 +43,14 @@ import { PasteBox } from "./PasteBox";
 const INK_PILL_CLASS = `target ${INK_PILL}`;
 
 /**
- * Each tag's colour as text: teal done, hi-viz waiting, pink to act. NO
- * READS LEFT waits on the runner's reads, as [READING] waits on a page.
+ * The tags that are words on the page: teal done, pink to act. The hi-viz
+ * ones, [READING] and NO READS LEFT, which wait on a page or on the
+ * runner's reads, sit on the hi-viz chip instead (395.3).
  */
-const TAG_CLASS: Readonly<Record<DraftTag, string>> = {
+const TAG_TEXT = {
   filled: "text-dialed-text",
-  reading: "text-hiviz-text",
   "needs-you": "text-action",
-  "no-reads": "text-hiviz-text",
-};
+} as const satisfies Partial<Record<DraftTag, string>>;
 
 export interface BulkPasteProps {
   /**
@@ -333,9 +333,21 @@ function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
           </span>
         )}
       </span>
-      <span className={TAG_CLASS[tag]}>
-        <Mono step="xs">{STATE_TAGS[tag]}</Mono>
-      </span>
+      <TagMark tag={tag} />
     </Link>
+  );
+}
+
+/**
+A row's tag, in its colour (390.4) or on its chip (395.3).
+*/
+function TagMark({ tag }: Readonly<{ tag: DraftTag }>): JSX.Element {
+  if (tag === "reading" || tag === "no-reads") {
+    return <HiVizChip>{STATE_TAGS[tag]}</HiVizChip>;
+  }
+  return (
+    <span className={TAG_TEXT[tag]}>
+      <Mono step="xs">{STATE_TAGS[tag]}</Mono>
+    </span>
   );
 }

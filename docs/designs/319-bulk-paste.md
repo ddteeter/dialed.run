@@ -92,7 +92,7 @@ deletes them in `deleteCloset`'s batch (granted by coordinator-24).
 ## Contract touches
 
 - Schema: **one new table**, `closet_drafts`, core migration **0007**
-  (`add_closet_drafts`), after 24d's 0004, 24c's 0005 and 24a's 0006. Additive: it
+  (`add_closet_drafts`), after 24c's 0004, 24d's 0005 and 24a's 0006. Additive: it
   proceeds under `.claude/rules/schema.md`, said so in the PR.
 - New route files: `src/routes/closet/drafts.index.tsx`,
   `src/routes/closet/drafts.$draftId.tsx`.
