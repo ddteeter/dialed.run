@@ -17,6 +17,7 @@ A wave is 3–4 lanes working in parallel, each in its own worktree and its own 
 4. **Make the worktrees.** Use `git worktree add -b <type>/wN-<slug> .claude/worktrees/wN-<slug> origin/main` (`docs/workflow.md` §Worktrees). Run it as a `&&` chain and never put `;` after a `cd`: a failed `worktree add` followed by `;` once ran edits and `npm ci` in the primary checkout.
 5. **Reserve design and migration numbers.** Check `ls docs/designs`, the migrations folders and anything other sessions have claimed (ListAgents, ask). Two sessions once picked design 180 in the same afternoon, and a lane once waited 12 h for a migration number. A lane that adds a migration gets its number in its brief (`.claude/rules/schema.md`, law 11).
 6. **Send each lane its brief** (template below), by session name, and mark its issues: `npm run track -- status <N> in-lane` and `npm run track -- lane <N> wN-<slug>` for each.
+7. **Refresh the wave plan.** The owner reads a private "dialed.run Wave Plan" artifact: every buildable open issue in waves of four lanes, projected to the launches (owner, 2026-12-01). Its link is in Claude memory `wave-plan-artifact`. Read it with the Artifact tool, then update its data: mark the wave you are starting "In flight" with the lanes as dispatched, mark the waves before it done with their real dates, move the items they displaced, and set the as-of line and `NOW`. Republish to the same URL. It is a projection, so a lane's later changes wait for the close, unless the owner asks sooner.
 
 ### Lane brief template
 
@@ -102,7 +103,8 @@ Open work lives in GitHub Issues and the dialed.run Project; law and history liv
 1. Every lane is merged and cleaned up (`git worktree list`, `git branch`), and every dev server you started is stopped. A forgotten `wrangler dev` once leaked 9 GB of kernel memory.
 2. Run the docs pass PR, if there are D-rows or Design rounds to land.
 3. Write `wave-N+1-handoff` in memory: the next lanes, open owner and Design questions, push-order constraints, and anything in flight. Delete the memories it supersedes.
-4. Check context hygiene. Past ~300k, tell the owner and suggest a fresh coordinator for the next wave.
+4. Refresh the wave plan (§1, step 7): the closed wave as it actually ran (its PRs, its real dates, the issues it added or pushed on), the next wave's lanes, and the issues filed during the wave, each placed in a later wave or under "Not on the schedule".
+5. Check context hygiene. Past ~300k, tell the owner and suggest a fresh coordinator for the next wave.
 
 ## Traps
 
