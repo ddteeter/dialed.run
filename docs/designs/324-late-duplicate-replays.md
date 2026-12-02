@@ -91,9 +91,9 @@ seconds time's parse. So:
   the rate-limit claims, so a retry spends nothing. The taken-address
   branch writes the key too, so a duplicate sends no second notice.
 - **Not here:** #1406's deletion-link send is 25b's (lane 25b). W1's
-  "Send and block" still blocks on a late duplicate: whether a second
-  one on a subject already reported should block is a product call
-  (#1468).
+  "Send and block" needs nothing: a repeat filing is dropped before its
+  block runs, and the report row outlives any retry, so a late duplicate
+  after an Unblock blocks nothing (a test pins it; #1468 closed).
 
 ## Contract touches
 
@@ -131,7 +131,6 @@ flow.
   the deletion-link send (25b's). #1406 closes with whichever of the two
   lands second.
 - PR B (`fix/w25-account-replays`): closes #1408.
-- Deferred: #1468 (Send and block).
 
 ## Decided
 

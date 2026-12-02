@@ -30,7 +30,11 @@ import {
   isQueuedForReview,
   reportedSubjectIdsFor,
 } from "../../src/modules/safety/reports/reports";
-import { isBlocked } from "../../src/modules/safety/reports/blocks";
+import {
+  blockedRunners,
+  isBlocked,
+  unblockRunner,
+} from "../../src/modules/safety/reports/blocks";
 import { reportersToHide } from "../../src/modules/safety/screening/thresholds";
 
 /**
@@ -803,6 +807,28 @@ describe("W1's block-with-report checkbox", () => {
       reporterCount: 1,
       hiddenPendingReview: false,
     });
+  });
+
+  it("blocks nothing again on a late duplicate after the reporter unblocked them: the report is already filed", async () => {
+    const reporter = await makeUser();
+    const subject = await makeVerifiedUser();
+    const input = {
+      reporterId: reporter,
+      subjectType: "profile",
+      subjectId: subject,
+      reason: "harassment",
+      alsoBlock: true,
+    } as const;
+    await fileReport(input, oweInCore, noPurge);
+    const [listed] = await blockedRunners(reporter);
+    await unblockRunner(reporter, {
+      userId: subject,
+      blockedAt: listed?.blockedAt ?? 0,
+    });
+
+    await fileReport(input, oweInCore, noPurge);
+
+    expect(await isBlocked(reporter, subject)).toBe(false);
   });
 
   it("does not block when the box was not ticked", async () => {
