@@ -51,11 +51,10 @@ operator never saw (#1406's deletion-link item).
 - **#1419** `export_ready`: the export is still `ready`, by the template's
   own `token` (`data_exports_link`), and not past `expires_at`; no new
   field. `removal_reminder`: a new optional `removal` reference on the
-  email payload (law 9), `{ kind: "request", id }` or `{ kind: "report",
-  subjectType, subjectId }`, written by the reminder. `safety/reports`
+  email payload (law 9), `{ kind: "request" | "report", id }`, the request's
+  or the Review row's id, written by the reminder. `safety/reports`
   exports `isRemovalUndecided` beside `undecidedRemovalsDue`, sharing its
-  "undecided" predicates; `UndecidedRemoval.key` is derived from the ref. A
-  reminder with no ref goes as owed.
+  "undecided" predicates; the dedupe key is unchanged. A reminder with no ref goes as owed.
 
 ## Contract touches
 
