@@ -482,6 +482,27 @@ describe("startingValuesFor: the deadline", () => {
     });
   });
 
+  it("keeps a running read pending once a save has named its product, and filled from its deadline", async () => {
+    const productId = await aProduct();
+    const claimedAt = nowSeconds();
+    const readId = await insertRead({ claimedAt, productId });
+
+    const running = await startingValuesFor(
+      db(),
+      readId,
+      claimedAt + READ_DEADLINE_S - 1,
+    );
+    expect(running.state).toBe("pending");
+    expect(running.values.brand).toMatch(/^Brand /);
+    const late = await startingValuesFor(
+      db(),
+      readId,
+      claimedAt + READ_DEADLINE_S,
+    );
+    expect(late.state).toBe("filled");
+    expect(late.values.brand).toBe(running.values.brand);
+  });
+
   it("calls a read id that names nothing a miss", async () => {
     expect(await startingValuesFor(db(), newUlid())).toStrictEqual({
       state: "missed",

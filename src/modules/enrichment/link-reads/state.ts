@@ -22,13 +22,16 @@ export function isWithinDeadline(
 }
 
 /**
- * The state of a read, given what it fills. A read that finished with
+ * The state of a read, given what it fills. A read still running inside
+ * its deadline is pending whatever it fills already: a save that named
+ * its product fills the product's name and brand before the read has
+ * answered, and the read may yet fill more. Otherwise a read that has
  * nothing to fill is a miss, as one that failed is (390.3: a partial read
  * shows no band, an empty one does).
  */
 export function readStateOf(row: Row, fill: LinkFill, now: number): ReadState {
-  if (Object.keys(fill).length > 0) return "filled";
-  return row.status === "pending" && isWithinDeadline(row.claimedAt, now)
-    ? "pending"
-    : "missed";
+  if (row.status === "pending" && isWithinDeadline(row.claimedAt, now)) {
+    return "pending";
+  }
+  return Object.keys(fill).length > 0 ? "filled" : "missed";
 }
