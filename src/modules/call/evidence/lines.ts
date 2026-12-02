@@ -3,14 +3,9 @@
  * a screen reader says it, in the reader's unit. Temperatures come from
  * `bandForms` and `worksAtForms`, never formatted here.
  */
-import type { TempUnit } from "../../../lib/contracts";
+import { MIN_RUNNERS, type TempUnit } from "../../../lib/contracts";
 import { bandForms, worksAtForms } from "../../../lib/contracts/measures";
-import {
-  COHORT_MIN_RUNNERS,
-  type CohortRung,
-  type PieceFact,
-  type ScoredPiece,
-} from "../contract";
+import { type CohortRung, type PieceFact, type ScoredPiece } from "../contract";
 import { fill } from "./words";
 import { words } from "./words-data";
 
@@ -92,7 +87,7 @@ function cohortLine(
   fact: Fact<"cohort-share">,
   unit: TempUnit,
 ): Line | undefined {
-  if (fact.bandRunners < COHORT_MIN_RUNNERS) return undefined;
+  if (fact.bandRunners < MIN_RUNNERS) return undefined;
   const band = bandForms(fact.bandFloorC, unit);
   const percent = String(percentOf(fact.groupRunners, fact.bandRunners));
   const keys = COHORT_WORDS[fact.rung];

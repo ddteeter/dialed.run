@@ -47,6 +47,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { readInChunks } from "../../../lib/chunked";
+import { MIN_RUNNERS } from "../../../lib/contracts";
 import { precipClassOf } from "../../../lib/contracts/temperature";
 import type { PrecipClass } from "../../../lib/contracts/temperature";
 import {
@@ -75,11 +76,6 @@ export type WindowDays = (typeof WINDOW_DAYS)[number];
 The band either side of the viewer's feels-like. It never widens.
 */
 export const BAND_HALF_WIDTH_C = 3;
-
-/**
-Round 22's privacy floor: below this many runners, no aggregate at all.
-*/
-export const MIN_RUNNERS = 5;
 
 /**
 A garment group worn by fewer runners than this is not shown.

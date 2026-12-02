@@ -103,3 +103,16 @@ export const audienceWord = {
   world: "public",
 } as const satisfies Record<Audience, string>;
 export type AudienceWord = (typeof audienceWord)[Audience];
+
+// ---- The privacy floor ----------------------------------------------------
+
+/**
+ * The fewest distinct runners an aggregate is counted from before anyone
+ * sees it (round 22; D-108): the consensus block shows nothing below it,
+ * and the Call's cohort never reads a cell, or shows a share, counted from
+ * fewer (design 194, "Cohort data"). One number for both (#1365). It sits
+ * beside `strangerAudiences`, which says which entries count in consensus
+ * at all: that list says whose runs an aggregate may count, and this says
+ * how many it takes before anyone sees it.
+ */
+export const MIN_RUNNERS = 5;

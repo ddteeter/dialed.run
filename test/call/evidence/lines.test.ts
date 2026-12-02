@@ -7,7 +7,7 @@ import {
   runsWord,
   timesWord,
 } from "../../../src/modules/call/evidence/lines";
-import { MIN_RUNNERS } from "../../../src/modules/feed/consensus/consensus";
+import { MIN_RUNNERS } from "../../../src/lib/contracts";
 import { piece } from "./fixtures";
 
 describe("counts", () => {

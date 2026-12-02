@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CALL_VERDICT_THRESHOLD, uiGroupFor } from "../../../src/lib/contracts";
+import {
+  CALL_VERDICT_THRESHOLD,
+  MIN_RUNNERS,
+  uiGroupFor,
+} from "../../../src/lib/contracts";
 import { bandFloorC } from "../../../src/lib/contracts/temperature";
 import {
   estimateTempRange,
@@ -9,7 +13,6 @@ import {
 import {
   type CallRequest,
   type ClosetPiece,
-  COHORT_MIN_RUNNERS,
   type Scorer,
 } from "../../../src/modules/call/contract";
 import {
@@ -307,7 +310,7 @@ describe("the cohort cells", () => {
 
   it("count five or more runners, and no more in a group than in its band", () => {
     for (const cell of cells) {
-      expect(cell.groupRunners).toBeGreaterThanOrEqual(COHORT_MIN_RUNNERS);
+      expect(cell.groupRunners).toBeGreaterThanOrEqual(MIN_RUNNERS);
       expect(cell.groupRunners).toBeLessThanOrEqual(cell.bandRunners);
       expect(cell.verdicts[0]).toBeGreaterThanOrEqual(cell.groupRunners);
       expect(cell.verdicts[0]).toBeLessThanOrEqual(cell.groupRunners + 10);
@@ -317,8 +320,8 @@ describe("the cohort cells", () => {
       expect(cell.verdicts[2]).toBeLessThanOrEqual(3);
     }
     const bandRunners = new Set(cells.map((c) => c.bandRunners));
-    expect(Math.min(...bandRunners)).toBe(COHORT_MIN_RUNNERS);
-    expect(Math.max(...bandRunners)).toBe(COHORT_MIN_RUNNERS + 40);
+    expect(Math.min(...bandRunners)).toBe(MIN_RUNNERS);
+    expect(Math.max(...bandRunners)).toBe(MIN_RUNNERS + 40);
     expect(bandRunners.size).toBe(41);
   });
 

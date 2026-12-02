@@ -15,11 +15,11 @@ import { pointConditions } from "./conditions-fixture";
 import {
   BAND_HALF_WIDTH_C,
   MIN_GROUP_RUNNERS,
-  MIN_RUNNERS,
   recentPublicEntriesStatement,
   shownGroups,
   WINDOW_DAYS,
 } from "../../src/modules/feed/consensus/consensus";
+import { MIN_RUNNERS } from "../../src/lib/contracts";
 import {
   compactConditions,
   consensusAt,
