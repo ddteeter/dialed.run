@@ -300,9 +300,9 @@ async function completionOf(
     body: JSON.stringify({
       model: options.model,
       max_completion_tokens: MAX_ANSWER_TOKENS,
-      ...(options.reasoningEffort !== undefined && {
-        reasoning_effort: options.reasoningEffort,
-      }),
+      // `JSON.stringify` leaves out an `undefined`, so an unset effort is
+      // not sent.
+      reasoning_effort: options.reasoningEffort,
       // Pinned, and fallbacks off, where there is a router to pin — see the
       // note above on per-endpoint structured output.
       ...(options.provider !== undefined && {

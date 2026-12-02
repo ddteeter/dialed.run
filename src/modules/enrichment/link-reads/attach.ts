@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { linkReads, productSnapshots } from "../../../db/schema-core";
@@ -79,18 +79,20 @@ async function applyUnlessRecorded(
   read: ReadRow,
   productId: string,
 ): Promise<void> {
-  if (read.snapshotR2Key !== null) {
-    const recorded = await firstColumnWhere(
-      db,
-      productSnapshots,
-      productSnapshots.id,
-      and(
-        eq(productSnapshots.productId, productId),
-        eq(productSnapshots.r2Key, read.snapshotR2Key),
-      ),
-    );
-    if (recorded !== undefined) return;
-  }
+  // `IS`, not `=`, so a read with no page needs no branch of its own: a
+  // snapshot's key is never null, so `IS NULL` finds nothing and the read
+  // is applied.
+  const thisPage = and(
+    eq(productSnapshots.productId, productId),
+    sql`${productSnapshots.r2Key} IS ${read.snapshotR2Key}`,
+  );
+  const recorded = await firstColumnWhere(
+    db,
+    productSnapshots,
+    productSnapshots.id,
+    thisPage,
+  );
+  if (recorded !== undefined) return;
   await applyReadTo(db, read, productId);
 }
 

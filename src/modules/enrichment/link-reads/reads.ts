@@ -200,8 +200,8 @@ async function answerOf(
   row: ReadRow,
   now: number,
 ): Promise<StartingValues> {
-  const many = await valuesOfRows(db, [row], now);
-  return many.get(row.id) ?? { state: "missed", values: {} };
+  const facts = await productFactsOf(db, productIdsOf([row]));
+  return answerFor(row, facts, now);
 }
 
 /**
@@ -239,22 +239,40 @@ async function valuesOfRows(
   rows: readonly ReadRow[],
   now: number,
 ): Promise<Map<string, StartingValues>> {
-  const productIds = rows
+  const facts = await productFactsOf(db, productIdsOf(rows));
+  return new Map(
+    rows.map((row): [string, StartingValues] => [
+      row.id,
+      answerFor(row, facts, now),
+    ]),
+  );
+}
+
+/**
+The products the reads name, for the one read of them.
+*/
+function productIdsOf(rows: readonly ReadRow[]): string[] {
+  return rows
     .map((row) => row.productId)
     .filter((id): id is string => id !== null);
-  const facts = await productFactsOf(db, productIds);
-  const answers = new Map<string, StartingValues>();
-  for (const row of rows) {
-    const product =
-      row.productId === null ? undefined : facts.get(row.productId);
-    const extracted = storedExtraction(row.extracted);
-    const values =
-      product === undefined
-        ? fillFromExtracted(extracted)
-        : fillFromProduct(withReadBeneath(product, extracted));
-    answers.set(row.id, { state: readStateOf(row, values, now), values });
-  }
-  return answers;
+}
+
+/**
+ * One read's answer, from the products its batch found. A read that names
+ * no product looks up `"null"`, which no id is.
+ */
+function answerFor(
+  row: ReadRow,
+  facts: ReadonlyMap<string, ProductFacts>,
+  now: number,
+): StartingValues {
+  const product = facts.get(String(row.productId));
+  const extracted = storedExtraction(row.extracted);
+  const values =
+    product === undefined
+      ? fillFromExtracted(extracted)
+      : fillFromProduct(withReadBeneath(product, extracted));
+  return { state: readStateOf(row, values, now), values };
 }
 
 /**

@@ -84,6 +84,19 @@ describe("garmentFormSchema", () => {
     });
   });
 
+  it("leaves out a water switch the category does not declare", () => {
+    // Headwear declares wind resistance but not water resistance; the form
+    // state still carries an answer for it, and the garment union is strict.
+    const result = garmentFormSchema.safeParse({
+      ...VALID,
+      category: "headwear",
+      waterResistant: false,
+    });
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({ windResistant: true });
+    expect(Object.hasOwn(result.data ?? {}, "waterResistant")).toBe(false);
+  });
+
   /**
    * Every sentence, in the schema's own words.
    *
@@ -103,7 +116,11 @@ describe("garmentFormSchema", () => {
     ["brand", "b".repeat(61), "Keep the brand under 60 characters."],
     ["size", "s".repeat(21), "Keep the size under 20 characters."],
     ["color", "c".repeat(31), "Keep the color under 30 characters."],
-    ["productUrl", "ftp://example.com", "Use a link that starts with https://."],
+    [
+      "productUrl",
+      "ftp://example.com",
+      "Use a link that starts with https://.",
+    ],
     [
       "productUrl",
       "not a url",

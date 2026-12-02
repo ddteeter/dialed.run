@@ -36,10 +36,14 @@ export type LinkFill = z.infer<typeof linkFillSchema>;
  * (`test/garment-fields.test.ts` pins that), so a page that says "tee"
  * has said "top".
  */
-function categoryOfType(type: GarmentType): GarmentCategory | undefined {
-  return garmentCategoriesInOrder.find((category) =>
-    garmentTypesFor(category).includes(type),
-  );
+function categoryOfType(
+  type: GarmentType | undefined,
+): GarmentCategory | undefined {
+  return garmentCategoriesInOrder.find((category) => {
+    const types: readonly (GarmentType | undefined)[] =
+      garmentTypesFor(category);
+    return types.includes(type);
+  });
 }
 
 /**
@@ -55,13 +59,11 @@ function categoryAndType(
     hint?.trim().toLowerCase(),
   ).data;
   const typed = linkFillSchema.shape.type.safeParse(type).data;
-  const category =
-    stated ?? (typed === undefined ? undefined : categoryOfType(typed));
-  const isFits =
-    typed !== undefined &&
-    category !== undefined &&
-    garmentTypesFor(category).includes(typed);
-  return { category, type: isFits ? typed : undefined };
+  const ownCategory = categoryOfType(typed);
+  const category = stated ?? ownCategory;
+  // A type belongs to one category, so it fits exactly when that is the one
+  // the fill ends with.
+  return { category, type: ownCategory === category ? typed : undefined };
 }
 
 /**

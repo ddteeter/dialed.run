@@ -6,6 +6,7 @@ import {
   rateLimits,
   gaveUp,
   linkLandings,
+  linkReads,
   products,
   productSnapshots,
 } from "../../src/db/schema-core";
@@ -794,6 +795,90 @@ describe("handleEnrichmentDlqBatch", () => {
     );
     expect(message.ack).toHaveBeenCalledTimes(1);
     expect(deps.captureException).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+A pending link read, as a paste leaves it.
+*/
+async function pendingRead(): Promise<string> {
+  const id = newUlid();
+  const now = nowSeconds();
+  await db()
+    .insert(linkReads)
+    .values({
+      id,
+      // The link is unique on link_reads: one read per test.
+      url: `${URL_UNDER_TEST}?read=${id}`,
+      status: "pending",
+      claimedAt: now,
+      createdAt: now,
+    });
+  return id;
+}
+
+async function readRowOf(readId: string) {
+  const [row] = await db()
+    .select()
+    .from(linkReads)
+    .where(eq(linkReads.id, readId));
+  if (row === undefined) throw new Error("read vanished");
+  return row;
+}
+
+function endsPartWay(): never {
+  throw new Error("ended part-way");
+}
+
+describe("what a failed delivery reports, by the kind of job", () => {
+  it("names the product for an enrich job", async () => {
+    const productId = await pendingProduct();
+    const message = jobFor(productId);
+    const deps = { ...depsWith(serving(PAGE)), ladder: endsPartWay };
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.retry).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "ended part-way" }),
+      { queue: "dialed-enrichment", messageId: "m1", productId },
+    );
+  });
+
+  it("names the read for a read-link job, and no product", async () => {
+    const readId = await pendingRead();
+    const message = fakeMessage("m1", { type: "read-link", readId });
+    const deps = { ...depsWith(serving(PAGE)), ladder: endsPartWay };
+
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps);
+
+    expect(message.retry).toHaveBeenCalledTimes(1);
+    expect(deps.captureException).toHaveBeenCalledTimes(1);
+    const context: unknown = deps.captureException.mock.calls[0]?.[1];
+    expect(context).toStrictEqual({
+      queue: "dialed-enrichment",
+      messageId: "m1",
+      readId,
+    });
+  });
+});
+
+describe("handleEnrichmentDlqBatch: a read-link job", () => {
+  it("fails a pending read, counts its try, and acks", async () => {
+    const readId = await pendingRead();
+    const message = fakeMessage("m1", { type: "read-link", readId });
+
+    await handleEnrichmentDlqBatch(
+      batchOf("dialed-enrichment-dlq", [message]),
+      depsWith(serving(PAGE)),
+      4,
+    );
+
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(await readRowOf(readId)).toMatchObject({
+      status: "failed",
+      tries: 1,
+    });
   });
 });
 

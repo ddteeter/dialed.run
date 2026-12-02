@@ -46,9 +46,10 @@ export async function enqueueEnrichment(
   const productId = product.id;
   try {
     // Only the product's own page: a link pasted under the name of a
-    // product another page already sources reads some other piece.
-    if (link !== undefined && link === product.sourceUrl) {
-      const read = await readRowOf(db, link);
+    // product another page already sources reads some other piece. A save
+    // without a link is "undefined" here, which no source (a URL) can be.
+    if (String(link) === product.sourceUrl) {
+      const read = await readRowOf(db, product.sourceUrl);
       if ((await useReadOnSave(db, read, productId)) !== "none") {
         return "skipped";
       }
