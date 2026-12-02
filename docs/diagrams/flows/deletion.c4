@@ -95,10 +95,10 @@ views {
         description 'The delete link row, then the account_deletions row'
       }
 
-    // source: src/modules/safety/functions.ts sendDeletionLinkAction; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf
+    // source: src/modules/safety/functions.ts sendDeletionLinkAction; src/modules/safety/inputs.ts deletionLinkInput; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf; src/lib/seen-revision.ts changedSinceLoaded
     operator -> cf.app.safety.sendDeletionLink 'sends a closed account its deletion link' {
       notes '''
-        Only a closed account with no deletion scheduled can be sent one, read on the primary.
+        **Guard: the closure the Desk showed.** The press carries it, and only an account still closed by it, with no deletion scheduled, can be sent one, read on the primary. Anything else is refused as "This changed since the page loaded.", and the page reads itself again.
       '''
     }
     // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_SEND_WINDOW_S; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf
@@ -106,7 +106,7 @@ views {
       notes '''
         **Guard: one live link an account.** The write replaces only a link that ran out unused, so a second press sends nothing.
 
-        **Guard: the closure read.** The write is held to the closure the read saw, so a Reopen or a new closure in between writes no link, and the Desk reads REFUSED.
+        **Guard: the closure the Desk showed.** The write is held to it, so a Reopen or a new closure in between writes no link, and the Desk reads "This changed since the page loaded."
       '''
     }
     // source: src/modules/account/data/deletion-link.ts sendDeletionLink, deletionLinkUrl; src/modules/email/deliver.ts deliverEmail; src/modules/account/verification/email-links.ts withdrawClaimedLink
@@ -193,23 +193,29 @@ views {
         **If it fails:** a guard that misses writes nothing at all, and Close account reads "This account changed since the page loaded."
       '''
     }
-    // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isClosedNow
+    // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isClosedNow; src/modules/email/debt.ts closureEmailKey
     cf.app.safety.closeAccount -> cf.app.ops.owedEmail 'sends the age email' {
       notes '''
-        **Guard: still true.** At the send it reads that the account is still closed; after a Reopen it settles unsent.
+        **Guard: still true.** Each closure owes its own email, keyed by when it was closed, and at the send it reads that the account is still closed by that closure; after a Reopen, or a new closure, it settles unsent.
 
         **If it fails:** the owed row stays, and an hourly drain sends it.
       '''
     }
     opt 'the Desk reopens it within the week' {
-      // source: src/modules/safety/functions.ts unbanUserAction; src/modules/safety/runners/bans.ts unbanUser
-      operator -> cf.app.safety.reopenAccount 'reopens the account'
-      // source: src/modules/safety/runners/bans.ts unbanUser (db.batch); src/modules/account/data/deletion-link.ts reopenHeldBy, reopenDeletionWrites
+      // source: src/modules/safety/functions.ts unbanUserAction; src/modules/safety/runners/bans.ts unbanUser; src/modules/safety/runners/components/closed-panel.ts closedPanelOf, hasClosedActs
+      operator -> cf.app.safety.reopenAccount 'reopens the account' {
+        notes '''
+          The Desk offers Reopen only while it can work: not once the runner chose deletion, nor once the purge has started.
+        '''
+      }
+      // source: src/modules/safety/runners/bans.ts unbanUser (db.batch), deskReopenAnswer; src/modules/account/data/deletion-link.ts reopenHeldBy, reopenDeletionWrites
       cf.app.safety.reopenAccount -> cf.coreDb 'lifts the ban, cancels the deletion and withdraws any link, in one batch' {
         notes '''
           **Guard: the closure the page showed.** The lift is held to its time, so a late duplicate after the account was closed again lifts nothing.
 
           **Guard: held by a choice.** A deletion the runner chose, or a purge under way, keeps the account closed, and nothing is written.
+
+          **If it fails:** a lift that did not land is refused, never read as done: Reopen reads "This changed since the page loaded.", and the page reads itself again.
         '''
       }
     }

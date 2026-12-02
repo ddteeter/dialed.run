@@ -367,6 +367,7 @@ model {
   cf.app.ops.owedEmail -[imports]-> cf.app.ops.outbox
   cf.app.ops.owedEmail -[imports]-> cf.app.ops.sentry
   cf.app.ops.owedEmail -[imports]-> cf.app.runs
+  cf.app.ops.owedEmail -[imports]-> cf.app.safety.reports
   cf.app.ops.owedEmail -[imports]-> cf.app.safety.takedowns
   cf.app.ops.publicWeb -[imports]-> cf.app.ops.limits
   cf.app.ops.publicWeb -[imports]-> cf.app.ops.sentry

@@ -118,7 +118,7 @@ views {
         notes '''
           **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. Only a Worker that dies between the send and the mark sends twice.
 
-          **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted, a deletion kept, a Strava reconnected, an invite revoked. One that no longer holds settles unsent.
+          **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted or replaced, a deletion kept, a Strava reconnected, an invite revoked, a removal decided, an export run out. One that no longer holds settles unsent.
         '''
       }
     }

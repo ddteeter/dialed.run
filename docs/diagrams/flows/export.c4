@@ -194,10 +194,12 @@ views {
       cf.app.cronDaily1200 -> sentry 'names each runner in the digest, for a copy made by hand'
     }
     opt 'the email\'s fast path failed' {
-      // source: src/modules/dispatch/scheduled.ts drainOwedEmail, runCron; src/modules/ops/outbox/outbox.ts drainOutbox, OUTBOX_FAST_PATH_GRACE_S
+      // source: src/modules/dispatch/scheduled.ts drainOwedEmail, runCron; src/modules/ops/outbox/outbox.ts drainOutbox, OUTBOX_FAST_PATH_GRACE_S; src/modules/ops/owed-email/still-true.ts isExportLive
       cf.app.cronHourly00 -[recovery]-> cf.app.ops.owedEmail 'drains the owed email' {
         notes '''
           At quarter past, half past and on the hour, once the fast path\'s 15 minutes have passed. The outbox\'s own view walks the drain.
+
+          **Guard: still true.** At the send it reads that the export is still ready and inside its week; one the sweep has taken settles unsent, so no email points at a dead link.
         '''
       }
     }
