@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { DraftBack } from "../../src/modules/closet/drafts/components/DraftBack";
+import { PasteSeveral } from "../../src/modules/closet/drafts/components/PasteSeveral";
 
 async function renderInRouter(node: ReactNode) {
   const rootRoute = createRootRoute({ component: () => node });
@@ -55,5 +56,16 @@ describe("DraftBack", () => {
     );
     expect(await screen.findByText("Not removed")).toBeVisible();
     expect(onRemoved).not.toHaveBeenCalled();
+  });
+});
+
+describe("PasteSeveral", () => {
+  it("leads from the closet's add to the drafts, at the 44px target", async () => {
+    await renderInRouter(<PasteSeveral />);
+    const several = await screen.findByRole("link", {
+      name: "Paste several links",
+    });
+    expect(several).toHaveAttribute("href", "/closet/drafts");
+    expect(several).toHaveClass("target", "underline");
   });
 });

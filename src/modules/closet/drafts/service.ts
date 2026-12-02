@@ -19,10 +19,13 @@ import type { PrimaryCoreDb } from "../../../env";
 import { closetDrafts } from "../../../db/schema-core";
 import { chunked } from "../../../lib/chunked";
 import { garmentSchema, type Garment } from "../../../lib/contracts";
+import { ControlRefusal } from "../../../lib/control-refusal";
 import type { ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
+import { deniedLinksOf } from "../../safety/rules";
 import {
   createItem,
+  keyedItem,
   withResolvedProduct,
   type WardrobeItemRow,
 } from "../service";
@@ -161,8 +164,8 @@ export async function pasteDrafts(
 /**
  * A draft's state on the list (390.4): FILLED when its read is done and
  * its fill is a whole garment with a type, READING while its read is out,
- * NEEDS YOU otherwise: no read, a read that missed, or a fill the runner
- * has to finish.
+ * NEEDS YOU otherwise: no read, a read that missed, a fill the runner has
+ * to finish, or a link denied since it was read, which F's save refuses.
  */
 export type DraftState = "filled" | "reading" | "needs-you";
 
@@ -206,22 +209,32 @@ export async function listDrafts(
   for (const draft of drafts) {
     if (draft.readId !== null) readIds.push(draft.readId);
   }
-  const fills: ReadonlyMap<string, StartingValues> =
+  const [fills, denied] = await Promise.all([
     readIds.length === 0
       ? new Map<string, StartingValues>()
-      : await reads.fills(readIds, now);
+      : reads.fills(readIds, now),
+    deniedLinksOf(
+      db,
+      drafts.map((draft) => draft.url),
+    ),
+  ]);
   return drafts.map((draft) => {
     const read =
       draft.readId === null
         ? undefined
         : { id: draft.readId, fill: fills.get(draft.readId) };
-    return { id: draft.id, url: draft.url, ...stateOf(draft.url, read) };
+    return {
+      id: draft.id,
+      url: draft.url,
+      ...stateOf(draft.url, read, denied.has(draft.url)),
+    };
   });
 }
 
 function stateOf(
   url: string,
   found: Readonly<{ id: string; fill: StartingValues | undefined }> | undefined,
+  isDenied: boolean,
 ): Pick<DraftRow, "state" | "values" | "garment" | "read"> {
   const fill = found?.fill;
   if (found === undefined || fill === undefined) {
@@ -235,13 +248,32 @@ function stateOf(
   // whole garment: one that also names it, as F's save requires. The link
   // goes with it, so the save applies the read as F's does.
   const garment =
-    fill.state === "filled"
-      ? garmentSchema.safeParse({ ...fill.values, productUrl: url }).data
-      : undefined;
-  return garment?.type === undefined
+    fill.state === "filled" ? garmentOf(fill.values, url) : undefined;
+  return isDenied || garment?.type === undefined
     ? { state: "needs-you", values: fill.values, read }
     : { state: "filled", values: fill.values, garment, read };
 }
+
+/**
+ * The fill as F's save takes it: only the fields its category has, as F
+ * shows only those, so a shoe read that also named a fabric is as filled
+ * here as it is in F. None without a category.
+ */
+function garmentOf(values: LinkFill, productUrl: string): Garment | undefined {
+  const variant = garmentSchema.options.find(
+    (option) => option.shape.category.value === values.category,
+  );
+  if (variant === undefined) return undefined;
+  const fields = Object.entries({ ...values, productUrl }).filter(([key]) =>
+    Object.hasOwn(variant.shape, key),
+  );
+  return garmentSchema.safeParse(Object.fromEntries(fields)).data;
+}
+
+/**
+F's band, for a draft removed before its save (owner, 2026-12-01).
+*/
+export const DRAFT_REMOVED = "This draft was removed.";
 
 /**
  * A draft added to the closet: F's save, then the draft gone.
@@ -253,6 +285,10 @@ function stateOf(
  * the draft, and adding it again returns the same piece and deletes it.
  * The delete is scoped to the runner, so another runner's draft id
  * deletes nothing.
+ *
+ * A draft that is gone saves nothing: the piece its add made, when a
+ * retry finds the add already done, and otherwise the refusal, since it
+ * was removed (in another tab, say) and a stale F must not bring it back.
  */
 export async function addDraft(
   db: PrimaryCoreDb,
@@ -260,6 +296,15 @@ export async function addDraft(
   draftId: string,
   submitted: Garment,
 ): Promise<WardrobeItemRow> {
+  const held = await db.$count(
+    closetDrafts,
+    and(eq(closetDrafts.id, draftId), eq(closetDrafts.userId, userId)),
+  );
+  if (held === 0) {
+    const added = await keyedItem(db, userId, draftId);
+    if (added === undefined) throw new ControlRefusal(DRAFT_REMOVED);
+    return added;
+  }
   const garment = await withResolvedProduct(db, submitted, userId);
   const item = await createItem(db, userId, garment, "manual", draftId);
   await deleteDraft(db, userId, draftId);

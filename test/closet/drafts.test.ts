@@ -1,7 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { closetDrafts, wardrobeItems } from "../../src/db/schema-core";
+import {
+  closetDrafts,
+  domainDenylist,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { chunked } from "../../src/lib/chunked";
 import { newUlid } from "../../src/lib/ids";
@@ -9,6 +13,7 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  DRAFT_REMOVED,
   listDrafts,
   OPEN_DRAFTS_CAP,
   pasteDrafts,
@@ -102,6 +107,17 @@ const harrier = {
   brand: "Tracksmith",
   type: "longSleeve",
 } as const;
+
+/**
+A link on a domain of its own, denied for this test alone.
+*/
+async function deniedLink() {
+  const domain = `denied-${newUlid().toLowerCase()}.example`;
+  await primaryCoreDb()
+    .insert(domainDenylist)
+    .values({ domain, addedBy: "test", createdAt: NOW });
+  return `https://${domain}/p/harrier`;
+}
 
 describe("pasteDrafts", () => {
   it("reads each link once and drafts it with its read", async () => {
@@ -344,6 +360,59 @@ describe("listDrafts", () => {
     const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
     expect(rows.map((row) => row.id)).toStrictEqual([first, second]);
   });
+
+  it("holds a filled draft whose link was denied since its read for the runner", async () => {
+    const userId = newUlid();
+    const url = await deniedLink();
+    const draftId = await seedDraft(userId, url, "r1");
+    const fake = reads({ fills: { r1: { state: "filled", values: harrier } } });
+    expect(await listDrafts(primaryCoreDb(), userId, fake, NOW)).toStrictEqual([
+      {
+        id: draftId,
+        read: { id: "r1", state: "filled" },
+        url,
+        state: "needs-you",
+        values: harrier,
+      },
+    ]);
+  });
+
+  it("fills a draft from only its category's fields, as F does", async () => {
+    const userId = newUlid();
+    const draftId = await seedDraft(userId, link("shoe"), "r1");
+    const shoe = {
+      category: "shoes",
+      name: "Endorphin",
+      type: "shoes",
+      fabric: "synthetic",
+    } as const;
+    const fake = reads({ fills: { r1: { state: "filled", values: shoe } } });
+    expect(await listDrafts(primaryCoreDb(), userId, fake, NOW)).toStrictEqual([
+      {
+        id: draftId,
+        read: { id: "r1", state: "filled" },
+        url: link("shoe"),
+        state: "filled",
+        values: shoe,
+        garment: {
+          category: "shoes",
+          name: "Endorphin",
+          type: "shoes",
+          productUrl: link("shoe"),
+        },
+      },
+    ]);
+  });
+
+  it("holds a filled read with no category for the runner", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("loose"), "r1");
+    const fake = reads({
+      fills: { r1: { state: "filled", values: { name: "Harrier" } } },
+    });
+    const [row] = await listDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(row?.state).toBe("needs-you");
+  });
 });
 
 async function piecesOf(userId: string) {
@@ -373,11 +442,25 @@ describe("addDraft", () => {
     expect(await draftsOf(userId)).toStrictEqual([]);
   });
 
-  it("leaves another runner's draft where it is", async () => {
+  it("refuses another runner's draft and leaves it where it is", async () => {
     const owner = newUlid();
+    const stranger = newUlid();
     const draftId = await seedDraft(owner, link("a"), "r1");
-    await addDraft(primaryCoreDb(), newUlid(), draftId, harrier);
+    await expect(
+      addDraft(primaryCoreDb(), stranger, draftId, harrier),
+    ).rejects.toThrow(DRAFT_REMOVED);
     expect(await draftsOf(owner)).toHaveLength(1);
+    expect(await piecesOf(stranger)).toStrictEqual([]);
+  });
+
+  it("refuses a draft removed before its save, and saves nothing", async () => {
+    const userId = newUlid();
+    const draftId = await seedDraft(userId, link("a"), "r1");
+    await deleteDraft(primaryCoreDb(), userId, draftId);
+    await expect(
+      addDraft(primaryCoreDb(), userId, draftId, harrier),
+    ).rejects.toThrow(DRAFT_REMOVED);
+    expect(await piecesOf(userId)).toStrictEqual([]);
   });
 });
 
@@ -418,6 +501,27 @@ describe("addFilledDrafts", () => {
     expect(await draftsOf(userId)).toStrictEqual([
       { url: link("needs"), readId: "missed" },
     ]);
+  });
+});
+
+describe("addFilledDrafts past a denied link", () => {
+  it("adds the next filled draft past an older one whose link was denied", async () => {
+    const userId = newUlid();
+    const url = await deniedLink();
+    await seedDraft(userId, url, "denied", NOW - 1);
+    await seedDraft(userId, link("fine"), "fine", NOW);
+    const fake = reads({
+      fills: {
+        denied: { state: "filled", values: harrier },
+        fine: { state: "filled", values: harrier },
+      },
+    });
+    expect(
+      await addFilledDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ added: 1, remaining: 0 });
+    const pieces = await piecesOf(userId);
+    expect(pieces.map((piece) => piece.link)).toStrictEqual([link("fine")]);
+    expect(await draftsOf(userId)).toStrictEqual([{ url, readId: "denied" }]);
   });
 });
 

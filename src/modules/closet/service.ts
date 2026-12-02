@@ -309,7 +309,7 @@ export async function createItem(
  * The runner's piece a save's key made, if one has; none for a save with
  * no key.
  */
-async function keyedItem(
+export async function keyedItem(
   db: PrimaryCoreDb,
   userId: string,
   idempotencyKey: string | undefined,

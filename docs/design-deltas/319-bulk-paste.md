@@ -1,7 +1,8 @@
 ## Built from round 66's 390.4 and 390.5 (wave 24, design 319)
 
 **Bulk paste** (390.4, #1421). `/closet/drafts`, reached by "Paste
-several links" from the closet's add (390.1).
+several links" from the closet's add (390.1): the quiet underlined text
+control under "Add by hand", at the 44px target.
 
 - **The box** is a new `ui/` primitive, `TextAreaField`: `FormField`'s
   box, so its edge, focus ring and error mark are the single-line
@@ -31,9 +32,15 @@ several links" from the closet's add (390.1).
   found nothing.
 - **"Add N filled pieces"** is the ink pill. The keep-reading line shows
   only while a draft is READING.
+- **FILLED is what F's save takes.** A draft's fill counts only the
+  fields its category has, as F shows only those, so a shoe read that
+  also named a fabric is FILLED. A draft whose link was denied after its
+  read is NEEDS YOU, since F's save refuses it.
 
 **One draft in F** (`/closet/drafts/$draftId`). It is F as 24a builds it,
-opened on the draft, with "Add piece" as its submit.
+opened on the draft, with "Add piece" as its submit. A save from a tab
+left open after the draft was removed saves nothing, and F's band reads
+"This draft was removed." (owner, 2026-12-01, on #1421).
 
 - **Removing a draft (guess, Design 392, #1437).** F's way back reads
   "Drafts", and beside it a quiet underlined "Remove draft". 390.4 drew no
