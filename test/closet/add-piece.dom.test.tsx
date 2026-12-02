@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -297,4 +297,39 @@ describe("F from the first step", () => {
     expect(await linkBox()).toHaveValue("https://shop.example.com/p");
     expect(band()).not.toBeNull();
   });
+});
+
+describe("F's selects after Add by hand, as a screen reader gets them", () => {
+  /**
+   * F renders on the client once the runner leaves the paste step, so no
+   * option carries the `selected` attribute React writes only in server
+   * HTML. The e2e transcripts read that attribute (Guidepup) and say "not
+   * selected"; what a screen reader is given is the browser's selection,
+   * the option's `selected` property, which these pin.
+   */
+  it.each([
+    ["Category", "top", "Top"],
+    ["Layer", "", "Not set"],
+    ["Weight", "", "Not set"],
+    ["Fabric", "", "Not set"],
+  ])(
+    "%s's chosen option is selected, through the property and the role",
+    async (label, value, option) => {
+      renderAdd(vi.fn<Read>());
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("button", { name: "Add by hand" }));
+      const select = await screen.findByRole("combobox", { name: label });
+
+      expect(select).toHaveValue(value);
+      const chosen = within(select).getByRole("option", {
+        name: option,
+        selected: true,
+      });
+      expect(chosen).toHaveProperty("selected", true);
+      expect(
+        within(select).getAllByRole("option", { selected: true }),
+      ).toStrictEqual([chosen]);
+    },
+  );
 });
