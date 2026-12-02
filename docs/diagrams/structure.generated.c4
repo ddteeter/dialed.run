@@ -91,6 +91,7 @@ model {
     notifications = module 'notifications'
     onboarding = module 'onboarding'
     ops = module 'ops' {
+      createKeys = module 'ops/create-keys'
       daily = module 'ops/daily'
       desk = module 'ops/desk'
       edge = module 'ops/edge'
@@ -293,6 +294,7 @@ model {
   cf.app.feed.entries -[imports]-> cf.app.feed.conditions
   cf.app.feed.entries -[wiring]-> cf.app.feed.following
   cf.app.feed.entries -[imports]-> cf.app.notifications
+  cf.app.feed.entries -[imports]-> cf.app.ops.createKeys
   cf.app.feed.entries -[imports]-> cf.app.ops.limits
   cf.app.feed.entries -[imports]-> cf.app.ops.outbox
   cf.app.feed.entries -[imports]-> cf.app.ops.owedEmail

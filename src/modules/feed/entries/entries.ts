@@ -73,7 +73,7 @@ import {
 import { judgedFeelsLikeC } from "../judged-conditions";
 import { countedUsefulOf, hasReacted, usefulCount } from "./reactions";
 import { audienceAsChosen, defaultAudienceFor } from "./share-default";
-import { keyRow, keyedTarget } from "./create-keys";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 

@@ -52,7 +52,7 @@ import {
 } from "../../../lib/cache-tags";
 import { runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
-import { photoKeyKept } from "./create-keys";
+import { photoKeyKept } from "../../ops/create-keys";
 import {
   type OutboxDebtOf,
   outboxInsert,
