@@ -63,6 +63,7 @@ const MATCHES: readonly PhotoMatch[] = [
     kind: "garment",
     id: GARMENT,
     photoKey: "items/u/i/v1/card.webp",
+    itemPhotoKey: "items/u/i/v1",
     distance: 5,
     ownerId: "u-kim",
     handle: undefined,
@@ -210,6 +211,7 @@ describe("PhotoMatches", () => {
               kind: "garment",
               id: GARMENT,
               photoKey: "items/u/i/v1/card.webp",
+              itemPhotoKey: "items/u/i/v1",
               distance: 1,
               ownerId: "u-kim",
               handle: undefined,
@@ -535,6 +537,7 @@ describe("a garment match's takedown", () => {
     kind: "garment",
     id: GARMENT,
     photoKey: "items/u/i/v1/card.webp",
+    itemPhotoKey: "items/u/i/v1",
     distance: 5,
     ownerId: "u-kim",
     handle: "k_lopes",
@@ -545,6 +548,7 @@ describe("a garment match's takedown", () => {
     ...GARMENT_MATCH,
     id: OTHER_GARMENT,
     photoKey: "items/u/j/v1/card.webp",
+    itemPhotoKey: "items/u/j/v1",
     handle: undefined,
   };
   const found = {
@@ -673,7 +677,7 @@ describe("a garment match's takedown", () => {
         itemId: GARMENT,
         action: "remove",
         reason: "explicit",
-        photoKey: GARMENT_MATCH.photoKey,
+        photoKey: GARMENT_MATCH.itemPhotoKey,
       },
     });
     await waitFor(() => {
@@ -788,7 +792,7 @@ describe("a garment match's takedown", () => {
         itemId: GARMENT,
         action: "quarantine",
         reason: "explicit",
-        photoKey: GARMENT_MATCH.photoKey,
+        photoKey: GARMENT_MATCH.itemPhotoKey,
       },
     });
   });

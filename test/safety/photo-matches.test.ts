@@ -175,6 +175,8 @@ describe("photoMatchesOf", () => {
         kind: "garment",
         id: nearGarment,
         photoKey: `items/x/${nearGarment}/v1/card.webp`,
+        // The decision is held to the garment's own key (#1406).
+        itemPhotoKey: `items/x/${nearGarment}/v1`,
         distance: 3,
         ownerId: closetOwner,
         handle: undefined,
