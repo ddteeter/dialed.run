@@ -1622,16 +1622,11 @@ describe("D7 · Access", () => {
     );
     expect(props.onChanged).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    // The reloaded row holds the newer revision, so the next press lands.
-    await user.click(
-      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Try again" }),
-    );
-    await waitFor(() => {
-      expect(props.revoke).toHaveBeenCalledTimes(2);
-    });
-    expect(props.revoke).toHaveBeenLastCalledWith({
-      data: { id: "c1", revision: 0 },
-    });
+    // No Try again: it would resend the revision just refused. The
+    // reloaded row holds the newer one, so its own Revoke lands.
+    expect(
+      within(rowOf("DIAL-TR8K")).queryByRole("button", { name: "Try again" }),
+    ).toBeNull();
     await user.click(
       within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
     );
@@ -1661,6 +1656,11 @@ describe("D7 · Access", () => {
       "Still waiting. This changed since the page loaded.",
     );
     expect(props.onChanged).toHaveBeenCalledTimes(1);
+    expect(
+      within(rowOf("j@example.com")).queryByRole("button", {
+        name: "Try again",
+      }),
+    ).toBeNull();
   });
 
   it("keeps a second revoke's Undo busy until its own time is back, not the first's (#1380)", async () => {

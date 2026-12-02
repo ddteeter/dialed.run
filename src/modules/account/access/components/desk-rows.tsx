@@ -121,7 +121,9 @@ export function useRowAction<Data extends RowData = RowData>({
         <FailureBand
           kicker={failure.kicker}
           message={said}
-          onRetry={control.retry}
+          // A refusal has no Try again: it would send what the server has
+          // just refused, and the reloaded row's own control is the press.
+          onRetry={failure.isRefused === true ? undefined : control.retry}
           retryRef={control.retryRef}
         />
       ) : undefined,
