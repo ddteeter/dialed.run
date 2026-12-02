@@ -271,8 +271,9 @@ A moderator's force-rename (round 27 #16).
 */
 export const forceRenameInput = z.object({
   userId: rowIdSchema,
-  // The handle the page showed, when it showed one: a Rename takes away
-  // only that one.
+  // The handle the page showed: a Rename takes away only that one. Left
+  // out, the page showed the runner with none (#1406), and a runner who
+  // has picked one since is renamed nothing.
   shown: usernameSchema.optional(),
   // Not `reason`: D8 draws Rename beside Close account, whose field is
   // `reason`, and a field's name is its id.

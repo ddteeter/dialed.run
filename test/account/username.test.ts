@@ -872,6 +872,7 @@ async function renamedFrom(
   const userId = await runner({ username: handle });
   const renamed = await forceRename(db, {
     userId,
+    shown: handle,
     typed: placeholder,
     reason: "Offensive or sexual",
     recordedAs: () => db.select().from(userProfiles).limit(0),
@@ -953,6 +954,7 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
       .where(eq(usernameHistory.username, "first_pick"));
     await forceRename(db, {
       userId,
+      shown: "second_pick",
       typed: "runner_4821",
       reason: "Advertising",
       recordedAs: () => db.select().from(userProfiles).limit(0),

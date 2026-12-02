@@ -571,11 +571,13 @@ export type ForcedRename =
 export interface ForceRenameRequest {
   readonly userId: string;
   /**
-   * The handle the moderator was shown, when a page showed one. A runner
-   * who has changed handle since is renamed nothing: the handle shown is
-   * locked where it sits in their own history, and the answer is `moved`.
+   * The handle the moderator was shown, or `undefined` when the page
+   * showed the runner with none (#1406). A runner whose handle is another
+   * now is renamed nothing, and the answer is `moved`: a handle shown is
+   * locked where it sits in their own history, and a runner shown with
+   * none who has picked one since keeps it, since no moderator saw it.
    */
-  readonly shown?: string | undefined;
+  readonly shown: string | undefined;
   /**
   The new handle, as drawn or typed; parsed here like any other.
   */
@@ -684,11 +686,13 @@ export async function forceRename(
   const profile = await profileOf(db, userId);
   const previous = profile?.username ?? undefined;
   if (previous === undefined) return { kind: "not_found" };
-  if (request.shown !== undefined && request.shown !== previous) {
-    await lockOwnHistoryHandle(db, request, {
-      shown: request.shown,
-      current: previous,
-    });
+  if (request.shown !== previous) {
+    if (request.shown !== undefined) {
+      await lockOwnHistoryHandle(db, request, {
+        shown: request.shown,
+        current: previous,
+      });
+    }
     return { kind: "moved", username: previous };
   }
   const parsed = usernameSchema.safeParse(request.typed);

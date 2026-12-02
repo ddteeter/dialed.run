@@ -18,7 +18,10 @@ import {
   ringFollowQuietly,
 } from "../../src/modules/feed/following/follow-notices";
 import { nowSeconds } from "../../src/lib/now";
-import { forceRename } from "../../src/modules/account/handles/username";
+import {
+  forceRename,
+  usernameOf,
+} from "../../src/modules/account/handles/username";
 import { banUser } from "../../src/modules/safety/runners/bans";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
@@ -328,9 +331,12 @@ describe("a ring never fails the follow (law 5)", () => {
 /**
  * A moderator's rename of `userId` to a placeholder; nothing recorded.
  */
-function renamed(userId: string) {
+async function renamed(userId: string, handle?: string) {
+  // The handle the Desk showed: the one named, or the one they hold now.
+  const shown = handle ?? (await usernameOf(core(), userId));
   return forceRename(core(), {
     userId,
+    shown,
     typed: "runner_4821",
     reason: "Offensive or sexual",
     recordedAs: () => core().select().from(userProfiles).limit(0),
@@ -403,7 +409,7 @@ describe("a handle taken away leaves the bells it rang", () => {
     await follow(ada, you);
 
     await Promise.all([
-      renamed(ada),
+      renamed(ada, "ada"),
       core()
         .update(userProfiles)
         .set({ username: "ada_now" })

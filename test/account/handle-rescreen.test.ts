@@ -134,6 +134,7 @@ describe("the claim records what moderation said", () => {
     const userId = await claimedDuringOutage("quiet_mile");
     const renamed = await forceRename(db, {
       userId,
+      shown: "quiet_mile",
       typed: "runner_0042",
       reason: "Advertising",
       recordedAs: () => db.select().from(userProfiles).limit(0),

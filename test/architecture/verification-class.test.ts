@@ -707,7 +707,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts reviewHandleAction": {
     seen: ["handleReviewInput", "shown"],
   },
-  "safety/functions.ts forceRenameAction": { open: 1406 },
+  "safety/functions.ts forceRenameAction": {
+    seen: ["forceRenameInput", "shown"],
+  },
   "safety/functions.ts counterNoticeAction": "claim",
   "safety/functions.ts courtActionAction": "claim",
   "safety/functions.ts caseOverRestoreAction": "claim",

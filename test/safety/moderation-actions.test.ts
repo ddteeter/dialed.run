@@ -49,7 +49,7 @@ import {
   reviewerPhotoResponse,
 } from "../../src/modules/feed/entries/photos";
 import { accountCount, listAccounts } from "../../src/modules/account/access";
-import { forceRename } from "../../src/modules/account/handles";
+import { forceRename, usernameOf } from "../../src/modules/account/handles";
 import {
   ACCOUNTS_PAGE,
   prefixPattern,
@@ -1890,8 +1890,12 @@ async function rename(
   typed: string,
   db: ReturnType<typeof core> = core(),
 ) {
+  // The handle the Desk showed: whatever the runner holds as it renders,
+  // read past any handle a test hands in.
+  const shown = await usernameOf(core(), userId);
   return forceRename(db, {
     userId,
+    shown,
     typed,
     reason: "Offensive or sexual",
     recordedAs: renameRecord(db, {
@@ -2242,6 +2246,29 @@ describe("forceRename (round 27 #16), through account's rules", () => {
     expect(await rename("nobody", "runner_0004")).toStrictEqual({
       kind: "not_found",
     });
+  });
+
+  it("renames nothing on a late duplicate from a page that showed no handle, once the runner has picked one (#1406)", async () => {
+    const runner = await makeUser({ username: "picked_since" });
+    const db = core();
+
+    const late = await forceRename(db, {
+      userId: runner,
+      shown: undefined,
+      typed: "runner_0005",
+      reason: "Offensive or sexual",
+      recordedAs: renameRecord(db, {
+        userId: runner,
+        actorId: "op",
+        reason: "Offensive or sexual",
+      }),
+    });
+
+    expect(late).toStrictEqual({ kind: "moved", username: "picked_since" });
+    const profile = await profileOf(runner);
+    expect(profile?.username).toBe("picked_since");
+    expect(await historyOf("picked_since")).toStrictEqual([]);
+    expect(await auditFor(runner)).toStrictEqual([]);
   });
 });
 
