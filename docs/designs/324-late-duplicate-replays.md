@@ -34,8 +34,8 @@ seconds time's parse. So:
 | Unblock (W2 roster)  | `blockedAt` as listed                     | `blocks.created_at`                          |
 | Deny domain          | `idempotencyKey` (kind `domain_deny`)     | key row; tombstone                           |
 | Takedown Unblock     | `createdAt` as listed                     | `takedown_blocks.created_at`                 |
-| Garment match        | `photoKey` the tile showed                | another photo now: refused, nothing written  |
-| Record NCMEC report  | `seenReportedAt`, `null` = not yet        | `ncmec_reported_at IS <seen>`, audit too     |
+| Garment match        | the stored `photoKey` the tile showed     | another photo now: refused, nothing written  |
+| Record NCMEC report  | `seenReportedAt`, `seenReportId`          | both columns `IS <seen>`, audit too          |
 | Force rename         | `shown`; left out = no handle shown       | another handle now: `moved`, no write        |
 | Decline request      | `updatedAt` as listed                     | `access_requests.updated_at`                 |
 | Revoke / Undo (D7)   | `revision` / the revision Revoke returned | **new** `invite_codes.revision`              |
@@ -53,8 +53,16 @@ seconds time's parse. So:
   for the hold. The time is still shown.
 - **Keys.** `idempotency_keys.kind` gains `block`, `domain_deny` and
   `email_change` (a TS enum: 0005 has no CHECK, so no SQL). The key row
-  goes in the same batch as the create. A repeat answers as the first
-  did and writes nothing. The purge already deletes every row of a user
+  goes first in the create's batch, `guarded`, and the batch runs through
+  `runGuarded`. A twin press that read no key either, and wrote it first,
+  leaves this one writing nothing, so it cannot put a block back after
+  an Unblock. Block and Deny read no key before the batch: the guard is
+  the answer. A repeat answers as the first did and writes nothing. A
+  key never names another person (`targetId` is `""` for Block): the
+  key outlives the block, and the blocked runner's purge deletes keys
+  only by their owner. Desk · Domains takes a new key when the domain or
+  the reason is edited, so a lost answer for one domain cannot answer
+  another as denied. The purge already deletes every row of a user
   (design 321), and `test/account/purge.test.ts` seeds one key of every
   kind. `create-keys.ts` moves out of `feed/entries` to the floor unit
   `ops/create-keys` (owner's grant, 2026-12-02, recorded on #1405): ops
@@ -70,12 +78,17 @@ seconds time's parse. So:
   where the press looked: `deleted`, `gone` (done) or `changed`
   (refused). Unblock, the takedown Unblock and Keep account use it.
 - **NCMEC.** The form shows only until the record is reported (Round
-  68), so it sends `null`. The audit row goes first in the batch so it
+  68), so it sends `null` for both. A correction keeps the first
+  recording's time, so the time alone cannot tell one correction from
+  the next: the press also carries the number shown, and the update is
+  held to both. The audit row goes first in the batch so it
   and the update read the same state. A retry whose number already
   stands answers `recorded` and writes no second audit row; any other
   press on a record reported since is refused, so a late duplicate
   cannot put back a number since corrected.
-- **Garment match.** A mismatch is refused before anything is written
+- **Garment match.** The tile's image is the card object
+  (`<photoKey>/card.webp`), so the match carries the garment's stored
+  key, `itemPhotoKey`, and the tile sends that. A mismatch is refused before anything is written
   (no audit row, no notice), not recorded against the old version as
   the in-batch `versionHeld` race still is: the Desk never decided on
   the photo there now. The tile stays, so the reviewer can search again.
@@ -86,14 +99,20 @@ seconds time's parse. So:
 - **Re-reading the page.** Where the row on screen is the loader's
   (W2's Blocked list, Review's Blocked, D7), a refusal also re-reads the
   page through `whileFresh`. Garment match (a search result) and the
-  NCMEC row (which keeps its own state) show the band only.
+  NCMEC row (which keeps its own state) show the band only. D7's
+  refusal band has no Try again: it would resend the revision just
+  refused. The row, read again, carries its own control.
 - **Email change.** The key is checked after the password and before
   the rate-limit claims, so a retry spends nothing. The taken-address
   branch writes the key too, so a duplicate sends no second notice.
-- **Not here:** #1406's deletion-link send is 25b's (lane 25b). W1's
-  "Send and block" needs nothing: a repeat filing is dropped before its
-  block runs, and the report row outlives any retry, so a late duplicate
-  after an Unblock blocks nothing (a test pins it; #1468 closed).
+- **Send and block (#1472).** The report and its block were two writes,
+  so a Worker that stopped between them filed the report and lost the
+  block, and the retry, finding the report, never reached it. The
+  block's writes (`blockWrites`, shared with `blockRunner`) now go in the
+  report's batch, held to this report having landed. A repeat filing is
+  still dropped before anything is written, so a late duplicate after
+  an Unblock blocks nothing (a test pins it; #1468 closed).
+- **Not here:** #1406's deletion-link send is 25b's (lane 25b).
 
 ## Contract touches
 
@@ -127,8 +146,8 @@ flow.
 
 ## Issues
 
-- PR A (this branch): closes #1405 and #1418, and builds #1406 but for
-  the deletion-link send (25b's). #1406 closes with whichever of the two
+- PR A (this branch): closes #1405, #1418 and #1472, and builds #1406
+  but for the deletion-link send (25b's). #1406 closes with whichever of the two
   lands second.
 - PR B (`fix/w25-account-replays`): closes #1408.
 
