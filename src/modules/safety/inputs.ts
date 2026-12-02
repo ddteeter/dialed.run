@@ -25,6 +25,7 @@ import {
 import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
+import { seenTimeSchema } from "../../lib/seen-revision";
 
 import {
   closureRuleSchema,
@@ -295,7 +296,7 @@ export const deletionLinkInput = accountInput.extend({
  * time of the flag the page showed, which the Keep is held to.
  */
 export const keepAccountInput = accountInput.extend({
-  flaggedAt: z.number().int().nonnegative(),
+  flaggedAt: seenTimeSchema,
 });
 
 /**
@@ -339,7 +340,7 @@ export const banUserInput = z.object({
    * close is held to it: nothing decided on the account since, so a late
    * duplicate after a Reopen closes nothing.
    */
-  seenAt: z.number().int().nonnegative(),
+  seenAt: seenTimeSchema,
 });
 
 /**

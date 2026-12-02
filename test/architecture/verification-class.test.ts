@@ -519,10 +519,14 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
   "account/functions.ts inviteFromRequestFn": "claim",
-  "account/functions.ts declineRequestFn": { open: 1406 },
-  "account/functions.ts revokeInviteCodeFn": { open: 1406 },
+  "account/functions.ts declineRequestFn": {
+    seen: ["declineRequestInput", "updatedAt"],
+  },
+  "account/functions.ts revokeInviteCodeFn": {
+    seen: ["codeRevisionInput", "revision"],
+  },
   "account/functions.ts restoreInviteCodeFn": {
-    seen: ["restoreCodeInput", "revokedAt"],
+    seen: ["codeRevisionInput", "revision"],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { open: 1409 },
@@ -907,12 +911,9 @@ describe("the replay text check", () => {
     [".validator(parsing)", { key: "built" }, "does not parse built"],
     [".validator(unknown)", { key: "base" }, "does not parse base"],
     ["parsing(input)", { key: "base" }, "does not parse base"],
-  ])(
-    "follows a named validator: %s as %j: %s",
-    (body, replay, expected) => {
-      expect(textRefusal(declared, validators, body, replay)).toBe(expected);
-    },
-  );
+  ])("follows a named validator: %s as %j: %s", (body, replay, expected) => {
+    expect(textRefusal(declared, validators, body, replay)).toBe(expected);
+  });
 
   it("reads the validators it follows", () => {
     expect(validatorDeclarations().get("photoUploadFrom")).toMatch(

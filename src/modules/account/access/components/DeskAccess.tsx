@@ -42,6 +42,12 @@ function InviteAction({
   );
 }
 
+/**
+ * Decline's press: the request, and when it was last asked as this list
+ * showed it, so a late duplicate after a re-ask is refused (#1406).
+ */
+type Declined = Readonly<{ id: string; updatedAt: number }>;
+
 function RequestRow({
   request,
   asOf,
@@ -54,7 +60,7 @@ function RequestRow({
   Send invite, whose band shows here when it failed on this row; Decline's likewise.
   */
   invite: RowActionHandle;
-  decline: RowActionHandle;
+  decline: RowActionHandle<Declined>;
 }>): JSX.Element {
   const region = request.blockedRegion;
   return (
@@ -91,7 +97,7 @@ function RequestRow({
           type="button"
           className="target text-quiet underline"
           onClick={() => {
-            decline.run({ id: request.id });
+            decline.run({ id: request.id, updatedAt: request.updatedAt });
           }}
         >
           Decline
@@ -125,7 +131,7 @@ export function DeskAccess({
   after: string | undefined;
   asOf: number;
   sendInvite: RowAction;
-  decline: RowAction;
+  decline: RowAction<Declined>;
 }>): JSX.Element {
   const [said, setSaid] = useState("");
   const onChanged = useReload();
@@ -176,7 +182,7 @@ function RequestsSection({
   requests: AccessDesk["requests"];
   waiting: number;
   asOf: number;
-  actions: { sendInvite: RowAction; decline: RowAction };
+  actions: { sendInvite: RowAction; decline: RowAction<Declined> };
   onChanged: () => Promise<void>;
   announce: (said: string) => void;
 }>): JSX.Element {

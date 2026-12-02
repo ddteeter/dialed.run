@@ -28,6 +28,7 @@ import {
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { orSqlNull } from "../../../lib/sql/sql-null";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { emailDebt } from "../../email";
 import { type OutboxDebt, outboxInsert, oweOutbox } from "../../ops/outbox";
 import type { OwedMail } from "../verification";
@@ -221,10 +222,14 @@ export interface DeskCode {
   readonly maxUses: number;
   readonly createdAt: number;
   /**
-   * When it was revoked, in epoch seconds, or `undefined` while it works.
-   * Undo sends it back, and the restore holds to it (#1347).
-   */
+  When it was revoked, in epoch seconds, or `undefined` while it works.
+  */
   readonly revokedAt: number | undefined;
+  /**
+   * Bumped by every revoke and restore: Revoke holds to it, and Undo to
+   * the one its revoke answered (design 324, #1406, #1418).
+   */
+  readonly revision: number;
   /**
    * Who spent it, oldest first: their `@handle`, or the account's email
    * before O0 is finished (round 26 #20).
@@ -245,6 +250,11 @@ export interface DeskRequest {
    */
   readonly blockedRegion: string;
   readonly createdAt: number;
+  /**
+   * When it was last asked or answered: Decline holds to it, so a late
+   * duplicate after the address asked again declines nothing (#1406).
+   */
+  readonly updatedAt: number;
 }
 
 /**
@@ -361,6 +371,7 @@ export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
         note: accessRequests.note,
         blockedRegion: regionOrEmpty(),
         createdAt: accessRequests.createdAt,
+        updatedAt: accessRequests.updatedAt,
       })
       .from(accessRequests)
       .where(pendingAfter(after))
@@ -380,6 +391,7 @@ export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
         maxUses: inviteCodes.maxUses,
         createdAt: inviteCodes.createdAt,
         revokedAt: inviteCodes.revokedAt,
+        revision: inviteCodes.revision,
       })
       .from(inviteCodes)
       .leftJoin(accessRequests, eq(accessRequests.id, inviteCodes.requestId))
@@ -604,7 +616,7 @@ function codeForRequest(
   return db
     .insert(inviteCodes)
     .select(
-      sql`SELECT ${newUlid()}, ${code}, NULL, 1, ${input.operatorId}, NULL, ${accessRequests.id}, ${now}, NULL FROM ${accessRequests} WHERE ${accessRequests.id} = ${input.requestId} AND ${accessRequests.status} = 'pending'`,
+      sql`SELECT ${newUlid()}, ${code}, NULL, 1, ${input.operatorId}, NULL, ${accessRequests.id}, ${now}, NULL, 0 FROM ${accessRequests} WHERE ${accessRequests.id} = ${input.requestId} AND ${accessRequests.status} = 'pending'`,
     )
     .onConflictDoNothing({ target: inviteCodes.requestId });
 }
@@ -622,62 +634,131 @@ function settleRequest(
   status: "invited" | "declined",
   now: number,
 ) {
-  const pending = and(
-    eq(accessRequests.id, requestId),
-    eq(accessRequests.status, "pending"),
-  );
   return db
     .update(accessRequests)
     .set({ status, updatedAt: now })
-    .where(pending);
+    .where(pendingRequest(requestId));
+}
+
+function pendingRequest(requestId: string) {
+  return and(
+    eq(accessRequests.id, requestId),
+    eq(accessRequests.status, "pending"),
+  );
 }
 
 /**
  * D7's Decline: silent (round 26 #20) — nobody is told, and the address
- * may ask again, which puts it back on the list.
+ * may ask again, which puts it back on the list. Held to the request the
+ * list showed, by its `updatedAt` (design 324, #1406): a re-ask moves it,
+ * so a late duplicate of a Decline pressed before the address asked again
+ * is refused rather than declining the new ask. The list read the time
+ * after it was written, so an ask, a load, a Decline and a re-ask would
+ * all have to fall in one second to share it. A request no longer
+ * pending (answered, by this press or another) or gone is done.
  */
 export async function declineRequest(
   db: Db,
-  requestId: string,
+  shown: Readonly<{ id: string; updatedAt: number }>,
   now = nowSeconds(),
 ): Promise<void> {
-  await settleRequest(db, requestId, "declined", now);
+  const asShown = and(
+    pendingRequest(shown.id),
+    eq(accessRequests.updatedAt, shown.updatedAt),
+  );
+  const [, [left]] = await db.batch([
+    // batch-unguarded -- the read after it sees what this left: a request
+    // still pending is one asked again since the list loaded
+    db
+      .update(accessRequests)
+      .set({ status: "declined", updatedAt: now })
+      .where(asShown),
+    db
+      .select({ id: accessRequests.id })
+      .from(accessRequests)
+      .where(pendingRequest(shown.id)),
+  ]);
+  if (left !== undefined) throw changedSinceLoaded();
 }
 
 /**
  * D7's Revoke: at once, no confirm (round 26 #20). The code stops working
- * for anyone who has not already spent it. Says the time it wrote, or
- * none when the code was already revoked (#1380): the Desk offers Undo
- * only for a revoke its own press made, so a second operator's Undo
- * cannot restore a revoke they did not make.
+ * for anyone who has not already spent it. Held to the revision the list
+ * showed (design 324, #1406), so a late duplicate of a Revoke pressed
+ * before an Undo is refused and the code keeps working. Answers the
+ * revision it wrote, which Undo holds to, or none when the code was
+ * already revoked or is gone (#1380): the Desk offers Undo only for a
+ * revoke its own press made, so a second operator's Undo cannot restore
+ * a revoke they did not make.
  */
 export async function revokeInviteCode(
   db: Db,
-  codeId: string,
+  shown: Readonly<{ id: string; revision: number }>,
   now = nowSeconds(),
-): Promise<{ revokedAt: number | undefined }> {
-  const [revoked] = await db
-    .update(inviteCodes)
-    .set({ revokedAt: now })
-    .where(and(eq(inviteCodes.id, codeId), isNull(inviteCodes.revokedAt)))
-    .returning({ id: inviteCodes.id });
-  return { revokedAt: revoked === undefined ? undefined : now };
+): Promise<{ revision: number | undefined }> {
+  const workingAsShown = and(codeAt(shown), isNull(inviteCodes.revokedAt));
+  const [revoked, [after]] = await db.batch([
+    // batch-unguarded -- the read after it sees what this left: a code still
+    // working is one restored since the list loaded, which is refused
+    db
+      .update(inviteCodes)
+      .set({ revokedAt: now, revision: nextRevision() })
+      .where(workingAsShown)
+      .returning({ revision: inviteCodes.revision }),
+    codeStanding(db, shown.id),
+  ]);
+  const [wrote] = revoked;
+  if (wrote !== undefined) return { revision: wrote.revision };
+  if (after?.revokedAt === null) throw changedSinceLoaded();
+  return { revision: undefined };
 }
 
 /**
- * Revoke's undo: the code works again. Held to the revoke the Desk showed
- * (`revokedAt`, #1347): a late duplicate of the Undo, after the code was
- * revoked again, finds a different time and restores nothing.
+ * Revoke's undo: the code works again. Held to the revision this page's
+ * own Revoke answered (#1347, #1418): each revoke writes its own, so a
+ * late duplicate of an Undo, after the code was revoked again, even in
+ * the same second, is refused and restores nothing. A code working
+ * already (a retry of an Undo that landed) or gone is done.
  */
 export async function restoreInviteCode(
   db: Db,
-  codeId: string,
-  revokedAt: number,
+  pressed: Readonly<{ id: string; revision: number }>,
 ): Promise<void> {
-  await db
-    .update(inviteCodes)
-    .set({ revokedAt: orSqlNull(undefined) })
-    .where(
-      and(eq(inviteCodes.id, codeId), eq(inviteCodes.revokedAt, revokedAt)),
-    );
+  const [, [after]] = await db.batch([
+    // batch-unguarded -- the read after it sees what this left: a code
+    // still revoked is one revoked again since this press's revoke
+    db
+      .update(inviteCodes)
+      .set({ revokedAt: orSqlNull(undefined), revision: nextRevision() })
+      .where(codeAt(pressed)),
+    codeStanding(db, pressed.id),
+  ]);
+  if (typeof after?.revokedAt === "number") throw changedSinceLoaded();
+}
+
+/**
+Every revoke and restore moves a code's revision on by one.
+*/
+function nextRevision() {
+  return sql`${inviteCodes.revision} + 1`;
+}
+
+/**
+The code, at the revision a press holds.
+*/
+function codeAt(press: Readonly<{ id: string; revision: number }>) {
+  return and(
+    eq(inviteCodes.id, press.id),
+    eq(inviteCodes.revision, press.revision),
+  );
+}
+
+/**
+A code's revoke as it stands, read after the write in the same batch.
+*/
+function codeStanding(db: Db, codeId: string) {
+  return db
+    .select({ revokedAt: inviteCodes.revokedAt })
+    .from(inviteCodes)
+    .where(eq(inviteCodes.id, codeId));
 }

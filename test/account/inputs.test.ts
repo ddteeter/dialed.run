@@ -9,7 +9,8 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
-  restoreCodeInput,
+  codeRevisionInput,
+  declineRequestInput,
 } from "../../src/modules/account/inputs";
 
 /**
@@ -144,23 +145,44 @@ describe("deskRowInput", () => {
   });
 });
 
-describe("restoreCodeInput (#1347)", () => {
-  it("keeps the revoke's time beside the row, in the parsed output", () => {
+describe("codeRevisionInput (#1347, #1418)", () => {
+  it("keeps the code's revision beside the row, in the parsed output", () => {
     expect(
-      restoreCodeInput.parse({ id: "code-1", revokedAt: 1_700_000_000 }),
-    ).toStrictEqual({ id: "code-1", revokedAt: 1_700_000_000 });
+      codeRevisionInput.parse({ id: "code-1", revision: 3 }),
+    ).toStrictEqual({ id: "code-1", revision: 3 });
   });
 
-  it("refuses an Undo that names no revoke, or not a whole, non-negative time", () => {
-    expect(restoreCodeInput.safeParse({ id: "code-1" }).success).toBe(false);
+  it("refuses a press that names no revision, or not a whole, non-negative one", () => {
+    expect(codeRevisionInput.safeParse({ id: "code-1" }).success).toBe(false);
     expect(
-      restoreCodeInput.safeParse({ id: "code-1", revokedAt: 1.5 }).success,
+      codeRevisionInput.safeParse({ id: "code-1", revision: 1.5 }).success,
     ).toBe(false);
     expect(
-      restoreCodeInput.safeParse({ id: "code-1", revokedAt: -1 }).success,
+      codeRevisionInput.safeParse({ id: "code-1", revision: -1 }).success,
     ).toBe(false);
     expect(
-      restoreCodeInput.safeParse({ id: "code-1", revokedAt: 0 }).success,
+      codeRevisionInput.safeParse({ id: "code-1", revision: 0 }).success,
+    ).toBe(true);
+  });
+});
+
+describe("declineRequestInput (#1406)", () => {
+  it("keeps the request's time beside the row, in the parsed output", () => {
+    expect(
+      declineRequestInput.parse({ id: "req-1", updatedAt: 1_700_000_000 }),
+    ).toStrictEqual({ id: "req-1", updatedAt: 1_700_000_000 });
+  });
+
+  it("refuses a Decline that names no time, or not a whole, non-negative one", () => {
+    expect(declineRequestInput.safeParse({ id: "req-1" }).success).toBe(false);
+    expect(
+      declineRequestInput.safeParse({ id: "req-1", updatedAt: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      declineRequestInput.safeParse({ id: "req-1", updatedAt: -1 }).success,
+    ).toBe(false);
+    expect(
+      declineRequestInput.safeParse({ id: "req-1", updatedAt: 0 }).success,
     ).toBe(true);
   });
 });

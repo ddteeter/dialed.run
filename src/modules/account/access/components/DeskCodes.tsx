@@ -141,17 +141,18 @@ function useReleaseHold(
 }
 
 /**
-The revoke this page's press made: its code, and the time it wrote.
+The revoke this page's press made: its code, and the revision it wrote.
 */
-type Pressed = Readonly<{ id: string; revokedAt: number }>;
+type Pressed = Readonly<{ id: string; revision: number }>;
 
 /**
- * A held row's Undo (#1347, #1380): the restore carries the time this
- * press's revoke wrote, so a late duplicate cannot restore a code revoked
- * again since, and nobody restores a revoke someone else made. The row is
- * held from the press of Revoke, before the revoke is back; until it says
- * its time there is nothing to hold the restore to, and the Undo is busy,
- * which also keeps it from racing the revoke it undoes.
+ * A held row's Undo (#1347, #1380, #1418): the restore carries the
+ * revision this press's revoke wrote, so a late duplicate cannot restore
+ * a code revoked again since, even in the same second, and nobody
+ * restores a revoke someone else made. The row is held from the press of
+ * Revoke, before the revoke is back; until it says its revision there is
+ * nothing to hold the restore to, and the Undo is busy, which also keeps
+ * it from racing the revoke it undoes.
  */
 function undoOf(
   pressed: Pressed | undefined,
@@ -579,15 +580,16 @@ type CodeActions = Readonly<{
     data: { label: string; maxUses: number; idempotencyKey: string };
   }) => Promise<{ code: string }>;
   /**
-  Says the time it wrote, or none when the code was already revoked (#1380).
-  */
+   * Holds to the revision the list showed (#1406), and says the one it
+   * wrote, or none when the code was already revoked (#1380).
+   */
   revoke: (input: {
-    data: { id: string };
-  }) => Promise<{ revokedAt: number | undefined }>;
+    data: { id: string; revision: number };
+  }) => Promise<{ revision: number | undefined }>;
   /**
-  Undo carries the revoke it undoes (#1347).
+  Undo carries the revoke it undoes, by its revision (#1347, #1418).
   */
-  restore: RowAction<{ id: string; revokedAt: number }>;
+  restore: RowAction<Pressed>;
 }>;
 
 /**
@@ -672,14 +674,14 @@ function CodesSection({
   const copies = useCopies(link);
   const [holding, setHolding] = useState<string>();
   const [pressed, setPressed] = useState<Pressed>();
-  const revoking = useRowAction({
+  const revoking = useRowAction<Pressed>({
     kind: "revoke",
     // A revoke that wrote nothing (the code was revoked already, by
     // someone else) has no Undo here: the row goes to the foot (#1380).
     act: async (input) => {
-      const { revokedAt } = await actions.revoke(input);
-      if (revokedAt === undefined) setHolding(undefined);
-      else setPressed({ id: input.data.id, revokedAt });
+      const { revision } = await actions.revoke(input);
+      if (revision === undefined) setHolding(undefined);
+      else setPressed({ id: input.data.id, revision });
     },
     onChanged,
     announce,
@@ -769,7 +771,7 @@ function CodesSection({
                 copies.clear();
                 setHolding(code.id);
                 setPressed(undefined);
-                revoking.run({ id: code.id });
+                revoking.run({ id: code.id, revision: code.revision });
               }}
               onUndo={undoOf(pressed, code.id, (data) => {
                 copies.clear();

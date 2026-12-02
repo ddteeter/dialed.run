@@ -530,6 +530,10 @@ export const inviteCodes = /*#__PURE__*/ sqliteTable(
     requestId: text("request_id"),
     createdAt: integer("created_at").notNull(),
     revokedAt: integer("revoked_at"),
+    // Bumped by every revoke and every restore (design 324, #1418, #1406):
+    // what D7's Revoke and Undo hold to. `revoked_at` is whole seconds, so
+    // two revokes in one second shared one time.
+    revision: integer("revision").notNull().default(0),
   },
   (t) => [
     uniqueIndex("invite_codes_code").on(t.code),
