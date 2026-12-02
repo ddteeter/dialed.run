@@ -660,24 +660,36 @@ export async function requestEmailChange(
   const claim = await claimEmailSend(db, "change", email, now);
   if (!claim.isAllowed) return { status: "limited", until: claim.until };
   const mail = await changeMail(db, userId, email, deps.origin, now);
-  // batch-unguarded -- the key is written with what this press sent; a
-  // twin that read no key either sends what it would have sent alone
-  const keyed = keyRow(db, { ...press, targetId: email, while: sql`1` });
+  // The key first, and guarded: a twin of this press that ran alongside
+  // it and wrote the key first leaves this one writing nothing, so it
+  // neither replaces a later request's link nor owes a second notice.
+  // It names nobody: the address may be another runner's, and their
+  // purge could not find it here.
+  const keyed = guarded(
+    db,
+    keyRow(db, { ...press, targetId: "", while: sql`1` }),
+    "email-change-press",
+  );
   // Both after the answer, so neither it nor its timing says whether the
   // address was taken.
   if ("debt" in mail) {
-    await db.batch([outboxInsert(db, mail.debt, now), keyed]);
-    owed.keepAlive(owed.settle(db, mail.debt, owed.report));
+    const owing = await runGuarded(db, [
+      ...keyed,
+      outboxInsert(db, mail.debt, now),
+    ]);
+    if (owing.ok) owed.keepAlive(owed.settle(db, mail.debt, owed.report));
   } else {
-    await db.batch([mail.write, keyed]);
+    const linked = await runGuarded(db, [...keyed, mail.write]);
     // The runner's next request is the retry of a link that did not go.
-    owed.keepAlive(
-      reported(
-        () => deliverEmail(db, mail.message, deps),
-        owed.report,
-        "email-change-link",
-      ),
-    );
+    if (linked.ok) {
+      owed.keepAlive(
+        reported(
+          () => deliverEmail(db, mail.message, deps),
+          owed.report,
+          "email-change-link",
+        ),
+      );
+    }
   }
   return { status: "sent" };
 }

@@ -80,7 +80,7 @@ export function ChangeEmail({
   }) => Promise<ChangeResult>;
 }>): JSX.Element {
   // Law 8b (#1408): a retry of this press resends its key; a new key once
-  // a link has gone, for the next change.
+  // a link has gone, or the address is edited.
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -136,7 +136,13 @@ export function ChangeEmail({
         type="email"
         autoComplete="email"
         value={email}
-        onChange={setEmail}
+        onChange={(value) => {
+          setEmail(value);
+          // An edited address is another press: the first may have landed
+          // with its answer lost, and its key would answer this one as
+          // sent, to the address it named (#1408).
+          rotate();
+        }}
         field={form.field}
         error={form.fieldErrors.email}
       />

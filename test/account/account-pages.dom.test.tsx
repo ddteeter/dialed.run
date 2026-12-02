@@ -1222,6 +1222,25 @@ describe("ChangeEmail (ACC-8)", () => {
     expect(next).not.toBe(sent);
   });
 
+  it("sends a fresh key once the address is edited after a failure (#1408)", async () => {
+    const { request, user } = renderChange();
+    request.mockRejectedValueOnce(new Error("down"));
+    await fillChange(user, "mistyped@example.com");
+    await user.click(sendLink());
+    await screen.findByRole("button", { name: "Try again" });
+    await user.clear(newEmailField());
+    await user.type(newEmailField(), "meant@example.com");
+    await user.click(sendLink());
+
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+    // The first may have landed with its answer lost: its key would
+    // answer the corrected address as sent, and send it nothing.
+    const [first, corrected] = keysSent(request);
+    expect(corrected).not.toBe(first);
+  });
+
   it("bands the runner's own hourly count of address changes", async () => {
     const { request, user } = renderChange({
       answer: { status: "runner-limited", until: UNTIL },

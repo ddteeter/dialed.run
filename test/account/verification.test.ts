@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { countedKeys } from "../rate-limit-rows";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 import { session, user, verification } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -10,6 +11,7 @@ import { RESENDS_PER_VISITOR_PER_HOUR } from "../../src/modules/ops/limits/rate-
 import {
   rateLimits,
   emailVerifications,
+  idempotencyKeys,
   outbox,
 } from "../../src/db/schema-core";
 import { authMail } from "../../src/modules/account/verification";
@@ -1398,6 +1400,59 @@ describe("requestEmailChange", () => {
 
     await later.settled();
     expect(mail.sent).toHaveLength(1);
+  });
+
+  it("writes nothing when a twin of the press wrote its key first, and names nobody in the key (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const held = await seedUser({
+      email: `held-${newUlid().toLowerCase()}@example.com`,
+    });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
+    for (const address of [
+      `fresh-${newUlid().toLowerCase()}@example.com`,
+      held.email,
+    ]) {
+      const press = change(userId, address);
+      // The twin's key lands after this press read none.
+      beforeNextWriteBatch(() =>
+        db.insert(idempotencyKeys).values({
+          userId,
+          kind: "email_change",
+          idempotencyKey: press.idempotencyKey,
+          targetId: "",
+          createdAt: NOW,
+        }),
+      );
+      expect(
+        await requestEmailChange(db, press, mail, later.owed, NOW),
+      ).toStrictEqual({ status: "sent" });
+      vi.restoreAllMocks();
+    }
+
+    await later.settled();
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(emailVerifications)).toStrictEqual([]);
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+
+    // A press of its own: its key is kept, and names no address.
+    await requestEmailChange(
+      db,
+      change(userId, held.email),
+      mail,
+      later.owed,
+      NOW,
+    );
+    const keys = await db
+      .select({ targetId: idempotencyKeys.targetId })
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, userId));
+    expect(keys).toHaveLength(3);
+    expect(keys.map((key) => key.targetId)).toStrictEqual(["", "", ""]);
   });
 
   it("keys only a press that sent: the same press with the right password then goes (#1408)", async () => {
