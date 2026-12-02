@@ -72,3 +72,54 @@ describe("noReadsLeft", () => {
     );
   });
 });
+
+/**
+ * On paper hi-viz cannot be text, so [READING] and a band's kicker sit
+ * on an ink block's ground, as A1's conditions block does, and on a
+ * dark page the chip draws nothing. happy-dom applies no stylesheet,
+ * so the contract is the ground and the classes.
+ */
+function expectChip(chip: Element | null | undefined, words: string) {
+  expect(chip).toHaveAttribute("data-ground", "ink");
+  expect(chip).toHaveClass(
+    "bg-ground",
+    "px-2",
+    "py-1",
+    "text-hiviz-text",
+    "dark:bg-transparent",
+    "dark:p-0",
+  );
+  expect(chip).toHaveTextContent(words);
+}
+
+describe("the hi-viz chip (Design 395.3)", () => {
+  it("puts [READING] on an ink chip", () => {
+    const { container } = render(<ReadingMark />);
+
+    const mark = container.querySelector("[data-part='reading']");
+
+    expectChip(
+      mark?.querySelector(":scope > [data-part='hiviz-chip']"),
+      "[Reading]",
+    );
+  });
+
+  it.each([
+    ["the miss band's", READ_MISSED, "Couldn't read the page"],
+    ["no reads left's", noReadsLeft("8:00 PM"), "No reads left"],
+  ])(
+    "puts %s kicker on an ink chip, and the sentence on the page",
+    (_, words, kicker) => {
+      const { container } = render(
+        <ReadMissBand words={words} announce={vi.fn()} />,
+      );
+      const band = container.querySelector("[data-part='read-missed']");
+      const chips =
+        band?.querySelectorAll(":scope > [data-part='hiviz-chip']") ?? [];
+
+      expect(chips).toHaveLength(1);
+      expectChip(chips[0], kicker);
+      expect(chips[0]).not.toHaveTextContent(words.sentence);
+    },
+  );
+});
