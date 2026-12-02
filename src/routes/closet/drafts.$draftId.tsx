@@ -2,7 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
-import { DraftBack } from "../../modules/closet/drafts/components/DraftBack";
+import {
+  DraftBack,
+  RemoveDraft,
+} from "../../modules/closet/drafts/components/DraftBack";
 import { draftLink } from "../../modules/closet/client";
 import {
   addDraftFn,
@@ -20,8 +23,9 @@ import { searchBrandsFn } from "../../modules/products/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 
 /**
- * One draft, opened (Design 390.4): F filled from its link, and "Add
- * piece" adds it and takes it off the list.
+ * One draft, opened (Design 390.4): F filled from its link; "Add to
+ * closet" adds it and takes it off the list, and "Remove draft" under it
+ * takes it off with nothing added (392).
  */
 export const Route = createFileRoute("/closet/drafts/$draftId")({
   loader: async ({ location, params }) => {
@@ -44,13 +48,17 @@ function DraftPage() {
   return (
     <BelledLayout {...bell}>
       <GarmentForm
-        heading="Add a garment"
+        heading="Add a piece"
         tempUnit={loaded.units.temp}
-        back={
-          <DraftBack
+        back={<DraftBack />}
+        afterSubmit={
+          <RemoveDraft
             remove={() => removeDraftFn({ data: { draftId: draft.id } })}
             onRemoved={async () => {
-              await navigate({ to: "/closet/drafts" });
+              await navigate({
+                to: "/closet/drafts",
+                state: { draftRemoved: true },
+              });
             }}
           />
         }
@@ -66,7 +74,7 @@ function DraftPage() {
         onBrandInput={(prefix) => {
           void searchBrandsFn({ data: { prefix } });
         }}
-        submitLabel="Add piece"
+        submitLabel="Add to closet"
         pendingLabel="Adding"
         successMessage="Added to your closet."
         photo={{

@@ -1188,6 +1188,7 @@ export function SubmitButton({
   pending,
   ref,
   tone = "action",
+  off,
 }: Readonly<{
   /**
   Words, or a `Spoken` measure: R2b's "Set 41–50° and dry".
@@ -1203,12 +1204,20 @@ export function SubmitButton({
   For a form that must focus its submit: the delete sheet, back from Google.
   */
   ref?: Ref<HTMLButtonElement> | undefined;
+  /**
+   * Off for now, and the id of the sentence that says why: announced and
+   * still focusable, as `aria-disabled` is and `disabled` is not. The
+   * form's handler is what holds the press (bulk paste at 100 drafts).
+   */
+  off?: Readonly<{ describedBy: string }> | undefined;
 }>): JSX.Element {
   return (
     <button
       ref={ref}
       type="submit"
       {...inFlight(pending)}
+      aria-disabled={pending || off !== undefined || undefined}
+      aria-describedby={off?.describedBy}
       className={`target text-body ${SUBMIT_TONE[tone]} ${
         pending ? "cursor-default" : "cursor-pointer"
       }`}

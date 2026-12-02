@@ -11,16 +11,17 @@
  * paths here are tested against a read that answers exactly as each case
  * needs, and the server functions hand in enrichment's.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
 import { monotonicFactory } from "ulidx";
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { closetDrafts } from "../../../db/schema-core";
 import { chunked } from "../../../lib/chunked";
+import { orSqlNull } from "../../../lib/sql/sql-null";
+import type { ViewerZone } from "../../../lib/dates";
 import { garmentSchema, type Garment } from "../../../lib/contracts";
 import { ControlRefusal } from "../../../lib/control-refusal";
-import type { ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import { deniedLinksOf } from "../../safety/rules";
 import {
@@ -35,14 +36,10 @@ import type {
   ReadState,
   StartingValues,
 } from "../../enrichment/link-reads";
-import { linesOf } from "./lines";
+import { linesOf, OPEN_DRAFTS_CAP } from "./lines";
 
 type Db = ReturnType<typeof drizzle>;
 
-/**
-The most drafts a runner holds open at once (owner, 2026-12-01).
-*/
-export const OPEN_DRAFTS_CAP = 100;
 
 /**
  * Drafts per insert: D1 refuses a statement with more than 100 bound
@@ -75,31 +72,31 @@ export interface PasteOutcome {
   */
   readonly notLinks: readonly string[];
   /**
-   * NO READS LEFT: links the runner's reads could not cover, and when the
-   * 24-hour window ends (epoch seconds), for "You can read these at
-   * {time}". Absent when every link had a read.
-   */
-  readonly noReadsLeft?: Readonly<{ lines: readonly string[]; until: number }>;
-  /**
   Links past the paste's cap or the runner's open drafts.
   */
   readonly noRoom: readonly string[];
 }
 
 /**
- * A paste's outcome as the page gets it: with the runner's clock zone,
- * which the server function adds, for the time their reads come back.
+ * A read's answer as a draft's columns: its read, or, past the runner's
+ * reads, when they come back and no read.
  */
-export type PasteAnswer = PasteOutcome & Readonly<{ viewer: ViewerZone }>;
+function readColumns(answer: LinkRead) {
+  return answer.state === "unread" && answer.reason === "over-limit"
+    ? { readId: undefined, readsBackAt: answer.until }
+    : { readId: answer.readId, readsBackAt: undefined };
+}
 
 /**
  * Read a paste into drafts.
  *
  * Each link not already a draft is read in turn, up to the room left
- * under `OPEN_DRAFTS_CAP`. A link the day's reads cannot cover is left in
- * the box rather than drafted (owner, 2026-12-01), and the rest are still
- * read: a catalogue hit costs no read. A denied link, or a read that
- * failed, is drafted with no read and needs the runner.
+ * under `OPEN_DRAFTS_CAP`. A link the day's reads cannot cover is drafted
+ * with no read and when the reads come back, NO READS LEFT, for the
+ * runner to read later or add by hand (owner, 2026-12-02, Round 67's
+ * 395.7); the rest are still read, since a catalogue hit costs no read. A
+ * denied link, or a read that failed, is drafted with no read and needs
+ * the runner.
  *
  * **Re-runnable** (law 1, law 8b). The reads come first and are each
  * idempotent on the link, and the drafts are one batch whose unique
@@ -128,21 +125,13 @@ export async function pasteDrafts(
   // order pasted (`listDrafts` breaks a tie in age by id).
   const nextId = monotonicFactory();
   const rows: (typeof closetDrafts.$inferInsert)[] = [];
-  const noReadsLeft: string[] = [];
-  let readsBackAt = 0;
   for (const url of fresh.slice(0, room)) {
     const answer = await reads.read(url);
-    if (answer.state === "unread" && answer.reason === "over-limit") {
-      noReadsLeft.push(url);
-      // One window, so one end; the latest, should a paste straddle it.
-      readsBackAt = Math.max(readsBackAt, answer.until);
-      continue;
-    }
     rows.push({
       id: nextId(),
       userId,
       url,
-      readId: answer.readId,
+      ...readColumns(answer),
       createdAt: now,
     });
   }
@@ -154,11 +143,60 @@ export async function pasteDrafts(
   return {
     drafted: rows.length,
     notLinks,
-    ...(noReadsLeft.length > 0 && {
-      noReadsLeft: { lines: noReadsLeft, until: readsBackAt },
-    }),
     noRoom: [...fresh.slice(room), ...overCap],
   };
+}
+
+/**
+ * "Read N links" under the NO READS LEFT drafts: each one whose reads
+ * have come back is read now, as a paste would read it. One the reads
+ * still cannot cover keeps NO READS LEFT, with the new time.
+ *
+ * **Re-runnable** (law 1). Each read is idempotent on its link, and each
+ * draft's update is its own answer, so a second press, or two at once,
+ * reads nothing twice and lands each draft on its read.
+ */
+export async function readWaitingDrafts(
+  db: PrimaryCoreDb,
+  userId: string,
+  reads: Pick<DraftReads, "read">,
+  now = nowSeconds(),
+): Promise<{ read: number }> {
+  const waiting = await db
+    .select({ id: closetDrafts.id, url: closetDrafts.url })
+    .from(closetDrafts)
+    .where(
+      and(
+        eq(closetDrafts.userId, userId),
+        isNull(closetDrafts.readId),
+        isNotNull(closetDrafts.readsBackAt),
+        lte(closetDrafts.readsBackAt, now),
+      ),
+    )
+    .orderBy(asc(closetDrafts.createdAt), asc(closetDrafts.id));
+  const updates = [];
+  let read = 0;
+  for (const draft of waiting) {
+    const columns = readColumns(await reads.read(draft.url));
+    if (columns.readId !== undefined) read += 1;
+    const theirs = and(
+      eq(closetDrafts.id, draft.id),
+      eq(closetDrafts.userId, userId),
+    );
+    updates.push(
+      // batch-unguarded -- a draft added or removed since the select has nothing left to read into, so a miss is a no-op
+      db
+        .update(closetDrafts)
+        .set({
+          readId: orSqlNull(columns.readId),
+          readsBackAt: orSqlNull(columns.readsBackAt),
+        })
+        .where(theirs),
+    );
+  }
+  const [first, ...rest] = updates;
+  if (first !== undefined) await db.batch([first, ...rest]);
+  return { read };
 }
 
 /**
@@ -184,6 +222,20 @@ export interface DraftRow {
   The fill as a garment, for "Add N filled pieces"; FILLED drafts only.
   */
   readonly garment?: Garment;
+  /**
+   * NO READS LEFT (395.7): a draft pasted past the runner's reads, and
+   * when they come back (epoch seconds). It counts as NEEDS YOU.
+   */
+  readonly readsBackAt?: number;
+}
+
+/**
+ * The list as the page gets it: the drafts, and the runner's clock zone,
+ * which the server function adds, for when NO READS LEFT ends.
+ */
+export interface DraftList {
+  readonly drafts: readonly DraftRow[];
+  readonly viewer: ViewerZone;
 }
 
 /**
@@ -201,6 +253,7 @@ export async function listDrafts(
       id: closetDrafts.id,
       url: closetDrafts.url,
       readId: closetDrafts.readId,
+      readsBackAt: closetDrafts.readsBackAt,
     })
     .from(closetDrafts)
     .where(eq(closetDrafts.userId, userId))
@@ -227,6 +280,7 @@ export async function listDrafts(
       id: draft.id,
       url: draft.url,
       ...stateOf(draft.url, read, denied.has(draft.url)),
+      ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
     };
   });
 }

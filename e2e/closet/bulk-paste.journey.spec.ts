@@ -74,7 +74,7 @@ test("closet add -> paste links -> drafts filled from their reads -> add the fil
     await page.getByLabel("Category").selectOption("top");
     await page.getByRole("radio", { name: "Tee" }).check();
     await page.getByLabel("Model / name").fill("Mystery tee");
-    await page.getByRole("button", { name: "Add piece" }).click();
+    await page.getByRole("button", { name: "Add to closet" }).click();
 
     await scene(
       page,

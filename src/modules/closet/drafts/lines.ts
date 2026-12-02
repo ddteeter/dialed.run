@@ -13,6 +13,12 @@ The most links one paste reads: 390.4's "up to 50" (owner, 2026-12-01).
 */
 export const PASTE_LINK_CAP = 50;
 
+/**
+ * The most drafts a runner holds open at once (owner, 2026-12-01): the
+ * server's room for a paste, and the page's "You have 100 drafts".
+ */
+export const OPEN_DRAFTS_CAP = 100;
+
 export interface PastedLines {
   /**
   The links to read, in the order pasted, normalized as a saved link is.

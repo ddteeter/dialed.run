@@ -12,10 +12,12 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { BulkPaste } from "../../src/modules/closet/drafts/components/BulkPaste";
+import {
+  BulkPaste,
+  type BulkPasteProps,
+} from "../../src/modules/closet/drafts/components/BulkPaste";
 import {
   PasteBox,
   readLabel,
@@ -23,17 +25,16 @@ import {
 import { PASTE_TEXT_MAX } from "../../src/modules/closet/drafts/inputs";
 import type {
   DraftRow,
-  PasteAnswer,
+  PasteOutcome,
 } from "../../src/modules/closet/drafts/service";
 import { nowSeconds } from "../../src/lib/now";
 
 const CHICAGO = { homeZone: "America/Chicago" };
 
-const NOTHING_LEFT: PasteAnswer = {
+const NOTHING_LEFT: PasteOutcome = {
   drafted: 0,
   notLinks: [],
   noRoom: [],
-  viewer: CHICAGO,
 };
 
 function box() {
@@ -55,7 +56,7 @@ describe("readLabel", () => {
 
 describe("PasteBox", () => {
   it("counts the links on its button as they are typed", async () => {
-    render(<PasteBox paste={vi.fn()} onPasted={vi.fn()} />);
+    render(<PasteBox paste={vi.fn()} onPasted={vi.fn()} isFull={false} />);
     expect(screen.getByRole("button", { name: "Read links" })).toBeVisible();
     await userEvent.type(
       box(),
@@ -67,7 +68,7 @@ describe("PasteBox", () => {
 
   it("puts what sits above the box above it", () => {
     render(
-      <PasteBox paste={vi.fn()} onPasted={vi.fn()}>
+      <PasteBox paste={vi.fn()} onPasted={vi.fn()} isFull={false}>
         <p>What do you run in?</p>
       </PasteBox>,
     );
@@ -75,21 +76,14 @@ describe("PasteBox", () => {
   });
 
   it("reads the paste and leaves what it could not take in the box, under why", async () => {
-    // A full day on, so the window ends tomorrow on any clock; the
-    // label's own cases are `viewerClockDayLabel`'s, in test/lib.
-    const outcome: PasteAnswer = {
+    const outcome: PasteOutcome = {
       drafted: 2,
       notLinks: ["Harrier half-zip"],
-      noReadsLeft: {
-        lines: ["https://a.example/3"],
-        until: nowSeconds() + 24 * 60 * 60,
-      },
       noRoom: ["https://a.example/4"],
-      viewer: CHICAGO,
     };
     const paste = vi.fn(() => Promise.resolve(outcome));
     const onPasted = vi.fn();
-    render(<PasteBox paste={paste} onPasted={onPasted} />);
+    render(<PasteBox paste={paste} onPasted={onPasted} isFull={false} />);
     const text = "https://a.example/1\nHarrier half-zip";
     fireEvent.change(box(), { target: { value: text } });
     await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
@@ -98,9 +92,7 @@ describe("PasteBox", () => {
       expect(onPasted).toHaveBeenCalledWith(outcome);
     });
     expect(paste).toHaveBeenCalledWith(text);
-    expect(box()).toHaveValue(
-      "Harrier half-zip\nhttps://a.example/3\nhttps://a.example/4",
-    );
+    expect(box()).toHaveValue("Harrier half-zip\nhttps://a.example/4");
     expect(screen.getByRole("status")).toHaveTextContent("2 drafts added.");
 
     const notLinks = screen.getByText(
@@ -110,21 +102,11 @@ describe("PasteBox", () => {
     expect(
       within(notLinks ?? document.body).getByRole("listitem"),
     ).toHaveTextContent("Harrier half-zip");
-    const noReads = screen.getByText("No reads left").parentElement;
-    expect(noReads).toHaveAttribute("data-part", "no-reads");
-    expect(
-      within(noReads ?? document.body).getByText(
-        /^You can read these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
-      ),
-    ).toBeVisible();
-    expect(
-      within(noReads ?? document.body).getByRole("listitem"),
-    ).toHaveTextContent("https://a.example/3");
     const noRoom = screen.getByText("These didn't fit.").parentElement;
     expect(noRoom).toHaveAttribute("data-part", "no-room");
     expect(
       within(noRoom ?? document.body).getByText(
-        "Up to 50 a paste, and 100 drafts at once. Add or clear some, then read these.",
+        "Up to 50 a paste, and 100 drafts at once. Add or remove some, then read these.",
       ),
     ).toBeVisible();
     expect(
@@ -132,9 +114,33 @@ describe("PasteBox", () => {
     ).toHaveTextContent("https://a.example/4");
   });
 
+  it("holds the button off at 100 drafts, saying why, and reads nothing", async () => {
+    const paste = vi.fn();
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull />);
+    fireEvent.change(box(), { target: { value: "https://a.example/1" } });
+    const button = screen.getByRole("button", { name: "Read 1 link" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toHaveAttribute("aria-busy");
+    expect(button).not.toHaveAttribute("disabled");
+    expect(button).toHaveAccessibleDescription(
+      "You have 100 drafts. Add or remove some first.",
+    );
+    await userEvent.click(button);
+    expect(paste).not.toHaveBeenCalled();
+    expect(box()).toHaveValue("https://a.example/1");
+  });
+
+  it("says nothing of 100 drafts below them", () => {
+    render(<PasteBox paste={vi.fn()} onPasted={vi.fn()} isFull={false} />);
+    const button = screen.getByRole("button", { name: "Read links" });
+    expect(button).not.toHaveAttribute("aria-disabled");
+    expect(button).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText(/You have 100 drafts/u)).toBeNull();
+  });
+
   it("says one draft in the singular, and shows no group that is empty", async () => {
     const paste = vi.fn(() => Promise.resolve({ ...NOTHING_LEFT, drafted: 1 }));
-    render(<PasteBox paste={paste} onPasted={vi.fn()} />);
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
     fireEvent.change(box(), { target: { value: "https://a.example/1" } });
     await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
     await waitFor(() => {
@@ -146,7 +152,7 @@ describe("PasteBox", () => {
 
   it("refuses a paste too long to read, on the box", async () => {
     const paste = vi.fn();
-    render(<PasteBox paste={paste} onPasted={vi.fn()} />);
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
     fireEvent.change(box(), {
       target: { value: "x".repeat(PASTE_TEXT_MAX + 1) },
     });
@@ -159,7 +165,7 @@ describe("PasteBox", () => {
 
   it("says nothing was read when the paste fails", async () => {
     const paste = vi.fn(() => Promise.reject(new Error("boom")));
-    render(<PasteBox paste={paste} onPasted={vi.fn()} />);
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
     fireEvent.change(box(), { target: { value: "https://a.example/1" } });
     await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
     expect(await screen.findByText("Nothing read")).toBeVisible();
@@ -175,14 +181,41 @@ function draft(
   return { id, url: `https://shop.example/${id}`, state, values };
 }
 
-async function renderInRouter(node: ReactNode) {
+/**
+The list as the page gets it, on Chicago's clock.
+*/
+function listOf(drafts: readonly DraftRow[]) {
+  return { drafts, viewer: CHICAGO };
+}
+
+/**
+ * BulkPaste in a router (its rows are links), with nothing pasted, added
+ * or read unless a test says so, and its list answering `answers`.
+ */
+async function renderBulk(
+  initial: readonly DraftRow[],
+  overrides: Partial<BulkPasteProps> & { answers?: readonly DraftRow[] } = {},
+) {
+  const { answers = initial, ...props } = overrides;
+  const list = vi.fn(() => Promise.resolve(listOf(answers)));
+  const node = (
+    <BulkPaste
+      initial={listOf(initial)}
+      paste={vi.fn()}
+      list={list}
+      addFilled={vi.fn()}
+      readWaiting={vi.fn()}
+      {...props}
+    />
+  );
   const rootRoute = createRootRoute({ component: () => node });
   const router = createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/closet/drafts"] }),
   });
   await router.load();
-  return render(<RouterProvider router={router} />);
+  render(<RouterProvider router={router} />);
+  return { list };
 }
 
 const FILLED = draft("d1", "filled", {
@@ -193,31 +226,37 @@ const FILLED = draft("d1", "filled", {
 });
 const READING = draft("d2", "reading");
 const NEEDS = draft("d3", "needs-you");
+const DAY = 24 * 60 * 60;
+
+/**
+A draft out of reads, its reads back `inSeconds` from now.
+*/
+function waiting(id: string, inSeconds: number): DraftRow {
+  return { ...draft(id, "needs-you"), readsBackAt: nowSeconds() + inSeconds };
+}
+
+/**
+`count` drafts needing the runner.
+*/
+function many(count: number): DraftRow[] {
+  return Array.from({ length: count }, (_, n) =>
+    draft(`m${String(n)}`, "needs-you"),
+  );
+}
+
+const KEEP_READING =
+  "Drafts still reading stay here, and keep reading if you leave.";
 
 describe("BulkPaste", () => {
   it("shows no list before there is a draft", async () => {
-    await renderInRouter(
-      <BulkPaste
-        initial={[]}
-        paste={vi.fn()}
-        list={vi.fn(() => Promise.resolve([]))}
-        addFilled={vi.fn()}
-      />,
-    );
+    await renderBulk([]);
     expect(await screen.findByRole("textbox")).toBeVisible();
     expect(screen.queryByRole("heading", { name: /draft/u })).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("lists each draft with its name, its sub-line and its state, opening it", async () => {
-    await renderInRouter(
-      <BulkPaste
-        initial={[FILLED, NEEDS]}
-        paste={vi.fn()}
-        list={vi.fn(() => Promise.resolve([FILLED, NEEDS]))}
-        addFilled={vi.fn()}
-      />,
-    );
+    await renderBulk([FILLED, NEEDS]);
     expect(
       await screen.findByRole("heading", { level: 2, name: "2 drafts" }),
     ).toBeVisible();
@@ -235,29 +274,13 @@ describe("BulkPaste", () => {
     expect(
       within(second ?? document.body).getByText("Needs you").parentElement,
     ).toHaveClass("text-action");
-    expect(
-      screen.queryByText(
-        "Drafts still reading stay here, and keep reading if you leave.",
-      ),
-    ).toBeNull();
+    expect(screen.queryByText(KEEP_READING)).toBeNull();
   });
 
   it("says reading drafts keep reading, and asks again until they are done", async () => {
     const done = { ...READING, state: "needs-you" as const };
-    const list = vi.fn(() => Promise.resolve([done]));
-    await renderInRouter(
-      <BulkPaste
-        initial={[READING]}
-        paste={vi.fn()}
-        list={list}
-        addFilled={vi.fn()}
-      />,
-    );
-    expect(
-      await screen.findByText(
-        "Drafts still reading stay here, and keep reading if you leave.",
-      ),
-    ).toBeVisible();
+    const { list } = await renderBulk([READING], { answers: [done] });
+    expect(await screen.findByText(KEEP_READING)).toBeVisible();
     expect(
       within(screen.getByRole("link")).getByText("[Reading]").parentElement,
     ).toHaveClass("text-hiviz-text");
@@ -269,11 +292,7 @@ describe("BulkPaste", () => {
       { timeout: 5000 },
     );
     expect(list).toHaveBeenCalledTimes(1);
-    expect(
-      screen.queryByText(
-        "Drafts still reading stay here, and keep reading if you leave.",
-      ),
-    ).toBeNull();
+    expect(screen.queryByText(KEEP_READING)).toBeNull();
   });
 
   it("adds every filled draft, then reads the list again", async () => {
@@ -284,15 +303,10 @@ describe("BulkPaste", () => {
           : { added: 1, remaining: 0 },
       ),
     );
-    const list = vi.fn(() => Promise.resolve([NEEDS]));
-    await renderInRouter(
-      <BulkPaste
-        initial={[FILLED, { ...FILLED, id: "d4" }, NEEDS]}
-        paste={vi.fn()}
-        list={list}
-        addFilled={addFilled}
-      />,
-    );
+    await renderBulk([FILLED, { ...FILLED, id: "d4" }, NEEDS], {
+      answers: [NEEDS],
+      addFilled,
+    });
     await userEvent.click(
       await screen.findByRole("button", { name: "Add 2 filled pieces" }),
     );
@@ -306,43 +320,114 @@ describe("BulkPaste", () => {
   });
 
   it("says not all were added when adding fails", async () => {
-    await renderInRouter(
-      <BulkPaste
-        initial={[FILLED]}
-        paste={vi.fn()}
-        list={vi.fn(() => Promise.resolve([FILLED]))}
-        addFilled={vi.fn(() => Promise.reject(new Error("boom")))}
-      />,
-    );
+    await renderBulk([FILLED], {
+      addFilled: vi.fn(() => Promise.reject(new Error("boom"))),
+    });
     await userEvent.click(
       await screen.findByRole("button", { name: "Add 1 filled piece" }),
     );
     expect(await screen.findByText("Not all added")).toBeVisible();
   });
 
-  it("reads the list again after a paste", async () => {
-    const list = vi.fn(() => Promise.resolve([NEEDS]));
-    await renderInRouter(
-      <BulkPaste
-        initial={[]}
-        paste={vi.fn(() => Promise.resolve({ ...NOTHING_LEFT, drafted: 1 }))}
-        list={list}
-        addFilled={vi.fn()}
-        intro={
-          <p>Paste the links to the pieces you wear most, one per line.</p>
-        }
-      />,
-    );
+  it("reads the list again after a paste, and says how many drafts there are", async () => {
+    const onDrafts = vi.fn();
+    const { list } = await renderBulk([], {
+      answers: [NEEDS],
+      paste: vi.fn(() => Promise.resolve({ ...NOTHING_LEFT, drafted: 1 })),
+      onDrafts,
+      intro: <p>Paste the links to the pieces you wear most, one per line.</p>,
+    });
     expect(
       await screen.findByText(
         "Paste the links to the pieces you wear most, one per line.",
       ),
     ).toBeVisible();
+    expect(onDrafts).toHaveBeenLastCalledWith(0);
     fireEvent.change(box(), { target: { value: "https://shop.example/d3" } });
     await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
     expect(
       await screen.findByRole("heading", { level: 2, name: "1 draft" }),
     ).toBeVisible();
     expect(list).toHaveBeenCalledTimes(1);
+    expect(onDrafts).toHaveBeenLastCalledWith(1);
+  });
+
+  it("holds the paste off at 100 drafts, saying why", async () => {
+    await renderBulk(many(100));
+    expect(
+      await screen.findByRole("button", { name: "Read links" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByText("You have 100 drafts. Add or remove some first."),
+    ).toBeVisible();
+  });
+
+  it("lets the paste read below 100 drafts", async () => {
+    await renderBulk(many(99));
+    expect(
+      await screen.findByRole("button", { name: "Read links" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says Draft removed. after a remove, once, in the status region", async () => {
+    await renderBulk([NEEDS], { removed: true });
+    await waitFor(() => {
+      expect(screen.getByText("Draft removed.")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Draft removed.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+  });
+
+  it("says nothing of a remove on an ordinary visit", async () => {
+    await renderBulk([NEEDS]);
+    expect(await screen.findByRole("textbox")).toBeVisible();
+    expect(screen.queryByText("Draft removed.")).toBeNull();
+  });
+});
+
+describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
+  it("tags a draft out of reads NO READS LEFT, needing the runner, and says when they can read it", async () => {
+    await renderBulk([waiting("w1", DAY), waiting("w2", DAY - 60), FILLED]);
+    const [link] = await screen.findAllByRole("link");
+    expect(
+      within(link ?? document.body).getByText("No reads left").parentElement,
+    ).toHaveClass("text-hiviz-text");
+    expect(link).not.toHaveTextContent("Couldn't read the page");
+    expect(screen.getByText("1 filled · 2 needs you")).toBeVisible();
+    expect(
+      screen.getByText(
+        /^You can read these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
+      ),
+    ).toHaveAttribute("data-part", "reads-back");
+    expect(screen.queryByRole("button", { name: /^Read \d/u })).toBeNull();
+  });
+
+  it("offers to read them once their reads are back, and reads the list again", async () => {
+    const readWaiting = vi.fn(() => Promise.resolve({ read: 2 }));
+    const { list } = await renderBulk([waiting("w1", -1), waiting("w2", 0)], {
+      answers: [READING],
+      readWaiting,
+    });
+    expect(screen.queryByText(/You can read these at/u)).toBeNull();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Read 2 links" }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("link")).toHaveTextContent("[Reading]");
+    });
+    expect(readWaiting).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalled();
+  });
+
+  it("says nothing was read when the read fails", async () => {
+    await renderBulk([waiting("w1", -1)], {
+      readWaiting: vi.fn(() => Promise.reject(new Error("boom"))),
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Read 1 link" }),
+    );
+    expect(await screen.findByText("Nothing read")).toBeVisible();
   });
 });

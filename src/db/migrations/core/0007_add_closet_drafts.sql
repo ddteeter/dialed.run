@@ -3,6 +3,7 @@ CREATE TABLE `closet_drafts` (
 	`user_id` text NOT NULL,
 	`url` text NOT NULL,
 	`read_id` text,
+	`reads_back_at` integer,
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint

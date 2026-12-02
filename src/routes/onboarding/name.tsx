@@ -4,9 +4,8 @@ import { useState } from "react";
 import { requireSession } from "../../modules/auth/functions";
 import { BulkPaste } from "../../modules/closet/drafts/components/BulkPaste";
 import {
-  addFilledDraftsFn,
+  bulkPasteActions,
   listDraftsFn,
-  pasteDraftsFn,
 } from "../../modules/closet/functions";
 import { PasteFirst } from "../../modules/onboarding/components/PasteFirst";
 import {
@@ -55,19 +54,19 @@ function NamePage() {
         width="step"
       >
         <PasteFirst
-          bulk={
+          bulk={(onDrafts) => (
             <BulkPaste
               initial={loaded.drafts}
-              paste={(text) => pasteDraftsFn({ data: { text } })}
-              list={() => listDraftsFn()}
-              addFilled={() => addFilledDraftsFn({ data: {} })}
+              {...bulkPasteActions}
+              onDrafts={onDrafts}
               intro={
                 <p className="m-0 text-lead">
                   Paste the links to the pieces you wear most, one per line.
                 </p>
               }
             />
-          }
+          )}
+          initialDrafts={loaded.drafts.drafts.length}
           naming={{
             offer: loaded.offer,
             nameGarment: nameGarmentFn,

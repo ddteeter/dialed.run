@@ -4,7 +4,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import {
@@ -16,45 +16,66 @@ import {
   INK_PILL,
   useControlAction,
 } from "../../../../ui";
-import type { DraftRow, PasteAnswer } from "../service";
+import { viewerClockDayLabel, type ViewerZone } from "../../../../lib/dates";
+import { nowSeconds } from "../../../../lib/now";
+import { OPEN_DRAFTS_CAP } from "../lines";
+import type { DraftList, DraftRow, PasteOutcome } from "../service";
 import {
   addEveryFilled,
   addFilledLabel,
   countLine,
   draftsHeading,
   draftsPollMs,
+  readLinksLabel,
   rowName,
   STATE_TAGS,
   subLine,
+  tagOf,
+  waitingDrafts,
+  type DraftTag,
 } from "../view";
 import { PasteBox } from "./PasteBox";
 
 /**
-"Add N filled pieces": the ink pill, at the 44px target.
+"Add N filled pieces", and "Read N links" under the drafts: the ink pill, at the 44px target.
 */
-const ADD_FILLED_CLASS = `target ${INK_PILL}`;
+const INK_PILL_CLASS = `target ${INK_PILL}`;
 
 /**
-Each state's tag colour as text: teal done, hi-viz waiting, pink to act.
-*/
-const TAG_CLASS: Readonly<Record<DraftRow["state"], string>> = {
+ * Each tag's colour as text: teal done, hi-viz waiting, pink to act. NO
+ * READS LEFT waits on the runner's reads, as [READING] waits on a page.
+ */
+const TAG_CLASS: Readonly<Record<DraftTag, string>> = {
   filled: "text-dialed-text",
   reading: "text-hiviz-text",
   "needs-you": "text-action",
+  "no-reads": "text-hiviz-text",
 };
 
 export interface BulkPasteProps {
   /**
   The drafts the page loaded with.
   */
-  readonly initial: readonly DraftRow[];
-  readonly paste: (text: string) => Promise<PasteAnswer>;
-  readonly list: () => Promise<DraftRow[]>;
+  readonly initial: DraftList;
+  readonly paste: (text: string) => Promise<PasteOutcome>;
+  readonly list: () => Promise<DraftList>;
   readonly addFilled: () => Promise<{ added: number; remaining: number }>;
+  /**
+  "Read N links" under the NO READS LEFT drafts.
+  */
+  readonly readWaiting: () => Promise<unknown>;
   /**
   P2.5's sentence above the box (390.5); the closet's page has none.
   */
   readonly intro?: ReactNode;
+  /**
+  The page was reached by removing a draft (392): "Draft removed."
+  */
+  readonly removed?: boolean | undefined;
+  /**
+  How many drafts there are, whenever that changes: P2.5's Skip reads Next once there is one (394).
+  */
+  readonly onDrafts?: ((count: number) => void) | undefined;
 }
 
 /**
@@ -84,43 +105,114 @@ function Drafting({
   paste,
   list,
   addFilled,
+  readWaiting,
   intro,
+  removed,
+  onDrafts,
 }: BulkPasteProps): JSX.Element {
   const drafts = useQuery({
     queryKey: ["drafts"],
     queryFn: list,
-    initialData: [...initial],
+    initialData: initial,
     // The loader's drafts are fresh: asked again only by the poll while a
     // draft is READING, and after a paste or an add, never on mount.
     staleTime: Infinity,
-    refetchInterval: (query) => draftsPollMs(query.state.data ?? []),
+    refetchInterval: (query) =>
+      draftsPollMs(query.state.data?.drafts ?? []),
   });
-  const rows = drafts.data;
+  const { drafts: rows, viewer } = drafts.data;
+  const refresh = async () => {
+    await drafts.refetch();
+  };
+  useEffect(() => {
+    onDrafts?.(rows.length);
+  }, [onDrafts, rows.length]);
   return (
     <div className="flex flex-col gap-6">
+      <FormStatus>{useRemovedStatus(removed)}</FormStatus>
       <PasteBox
         paste={paste}
-        onPasted={async () => {
-          await drafts.refetch();
-        }}
+        onPasted={refresh}
+        isFull={rows.length >= OPEN_DRAFTS_CAP}
       >
         {intro}
       </PasteBox>
       <DraftsList
         rows={rows}
+        viewer={viewer}
         addFilled={addFilled}
-        refresh={async () => {
-          await drafts.refetch();
-        }}
+        readWaiting={readWaiting}
+        refresh={refresh}
       />
     </div>
   );
 }
 
 /**
+ * "Draft removed." (392), written after mount rather than rendered with
+ * the page: a status region announces what changes in it, and a sentence
+ * that arrives with the region itself is never read out.
+ */
+function useRemovedStatus(removed: boolean | undefined): string {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    if (removed === true) setSaid("Draft removed.");
+  }, [removed]);
+  return said;
+}
+
+/**
 The list itself (390.4 4b): absent until there is a draft.
 */
 function DraftsList({
+  rows,
+  viewer,
+  addFilled,
+  readWaiting,
+  refresh,
+}: Readonly<{
+  rows: readonly DraftRow[];
+  viewer: ViewerZone;
+  addFilled: BulkPasteProps["addFilled"];
+  readWaiting: BulkPasteProps["readWaiting"];
+  refresh: () => Promise<void>;
+}>): ReactNode {
+  if (rows.length === 0) return undefined;
+  return (
+    <section aria-labelledby="drafts-heading" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="drafts-heading" className="m-0 font-display text-title">
+          {draftsHeading(rows.length)}
+        </h2>
+        <Mono step="xs">{countLine(rows)}</Mono>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-px border border-hairline bg-hairline p-0">
+        {rows.map((row) => (
+          <li key={row.id} className="bg-panel">
+            <DraftLine row={row} />
+          </li>
+        ))}
+      </ul>
+      <AddFilled rows={rows} addFilled={addFilled} refresh={refresh} />
+      <WaitingReads
+        rows={rows}
+        viewer={viewer}
+        readWaiting={readWaiting}
+        refresh={refresh}
+      />
+      {rows.some((row) => row.state === "reading") && (
+        <p className="m-0 text-small text-quiet">
+          Drafts still reading stay here, and keep reading if you leave.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+"Add N filled pieces" (390.4), while there is a FILLED draft.
+*/
+function AddFilled({
   rows,
   addFilled,
   refresh,
@@ -135,23 +227,9 @@ function DraftsList({
     action: () => addEveryFilled(addFilled),
     onSuccess: refresh,
   });
-  if (rows.length === 0) return undefined;
   return (
-    <section aria-labelledby="drafts-heading" className="flex flex-col gap-4">
+    <>
       <FormStatus>{adding.status}</FormStatus>
-      <div className="flex flex-col gap-1">
-        <h2 id="drafts-heading" className="m-0 font-display text-title">
-          {draftsHeading(rows.length)}
-        </h2>
-        <Mono step="xs">{countLine(rows)}</Mono>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-px border border-hairline bg-hairline p-0">
-        {rows.map((row) => (
-          <li key={row.id} className="bg-panel">
-            <DraftLine row={row} />
-          </li>
-        ))}
-      </ul>
       <ControlFailureBand
         failure={adding.failure}
         onRetry={adding.retry}
@@ -160,7 +238,7 @@ function DraftsList({
       {filled > 0 && (
         <button
           type="button"
-          className={ADD_FILLED_CLASS}
+          className={INK_PILL_CLASS}
           {...inFlight(adding.pending)}
           onClick={() => {
             void adding.run();
@@ -173,19 +251,74 @@ function DraftsList({
           />
         </button>
       )}
-      {rows.some((row) => row.state === "reading") && (
-        <p className="m-0 text-small text-quiet">
-          Drafts still reading stay here, and keep reading if you leave.
-        </p>
-      )}
-    </section>
+    </>
   );
 }
 
 /**
-One draft: its name, its sub-line and its state, opening F filled.
+ * Under the NO READS LEFT drafts (395.7; Design 398, #1460, a guess until
+ * Round 68, in the box's look): until the runner's reads come back, when
+ * they will (owner, 2026-12-01); after, "Read N links", which reads them
+ * only on the press (owner, 2026-12-02).
+ */
+function WaitingReads({
+  rows,
+  viewer,
+  readWaiting,
+  refresh,
+}: Readonly<{
+  rows: readonly DraftRow[];
+  viewer: ViewerZone;
+  readWaiting: BulkPasteProps["readWaiting"];
+  refresh: () => Promise<void>;
+}>): ReactNode {
+  const reading = useControlAction({
+    kicker: "Nothing read",
+    action: readWaiting,
+    onSuccess: refresh,
+  });
+  const waiting = waitingDrafts(rows);
+  if (waiting === undefined) return undefined;
+  const now = nowSeconds();
+  if (now < waiting.until) {
+    return (
+      <p className="m-0 text-small" data-part="reads-back">
+        You can read these at {viewerClockDayLabel(waiting.until, viewer, now)},
+        or add them by hand.
+      </p>
+    );
+  }
+  return (
+    <>
+      <ControlFailureBand
+        failure={reading.failure}
+        onRetry={reading.retry}
+        retryRef={reading.retryRef}
+      />
+      <button
+        type="button"
+        className={INK_PILL_CLASS}
+        {...inFlight(reading.pending)}
+        onClick={() => {
+          void reading.run();
+        }}
+      >
+        <PendingLabel
+          label={readLinksLabel(waiting.count)}
+          pendingLabel="Reading"
+          pending={reading.pending}
+        />
+      </button>
+    </>
+  );
+}
+
+/**
+One draft: its name, its sub-line and its tag, opening F filled.
 */
 function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
+  const tag = tagOf(row);
+  const sub = subLine(row);
   return (
     <Link
       to="/closet/drafts/$draftId"
@@ -194,12 +327,14 @@ function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
     >
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-body font-semibold">{rowName(row)}</span>
-        <span className="truncate text-quiet">
-          <Mono step="xs">{subLine(row)}</Mono>
-        </span>
+        {sub !== undefined && (
+          <span className="truncate text-quiet">
+            <Mono step="xs">{sub}</Mono>
+          </span>
+        )}
       </span>
-      <span className={TAG_CLASS[row.state]}>
-        <Mono step="xs">{STATE_TAGS[row.state]}</Mono>
+      <span className={TAG_CLASS[tag]}>
+        <Mono step="xs">{STATE_TAGS[tag]}</Mono>
       </span>
     </Link>
   );

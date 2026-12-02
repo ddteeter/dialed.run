@@ -1,65 +1,94 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, JSX, ReactNode } from "react";
 
-import { SECONDARY_PILL } from "../../../ui";
-import { NamePieces, NextAndSkip } from "./NamePieces";
+import { Mono, SECONDARY_PILL } from "../../../ui";
+import { NamePieces } from "./NamePieces";
 
 /**
-"Add by hand": the secondary pill, at the 44px target.
+"Add by hand", and the step's Skip or Next: the secondary pill, at the 44px target.
 */
-const BY_HAND_CLASS = `target ${SECONDARY_PILL}`;
+const SECONDARY_CLASS = `target ${SECONDARY_PILL}`;
 
 /**
- * P2.5, led by bulk paste (Design 390.5): the paste box and its drafts
- * first, since pasting is how a closet is seeded, then "Add by hand".
+ * P2.5, led by bulk paste (Design 390.5; Round 67's 393 and 394): the
+ * paste box and its drafts first, since pasting is how a closet is
+ * seeded, then "Add by hand", then the step's way on.
  *
- * - **"Add by hand" opens the naming list in place** (Design 393, #1438,
- *   a guess until Round 67): today's P2.5, naming the tap list's generic
- *   pieces, below the drafts. It brings its own Next and Skip.
- * - **The step always shows, and "Add by hand" only with something to
- *   name** (Design 394, #1439, a guess): a runner whose tap list left no
- *   generic piece still seeds a closet here.
- * - **Never a gate** (rule 04, and 390.5's "the step can be left while
- *   drafts read"): Next and Skip are live from the start.
+ * - **"Add by hand" opens the naming list in place** (393): under the
+ *   paste and its drafts, below the kicker OR NAME THEM. The button goes,
+ *   and focus moves to the list's first control, "Name it" on its first
+ *   piece.
+ * - **The step always shows** (394). With nothing to name there is no
+ *   "Add by hand", and nothing in its place.
+ * - **One way on** (394): Skip holds the secondary slot and reads "Next"
+ *   once a draft exists; the primary on the step is the paste's "Read
+ *   links". The naming list, once open, shares it (a guess under 393).
+ *   Never a gate (rule 04): it is live from the start, and the step can
+ *   be left while drafts read (390.5).
  *
- * The paste is handed in as `bulk`: it is the closet's, and onboarding
- * reaches no other module's component.
+ * The paste is handed in as `bulk`, which reports how many drafts there
+ * are as they change: it is the closet's, and onboarding reaches no
+ * other module's component.
  */
 export function PasteFirst({
   bulk,
+  initialDrafts,
   naming,
   onDone,
 }: Readonly<{
-  bulk: ReactNode;
-  naming: Omit<ComponentProps<typeof NamePieces>, "onDone">;
+  bulk: (onDrafts: (count: number) => void) => ReactNode;
   /**
-  Next and Skip, which both land on P3 (rule 06).
+  The drafts the page loaded with, so Next shows from the first paint.
+  */
+  initialDrafts: number;
+  naming: ComponentProps<typeof NamePieces>;
+  /**
+  Skip and Next both land on P3 (rule 06).
   */
   onDone: () => void;
 }>): JSX.Element {
-  const [isByHand, setIsByHand] = useState(false);
+  const [drafts, setDrafts] = useState(initialDrafts);
   const hasNaming = naming.offer.items.length > 0;
   return (
     <div className="flex flex-col gap-6">
-      {bulk}
-      {isByHand ? (
-        <NamePieces {...naming} onDone={onDone} />
-      ) : (
-        <>
-          {hasNaming && (
-            <button
-              type="button"
-              className={BY_HAND_CLASS}
-              onClick={() => {
-                setIsByHand(true);
-              }}
-            >
-              Add by hand
-            </button>
-          )}
-          <NextAndSkip onDone={onDone} />
-        </>
-      )}
+      {bulk(setDrafts)}
+      {hasNaming && <ByHand naming={naming} />}
+      <button type="button" className={SECONDARY_CLASS} onClick={onDone}>
+        {drafts > 0 ? "Next" : "Skip for now"}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * "Add by hand", which gives way to the naming list under OR NAME THEM
+ * and hands focus to its first control.
+ */
+function ByHand({
+  naming,
+}: Readonly<{ naming: ComponentProps<typeof NamePieces> }>): JSX.Element {
+  const [isOpen, setIsOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isOpen) list.current?.querySelector("button")?.focus();
+  }, [isOpen]);
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        className={SECONDARY_CLASS}
+        onClick={() => {
+          setIsOpen(true);
+        }}
+      >
+        Add by hand
+      </button>
+    );
+  }
+  return (
+    <div ref={list} className="flex flex-col gap-3">
+      <Mono step="xs">Or name them</Mono>
+      <NamePieces {...naming} />
     </div>
   );
 }

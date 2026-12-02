@@ -3,7 +3,7 @@ import { redirect } from "@tanstack/react-router";
 import { garmentCategoryLabels } from "../../../lib/contracts";
 import type { GarmentLink } from "../components/link-fill";
 import { garmentTypeLabels } from "../type-labels";
-import type { DraftRow, DraftState } from "./service";
+import type { DraftRow } from "./service";
 
 /**
  * What the drafts list says (Design 390.4 4b): pure, so every word and
@@ -11,13 +11,24 @@ import type { DraftRow, DraftState } from "./service";
  */
 
 /**
-Each state's tag, in 390.4's words; Mono supplies the capitals.
+ * A row's tag: its state, or NO READS LEFT for a draft pasted past the
+ * runner's reads (395.7), which counts as NEEDS YOU.
+ */
+export type DraftTag = DraftRow["state"] | "no-reads";
+
+/**
+Each tag, in 390.4's and 395.7's words; Mono supplies the capitals.
 */
-export const STATE_TAGS: Readonly<Record<DraftState, string>> = {
+export const STATE_TAGS: Readonly<Record<DraftTag, string>> = {
   filled: "Filled",
   reading: "[Reading]",
   "needs-you": "Needs you",
+  "no-reads": "No reads left",
 };
+
+export function tagOf(row: DraftRow): DraftTag {
+  return row.readsBackAt === undefined ? row.state : "no-reads";
+}
 
 /**
 "5 drafts", the list's heading.
@@ -31,7 +42,7 @@ export function draftsHeading(count: number): string {
  * list holds, in that order, and none it does not.
  */
 export function countLine(rows: readonly DraftRow[]): string {
-  const counted: [DraftState, string][] = [
+  const counted: [DraftRow["state"], string][] = [
     ["filled", "filled"],
     ["reading", "reading"],
     ["needs-you", "needs you"],
@@ -55,8 +66,10 @@ export function rowName(row: DraftRow): string {
 /**
  * A row's MONO sub-line: the page being read, what the read found (its
  * brand, and its type or else its category), or that it found nothing.
+ * None for a draft not read yet (NO READS LEFT): its tag says why.
  */
-export function subLine(row: DraftRow): string {
+export function subLine(row: DraftRow): string | undefined {
+  if (row.readsBackAt !== undefined) return undefined;
   if (row.state === "reading") return "Reading the page";
   const { brand, type, category } = row.values;
   const kind =
@@ -65,6 +78,31 @@ export function subLine(row: DraftRow): string {
       : garmentTypeLabels[type];
   const parts = [brand, kind].filter((part) => part !== undefined);
   return parts.length === 0 ? "Couldn't read the page" : parts.join(" · ");
+}
+
+/**
+ * "Read 5 links": a read button's words for the links it will read
+ * (390.4, 390.5), and "Read links" for none yet.
+ */
+export function readLinksLabel(count: number): string {
+  if (count === 0) return "Read links";
+  return count === 1 ? "Read 1 link" : `Read ${String(count)} links`;
+}
+
+/**
+ * The NO READS LEFT drafts (395.7, Design 398 a guess): how many, and
+ * when the runner's reads come back, the latest should they straddle
+ * windows. None when no draft waits.
+ */
+export function waitingDrafts(
+  rows: readonly DraftRow[],
+): Readonly<{ count: number; until: number }> | undefined {
+  const times = rows
+    .map((row) => row.readsBackAt)
+    .filter((time) => time !== undefined);
+  return times.length === 0
+    ? undefined
+    : { count: times.length, until: Math.max(...times) };
 }
 
 /**

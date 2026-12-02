@@ -25,6 +25,8 @@ import {
   listDrafts,
   pasteDrafts,
   pasteDraftsInput,
+  readWaitingDrafts,
+  type DraftList,
   type DraftReads,
 } from "./drafts";
 import {
@@ -170,28 +172,40 @@ function draftReads(
 /**
 The bulk paste (390.4): each link read and drafted.
 */
-export const pasteDraftsFn = createServerFn({ method: "POST" })
+const pasteDraftsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => pasteDraftsInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
-    const [outcome, viewer] = await Promise.all([
-      pasteDrafts(client, userId, data.text, draftReads(userId, client)),
-      viewerZone(client, userId),
-    ]);
-    return { ...outcome, viewer };
+    return pasteDrafts(client, userId, data.text, draftReads(userId, client));
   });
 
 /**
-The runner's drafts, each with its state and fill; the list polls it.
-*/
+ * The runner's drafts, each with its state and fill, and their clock
+ * zone for when NO READS LEFT ends; the list polls it.
+ */
 export const listDraftsFn = createServerFn({ method: "GET" }).handler(
-  async () => {
+  async (): Promise<DraftList> => {
     const userId = await requireUserId();
     const client = db();
-    return listDrafts(client, userId, draftReads(userId, client));
+    const [drafts, viewer] = await Promise.all([
+      listDrafts(client, userId, draftReads(userId, client)),
+      viewerZone(client, userId),
+    ]);
+    return { drafts, viewer };
   },
 );
+
+/**
+"Read N links" under the NO READS LEFT drafts (395.7, Design 398).
+*/
+const readWaitingDraftsFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => noInput.parse(data))
+  .handler(async () => {
+    const userId = await requireUserId();
+    const client = primaryCoreDb();
+    return readWaitingDrafts(client, userId, draftReads(userId, client));
+  });
 
 /**
 One draft for its page in F; a draft already gone sends the runner back.
@@ -218,7 +232,7 @@ export const addDraftFn = createServerFn({ method: "POST" })
 /**
 "Add N filled pieces": one bounded run, which the page repeats.
 */
-export const addFilledDraftsFn = createServerFn({ method: "POST" })
+const addFilledDraftsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => noInput.parse(data))
   .handler(async () => {
     const userId = await requireUserId();
@@ -227,7 +241,7 @@ export const addFilledDraftsFn = createServerFn({ method: "POST" })
   });
 
 /**
-A draft the runner removes (Design 392, a guess until Round 67).
+A draft the runner removes (Design 392, Round 67).
 */
 export const removeDraftFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => draftIdInput.parse(data))
@@ -235,3 +249,14 @@ export const removeDraftFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     await deleteDraft(primaryCoreDb(), userId, data.draftId);
   });
+
+/**
+ * Bulk paste's server functions as `BulkPaste` takes them, so the
+ * closet's drafts page and P2.5, which both show it, wire it once.
+ */
+export const bulkPasteActions = {
+  paste: (text: string) => pasteDraftsFn({ data: { text } }),
+  list: () => listDraftsFn(),
+  addFilled: () => addFilledDraftsFn({ data: {} }),
+  readWaiting: () => readWaitingDraftsFn({ data: {} }),
+};

@@ -1034,6 +1034,10 @@ export const closetDrafts = /*#__PURE__*/ sqliteTable(
     userId: text("user_id").notNull(),
     url: text("url").notNull(),
     readId: text("read_id"),
+    // When the runner's reads come back (epoch seconds), for a draft
+    // pasted past them: it holds no read until the runner asks for one
+    // (owner, 2026-12-02, Round 67's 395.7).
+    readsBackAt: integer("reads_back_at"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [

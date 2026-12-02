@@ -13,9 +13,12 @@ import {
   draftOrBack,
   draftsHeading,
   draftsPollMs,
+  readLinksLabel,
   rowName,
   STATE_TAGS,
   subLine,
+  tagOf,
+  waitingDrafts,
 } from "../../src/modules/closet/drafts/view";
 
 function row(
@@ -23,6 +26,13 @@ function row(
   values: DraftRow["values"] = {},
 ): DraftRow {
   return { id: "d1", url: "https://shop.example/p/1", state, values };
+}
+
+/**
+A draft out of reads, its reads back at `until`.
+*/
+function waiting(until: number): DraftRow {
+  return { ...row("needs-you"), readsBackAt: until };
 }
 
 describe("the drafts list's words", () => {
@@ -88,17 +98,51 @@ describe("the drafts list's words", () => {
     );
   });
 
-  it("tags each state in 390.4's words", () => {
+  it("tags each state in 390.4's words, and a draft out of reads in 395.7's", () => {
     expect(STATE_TAGS).toStrictEqual({
       filled: "Filled",
       reading: "[Reading]",
       "needs-you": "Needs you",
+      "no-reads": "No reads left",
     });
+    expect(tagOf(row("filled"))).toBe("filled");
+    expect(tagOf(row("reading"))).toBe("reading");
+    expect(tagOf(row("needs-you"))).toBe("needs-you");
+    expect(tagOf(waiting(1))).toBe("no-reads");
+  });
+
+  it("gives a draft out of reads no sub-line: its tag says why", () => {
+    expect(subLine(waiting(1))).toBeUndefined();
+  });
+
+  it("counts a draft out of reads as needing the runner", () => {
+    expect(countLine([waiting(1), row("filled")])).toBe(
+      "1 filled · 1 needs you",
+    );
+  });
+
+  it("counts the links a read button will read", () => {
+    expect(readLinksLabel(0)).toBe("Read links");
+    expect(readLinksLabel(1)).toBe("Read 1 link");
+    expect(readLinksLabel(3)).toBe("Read 3 links");
   });
 
   it("counts the filled pieces on the add-all button", () => {
     expect(addFilledLabel(1)).toBe("Add 1 filled piece");
     expect(addFilledLabel(2)).toBe("Add 2 filled pieces");
+  });
+});
+
+describe("waitingDrafts", () => {
+  it("counts the drafts out of reads, and gives the latest time they come back", () => {
+    expect(
+      waitingDrafts([waiting(90), row("filled"), waiting(120), waiting(60)]),
+    ).toStrictEqual({ count: 3, until: 120 });
+  });
+
+  it("gives nothing when no draft waits on its reads", () => {
+    expect(waitingDrafts([row("needs-you"), row("reading")])).toBeUndefined();
+    expect(waitingDrafts([])).toBeUndefined();
   });
 });
 

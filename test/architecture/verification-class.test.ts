@@ -181,6 +181,7 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   // open to an unconfirmed runner (owner, 2026-12-01).
   "closet/functions.ts pasteDraftsFn": "unconfirmed",
   "closet/functions.ts listDraftsFn": "unconfirmed",
+  "closet/functions.ts readWaitingDraftsFn": "unconfirmed",
   "closet/functions.ts getDraftFn": "unconfirmed",
   "closet/functions.ts addDraftFn": "unconfirmed",
   "closet/functions.ts addFilledDraftsFn": "unconfirmed",

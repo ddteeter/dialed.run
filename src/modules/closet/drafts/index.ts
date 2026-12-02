@@ -10,6 +10,8 @@ export {
   deleteDraft,
   listDrafts,
   pasteDrafts,
+  readWaitingDrafts,
+  type DraftList,
   type DraftReads,
 } from "./service";
 export { draftOrBack } from "./view";

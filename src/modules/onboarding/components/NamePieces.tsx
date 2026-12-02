@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import { useId, useState } from "react";
 
-import { ACTION_PRIMARY, CHIP, Mono } from "../../../ui";
+import { CHIP, Mono } from "../../../ui";
 import type { NameableItem, NamedResult, NamingOffer } from "../naming";
 import type { NameIdentity } from "../inputs";
 import { MoreDisclosure } from "./MoreDisclosure";
@@ -27,7 +27,7 @@ import { NameRowForm } from "./NameRowForm";
  * absent — not empty. One flat list, closet order."*
  *
  * **Never a gate** (rule 04). The counter is a fraction, not a quota;
- * Next is live at zero named. O3 can say "enough to start" because six
+ * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because six
  * taps is a real threshold for a first call — naming changes nothing about
  * whether the app works today.
  */
@@ -39,7 +39,6 @@ export function NamePieces({
   brandOptions,
   onBrandInput,
   modelOptions,
-  onDone,
 }: Readonly<{
   offer: NamingOffer;
   nameGarment: (input: {
@@ -54,11 +53,6 @@ export function NamePieces({
   This brand's known products — design's chips, "typed only if none fit".
   */
   modelOptions: readonly string[];
-  /**
-   * Both Next and Skip land on P3 (rule 06); the screen does not care
-   * which, and never reappears either way.
-   */
-  onDone: () => void;
 }>): JSX.Element {
   const [naming, setNaming] = useState<string>();
   const [named, setNamed] = useState<ReadonlyMap<string, NamedResult>>(
@@ -127,38 +121,6 @@ export function NamePieces({
           {namedCount} of {offer.totalCount} named
         </Mono>
       </div>
-
-      <NextAndSkip onDone={onDone} />
-    </div>
-  );
-}
-
-/**
- * Next is a plain button rather than a submit: nothing is saved here.
- *
- * Each row saves itself the moment it is named, so this screen has no
- * pending payload and no failure of its own — which is also why it cannot
- * gate. Skip is O3's underlined text, and both land on P3 (rule 06).
- */
-export function NextAndSkip({
-  onDone,
-}: Readonly<{ onDone: () => void }>): JSX.Element {
-  return (
-    <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={onDone}
-        className={`target ${ACTION_PRIMARY}`}
-      >
-        Next
-      </button>
-      <button
-        type="button"
-        onClick={onDone}
-        className="target cursor-pointer self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4"
-      >
-        Skip for now
-      </button>
     </div>
   );
 }

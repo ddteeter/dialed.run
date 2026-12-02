@@ -1,11 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { BulkPaste } from "../../modules/closet/drafts/components/BulkPaste";
 import {
-  addFilledDraftsFn,
+  bulkPasteActions,
   listDraftsFn,
-  pasteDraftsFn,
 } from "../../modules/closet/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -24,14 +23,18 @@ export const Route = createFileRoute("/closet/drafts/")({
 
 function DraftsPage() {
   const [drafts, bell] = Route.useLoaderData();
+  // 392's "Draft removed.", from the navigation the remove made: history
+  // state, which a link cannot carry.
+  const removed = useLocation({
+    select: (location) => location.state.draftRemoved,
+  });
   return (
     <BelledLayout {...bell}>
       <Page title="Paste several links">
         <BulkPaste
           initial={drafts}
-          paste={(text) => pasteDraftsFn({ data: { text } })}
-          list={() => listDraftsFn()}
-          addFilled={() => addFilledDraftsFn({ data: {} })}
+          {...bulkPasteActions}
+          removed={removed}
         />
       </Page>
     </BelledLayout>

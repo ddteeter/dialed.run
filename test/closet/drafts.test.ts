@@ -15,9 +15,10 @@ import {
   deleteDraft,
   DRAFT_REMOVED,
   listDrafts,
-  OPEN_DRAFTS_CAP,
   pasteDrafts,
+  readWaitingDrafts,
 } from "../../src/modules/closet/drafts/service";
+import { OPEN_DRAFTS_CAP } from "../../src/modules/closet/drafts/lines";
 import type {
   LinkRead,
   StartingValues,
@@ -74,6 +75,26 @@ async function draftsOf(userId: string) {
 }
 
 /**
+The runner's drafts with when their reads come back, by link.
+*/
+async function waitingOf(userId: string) {
+  const rows = await primaryCoreDb()
+    .select({
+      url: closetDrafts.url,
+      readId: closetDrafts.readId,
+      readsBackAt: closetDrafts.readsBackAt,
+    })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId))
+    .orderBy(closetDrafts.url);
+  return rows.map((row) => ({
+    url: row.url,
+    readId: row.readId ?? undefined,
+    readsBackAt: row.readsBackAt ?? undefined,
+  }));
+}
+
+/**
 `count` drafts for the runner, inserted in runs D1 will take.
 */
 async function seedMany(userId: string, count: number) {
@@ -93,11 +114,12 @@ async function seedDraft(
   url: string,
   readId: string | undefined,
   createdAt = NOW,
+  readsBackAt?: number,
 ) {
   const id = newUlid();
   await primaryCoreDb()
     .insert(closetDrafts)
-    .values({ id, userId, url, readId, createdAt });
+    .values({ id, userId, url, readId, readsBackAt, createdAt });
   return id;
 }
 
@@ -158,7 +180,7 @@ describe("pasteDrafts", () => {
     expect(await draftsOf(userId)).toHaveLength(2);
   });
 
-  it("leaves a link past the runner's reads in the box, with when they come back, and reads the rest", async () => {
+  it("drafts a link past the runner's reads with no read and when they come back, and reads the rest", async () => {
     const userId = newUlid();
     const fake = reads({
       answers: {
@@ -173,19 +195,19 @@ describe("pasteDrafts", () => {
       fake,
       NOW,
     );
-    expect(outcome.noReadsLeft).toStrictEqual({
-      lines: [link("b"), link("d")],
-      until: NOW + 90,
-    });
-    expect(outcome.drafted).toBe(2);
+    expect(outcome).toStrictEqual({ drafted: 4, notLinks: [], noRoom: [] });
     expect(fake.asked).toStrictEqual([
       link("a"),
       link("b"),
       link("c"),
       link("d"),
     ]);
-    const drafted = await draftsOf(userId);
-    expect(drafted.map((row) => row.url)).toStrictEqual([link("a"), link("c")]);
+    expect(await waitingOf(userId)).toStrictEqual([
+      { url: link("a"), readId: readOf(link("a")), readsBackAt: undefined },
+      { url: link("b"), readId: undefined, readsBackAt: NOW + 60 },
+      { url: link("c"), readId: readOf(link("c")), readsBackAt: undefined },
+      { url: link("d"), readId: undefined, readsBackAt: NOW + 90 },
+    ]);
   });
 
   it("drafts a denied or failed read with no read, for the runner", async () => {
@@ -404,6 +426,28 @@ describe("listDrafts", () => {
     ]);
   });
 
+  it("lists a draft out of reads as NEEDS YOU, with when its reads come back", async () => {
+    const userId = newUlid();
+    const draftId = await seedDraft(
+      userId,
+      link("waiting"),
+      undefined,
+      NOW,
+      NOW + 60,
+    );
+    const fake = reads();
+    expect(await listDrafts(primaryCoreDb(), userId, fake, NOW)).toStrictEqual([
+      {
+        id: draftId,
+        url: link("waiting"),
+        state: "needs-you",
+        values: {},
+        readsBackAt: NOW + 60,
+      },
+    ]);
+    expect(fake.filled).toStrictEqual([]);
+  });
+
   it("holds a filled read with no category for the runner", async () => {
     const userId = newUlid();
     await seedDraft(userId, link("loose"), "r1");
@@ -522,6 +566,73 @@ describe("addFilledDrafts past a denied link", () => {
     const pieces = await piecesOf(userId);
     expect(pieces.map((piece) => piece.link)).toStrictEqual([link("fine")]);
     expect(await draftsOf(userId)).toStrictEqual([{ url, readId: "denied" }]);
+  });
+});
+
+describe("readWaitingDrafts", () => {
+  it("reads the drafts whose reads came back, the runner's own, oldest first", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("b-back"), undefined, NOW - 10, NOW);
+    await seedDraft(userId, link("a-back"), undefined, NOW - 5, NOW - 1);
+    await seedDraft(userId, link("not-yet"), undefined, NOW, NOW + 1);
+    await seedDraft(userId, link("read"), "r1", NOW);
+    const stranger = newUlid();
+    await seedDraft(stranger, link("theirs"), undefined, NOW, NOW - 1);
+    const fake = reads();
+    expect(
+      await readWaitingDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ read: 2 });
+    expect(fake.asked).toStrictEqual([link("b-back"), link("a-back")]);
+    expect(await waitingOf(userId)).toStrictEqual([
+      { url: link("a-back"), readId: readOf(link("a-back")), readsBackAt: undefined },
+      { url: link("b-back"), readId: readOf(link("b-back")), readsBackAt: undefined },
+      { url: link("not-yet"), readId: undefined, readsBackAt: NOW + 1 },
+      { url: link("read"), readId: "r1", readsBackAt: undefined },
+    ]);
+    expect(await waitingOf(stranger)).toStrictEqual([
+      { url: link("theirs"), readId: undefined, readsBackAt: NOW - 1 },
+    ]);
+  });
+
+  it("keeps a draft the reads still cannot cover out of reads, with the new time", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("a"), undefined, NOW, NOW - 1);
+    const fake = reads({
+      answers: {
+        [link("a")]: { state: "unread", reason: "over-limit", until: NOW + 99 },
+      },
+    });
+    expect(
+      await readWaitingDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ read: 0 });
+    expect(await waitingOf(userId)).toStrictEqual([
+      { url: link("a"), readId: undefined, readsBackAt: NOW + 99 },
+    ]);
+  });
+
+  it("reads nothing twice when pressed again, and nothing with none waiting", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("a"), undefined, NOW, NOW);
+    const fake = reads();
+    await readWaitingDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(
+      await readWaitingDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ read: 0 });
+    expect(fake.asked).toStrictEqual([link("a")]);
+  });
+
+  it("lands a failed read with no read and out of NO READS LEFT, for the runner", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("a"), undefined, NOW, NOW);
+    const fake = reads({
+      answers: { [link("a")]: { state: "unread", reason: "failed" } },
+    });
+    expect(
+      await readWaitingDrafts(primaryCoreDb(), userId, fake, NOW),
+    ).toStrictEqual({ read: 0 });
+    expect(await waitingOf(userId)).toStrictEqual([
+      { url: link("a"), readId: undefined, readsBackAt: undefined },
+    ]);
   });
 });
 

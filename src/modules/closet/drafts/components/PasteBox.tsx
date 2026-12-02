@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import {
@@ -10,49 +10,31 @@ import {
   TextAreaField,
   useFormSubmit,
 } from "../../../../ui";
-import { viewerClockDayLabel } from "../../../../lib/dates";
-import { nowSeconds } from "../../../../lib/now";
 import { pasteDraftsInput } from "../inputs";
 import { linesOf } from "../lines";
-import type { PasteAnswer } from "../service";
+import type { PasteOutcome } from "../service";
+import { readLinksLabel } from "../view";
 
 /**
  * The button's words (390.4, 390.5): "Read links" over an empty box, and
  * the count of links once there are some, blanks and repeats skipped.
  */
 export function readLabel(text: string): string {
-  const count = linesOf(text).links.length;
-  if (count === 0) return "Read links";
-  return count === 1 ? "Read 1 link" : `Read ${String(count)} links`;
+  return readLinksLabel(linesOf(text).links.length);
 }
 
 /**
  * What a paste leaves in the box, each group under its own words (390.4,
- * and the owner's for the two 390 did not draw, 2026-12-01).
+ * and the owner's for the one 390 did not draw, 2026-12-01 and
+ * 2026-12-02). A link past the runner's reads is a draft now (395.7), so
+ * it leaves nothing here.
  */
-function leftOverGroups(outcome: PasteAnswer) {
-  const noReads = outcome.noReadsLeft;
+function leftOverGroups(outcome: PasteOutcome) {
   return [
     {
       key: "not-links",
       lines: outcome.notLinks,
       heading: <p className="m-0 text-small">These lines aren&apos;t links.</p>,
-    },
-    {
-      key: "no-reads",
-      lines: noReads?.lines ?? [],
-      // The reads are a 24-hour window from the first, so the time is the
-      // window's end on the runner's clock (owner, 2026-12-01, on #1421).
-      heading: noReads && (
-        <>
-          <Mono step="xs">No reads left</Mono>
-          <p className="m-0 text-small">
-            You can read these at{" "}
-            {viewerClockDayLabel(noReads.until, outcome.viewer, nowSeconds())},
-            or add them by hand.
-          </p>
-        </>
-      ),
     },
     {
       key: "no-room",
@@ -61,7 +43,7 @@ function leftOverGroups(outcome: PasteAnswer) {
         <>
           <p className="m-0 text-small font-semibold">These didn&apos;t fit.</p>
           <p className="m-0 text-small">
-            Up to 50 a paste, and 100 drafts at once. Add or clear some, then
+            Up to 50 a paste, and 100 drafts at once. Add or remove some, then
             read these.
           </p>
         </>
@@ -72,7 +54,7 @@ function leftOverGroups(outcome: PasteAnswer) {
 
 function LeftOver({
   outcome,
-}: Readonly<{ outcome: PasteAnswer | undefined }>): ReactNode {
+}: Readonly<{ outcome: PasteOutcome | undefined }>): ReactNode {
   if (outcome === undefined) return undefined;
   return leftOverGroups(outcome).map((group) => (
     <div key={group.key} data-part={group.key} className="flex flex-col gap-1">
@@ -93,21 +75,31 @@ function LeftOver({
  * "Product links" box and its button. A paste drafts what it can read;
  * every line it could not take stays in the box, under why, for the
  * runner to fix or read again.
+ *
+ * **At 100 drafts the button is off** (owner, 2026-12-02): `aria-disabled`
+ * with the sentence that says why as its description, never `disabled`,
+ * and the press does nothing. The box stays editable.
  */
 export function PasteBox({
   paste,
   onPasted,
+  isFull,
   children,
 }: Readonly<{
-  paste: (text: string) => Promise<PasteAnswer>;
-  onPasted: (outcome: PasteAnswer) => void | Promise<void>;
+  paste: (text: string) => Promise<PasteOutcome>;
+  onPasted: (outcome: PasteOutcome) => void | Promise<void>;
+  /**
+  The runner holds `OPEN_DRAFTS_CAP` drafts already.
+  */
+  isFull: boolean;
   /**
   What sits between the heading and the box: P2.5's sentence.
   */
   children?: ReactNode;
 }>): JSX.Element {
   const [text, setText] = useState("");
-  const [outcome, setOutcome] = useState<PasteAnswer | undefined>();
+  const [outcome, setOutcome] = useState<PasteOutcome | undefined>();
+  const fullId = useId();
   const form = useFormSubmit({
     schema: pasteDraftsInput,
     action: (values) => paste(values.text),
@@ -117,13 +109,7 @@ export function PasteBox({
         : `${String(done.drafted)} drafts added.`,
     onSuccess: async (done) => {
       setOutcome(done);
-      setText(
-        [
-          ...done.notLinks,
-          ...(done.noReadsLeft?.lines ?? []),
-          ...done.noRoom,
-        ].join("\n"),
-      );
+      setText([...done.notLinks, ...done.noRoom].join("\n"));
       await onPasted(done);
     },
   });
@@ -136,7 +122,7 @@ export function PasteBox({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.submit({ text });
+        if (!isFull) void form.submit({ text });
       }}
     >
       <FormStatus>{form.status}</FormStatus>
@@ -173,7 +159,13 @@ export function PasteBox({
         pendingLabel="Reading"
         pending={form.pending}
         tone="ink"
+        off={isFull ? { describedBy: fullId } : undefined}
       />
+      {isFull && (
+        <p id={fullId} className="m-0 text-small">
+          You have 100 drafts. Add or remove some first.
+        </p>
+      )}
     </form>
   );
 }

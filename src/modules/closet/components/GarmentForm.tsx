@@ -228,6 +228,11 @@ export interface GarmentFormProps {
    * `BackToCloset` so this form needs no router of its own.
    */
   back?: ReactNode;
+  /**
+   * What sits under the submit: a draft's "Remove draft" (Design 392),
+   * handed in by the route that can remove it.
+   */
+  afterSubmit?: ReactNode;
   initial?: Partial<GarmentFormValues> | undefined;
   /**
    * Edit's reading of the stored piece (round 43 #93–94): the link error
@@ -676,6 +681,7 @@ export function GarmentForm({
         pendingLabel={pendingLabel}
         pending={form.pending}
       />
+      {opening.afterSubmit}
     </form>
   );
 

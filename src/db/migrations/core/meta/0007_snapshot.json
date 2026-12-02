@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "be5c3d6d-1b56-43c1-985a-fd7a823fe16d",
+  "id": "85fb9e6c-2181-4d42-b2a7-3e52b1c826d0",
   "prevId": "5036602b-006a-40b3-9298-08f006426ccd",
   "tables": {
     "access_asks": {
@@ -383,6 +383,13 @@
         "read_id": {
           "name": "read_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reads_back_at": {
+          "name": "reads_back_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

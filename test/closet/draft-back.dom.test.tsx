@@ -9,7 +9,10 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DraftBack } from "../../src/modules/closet/drafts/components/DraftBack";
+import {
+  DraftBack,
+  RemoveDraft,
+} from "../../src/modules/closet/drafts/components/DraftBack";
 import { PasteSeveral } from "../../src/modules/closet/drafts/components/PasteSeveral";
 
 async function renderInRouter(node: ReactNode) {
@@ -24,19 +27,22 @@ async function renderInRouter(node: ReactNode) {
 
 describe("DraftBack", () => {
   it("leads back to the drafts", async () => {
-    await renderInRouter(<DraftBack remove={vi.fn()} onRemoved={vi.fn()} />);
+    await renderInRouter(<DraftBack />);
     const back = await screen.findByRole("link", { name: "Drafts" });
     expect(back).toHaveAttribute("href", "/closet/drafts");
     expect(back).toHaveClass("target");
+    expect(screen.queryByRole("button")).toBeNull();
   });
+});
 
-  it("removes the draft, then leaves", async () => {
+describe("RemoveDraft (392)", () => {
+  it("removes the draft with no confirm, then leaves", async () => {
     const remove = vi.fn(() => Promise.resolve());
     const onRemoved = vi.fn(() => Promise.resolve());
-    await renderInRouter(<DraftBack remove={remove} onRemoved={onRemoved} />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Remove draft" }),
-    );
+    await renderInRouter(<RemoveDraft remove={remove} onRemoved={onRemoved} />);
+    const button = await screen.findByRole("button", { name: "Remove draft" });
+    expect(button).toHaveClass("target", "underline");
+    await userEvent.click(button);
     await waitFor(() => {
       expect(onRemoved).toHaveBeenCalledTimes(1);
     });
@@ -46,7 +52,7 @@ describe("DraftBack", () => {
   it("says the draft is still there when removing fails, and stays", async () => {
     const onRemoved = vi.fn();
     await renderInRouter(
-      <DraftBack
+      <RemoveDraft
         remove={vi.fn(() => Promise.reject(new Error("boom")))}
         onRemoved={onRemoved}
       />,
