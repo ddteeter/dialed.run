@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -22,15 +22,17 @@ export const Route = createFileRoute("/runs/strava")({
 function StravaPage() {
   const { data: strava, bell } = Route.useLoaderData();
   const { again } = Route.useSearch();
+  const router = useRouter();
 
   return (
     <BelledLayout {...bell}>
       <Page title="Strava" width="column" focusTitle={again === true}>
         <StravaConnect
           configured={strava.configured}
-          connected={strava.connected}
+          status={strava}
           runCount={strava.runCount}
-          disconnect={() => disconnectStravaFn({ data: {} })}
+          disconnect={disconnectStravaFn}
+          onStale={() => void router.invalidate()}
         />
       </Page>
     </BelledLayout>

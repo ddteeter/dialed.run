@@ -700,7 +700,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       "the runner's own run's start, set to the time sent and held to its day",
   },
   "runs/functions.ts completeStravaConnectFn": "claim",
-  "runs/functions.ts disconnectStravaFn": { open: 1408 },
+  "runs/functions.ts disconnectStravaFn": {
+    seen: ["disconnectStravaInput", "connectedAt"],
+  },
   "runs/functions.ts deleteRunFn": {
     idempotent: "deletes by id, and a deleted run can't come back",
   },

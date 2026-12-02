@@ -12,6 +12,7 @@ import { z } from "zod";
 import { manualSkySchema, runDraftSchema } from "../../lib/contracts";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
+import { seenTimeSchema } from "../../lib/seen-revision";
 import { SET_CONDITION_BANDS } from "./run-conditions";
 import { RUNS_LISTED } from "./run-months";
 import { ImportUploadError, MAX_IMPORT_BYTES } from "./upload-limits";
@@ -98,6 +99,15 @@ export const retimeRunInput = z.object({
   // second move. How far it may be from the old one is the service's rule,
   // because only the service knows the old one.
   startedAt: typedStart,
+});
+
+/**
+ * T3's Disconnect (#1408): when the connection the page showed was made,
+ * or null for one made before that was kept. A reconnect makes a new one,
+ * which a late Disconnect leaves.
+ */
+export const disconnectStravaInput = z.object({
+  connectedAt: seenTimeSchema.nullable(),
 });
 
 /**

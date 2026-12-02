@@ -36,6 +36,8 @@ import { stravaOriginSchema } from "../../../lib/strava-origin";
 import type { StravaOrigin } from "../../../lib/strava-origin";
 import { gaveUpClearPrefix } from "../../ops/gave-up";
 import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { StravaApiError } from "./api";
 import type { StravaApi, StravaConfig } from "./api";
 import { disconnectedEmail, revocationOf, type Owe } from "./deauthorize";
@@ -249,8 +251,29 @@ export async function isStravaConnected(
 export async function stravaStatusOf(
   db: CoreDb,
   userId: string,
-): Promise<{ connected: boolean }> {
-  return { connected: (await getStravaConnection(db, userId)) !== undefined };
+): Promise<StravaStatus> {
+  const row = await getStravaConnection(db, userId);
+  return row === undefined
+    ? { connected: false }
+    : { connected: true, connectedAt: row.connectedAt };
+}
+
+/**
+ * T1 or T3: whether this runner is connected, and if so the connection
+ * as T3 shows it, for its Disconnect to hold to.
+ */
+export type StravaStatus =
+  | { readonly connected: false }
+  | ({ readonly connected: true } & ConnectionShown);
+
+/**
+ * The connection a page showed, by when it was made (#1408): T3's
+ * Disconnect is held to it. A reconnect makes a new one, which a late
+ * Disconnect leaves. A connection made before `connected_at` existed has
+ * none, and is shown as such.
+ */
+export interface ConnectionShown {
+  readonly connectedAt: number | null;
 }
 
 /**
@@ -434,10 +457,16 @@ export async function disconnectStravaAndTell(
   userId: string,
   captureException: (error: unknown, context: Record<string, string>) => void,
   owe: Owe,
+  shown: ConnectionShown,
 ): Promise<void> {
-  await disconnect(db, queue, userId, captureException, () => [
-    owe(disconnectedEmail(userId, nowSeconds())),
-  ]);
+  await disconnect(
+    db,
+    queue,
+    userId,
+    captureException,
+    () => [owe(disconnectedEmail(userId, nowSeconds()))],
+    shown,
+  );
 }
 
 async function disconnect(
@@ -446,17 +475,31 @@ async function disconnect(
   userId: string,
   captureException: (error: unknown, context: Record<string, string>) => void,
   told: () => ReturnType<Owe>[],
+  shown?: ConnectionShown,
 ): Promise<void> {
+  // None: a retry of a disconnect that landed, or Strava's side took it.
   const connection = await getStravaConnection(db, userId);
   if (connection === undefined) return;
 
   const revocationId = newUlid();
-  const theirs = eq(stravaConnections.userId, userId);
-  await db.batch([
+  const mine = eq(stravaConnections.userId, userId);
+  // The runner's own press is held to the connection the page showed
+  // (#1408); a deletion's takes whatever is there.
+  const theirs =
+    shown === undefined
+      ? mine
+      : sql`${mine} and ${stravaConnections.connectedAt} is ${shown.connectedAt}`;
+  const removed = await runGuarded(db, [
     // Revokes the row the delete below removes, read when the batch runs,
     // whatever was read above.
     revocationOf(db, revocationId, nowSeconds(), theirs),
-    db.delete(stravaConnections).where(theirs),
+    // A miss writes nothing: no revoke, and no email for a grant that
+    // stands.
+    ...guarded(
+      db,
+      db.delete(stravaConnections).where(theirs),
+      "strava-connection-shown",
+    ),
     // The athlete's dead-lettered reminders on the Desk hold their Strava
     // ids (R-142); a runner who disconnects, or leaves, takes them along.
     gaveUpClearPrefix(
@@ -466,6 +509,7 @@ async function disconnect(
     ),
     ...told(),
   ]);
+  if (!removed.ok) throw changedSinceLoaded();
 
   // Fast path. If it fails the row stays, and the daily digest re-dispatches
   // it — so this is an optimisation, not the guarantee.

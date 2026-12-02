@@ -12,6 +12,8 @@ import {
   StravaConsent,
   useControlAction,
 } from "../../../../ui";
+import { whileFresh } from "../../../../lib/seen-revision";
+import type { ConnectionShown, StravaStatus } from "../oauth";
 
 /**
  * The server functions, handed in rather than imported.
@@ -24,12 +26,19 @@ import {
  */
 export interface StravaConnectProps {
   configured: boolean;
-  connected: boolean;
+  /**
+  T1 or T3, and on T3 the connection Disconnect is held to (#1408).
+  */
+  status: StravaStatus;
   /**
   How many runs the runner has — what T3b promises is kept.
   */
   runCount: number;
-  disconnect: () => Promise<unknown>;
+  disconnect: (input: { data: ConnectionShown }) => Promise<unknown>;
+  /**
+  Reads the page again when a Disconnect was refused for a reconnect since.
+  */
+  onStale?: (() => void) | undefined;
 }
 
 /**
@@ -56,14 +65,16 @@ const DISCONNECT_LINK =
  */
 export function StravaConnect({
   configured,
-  connected,
+  status,
   runCount,
   disconnect,
+  onStale,
 }: Readonly<StravaConnectProps>): JSX.Element | undefined {
   const [isConfirming, setIsConfirming] = useState(false);
   const cut = useControlAction({
     kicker: "Still connected",
-    action: disconnect,
+    action: (shown: ConnectionShown) =>
+      whileFresh(() => disconnect({ data: shown }), onStale),
     onSuccess: () => {
       globalThis.location.reload();
     },
@@ -71,7 +82,7 @@ export function StravaConnect({
 
   if (!configured) return undefined;
 
-  if (!connected) {
+  if (!status.connected) {
     return (
       <div className="flex flex-col gap-3">
         {/* R39's T1: one line under the title, then the consent (Round
@@ -124,7 +135,7 @@ export function StravaConnect({
               type="button"
               {...inFlight(cut.pending)}
               onClick={() => {
-                void cut.run();
+                void cut.run({ connectedAt: status.connectedAt });
               }}
               className={`target ${INK_PILL}`}
             >
