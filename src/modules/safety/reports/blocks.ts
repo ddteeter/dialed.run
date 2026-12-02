@@ -25,7 +25,8 @@ import { heldDelete } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
-import { keyRow, keyedTarget } from "../../ops/create-keys";
+import { keyRow } from "../../ops/create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { counted } from "../limits";
 
 function db() {
@@ -60,16 +61,6 @@ export async function blockRunner(
 ): Promise<void> {
   if (blockerId === blockedId) throw new SelfBlockError();
   const database = primaryCoreDb();
-  const press =
-    key === undefined
-      ? undefined
-      : { userId: blockerId, kind: "block" as const, key };
-  if (
-    press !== undefined &&
-    (await keyedTarget(database, press)) !== undefined
-  ) {
-    return;
-  }
   // The pair's follows, in either direction. Built before the batch so the
   // predicate is not nested inside the batch call.
   const pairFollows = or(
@@ -81,7 +72,7 @@ export async function blockRunner(
   // SA-L02: a block ends the pair's follows, both ways, in the same batch,
   // so a block never stands beside a follow it should have ended; and only
   // a block that stands, so one of an invented id (design 232) ends nothing.
-  await database.batch([
+  const writes = [
     // Drizzle names every column of `blocks`, in the table's order.
     // batch-unguarded -- the delete after it is held to a block standing,
     // so one that did not land ends no follows unless one already stood
@@ -94,17 +85,27 @@ export async function blockRunner(
     // batch-unguarded -- a pair with no follow between them has none to end,
     // and they end only where the block before it stands (`blockStands`)
     database.delete(follows).where(and(pairFollows, blockStands)),
-    ...(press === undefined
-      ? []
-      : [
-          // batch-unguarded -- a runner who is not there was blocked by
-          // nothing, so the key names nothing either (`runnerExists`)
-          keyRow(database, {
-            ...press,
-            targetId: blockedId,
-            while: runnerExists,
-          }),
-        ]),
+  ] as const;
+  if (key === undefined) {
+    await database.batch(writes);
+    return;
+  }
+  // The press's key first, and guarded: a press already answered, even
+  // by a twin that ran alongside this one, writes nothing at all, and nor
+  // does one for a runner who is not there (`runnerExists`).
+  await runGuarded(database, [
+    ...guarded(
+      database,
+      keyRow(database, {
+        userId: blockerId,
+        kind: "block",
+        key,
+        targetId: blockedId,
+        while: runnerExists,
+      }),
+      "block-press",
+    ),
+    ...writes,
   ]);
 }
 

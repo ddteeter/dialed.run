@@ -345,6 +345,62 @@ describe("what Deny sends", () => {
     expect(again).toBe(first);
   });
 
+  it("sends a fresh key once the form is edited after a failure, so the edit is its own press (#1405)", async () => {
+    const deny = vi
+      .fn<DenyFn>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ denied: true });
+    const { user } = await renderDomains({ deny });
+    await fillIn(user, "first.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+    await screen.findByRole("button", { name: "Try again" });
+    await user.clear(screen.getByLabelText("Domain", { exact: true }));
+    await user.type(
+      screen.getByLabelText("Domain", { exact: true }),
+      "second.example",
+    );
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny second.example" }),
+    );
+
+    await waitFor(() => {
+      expect(deny).toHaveBeenCalledTimes(2);
+    });
+    // The first may have landed with its answer lost: its key would
+    // answer the second as done, and second.example would stay allowed.
+    const [first, second] = keysSentBy(deny);
+    expect(second).not.toBe(first);
+  });
+
+  it("sends a fresh key once the reason is edited after a failure", async () => {
+    const deny = vi
+      .fn<DenyFn>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ denied: true });
+    const { user } = await renderDomains({ deny });
+    await fillIn(user, "first.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+    await screen.findByRole("button", { name: "Try again" });
+    await fillIn(user, "", " and spam");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+
+    await waitFor(() => {
+      expect(deny).toHaveBeenCalledTimes(2);
+    });
+    const [first, second] = keysSentBy(deny);
+    expect(second).not.toBe(first);
+  });
+
   it("sends a fresh key once a denial lands, so the next one is its own (#1405)", async () => {
     const deny = vi.fn<DenyFn>(() => Promise.resolve({ denied: true }));
     const { user } = await renderDomains({ deny });

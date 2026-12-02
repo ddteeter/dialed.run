@@ -61,8 +61,9 @@ function DenyDomainForm({
   const [reason, setReason] = useState("");
   const [asked, setAsked] = useState<string | undefined>();
   const focusCancel = useFocusWhen(true);
-  // One key for every try of a denial, and a fresh one once it lands
-  // (law 8b, #1405).
+  // One key for every try of a denial, and a fresh one once it lands or
+  // the form is edited (law 8b, #1405): an edited form is another press,
+  // which the first press's key would answer as done.
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
@@ -124,6 +125,7 @@ function DenyDomainForm({
         onChange={(value) => {
           setDomain(value);
           setAsked(undefined);
+          rotate();
         }}
         field={form.field}
         error={form.fieldErrors.domain}
@@ -137,6 +139,7 @@ function DenyDomainForm({
         onChange={(value) => {
           setReason(value);
           setAsked(undefined);
+          rotate();
         }}
         field={form.field}
         error={form.fieldErrors.reason}

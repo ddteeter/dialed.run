@@ -23,7 +23,8 @@ import { inJsonList } from "../../../lib/sql/json-list";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 
-import { keyRow, keyedTarget } from "../../ops/create-keys";
+import { keyRow } from "../../ops/create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { isPublicSuffix, PublicSuffixError } from "./public-suffix";
 
 type Db = ReturnType<typeof drizzle>;
@@ -190,32 +191,33 @@ export async function denyDomain(
   const domain = typedSite(domainOrUrl);
   if (isPublicSuffix(domain)) throw new PublicSuffixError(domain);
   const database = primaryCoreDb();
-  const press =
-    key === undefined
-      ? undefined
-      : { userId: addedBy, kind: "domain_deny" as const, key };
-  // A press whose key is kept already landed (design 324, #1405): its late
-  // duplicate, after another operator's Undeny, denies nothing again.
-  if (
-    press !== undefined &&
-    (await keyedTarget(database, press)) !== undefined
-  ) {
+  // batch-unguarded -- a domain denied already stays denied, and a press's
+  // key is kept beside it all the same
+  const denial = database
+    .insert(domainDenylist)
+    .values({ domain, addedBy, reason, createdAt: nowSeconds() })
+    .onConflictDoNothing();
+  if (key === undefined) {
+    await denial;
     return;
   }
-  await database.batch([
-    // batch-unguarded -- a domain denied already stays denied, and this
-    // press's key is kept beside it all the same
-    database
-      .insert(domainDenylist)
-      .values({ domain, addedBy, reason, createdAt: nowSeconds() })
-      .onConflictDoNothing(),
-    ...(press === undefined
-      ? []
-      : [
-          // batch-unguarded -- `while` is always true: the key is the
-          // press's, whichever denial of the domain stands
-          keyRow(database, { ...press, targetId: domain, while: sql`1` }),
-        ]),
+  // The press's key first, and guarded (design 324, #1405): a press
+  // already answered, even by a twin that ran alongside this one, denies
+  // nothing again, so its late duplicate after another operator's Undeny
+  // leaves the domain allowed.
+  await runGuarded(database, [
+    ...guarded(
+      database,
+      keyRow(database, {
+        userId: addedBy,
+        kind: "domain_deny",
+        key,
+        targetId: domain,
+        while: sql`1`,
+      }),
+      "domain-deny-press",
+    ),
+    denial,
   ]);
 }
 
