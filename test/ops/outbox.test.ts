@@ -27,11 +27,12 @@ import {
   OUTBOX_FAST_PATH_GRACE_S,
   OUTBOX_TERMINAL_ATTEMPTS,
   outboxInsert,
+  oweFastPathed,
   oweOutbox,
   settleOutbox,
   stillDueOf,
 } from "../../src/modules/ops/outbox/outbox";
-import { outboxKinds } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage, outboxKinds } from "../../src/lib/sql/outbox";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { productLinkHandler } from "../../src/modules/closet/product-link";
 import {
@@ -55,6 +56,16 @@ const LINK_CAP = OUTBOX_DRAIN_CAPS.get("product_link");
 
 function db() {
   return primaryCoreDb();
+}
+
+function operatorMail(key: string) {
+  return operatorEmailMessage(
+    {
+      to: { userId: "op" },
+      template: { kind: "removal_reminder_summary", count: 1 },
+    },
+    key,
+  );
 }
 
 function photoDelete(
@@ -164,6 +175,25 @@ describe("outboxInsert", () => {
     expect(await rowById(debt.id)).toMatchObject({
       kind: "product_link",
       nextAttemptAt: NOW,
+    });
+  });
+
+  it("makes an operator's email due at once, unless its writer settles it by a fast path (#1220)", async () => {
+    const scheduled = oweOutbox(operatorMail("scheduled"));
+    const fastPathed = oweFastPathed(operatorMail("fast-pathed"));
+    expect(fastPathed).toMatchObject({
+      hasFastPath: true,
+      notBefore: undefined,
+    });
+    expect(fastPathed.id).not.toBe(scheduled.id);
+
+    await outboxInsert(db(), scheduled, NOW);
+    await outboxInsert(db(), fastPathed, NOW);
+
+    expect(await rowById(scheduled.id)).toMatchObject({ nextAttemptAt: NOW });
+    expect(await rowById(fastPathed.id)).toMatchObject({
+      dedupeKey: "fast-pathed",
+      nextAttemptAt: NOW + OUTBOX_FAST_PATH_GRACE_S,
     });
   });
 

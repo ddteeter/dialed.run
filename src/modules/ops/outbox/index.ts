@@ -9,6 +9,7 @@ export {
   drainOutbox,
   outboxInsert,
   outboxInsertWhere,
+  oweFastPathed,
   oweOutbox,
   settleOutbox,
   stillDueOf,

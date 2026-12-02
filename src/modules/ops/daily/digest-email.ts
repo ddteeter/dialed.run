@@ -34,7 +34,7 @@ import {
   todayCounts,
   type TodayCounts,
 } from "../desk";
-import { outboxInsert, oweOutbox, type OutboxDebtOf } from "../outbox";
+import { outboxInsert, oweFastPathed, type OutboxDebtOf } from "../outbox";
 import { settleOwedEmail } from "../owed-email";
 import { captureException } from "../sentry";
 
@@ -138,7 +138,9 @@ export async function oweDigestEmail(
   const debts = admins
     .filter((userId) => confirmed.has(userId))
     .map((userId) =>
-      oweOutbox(
+      // Sent by the fast path below, so its row waits out the grace: a
+      // drain in the meantime must not send it too (#1220).
+      oweFastPathed(
         operatorEmailMessage(
           { to: { userId }, template },
           `digest:${template.day}:${userId}`,

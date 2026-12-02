@@ -172,7 +172,9 @@ const email = z.object({
  * 40-hour reminder, a removal request's alert, the takedown valve's.
  * Its own kind so that its own cap is drained first, ahead of every other
  * email, and nothing a visitor can cause to be mailed waits in front of
- * it. Sent as `email` is; scheduled, since no fast path sends it.
+ * it. Sent as `email` is; scheduled, so a row is due at once for the next
+ * drain — except the morning digest's, which its own fast path sends, and
+ * whose row waits out the fast path's grace (ops' `oweFastPathed`, #1220).
  */
 const operatorEmail = z.object({
   kind: z.literal("operator_email"),
@@ -243,7 +245,9 @@ export const scheduledOutboxKinds: readonly OutboxKind[] = [
   "import_file_expire",
   // Never a fast path's (D-113 Q1): the drain is the only worker it has.
   "product_link",
-  // Never a fast path's either (design 232): due at once, for the next drain.
+  // Due at once, for the next drain (design 232): every one but the
+  // morning digest's, whose writer settles it by a fast path and owes it
+  // with the grace (ops' `oweFastPathed`, #1220).
   "operator_email",
 ];
 
