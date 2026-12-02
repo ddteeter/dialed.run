@@ -44,13 +44,15 @@ import { PasteBox } from "./PasteBox";
 const INK_PILL_CLASS = `target ${INK_PILL}`;
 
 /**
- * The tags that are words on the page: teal done, pink to act. The hi-viz
- * ones, [READING] and NO READS LEFT, which wait on a page or on the
- * runner's reads, sit on the hi-viz chip instead (395.3).
+ * The tags that are words on the page: teal done, pink to act, each in
+ * the cut of its colour that clears contrast as text on paper
+ * (`--dialed-text`, `--cold-text`; pink as a surface is `--action`). The
+ * hi-viz ones, [READING] and NO READS LEFT, which wait on a page or on
+ * the runner's reads, sit on the hi-viz chip instead (395.3).
  */
 const TAG_TEXT = {
   filled: "text-dialed-text",
-  "needs-you": "text-action",
+  "needs-you": "text-cold-text",
 } as const satisfies Partial<Record<DraftTag, string>>;
 
 export interface BulkPasteProps {
@@ -121,7 +123,7 @@ function Drafting({
   }, [onDrafts, rows.length]);
   return (
     <div className="flex flex-col gap-6">
-      <FormStatus>{useRemovedStatus(removed)}</FormStatus>
+      {removed === true && <RemovedStatus />}
       <PasteBox
         paste={paste}
         onPasted={refresh}
@@ -171,16 +173,18 @@ function useLoadedDrafts(
 }
 
 /**
- * "Draft removed." (392), written after mount rather than rendered with
- * the page: a status region announces what changes in it, and a sentence
- * that arrives with the region itself is never read out.
+ * "Draft removed." (392), in a status region drawn only on a page reached
+ * by removing a draft, so an ordinary visit, and P2.5, carry no second
+ * region. Written after mount rather than rendered with it: a status
+ * region announces what changes in it, and a sentence that arrives with
+ * the region itself is never read out.
  */
-function useRemovedStatus(removed: boolean | undefined): string {
+function RemovedStatus(): JSX.Element {
   const [said, setSaid] = useState("");
   useEffect(() => {
-    if (removed === true) setSaid("Draft removed.");
-  }, [removed]);
-  return said;
+    setSaid("Draft removed.");
+  }, []);
+  return <FormStatus>{said}</FormStatus>;
 }
 
 /**

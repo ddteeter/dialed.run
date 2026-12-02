@@ -276,7 +276,7 @@ describe("BulkPaste", () => {
     expect(second).toHaveTextContent("Couldn't read the page");
     expect(
       within(second ?? document.body).getByText("Needs you").parentElement,
-    ).toHaveClass("text-action");
+    ).toHaveClass("text-cold-text");
     expect(screen.queryByText(KEEP_READING)).toBeNull();
   });
 
@@ -384,10 +384,12 @@ describe("BulkPaste", () => {
     );
   });
 
-  it("says nothing of a remove on an ordinary visit", async () => {
-    await renderBulk([NEEDS]);
+  it("says nothing of a remove on an ordinary visit, and draws no region for it", async () => {
+    await renderBulk([]);
     expect(await screen.findByRole("textbox")).toBeVisible();
     expect(screen.queryByText("Draft removed.")).toBeNull();
+    // The paste box's own region is the screen's one.
+    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 });
 

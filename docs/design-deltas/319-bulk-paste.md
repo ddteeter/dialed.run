@@ -39,8 +39,10 @@ control under "Add by hand", at the 44px target.
   drafts" at TYPE.title in the display face, with the count line under
   it, which names only the states the list holds. Rows are hairline-ruled
   on `--panel`. A state tag is teal text (`--dialed-text`) for FILLED,
-  hi-viz for [READING] and NO READS LEFT, and action pink for NEEDS
-  YOU: the board's three colours. The hi-viz tags sit on 395.3's ink
+  hi-viz for [READING] and NO READS LEFT, and pink for NEEDS YOU: the
+  board's three colours. The board's pink is `--action`, a surface, which
+  as MONO.xs text on paper is 3.5:1, so NEEDS YOU takes pink's text cut,
+  `--cold-text` (T1), as FILLED takes teal's. The hi-viz tags sit on 395.3's ink
   chip, `HiVizChip` in `src/ui`, which F's [READING] and its band's
   kicker now share (moved out of 24a's `FromLink`).
 - **A row's sub-line** is its brand and type (or category), "Reading the
