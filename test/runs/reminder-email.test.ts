@@ -506,6 +506,33 @@ describe("the consumer owes it in the bell row's batch", () => {
     }
   });
 
+  it("times the bell row and its email once the reads are done, not before them (#1408)", async () => {
+    // A list loaded while the reads ran ends at a row newer than their
+    // start; Mark all read on it must not reach this reminder.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = nowSeconds();
+    vi.setSystemTime(start * 1000);
+    try {
+      const { userId, athleteId } = await connectedRunner();
+      await deliver(
+        reminderJob(athleteId),
+        deps({
+          runnerTimeZone: () => {
+            vi.setSystemTime((start + 30) * 1000);
+            return Promise.resolve("UTC");
+          },
+        }),
+      );
+
+      const [bell] = await reminderRows(userId);
+      expect(bell?.createdAt).toBe(start + 30);
+      const [row] = await owedFor(userId);
+      expect(row?.nextAttemptAt).toBe(start + 30 + 1200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reckons the runner's day and clock in their zone", async () => {
     const { userId, athleteId } = await connectedRunner();
     const zone = "Pacific/Kiritimati";

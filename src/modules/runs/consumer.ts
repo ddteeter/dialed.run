@@ -589,21 +589,34 @@ async function processReminderJob(
   // The reminder email (STR-9; D-43; round 26 #19), owed in the same batch
   // as the bell row it repeats, so neither lands without the other (law
   // 8c). Whether it is owed at all is read first: a batch cannot branch.
-  const landedAt = nowSeconds();
+  const decidedAt = nowSeconds();
   const zone = await runnerTimeZoneOf(deps, connected.userId);
   // A failed lookup owes no email for this landing. Reckoned in UTC
   // instead, the day could differ from the runner's own — and the same day
   // reckoned both ways is two keys, so two emails.
-  const email =
+  const history =
     zone === LOOKUP_FAILED
       ? undefined
-      : owedReminderEmail(
-          await reminderHistory(deps.db, connected.userId, {
-            at: landedAt,
+      : {
+          zone,
+          sent: await reminderHistory(deps.db, connected.userId, {
+            at: decidedAt,
             zone,
           }),
-          { userId: connected.userId, at: landedAt, zone },
-        );
+        };
+  // The landing is timed once the reads are done, as its batch goes
+  // (#1408): Mark all read clears what is at or before the newest row its
+  // list showed, so a row timed before the reads would fall under a list
+  // loaded while they ran, and be cleared unseen.
+  const landedAt = nowSeconds();
+  const email =
+    history === undefined
+      ? undefined
+      : owedReminderEmail(history.sent, {
+          userId: connected.userId,
+          at: landedAt,
+          zone: history.zone,
+        });
   //
   // The claim is guarded, and held to what the reads above decided. Two
   // messages for one event can both pass `isClaimed`, and the other may
