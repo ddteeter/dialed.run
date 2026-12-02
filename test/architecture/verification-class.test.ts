@@ -543,7 +543,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { open: 1409 },
-  "account/functions.ts keepAccountFn": { open: 1408 },
+  "account/functions.ts keepAccountFn": {
+    seen: ["keepMyAccountInput", "purgeAfter"],
+  },
   "account/functions.ts acceptTermsFn": "claim",
   "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
   // ---- auth

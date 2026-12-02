@@ -24,7 +24,6 @@ import {
   verifiedUserId,
 } from "../auth";
 import { nowSeconds } from "../../lib/now";
-import { noInput } from "../../lib/no-input";
 import { TURNSTILE_ACTIONS } from "../../lib/turnstile-actions";
 import { emailDepsFromEnv } from "../email";
 import { turnstileSiteKey, verifyTurnstileToken } from "../ops/edge";
@@ -48,6 +47,7 @@ import {
   accessConfirmInput,
   changeEmailInput,
   claimUsernamePress,
+  keepMyAccountInput,
   keepPlaceholderInput,
   confirmInput,
   deskRowInput,
@@ -462,8 +462,14 @@ export const requestDeletionFn = createServerFn({ method: "POST" })
  * a runner inside their deletion's week may call.
  */
 export const keepAccountFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => keepAccount(db(), await requireUserIdWhileLeaving()));
+  .validator((data: unknown) => keepMyAccountInput.parse(data))
+  .handler(async ({ data }) =>
+    keepAccount(
+      primaryCoreDb(),
+      await requireUserIdWhileLeaving(),
+      data.purgeAfter,
+    ),
+  );
 
 /**
  * What `/account/leaving` shows this visitor: a signed-in runner's

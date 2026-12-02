@@ -334,7 +334,7 @@ describe("leavingSearch and homeIfNothingToSay", () => {
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({ options: { to: "/" } });
     expect(() => {
-      homeIfNothingToSay({ state: "ask", day: "Sat, Oct 4" });
+      homeIfNothingToSay({ state: "ask", day: "Sat, Oct 4", purgeAfter: 0 });
     }).not.toThrow();
     expect(() => {
       homeIfNothingToSay({ state: "scheduled", day: "Sat, Oct 4" });

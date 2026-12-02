@@ -6,7 +6,10 @@ import { session } from "../../src/db/schema-auth";
 import { accountDeletions, userProfiles } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
-import { keepAccount } from "../../src/modules/account/data/deletion";
+import {
+  keepAccount,
+  pendingDeletionOf,
+} from "../../src/modules/account/data/deletion";
 import { AUTH_REQUIRED_CODE } from "../../src/modules/auth/auth-error";
 import { createAuth } from "../../src/modules/auth/create-auth";
 import {
@@ -129,7 +132,10 @@ describe("keepableUserId — Keep my account's rule", () => {
 
     const keeper = await keepableUserId(db, userId);
     expect(keeper).toBe(userId);
-    expect(await keepAccount(db, keeper)).toBe("kept");
+    const pending = await pendingDeletionOf(db, keeper);
+    expect(await keepAccount(db, keeper, pending?.purgeAfter ?? 0)).toBe(
+      "kept",
+    );
 
     await expect(activeUserId(db, userId)).resolves.toBe(userId);
   });

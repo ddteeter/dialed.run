@@ -145,3 +145,9 @@ export const claimUsernamePress = usernameInput.extend({
  * new one, so a late Keep after a second rename clears nothing.
  */
 export const keepPlaceholderInput = z.object({ shown: usernameSchema });
+
+/**
+ * Keep my account (#1408): the day the request the page showed ends, which
+ * the Keep is held to. A runner who kept it and asked again has a new one.
+ */
+export const keepMyAccountInput = z.object({ purgeAfter: seenTimeSchema });

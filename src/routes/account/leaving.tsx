@@ -36,7 +36,8 @@ function LeavingPage() {
   return (
     <Leaving
       view={view}
-      keep={() => keepAccountFn({ data: {} })}
+      keep={keepAccountFn}
+      onStale={() => void router.invalidate()}
       logOut={async () => {
         await signOut();
         await router.invalidate();

@@ -11,6 +11,7 @@ import {
   resendInput,
   claimUsernamePress,
   codeRevisionInput,
+  keepMyAccountInput,
   keepPlaceholderInput,
   declineRequestInput,
 } from "../../src/modules/account/inputs";
@@ -239,5 +240,16 @@ describe("keepPlaceholderInput (#1408)", () => {
       shown: "runner_4821",
     });
     expect(keepPlaceholderInput.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("keepMyAccountInput (#1408)", () => {
+  it("takes the day the request shown ends, and refuses a Keep without it", () => {
+    expect(
+      keepMyAccountInput.parse({ purgeAfter: 1_759_536_000 }),
+    ).toStrictEqual({ purgeAfter: 1_759_536_000 });
+    for (const purgeAfter of [undefined, -1, 1.5]) {
+      expect(keepMyAccountInput.safeParse({ purgeAfter }).success).toBe(false);
+    }
   });
 });
