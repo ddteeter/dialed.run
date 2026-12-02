@@ -77,7 +77,7 @@ import {
   copyrightHoldInput,
   deskKitInput,
   counterNoticeInput,
-  denyDomainInput,
+  denyDomainPress,
   undenyDomainInput,
   fileReportInput,
   takedownRequestInput,
@@ -276,7 +276,7 @@ export const unblockTakedownRequesterAction = createServerFn({
   .validator((input: unknown) => unblockRequesterInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    return { outcome: await unblockTakedownKey(coreDb(), data.key) };
+    return { outcome: await unblockTakedownKey(coreDb(), data) };
   });
 
 /**
@@ -332,10 +332,10 @@ export const banUserAction = createServerFn({ method: "POST" })
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => denyDomainInput.parse(input))
+  .validator((input: unknown) => denyDomainPress.parse(input))
   .handler(async ({ data }) => {
     const addedBy = requireAdmin(await verifiedUserId());
-    await denyDomain(data.domain, addedBy, data.reason);
+    await denyDomain(data.domain, addedBy, data.reason, data.idempotencyKey);
     return { denied: true };
   });
 

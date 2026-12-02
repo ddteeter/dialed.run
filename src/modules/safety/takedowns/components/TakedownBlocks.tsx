@@ -12,12 +12,17 @@ import {
   ACTION_BAR,
   RECORD_PANEL,
 } from "../../../../ui";
+import { whileFresh } from "../../../../lib/seen-revision";
 import { unblockRequesterInput } from "../../inputs";
 import type { TakedownBlockListed, UnblockResult } from "../takedown-blocks";
 import { QuestionInPlace } from "./RemovalRequests";
 
+/**
+ * The press, held to the block as Review listed it, by when it was made
+ * (#1405): a key blocked again since is not lifted by a late copy.
+ */
 type Unblock = (input: {
-  data: { key: string };
+  data: { key: string; createdAt: number };
 }) => Promise<{ outcome: UnblockResult }>;
 
 const KIND_WORD = { email: "address", ip: "network" } as const;
@@ -31,13 +36,22 @@ const KIND_WORD = { email: "address", ip: "network" } as const;
 export function TakedownBlocks({
   blocks,
   unblock,
+  onStale,
 }: Readonly<{
   blocks: readonly TakedownBlockListed[];
   unblock: Unblock;
+  /**
+   * Reads the page again, when an Unblock was refused because the block
+   * it held to is not the one there now.
+   */
+  onStale?: (() => void) | undefined;
 }>): JSX.Element {
+  // A refused press reads the page again, so the row shows the block
+  // that stands now.
+  const press: Unblock = (input) => whileFresh(() => unblock(input), onStale);
   return (
     <ListSection title="Blocked" items={blocks} hasCards>
-      {(block) => <BlockRow key={block.key} block={block} unblock={unblock} />}
+      {(block) => <BlockRow key={block.key} block={block} unblock={press} />}
     </ListSection>
   );
 }
@@ -135,7 +149,7 @@ function UnblockQuestion({
       form={form}
       dataPart="unblock"
       onSubmit={() => {
-        void form.submit({ key: block.key });
+        void form.submit({ key: block.key, createdAt: block.createdAt });
       }}
       answer={{
         label: "Unblock",

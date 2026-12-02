@@ -28,7 +28,7 @@ import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { DELETION_GRACE_S } from "../../../lib/contracts";
 import { homeZoneOf, proseDayLabel } from "../../../lib/dates";
 import type { ViewerZone } from "../../../lib/dates";
-import { doesStillStandAfter } from "../../../lib/sql/held-delete";
+import { heldDelete } from "../../../lib/sql/held-delete";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { emailDebt } from "../../email";
@@ -249,11 +249,11 @@ export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
   );
   // A claim still there is one the purge started on or the Desk's age
   // closure holds (`too-late`), and no claim at all is kept already.
-  const isHeld = await doesStillStandAfter(db, accountDeletions, {
+  const kept = await heldDelete(db, accountDeletions, {
     asShown: theirsToKeep,
     stands: mine,
   });
-  return isHeld ? "too-late" : "kept";
+  return kept === "changed" ? "too-late" : "kept";
 }
 
 /**

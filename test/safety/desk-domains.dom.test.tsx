@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { monthDayLabel } from "../../src/lib/dates";
 import {
@@ -48,13 +48,34 @@ function rowAt(index: number): HTMLElement {
   return row;
 }
 
+type DenyFn = (input: {
+  data: { domain: string; reason: string; idempotencyKey: string };
+}) => Promise<unknown>;
+
+type DenyCalls = Mock<DenyFn>;
+
+/**
+What each Deny sent, apart from the form's key.
+*/
+function sentBy(deny: DenyCalls) {
+  return deny.mock.calls.map(([{ data }]) => ({
+    domain: data.domain,
+    reason: data.reason,
+  }));
+}
+
+/**
+The key each Deny sent.
+*/
+function keysSentBy(deny: DenyCalls): string[] {
+  return deny.mock.calls.map(([{ data }]) => data.idempotencyKey);
+}
+
 async function renderDomains({
-  deny = vi.fn(() => Promise.resolve({ denied: true })),
+  deny = vi.fn<DenyFn>(() => Promise.resolve({ denied: true })),
   undeny = vi.fn(() => Promise.resolve({ undenied: true })),
 }: {
-  deny?: (input: {
-    data: { domain: string; reason: string };
-  }) => Promise<unknown>;
+  deny?: Mock<DenyFn>;
   undeny?: (input: { data: { domain: string } }) => Promise<unknown>;
 } = {}) {
   await renderWithRouter(
@@ -140,7 +161,7 @@ describe("Deny domain", () => {
 
   it("denies on the second press, once, and says so", async () => {
     const sent = Promise.withResolvers<unknown>();
-    const deny = vi.fn(() => sent.promise);
+    const deny = vi.fn<DenyFn>(() => sent.promise);
     const { user } = await renderDomains({ deny });
     await fillIn(user, "spam.example", "  fraud ");
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
@@ -166,9 +187,9 @@ describe("Deny domain", () => {
       }),
     ).toBeVisible();
     expect(deny).toHaveBeenCalledOnce();
-    expect(deny).toHaveBeenCalledWith({
-      data: { domain: "spam.example", reason: "fraud" },
-    });
+    expect(sentBy(deny)).toStrictEqual([
+      { domain: "spam.example", reason: "fraud" },
+    ]);
     expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue("");
     expect(screen.getByLabelText("Why · for you only")).toHaveValue("");
     expect(screen.queryByText(/New links to it/u)).toBeNull();
@@ -262,13 +283,13 @@ describe("what Deny sends", () => {
     await waitFor(() => {
       expect(deny).toHaveBeenCalledOnce();
     });
-    expect(deny).toHaveBeenCalledWith({
-      data: { domain: "https://www.www.example.com/item", reason: "fraud" },
-    });
+    expect(sentBy(deny)).toStrictEqual([
+      { domain: "https://www.www.example.com/item", reason: "fraud" },
+    ]);
   });
 
   it("asks again on Try again after a Cancel, rather than resend the failed Deny", async () => {
-    const deny = vi.fn(() => Promise.reject(new Error("down")));
+    const deny = vi.fn<DenyFn>(() => Promise.reject(new Error("down")));
     const { user } = await renderDomains({ deny });
     await fillIn(user, "first.example", "fraud");
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
@@ -301,7 +322,7 @@ describe("what Deny sends", () => {
 
   it("resends on Try again while the confirmed site still stands", async () => {
     const deny = vi
-      .fn()
+      .fn<DenyFn>()
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValueOnce({ denied: true });
     const { user } = await renderDomains({ deny });
@@ -315,9 +336,32 @@ describe("what Deny sends", () => {
     await waitFor(() => {
       expect(deny).toHaveBeenCalledTimes(2);
     });
-    expect(deny).toHaveBeenLastCalledWith({
-      data: { domain: "first.example", reason: "fraud" },
-    });
+    expect(sentBy(deny)).toStrictEqual([
+      { domain: "first.example", reason: "fraud" },
+      { domain: "first.example", reason: "fraud" },
+    ]);
+    // A retry is the same press, so it sends the same key (law 8b).
+    const [first, again] = keysSentBy(deny);
+    expect(again).toBe(first);
+  });
+
+  it("sends a fresh key once a denial lands, so the next one is its own (#1405)", async () => {
+    const deny = vi.fn<DenyFn>(() => Promise.resolve({ denied: true }));
+    const { user } = await renderDomains({ deny });
+    for (const site of ["first.example", "second.example"]) {
+      await fillIn(user, site, "fraud");
+      await user.click(screen.getByRole("button", { name: "Deny domain" }));
+      await user.click(screen.getByRole("button", { name: `Deny ${site}` }));
+      await waitFor(() => {
+        expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue(
+          "",
+        );
+      });
+    }
+    const [first, second] = keysSentBy(deny);
+    expect(first).toMatch(/^[\dA-HJKMNP-TV-Z]{26}$/u);
+    expect(second).toMatch(/^[\dA-HJKMNP-TV-Z]{26}$/u);
+    expect(second).not.toBe(first);
   });
 });
 

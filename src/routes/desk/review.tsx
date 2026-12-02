@@ -91,6 +91,7 @@ function ReviewPage() {
       <TakedownBlocks
         blocks={blocks}
         unblock={unblockTakedownRequesterAction}
+        onStale={() => void router.invalidate()}
       />
       <ReviewQueue
         queue={queue}

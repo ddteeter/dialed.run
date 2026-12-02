@@ -397,6 +397,15 @@ export const denyDomainInput = z.object({
 });
 
 /**
+ * Deny domain as the form sends it: the fields, and the key the form
+ * minted (law 8b), which outlives the denial, so a late duplicate after an
+ * Undeny denies nothing (#1405).
+ */
+export const denyDomainPress = denyDomainInput.extend({
+  idempotencyKey: ulidSchema,
+});
+
+/**
  * The Desk's Undeny (#1166): the row as the list showed it, its domain and
  * when it was added, so a retried Undeny cannot delete a newer denial of
  * the same domain that another operator made since.
@@ -432,6 +441,9 @@ export const blockRequesterInput = removalRequestRef;
  */
 export const unblockRequesterInput = z.object({
   key: z.string().min(1).max(EMAIL_MAX_LENGTH),
+  // When the block was made, as Review listed it (#1405): a late duplicate
+  // after the key was blocked again lifts nothing.
+  createdAt: seenTimeSchema,
 });
 
 /**

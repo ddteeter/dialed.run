@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/d1";
 
-import { domainDenylist, linkLandings } from "../../src/db/schema-core";
+import {
+  domainDenylist,
+  idempotencyKeys,
+  linkLandings,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import {
@@ -121,6 +125,39 @@ describe("the denylist itself", () => {
     // counts seconds.
     expect(row?.createdAt).toBeGreaterThanOrEqual(before - 5);
     expect(row?.createdAt).toBeLessThanOrEqual(before + 5);
+  });
+
+  it("denies nothing on a late duplicate of a keyed Deny after an Undeny (#1405)", async () => {
+    const operator = await makeUser();
+    await denyDomain("spam.example", operator, "link farm", "deny-key");
+    const [listed] = await deniedDomains();
+    await undenyDomain("spam.example", listed?.createdAt ?? 0);
+
+    await denyDomain("spam.example", operator, "link farm", "deny-key");
+
+    expect(await isDeniedLink("https://spam.example/x")).toBe(false);
+    expect(
+      await primaryCoreDb()
+        .select({
+          kind: idempotencyKeys.kind,
+          targetId: idempotencyKeys.targetId,
+        })
+        .from(idempotencyKeys)
+        .where(eq(idempotencyKeys.userId, operator)),
+    ).toStrictEqual([{ kind: "domain_deny", targetId: "spam.example" }]);
+  });
+
+  it("keeps no key for a Deny refused as a public suffix", async () => {
+    const operator = await makeUser();
+    await expect(
+      denyDomain("co.uk", operator, "shop", "suffix-key"),
+    ).rejects.toThrow();
+    expect(
+      await primaryCoreDb()
+        .select()
+        .from(idempotencyKeys)
+        .where(eq(idempotencyKeys.userId, operator)),
+    ).toStrictEqual([]);
   });
 
   it("does not deny a different site with a similar name", async () => {

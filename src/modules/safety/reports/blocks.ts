@@ -21,7 +21,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { blocks, follows, userProfiles } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
-import { doesStillStandAfter } from "../../../lib/sql/held-delete";
+import { heldDelete } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -150,9 +150,8 @@ export async function unblockRunner(
 ): Promise<void> {
   const pair = blockBetween(blockerId, shown.userId);
   const asShown = and(pair, eq(blocks.createdAt, shown.blockedAt));
-  if (await doesStillStandAfter(db(), blocks, { asShown, stands: pair })) {
-    throw changedSinceLoaded();
-  }
+  const undone = await heldDelete(db(), blocks, { asShown, stands: pair });
+  if (undone === "changed") throw changedSinceLoaded();
 }
 
 /**
