@@ -1,5 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -156,7 +158,11 @@ describe("QuarantineRecords", () => {
 
     expect(await screen.findByText("Report recorded.")).toBeInTheDocument();
     expect(recordReport).toHaveBeenCalledWith({
-      data: { recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0", reportId: "123456" },
+      data: {
+        recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0",
+        reportId: "123456",
+        seenReportedAt: NOT_SET,
+      },
     });
     await waitFor(() => {
       expect(part("ncmec")?.textContent).toBe(
@@ -218,8 +224,34 @@ describe("QuarantineRecords", () => {
       );
     });
     expect(recordReport).toHaveBeenCalledWith({
-      data: { recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0", reportId: undefined },
+      data: {
+        recordId: "01JABCDEFGHJKMNPQRSTVWXYZ0",
+        reportId: undefined,
+        seenReportedAt: NOT_SET,
+      },
     });
+  });
+
+  it("says the record changed since the page loaded when another recording got there first (#1406)", async () => {
+    const recordReport = vi
+      .fn<RecordFn>()
+      .mockRejectedValue(changedSinceLoaded());
+    render(
+      <QuarantineRecords
+        records={[held()]}
+        total={1}
+        recordReport={recordReport}
+      />,
+    );
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Record the NCMEC report" }));
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(part("ncmec")?.textContent).toBe("[not reported to NCMEC]");
   });
 
   it("refuses a number that is not one, before the round trip", async () => {

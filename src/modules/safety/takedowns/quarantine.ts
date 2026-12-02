@@ -9,7 +9,8 @@
  * (`QUARANTINE_RETENTION_SECONDS`) after the quarantine, or a year after
  * that report when it is later (`recordNcmecReport`, C12).
  */
-import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
@@ -27,6 +28,7 @@ import {
 import { garmentPhotoPrefix } from "../../../lib/garment-photo-key";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 import { moderationActionInsertWhere, requireAdmin } from "../rules";
 
@@ -183,6 +185,11 @@ export type QuarantineSummary = Awaited<
 export interface NcmecReport {
   readonly recordId: string;
   readonly reportId?: string | undefined;
+  /**
+   * When the Desk showed the record reported, or `null` for not yet
+   * (#1406): the recording lands only on the record as it was shown.
+   */
+  readonly seenReportedAt: number | null;
 }
 
 /**
@@ -226,7 +233,12 @@ export async function recordNcmecReport(
     .where(eq(quarantinedContent.id, report.recordId));
   if (record === undefined) return { outcome: "gone" } as const;
   const reportedAt = sql<number>`coalesce(${quarantinedContent.ncmecReportedAt}, ${now})`;
-  const [recorded] = await db.batch([
+  const asShown = recordAsShown(report);
+  const [, recorded, [stands]] = await db.batch([
+    // First, so it reads the record as the press found it.
+    ncmecReportAudit(db, viewerId, report, record, asShown),
+    // batch-unguarded -- a miss is a record recorded since the page
+    // loaded, which the read after it answers: a retry or a refusal
     db
       .update(quarantinedContent)
       .set({
@@ -237,18 +249,41 @@ export async function recordNcmecReport(
         // value is `undefined`. Every id given stays in its audit row.
         ncmecReportId: report.reportId,
       })
-      .where(eq(quarantinedContent.id, report.recordId))
-      .returning({
+      .where(asShown)
+      .returning({ one: sql<number>`1` }),
+    db
+      .select({
         ncmecReportedAt: quarantinedContent.ncmecReportedAt,
         ncmecReportId: quarantinedContent.ncmecReportId,
         retainUntil: quarantinedContent.retainUntil,
-      }),
-    ncmecReportAudit(db, viewerId, report, record),
+      })
+      .from(quarantinedContent)
+      .where(eq(quarantinedContent.id, report.recordId)),
   ]);
-  const [stands] = recorded;
-  return stands === undefined
-    ? ({ outcome: "gone" } as const)
-    : ({ outcome: "recorded", ...stands } as const);
+  if (stands === undefined) return { outcome: "gone" } as const;
+  // Recorded since the page loaded: a retry finds its own number there
+  // and is done; anything else is a press on a record nobody showed.
+  if (
+    recorded.length === 0 &&
+    (stands.ncmecReportId ?? undefined) !== report.reportId
+  ) {
+    throw changedSinceLoaded();
+  }
+  return { outcome: "recorded", ...stands } as const;
+}
+
+/**
+ * The record as the Desk showed it: by its id, reported when it showed
+ * it, or not yet.
+ */
+function recordAsShown(report: NcmecReport) {
+  const reported = quarantinedContent.ncmecReportedAt;
+  return and(
+    eq(quarantinedContent.id, report.recordId),
+    report.seenReportedAt === null
+      ? isNull(reported)
+      : eq(reported, report.seenReportedAt),
+  );
 }
 
 /**
@@ -265,6 +300,7 @@ function ncmecReportAudit(
     typeof quarantinedContent.$inferSelect,
     "subjectType" | "subjectId" | "uploaderId"
   >,
+  asShown: SQL | undefined,
 ) {
   return moderationActionInsertWhere(
     db,
@@ -276,7 +312,7 @@ function ncmecReportAudit(
       subjectOwnerId: record.uploaderId,
       reason: report.reportId ?? "",
     },
-    sql`exists (select 1 from ${quarantinedContent} where ${eq(quarantinedContent.id, report.recordId)})`,
+    sql`exists (select 1 from ${quarantinedContent} where ${asShown})`,
   );
 }
 

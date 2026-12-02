@@ -686,7 +686,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts unblockTakedownRequesterAction": {
     seen: ["unblockRequesterInput", "createdAt"],
   },
-  "safety/functions.ts recordNcmecReportAction": { open: 1406 },
+  "safety/functions.ts recordNcmecReportAction": {
+    seen: ["ncmecReportInput", "seenReportedAt"],
+  },
   "safety/functions.ts releaseHoldsAction": "claim",
   "safety/functions.ts banUserAction": { seen: ["banUserInput", "seenAt"] },
   "safety/functions.ts denyDomainAction": { key: "denyDomainPress" },

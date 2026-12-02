@@ -466,6 +466,9 @@ export const ncmecReportInput = z.object({
     )
     .optional()
     .transform((id) => (id === "" ? undefined : id)),
+  // When Review showed the record reported, or `null` for not yet
+  // (#1406): a late duplicate after a corrected number writes nothing.
+  seenReportedAt: seenTimeSchema.nullable(),
 });
 
 /**

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { describe, expect, it } from "vitest";
 
 import { newUlid } from "../../src/lib/ids";
@@ -31,6 +32,11 @@ import { isoDayOf } from "../../src/lib/contracts/age";
 import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
 import { nowSeconds } from "../../src/lib/now";
 import { declineReasonField } from "../../src/modules/safety/rules/contracts";
+
+/**
+Not reported yet, as Review shows it: the column's null.
+*/
+const NOT_YET = z.null().parse(JSON.parse("null"));
 
 /**
  * The trust boundary, and the place this app's error copy lives.
@@ -628,28 +634,30 @@ describe("Keep account (D-161 1)", () => {
 
 describe("the NCMEC report a quarantine records (C12)", () => {
   const recordId = newUlid();
+  // Not yet reported, as Review showed it.
+  const shown = { recordId, seenReportedAt: NOT_YET };
 
   it("takes no report number as none, and an empty one the same", () => {
-    expect(ncmecReportInput.parse({ recordId })).toStrictEqual({ recordId });
-    expect(ncmecReportInput.parse({ recordId, reportId: "  " })).toStrictEqual({
-      recordId,
+    expect(ncmecReportInput.parse(shown)).toStrictEqual(shown);
+    expect(ncmecReportInput.parse({ ...shown, reportId: "  " })).toStrictEqual({
+      ...shown,
       reportId: undefined,
     });
   });
 
   it("keeps a number as NCMEC gave it, trimmed, up to 40 characters", () => {
     expect(
-      ncmecReportInput.parse({ recordId, reportId: " 123-abc_9 " }),
-    ).toStrictEqual({ recordId, reportId: "123-abc_9" });
+      ncmecReportInput.parse({ ...shown, reportId: " 123-abc_9 " }),
+    ).toStrictEqual({ ...shown, reportId: "123-abc_9" });
     const longest = "9".repeat(40);
     expect(
-      ncmecReportInput.parse({ recordId, reportId: longest }).reportId,
+      ncmecReportInput.parse({ ...shown, reportId: longest }).reportId,
     ).toBe(longest);
   });
 
   it("refuses anything else, in words the operator reads", () => {
     for (const reportId of ["9".repeat(41), "12 34", "<b>"]) {
-      const result = ncmecReportInput.safeParse({ recordId, reportId });
+      const result = ncmecReportInput.safeParse({ ...shown, reportId });
       expect(result.error?.issues.map((issue) => issue.message)).toStrictEqual([
         "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.",
       ]);
@@ -657,9 +665,20 @@ describe("the NCMEC report a quarantine records (C12)", () => {
   });
 
   it("refuses a record id that is not one", () => {
-    expect(ncmecReportInput.safeParse({ recordId: "not-a-ulid" }).success).toBe(
-      false,
-    );
+    expect(
+      ncmecReportInput.safeParse({ ...shown, recordId: "not-a-ulid" }).success,
+    ).toBe(false);
+  });
+
+  it("takes when Review showed it reported, and refuses a press that says nothing of it (#1406)", () => {
+    expect(
+      ncmecReportInput.parse({ recordId, seenReportedAt: 1_800_000_000 }),
+    ).toStrictEqual({ recordId, seenReportedAt: 1_800_000_000 });
+    for (const seenReportedAt of [undefined, -1, 1.5]) {
+      expect(
+        ncmecReportInput.safeParse({ recordId, seenReportedAt }).success,
+      ).toBe(false);
+    }
   });
 });
 
