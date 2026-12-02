@@ -130,11 +130,14 @@ export function accessConfirmUrl(origin: string, token: string): string {
  *
  * `idempotencyKey` is Au5's form's (law 8b, #1280), minted when it mounts:
  * a request sent again with it, to the same address, keeps nothing more,
- * counts nothing more and sends nothing more, and answers the same. The
- * marketing site's form sends none, and each of its requests is new.
+ * counts nothing more and sends nothing more, and answers the same. A
+ * repeat is found before the visitor's count, so a retry of a fifth
+ * request is not refused as a sixth, and a repeat that races its first
+ * is caught by the ask's guarded insert. The marketing site's form sends
+ * none, and each of its requests is new.
  */
 export async function requestAccess(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{
     email: string;
     note: string;
@@ -149,6 +152,9 @@ export async function requestAccess(
 ): Promise<AccessRequestResult> {
   const verdict = await verify(input.attempt);
   if (!verdict.ok) return { status: "refused" };
+  const email = input.email.toLowerCase();
+  if (await isRepeat(db, email, input.idempotencyKey))
+    return { status: "sent" };
   if (input.isLimited) {
     const visitor = input.attempt.remoteIp ?? "unknown";
     const claim = await claimEmailSend(db, "access", visitor, now);
@@ -157,7 +163,7 @@ export async function requestAccess(
   const { token, hash } = await newConfirmToken();
   const ask = {
     id: newUlid(),
-    email: input.email.toLowerCase(),
+    email,
     note: input.note === "" ? undefined : input.note,
     blockedRegion: input.blockedRegion,
     tokenHash: hash,
@@ -172,6 +178,24 @@ export async function requestAccess(
     background.keepAlive(sendConfirmLink(db, ask.email, token, mail));
   }
   return { status: "sent" };
+}
+
+/**
+ * Whether this address already has an ask kept under this key. `NULL`
+ * matches no key, so a request that carries none is never a repeat.
+ */
+async function isRepeat(
+  db: PrimaryCoreDb,
+  email: string,
+  idempotencyKey: string | undefined,
+): Promise<boolean> {
+  const key = orSqlNull(idempotencyKey);
+  const sameKey = and(
+    eq(accessAsks.email, email),
+    eq(accessAsks.idempotencyKey, key),
+  );
+  const earlier = await firstRowWhere(db, accessAsks, sameKey);
+  return earlier !== undefined;
 }
 
 type NewAsk = Readonly<{
@@ -302,25 +326,40 @@ export async function confirmAccessAsk(
     email: ask.email,
     isFromBlockedRegion: ask.blockedRegion !== null,
   } as const;
-  const unconfirmed = and(
-    eq(accessAsks.id, ask.id),
-    isNull(accessAsks.confirmedAt),
+  const theAsk = eq(accessAsks.id, ask.id);
+  // Two guards, so a miss says which: the ask is gone (the daily sweep, or
+  // the account purge, since the read), or another open confirmed it.
+  // The first writes nothing new: it only finds the ask.
+  const held = guarded(
+    db,
+    db
+      .update(accessAsks)
+      .set({ confirmedAt: sql`${accessAsks.confirmedAt}` })
+      .where(theAsk),
+    "ask-gone",
   );
+  const unconfirmed = and(theAsk, isNull(accessAsks.confirmedAt));
   const confirmed = guarded(
     db,
     db.update(accessAsks).set({ confirmedAt: now }).where(unconfirmed),
     "ask-confirmed",
   );
-  // A guard that missed met an ask another open confirmed: nothing
-  // written, and the same receipt.
-  await (input.isLimited
+  const result = await (input.isLimited
     ? runGuarded(db, [
+        ...held,
         ...confirmed,
         countLimit(db, "access-to", ask.email, now),
         upsertRequest(db, ask, limitAllowed("access-to", ask.email), now),
       ])
-    : runGuarded(db, [...confirmed, upsertRequest(db, ask, sql`1`, now)]));
-  return receipt;
+    : runGuarded(db, [
+        ...held,
+        ...confirmed,
+        upsertRequest(db, ask, sql`1`, now),
+      ]));
+  // Confirmed now or by another open (nothing more written): the receipt.
+  return result.ok || result.missed === "ask-confirmed"
+    ? receipt
+    : { status: "not_found" };
 }
 
 /**

@@ -1102,6 +1102,27 @@ describe("requestAccess (Au5)", () => {
     },
   );
 
+  it("answers a retry of a visitor's fifth request as sent, spending none of their tries", async () => {
+    const asking = askMail();
+    const ask = (n: number, idempotencyKey = newUlid()) =>
+      askAs(
+        asking,
+        { email: `${String(n)}@x.test`, isLimited: true, idempotencyKey },
+        1000,
+      );
+    for (const n of [1, 2, 3, 4]) await ask(n);
+    const key = newUlid();
+    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(5);
+    expect(asking.mail.sent).toHaveLength(5);
+    const [visitor] = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.kind, "access"));
+    expect(visitor).toStrictEqual({ count: 5 });
+  });
+
   it("keeps one ask and sends one link for two presses of one request at once", async () => {
     const asking = askMail();
     const key = newUlid();
@@ -1464,6 +1485,29 @@ describe("confirmAccessAsk (Au5's link)", () => {
       expect(asks.map((ask) => ask.confirmedAt)).toStrictEqual(
         requests.map((request) => request.createdAt),
       );
+    },
+  );
+
+  it.each([true, false])(
+    "answers an ask the sweep took after the link was read as unknown, writing nothing (limited: %s)",
+    async (isLimited) => {
+      const asking = askMail();
+      await askAs(asking, { isLimited }, 5);
+      const [token = ""] = tokensSent(asking.mail);
+      const batch = db.batch.bind(db);
+      vi.spyOn(db, "batch").mockImplementationOnce(async (items) => {
+        await db.delete(accessAsks);
+        return batch(items);
+      });
+      expect(await confirmAt(token, 6, isLimited)).toStrictEqual({
+        status: "not_found",
+      });
+      expect(await db.select().from(accessRequests)).toStrictEqual([]);
+      const counted = await db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.kind, "access-to"));
+      expect(counted).toStrictEqual([]);
     },
   );
 

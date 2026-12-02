@@ -18,7 +18,9 @@ every email link would then point at a wrong path (#1288).
 `runGuarded()` (design 277). The count and the request's upsert sit after
 it in the same batch, so an open that loses the race rolls its whole batch
 back and writes nothing. It answers the same receipt, as a second open
-already does.
+already does. A guard before it, which only finds the ask, tells a lost
+race from an ask that was swept or purged since the read. That case
+answers as an unknown link.
 
 **Request (#1280).** The form's key, minted when the form mounts
 (`useIdempotencyKey`), rides in `requestAccessInput`. A new nullable
@@ -30,9 +32,10 @@ address still gets its link. `requestAccess`'s batch puts the ask's insert
 first, guarded on `ON CONFLICT DO NOTHING`, so a repeat rolls back with
 nothing kept, counted or sent, and answers `sent`. On a real deployment
 the address's count follows, then a delete of the ask that is held to the
-count refusing it, so an ask past the limit is still not kept. The
-visitor's own count (`access`) still comes before the batch, as it does
-for any try.
+count refusing it, so an ask past the limit is still not kept. A repeat
+is also looked for on the primary before the visitor's own count
+(`access`), as `/takedown` does. A retry of a visitor's fifth request is
+then not refused as a sixth, and it spends none of their tries.
 
 The marketing site's cross-site POST (`/api/access-requests`) sends no
 key. It writes `NULL`, which a unique index never matches, so that path
