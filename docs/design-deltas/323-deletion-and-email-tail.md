@@ -6,8 +6,9 @@ purge, whoever scheduled it, the panel shows no pills (as the
 runner-confirmed state does) and its status reads, in the existing
 bracket and line:
 
-- tag: `Deletion started <day>`, the day the purge began, in UTC as every
-  Desk day;
+- tag: `Deletion started`, with no day: the purge's start is a lease it
+  renews on each pickup, so a day read from it could move (the owner,
+  2026-12-02, after the second-model review);
 - line: "It can't be stopped or reopened now."
 
 The heading line is unchanged: the operator's reason, or "Under 18 ·

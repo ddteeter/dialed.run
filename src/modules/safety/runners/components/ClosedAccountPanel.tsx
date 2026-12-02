@@ -39,11 +39,26 @@ type OnClosed = (input: {
  * fails under `kicker`, and a refusal reads the page again (`whileFresh`),
  * since the page is behind.
  */
+type ClosedPress = ReturnType<typeof useControlAction>;
+
+/**
+ * A press's failure band, under its own kicker.
+ */
+function PressBand({ press }: Readonly<{ press: ClosedPress }>): JSX.Element {
+  return (
+    <ControlFailureBand
+      failure={press.failure}
+      onRetry={press.retry}
+      retryRef={press.retryRef}
+    />
+  );
+}
+
 function useClosedPress(
   act: OnClosed,
   kicker: string,
   press: Readonly<{ userId: string; bannedAt: number; onDone: () => void }>,
-) {
+): ClosedPress {
   const { userId, bannedAt, onDone } = press;
   return useControlAction({
     action: () => whileFresh(() => act({ data: { userId, bannedAt } }), onDone),
@@ -102,6 +117,9 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
 /**
  * Reopen, and the deletion link's pill while one can be sent. Its ask
  * replaces the pills in place, and Cancel hands focus back to the pill.
+ * The ask stays open only while the panel still offers a link: a page
+ * read again after a refusal (another operator sent one) closes it, and
+ * the pills carry the send's band, so the refusal is still said.
  */
 function ClosedActs({
   runner,
@@ -114,27 +132,22 @@ function ClosedActs({
 }: PanelProps & { readonly panel: ClosedPanel }): JSX.Element {
   // The pills until the ask opens; "cancelled" is the pills again, focused.
   const [phase, setPhase] = useState<"asking" | "cancelled">();
-  const reopening = useClosedPress(reopen, "Still closed", {
-    userId: runner.userId,
-    bannedAt,
-    onDone,
-  });
+  const closure = { userId: runner.userId, bannedAt, onDone };
+  const reopening = useClosedPress(reopen, "Still closed", closure);
+  const sending = useClosedPress(sendLink, "Not sent", closure);
   const focusPill = useFocusWhen(phase === "cancelled");
-  if (phase === "asking") {
+  const isOffersLink = panel.kind === "offer" || panel.kind === "expired";
+  if (phase === "asking" && isOffersLink) {
     return (
       <LinkAsk
-        runner={runner}
-        bannedAt={bannedAt}
-        now={now}
-        sendLink={sendLink}
-        onDone={onDone}
+        ask={linkAskOf(runner, now)}
+        sending={sending}
         onCancel={() => {
           setPhase("cancelled");
         }}
       />
     );
   }
-  const isOffersLink = panel.kind === "offer" || panel.kind === "expired";
   return (
     <>
       <FormStatus>{reopening.status}</FormStatus>
@@ -162,46 +175,36 @@ function ClosedActs({
           </button>
         ) : undefined}
       </div>
-      <ControlFailureBand
-        failure={reopening.failure}
-        onRetry={reopening.retry}
-        retryRef={reopening.retryRef}
-      />
+      <PressBand press={reopening} />
+      <PressBand press={sending} />
     </>
   );
 }
 
 /**
- * The ask (round 64 #372): to whom, until when, and that nothing is
- * deleted unless they use it. A failed send fails here, as NOT SENT.
+ * The ask's sentence (round 64 #372): to whom, until when, and that
+ * nothing is deleted unless they use it. Desk days are UTC.
+ */
+function linkAskOf(runner: DeskRunner, now: number): string {
+  const until = proseDayLabel(now + DELETION_LINK_TTL_S);
+  return `Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`;
+}
+
+/**
+ * The ask, in place of the pills. A failed send fails here, as NOT SENT.
  */
 function LinkAsk({
-  runner,
-  bannedAt,
-  now,
-  sendLink,
-  onDone,
+  ask,
+  sending,
   onCancel,
 }: Readonly<{
-  runner: DeskRunner;
-  bannedAt: number;
-  now: number;
-  sendLink: OnClosed;
-  onDone: () => void;
+  ask: string;
+  sending: ClosedPress;
   onCancel: () => void;
 }>): JSX.Element {
-  const sending = useClosedPress(sendLink, "Not sent", {
-    userId: runner.userId,
-    bannedAt,
-    onDone,
-  });
-  // Desk days are UTC.
-  const until = proseDayLabel(now + DELETION_LINK_TTL_S);
   return (
     <div data-part="deletion-ask" className="flex flex-col gap-3">
-      <p className="m-0 text-body">
-        {`Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`}
-      </p>
+      <p className="m-0 text-body">{ask}</p>
       <FormStatus>{sending.status}</FormStatus>
       <div className="flex flex-wrap gap-3">
         <button
@@ -222,11 +225,7 @@ function LinkAsk({
           Cancel
         </button>
       </div>
-      <ControlFailureBand
-        failure={sending.failure}
-        onRetry={sending.retry}
-        retryRef={sending.retryRef}
-      />
+      <PressBand press={sending} />
     </div>
   );
 }

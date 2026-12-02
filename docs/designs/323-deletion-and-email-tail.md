@@ -25,7 +25,7 @@ operator never saw (#1406's deletion-link item).
   The replay row moves to `seen: ["deletionLinkInput", "bannedAt"]`.
 - **#1285** `deskRunners`' deletion map keeps `purgeStartedAt`;
   `closedPanelOf` gives a started purge its own kind, `purging`, before
-  the cause decides: no pills, "[Deletion started <day>]" / "It can't be
+  the cause decides: no pills, "[Deletion started]" / "It can't be
   stopped or reopened now." (owner, 2026-12-02). `unbanUserAction` throws
   `changedSinceLoaded()` when the lift did not land, in place of
   `{ banned: true }`; Reopen goes through `whileFresh`, so its band reads

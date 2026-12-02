@@ -335,6 +335,32 @@ describe("sendDeletionLink, held to the closure the Desk showed (#1406)", () => 
   });
 });
 
+describe("sendDeletionLink, held to no deletion scheduled", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends nothing when the runner's deletion lands between the read and the claim", async () => {
+    const { userId } = await closedRunner();
+    const mail = fakeMail();
+    // A request the runner sent before the closure, landing after the read.
+    beforeNextWrite(() =>
+      db
+        .insert(accountDeletions)
+        .values({
+          userId,
+          requestedAt: NOW,
+          purgeAfter: NOW + DELETION_GRACE_S,
+        }),
+    );
+    await expect(
+      sendDeletionLink(db, pressFor(userId), mail, NOW),
+    ).rejects.toThrow(CHANGED);
+    expect(await linkRows()).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+  });
+});
+
 describe("sendDeletionLink, when the zone read fails (#1277)", () => {
   afterEach(() => {
     vi.restoreAllMocks();

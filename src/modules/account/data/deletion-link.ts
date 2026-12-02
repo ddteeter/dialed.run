@@ -147,15 +147,16 @@ export async function sendDeletionLink(
   // Read before the claim (#1277), which needs nothing from it: a read
   // that fails then leaves no link behind it.
   const until = deletionDay(expiresAt, await viewerZone(db, userId));
-  // Held to the closure the Desk showed (#1379, #1406): a Reopen since, or
-  // a new closure, writes no link.
+  // Held to the closure the Desk showed (#1379, #1406), and to no deletion
+  // scheduled: a Reopen since, a new closure, or the runner's own request
+  // landing since writes no link.
   const claimed = await claimFreshEmailLink(
     db,
     {
       userId,
       purpose: "delete",
       email: account.email,
-      heldTo: sql`exists (select 1 from ${userProfiles} where ${eq(userProfiles.userId, userId)} and ${eq(userProfiles.bannedAt, seenBannedAt)})`,
+      heldTo: sql`exists (select 1 from ${userProfiles} where ${eq(userProfiles.userId, userId)} and ${eq(userProfiles.bannedAt, seenBannedAt)}) and not exists (select 1 from ${accountDeletions} where ${eq(accountDeletions.userId, userId)})`,
     },
     now,
   );

@@ -15,7 +15,9 @@ import type { DeskRunner } from "../runners";
  *   deletion too;
  * - `purging`: the deletion's purge has started, whoever scheduled it, so
  *   no pills — nothing can stop it now (#1285). `closedForAgeAt` is when
- *   an age closure closed it, which the heading line still says.
+ *   an age closure closed it, which the heading line still says. It
+ *   carries no start day: `purge_started_at` is a lease the purge renews
+ *   on each pickup, so a day read from it could move (owner, 2026-12-02).
  */
 export type ClosedPanel =
   | { readonly kind: "offer" }
@@ -33,7 +35,6 @@ export type ClosedPanel =
     }
   | {
       readonly kind: "purging";
-      readonly startedAt: number;
       readonly closedForAgeAt: number | undefined;
     };
 
@@ -53,11 +54,7 @@ export function closedPanelOf(
   const closedForAgeAt =
     deletion?.cause === "under_18" ? deletion.requestedAt : undefined;
   if (deletion?.purgeStartedAt !== undefined) {
-    return {
-      kind: "purging",
-      startedAt: deletion.purgeStartedAt,
-      closedForAgeAt,
-    };
+    return { kind: "purging", closedForAgeAt };
   }
   if (deletion !== undefined) {
     return closedForAgeAt === undefined
@@ -120,7 +117,7 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
     // Owner, 2026-12-02 (#1285).
     case "purging": {
       return {
-        tag: `Deletion started ${monthDayLabel(panel.startedAt)}`,
+        tag: "Deletion started",
         line: "It can't be stopped or reopened now.",
       };
     }

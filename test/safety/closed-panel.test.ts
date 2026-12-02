@@ -99,7 +99,6 @@ describe("closedPanelOf", () => {
       ),
     ).toStrictEqual({
       kind: "purging",
-      startedAt: NOW + 8,
       closedForAgeAt: undefined,
     });
     expect(
@@ -112,7 +111,6 @@ describe("closedPanelOf", () => {
       ),
     ).toStrictEqual({
       kind: "purging",
-      startedAt: NOW + 8,
       closedForAgeAt: NOW,
     });
   });
@@ -132,7 +130,6 @@ describe("hasClosedActs", () => {
     expect(
       hasClosedActs({
         kind: "purging",
-        startedAt: NOW,
         closedForAgeAt: undefined,
       }),
     ).toBe(false);
@@ -174,11 +171,10 @@ describe("closedStatusOf (round 64's words, Desk days in UTC)", () => {
     expect(
       closedStatusOf({
         kind: "purging",
-        startedAt: NOW + 7 * DAY,
         closedForAgeAt: NOW,
       }),
     ).toStrictEqual({
-      tag: "Deletion started Dec 4",
+      tag: "Deletion started",
       line: "It can't be stopped or reopened now.",
     });
   });
@@ -193,16 +189,10 @@ describe("closedLineOf", () => {
     ).toBe("Under 18 · closed Nov 27");
     // A started purge keeps the age closure's line, and any other's reason.
     expect(
-      closedLineOf(
-        { kind: "purging", startedAt: NOW, closedForAgeAt: NOW - DAY },
-        "Says 15",
-      ),
+      closedLineOf({ kind: "purging", closedForAgeAt: NOW - DAY }, "Says 15"),
     ).toBe("Under 18 · closed Nov 26");
     expect(
-      closedLineOf(
-        { kind: "purging", startedAt: NOW, closedForAgeAt: undefined },
-        "Spam",
-      ),
+      closedLineOf({ kind: "purging", closedForAgeAt: undefined }, "Spam"),
     ).toBe("Spam");
   });
 });

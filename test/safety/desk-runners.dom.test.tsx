@@ -467,7 +467,11 @@ function reportsOf(row: HTMLElement | undefined) {
  */
 function NextList({
   lists,
-}: Readonly<{ lists: readonly (readonly DeskRunner[])[] }>) {
+  sendLink = vi.fn<Props["sendLink"]>(),
+}: Readonly<{
+  lists: readonly (readonly DeskRunner[])[];
+  sendLink?: Props["sendLink"];
+}>) {
   const [at, setAt] = useState(0);
   return (
     <>
@@ -488,7 +492,7 @@ function NextList({
         unban={vi.fn<Props["unban"]>()}
         keep={vi.fn<Props["keep"]>().mockResolvedValue({ kept: true })}
         now={NOW_S}
-        sendLink={vi.fn<Props["sendLink"]>()}
+        sendLink={sendLink}
       />
     </>
   );
@@ -1170,6 +1174,52 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     expect(invalidate).toHaveBeenCalled();
   });
 
+  it("closes the ask once the page read again shows a link sent, and still says why", async () => {
+    const user = userEvent.setup();
+    const sendLink = vi
+      .fn<Props["sendLink"]>()
+      .mockRejectedValue(changedSinceLoaded());
+    await renderWithRouter(
+      <NextList
+        lists={[
+          [bo],
+          [
+            {
+              ...bo,
+              deletionLink: { expiresAt: NOW_S + DAY_S, isUsed: false },
+            },
+          ],
+        ]}
+        sendLink={sendLink}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "—" }));
+    await user.click(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Send link" }));
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    // Still offered: the ask stays, for a press that holds the page's read.
+    expect(
+      screen.getByRole("button", { name: "Send link" }),
+    ).toBeInTheDocument();
+
+    // Another operator sent one: the page read again shows it.
+    await user.click(screen.getByRole("button", { name: "Next list" }));
+
+    expect(screen.queryByRole("button", { name: "Send link" })).toBeNull();
+    expect(screen.queryByText(/^Send a deletion link to/u)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reopen account" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Not sent", { exact: true })).toBeInTheDocument();
+    expect(
+      screen.getByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+  });
+
   it("does not read the page again for a send that failed on the way", async () => {
     const sendLink = vi
       .fn<Props["sendLink"]>()
@@ -1263,7 +1313,7 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     });
     expect(screen.getByText("Under 18 · closed Nov 26")).toBeInTheDocument();
     expect(
-      screen.getByText(bracketed("Deletion started Nov 27")),
+      screen.getByText(bracketed("Deletion started")),
     ).toBeInTheDocument();
     expect(
       screen.getByText("It can't be stopped or reopened now."),
