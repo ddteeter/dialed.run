@@ -554,6 +554,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "email/functions.ts saveNotificationSettingsFn": {
     seen: ["notificationSettingsInput", "seenRevision"],
   },
+  // ---- enrichment
+  // Insert-once on the link (`link_reads_url`), and a failed read is
+  // claimed back by a compare-and-swap: a duplicate paste finds the
+  // link's read and answers from it, spending no read.
+  "enrichment/functions.ts readProductLinkFn": "claim",
   // ---- feed
   "feed/functions.ts attachKitAction": { key: "attachKitInput" },
   "feed/functions.ts submitVerdictAction": {
