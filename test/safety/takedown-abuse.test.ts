@@ -472,11 +472,51 @@ describe("the confirm", () => {
       .from(takedownRequests)
       .where(eq(takedownRequests.id, request.id));
     expect(row?.holdState).toBe("valve");
-    expect(
-      await owedWhere((email) => email.dedupeKey.startsWith("takedown_valve:")),
-    ).toHaveLength(2);
+    const valve = await owedWhere((email) =>
+      email.dedupeKey.startsWith("takedown_valve:"),
+    );
+    expect(valve).toHaveLength(2);
+    // R62·349: the three filed at NOW, this one among them and counted
+    // once, and the eight held since.
+    expect(valve[0]?.email.template).toMatchObject({ count: 11 });
+  });
+
+  it("counts the request it confirms once, even when it was filed before the hour (R62·349)", async () => {
+    const { request } = await pastTheCap();
+    const later = NOW + 3660;
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, later);
+    await confirmTakedownRequest(
+      core(),
+      await confirmTokenFor(request.id),
+      { oweWhere: oweInCoreWhere, purge: noPurge },
+      later,
+    );
+    const [valve] = await owedWhere((email) =>
+      email.dedupeKey.startsWith("takedown_valve:"),
+    );
+    expect(valve?.email.template).toMatchObject({ count: 11 });
   });
 });
+
+/**
+A request a blocked stranger filed at `createdAt`: it hid nothing and alerted no one.
+*/
+async function filedAt(createdAt: number): Promise<void> {
+  await core()
+    .insert(takedownRequests)
+    .values({
+      id: newUlid(),
+      requesterEmail: `filed${String(createdAt)}@example.com`,
+      signature: "x",
+      location: "x",
+      dueAt: createdAt,
+      createdAt,
+      idempotencyKey: newUlid(),
+      requesterKey: `filed${String(createdAt)}@example.com`,
+      holdState: "blocked",
+      status: "declined",
+    });
+}
 
 /**
 `count` requests that newly hid something just before `at`, from strangers, each on a kit of its own.
@@ -546,15 +586,33 @@ describe("the valve", () => {
       `takedown_valve:${String(valveHour(NOW))}:op-one`,
       `takedown_valve:${String(valveHour(NOW))}:op-two`,
     ]);
+    // R62·349: the ten before it and itself; the second request's row is
+    // the same hour's, so the first one's stands.
     expect(valve[0]?.email.template).toStrictEqual({
       kind: "takedown_valve",
       perHour: 10,
+      count: 11,
+      hideLimit: 10,
+      emailLimit: 10,
     });
     expect(
       await owedWhere(
         (email) => email.email.template.kind === "removal_requested",
       ),
     ).toStrictEqual([]);
+  });
+
+  it("counts every request filed in the hour, whatever became of it, from the hour's first second (R62·349)", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, NOW);
+    // One filed at the hour's first second counts; one a second before
+    // it does not. Neither hid anything, so neither moves the valve.
+    await filedAt(NOW - 3600);
+    await filedAt(NOW - 3601);
+    await file("one@example.com", entryLink(await sharedEntry()));
+    const [valve] = await owedWhere(
+      (email) => email.email.template.kind === "takedown_valve",
+    );
+    expect(valve?.email.template).toMatchObject({ count: 12 });
   });
 
   it("opens again an hour after the hides", async () => {

@@ -74,8 +74,8 @@ export function OnTheList({
 /**
  * What the form answers once it is sent (owner, 2026-11-21): the ask
  * waits on the link sent to the address, and counts once it is opened.
- * The same for every address, so it reveals nothing. Au4's frame, until
- * Design draws it (design deltas).
+ * The same for every address, so it reveals nothing. Au4's frame, with
+ * R62·357's two sentences.
  */
 function CheckYourEmail({ email }: Readonly<{ email: string }>): JSX.Element {
   return (
@@ -83,7 +83,7 @@ function CheckYourEmail({ email }: Readonly<{ email: string }>): JSX.Element {
       <div data-part="check-email" className="flex flex-col gap-5">
         <p className="m-0 text-lead">
           We sent a link to <strong>{email}</strong>. Open it to hold your place
-          on the list; it lasts {ACCESS_CONFIRM_HOURS} hours.
+          on the list. It lasts {ACCESS_CONFIRM_HOURS} hours.
         </p>
       </div>
     </SignedOutPanel>

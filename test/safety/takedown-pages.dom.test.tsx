@@ -69,6 +69,18 @@ function rows(): HTMLElement[] {
 const part = (name: string) =>
   document.querySelector<HTMLElement>(`[data-part='${CSS.escape(name)}']`);
 
+/**
+R62·348's claim line, part by part: the requester's word, then the handle as typed, then that it was not checked.
+*/
+function expectPosterClaim(handle: string): void {
+  const parts = [...(part("poster-claim")?.children ?? [])];
+  expect(parts.map((child) => child.textContent)).toEqual([
+    "Requester says",
+    `@${handle}`,
+    "Not checked",
+  ]);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -687,10 +699,29 @@ describe("Review · removal requests", () => {
       `entry · ${shortId(ENTRY)} · @real_owner [via /takedown]`,
     );
     expect(part("request-head")?.textContent).not.toContain("someone_else");
-    expect(part("poster-claim")).toHaveTextContent(
-      "They name @someone_else (not checked)",
+    expectPosterClaim("someone_else");
+  });
+
+  it("draws the claimed handle as REQUESTER SAYS, the handle, NOT CHECKED, and never a link (R62·348)", async () => {
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={vi.fn()}
+        asOf={0}
+        requests={[pending({ posterUsername: "maya_runs" })]}
+        decide={vi.fn<DecideFn>()}
+        block={vi.fn<BlockFn>()}
+      />,
     );
-    expect(part("poster-claim")).toHaveClass("text-body");
+    const claim = part("poster-claim");
+    expect(claim).toHaveClass("flex", "flex-wrap", "items-baseline", "gap-2");
+    const [says, handle, unchecked] = [...(claim?.children ?? [])];
+    expect(says).toHaveClass("font-mono", "text-mono-xs", "uppercase");
+    expect(says).toHaveClass("text-label");
+    expect(handle).toHaveClass("text-small", "wrap-anywhere");
+    expect(handle).not.toHaveClass("font-mono");
+    expect(unchecked).toHaveClass("font-mono", "text-mono-xs", "uppercase");
+    expect(unchecked).toHaveClass("text-label");
+    expect(claim?.querySelector("a")).toBeNull();
   });
 
   it("says nothing of a handle the requester did not type", async () => {
@@ -717,9 +748,7 @@ describe("Review · removal requests", () => {
       />,
     );
     expect(part("request-head")?.textContent).not.toContain("a_b");
-    expect(part("poster-claim")).toHaveTextContent(
-      "They name @a_b (not checked)",
-    );
+    expectPosterClaim("a_b");
   });
 
   it("draws the head in the cased mono step, truncating (R55·197)", async () => {

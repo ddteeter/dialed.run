@@ -402,10 +402,18 @@ export function removalRequestReceived() {
  * Design 137: the site-wide valve shut — enough requests hid something in
  * the last hour that new ones hide nothing until it clears. One per
  * operator per hour, whatever trips it. Operator mail, so always sent.
+ *
+ * R62·349's body names the hour's requests (`count`: every one filed,
+ * owner 2026-12-01) and the two limits apart. They are optional and
+ * `perHour` is still written, so either build reads the other's rows
+ * (law 9).
  */
 export function takedownValve() {
   return emailKind("takedown_valve", {
     perHour: z.int().min(1),
+    count: z.int().min(1).optional(),
+    hideLimit: z.int().min(1).optional(),
+    emailLimit: z.int().min(1).optional(),
   });
 }
 

@@ -287,7 +287,7 @@ describe("Au5 · Request access", () => {
     expect(title).toHaveTextContent("Check your email");
     expect(screen.getAllByRole("heading")).toHaveLength(1);
     expect(sent?.textContent).toBe(
-      `We sent a link to sam@example.com. Open it to hold your place on the list; it lasts ${String(ACCESS_CONFIRM_HOURS)} hours.`,
+      `We sent a link to sam@example.com. Open it to hold your place on the list. It lasts ${String(ACCESS_CONFIRM_HOURS)} hours.`,
     );
     expect(
       within(sent ?? document.body).getByText("sam@example.com").tagName,

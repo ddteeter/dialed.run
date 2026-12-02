@@ -78,9 +78,11 @@ import {
   alertRoomSql,
   blockedSql,
   confirmTokenHash,
+  filedInHourBesidesSql,
   type HoldState,
   holdStateSql,
   newConfirmToken,
+  TAKEDOWN_ALERTS_PER_HOUR,
   TAKEDOWN_VALVE_PER_HOUR,
   valveHour,
   valveShutSql,
@@ -190,6 +192,7 @@ export async function fileTakedownRequest<Attempt>(
   const subject = await filedSubjectOf(db, input.location);
   const row = rowOf(id);
   const acts = await rowActs(db, row, subject, now);
+  const count = await requestsThisHour(db, now, id);
   await db.batch([
     // batch-unguarded -- every statement after it is held to this row's id
     // (`rowOf`), so a repeat whose key refused the row lands none of them
@@ -214,7 +217,7 @@ export async function fileTakedownRequest<Attempt>(
       .onConflictDoNothing(),
     ...acts,
     ...operatorAlerts(deps.oweWhere, { id, dueAt, subject }, row.alerts(now)),
-    ...valveAlerts(deps.oweWhere, now, row.owesSummary(now)),
+    ...valveAlerts(deps.oweWhere, { now, count }, row.owesSummary(now)),
     ...receipts(deps.oweWhere, { id, email, dueAt, subject }, row, now),
   ]);
   await purgeIfHeld(db, { id, subject }, now, deps.purge);
@@ -646,16 +649,31 @@ function operatorAlerts(
 }
 
 /**
+ * The busy-hour email's count (R62·349): `filedInHourBesidesSql`'s
+ * requests, and the one that may owe the email. Read just before its
+ * batch, since the email's payload is a value, so requests filed in the
+ * same moment may each miss the others: the email is a heads-up.
+ */
+async function requestsThisHour(db: PrimaryCoreDb, now: number, id: string) {
+  const others = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(takedownRequests)
+    .where(filedInHourBesidesSql(now, id));
+  return counted(others) + 1;
+}
+
+/**
  * The valve's one alert per operator per hour (design 137), where the
  * request was quieted (`onlyIf`): the dedupe key is the hour, so every
  * request the valve quiets owes the same row and only the first is sent.
+ * `count` is the hour's requests (`requestsThisHour`).
  */
 function valveAlerts(
   oweWhere: OweEmailWhere,
-  now: number,
+  hourOf: { readonly now: number; readonly count: number },
   onlyIf: SQL,
 ): BatchItem<"sqlite">[] {
-  const hour = String(valveHour(now));
+  const hour = String(valveHour(hourOf.now));
   return adminUserIds().map((userId) =>
     owedWhere(
       oweWhere,
@@ -664,7 +682,11 @@ function valveAlerts(
           to: { userId },
           template: {
             kind: "takedown_valve",
+            // Still written for a build that reads only it (law 9).
             perHour: TAKEDOWN_VALVE_PER_HOUR,
+            count: hourOf.count,
+            hideLimit: TAKEDOWN_VALVE_PER_HOUR,
+            emailLimit: TAKEDOWN_ALERTS_PER_HOUR,
           },
         },
         `takedown_valve:${hour}:${userId}`,
@@ -985,6 +1007,7 @@ export async function confirmTakedownRequest(
     sql`(${eq(takedownRequests.confirmedAt, now)} and ${eq(takedownRequests.status, "pending")})`,
   );
   const acts = await rowActs(db, row, subject, now);
+  const count = await requestsThisHour(db, now, request.id);
   await db.batch([
     // batch-unguarded -- a request another press confirmed or decided is not
     // claimed again; the acts and alerts after it are each tied to this claim's
@@ -999,7 +1022,7 @@ export async function confirmTakedownRequest(
       { id: request.id, dueAt: request.dueAt, subject },
       row.alerts(now),
     ),
-    ...valveAlerts(effects.oweWhere, now, row.owesSummary(now)),
+    ...valveAlerts(effects.oweWhere, { now, count }, row.owesSummary(now)),
   ]);
   await purgeIfHeld(db, { id: request.id, subject }, now, effects.purge);
   return "confirmed";

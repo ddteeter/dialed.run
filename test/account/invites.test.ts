@@ -635,10 +635,19 @@ describe("Desk D7", () => {
     });
     const mail = fakeMail();
     const later = owedTo(mail);
+    // Watched, not only its effects: this batch already took its own debt
+    // back, so settling it anyway would send nothing and leave nothing to
+    // see. Only the code this press stored is settled.
+    const settle = vi.fn(later.owed.settle);
     expect(
-      await inviteFromRequest(db, { operatorId: "op", requestId }, later.owed),
+      await inviteFromRequest(
+        db,
+        { operatorId: "op", requestId },
+        { ...later.owed, settle },
+      ),
     ).toStrictEqual({ code: "DIAL-AAAA" });
     await later.settled();
+    expect(settle).not.toHaveBeenCalled();
     expect(await db.select().from(outbox)).toStrictEqual([]);
     expect(mail.sent).toStrictEqual([]);
     expect(await db.select().from(inviteCodes)).toHaveLength(1);
