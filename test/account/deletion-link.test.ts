@@ -808,7 +808,9 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
             handle: "runner_1290",
           },
         },
-        dedupeKey: `account_closed:${userId}`,
+        // This closure's email: its key and generation name it (#1417).
+        dedupeKey: `account_closed:${userId}:${String(NOW)}`,
+        generation: NOW,
       },
     });
     // The write and its guard (#1377).

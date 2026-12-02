@@ -168,13 +168,16 @@ describe("banning", () => {
       rule: "spam" as const,
       bannedBy: "op",
     };
-    const message = banEmail(ban);
+    const bannedAt = NOW - 30;
+    const message = banEmail(ban, bannedAt);
 
-    // The rule rides with the reason (C8, D-145).
+    // The rule rides with the reason (C8, D-145), and the closure is its
+    // key and generation (#1417).
     expect(message).toStrictEqual({
       kind: "email",
       payload: {
-        dedupeKey: `account_closed:${userId}`,
+        dedupeKey: `account_closed:${userId}:${String(bannedAt)}`,
+        generation: bannedAt,
         email: {
           to: { userId },
           template: {
@@ -185,23 +188,34 @@ describe("banning", () => {
         },
       },
     });
-    await banUser(ban, noPurge, (database) => [
-      outboxInsert(database, oweOutbox(message)),
-    ]);
+    await banUser(
+      ban,
+      noPurge,
+      (database) => [outboxInsert(database, oweOutbox(message))],
+      undefined,
+      bannedAt,
+    );
     const owed = await core()
       .select({ dedupeKey: outbox.dedupeKey })
       .from(outbox)
       .where(eq(outbox.kind, "email"));
-    expect(owed).toStrictEqual([{ dedupeKey: `account_closed:${userId}` }]);
+    expect(owed).toStrictEqual([
+      { dedupeKey: `account_closed:${userId}:${String(bannedAt)}` },
+    ]);
+    // The closure written is the one the key names.
+    expect(await banStateOf(userId)).toMatchObject({ bannedAt });
   });
 
   it("names no rule for a closure over suspected CSAM (C8)", () => {
-    const message = banEmail({
-      userId: "u1",
-      reason: "Closed",
-      rule: "suspected_csam",
-      bannedBy: "op",
-    });
+    const message = banEmail(
+      {
+        userId: "u1",
+        reason: "Closed",
+        rule: "suspected_csam",
+        bannedBy: "op",
+      },
+      NOW,
+    );
     // The generic email (owner, 2026-10-24): no reason and no rule said,
     // though the reason is still carried for the build before (law 9).
     expect(message.payload).toMatchObject({
@@ -436,7 +450,7 @@ describe("banning", () => {
 
     // The first close's duplicate, owing its email in its batch.
     const late = purgeSpy();
-    const debt = oweOutbox(banEmail(close));
+    const debt = oweOutbox(banEmail(close, NOW));
     const settle = vi.fn(() => Promise.resolve());
     await expectChanged(
       banUser(

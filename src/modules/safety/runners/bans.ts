@@ -34,7 +34,7 @@ import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
-import { emailDebt } from "../../email";
+import { closureEmailKey, emailDebt } from "../../email";
 import { followRowsNaming } from "../../notifications";
 
 import { closureRuleOf, type ClosureRule } from "../rules";
@@ -104,8 +104,9 @@ export async function banUser(
   purge: PurgeTags,
   also: (database: ReturnType<typeof db>) => BatchItem<"sqlite">[] = () => [],
   settle?: () => Promise<void>,
+  // The closure's time: its email's key and generation name it (#1417).
+  bannedAt = nowSeconds(),
 ): Promise<void> {
-  const bannedAt = nowSeconds();
   // The runner's reporters are told it went (C8, D-132), read before the
   // batch — unless it is suspected CSAM, which tells nobody (D-70). An
   // age closure tells them too (owner, 2026-11-27).
@@ -177,10 +178,19 @@ export async function banUser(
  * The ban's email (round 27 #15, "Email ban"), as an outbox message: the
  * server function owes it through `ops` and hands `banUser` its insert
  * (`also`), so it lands in the ban's batch. Safety cannot reach `ops`
- * itself — `ops` imports safety. Keyed by the runner, so a second click
- * on Close account replaces the debt rather than sending twice.
+ * itself — `ops` imports safety.
+ *
+ * **Keyed by the closure** (#1417): the runner and `bannedAt`, the time
+ * `banUser` writes, and the closure is the email's generation, which the
+ * send checks. One key per runner let a later closure's email take over
+ * an earlier one's unsent row and keep its words, so a drain could send
+ * the first closure's notice under the second. A second click on Close
+ * account writes no second closure (#1286), so it owes no second email.
  */
-export function banEmail(input: BanInput): OutboxMessageOf<"email"> {
+export function banEmail(
+  input: BanInput,
+  bannedAt: number,
+): OutboxMessageOf<"email"> {
   // The rule it broke, unless suspected CSAM, whose email names no rule
   // and no reason either (C8; owner, 2026-10-24).
   const rule = closureRuleOf(input.rule);
@@ -194,7 +204,7 @@ export function banEmail(input: BanInput): OutboxMessageOf<"email"> {
         ...(rule === undefined && { namesNoReason: true as const }),
       },
     },
-    { dedupeKey: `account_closed:${input.userId}` },
+    closureEmailKey(input.userId, bannedAt),
   );
 }
 
@@ -334,9 +344,9 @@ export async function unbanUser(
  * is always something since the load: a purge started, the runner
  * confirmed their deletion, or a Reopen or a new closure.
  */
-export function deskReopenAnswer(outcome: {
-  readonly isReopened: boolean;
-}): { readonly banned: false } {
+export function deskReopenAnswer(outcome: { readonly isReopened: boolean }): {
+  readonly banned: false;
+} {
   if (!outcome.isReopened) throw changedSinceLoaded();
   return { banned: false };
 }

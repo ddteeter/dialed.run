@@ -306,22 +306,26 @@ export const banUserAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const bannedBy = requireAdmin(await verifiedUserId());
     const ban = { ...data, bannedBy };
+    // One clock for the closure: its email's key names it (#1417).
+    const bannedAt = nowSeconds();
     // Round 64 #373: an age closure schedules the deletion in the ban's
     // batch and sends the age email in place of the ban's.
     const age = await ageClosure(
       primaryCoreDb(),
       data.userId,
       isAgeClosure(data.rule),
+      bannedAt,
     );
     // The ban's email, owed in the ban's batch, then the fast path. A
     // close the page's view no longer holds for writes nothing and is
     // refused (#1286, #1377).
-    const debt = oweOutbox(age.email ?? banEmail(ban));
+    const debt = oweOutbox(age.email ?? banEmail(ban, bannedAt));
     await banUser(
       ban,
       purgePublicPages,
       (database) => [...age.writes(database), outboxInsert(database, debt)],
       () => settleOwedEmail(primaryCoreDb(), debt),
+      bannedAt,
     );
     return { banned: true };
   });

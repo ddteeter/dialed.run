@@ -12,7 +12,7 @@ import type { EmailPayload } from "../../src/lib/contracts/email";
 import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
 import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
-import { emailDebt } from "../../src/modules/email";
+import { closureEmailKey, emailDebt } from "../../src/modules/email";
 import {
   outboxInsert,
   oweOutbox,
@@ -144,6 +144,29 @@ describe("the closure emails", () => {
     expect(await doesHoldNow(owed({ to: { userId }, template: AGE }))).toBe(
       false,
     );
+  });
+
+  it("go only while the closure they were owed for stands (#1417)", async () => {
+    const userId = await closedRunner();
+    for (const template of [CLOSED, AGE]) {
+      const to = { userId };
+      expect(
+        await doesHoldNow(owed({ to, template }, { generation: NOW })),
+      ).toBe(true);
+      // An earlier closure's, since reopened and closed again.
+      expect(
+        await doesHoldNow(owed({ to, template }, { generation: NOW - 100 })),
+      ).toBe(false);
+    }
+  });
+
+  it("are dropped once the account is open again, whichever closure they name", async () => {
+    const userId = await openRunner();
+    expect(
+      await doesHoldNow(
+        owed({ to: { userId }, template: CLOSED }, { generation: NOW }),
+      ),
+    ).toBe(false);
   });
 
   it("are dropped for an address, which has no account to ask about", async () => {
@@ -388,6 +411,44 @@ describe("the handler", () => {
     await settleOutbox(db, debt, { email: emailHandler(() => mail) }, quiet);
 
     expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe("a closure email after a Reopen and a new closure (#1417)", () => {
+  it("sends the new closure's email and not the first's, both unsent till the drain", async () => {
+    const userId = await closedRunner();
+    const mail = fakeMail();
+    const first = oweOutbox(
+      emailDebt(
+        { to: { userId }, template: CLOSED },
+        closureEmailKey(userId, NOW),
+      ),
+    );
+    await outboxInsert(db, first, NOW);
+    // Reopened, then closed again for age, a minute on.
+    const later = NOW + 60;
+    await db
+      .update(userProfiles)
+      .set({ bannedAt: later })
+      .where(eq(userProfiles.userId, userId));
+    const age = oweOutbox(
+      emailDebt(
+        { to: { userId }, template: AGE },
+        closureEmailKey(userId, later),
+      ),
+    );
+    await outboxInsert(db, age, later);
+    // Each closure owes its own row: the second took nothing over.
+    expect(
+      await db.select({ id: outbox.id }).from(outbox).orderBy(outbox.id),
+    ).toStrictEqual([{ id: first.id }, { id: age.id }]);
+
+    for (const debt of [first, age]) {
+      await settleOutbox(db, debt, { email: emailHandler(() => mail) }, quiet);
+    }
+
+    expect(mail.sent.map((message) => message.subject)).toHaveLength(1);
+    expect(mail.sent[0]?.text).toContain("Sat, Oct 4");
   });
 });
 

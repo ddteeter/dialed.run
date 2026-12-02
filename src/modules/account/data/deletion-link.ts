@@ -38,7 +38,12 @@ import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
-import { deliverEmail, emailDebt, type EmailDeps } from "../../email";
+import {
+  closureEmailKey,
+  deliverEmail,
+  emailDebt,
+  type EmailDeps,
+} from "../../email";
 import { viewerZone } from "../../notifications";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import {
@@ -438,8 +443,8 @@ export async function ageClosure(
           ...(handle !== undefined && { handle }),
         },
       },
-      // The closure email's key: one closure email per runner.
-      { dedupeKey: `account_closed:${userId}` },
+      // This closure's email (#1417): its `banned_at` is `now`.
+      closureEmailKey(userId, now),
     ),
   };
 }
