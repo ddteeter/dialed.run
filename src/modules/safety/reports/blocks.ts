@@ -17,10 +17,12 @@
  *   the outside so the carve-out cannot rot.
  */
 import { and, count, eq, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { blocks, follows, userProfiles } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
+import type { PrimaryCoreDb } from "../../../env";
 import { heldDelete } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
@@ -64,37 +66,13 @@ export async function blockRunner(
   blockedId: string,
   key?: string,
 ): Promise<void> {
-  if (blockerId === blockedId) throw new SelfBlockError();
   const database = primaryCoreDb();
-  // The pair's follows, in either direction. Built before the batch so the
-  // predicate is not nested inside the batch call.
-  const pairFollows = or(
-    followBetween(blockerId, blockedId),
-    followBetween(blockedId, blockerId),
-  );
-  const runnerExists = sql`exists (select 1 from ${userProfiles} where ${userProfiles.userId} = ${blockedId})`;
-  const blockStands = sql`exists (select 1 from ${blocks} where ${blocks.blockerId} = ${blockerId} and ${blocks.blockedId} = ${blockedId})`;
-  // SA-L02: a block ends the pair's follows, both ways, in the same batch,
-  // so a block never stands beside a follow it should have ended; and only
-  // a block that stands, so one of an invented id (design 232) ends nothing.
-  const writes = [
-    // Drizzle names every column of `blocks`, in the table's order.
-    // batch-unguarded -- the delete after it is held to a block standing,
-    // so one that did not land ends no follows unless one already stood
-    database
-      .insert(blocks)
-      .select(
-        sql`select ${blockerId}, ${blockedId}, ${nowSeconds()} where ${runnerExists}`,
-      )
-      .onConflictDoNothing(),
-    // batch-unguarded -- a pair with no follow between them has none to end,
-    // and they end only where the block before it stands (`blockStands`)
-    database.delete(follows).where(and(pairFollows, blockStands)),
-  ] as const;
+  const writes = blockWrites(database, blockerId, blockedId);
   if (key === undefined) {
     await database.batch(writes);
     return;
   }
+  const runnerThere = runnerExists(blockedId);
   // The press's key first, and guarded: a press already answered, even
   // by a twin that ran alongside this one, writes nothing at all, and nor
   // does one for a runner who is not there (`runnerExists`).
@@ -109,12 +87,56 @@ export async function blockRunner(
         // runner's purge, which forgets them everywhere, could not find
         // it. Only the key is ever read.
         targetId: NAMES_NOBODY,
-        while: runnerExists,
+        while: runnerThere,
       }),
       "block-press",
     ),
     ...writes,
   ]);
+}
+
+/**
+ * A block's two writes, for a batch: the block, only of a runner who
+ * exists (design 232) and only while `also` holds as the batch runs, and
+ * the end of the pair's follows, both ways (SA-L02), only where a block
+ * then stands. `blockRunner` runs them alone; W1's Send and block runs
+ * them in the report's own batch (#1472).
+ */
+export function blockWrites(
+  database: PrimaryCoreDb,
+  blockerId: string,
+  blockedId: string,
+  also: SQL = sql`1`,
+) {
+  if (blockerId === blockedId) throw new SelfBlockError();
+  // The pair's follows, in either direction. Built before the batch so the
+  // predicate is not nested inside the batch call.
+  const pairFollows = or(
+    followBetween(blockerId, blockedId),
+    followBetween(blockedId, blockerId),
+  );
+  const blockStands = sql`exists (select 1 from ${blocks} where ${blocks.blockerId} = ${blockerId} and ${blocks.blockedId} = ${blockedId})`;
+  return [
+    // Drizzle names every column of `blocks`, in the table's order.
+    // batch-unguarded -- the delete after it is held to a block standing,
+    // so one that did not land ends no follows unless one already stood
+    database
+      .insert(blocks)
+      .select(
+        sql`select ${blockerId}, ${blockedId}, ${nowSeconds()} where ${runnerExists(blockedId)} and ${also}`,
+      )
+      .onConflictDoNothing(),
+    // batch-unguarded -- a pair with no follow between them has none to end,
+    // and they end only where the block before it stands (`blockStands`)
+    database.delete(follows).where(and(pairFollows, blockStands)),
+  ] as const;
+}
+
+/**
+Whether `userId` is a runner: one with a profile, as anyone a runner can see is.
+*/
+function runnerExists(userId: string): SQL {
+  return sql`exists (select 1 from ${userProfiles} where ${userProfiles.userId} = ${userId})`;
 }
 
 /**

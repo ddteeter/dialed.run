@@ -60,7 +60,7 @@ import {
   reportersToHide,
   type ModerationThresholds,
 } from "../screening";
-import { blockRunner } from "./blocks";
+import { blockWrites } from "./blocks";
 import { ceilingReading } from "../limits";
 import { subjectCacheTagsOf } from "../rules";
 import { hiddenNotice, reporterIdsOf } from "../notices";
@@ -188,10 +188,14 @@ export async function fileReport(
   if (refused !== undefined) return { status: refused };
   const database = db();
   const reportedAt = nowSeconds();
-  const added = await database
+  const reportId = newUlid();
+  const primary = primaryCoreDb();
+  // batch-unguarded -- a repeat filing changes nothing, by the UNIQUE index;
+  // the block beside it is held to this report having landed
+  const filing = primary
     .insert(reports)
     .values({
-      id: newUlid(),
+      id: reportId,
       reporterId: input.reporterId,
       subjectType: input.subjectType,
       subjectId: input.subjectId,
@@ -211,11 +215,24 @@ export async function fileReport(
   // Only a profile can be blocked — a report against an entry names the
   // entry, and blocking its author would need a lookup the reporter never
   // asked for. W1 offers the checkbox only where there is somebody to
-  // block, and `blockRunner` is the same rule on the write side: it blocks
+  // block, and `blockWrites` is the same rule on the write side: it blocks
   // only an id with a profile (design 232), so a kit's id blocks nothing.
-  if (input.alsoBlock === true) {
-    await blockRunner(input.reporterId, input.subjectId);
-  }
+  // In the report's batch (#1472): a Worker that stops after the report
+  // cannot leave its block unwritten, since a retry is a repeat and stops
+  // before writing. Held to this report having landed, so a twin that
+  // lost the report's UNIQUE index blocks nothing either.
+  const [added] =
+    input.alsoBlock === true
+      ? await primary.batch([
+          filing,
+          ...blockWrites(
+            primary,
+            input.reporterId,
+            input.subjectId,
+            sql`exists (select 1 from ${reports} where ${reports.id} = ${reportId})`,
+          ),
+        ])
+      : [await filing];
 
   const filed = await filedReasonsOf(input.subjectType, input.subjectId);
   const reporterCount = filed.length;

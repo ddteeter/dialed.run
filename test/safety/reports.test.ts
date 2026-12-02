@@ -61,9 +61,20 @@ import { REPORT_HIDES_FLOOR } from "../../src/modules/safety/limits/breakers";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { oweInCore } from "../queue-fakes";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 function core() {
   return drizzle(env.DIALED_CORE);
+}
+
+/**
+The ids of every report this reporter has filed.
+*/
+async function reportsBy(reporterId: string) {
+  return core()
+    .select({ id: reports.id })
+    .from(reports)
+    .where(eq(reports.reporterId, reporterId));
 }
 
 async function moderationStatusOf(entryId: string): Promise<string> {
@@ -807,6 +818,68 @@ describe("W1's block-with-report checkbox", () => {
       reporterCount: 1,
       hiddenPendingReview: false,
     });
+  });
+
+  it("files nothing when the Worker stops before the block lands, so the retry files and blocks (#1472)", async () => {
+    const reporter = await makeUser();
+    const subject = await makeVerifiedUser();
+    const input = {
+      reporterId: reporter,
+      subjectType: "profile",
+      subjectId: subject,
+      reason: "harassment",
+      alsoBlock: true,
+    } as const;
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // The Worker stops as the write that holds the block reaches D1.
+    const stop = beforeNextWriteBatch(() =>
+      Promise.reject(new Error("worker stopped")),
+    );
+
+    await expect(fileReport(input, oweInCore, noPurge)).rejects.toThrow(
+      "worker stopped",
+    );
+    expect(stop.fired()).toBe(true);
+    expect(await reportsBy(reporter)).toStrictEqual([]);
+
+    expect(await fileReport(input, oweInCore, noPurge)).toMatchObject({
+      status: "filed",
+      reporterCount: 1,
+    });
+    expect(await isBlocked(reporter, subject)).toBe(true);
+  });
+
+  it("blocks no one on a filing that lost to its twin's report (#1472)", async () => {
+    const reporter = await makeUser();
+    const subject = await makeVerifiedUser();
+    const input = {
+      reporterId: reporter,
+      subjectType: "profile",
+      subjectId: subject,
+      reason: "harassment",
+      alsoBlock: true,
+    } as const;
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // The twin's report lands after this filing read none.
+    beforeNextWriteBatch(() =>
+      core().insert(reports).values({
+        id: newUlid(),
+        reporterId: reporter,
+        subjectType: "profile",
+        subjectId: subject,
+        reason: "harassment",
+        createdAt: nowSeconds(),
+      }),
+    );
+
+    await fileReport(input, oweInCore, noPurge);
+
+    expect(await isBlocked(reporter, subject)).toBe(false);
+    expect(await reportsBy(reporter)).toHaveLength(1);
   });
 
   it("blocks nothing again on a late duplicate after the reporter unblocked them: the report is already filed", async () => {
