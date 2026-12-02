@@ -106,7 +106,7 @@ views {
       notes '''
         **Guard: one live link an account.** The write replaces only a link that ran out unused, so a second press sends nothing.
 
-        **Guard: the closure the Desk showed.** The write is held to it, so a Reopen or a new closure in between writes no link, and the Desk reads "This changed since the page loaded."
+        **Guard: the closure the Desk showed.** The write is held to it and to no deletion scheduled, so a Reopen, a new closure or the runner\'s own request in between writes no link, and the Desk reads "This changed since the page loaded."
       '''
     }
     // source: src/modules/account/data/deletion-link.ts sendDeletionLink, deletionLinkUrl; src/modules/email/deliver.ts deliverEmail; src/modules/account/verification/email-links.ts withdrawClaimedLink
