@@ -97,6 +97,26 @@ describe("garmentFormSchema", () => {
     expect(Object.hasOwn(result.data ?? {}, "waterResistant")).toBe(false);
   });
 
+  it("leaves an unstated switch absent while a read may still answer it, so the product's shows through", () => {
+    const windUnstated: GarmentFormValues = {
+      ...VALID,
+      windResistant: undefined,
+    };
+    const waterUnstated: GarmentFormValues = {
+      ...VALID,
+      waterResistant: undefined,
+    };
+
+    const wind = garmentFormSchema.safeParse(windUnstated);
+    const water = garmentFormSchema.safeParse(waterUnstated);
+
+    expect(wind.success && water.success).toBe(true);
+    expect(Object.hasOwn(wind.data ?? {}, "windResistant")).toBe(false);
+    expect(wind.data).toMatchObject({ waterResistant: false });
+    expect(Object.hasOwn(water.data ?? {}, "waterResistant")).toBe(false);
+    expect(water.data).toMatchObject({ windResistant: true });
+  });
+
   /**
    * Every sentence, in the schema's own words.
    *

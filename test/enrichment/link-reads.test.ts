@@ -1185,6 +1185,35 @@ describe("a save with a link that was read first", () => {
     expect(product.layer).toBeNull();
   });
 
+  it.each([
+    ["no link", undefined],
+    ["another page's link", "https://shop.example/another-page"],
+  ])(
+    "uses no read for a save with %s, though the product's own page was read",
+    async (_, link) => {
+      const own = aLink();
+      await insertRead({
+        url: own,
+        status: "done",
+        rung: "llm",
+        extracted: JSON.stringify(MODEL_ANSWER),
+      });
+      const productId = await aProduct({ sourceUrl: own });
+
+      await enqueueEnrichment(
+        db(),
+        await productRow(productId),
+        newUlid(),
+        vi.fn(),
+        link,
+      );
+
+      const product = await productRow(productId);
+      expect(product.type).toBeNull();
+      expect(product.layer).toBeNull();
+    },
+  );
+
   it("applies a read the consumer finished between the save's look and its naming", async () => {
     const link = aLink();
     const readId = await insertRead({ url: link });
