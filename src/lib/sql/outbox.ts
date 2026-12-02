@@ -110,6 +110,19 @@ const reminderEmailRefSchema = z.object({
 export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
 
 /**
+ * Which undecided removal an operator's 40-hour reminder is about (#1419):
+ * a `/takedown` request by its id, or a report's Review row by its id.
+ * Checked when it is due — a removal decided since goes unreminded — by
+ * safety's `isRemovalUndecided`.
+ */
+const removalRefSchema = z.object({
+  kind: z.enum(["request", "report"]),
+  id: z.string().min(1),
+});
+
+export type RemovalRef = z.infer<typeof removalRefSchema>;
+
+/**
  * An email owed (task 126, ACC-2): anything secondary to the write that
  * owes it — an invite, a notice, the run reminder — so the event and the
  * intent to tell someone about it commit together (law 8c) and the drain
@@ -135,6 +148,12 @@ export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
  */
 const emailFields = {
   dedupeKey: z.string().min(1),
+  /**
+   * The removal a reminder is about (`removal_reminder`, #1419). Optional,
+   * so a row an earlier deploy wrote still parses (law 9), and goes as
+   * owed. On both email kinds, whose one handler checks it.
+   */
+  removal: removalRefSchema.optional(),
   email: z.unknown().transform((value, context): EmailPayload => {
     // A fresh build on every row, never this union's own copy (design
     // 283): the email schemas are built on use, so their mutants are not
@@ -320,13 +339,18 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 /**
  * An email owed to an operator, as an outbox message (design 232): the
  * `operator_email` kind, drained ahead of every other email. `dedupeKey`
- * names "the same email", as `email`'s does.
+ * names "the same email", as `email`'s does; `removal`, for a reminder,
+ * the removal it is about.
  */
 export function operatorEmailMessage(
   email: EmailPayload,
   dedupeKey: string,
+  removal?: RemovalRef,
 ): OutboxMessageOf<"operator_email"> {
-  return { kind: "operator_email", payload: { dedupeKey, email } };
+  return {
+    kind: "operator_email",
+    payload: { dedupeKey, email, ...(removal !== undefined && { removal }) },
+  };
 }
 
 /**

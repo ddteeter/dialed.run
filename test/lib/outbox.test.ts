@@ -60,6 +60,36 @@ describe("operatorEmailMessage (design 232)", () => {
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
     ).toMatchObject({ ok: true });
   });
+
+  it("carries a reminder's removal, which reads back whole, and refuses a malformed one (#1419, law 9)", () => {
+    const email = {
+      to: { userId: "op-one" },
+      template: { kind: "removal_reminder", dueAt: 100 },
+    } as const;
+    const removal = { kind: "report", id: "q1" } as const;
+    const message = operatorEmailMessage(email, "removal_reminder:k", removal);
+    expect(message.payload).toStrictEqual({
+      dedupeKey: "removal_reminder:k",
+      email,
+      removal,
+    });
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(message.payload)),
+    ).toStrictEqual({ ok: true, message });
+    for (const bad of [
+      { kind: "photo", id: "q1" },
+      { kind: "report", id: "" },
+      { kind: "report" },
+    ]) {
+      expect(
+        readOutboxRow(
+          "operator_email",
+          JSON.stringify({ ...message.payload, removal: bad }),
+        ).ok,
+        JSON.stringify(bad),
+      ).toBe(false);
+    }
+  });
 });
 
 describe("dedupeKeyFor", () => {

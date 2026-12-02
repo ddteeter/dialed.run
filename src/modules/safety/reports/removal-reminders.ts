@@ -24,6 +24,8 @@ import {
   reviewQueue,
   takedownRequests,
 } from "../../../db/schema-core";
+import { hasRowWhere } from "../../../lib/sql/keyed-read";
+import type { RemovalRef } from "../../../lib/sql/outbox";
 import { REMOVAL_DUE_SECONDS } from "../rules";
 import { reportsOnQueueRow } from "./reports";
 import { firstReportHidingAtOnce } from "../review";
@@ -37,14 +39,24 @@ type Db = ReturnType<typeof drizzle>;
 export const REMOVAL_REMINDER_LEAD_SECONDS = 8 * 60 * 60;
 
 /**
+ * Undecided: a request still `pending`; a report's Review row still
+ * waiting or claimed. What the reminder reads when it owes, and checks
+ * again when it sends (`isRemovalUndecided`).
+ */
+const REQUEST_UNDECIDED = eq(takedownRequests.status, "pending");
+const REVIEW_UNDECIDED = inArray(reviewQueue.status, ["pending", "reviewing"]);
+
+/**
  * One undecided removal: `kind` says whether a `/takedown` request or a
- * report's Review row, `key` names it for the reminder's dedupe key,
- * `dueAt` is its deadline, and `isOneByOne` whether it alerted every
- * operator one by one (every report's Review row did; a request did
- * where it newly hid its subject or the hour's allowance had room).
+ * report's Review row, `ref` names that row for the reminder's check
+ * (#1419), `key` names it for the reminder's dedupe key, `dueAt` is its
+ * deadline, and `isOneByOne` whether it alerted every operator one by one
+ * (every report's Review row did; a request did where it newly hid its
+ * subject or the hour's allowance had room).
  */
 export interface UndecidedRemoval {
-  readonly kind: "request" | "report";
+  readonly kind: RemovalRef["kind"];
+  readonly ref: RemovalRef;
   readonly key: string;
   readonly dueAt: number;
   readonly isOneByOne: boolean;
@@ -77,7 +89,7 @@ export async function undecidedRemovalsDue(
     .from(takedownRequests)
     .where(
       and(
-        eq(takedownRequests.status, "pending"),
+        REQUEST_UNDECIDED,
         window.after === undefined
           ? undefined
           : gt(takedownRequests.dueAt, window.after),
@@ -89,13 +101,14 @@ export async function undecidedRemovalsDue(
   const dueAt = sql<number>`${firstReportHidingAtOnce()} + ${REMOVAL_DUE_SECONDS}`;
   const rows = await db
     .select({
+      id: reviewQueue.id,
       subjectType: reviewQueue.subjectType,
       subjectId: reviewQueue.subjectId,
       dueAt,
     })
     .from(reviewQueue)
     .innerJoin(reports, reportsOnQueueRow())
-    .where(inArray(reviewQueue.status, ["pending", "reviewing"]))
+    .where(REVIEW_UNDECIDED)
     .groupBy(reviewQueue.id)
     .having(
       and(
@@ -106,15 +119,38 @@ export async function undecidedRemovalsDue(
   return [
     ...requests.map((row) => ({
       kind: "request" as const,
+      ref: { kind: "request" as const, id: row.id },
       key: `request:${row.id}`,
       dueAt: row.dueAt,
       isOneByOne: row.hidAt !== null || row.alertedAt !== null,
     })),
     ...rows.map((row) => ({
       kind: "report" as const,
+      ref: { kind: "report" as const, id: row.id },
       key: `${row.subjectType}:${row.subjectId}`,
       dueAt: row.dueAt,
       isOneByOne: true,
     })),
   ];
+}
+
+/**
+ * Whether the removal a reminder is about is still undecided (#1419): an
+ * operator who decided it before the email drain ran is not reminded of
+ * work already done. One read on the row's primary key.
+ */
+export function isRemovalUndecided(db: Db, ref: RemovalRef): Promise<boolean> {
+  return ref.kind === "request"
+    ? hasRowWhere(
+        db,
+        takedownRequests,
+        takedownRequests.id,
+        and(eq(takedownRequests.id, ref.id), REQUEST_UNDECIDED),
+      )
+    : hasRowWhere(
+        db,
+        reviewQueue,
+        reviewQueue.id,
+        and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED),
+      );
 }

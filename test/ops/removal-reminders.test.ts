@@ -101,6 +101,7 @@ async function reported(
 const owedEmail = z.object({
   dedupeKey: z.string(),
   email: z.object({ to: z.unknown(), template: z.unknown() }),
+  removal: z.unknown().optional(),
 });
 
 async function reminders() {
@@ -168,6 +169,8 @@ describe("the 40-hour reminder", () => {
     await oweRemovalReminders(core(), NOW);
 
     const dueAt = NOW + 8 * HOUR;
+    // The request it is about, which the send checks again (#1419).
+    const removal = { kind: "request", id };
     expect(await reminders()).toStrictEqual([
       {
         dedupeKey: `removal_reminder:request:${id}:op-one`,
@@ -175,6 +178,7 @@ describe("the 40-hour reminder", () => {
           to: { userId: "op-one" },
           template: { kind: "removal_reminder", dueAt },
         },
+        removal,
       },
       {
         dedupeKey: `removal_reminder:request:${id}:op-two`,
@@ -182,6 +186,7 @@ describe("the 40-hour reminder", () => {
           to: { userId: "op-two" },
           template: { kind: "removal_reminder", dueAt },
         },
+        removal,
       },
     ]);
     expect(await mark()).toBe(NOW);
@@ -213,6 +218,25 @@ describe("the 40-hour reminder", () => {
       { email: { template: { dueAt: NOW + 8 * HOUR } } },
       { email: { template: { dueAt: NOW + 8 * HOUR } } },
     ]);
+    // Each names its Review row, which the send checks again (#1419).
+    const queued = await core()
+      .select({ id: reviewQueue.id, subjectId: reviewQueue.subjectId })
+      .from(reviewQueue);
+    const rowOf = new Map(queued.map((row) => [row.subjectId, row.id]));
+    const emails = await reminders();
+    expect(
+      emails.map((email) => ({
+        dedupeKey: email.dedupeKey,
+        removal: email.removal,
+      })),
+    ).toStrictEqual(
+      [claimed, claimed, pending, pending]
+        .map((subjectId, index) => ({
+          dedupeKey: `removal_reminder:photo:${subjectId}:${index % 2 === 0 ? "op-one" : "op-two"}`,
+          removal: { kind: "report", id: rowOf.get(subjectId) },
+        }))
+        .toSorted((a, b) => a.dedupeKey.localeCompare(b.dedupeKey)),
+    );
   });
 
   it("owes nothing for what is decided, or never started the 48 hours", async () => {
