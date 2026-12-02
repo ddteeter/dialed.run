@@ -167,8 +167,7 @@ function useLoadedDrafts(
     queryFn: list,
     initialData: initial,
     staleTime: Infinity,
-    refetchInterval: (query) =>
-      draftsPollMs(query.state.data?.drafts ?? []),
+    refetchInterval: (query) => draftsPollMs(query.state.data),
   });
 }
 
@@ -181,9 +180,10 @@ function useLoadedDrafts(
  */
 function RemovedStatus(): JSX.Element {
   const [said, setSaid] = useState("");
+  // After every render, which settles once it is said.
   useEffect(() => {
     setSaid("Draft removed.");
-  }, []);
+  });
   return <FormStatus>{said}</FormStatus>;
 }
 

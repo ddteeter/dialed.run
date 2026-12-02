@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -30,6 +31,7 @@ import type {
   PasteOutcome,
 } from "../../src/modules/closet/drafts/service";
 import { nowSeconds } from "../../src/lib/now";
+import { INK_PILL } from "../../src/ui";
 import { expectChip } from "../ui/hiviz-chip";
 
 const CHICAGO = { homeZone: "America/Chicago" };
@@ -89,7 +91,17 @@ describe("PasteBox", () => {
     render(<PasteBox paste={paste} onPasted={onPasted} isFull={false} />);
     const text = "https://a.example/1\nHarrier half-zip";
     fireEvent.change(box(), { target: { value: text } });
+    // A native submit would post the page away from its own answer.
+    let isPrevented: boolean | undefined;
+    document.addEventListener(
+      "submit",
+      (event) => {
+        isPrevented = event.defaultPrevented;
+      },
+      { once: true },
+    );
     await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
+    expect(isPrevented).toBe(true);
 
     await waitFor(() => {
       expect(onPasted).toHaveBeenCalledWith(outcome);
@@ -311,9 +323,11 @@ describe("BulkPaste", () => {
       answers: [NEEDS],
       addFilled,
     });
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add 2 filled pieces" }),
-    );
+    const add = await screen.findByRole("button", {
+      name: "Add 2 filled pieces",
+    });
+    expect(add).toHaveClass("target", ...INK_PILL.split(" "));
+    await userEvent.click(add);
     await waitFor(() => {
       expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
         "1 draft",
@@ -371,6 +385,29 @@ describe("BulkPaste", () => {
     expect(
       await screen.findByRole("button", { name: "Read links" }),
     ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says reading drafts keep reading while any draft reads, beside ones that are done", async () => {
+    await renderBulk([FILLED, READING]);
+    expect(await screen.findByText(KEEP_READING)).toBeVisible();
+  });
+
+  it("draws the Draft removed. region empty, so its sentence arrives in it and is read out", () => {
+    const html = renderToString(
+      <BulkPaste
+        initial={listOf([])}
+        paste={vi.fn()}
+        list={vi.fn()}
+        addFilled={vi.fn()}
+        readWaiting={vi.fn()}
+        removed
+      />,
+    );
+    const regions = new DOMParser()
+      .parseFromString(html, "text/html")
+      .querySelectorAll("[role='status']");
+    expect(regions).toHaveLength(2);
+    for (const region of regions) expect(region).toHaveTextContent(/^$/u);
   });
 
   it("says Draft removed. after a remove, once, in the status region", async () => {
@@ -447,6 +484,8 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
       "No reads left",
     );
     expect(link).not.toHaveTextContent("Couldn't read the page");
+    // No sub-line at all: the tag says why.
+    expect(link?.querySelectorAll(".font-mono")).toHaveLength(1);
     expect(screen.getByText("1 filled · 2 needs you")).toBeVisible();
     expect(
       screen.getByText(
@@ -463,9 +502,9 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
       readWaiting,
     });
     expect(screen.queryByText(/You can read these at/u)).toBeNull();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Read 2 links" }),
-    );
+    const read = await screen.findByRole("button", { name: "Read 2 links" });
+    expect(read).toHaveClass("target", ...INK_PILL.split(" "));
+    await userEvent.click(read);
     await waitFor(() => {
       expect(screen.getByRole("link")).toHaveTextContent("[Reading]");
     });

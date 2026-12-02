@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,12 @@ const tights: NameableItem = {
   itemId: "running-tights",
   label: "Running tights",
   subtitle: "Bottom · Generic",
+};
+
+const shell: NameableItem = {
+  itemId: "rain-shell",
+  label: "Rain shell",
+  subtitle: "Top · Generic",
 };
 
 /**
@@ -65,12 +71,15 @@ describe("PasteFirst (P2.5, Design 390.5, Round 67)", () => {
   });
 
   it("opens the naming list in place under OR NAME THEM, focused on its first piece (393)", async () => {
-    renderStep([tights]);
+    renderStep([tights, shell]);
     await userEvent.click(screen.getByRole("button", { name: "Add by hand" }));
     expect(screen.getByText("Running tights")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add by hand" })).toBeNull();
     const kicker = screen.getByText("Or name them");
-    const nameIt = screen.getByRole("button", { name: "Name it" });
+    // The first piece's, not the last's.
+    const nameIt = within(
+      screen.getByText("Running tights").closest("li") ?? document.body,
+    ).getByRole("button", { name: "Name it" });
     expect(
       kicker.compareDocumentPosition(nameIt) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

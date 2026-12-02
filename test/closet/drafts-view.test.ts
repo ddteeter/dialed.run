@@ -149,9 +149,16 @@ describe("waitingDrafts", () => {
 describe("draftsPollMs", () => {
   it("asks again every few seconds while a draft is reading, and not otherwise", () => {
     expect(DRAFTS_POLL_MS).toBe(3000);
-    expect(draftsPollMs([row("filled"), row("reading")])).toBe(3000);
-    expect(draftsPollMs([row("filled"), row("needs-you")])).toBe(false);
-    expect(draftsPollMs([])).toBe(false);
+    const listOf = (drafts: readonly DraftRow[]) => ({
+      drafts,
+      viewer: { homeZone: undefined },
+    });
+    const reading = listOf([row("filled"), row("reading")]);
+    const done = listOf([row("filled"), row("needs-you")]);
+    expect(draftsPollMs(reading)).toBe(3000);
+    expect(draftsPollMs(done)).toBe(false);
+    expect(draftsPollMs(listOf([]))).toBe(false);
+    expect(draftsPollMs(undefined)).toBe(false);
   });
 });
 

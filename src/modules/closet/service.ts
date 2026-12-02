@@ -277,13 +277,13 @@ export async function createItem(
   // connection are indistinguishable from someone genuinely adding two of
   // the same shirt (law 8b). Resubmitting a key we already have returns
   // the row it made, so a retry looks like the success it is.
-  const existing = await keyedItem(db, userId, idempotencyKey);
-  if (existing !== undefined) return existing;
+  //
+  // The insert is what decides. The row's id is new, so the one thing it
+  // can conflict on is the runner's key: under a key that already made a
+  // piece it does nothing, a retry or two saves at once (a bulk paste's
+  // double press, design 319) alike, and the answer is the row the key
+  // holds. Without a key nothing conflicts, and the row is this one.
   const id = newUlid();
-  // Two saves under one key at once both read no row above, so the insert
-  // is what decides: the second does nothing, and both answer with the
-  // row the key holds (a bulk paste's double press, design 319). Without a
-  // key the index cannot conflict, and the row is this one.
   await db
     .insert(wardrobeItems)
     .values({
@@ -296,9 +296,7 @@ export async function createItem(
       visibility: "ok",
       createdAt: nowSeconds(),
     })
-    .onConflictDoNothing({
-      target: [wardrobeItems.userId, wardrobeItems.idempotencyKey],
-    });
+    .onConflictDoNothing();
   return (
     (await keyedItem(db, userId, idempotencyKey)) ??
     getOwnedItem(db, userId, id)

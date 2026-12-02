@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { JSX, Ref } from "react";
 import { useId, useState } from "react";
 
 import { CHIP, Mono } from "../../../ui";
@@ -39,6 +39,7 @@ export function NamePieces({
   brandOptions,
   onBrandInput,
   modelOptions,
+  firstRef,
 }: Readonly<{
   offer: NamingOffer;
   nameGarment: (input: {
@@ -53,6 +54,10 @@ export function NamePieces({
   This brand's known products — design's chips, "typed only if none fit".
   */
   modelOptions: readonly string[];
+  /**
+  The first row's "Name it", for P2.5 to move focus to as the list opens (393).
+  */
+  firstRef?: Ref<HTMLButtonElement> | undefined;
 }>): JSX.Element {
   const [naming, setNaming] = useState<string>();
   const [named, setNamed] = useState<ReadonlyMap<string, NamedResult>>(
@@ -81,10 +86,11 @@ export function NamePieces({
       </p>
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {shown.map((item) => (
+        {shown.map((item, index) => (
           <li key={item.itemId}>
             <PieceRow
               item={item}
+              startRef={index === 0 ? firstRef : undefined}
               result={named.get(item.itemId)}
               isNaming={naming === item.itemId}
               onStartNaming={() => {
@@ -151,6 +157,7 @@ const RESTING_ROW =
  */
 function PieceRow({
   item,
+  startRef,
   result,
   isNaming,
   onStartNaming,
@@ -161,6 +168,7 @@ function PieceRow({
   onNamed,
 }: Readonly<{
   item: NameableItem;
+  startRef: Ref<HTMLButtonElement> | undefined;
   result: NamedResult | undefined;
   isNaming: boolean;
   onStartNaming: () => void;
@@ -195,6 +203,7 @@ function PieceRow({
         </div>
         {isNaming || isFinished ? undefined : (
           <button
+            ref={startRef}
             type="button"
             onClick={onStartNaming}
             // Which piece, for a reader that hears the button alone: one

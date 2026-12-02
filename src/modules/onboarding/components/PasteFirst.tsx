@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ComponentProps, JSX, ReactNode } from "react";
 
-import { Mono, SECONDARY_PILL } from "../../../ui";
+import { focusOnMount, Mono, SECONDARY_PILL } from "../../../ui";
 import { NamePieces } from "./NamePieces";
 
 /**
@@ -68,10 +68,6 @@ function ByHand({
   naming,
 }: Readonly<{ naming: ComponentProps<typeof NamePieces> }>): JSX.Element {
   const [isOpen, setIsOpen] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (isOpen) list.current?.querySelector("button")?.focus();
-  }, [isOpen]);
   if (!isOpen) {
     return (
       <button
@@ -86,9 +82,9 @@ function ByHand({
     );
   }
   return (
-    <div ref={list} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <Mono step="xs">Or name them</Mono>
-      <NamePieces {...naming} />
+      <NamePieces {...naming} firstRef={focusOnMount} />
     </div>
   );
 }

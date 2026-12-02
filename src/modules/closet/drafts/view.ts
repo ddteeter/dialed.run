@@ -5,7 +5,7 @@ import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import type { GarmentLink } from "../components/link-fill";
 import { garmentTypeLabels } from "../type-labels";
-import type { DraftRow } from "./service";
+import type { DraftList, DraftRow } from "./service";
 
 /**
  * What the drafts list says (Design 390.4 4b): pure, so every word and
@@ -123,8 +123,12 @@ export function addFilledLabel(count: number): string {
  */
 export const DRAFTS_POLL_MS = 3000;
 
-export function draftsPollMs(rows: readonly DraftRow[]): number | false {
-  return rows.some((row) => row.state === "reading") ? DRAFTS_POLL_MS : false;
+export function draftsPollMs(list: DraftList | undefined): number | false {
+  // The query holds no list only before its first answer, which the
+  // loader's drafts always are.
+  return list?.drafts.some((row) => row.state === "reading") === true
+    ? DRAFTS_POLL_MS
+    : false;
 }
 
 /**

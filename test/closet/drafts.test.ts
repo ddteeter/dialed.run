@@ -13,7 +13,6 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
-  DRAFT_REMOVED,
   listDrafts,
   pasteDrafts,
   readWaitingDrafts,
@@ -466,6 +465,7 @@ async function piecesOf(userId: string) {
       name: wardrobeItems.name,
       key: wardrobeItems.idempotencyKey,
       link: wardrobeItems.productUrl,
+      origin: wardrobeItems.origin,
     })
     .from(wardrobeItems)
     .where(eq(wardrobeItems.userId, userId));
@@ -480,8 +480,10 @@ describe("addDraft", () => {
     expect(again.id).toBe(item.id);
     const pieces = await piecesOf(userId);
     expect(
-      pieces.map(({ id, name, key }) => ({ id, name, key })),
-    ).toStrictEqual([{ id: item.id, name: "Harrier", key: draftId }]);
+      pieces.map(({ id, name, key, origin }) => ({ id, name, key, origin })),
+    ).toStrictEqual([
+      { id: item.id, name: "Harrier", key: draftId, origin: "manual" },
+    ]);
     expect(pieces[0]?.link).toBeNull();
     expect(await draftsOf(userId)).toStrictEqual([]);
   });
@@ -492,7 +494,7 @@ describe("addDraft", () => {
     const draftId = await seedDraft(owner, link("a"), "r1");
     await expect(
       addDraft(primaryCoreDb(), stranger, draftId, harrier),
-    ).rejects.toThrow(DRAFT_REMOVED);
+    ).rejects.toThrow("This draft was removed.");
     expect(await draftsOf(owner)).toHaveLength(1);
     expect(await piecesOf(stranger)).toStrictEqual([]);
   });
@@ -503,7 +505,7 @@ describe("addDraft", () => {
     await deleteDraft(primaryCoreDb(), userId, draftId);
     await expect(
       addDraft(primaryCoreDb(), userId, draftId, harrier),
-    ).rejects.toThrow(DRAFT_REMOVED);
+    ).rejects.toThrow("This draft was removed.");
     expect(await piecesOf(userId)).toStrictEqual([]);
   });
 });

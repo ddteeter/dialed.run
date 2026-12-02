@@ -16,7 +16,12 @@ describe("linesOf", () => {
   });
 
   it("skips blank and space-only lines", () => {
-    expect(linesOf(`\n   \n${link(1)}\n\n`).links).toStrictEqual([link(1)]);
+    // Skipped, not kept as lines that aren't links.
+    expect(linesOf(`\n   \n${link(1)}\n\n`)).toStrictEqual({
+      links: [link(1)],
+      notLinks: [],
+      overCap: [],
+    });
   });
 
   it("hands back a line that is not a web link, as typed and trimmed", () => {

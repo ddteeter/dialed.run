@@ -82,9 +82,10 @@ export interface PasteOutcome {
  * reads, when they come back and no read.
  */
 function readColumns(answer: LinkRead) {
-  return answer.state === "unread" && answer.reason === "over-limit"
-    ? { readId: undefined, readsBackAt: answer.until }
-    : { readId: answer.readId, readsBackAt: undefined };
+  // A read has an id and no `until`; an answer with no read has no id,
+  // and only the one past the runner's reads says when they come back.
+  const { readId, until } = { until: undefined, ...answer };
+  return { readId, readsBackAt: until };
 }
 
 /**
@@ -271,29 +272,28 @@ export async function listDrafts(
       drafts.map((draft) => draft.url),
     ),
   ]);
-  return drafts.map((draft) => {
-    const read =
-      draft.readId === null
-        ? undefined
-        : { id: draft.readId, fill: fills.get(draft.readId) };
-    return {
-      id: draft.id,
-      url: draft.url,
-      ...stateOf(draft.url, read, denied.has(draft.url)),
-      ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
-    };
-  });
+  // Each read with a fill, by its id. A draft with no read, or whose read
+  // has no fill, finds none.
+  const found = new Map<string | null, FoundRead>(
+    [...fills].map(([id, fill]) => [id, { id, fill }]),
+  );
+  return drafts.map((draft) => ({
+    id: draft.id,
+    url: draft.url,
+    ...stateOf(draft.url, found.get(draft.readId), denied.has(draft.url)),
+    ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
+  }));
 }
+
+type FoundRead = Readonly<{ id: string; fill: StartingValues }>;
 
 function stateOf(
   url: string,
-  found: Readonly<{ id: string; fill: StartingValues | undefined }> | undefined,
+  found: FoundRead | undefined,
   isDenied: boolean,
 ): Pick<DraftRow, "state" | "values" | "garment" | "read"> {
-  const fill = found?.fill;
-  if (found === undefined || fill === undefined) {
-    return { state: "needs-you", values: {} };
-  }
+  if (found === undefined) return { state: "needs-you", values: {} };
+  const { fill } = found;
   const read = { id: found.id, state: fill.state };
   if (fill.state === "pending") {
     return { state: "reading", values: fill.values, read };
@@ -327,7 +327,7 @@ function garmentOf(values: LinkFill, productUrl: string): Garment | undefined {
 /**
 F's band, for a draft removed before its save (owner, 2026-12-01).
 */
-export const DRAFT_REMOVED = "This draft was removed.";
+const DRAFT_REMOVED = "This draft was removed.";
 
 /**
  * A draft added to the closet: F's save, then the draft gone.
