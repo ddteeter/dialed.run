@@ -5,6 +5,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -12,6 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -386,6 +388,51 @@ describe("BulkPaste", () => {
     await renderBulk([NEEDS]);
     expect(await screen.findByRole("textbox")).toBeVisible();
     expect(screen.queryByText("Draft removed.")).toBeNull();
+  });
+});
+
+/**
+The route's loader, as a test can drive it: its drafts, until `reloaded.to` hands it newer ones.
+*/
+const reloaded: { to?: (drafts: readonly DraftRow[]) => void } = {};
+
+function Reloading() {
+  const [loaded, setLoaded] = useState(() => listOf([FILLED, NEEDS]));
+  reloaded.to = (drafts) => {
+    setLoaded(listOf(drafts));
+  };
+  return (
+    <BulkPaste
+      initial={loaded}
+      paste={vi.fn()}
+      list={vi.fn()}
+      addFilled={vi.fn()}
+      readWaiting={vi.fn()}
+    />
+  );
+}
+
+describe("BulkPaste: a newer loader's drafts (back from a removed draft)", () => {
+  it("shows the drafts the loader reloads, not the ones it held from before", async () => {
+    const rootRoute = createRootRoute({ component: Reloading });
+    const router = createRouter({
+      routeTree: rootRoute,
+      history: createMemoryHistory({ initialEntries: ["/closet/drafts"] }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "2 drafts" }),
+    ).toBeVisible();
+
+    act(() => {
+      reloaded.to?.([NEEDS]);
+    });
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "1 draft" }),
+    ).toBeVisible();
+    expect(screen.queryByText("Merino half-zip")).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -110,16 +111,7 @@ function Drafting({
   removed,
   onDrafts,
 }: BulkPasteProps): JSX.Element {
-  const drafts = useQuery({
-    queryKey: ["drafts"],
-    queryFn: list,
-    initialData: initial,
-    // The loader's drafts are fresh: asked again only by the poll while a
-    // draft is READING, and after a paste or an add, never on mount.
-    staleTime: Infinity,
-    refetchInterval: (query) =>
-      draftsPollMs(query.state.data?.drafts ?? []),
-  });
+  const drafts = useLoadedDrafts(initial, list);
   const { drafts: rows, viewer } = drafts.data;
   const refresh = async () => {
     await drafts.refetch();
@@ -146,6 +138,36 @@ function Drafting({
       />
     </div>
   );
+}
+
+/**
+ * The drafts, from the loader's and then the list's. The loader's are
+ * fresh: asked again only by the poll while a draft is READING, and after
+ * a paste or an add, never on mount. **A newer loader's drafts replace
+ * them**: returning to the page, the router can render the drafts it
+ * holds from an earlier visit while it loads them again, and the query
+ * takes the reload's when it lands, rather than keeping the first it
+ * was given.
+ */
+function useLoadedDrafts(
+  initial: DraftList,
+  list: BulkPasteProps["list"],
+) {
+  const client = useQueryClient();
+  // The key is written at both ends rather than shared, so the test of a
+  // reload fails if they ever differ; one shared constant could change
+  // and leave this fragment's one query looking just the same.
+  useEffect(() => {
+    client.setQueryData(["drafts"], initial);
+  }, [client, initial]);
+  return useQuery({
+    queryKey: ["drafts"],
+    queryFn: list,
+    initialData: initial,
+    staleTime: Infinity,
+    refetchInterval: (query) =>
+      draftsPollMs(query.state.data?.drafts ?? []),
+  });
 }
 
 /**
