@@ -125,6 +125,13 @@ describe("DeskShell", () => {
     expect(operator).toHaveClass("hidden", "wide:inline");
     expect(operator).not.toHaveClass("uppercase");
     expect(within(bar).getByText("Operator ·")).toHaveClass("uppercase");
+    // #1126: the dots are drawn, never read aloud. The drawn line is hidden
+    // and one text node says it.
+    expect(within(bar).getByText("Operator ·").parentElement).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(bar).getByText("@maya_ops, Operator")).toHaveClass("sr-only");
     // No sign-out was provided, so none is drawn.
     expect(within(bar).queryByRole("button")).toBeNull();
   });
@@ -136,9 +143,12 @@ describe("DeskShell", () => {
       </DeskShell>,
     );
 
-    expect(
-      screen.getByRole("banner").querySelector("[data-part='operator']"),
-    ).toHaveTextContent(/^Operator ·$/u);
+    const operator = screen
+      .getByRole("banner")
+      .querySelector("[data-part='operator']");
+    expect(operator?.firstElementChild).toHaveTextContent(/^Operator ·$/u);
+    expect(operator?.lastElementChild).toHaveTextContent(/^Operator$/u);
+    expect(operator?.lastElementChild).toHaveClass("sr-only");
   });
 
   it("names every destination in the rail, in order", async () => {
@@ -324,6 +334,13 @@ describe("DeskShell", () => {
     const [screening, digest] = [...(footer?.children ?? [])];
     expect(screening).toHaveTextContent("Screening · OK");
     expect(screening).toHaveClass("text-muted");
+    // #1126: the dot is drawn, never read aloud.
+    expect(
+      within(screening as HTMLElement).getByText("Screening · OK"),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(screening as HTMLElement).getByText("Screening, OK"),
+    ).toHaveClass("sr-only");
     // R58·312: LAST DIGEST stacked over its value, the value in tabular
     // mono, so neither sets the rail's width.
     // Its text on the entries' edge: the same 2px edge, unseen, and 8.
@@ -358,6 +375,7 @@ describe("DeskShell", () => {
     const footer = rail().querySelector("[data-part='rail-footer']");
     const [screening, digest] = [...(footer?.children ?? [])];
     expect(screening).toHaveTextContent("Screening · Holding");
+    expect(screening).toHaveTextContent("Screening, holding");
     expect(screening).toHaveClass("text-hiviz-text");
     expect(digest?.lastElementChild?.textContent).toBe("07:00");
   });

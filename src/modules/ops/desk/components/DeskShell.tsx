@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { timeOfDay } from "../../../../lib/dates";
-import { Mono, MONO_CASED_CLASS, Page, Wordmark } from "../../../../ui";
+import { Mono, MONO_CASED_CLASS, Page, Spoken, Wordmark } from "../../../../ui";
 import type { DeskToday } from "../desk";
 import { DeskSignOut } from "./DeskSignOut";
 
@@ -184,7 +184,11 @@ function RailFooter({ today }: Readonly<{ today: DeskToday }>) {
       className="hidden wide:flex wide:flex-col wide:gap-3 wide:border-l-2 wide:border-transparent wide:pt-6 wide:pl-2"
     >
       <Mono step="xs" className={isHolding ? "text-hiviz-text" : "text-muted"}>
-        {isHolding ? "Screening · Holding" : "Screening · OK"}
+        {/* #1126: the dot is drawn, never read aloud. */}
+        <Spoken
+          shown={isHolding ? "Screening · Holding" : "Screening · OK"}
+          said={isHolding ? "Screening, holding" : "Screening, OK"}
+        />
       </Mono>
       <span data-part="last-digest" className="flex flex-col gap-1">
         <Mono step="xs" className="text-muted">
@@ -225,8 +229,15 @@ function DeskBar({ handle }: Readonly<{ handle: string | undefined }>) {
             data-part="operator"
             className={`hidden ${MONO_CASED_CLASS.xs} text-muted wide:inline`}
           >
-            {handle === undefined ? undefined : `@${handle} · `}
-            <span className="uppercase">Operator ·</span>
+            {/* #1126: the dots are drawn, never read aloud; the said half
+                is one text node, so no edge space is lost. */}
+            <span aria-hidden="true">
+              {handle === undefined ? undefined : `@${handle} · `}
+              <span className="uppercase">Operator ·</span>
+            </span>
+            <span className="sr-only">
+              {handle === undefined ? "Operator" : `@${handle}, Operator`}
+            </span>
           </span>
           <DeskSignOut />
         </span>

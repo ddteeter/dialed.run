@@ -81,7 +81,7 @@ export function normalize(phrase: string): string {
       .replaceAll(/# ?[mhd] ago\b|\b(?:Yesterday|Today)\b/gu, ":when")
       // The rail's foot (`DeskShell.tsx`): a journey that sets the state
       // up asserts it with `expect`.
-      .replaceAll(/\bScreening · (?:OK|Holding)\b/gu, "Screening · :state")
+      .replaceAll(/\bScreening, (?:OK|holding)\b/gu, "Screening, :state")
   );
 }
 
