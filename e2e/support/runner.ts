@@ -3,6 +3,7 @@ import type { Browser, BrowserContext } from "@playwright/test";
 
 import { confirmAddress } from "./email-links";
 import { turnstileAnswered } from "./invites";
+import { stubTurnstileWidget } from "./turnstile-stub";
 
 /**
  * A new runner, signed up through the real forms in a context of its own:
@@ -32,6 +33,9 @@ export async function signUpRunner(
   const context = await browser.newContext(
     runner.baseURL === undefined ? {} : { baseURL: runner.baseURL },
   );
+  // A context made here is outside the fixtures, so it asks for the
+  // widget's stand-in itself (#1501).
+  await stubTurnstileWidget(context);
   const page = await context.newPage();
 
   // Sign up, open the confirm link, then log in: the same two fields
