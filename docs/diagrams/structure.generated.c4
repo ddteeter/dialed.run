@@ -71,7 +71,9 @@ model {
       scorer = module 'call/scorer'
       screen = module 'call/screen'
     }
-    closet = module 'closet'
+    closet = module 'closet' {
+      drafts = module 'closet/drafts'
+    }
     dispatch = module 'dispatch'
     email = module 'email'
     enrichment = module 'enrichment' {
@@ -224,6 +226,7 @@ model {
   cf.app.closet -[wiring]-> cf.app.auth
   cf.app.closet -[imports]-> cf.app.enrichment
   cf.app.closet -[imports]-> cf.app.enrichment.linkReads
+  cf.app.closet -[wiring]-> cf.app.notifications
   cf.app.closet -[imports]-> cf.app.ops.limits
   cf.app.closet -[imports]-> cf.app.ops.outbox
   cf.app.closet -[imports]-> cf.app.ops.sentry
@@ -231,6 +234,8 @@ model {
   cf.app.closet -[imports]-> cf.app.safety.review
   cf.app.closet -[imports]-> cf.app.safety.rules
   cf.app.closet -[imports]-> cf.app.safety.screening
+  cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
+  cf.app.closet.drafts -[imports]-> cf.app.safety.rules
   cf.app.dispatch -[imports]-> cf.app.account.access
   cf.app.dispatch -[imports]-> cf.app.account.exportBuild
   cf.app.dispatch -[imports]-> cf.app.account.handles

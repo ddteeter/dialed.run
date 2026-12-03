@@ -8,6 +8,5 @@
 export { geolocate } from "./geolocate";
 export {
   settingsSectionOrNotFound,
-  skipNamingIfNothingToName,
   startOnboardingIfNeeded,
 } from "./route-decisions";

@@ -277,31 +277,53 @@ export async function createItem(
   // connection are indistinguishable from someone genuinely adding two of
   // the same shirt (law 8b). Resubmitting a key we already have returns
   // the row it made, so a retry looks like the success it is.
-  if (idempotencyKey !== undefined) {
-    const [existing] = await db
-      .select()
-      .from(wardrobeItems)
-      .where(
-        and(
-          eq(wardrobeItems.userId, userId),
-          eq(wardrobeItems.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1);
-    if (existing !== undefined) return existing;
-  }
+  //
+  // The insert is what decides. The row's id is new, so the one thing it
+  // can conflict on is the runner's key: under a key that already made a
+  // piece it does nothing, a retry or two saves at once (a bulk paste's
+  // double press, design 319) alike, and the answer is the row the key
+  // holds. Without a key nothing conflicts, and the row is this one.
   const id = newUlid();
-  await db.insert(wardrobeItems).values({
-    id,
-    userId,
-    ...garmentRowValues(garment),
-    origin,
-    idempotencyKey,
-    retired: false,
-    visibility: "ok",
-    createdAt: nowSeconds(),
-  });
-  return getOwnedItem(db, userId, id);
+  await db
+    .insert(wardrobeItems)
+    .values({
+      id,
+      userId,
+      ...garmentRowValues(garment),
+      origin,
+      idempotencyKey,
+      retired: false,
+      visibility: "ok",
+      createdAt: nowSeconds(),
+    })
+    .onConflictDoNothing();
+  return (
+    (await keyedItem(db, userId, idempotencyKey)) ??
+    getOwnedItem(db, userId, id)
+  );
+}
+
+/**
+ * The runner's piece a save's key made, if one has; none for a save with
+ * no key.
+ */
+export async function keyedItem(
+  db: PrimaryCoreDb,
+  userId: string,
+  idempotencyKey: string | undefined,
+): Promise<WardrobeItemRow | undefined> {
+  if (idempotencyKey === undefined) return undefined;
+  const [made] = await db
+    .select()
+    .from(wardrobeItems)
+    .where(
+      and(
+        eq(wardrobeItems.userId, userId),
+        eq(wardrobeItems.idempotencyKey, idempotencyKey),
+      ),
+    )
+    .limit(1);
+  return made;
 }
 
 /**

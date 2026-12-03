@@ -170,6 +170,20 @@ const band = () => document.querySelector("[data-part='read-missed']");
 const status = () => screen.getByRole("status");
 const reading = () => document.querySelector("[data-part='reading']");
 
+describe("F's afterSubmit (Design 392)", () => {
+  it("puts what it is handed under the submit, inside the form", () => {
+    renderLinked(undefined, {
+      afterSubmit: <button type="button">Remove draft</button>,
+    });
+    const submit = screen.getByRole("button", { name: "Add to closet" });
+    const after = screen.getByRole("button", { name: "Remove draft" });
+    expect(
+      submit.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(after.closest("form")).toBe(submit.closest("form"));
+  });
+});
+
 describe("F opened from a read that filled", () => {
   it("fills every field the link states, each tagged FROM LINK with the teal edge", () => {
     renderLinked({ readId: "R1", state: "filled", values: FULL });

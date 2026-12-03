@@ -4,7 +4,20 @@ dialed.run
 end of banner
 main
 Step # of # · Optional
-heading, Which ones do you actually reach for?, level 1
+heading, What do you run in?, level 1
+form
+status
+paragraph
+Paste the links to the pieces you wear most, one per line.
+end of paragraph
+Product links
+textbox, Product links, One link per line, up to #., placeholder https://
+One link per line, up to #.
+button, Read links
+Read links
+end of button, Read links
+end of form
+Or name them
 paragraph
 Name those. A category can’t remember — a product can.
 end of paragraph
@@ -35,7 +48,6 @@ end of list
 of
 #
 named
-button, Next
 button, Skip for now
 end of main
 end of document

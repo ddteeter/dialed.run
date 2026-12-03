@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { NamePieces } from "../../src/modules/onboarding/components/NamePieces";
-import { ACTION_PRIMARY, CHIP } from "../../src/ui";
+import { CHIP } from "../../src/ui";
 import type {
   NameableItem,
   NamedResult,
@@ -62,7 +62,6 @@ function renderScreen(
       },
     ),
   );
-  const onDone = vi.fn();
   const onBrandInput = vi.fn();
   render(
     <NamePieces
@@ -71,10 +70,9 @@ function renderScreen(
       brandOptions={["Smartwool", "Smartwater"]}
       onBrandInput={onBrandInput}
       modelOptions={overrides.models ?? ["Intraknit 200", "Classic 150"]}
-      onDone={onDone}
     />,
   );
-  return { nameGarment, onDone, onBrandInput };
+  return { nameGarment, onBrandInput };
 }
 
 const counter = () => screen.getByText(/of \d+ named$/);
@@ -93,7 +91,7 @@ async function nameFirst(user: ReturnType<typeof userEvent.setup>) {
   // R61·334.2: a chip, never picked, since pressing it opens the row.
   expect(first).toHaveClass("target", "shrink-0", ...CHIP.split(" "));
   expect(first).not.toHaveAttribute("aria-pressed");
-  await user.click(first ?? screen.getByRole("button", { name: "Next" }));
+  await user.click(first ?? counter());
 }
 
 describe("NamePieces", () => {
@@ -116,39 +114,13 @@ describe("NamePieces", () => {
     ).toHaveTextContent("Everything else · 1 more");
   });
 
-  it("never gates: Next is live with nothing named", async () => {
-    // Rule 04 — a fraction, not a quota. O3 can say "enough to start"
-    // because six taps is a real threshold; naming changes nothing about
-    // whether the app works today.
-    const user = userEvent.setup();
-    const { onDone } = renderScreen();
-
+  it("never gates: it brings no Next or Skip of its own, the step's are live", () => {
+    // Rule 04 — a fraction, not a quota. P2.5's one Skip/Next (394) is
+    // the step's, outside this list (`PasteFirst`).
+    renderScreen();
     expect(counter().textContent).toBe("0 of 6 named");
-    // The step's primary is the shared pink caps (R54·167.1), so it hugs
-    // from 720 with O1's and O3's (167.2, #621).
-    expect(screen.getByRole("button", { name: "Next" })).toHaveClass(
-      "target",
-      ...ACTION_PRIMARY.split(" "),
-    );
-    await user.click(screen.getByRole("button", { name: "Next" }));
-
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it("skips to the same place Next goes", async () => {
-    // Rule 06: both land on P3, and the screen never reappears.
-    const user = userEvent.setup();
-    const { onDone } = renderScreen();
-
-    await user.click(screen.getByRole("button", { name: "Skip for now" }));
-
-    expect(onDone).toHaveBeenCalledTimes(1);
-    // R58·293: left under its primary at every width, 600, underlined.
-    expect(screen.getByRole("button", { name: "Skip for now" })).toHaveClass(
-      "self-start",
-      "font-semibold",
-      "underline",
-    );
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });
 
   it("expands in place rather than navigating", async () => {

@@ -1,7 +1,7 @@
-import type { JSX } from "react";
+import type { JSX, Ref } from "react";
 import { useId, useState } from "react";
 
-import { ACTION_PRIMARY, CHIP, Mono } from "../../../ui";
+import { CHIP, Mono } from "../../../ui";
 import type { NameableItem, NamedResult, NamingOffer } from "../naming";
 import type { NameIdentity } from "../inputs";
 import { MoreDisclosure } from "./MoreDisclosure";
@@ -27,7 +27,7 @@ import { NameRowForm } from "./NameRowForm";
  * absent — not empty. One flat list, closet order."*
  *
  * **Never a gate** (rule 04). The counter is a fraction, not a quota;
- * Next is live at zero named. O3 can say "enough to start" because six
+ * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because six
  * taps is a real threshold for a first call — naming changes nothing about
  * whether the app works today.
  */
@@ -39,7 +39,7 @@ export function NamePieces({
   brandOptions,
   onBrandInput,
   modelOptions,
-  onDone,
+  firstRef,
 }: Readonly<{
   offer: NamingOffer;
   nameGarment: (input: {
@@ -55,10 +55,9 @@ export function NamePieces({
   */
   modelOptions: readonly string[];
   /**
-   * Both Next and Skip land on P3 (rule 06); the screen does not care
-   * which, and never reappears either way.
-   */
-  onDone: () => void;
+  The first row's "Name it", for P2.5 to move focus to as the list opens (393).
+  */
+  firstRef?: Ref<HTMLButtonElement> | undefined;
 }>): JSX.Element {
   const [naming, setNaming] = useState<string>();
   const [named, setNamed] = useState<ReadonlyMap<string, NamedResult>>(
@@ -87,10 +86,11 @@ export function NamePieces({
       </p>
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {shown.map((item) => (
+        {shown.map((item, index) => (
           <li key={item.itemId}>
             <PieceRow
               item={item}
+              startRef={index === 0 ? firstRef : undefined}
               result={named.get(item.itemId)}
               isNaming={naming === item.itemId}
               onStartNaming={() => {
@@ -127,38 +127,6 @@ export function NamePieces({
           {namedCount} of {offer.totalCount} named
         </Mono>
       </div>
-
-      <NextAndSkip onDone={onDone} />
-    </div>
-  );
-}
-
-/**
- * Next is a plain button rather than a submit: nothing is saved here.
- *
- * Each row saves itself the moment it is named, so this screen has no
- * pending payload and no failure of its own — which is also why it cannot
- * gate. Skip is O3's underlined text, and both land on P3 (rule 06).
- */
-function NextAndSkip({
-  onDone,
-}: Readonly<{ onDone: () => void }>): JSX.Element {
-  return (
-    <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={onDone}
-        className={`target ${ACTION_PRIMARY}`}
-      >
-        Next
-      </button>
-      <button
-        type="button"
-        onClick={onDone}
-        className="target cursor-pointer self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4"
-      >
-        Skip for now
-      </button>
     </div>
   );
 }
@@ -189,6 +157,7 @@ const RESTING_ROW =
  */
 function PieceRow({
   item,
+  startRef,
   result,
   isNaming,
   onStartNaming,
@@ -199,6 +168,7 @@ function PieceRow({
   onNamed,
 }: Readonly<{
   item: NameableItem;
+  startRef: Ref<HTMLButtonElement> | undefined;
   result: NamedResult | undefined;
   isNaming: boolean;
   onStartNaming: () => void;
@@ -233,6 +203,7 @@ function PieceRow({
         </div>
         {isNaming || isFinished ? undefined : (
           <button
+            ref={startRef}
             type="button"
             onClick={onStartNaming}
             // Which piece, for a reader that hears the button alone: one

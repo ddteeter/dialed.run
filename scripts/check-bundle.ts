@@ -149,8 +149,17 @@ if (names.every((name) => !name.includes("vision_bundle"))) {
  * rather than behind a dynamic import (the MediaPipe split above is the
  * worked example), and re-measure with `npm run build`, which prints the
  * size on every run.
+ *
+ * **Raised to 290,000 on 2026-12-02** (design 319, owner-approved): the
+ * entry chunk measured 280,080 bytes. It holds the route tree, where every
+ * route's path, its loader and the server-function stubs that loader
+ * calls are bundled, and only its component is split out. Wave 24 added
+ * routes and loaders (24a's link-first add, 319's drafts list and draft
+ * page), and a loader is in the entry because the router runs it before
+ * any of the route's chunks load. The components themselves stay split
+ * out.
  */
-const ENTRY_BUDGET_BYTES = 280_000;
+const ENTRY_BUDGET_BYTES = 290_000;
 
 for (const name of entry) {
   const bytes = statSync(path.join(ASSETS, name)).size;

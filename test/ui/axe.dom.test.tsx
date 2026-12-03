@@ -11,6 +11,7 @@ import {
   FormField,
   FormStatus,
   SubmitButton,
+  TextAreaField,
   TextField,
   ToggleField,
 } from "../../src/ui/form";
@@ -114,6 +115,20 @@ describe("axe · src/ui primitives", () => {
         }}
         field={invalidField}
         error="Pick a brand from the list."
+      />,
+    ],
+    [
+      "TextAreaField, with a hint",
+      <TextAreaField
+        name="text"
+        label="Product links"
+        rows={8}
+        hint="One link per line, up to 50."
+        value=""
+        onChange={() => {
+          // Nothing to update in this fixture.
+        }}
+        field={field}
       />,
     ],
     [

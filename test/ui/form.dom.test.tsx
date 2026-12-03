@@ -2799,6 +2799,38 @@ describe("SubmitButton's ref", () => {
   });
 });
 
+describe("SubmitButton off", () => {
+  it("is off and says why, announced and focusable, never disabled", () => {
+    render(
+      <form>
+        <SubmitButton
+          label="Read links"
+          pendingLabel="Reading"
+          pending={false}
+          off={{ describedBy: "why" }}
+        />
+        <p id="why">You have 100 drafts.</p>
+      </form>,
+    );
+    const button = screen.getByRole("button", { name: "Read links" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("You have 100 drafts.");
+    expect(button).not.toHaveAttribute("aria-busy");
+    expect(button).not.toHaveAttribute("disabled");
+  });
+
+  it("is on, with no description, when nothing holds it off", () => {
+    render(
+      <form>
+        <SubmitButton label="Read links" pendingLabel="Reading" pending={false} />
+      </form>,
+    );
+    const button = screen.getByRole("button", { name: "Read links" });
+    expect(button).not.toHaveAttribute("aria-disabled");
+    expect(button).not.toHaveAttribute("aria-describedby");
+  });
+});
+
 describe("the Desk's buttons (round 44 #104-#105)", () => {
   it("draws the chalk tone as a pill in the ground's ink, never pink", () => {
     render(

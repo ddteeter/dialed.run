@@ -160,13 +160,16 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await expect(page.getByText("Closet: 6 pieces")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
 
-  // P2.5. Every generic row is offered — ranked, never filtered — and
+  // P2.5. Led by the paste (Design 390.5); naming is "Add by hand" away
+  // (393). Every generic row is offered — ranked, never filtered — and
   // naming one is two fields with only the first required. The screen
   // never gates: the counter is a fraction, not a quota.
+  await expect(
+    page.getByRole("textbox", { name: "Product links" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Add by hand" }).click();
   await scene(page, "P2.5 · ranked, never filtered; a fraction, not a quota");
-  await expect(page.getByText(/A category can.t remember/)).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByText(/A category can.t remember/)).toBeVisible();
   // Not a step of its own: the tap list's kicker, with the bar full.
   await expect(page.getByText("Step 3 of 3 · Optional")).toBeVisible();
   await expect(
@@ -185,7 +188,9 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await scene(page, "The payout states what happened, and stops (R-54)");
   await expect(page.getByText("Smartwool Intraknit 200")).toBeVisible();
   await expect(page.getByText("1 of 6 named")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
+  // The step's one way on (394): "Skip for now" until a paste drafts a
+  // piece, then "Next".
+  await page.getByRole("button", { name: "Skip for now" }).click();
 
   // P3. An instruction and a promise, not a payoff — there is nothing to
   // celebrate yet and the screen does not pretend otherwise.

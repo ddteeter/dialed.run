@@ -849,6 +849,8 @@ test.describe("onboarding with real data", () => {
 
     await attempt("P2.5 name the pieces", async () => {
       await see(page, "/onboarding/name");
+      await shoot(page, "P2.5 led by bulk paste");
+      await page.getByRole("button", { name: "Add by hand" }).click();
       await page.getByRole("button", { name: "Name it" }).first().click();
       await shoot(page, "P2.5 a row open");
       await page.getByLabel("Brand").fill("Smartwool");

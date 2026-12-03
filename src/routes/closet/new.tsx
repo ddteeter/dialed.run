@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { requireSession } from "../../modules/auth/functions";
 import { BackToCloset } from "../../modules/closet/components/BackToCloset";
 import { AddPiece } from "../../modules/closet/components/AddPiece";
+import { PasteSeveral } from "../../modules/closet/drafts/components/PasteSeveral";
 import {
   closetNearbyFn,
   createItemFn,
@@ -55,6 +56,7 @@ function NewGarmentPage() {
         read={readProductLinkFn}
         poll={linkReadQuery}
         zone={zone}
+        several={<PasteSeveral />}
         form={{
           // Design 390.1's title, D-102's name for the page (owner, 2026-12-01).
           heading: "Add a piece",

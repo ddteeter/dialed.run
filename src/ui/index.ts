@@ -30,6 +30,7 @@ export { ListSection } from "./ListSection";
 export { CoverageMark, VerdictMark } from "./Marks";
 export type { CoverageLevel, VerdictKind } from "./Marks";
 export { PagerArrows, pagerKeys } from "./PagerArrows";
+export { HiVizChip } from "./HiVizChip";
 export { Mono, MONO_CASED_CLASS, MONO_CLASS } from "./Mono";
 export { OnboardingProgress } from "./OnboardingProgress";
 export { OutcomeTag } from "./OutcomeTag";
@@ -78,6 +79,7 @@ export {
   SECONDARY_PILL_INLINE,
   Select,
   SubmitButton,
+  TextAreaField,
   TextField,
   ToggleField,
 } from "./form";

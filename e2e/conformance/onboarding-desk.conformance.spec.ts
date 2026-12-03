@@ -168,6 +168,9 @@ test.describe("P2.5, for a runner with generic pieces", () => {
     await seedItem(seeded, "Running tights", "bottom");
     await open(page, "/onboarding/name", 390);
 
+    // Design 390.5: P2.5 leads with bulk paste, and naming is "Add by
+    // hand", opened in place under OR NAME THEM (Round 67's 393).
+    await page.getByRole("button", { name: "Add by hand" }).click();
     await expect(page.getByText("0 of 2 named")).toBeVisible();
     await page.getByRole("button", { name: "Name it" }).first().click();
     await page.getByLabel("Brand").fill("Sm");

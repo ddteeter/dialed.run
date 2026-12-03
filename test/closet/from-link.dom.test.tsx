@@ -8,6 +8,7 @@ import {
   ReadingMark,
   ReadMissBand,
 } from "../../src/modules/closet/components/FromLink";
+import { expectChip } from "../ui/hiviz-chip";
 
 /**
  * The link's two marks on F (Design 390.2–390.3), alone: [READING], and
@@ -73,25 +74,6 @@ describe("noReadsLeft", () => {
     );
   });
 });
-
-/**
- * On paper hi-viz cannot be text, so [READING] and a band's kicker sit
- * on an ink block's ground, as A1's conditions block does, and on a
- * dark page the chip draws nothing. happy-dom applies no stylesheet,
- * so the contract is the ground and the classes.
- */
-function expectChip(chip: Element | null | undefined, words: string) {
-  expect(chip).toHaveAttribute("data-ground", "ink");
-  expect(chip).toHaveClass(
-    "bg-ground",
-    "px-2",
-    "py-1",
-    "text-hiviz-text",
-    "dark:bg-transparent",
-    "dark:p-0",
-  );
-  expect(chip).toHaveTextContent(words);
-}
 
 describe("the hi-viz chip (Design 395.3)", () => {
   it("puts [READING] on an ink chip", () => {

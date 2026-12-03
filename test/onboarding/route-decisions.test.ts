@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   settingsSectionOrNotFound,
-  skipNamingIfNothingToName,
   startOnboardingIfNeeded,
 } from "../../src/modules/onboarding/route-decisions";
 
@@ -37,29 +36,6 @@ describe("startOnboardingIfNeeded", () => {
     expect(() => {
       startOnboardingIfNeeded(false);
     }).not.toThrow();
-  });
-});
-
-describe("skipNamingIfNothingToName (round 22, item 25)", () => {
-  it("goes straight on to P3 when there is nothing to name", () => {
-    let thrown: unknown;
-    try {
-      skipNamingIfNothingToName({ items: [], totalCount: 4 });
-    } catch (error: unknown) {
-      thrown = error;
-    }
-
-    // "The section is absent, not a line saying so" — and replaced, so
-    // Back from P3 does not land on a screen that only bounces forward.
-    expect(isRedirect(thrown)).toBe(true);
-    expect(thrown).toMatchObject({
-      options: { to: "/onboarding/done", replace: true },
-    });
-  });
-
-  it("hands the offer back when there is something to name", () => {
-    const offer = { items: [{ itemId: "i-1" }], totalCount: 1 };
-    expect(skipNamingIfNothingToName(offer)).toBe(offer);
   });
 });
 

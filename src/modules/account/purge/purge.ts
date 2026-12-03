@@ -53,6 +53,7 @@ import {
   accountDeletions,
   blocks,
   closedAddresses,
+  closetDrafts,
   copyrightHolds,
   dataExports,
   emailVerifications,
@@ -591,7 +592,7 @@ async function forgetScreenings(db: Db, userId: string): Promise<void> {
 }
 
 /**
- * The closet, and any upload that never became a run: the rows, and the
+ * The closet, its drafts, and any upload that never became a run: the rows, and the
  * runner's whole garment prefix owed in R2, in one batch, then cleared at
  * once — one listing of `items/<runner>/`, as their kit photos are one
  * listing of theirs — with the owed row as its retry (the daily drain).
@@ -604,10 +605,13 @@ async function deleteCloset(
   report: Report,
 ): Promise<void> {
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId } });
+  const closetTables = [wardrobeItems, closetDrafts, imports] as const;
   await db.batch([
-    db.delete(wardrobeItems).where(eq(wardrobeItems.userId, userId)),
-    db.delete(imports).where(eq(imports.userId, userId)),
     outboxInsert(db, debt),
+    ...closetTables.map((table) =>
+      // batch-unguarded -- a runner with no pieces, drafts or uploads has none to delete, and the outbox row is owed either way
+      db.delete(table).where(eq(table.userId, userId)),
+    ),
   ]);
   await settleOutbox(db, debt, storageHandlers, report);
 }

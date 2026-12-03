@@ -177,6 +177,15 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "closet/functions.ts deleteItemFn": "unconfirmed",
   "closet/functions.ts addFromTapListFn": "unconfirmed",
   "closet/functions.ts uploadPhotoFn": "unconfirmed",
+  // Design 319: a runner's own drafts, seen by nobody else; the reads are
+  // open to an unconfirmed runner (owner, 2026-12-01).
+  "closet/functions.ts pasteDraftsFn": "unconfirmed",
+  "closet/functions.ts listDraftsFn": "unconfirmed",
+  "closet/functions.ts readWaitingDraftsFn": "unconfirmed",
+  "closet/functions.ts getDraftFn": "unconfirmed",
+  "closet/functions.ts addDraftFn": "unconfirmed",
+  "closet/functions.ts addFilledDraftsFn": "unconfirmed",
+  "closet/functions.ts removeDraftFn": "unconfirmed",
   "closet/functions.ts removePhotoFn": "unconfirmed",
   // ---- enrichment
   // Design 318: a read is a shop's page, makes no product, and is counted
@@ -544,6 +553,23 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "closet/functions.ts addFromTapListFn": { open: 1407 },
   "closet/functions.ts uploadPhotoFn": { open: 1407 },
   "closet/functions.ts removePhotoFn": { open: 1407 },
+  // Drafts (design 319). A paste is insert-once on its link
+  // (`closet_drafts_user_url`), so a double press drafts nothing twice,
+  // but a late one after the draft was added or removed drafts it again.
+  "closet/functions.ts pasteDraftsFn": { open: 1407 },
+  "closet/functions.ts readWaitingDraftsFn": {
+    idempotent:
+      "reads only the drafts still waiting when it lands, and each read is insert-once on its link",
+  },
+  // The piece is created under the draft's id as its key, and the draft
+  // goes: a duplicate finds the piece, or, once the piece is gone too,
+  // no draft to add ("This draft was removed.").
+  "closet/functions.ts addDraftFn": "claim",
+  "closet/functions.ts addFilledDraftsFn": "claim",
+  "closet/functions.ts removeDraftFn": {
+    idempotent:
+      "deletes by id, and a removed draft can't come back; a link pasted again is a new draft",
+  },
   // ---- email
   "email/functions.ts unsubscribeFn": {
     idempotent: "turns an email off, the safe direction for a duplicate",

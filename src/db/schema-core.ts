@@ -1011,6 +1011,42 @@ export const wardrobeItems = /*#__PURE__*/ sqliteTable(
   ],
 );
 
+/**
+ * A draft piece: one link from a bulk paste (Design 390.4, design 319),
+ * waiting for its runner to add it to the closet or discard it.
+ *
+ * **It stores only what nothing else knows** (derive, don't mirror): whose
+ * draft, which link, and which read of it. What the draft is filled with,
+ * and whether it is FILLED, READING or NEEDS YOU, are read from the
+ * `link_reads` row through the same mapping that fills F, so a draft and
+ * the form cannot disagree. `read_id` is null for a link no read was asked
+ * for (a denied link): that draft needs the runner.
+ *
+ * The unique pair is the paste's idempotency (law 8b): a link pasted
+ * again, or a paste sent twice, drafts nothing new. A runner holds at most
+ * 100 (`OPEN_DRAFTS_CAP`), which bounds the table without an expiry job.
+ * The rows go with the account (`deleteCloset`).
+ */
+export const closetDrafts = /*#__PURE__*/ sqliteTable(
+  "closet_drafts",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    url: text("url").notNull(),
+    readId: text("read_id"),
+    // When the runner's reads come back (epoch seconds), for a draft
+    // pasted past them: it holds no read until the runner asks for one
+    // (owner, 2026-12-02, Round 67's 395.7).
+    readsBackAt: integer("reads_back_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("closet_drafts_user_url").on(t.userId, t.url),
+    // The list, oldest first, and the open count.
+    index("closet_drafts_user_created").on(t.userId, t.createdAt),
+  ],
+);
+
 export const runs = /*#__PURE__*/ sqliteTable(
   "runs",
   {
