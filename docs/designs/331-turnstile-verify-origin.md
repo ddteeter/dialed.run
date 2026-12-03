@@ -34,6 +34,13 @@ this over a spec-level retry (2026-12-03, on #1501).
   and preview alike. Nothing in `ci.yml` or `wrangler.jsonc` changes.
 - `known-user.ts`'s retry of an API sign-up refused by Turnstile goes:
   that refusal was the network, and the network is no longer in the path.
+- **The a11y coverage baseline moves by this change's cost.** With the
+  widget stubbed, no journey loads Cloudflare's script, so `Turnstile.tsx`'s
+  script-loading branches (`whenLoaded`'s wait, its settle, load and error
+  paths) are reached only by the dom tests: about four branches, 0.11
+  points. `e2e/a11y-coverage.json`'s `branches` goes from 77.98 to 77.87
+  (owner, 2026-12-03). Main's own drift (77.66 on 6778b4627's CI) stays
+  measured against the band.
 
 ## Contract touches
 
