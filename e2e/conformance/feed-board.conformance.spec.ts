@@ -89,7 +89,7 @@ test("the author's own entry under review: the tag in the author row on the card
     await expect(band).toContainText(
       "Other runners can't see this while we look at it.",
     );
-    await expect(band).toContainText("You can still edit or delete it.");
+    await expect(band).toContainText("You can still delete it.");
     expect(await band.locator("span").first().innerText()).toBe(
       "HIDDEN WHILE WE CHECK",
     );
