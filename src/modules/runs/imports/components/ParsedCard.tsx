@@ -16,6 +16,7 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   describedByFor,
+  Drawn,
   focusOnMount,
   FormFailureBand,
   FormField,
@@ -118,14 +119,14 @@ export const ALREADY_LOGGED = "Already logged";
  *
  * **Drawn only while the region says it** (#1123, the owner's rule,
  * 2026-12-03): "Parsed · file" is the step's status sentence drawn, so
- * while the region holds that sentence the line is `aria-hidden`, and it
- * is heard again once the region says something else. A description is
- * read from hidden words, so Replace keeps it either way.
+ * while the region holds that sentence its words are `ui`'s `Drawn`,
+ * hidden, and they are heard again once the region says something else.
+ * A description is read from hidden words, so Replace keeps it either way.
  */
 function FileStrip({
   label,
   onReplace,
-  isTold,
+  isHeard,
   takesFocus,
 }: Readonly<{
   label: string;
@@ -133,7 +134,7 @@ function FileStrip({
   /**
   Whether the step's status region is saying this line right now.
   */
-  isTold: boolean;
+  isHeard: boolean;
   /**
   Whether focus lands here when the card takes the well's place.
   */
@@ -144,16 +145,19 @@ function FileStrip({
     <div className="flex items-center justify-between gap-3 bg-notice inset-ring-1 inset-ring-notice-rule px-4 py-2">
       {/* `--quiet`: the strip is tinted, and `--label` is 4.0:1 on the tint. */}
       <span
-        id={lineId}
         ref={takesFocus ? focusIfLost : undefined}
         tabIndex={takesFocus ? -1 : undefined}
-        aria-hidden={isTold || undefined}
         data-part="file-line"
         className="min-w-0 truncate"
       >
-        <Mono step="xs" className="text-quiet">
-          {label}
-        </Mono>
+        {/* Replace names the words themselves: a description is read from
+            a node it points at even while that node is hidden, never from
+            a hidden node inside one. */}
+        <Drawn isHeard={isHeard}>
+          <Mono id={lineId} step="xs" className="text-quiet">
+            {label}
+          </Mono>
+        </Drawn>
       </span>
       <button
         type="button"
@@ -551,7 +555,7 @@ export function ParsedCard({
         <FileStrip
           label={`Parsed · ${filename}`}
           onReplace={onReplace}
-          isTold={region.told.startsWith(parsedSentence(filename))}
+          isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}
         />
         <div className="flex flex-col gap-2 p-4">
@@ -771,18 +775,16 @@ export function DuplicateCard({
         <FileStrip
           label={filename}
           onReplace={onReplace}
-          isTold={false}
+          isHeard={false}
           takesFocus
         />
         <div className="flex flex-col gap-2 p-4">
           {/* Drawn only while the region says it (#1123). */}
-          <Mono
-            step="xs"
-            className="text-muted"
-            isUnheard={told === `${ALREADY_LOGGED}.`}
-          >
-            {ALREADY_LOGGED}
-          </Mono>
+          <Drawn isHeard={told === `${ALREADY_LOGGED}.`}>
+            <Mono step="xs" className="text-muted">
+              {ALREADY_LOGGED}
+            </Mono>
+          </Drawn>
           <Headline run={run} units={units} takesFocus={false} />
           <Facts>{facts}</Facts>
           {hasProvidersReading(run) ? <WeatherAttribution /> : undefined}

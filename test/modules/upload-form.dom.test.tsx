@@ -1772,6 +1772,13 @@ function hearing(): { said: string[]; stop: () => void } {
   };
 }
 
+/**
+`Drawn`'s span in the strip: the file line's words.
+*/
+function drawnFileLine(): Element | null {
+  return document.querySelector("[data-part='file-line'] > span");
+}
+
 describe("A1 says each sentence once: drawn copies are unheard while the region says them (#1123)", () => {
   it("draws the strip's file line only while the region says it was parsed", async () => {
     const user = setupUser();
@@ -1780,8 +1787,12 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     await screen.findByText("Conditions · auto-attached");
 
     expect(told()).toHaveTextContent(/^Parsed run\.gpx\. Weather found\.$/u);
+    // Through `ui`'s `Drawn`: the line keeps its id and focus, and its
+    // words are the drawn copy.
     const line = document.querySelector("[data-part='file-line']");
-    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(line).not.toHaveAttribute("aria-hidden");
+    expect(drawnFileLine()).toHaveAttribute("aria-hidden", "true");
+    expect(drawnFileLine()).toHaveTextContent("Parsed · run.gpx");
     // Still Replace's description: a description is read from hidden words.
     expect(
       screen.getByRole("button", { name: "Replace" }),
@@ -1794,9 +1805,7 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     await user.click(screen.getByRole("button", { name: "Get weather" }));
     await screen.findByText("Start time changed to 6:04 AM.");
     expect(told()).toHaveTextContent(/^Start time changed to 6:04 AM\.$/u);
-    expect(
-      document.querySelector("[data-part='file-line']"),
-    ).not.toHaveAttribute("aria-hidden");
+    expect(drawnFileLine()).not.toHaveAttribute("aria-hidden");
   });
 
   it("draws a receipt's Already logged only while the region says it", async () => {
@@ -1813,11 +1822,9 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     await waitFor(() => {
       expect(told()).toHaveTextContent(/^Already logged\.$/u);
     });
-    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    expect(kicker.parentElement).toHaveAttribute("aria-hidden", "true");
     // The file's own line is not the region's sentence, so it is heard.
-    expect(
-      document.querySelector("[data-part='file-line']"),
-    ).not.toHaveAttribute("aria-hidden");
+    expect(drawnFileLine()).not.toHaveAttribute("aria-hidden");
   });
 });
 
@@ -2179,7 +2186,11 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
     expect(replace).toHaveTextContent(/^Replace$/u);
     const line = document.querySelector("[data-part='file-line']");
     expect(line).toHaveTextContent(/^Parsed · MORNING_RUN\.GPX$/u);
-    expect(replace).toHaveAttribute("aria-describedby", line?.id);
+    // The words themselves, inside `Drawn`: a description is read from a
+    // node it names even while hidden, never from a hidden node inside one.
+    const words = drawnFileLine()?.firstElementChild;
+    expect(words?.id).toBeTruthy();
+    expect(replace).toHaveAttribute("aria-describedby", words?.id);
     expect(replace).toHaveAccessibleDescription("Parsed · MORNING_RUN.GPX");
   });
 
