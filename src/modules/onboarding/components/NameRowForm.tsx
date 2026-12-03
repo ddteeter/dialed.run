@@ -132,6 +132,7 @@ export function NameRowForm({
         autoComplete="off"
       />
       <SuggestionChips
+        label="Suggested brands"
         options={brandOptions}
         picked={brand}
         onPick={(option) => {
@@ -152,6 +153,7 @@ export function NameRowForm({
         autoComplete="off"
       />
       <SuggestionChips
+        label="Suggested models"
         options={modelOptions}
         picked={model}
         onPick={setModel}
@@ -190,10 +192,15 @@ export function NameRowForm({
  * had no picked state).
  */
 function SuggestionChips({
+  label,
   options,
   picked,
   onPick,
 }: Readonly<{
+  /**
+  The row's name, heard as a reader reaches it (#1128, owner, 2026-12-03).
+  */
+  label: string;
   options: readonly string[];
   /**
   What the field holds now.
@@ -203,7 +210,12 @@ function SuggestionChips({
 }>): JSX.Element | undefined {
   if (options.length === 0) return undefined;
   return (
-    <div data-part="suggestions" className="flex flex-wrap gap-2">
+    <div
+      data-part="suggestions"
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap gap-2"
+    >
       {options.map((option) => (
         <button
           key={option}
