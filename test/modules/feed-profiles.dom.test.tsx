@@ -778,18 +778,22 @@ describe("OtherProfile (H)", () => {
     expect(screen.getByText("No shared runs yet.")).toBeVisible();
     // The pill's in-flight word is also its result, so the region says it
     // worked (#1125, owner 2026-12-03), and the line itself stays unsaid.
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /^Following @ravi_k\.$/u,
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Following @ravi_k\.$/u,
+      );
+    });
     expect(emptyLine()?.closest("[aria-live], [role='status']")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Following" }));
     await waitFor(() => {
       expect(emptyLine()?.textContent).toBe(ask);
     });
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /^Unfollowed @ravi_k\.$/u,
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Unfollowed @ravi_k\.$/u,
+      );
+    });
   });
 
   it("opens on the followed line for a runner already followed", async () => {
@@ -1030,9 +1034,7 @@ describe("Follow, on the control-failure pattern", () => {
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
     // A row's follow speaks over the search's count in the one region.
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /^Following @ana\.$/u,
-    );
+    expect(screen.getByRole("status")).toHaveTextContent(/^Following @ana\.$/u);
     // Following, on a row, is muted text and no pill.
     expect(pill).toHaveClass("target", "shrink-0", "text-muted", "px-2");
     expect(pill).not.toHaveClass("rounded-pill");
@@ -1045,9 +1047,11 @@ describe("Follow, on the control-failure pattern", () => {
       expect(pill).toHaveAccessibleName("Follow");
     });
     expect(pill).toHaveAccessibleDescription("@ana");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /^Unfollowed @ana\.$/u,
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Unfollowed @ana\.$/u,
+      );
+    });
   });
 
   it("waits behind [ Following ] without flipping first", async () => {
@@ -1299,6 +1303,42 @@ describe("RunnerSearch", () => {
     expect(screen.getByRole("link", { name: "@ana" })).toBeVisible();
   });
 
+  it("draws No runner called for the eye while the region says it, once (#1123)", async () => {
+    const user = userEvent.setup();
+    const later = Promise.withResolvers<SearchResult[]>();
+    const found = vi
+      .fn<(prefix: string) => Promise<SearchResult[]>>()
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(later.promise);
+    await renderFeedScreen(searchScreen(found));
+    const box = screen.getByLabelText("Search by name");
+
+    await user.type(box, "z");
+    const drawn = await screen.findByText("No runner called @z.", {
+      selector: "p > span",
+    });
+    expect(drawn).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^No runner called @z\.$/u,
+    );
+    // Heard in the region, so the paragraph is hidden from a reader: said
+    // once (the owner's rule, 2026-12-03).
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.closest("p")).toHaveClass("m-0", "text-body", "text-quiet");
+
+    // The region moves on to "Searching" while the old answer still
+    // shows, so the paragraph is the only place it is, and is heard again.
+    await user.type(box, "e");
+    expect(screen.getByRole("status")).toHaveTextContent(/^Searching$/u);
+    expect(drawn).not.toHaveAttribute("aria-hidden");
+    later.resolve([]);
+    expect(
+      await screen.findByText("No runner called @ze.", {
+        selector: "p > span",
+      }),
+    ).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("does not say No runner called over a search that then failed", async () => {
     const user = userEvent.setup();
     const found = vi
@@ -1310,7 +1350,9 @@ describe("RunnerSearch", () => {
 
     await user.type(box, "z");
     expect(
-      await screen.findByText("No runner called @z.", { selector: "p" }),
+      await screen.findByText("No runner called @z.", {
+        selector: "p > span",
+      }),
     ).toBeVisible();
     await user.type(box, "e");
 
@@ -1335,7 +1377,9 @@ describe("RunnerSearch", () => {
     await user.type(screen.getByLabelText("Search by name"), "zed ");
 
     expect(
-      await screen.findByText("No runner called @zed.", { selector: "p" }),
+      await screen.findByText("No runner called @zed.", {
+        selector: "p > span",
+      }),
     ).toBeVisible();
     // Said in the region too: the sentence lands under the field, away
     // from where a reader is typing.

@@ -264,6 +264,16 @@ describe("ConditionsTab: location denied", () => {
     await screen.findByRole("button", { name: "Use this" });
     expect(lookUpCity).toHaveBeenCalledWith({ data: { label: "Portland" } });
     expect(saveCity).not.toHaveBeenCalled();
+    // The tab's one region says "Weather for …", so the drawn copy is
+    // hidden from a reader while it does: heard once (#1123).
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Weather for Portland, OR, United States\.$/u,
+    );
+    expect(
+      screen
+        .getByText("Portland, OR, United States", { selector: "strong" })
+        .closest("[aria-hidden]"),
+    ).toHaveAttribute("aria-hidden", "true");
 
     // Found but not yet used: still a promise (R55·216).
     expect(document.querySelector('[data-part="city-note"]')).toHaveTextContent(

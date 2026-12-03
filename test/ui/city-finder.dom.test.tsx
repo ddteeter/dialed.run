@@ -46,6 +46,9 @@ function Harness({
   footnote?: string;
 }>) {
   const [value, setValue] = useState("");
+  // The screen's one region, as Your conditions keeps it: what the finder
+  // announced, and what it is saying now.
+  const [status, setStatus] = useState("");
   return (
     <form
       onSubmit={(event) => {
@@ -63,7 +66,11 @@ function Harness({
         lookUp={lookUp}
         onUse={onUse}
         using={using}
-        announce={announce}
+        announce={(sentence) => {
+          announce(sentence);
+          setStatus(sentence);
+        }}
+        saying={status}
         footnote={footnote === undefined ? undefined : <p>{footnote}</p>}
       />
     </form>
@@ -145,6 +152,46 @@ describe("CityFinder", () => {
     await user.click(useThis);
     // The place as Find answered it, stamp and all.
     expect(onUse).toHaveBeenCalledWith(FOUND);
+  });
+
+  it("draws the found place for the eye while the region says it, and Use this still names it (#1123)", async () => {
+    const { user } = setup();
+
+    await user.type(field(), "Portland");
+    await user.click(findButton());
+
+    const resolved = await screen.findByText("Portland, OR, United States");
+    // The region says "Weather for …", so the drawn sentence is hidden from
+    // a reader: heard once (the owner's rule, 2026-12-03).
+    const drawn = resolved.closest("[aria-hidden]");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn).toHaveTextContent("Weather for Portland, OR, United States");
+    expect(drawn?.closest("p")).toHaveClass("m-0", "text-body");
+    // Hidden, it is still Use this's description: a reference reads what
+    // it points at, hidden or not.
+    expect(
+      screen.getByRole("button", { name: "Use this" }),
+    ).toHaveAccessibleDescription("Weather for Portland, OR, United States");
+  });
+
+  it("hides nothing for a caller that keeps no region of its own", async () => {
+    const user = userEvent.setup();
+    render(
+      <CityFinder
+        name="cityLabel"
+        label="Your city"
+        value="Portland"
+        onChange={vi.fn()}
+        lookUp={() => Promise.resolve(FOUND)}
+        onUse={vi.fn()}
+        announce={vi.fn()}
+      />,
+    );
+
+    await user.click(findButton());
+
+    const resolved = await screen.findByText("Portland, OR, United States");
+    expect(resolved.closest("[aria-hidden]")).toBeNull();
   });
 
   it("names the found place as the chip will, and hands on the provider's string (R58·294)", async () => {

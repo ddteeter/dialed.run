@@ -145,7 +145,7 @@ export function ConditionsTab({
         state={state}
         units={units}
         place={placeName ?? home.cityLabel}
-        city={{ lookUpCity, saveCity, announce: setStatus }}
+        city={{ lookUpCity, saveCity, announce: setStatus, saying: status }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
           setPlaceName(city.cityLabel);
@@ -180,6 +180,10 @@ interface CityActions {
   lookUpCity: LookUpCity;
   saveCity: SaveCity;
   announce: (status: string) => void;
+  /**
+  What the screen's region is saying now (#1123: drawn copy it says is hidden).
+  */
+  saying: string;
 }
 
 function StateBlock({
@@ -321,6 +325,7 @@ function CityForm({
   lookUpCity,
   saveCity,
   announce,
+  saying,
   onSaved,
 }: Readonly<CityActions & { onSaved: (city: Place) => Promise<void> }>) {
   const [typed, setTyped] = useState("");
@@ -363,6 +368,7 @@ function CityForm({
         }}
         using={save.pending}
         announce={announce}
+        saying={saying}
         footnote={
           // R55·216: a promise before Use this, and no line under "not
           // found" (the finder holds it back then). No "after" line
