@@ -4,7 +4,7 @@ import {
   garmentTypesFor,
   type GarmentType,
 } from "../../lib/contracts/garment-fields";
-import { saidGarmentWords } from "../../lib/said-garment-words";
+import { saidGarmentWords } from "../../lib/garment-words";
 
 /**
  * Each garment type as F's TYPE chips name it (round 26 #10, D-75).

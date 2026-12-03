@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { saidGarmentWords } from "../../src/lib/said-garment-words";
+import { saidGarmentWords } from "../../src/lib/garment-words";
 import {
   garmentTypeLabels,
   garmentTypeSaid,

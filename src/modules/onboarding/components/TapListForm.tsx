@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { tapListSelectionSchema } from "../../../lib/contracts";
 import type { TapListSelection } from "../../../lib/contracts";
-import { saidGarmentWords } from "../../../lib/said-garment-words";
+import { saidGarmentWords } from "../../../lib/garment-words";
 import { toggledIn } from "../../../lib/toggled-in";
 import {
   FieldMessage,
