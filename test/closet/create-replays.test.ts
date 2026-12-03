@@ -8,6 +8,7 @@ import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
+  answeredBy,
   createItem,
   createItemWithProduct,
   deleteItem,
@@ -175,6 +176,14 @@ describe("an Add as the server function makes it", () => {
     expect(first.origin).toBe("manual");
     expect(again).toStrictEqual(first);
     expect(await brandsNamed(brand)).toHaveLength(1);
+  });
+
+  it("refuses a key whose row is gone by the time it is read, as a piece gone since", async () => {
+    const userId = await runner();
+
+    await expect(answeredBy(db(), userId, undefined)).rejects.toStrictEqual(
+      changedSinceLoaded(),
+    );
   });
 
   it("asks for no product on a repeat, whatever it carries", async () => {
