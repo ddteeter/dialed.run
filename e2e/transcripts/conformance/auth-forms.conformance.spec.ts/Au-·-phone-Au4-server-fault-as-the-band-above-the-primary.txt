@@ -16,8 +16,6 @@ Password
 link, Forgot it?
 Password, any-password-at-all
 button, Show, # control
-Not signed in
-Our end failed. Try again in a moment.
 button, Try again
 Try again
 end of button, Try again
