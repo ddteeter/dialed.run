@@ -38,7 +38,15 @@ import { useHydrated } from "./use-hydrated";
 export function Layout({
   children,
   bell,
-}: Readonly<{ children: ReactNode; bell?: ReactNode }>) {
+  said,
+}: Readonly<{
+  children: ReactNode;
+  bell?: ReactNode;
+  /**
+  One sentence for the status region once the screen has arrived: X2's "Closet didn't load." after a client navigation (#1121).
+  */
+  said?: string | undefined;
+}>) {
   useHydrated();
 
   return (
@@ -63,7 +71,7 @@ export function Layout({
         <BellProvider value={bell}>{children}</BellProvider>
       </main>
       <TabBar />
-      <SlowRouteStatus />
+      <SlowRouteStatus said={said} />
     </div>
   );
 }
@@ -77,8 +85,14 @@ export function Layout({
  * the destination's, since the router moves the location before the
  * screen arrives — and a destination no tab owns says nothing, which is
  * the same "never lie about where you are" rule the indicator keeps.
+ *
+ * Once the screen has arrived the region says what the screen hands it,
+ * so a load that failed after "Loading Closet." is not followed by
+ * silence (#1121).
  */
-function SlowRouteStatus() {
+function SlowRouteStatus({
+  said = "",
+}: Readonly<{ said: string | undefined }>) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -88,7 +102,7 @@ function SlowRouteStatus() {
 
   return (
     <span role="status" className="sr-only">
-      {isSlow && label !== undefined ? `Loading ${label}.` : ""}
+      {isSlow && label !== undefined ? `Loading ${label}.` : said}
     </span>
   );
 }

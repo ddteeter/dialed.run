@@ -811,6 +811,7 @@ export function FailureBand({
   state = "failed",
   children,
   isHeard = false,
+  isKickerUnheard = false,
 }: Readonly<{
   kicker: string;
   message: string;
@@ -847,6 +848,11 @@ export function FailureBand({
    * does, and come back when it moves on. Try again is never hidden.
    */
   isHeard?: boolean | undefined;
+  /**
+   * Whether the page's heading already says the kicker, as X2's "Closet
+   * didn't load" does (#1121): drawn, and not said twice.
+   */
+  isKickerUnheard?: boolean | undefined;
 }>): JSX.Element {
   return (
     <div
@@ -854,7 +860,7 @@ export function FailureBand({
       data-state={state}
       className="flex flex-col items-start gap-3 border border-ink p-4"
     >
-      <Mono step="xs" isUnheard={isHeard}>
+      <Mono step="xs" isUnheard={isHeard || isKickerUnheard}>
         {kicker}
       </Mono>
       <Drawn isHeard={isHeard} className="text-body">

@@ -27,6 +27,7 @@ import {
   useTermsRefusal,
 } from "../../../ui";
 import { SignedOutFrame } from "../../../ui/SignedOutFrame";
+import { wasHydrated } from "../../../ui/use-hydrated";
 
 /**
  * Round 22's system states (`X Not found`, `X Loader failed`), which
@@ -118,10 +119,15 @@ function SystemFrame({
   signedIn,
   loadBell,
   width = "column",
+  said,
   children,
 }: Readonly<{
   signedIn: boolean;
   loadBell: LoadBell | undefined;
+  /**
+  What the shell's status region says once this has arrived (`Layout`'s `said`). Signed out there is no shell, and no tab whose load was announced.
+  */
+  said?: string | undefined;
   /**
   The column of the screen this replaces (R55·185). The 620 column when
   absent, since every runner screen is one at desk (Round 54 · 168: "the
@@ -134,7 +140,11 @@ function SystemFrame({
   if (!signedIn) return <SignedOutBody>{children}</SignedOutBody>;
   const body = <Page width={width}>{children}</Page>;
   // Signed in, `Layout`'s content is the page's main landmark.
-  return <Layout bell={bell}>{body}</Layout>;
+  return (
+    <Layout bell={bell} said={said}>
+      {body}
+    </Layout>
+  );
 }
 
 /**
@@ -355,17 +365,25 @@ export function LoaderFailedState({
   */
   width?: PageWidth | undefined;
 }>): JSX.Element {
+  const heading = loaderFailedHeading(title);
+  const said = useSaidOnArrival(`${heading}.`);
   return (
-    <SystemFrame signedIn={signedIn} loadBell={loadBell} width={width}>
+    <SystemFrame
+      signedIn={signedIn}
+      loadBell={loadBell}
+      width={width}
+      said={said}
+    >
       <section
         data-part="system-state"
         data-state="loader-failed"
         className="flex flex-col gap-4"
       >
-        {/* The page's one heading, as X1 has: the band's kicker, said
-            first so a screen reader's heading list finds the page. Not
-            drawn, because the band already shows the words. */}
-        <h1 className="sr-only">{LOADER_FAILED_KICKER}</h1>
+        {/* The page's one heading, as X1 has, naming the screen that did
+            not load (#1121, owner 2026-12-03): "Closet didn't load", so a
+            heading list says which. Not drawn: the title and the band's
+            kicker show it, and the kicker is not said again. */}
+        <h1 className="sr-only">{heading}</h1>
         {/* R55·186: X2 keeps the first row of the screen it replaces —
             its title, with the phone's bell at its end — and the band
             starts under it. A screen with no title keeps the bell's row
@@ -386,6 +404,7 @@ export function LoaderFailedState({
           message={message}
           onRetry={onRetry}
           retryLabel={retryLabel}
+          isKickerUnheard
         />
       </section>
     </SystemFrame>
@@ -393,6 +412,31 @@ export function LoaderFailedState({
 }
 
 const LOADER_FAILED_KICKER = "Didn't load";
+
+/**
+ * X2's heading: the screen's title when it has one, "Closet didn't load"
+ * (#1121, owner 2026-12-03), and the kicker alone when it has none.
+ */
+function loaderFailedHeading(title: string | undefined): string {
+  return title === undefined ? LOADER_FAILED_KICKER : `${title} didn't load`;
+}
+
+/**
+ * A sentence for the shell's status region, set after mount and only on a
+ * screen a client navigation reached: there X3 said "Loading Closet." and
+ * the failure would otherwise follow in silence (#1121). A page loaded
+ * whole is read from its heading. Set in an effect, because a region that
+ * mounts with its words already in it is not announced. No dependency
+ * array, as `useHydrated`: setting the same words again costs nothing.
+ */
+function useSaidOnArrival(sentence: string): string | undefined {
+  const [isClientNavigation] = useState(wasHydrated);
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    if (isClientNavigation) setSaid(sentence);
+  });
+  return said;
+}
 
 /**
  * X2's root crash: *"A root crash (no shell possible) renders this band

@@ -97,6 +97,15 @@ test("X2 loader failed: the band, Didn't load, in the shell", async ({
   ]);
   expect(await wordsOf(page, "[data-part='first-row']")).toEqual(["CLOSET"]);
   expect(await wordsOf(page, "[data-part='failure-band']")).toEqual(band);
+  // #1121 (owner, 2026-12-03): reached by a client navigation, the shell's
+  // status says which screen did not load, and the heading names it. Only
+  // a real navigation fails a loader after the tab was pressed.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Closet didn't load." }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Closet didn't load" }),
+  ).toBeAttached();
 });
 
 test("X3 slow route: the old screen stays, the destination's label breathes", async ({

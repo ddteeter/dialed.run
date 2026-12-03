@@ -233,6 +233,99 @@ describe("X2 · loader failed", () => {
   });
 });
 
+/**
+ * Whether the page had hydrated before X2 mounted: true when a client
+ * navigation reached it, absent on a page loaded whole.
+ */
+function arriveBy(how: "navigation" | "load"): void {
+  if (how === "navigation") {
+    document.documentElement.dataset.hydrated = "true";
+  } else {
+    delete document.documentElement.dataset.hydrated;
+  }
+}
+
+describe("X2 · heard (#1121, owner 2026-12-03)", () => {
+  it("names the screen in its heading, and does not say the kicker twice", async () => {
+    arriveBy("load");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Closet didn't load" }),
+    ).toHaveClass("sr-only");
+    const band = state()?.querySelector("[data-part='failure-band']");
+    const kicker = within(band as HTMLElement).getByText("Didn't load");
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    // The message stays readable, and Try again with it.
+    expect(
+      within(band as HTMLElement).getByText(
+        "Our end failed. Your closet is fine.",
+      ),
+    ).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("says which screen did not load after a client navigation", async () => {
+    arriveBy("navigation");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    await screen.findByText("Closet didn't load.", {
+      selector: "[role='status']",
+    });
+    // Said once, in the shell's one region.
+    expect(
+      screen
+        .getAllByRole("status")
+        .map((region) => region.textContent)
+        .filter((said) => said !== ""),
+    ).toEqual(["Closet didn't load."]);
+  });
+
+  it("says the kicker alone for a screen with no title", async () => {
+    arriveBy("navigation");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        message="Our end failed."
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText("Didn't load.", { selector: "[role='status']" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing in the status on a page loaded whole, read from its heading", async () => {
+    arriveBy("load");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    // Layout's own effect has stamped the page hydrated by now.
+    await waitFor(() => {
+      expect(document.documentElement.dataset.hydrated).toBe("true");
+    });
+    expect(
+      screen.getAllByRole("status").map((region) => region.textContent),
+    ).toEqual(screen.getAllByRole("status").map(() => ""));
+  });
+});
+
 describe("loaderFailureMessage", () => {
   it("names the tab's own thing as still fine, where it has one", () => {
     expect(loaderFailureMessage(new Error("x"), "Closet")).toBe(
