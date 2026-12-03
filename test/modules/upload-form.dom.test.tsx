@@ -29,6 +29,7 @@ import type {
 } from "../../src/modules/runs/imports/imports";
 import { UploadForm } from "../../src/modules/runs/imports/components/UploadForm";
 import type { GarminImportActions } from "../../src/modules/runs/garmin/components/GarminImport";
+import { ParsedCard } from "../../src/modules/runs/imports/components/ParsedCard";
 import type { Retime } from "../../src/modules/runs/imports/components/ParsedCard";
 import {
   NO_TRACK_MESSAGE,
@@ -1356,6 +1357,27 @@ describe("A1: the parsed card", () => {
 
     expect(await screen.findByText("Nothing saved")).toBeVisible();
     expect(screen.getByLabelText("Start time")).toBeVisible();
+  });
+
+  it("says nothing to the step's region when it mounts, so the parse sentence stands", async () => {
+    // In the browser the card can mount after the step has said "Parsed
+    // …" (e2e transcript, R-130): a mount that passed its form's empty
+    // status on would wipe that sentence and leave the region silent.
+    const say = vi.fn<(sentence: string) => void>();
+    await renderWithRouter(
+      <ParsedCard
+        filename="run.gpx"
+        run={runSummary()}
+        units={{ temp: "f", distance: "mi" }}
+        retime={() => Promise.resolve("moved")}
+        region={{ told: "Parsed run.gpx. Weather found.", say }}
+        onRetimed={vi.fn()}
+        onReplace={vi.fn()}
+      />,
+    );
+    await screen.findByText("Parsed · run.gpx");
+
+    expect(say).not.toHaveBeenCalled();
   });
 
   it("clears a failed correction from the step's region once the runner edits the time (R-179)", async () => {

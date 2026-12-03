@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import type { Units } from "../../../../lib/contracts";
@@ -471,13 +471,15 @@ function useRetimeForm({
   // mounts one region, outside everything it swaps (`UploadForm`'s `Told`).
   // Every change of the form's status goes there, an empty one too, or a
   // failure the form clears on the next input (R-179) would stay behind,
-  // heard as current. The empty status on mount never reaches the runner:
-  // the card mounts in the commit that turns the step's news to "Parsed
-  // …", and React runs this child effect before `UploadForm`'s, which
-  // says that.
+  // heard as current. A change, never the status it starts with: the card
+  // can mount after the step has said "Parsed …" (in the browser it does),
+  // and passing on its empty start would wipe that.
   const { status } = form;
   const { say } = on;
+  const relayed = useRef(status);
   useEffect(() => {
+    if (status === relayed.current) return;
+    relayed.current = status;
     say(status);
   }, [status, say]);
   return form;
