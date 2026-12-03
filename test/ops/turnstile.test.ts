@@ -433,6 +433,9 @@ describe("siteverifyUrl (#1501)", () => {
     ["an address that only starts like loopback", "http://127.0.0.10:3900"],
     ["not a string (a JSON binding)", false],
     ["a number", 3900],
+    // A JSON binding that stringifies to a loopback URL: the parser would
+    // take it, so only the string check refuses it.
+    ["an array that reads as a loopback URL", ["http://localhost:3900"]],
   ])("asks Cloudflare when the origin is %s", (_case, origin) => {
     expect(siteverifyUrl(origin, ALWAYS_PASS_SECRET)).toBe(
       CLOUDFLARE_SITEVERIFY,
