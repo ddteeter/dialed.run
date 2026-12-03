@@ -1006,6 +1006,35 @@ describe("ClosetGrid: the page (Round 54 · 168.2)", () => {
     expect(page).toHaveClass("desk:grid-cols-[max-content_minmax(0,1fr)]");
   });
 
+  it("reads the h1 before the filter rail's headings, drawn where it was (#1127)", async () => {
+    // The owner's call (2026-12-03): moving by heading reaches "# pieces"
+    // first, then the rail's h2s, then the tiles. The layout still draws
+    // the rail at the left, beside the heading and the grid under it.
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([harrier])}
+      />,
+    );
+    const headings = screen.getAllByRole("heading");
+    expect(headings[0]).toHaveProperty("tagName", "H1");
+    const page = gridElement().closest(".max-w-page");
+    expect(page).toHaveClass("gap-6", "desk:grid-rows-[auto_1fr]");
+    const [head, rail, body] = page?.children ?? [];
+    expect(head).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(head).toHaveClass("desk:col-start-2", "desk:row-start-1");
+    expect(rail).toHaveClass(
+      "hidden",
+      "desk:block",
+      "desk:col-start-1",
+      "desk:row-span-2",
+      "desk:row-start-1",
+    );
+    expect(body).toContainElement(gridElement());
+    expect(body).toHaveClass("desk:col-start-2", "desk:row-start-2");
+  });
+
   it("gives an empty closet no rail track, so it starts at the content edge", async () => {
     // C-10: the empty first column still cost its gap.
     await renderWithRouter(
