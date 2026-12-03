@@ -40,9 +40,9 @@ listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
 :day :month #, #.# miles
 end of link, :day :month #, #.# miles
-# degrees Fahrenheit, dry, #.# miles
+# degrees Fahrenheit, dry
 Dialed
-Kit
+Kit logged
 end of listitem, level 1, position 1, set size 1
 end of list
 end of region, :month #
@@ -55,7 +55,7 @@ listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
 :day :month #, #.# miles
 end of link, :day :month #, #.# miles
-No weather for this time, #.# miles
+No weather for this time
 No verdict
 No kit
 end of listitem, level 1, position 1, set size 1

@@ -5,9 +5,9 @@ link, Back
 link, Notifications, # new
 #
 end of link, Notifications, # new
-:day :month # · #:# UTC
+:day :month #, #:# UTC
 paragraph
-#.# mi
+#.# miles
 end of paragraph
 heading, Did it work?, level 1
 status

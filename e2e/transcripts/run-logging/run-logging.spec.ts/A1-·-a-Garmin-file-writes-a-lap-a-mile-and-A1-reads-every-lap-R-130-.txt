@@ -28,11 +28,9 @@ heading, Add a run, level 1
 status
 Parsed forerunner_six_laps.tcx. Fetching weather.
 end of status
-status
-Parsed · forerunner_six_laps.tcx
 button, Replace, Parsed · forerunner_six_laps.tcx
 paragraph
-#.# mi, # minutes # seconds
+#.# miles, # minutes # seconds
 end of paragraph
 paragraph
 # minutes # seconds per mile

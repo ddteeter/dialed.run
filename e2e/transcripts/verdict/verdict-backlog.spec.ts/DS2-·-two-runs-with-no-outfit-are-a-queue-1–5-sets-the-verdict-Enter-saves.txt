@@ -88,11 +88,10 @@ end of row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles pe
 end of rowgroup
 end of table
 Keys
-Up and down arrows: move between rows.
+Up and down arrows: move between rows. A run you move past waits for later.
 # to #: way cold to way warm.
 Enter: save and go to the next.
-Down arrow: skip.
-Tab: outfit.
+Tab: to the row's outfit, Use and Pick.
 #
 of
 #

@@ -20,7 +20,9 @@ button, feels #° damp, matches conditions, pressed
 feels #° damp
 end of button, feels #° damp, matches conditions, pressed
 Showing # of #
+heading, Tops · # of # match, level 3
 Tops · # of # match
+end of heading, Tops · # of # match, level 3
 button, All Tops, has popup dialog
 All ›
 end of button, All Tops, has popup dialog
