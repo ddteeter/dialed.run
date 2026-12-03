@@ -4,7 +4,7 @@ import { garmentCategoryLabels } from "../../lib/contracts";
 import { isTapListPlaceholder, listItems } from "../closet";
 import type { ClosetItemView, WardrobeItemRow } from "../closet";
 import { productsForBrand, searchBrands } from "../products";
-import type { ShownName } from "./inputs";
+import type { ShownName } from "../../lib/contracts";
 
 type Db = ReturnType<typeof drizzle>;
 

@@ -175,6 +175,18 @@ export const GARMENT_NAME_MAX = 80;
 export const GARMENT_BRAND_MAX = 60;
 
 /**
+ * The brand and name a page showed a piece with, as stored, sent back
+ * with a press that renames it so the write is held to them (#1407,
+ * design 325). Not trimmed or capped beyond the stored bounds: it is
+ * compared with the row exactly.
+ */
+export const shownNameSchema = z.object({
+  brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
+  name: z.string().max(GARMENT_NAME_MAX),
+});
+export type ShownName = z.infer<typeof shownNameSchema>;
+
+/**
  * The sentences are part of the schema, not of whatever renders it.
  *
  * `docs/product.md` §Forms & failure: "Error copy lives in the schema, in

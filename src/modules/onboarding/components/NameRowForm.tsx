@@ -11,7 +11,8 @@ import {
   useFormSubmit,
 } from "../../../ui";
 import { nameIdentityInput } from "../inputs";
-import type { NameIdentity, ShownName } from "../inputs";
+import type { ShownName } from "../../../lib/contracts";
+import type { NameIdentity } from "../inputs";
 import type { NamedResult } from "../naming";
 
 const LABELS = { brand: "Brand", model: "Model" };

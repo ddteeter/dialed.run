@@ -10,6 +10,8 @@ import {
   effortSchema,
   entryTagSchema,
   fabricSchema,
+  GARMENT_BRAND_MAX,
+  GARMENT_NAME_MAX,
   garmentSchema,
   httpsUrlProblem,
   httpsUrlSchema,
@@ -24,6 +26,7 @@ import {
   longitudeSchema,
   performanceBucketSchema,
   productNameSchema,
+  shownNameSchema,
   thermalLevelSchema,
   verdictSchema,
   weightSchema,
@@ -710,5 +713,37 @@ describe("what a stored composition and image may hold", () => {
         imageUrl: ["http:", "//cdn.example.com/a.jpg"].join(""),
       }),
     ).toStrictEqual({});
+  });
+});
+
+describe("the name a page showed a piece with (#1407)", () => {
+  it("holds a stored brand and name as they are, or no brand", () => {
+    const stored = { brand: " Plain ", name: " As stored " };
+    expect(shownNameSchema.parse(stored)).toStrictEqual(stored);
+    const unbranded = shownNameSchema.parse(
+      JSON.parse('{"brand":null,"name":"Beanie"}'),
+    );
+    expect(unbranded.brand).toBeNull();
+  });
+
+  it("takes no more than a stored row can hold", () => {
+    const longest = {
+      brand: "b".repeat(GARMENT_BRAND_MAX),
+      name: "n".repeat(GARMENT_NAME_MAX),
+    };
+    expect(shownNameSchema.safeParse(longest).success).toBe(true);
+    expect(
+      shownNameSchema.safeParse({ ...longest, brand: `${longest.brand}b` })
+        .success,
+    ).toBe(false);
+    expect(
+      shownNameSchema.safeParse({ ...longest, name: `${longest.name}n` })
+        .success,
+    ).toBe(false);
+  });
+
+  it("needs the name, and says whether a brand was shown", () => {
+    expect(shownNameSchema.safeParse({ brand: "Plain" }).success).toBe(false);
+    expect(shownNameSchema.safeParse({ name: "Beanie" }).success).toBe(false);
   });
 });

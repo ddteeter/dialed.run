@@ -7,6 +7,7 @@ import {
   distanceUnitSchema,
   GARMENT_BRAND_MAX,
   GARMENT_NAME_MAX,
+  shownNameSchema,
   tempUnitSchema,
   thermalLevelSchema,
   withoutHiddenControls,
@@ -209,16 +210,8 @@ export const nameGarmentInput = nameIdentityInput.extend({
   // The brand and name the page showed the piece with, as stored, so the
   // naming is held to them (#1407, design 325): a late copy after a rename
   // is refused. A tab open across the deploy sends none; a reload does.
-  shown: z.object({
-    brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
-    name: z.string().max(GARMENT_NAME_MAX),
-  }),
+  shown: shownNameSchema,
 });
-
-/**
-What the page showed a piece with, as a naming sends it back.
-*/
-export type ShownName = z.infer<typeof nameGarmentInput>["shown"];
 
 /**
 What the brand field has been typed so far.

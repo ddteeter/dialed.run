@@ -31,6 +31,7 @@ import type { PrimaryCoreDb } from "../../env";
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 
 import { wardrobeItems } from "../../db/schema-core";
+import type { ShownName } from "../../lib/contracts";
 import { isListedName } from "../../lib/contracts/profanity";
 import { ownedBy } from "../../lib/sql/owned";
 import { normalizeIdentity } from "../../lib/normalize";
@@ -192,14 +193,6 @@ export async function nameItem(
     values: { ...asTyped, ...link.columns },
     held,
   });
-}
-
-/**
-The brand and name a page showed a piece with, sent back with its press.
-*/
-export interface ShownName {
-  brand: string | null;
-  name: string;
 }
 
 function isAsShown(

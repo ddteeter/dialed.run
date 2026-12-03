@@ -3,7 +3,8 @@ import { useId, useState } from "react";
 
 import { CHIP, Mono } from "../../../ui";
 import type { NameableItem, NamedResult, NamingOffer } from "../naming";
-import type { NameIdentity, ShownName } from "../inputs";
+import type { ShownName } from "../../../lib/contracts";
+import type { NameIdentity } from "../inputs";
 import { MoreDisclosure } from "./MoreDisclosure";
 import { NameRowForm, type NameRowFormProps } from "./NameRowForm";
 
