@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import {
   outfitEntries,
@@ -62,6 +62,11 @@ const created: {
   runIds: string[];
   entryIds: string[];
 } = { itemIds: [], runIds: [], entryIds: [] };
+
+/**
+The piece F's save made, which the desk's rail test takes out first.
+*/
+const savedByF: { itemId?: string } = {};
 
 async function seedPiece(
   values: Omit<typeof wardrobeItems.$inferInsert, "id" | "userId">,
@@ -256,13 +261,37 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   expect(builtBand[2]).toBe("YOUR CONNECTION DROPPED.");
   const heading = await cellsOf(page, '[data-part="primary"] > div:has(h1)');
   expect(heading).toStrictEqual(identity);
+  // What a screen reader hears of the band. The transcript is taken on the
+  // page Done opens, so it no longer reads F (#1289): the refusal is
+  // announced, and Try again and Done are buttons by those names.
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Garment saved, photo didn't. Try again?" }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+
+  // The refusal reads the rail again so it lists the piece the save made
+  // (R-114), without waiting for it: until the re-read lands, the rail
+  // still shows the rows F opened with (#1289).
+  await expect(
+    page
+      .locator('[data-part="rail"] section')
+      .getByText("Same name", { exact: true }),
+  ).toBeVisible();
 
   // Done goes to the garment the save made — and names it, so it can be
   // taken back out and the next run starts clean.
   await page.unroute("**/_serverFn/**");
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL(/\/closet\/[0-9A-Z]{26}$/u);
-  created.itemIds.push(new URL(page.url()).pathname.split("/").at(-1) ?? "");
+  const savedId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+  savedByF.itemId = savedId;
+  created.itemIds.push(savedId);
+  // The URL moves before the detail page's loader has answered, and F
+  // stays on screen until it does. The transcript is the page Done opens.
+  await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
 });
 
 /**
@@ -278,6 +307,16 @@ test("F at the desk · the rail card is round 26's rows, newest first, marked, u
   baseURL,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
+  // F's save is a Janji Rover Half-zip too, so it would be a fourth row
+  // here only when F passed in this worker (a failed test's worker takes
+  // its pieces with it). Take it out first: the rows are the board's three
+  // either way (#1289).
+  const leftover = savedByF.itemId;
+  if (leftover !== undefined) {
+    await withLocalDb(async ({ core }) => {
+      await core.delete(wardrobeItems).where(eq(wardrobeItems.id, leftover));
+    });
+  }
   const now = nowSeconds();
   const uniqlo = await seedPiece({
     category: "top",
