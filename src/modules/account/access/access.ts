@@ -219,12 +219,10 @@ async function isAskKept(db: Db, ask: NewAsk): Promise<boolean> {
 }
 
 function keptAsk(db: Db, ask: NewAsk) {
-  const insert = db
-    .insert(accessAsks)
-    .values(ask)
-    .onConflictDoNothing({
-      target: [accessAsks.email, accessAsks.idempotencyKey],
-    });
+  // No conflict target: the ask's other unique keys are its fresh ULID
+  // and the hash of a fresh 32-byte token, so the one conflict it can
+  // meet is `access_asks_idempotency`, a repeat of its address and key.
+  const insert = db.insert(accessAsks).values(ask).onConflictDoNothing();
   return guarded(db, insert, "ask-kept");
 }
 
