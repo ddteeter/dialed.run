@@ -20,6 +20,7 @@ import {
   viewerClockLabel,
   viewerDayTimeLabel,
   spanLabel,
+  spanSaid,
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
@@ -461,6 +462,23 @@ describe("spanLabel", () => {
     [3 * 86_400 + 3600, "3d"],
   ])("says %d seconds as %s", (seconds, said) => {
     expect(spanLabel(seconds)).toBe(said);
+  });
+});
+
+describe("spanSaid (#1124)", () => {
+  it.each([
+    [-5, "0 minutes"],
+    [59, "0 minutes"],
+    [60, "1 minute"],
+    [120, "2 minutes"],
+    [3600 - 1, "59 minutes"],
+    [3600, "1 hour"],
+    [2 * 3600, "2 hours"],
+    [86_400 - 1, "23 hours"],
+    [86_400, "1 day"],
+    [3 * 86_400 + 3600, "3 days"],
+  ])("says %d seconds as %s", (seconds, said) => {
+    expect(spanSaid(seconds)).toBe(said);
   });
 });
 

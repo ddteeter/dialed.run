@@ -575,7 +575,13 @@ describe("Review · removal requests", () => {
       `entry · ${shortId(ENTRY)} [via /takedown] [hidden]`,
     );
     expect(head).toHaveAttribute("title", ENTRY);
-    const clock = screen.getByText("Due in 31h");
+    const drawn = screen.getByText("Due in 31h");
+    // #1124: drawn as the request says it, said in words.
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.nextElementSibling?.textContent).toMatch(
+      /^due in \d+ hours?$/u,
+    );
+    const clock = drawn.parentElement;
     expect(clock).toHaveClass("font-mono", "uppercase", "text-hiviz-text");
     expect(clock).not.toHaveClass("bg-hi-viz");
     expect(part("request-body")).toHaveClass("border-t");
@@ -674,10 +680,9 @@ describe("Review · removal requests", () => {
         block={vi.fn<BlockFn>()}
       />,
     );
-    expect(screen.getByText("Overdue")).toHaveClass(
-      "bg-hi-viz",
-      "text-accent-ink",
-    );
+    const [drawn, said] = screen.getAllByText("Overdue");
+    expect(said).toHaveClass("sr-only");
+    expect(drawn?.parentElement).toHaveClass("bg-hi-viz", "text-accent-ink");
     expect(part("request-head")).toHaveTextContent(
       `entry · ${shortId(ENTRY)} · @tomasz_k [via /takedown]`,
     );

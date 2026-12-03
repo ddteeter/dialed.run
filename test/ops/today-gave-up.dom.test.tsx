@@ -153,6 +153,12 @@ describe("Gave up, on Today", () => {
     const count = within(section()).getByText(bracketed("1 job · oldest 2d"));
     const hidden = [...count.querySelectorAll('[aria-hidden="true"]')];
     expect(hidden.map((part) => part.textContent)).toEqual(["[", "]"]);
+    // #1124 (owner, 2026-12-03): the age said in words, the drawn tally
+    // hidden whole beside it.
+    expect(count.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(within(section()).getByText("1 job, oldest 2 days")).toHaveClass(
+      "sr-only",
+    );
   });
 
   it("speaks in the plural past one, from the whole table's count", async () => {
@@ -214,6 +220,7 @@ describe("Gave up, on Today", () => {
       [
         "Conditions",
         "2d ago",
+        "2 days ago",
         "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
         "No weather came back.",
         "3 tries · last 09:00",

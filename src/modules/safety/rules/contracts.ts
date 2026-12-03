@@ -190,8 +190,27 @@ export const declineReasonField = z
  * OVERDUE in the row's header, uppercase in CSS (round 35 #58b).
  */
 export function removalDueLabel(dueAt: number, now: number): string {
+  const hours = hoursLeft(dueAt, now);
+  return hours === undefined ? "Overdue" : `Due in ${String(hours)}h`;
+}
+
+/**
+ * `removalDueLabel`'s clock as a screen reader should say it: "due in 31
+ * hours", where "31H" was read as a letter (#1124, owner 2026-12-03).
+ * Overdue is said as drawn.
+ */
+export function removalDueSaid(dueAt: number, now: number): string {
+  const hours = hoursLeft(dueAt, now);
+  if (hours === undefined) return "Overdue";
+  return `due in ${String(hours)} ${hours === 1 ? "hour" : "hours"}`;
+}
+
+/**
+ * Whole hours left before `dueAt`, rounded up; none once it is due.
+ */
+function hoursLeft(dueAt: number, now: number): number | undefined {
   const left = dueAt - now;
-  return left > 0 ? `Due in ${String(Math.ceil(left / 3600))}h` : "Overdue";
+  return left > 0 ? Math.ceil(left / 3600) : undefined;
 }
 
 /**

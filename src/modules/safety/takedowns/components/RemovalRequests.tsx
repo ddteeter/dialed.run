@@ -439,7 +439,7 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
         <span className="flex items-center justify-between gap-4 px-4 py-3">
           <RequestHead request={request} />
           <span className="shrink-0 whitespace-nowrap">
-            <DueClock due={request.due} isOverdue={request.dueAt <= asOf} />
+            <DueClock due={request.due} dueAt={request.dueAt} asOf={asOf} />
           </span>
         </span>
         <div

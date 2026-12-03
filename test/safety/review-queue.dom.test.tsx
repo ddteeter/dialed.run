@@ -1026,7 +1026,14 @@ describe("what a row tells the reviewer", () => {
       }),
     ]);
     const opener = screen.getByRole("button", { expanded: true });
-    const clock = within(opener).getByText("Due in 31h");
+    const drawn = within(opener).getByText("Due in 31h");
+    // #1124: drawn as the row says it, said in words.
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.nextElementSibling).toHaveClass("sr-only");
+    expect(drawn.nextElementSibling?.textContent).toMatch(
+      /^due in \d+ hours?$/u,
+    );
+    const clock = drawn.parentElement;
     expect(clock).toHaveClass(
       "font-mono",
       "uppercase",
@@ -1037,7 +1044,7 @@ describe("what a row tells the reviewer", () => {
     // Beside the head, keeping its width; from desk the head is one line,
     // whole in its title (N3-10). Below desk it wraps, and the clock keeps
     // to its first line (R58·274).
-    expect(clock.parentElement).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(clock?.parentElement).toHaveClass("shrink-0", "whitespace-nowrap");
     expect(opener).toHaveClass("items-start", "desk:items-center");
     const head = opener.querySelector("[data-part='row-head']");
     expect(head).toHaveClass("block", "desk:truncate");
@@ -1159,7 +1166,7 @@ describe("what a row tells the reviewer", () => {
     renderQueue([row(), row({ id: "b", subjectId: "e-2" })]);
     const closed = screen.getByRole("button", { expanded: false });
     expect(closed).toHaveAccessibleName(
-      "entry · e-2. From reports. 3 people · The photo shows someone inappropriately 0m",
+      "entry · e-2. From reports. 3 people · The photo shows someone inappropriately waiting 0 minutes",
     );
     // The fold's mark is drawn, not said (R56·244.2): ▸ closed, ▾ open.
     const open = screen.getByRole("button", { expanded: true });
@@ -1188,10 +1195,17 @@ describe("what a row tells the reviewer", () => {
         onDecided={vi.fn<() => void>()}
       />,
     );
-    const tag = within(
+    const [drawn, said] = within(
       screen.getByRole("button", { expanded: true }),
-    ).getByText("Overdue");
-    expect(tag).toHaveClass("bg-hi-viz", "text-accent-ink", "font-semibold");
+    ).getAllByText("Overdue");
+    // Said as drawn (#1124).
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(said).toHaveClass("sr-only");
+    expect(drawn?.parentElement).toHaveClass(
+      "bg-hi-viz",
+      "text-accent-ink",
+      "font-semibold",
+    );
   });
 
   it("dates a row with no clock by how long it has waited (R55·197)", () => {
@@ -1204,10 +1218,12 @@ describe("what a row tells the reviewer", () => {
         onDecided={vi.fn<() => void>()}
       />,
     );
-    const age = within(
-      screen.getByRole("button", { expanded: true }),
-    ).getByText("4h");
-    expect(age).toHaveClass("text-muted");
+    const opener = screen.getByRole("button", { expanded: true });
+    const age = within(opener).getByText("4h");
+    expect(age).toHaveAttribute("aria-hidden", "true");
+    expect(age.parentElement).toHaveClass("text-muted");
+    // #1124 (owner, 2026-12-03): "4h" said as words, never "4 meters".
+    expect(within(opener).getByText("waiting 4 hours")).toHaveClass("sr-only");
   });
 
   it("draws a row as a --panel card, its open body and bar under hairlines (R55·197)", () => {

@@ -8,6 +8,7 @@ import {
   longDayLabel,
   monthDayLabel,
   spanLabel,
+  spanSaid,
   timeOfDay,
 } from "../../../../lib/dates";
 import {
@@ -17,6 +18,7 @@ import {
   Mono,
   PendingLabel,
   inFlight,
+  Spoken,
   useControlAction,
 } from "../../../../ui";
 import type { CeilingReading, HoldCause } from "../../../safety/limits";
@@ -92,13 +94,68 @@ function Stat({
  * top of the page is.
  */
 /**
+ * Gave up's tally, "[3 jobs · oldest 45m]" in hi-viz, said "3 jobs,
+ * oldest 45 minutes" (#1124, owner 2026-12-03). The drawn tally stays one
+ * `Bracketed`, hidden whole beside the one said text node.
+ */
+function GaveUpTally({
+  count,
+  oldestAt,
+  asOf,
+}: Readonly<{
+  count: number;
+  oldestAt: number | undefined;
+  asOf: number;
+}>): JSX.Element {
+  const jobs = `${String(count)} ${count === 1 ? "job" : "jobs"}`;
+  const age = oldestAt === undefined ? undefined : asOf - oldestAt;
+  const drawn = (
+    <Bracketed step="sm" className="text-hiviz-text">
+      {age === undefined ? jobs : `${jobs} · oldest ${spanLabel(age)}`}
+    </Bracketed>
+  );
+  if (age === undefined) return drawn;
+  return (
+    <span>
+      <span aria-hidden="true">{drawn}</span>
+      <span className="sr-only">{`${jobs}, oldest ${spanSaid(age)}`}</span>
+    </span>
+  );
+}
+
+/**
+ * The waiting card's caption (R55·196): NOTHING WAITING at zero,
+ * otherwise the oldest's wait in whole hours, "OLDEST · 19H", said
+ * "oldest 19 hours" (#1124, owner 2026-12-03).
+ */
+function waitingNote(oldestAt: number | undefined, asOf: number): JSX.Element {
+  if (oldestAt === undefined) return <>Nothing waiting</>;
+  const hours = Math.floor((asOf - oldestAt) / HOUR_SECONDS);
+  return (
+    <Spoken
+      shown={`Oldest · ${String(hours)}h`}
+      said={`oldest ${String(hours)} ${hours === 1 ? "hour" : "hours"}`}
+    />
+  );
+}
+
+/**
  * The flagged card's caption (R55·196): NONE FLAGGED at zero, otherwise
  * how long the longest-flagged account has waited, "OLDEST · 2D".
  */
-export function flaggedNote(oldestAt: number | undefined, asOf: number) {
-  return oldestAt === undefined
-    ? "None flagged"
-    : `Oldest · ${spanLabel(asOf - oldestAt)}`;
+export function flaggedNote(
+  oldestAt: number | undefined,
+  asOf: number,
+): JSX.Element {
+  if (oldestAt === undefined) return <>None flagged</>;
+  const age = asOf - oldestAt;
+  // #1124 (owner, 2026-12-03): "2d" said as words.
+  return (
+    <Spoken
+      shown={`Oldest · ${spanLabel(age)}`}
+      said={`oldest ${spanSaid(age)}`}
+    />
+  );
 }
 
 export function lastTryOf(at: number, asOf: number): string {
@@ -205,7 +262,10 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
           {KIND_LABEL[job.kind]}
         </Mono>
         <Mono step="xs" className="text-muted">
-          {`${spanLabel(asOf - job.firstFailedAt)} ago`}
+          <Spoken
+            shown={`${spanLabel(asOf - job.firstFailedAt)} ago`}
+            said={`${spanSaid(asOf - job.firstFailedAt)} ago`}
+          />
         </Mono>
       </span>
       <span className="flex flex-col gap-1">
@@ -312,8 +372,6 @@ function GaveUp({
   });
   const shown = isExpanded ? jobs : jobs.slice(0, FIRST_SHOWN);
   const more = count - shown.length;
-  const oldest =
-    oldestAt === undefined ? "" : ` · oldest ${spanLabel(asOf - oldestAt)}`;
   return (
     <section aria-labelledby="desk-gave-up" className="flex flex-col gap-3">
       <span className="flex items-baseline gap-4">
@@ -324,9 +382,7 @@ function GaveUp({
           Gave up
         </h2>
         {count === 0 ? undefined : (
-          <Bracketed step="sm" className="text-hiviz-text">
-            {`${String(count)} ${count === 1 ? "job" : "jobs"}${oldest}`}
-          </Bracketed>
+          <GaveUpTally count={count} oldestAt={oldestAt} asOf={asOf} />
         )}
       </span>
       <FormStatus>{action.status}</FormStatus>
@@ -492,10 +548,6 @@ export function Today({
   onChanged: () => Promise<void>;
 }>) {
   const { counts, asOf } = today;
-  const oldest =
-    counts.oldestWaitingAt === undefined
-      ? "Nothing waiting"
-      : `Oldest · ${String(Math.floor((asOf - counts.oldestWaitingAt) / HOUR_SECONDS))}h`;
   return (
     <div className="flex flex-col gap-10">
       <section aria-labelledby="desk-today" className="flex flex-col gap-8">
@@ -510,7 +562,11 @@ export function Today({
           aria-label="Today"
           className="m-0 grid list-none grid-cols-2 gap-3 p-0"
         >
-          <Stat count={counts.waiting} needsPerson note={oldest}>
+          <Stat
+            count={counts.waiting}
+            needsPerson
+            note={waitingNote(counts.oldestWaitingAt, asOf)}
+          >
             waiting for a decision
           </Stat>
           <Stat

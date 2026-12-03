@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { spanLabel } from "../../../../lib/dates";
+import { spanLabel, spanSaid } from "../../../../lib/dates";
 import {
   Bracketed,
   ListSection,
@@ -12,6 +12,7 @@ import {
   PickOne,
   QuietAction,
   shortId,
+  Spoken,
 } from "../../../../ui";
 import {
   renameReasonSchema,
@@ -606,12 +607,14 @@ function RowClock({
   row,
   asOf,
 }: Readonly<{ row: QueueRow; asOf: number }>): JSX.Element {
+  const age = asOf - row.createdAt;
   return row.due === undefined ? (
     <Mono step="xs" className="text-muted">
-      {spanLabel(asOf - row.createdAt)}
+      {/* #1124 (owner, 2026-12-03): "5m" was read "5 meters". */}
+      <Spoken shown={spanLabel(age)} said={`waiting ${spanSaid(age)}`} />
     </Mono>
   ) : (
-    <DueClock due={row.due} isOverdue={(row.dueAt ?? Infinity) <= asOf} />
+    <DueClock due={row.due} dueAt={row.dueAt ?? Infinity} asOf={asOf} />
   );
 }
 

@@ -4,6 +4,7 @@ import {
   REMOVAL_DUE_SECONDS,
   reasonsOnTheClock,
   removalDueLabel,
+  removalDueSaid,
   removalRule,
   removalRuleLine,
   removalStatements,
@@ -228,5 +229,13 @@ describe("the removal clock's words", () => {
   it("reads Overdue from the moment it is due", () => {
     expect(removalDueLabel(due, due)).toBe("Overdue");
     expect(removalDueLabel(due, due + 1)).toBe("Overdue");
+  });
+
+  it("says the hours as words, and Overdue as drawn (#1124)", () => {
+    expect(removalDueSaid(due, due - 1)).toBe("due in 1 hour");
+    expect(removalDueSaid(due, due - 3601)).toBe("due in 2 hours");
+    expect(removalDueSaid(due, due - 31 * 3600)).toBe("due in 31 hours");
+    expect(removalDueSaid(due, due)).toBe("Overdue");
+    expect(removalDueSaid(due, due + 1)).toBe("Overdue");
   });
 });
