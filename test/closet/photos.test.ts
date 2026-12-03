@@ -16,7 +16,12 @@ import {
   getOwnedItem,
   NotFoundError,
 } from "../../src/modules/closet/service";
-import { outbox, rateLimits, wardrobeItems } from "../../src/db/schema-core";
+import {
+  idempotencyKeys,
+  outbox,
+  rateLimits,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import {
   PHOTO_LIMIT_REACHED,
   PHOTO_UPLOADS_PER_DAY,
@@ -52,6 +57,8 @@ import {
   type CategoryScores,
 } from "../../src/modules/safety/screening/classifier/moderation";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
+import { beforeNextWriteBatch } from "../before-write-batch";
+import { keyRowsOf } from "../feed/helpers";
 
 /**
 The drains' registry, as production assembles it (no linker).
@@ -890,16 +897,142 @@ describe("replacing a photo", () => {
   });
 });
 
-function formFor(itemId: string, photo?: File): FormData {
+function formFor(
+  itemId: string,
+  photo?: File,
+  idempotencyKey = newUlid(),
+): { form: FormData; itemId: string; idempotencyKey: string } {
   const form = new FormData();
   form.set("itemId", itemId);
+  form.set("idempotencyKey", idempotencyKey);
   if (photo !== undefined) form.set("photo", photo);
-  return form;
+  return { form, itemId, idempotencyKey };
 }
 
 function photoFile(type = "image/jpeg"): File {
   return new File([samplePhotoBytes], "photo.jpg", { type });
 }
+
+async function pieceFor(userId: string) {
+  await import("@cf-wasm/photon/workerd");
+  return createItem(db(), userId, { category: "top", name: "Keyed shirt" });
+}
+
+async function storedUnder(userId: string, itemId: string) {
+  const listed = await env.MEDIA.list({
+    prefix: `${photoKeyFor(userId, itemId)}/`,
+  });
+  return listed.objects.map((object) => object.key);
+}
+
+async function photoOf(itemId: string) {
+  const [row] = await db()
+    .select({ photoKey: wardrobeItems.photoKey })
+    .from(wardrobeItems)
+    .where(eq(wardrobeItems.id, itemId));
+  return row?.photoKey;
+}
+
+async function uploadsCounted(userId: string) {
+  const rows = await db()
+    .select({ count: rateLimits.count })
+    .from(rateLimits)
+    .where(eq(rateLimits.subject, userId));
+  return rows.map((row) => row.count);
+}
+
+describe("a garment photo's key (#1407, design 325)", () => {
+  it("keeps the press's key, of kind garment_photo, naming the version stored", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const press = formFor(item.id, photoFile());
+
+    const result = await uploadPhotoFromForm(db(), userId, press);
+
+    expect(result.ok).toBe(true);
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      {
+        kind: "garment_photo",
+        key: press.idempotencyKey,
+        targetId: result.ok ? result.result.photoKey : "",
+      },
+    ]);
+  });
+
+  it("answers a repeat with the version the first stored, storing and counting nothing", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const press = formFor(item.id, photoFile());
+    const first = await uploadPhotoFromForm(db(), userId, press);
+    const stored = await storedUnder(userId, item.id);
+
+    const again = await uploadPhotoFromForm(db(), userId, press);
+
+    expect(again).toStrictEqual(first);
+    expect(await storedUnder(userId, item.id)).toStrictEqual(stored);
+    expect(await uploadsCounted(userId)).toStrictEqual([1]);
+  });
+
+  it("puts nothing back for a late copy after Remove, and answers as the first did", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const press = formFor(item.id, photoFile());
+    const first = await uploadPhotoFromForm(db(), userId, press);
+    await removeItemPhoto(db(), userId, item.id, vi.fn());
+
+    const late = await uploadPhotoFromForm(db(), userId, press);
+
+    expect(late).toStrictEqual(first);
+    expect(await photoOf(item.id)).toBeNull();
+    expect(await storedUnder(userId, item.id)).toStrictEqual([]);
+  });
+
+  it("answers with the twin's version when a copy of the press stored first, and keeps none of its own", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const press = formFor(item.id, photoFile());
+    const twin = `${photoKeyFor(userId, item.id)}/${newUlid()}`;
+    const window = beforeNextWriteBatch(() =>
+      db().insert(idempotencyKeys).values({
+        userId,
+        kind: "garment_photo",
+        idempotencyKey: press.idempotencyKey,
+        targetId: twin,
+        createdAt: nowSeconds(),
+      }),
+    );
+
+    const result = await uploadPhotoFromForm(db(), userId, press);
+
+    expect(window.fired()).toBe(true);
+    expect(result).toStrictEqual({ ok: true, result: { photoKey: twin } });
+    expect(await photoOf(item.id)).toBeNull();
+    expect(await storedUnder(userId, item.id)).toStrictEqual([]);
+  });
+
+  it("keeps a key to its runner", async () => {
+    const userId = newUlid();
+    const other = newUlid();
+    const mine = await pieceFor(userId);
+    const theirs = await pieceFor(other);
+    const idempotencyKey = newUlid();
+
+    await uploadPhotoFromForm(
+      db(),
+      userId,
+      formFor(mine.id, photoFile(), idempotencyKey),
+    );
+    const result = await uploadPhotoFromForm(
+      db(),
+      other,
+      formFor(theirs.id, photoFile(), idempotencyKey),
+    );
+
+    expect(result.ok && result.result.photoKey).toMatch(
+      new RegExp(`^items/${other}/${theirs.id}/`, "u"),
+    );
+  });
+});
 
 describe("uploadPhotoFromForm", () => {
   /**
@@ -995,13 +1128,6 @@ describe("reasonFrom", () => {
     // all is the one message a runner cannot act on.
     expect(reasonFrom("decoder exploded")).toBe("Photo upload failed.");
     expect(reasonFrom(undefined)).toBe("Photo upload failed.");
-  });
-
-  it("refuses an item id that is not one", async () => {
-    // The id comes off the wire as a string; parsing it is what stops a
-    // crafted form reaching another runner's item.
-    const form = formFor("not-a-ulid");
-    await expect(uploadPhotoFromForm(db(), newUlid(), form)).rejects.toThrow();
   });
 });
 
@@ -1174,10 +1300,8 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
       .values(
         countRow("photo-runner", userId, PHOTO_UPLOADS_PER_DAY, nowSeconds()),
       );
-    const form = new FormData();
-    form.set("itemId", item.id);
-    form.set(
-      "photo",
+    const form = formFor(
+      item.id,
       new File([new Uint8Array(samplePhotoBytes)], "a.jpg", {
         type: "image/jpeg",
       }),

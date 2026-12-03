@@ -1303,6 +1303,8 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "garment",
         // A bulk paste's press; its target is how many it drafted.
         "paste",
+        // A closet piece's photo; its target is the version stored.
+        "garment_photo",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

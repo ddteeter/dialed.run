@@ -13,6 +13,7 @@ import { z } from "zod";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { BAND_PILL, BAND_SECONDARY_PILL, DURATION } from "../../src/ui";
+import { ulidSchema } from "../../src/lib/ids";
 
 /**
  * F's photo well (round 22, items 8 and 17): the last thing before the
@@ -538,6 +539,11 @@ describe("GarmentForm: a picked photo", () => {
     const retried = upload.mock.calls[1]?.[0].data;
     expect(retried?.get("itemId")).toBe("01SAVED");
     expect((retried?.get("photo") as File | null)?.name).toBe("kit.png");
+    // The same press, so the same key (#1407): a first try that landed
+    // with its answer lost stores nothing twice.
+    const first = upload.mock.calls[0]?.[0].data.get("idempotencyKey");
+    expect(ulidSchema.safeParse(first).success).toBe(true);
+    expect(retried?.get("idempotencyKey")).toBe(first);
   });
 
   it("offers no Try again when our end failed rather than the connection", async () => {
@@ -590,6 +596,10 @@ describe("GarmentForm: a picked photo", () => {
     const sent = upload.mock.calls[1]?.[0].data;
     expect(sent?.get("itemId")).toBe("01SAVED");
     expect((sent?.get("photo") as File | null)?.name).toBe("other.png");
+    // Another photo is another press, with a key of its own (#1407).
+    const key = sent?.get("idempotencyKey");
+    expect(ulidSchema.safeParse(key).success).toBe(true);
+    expect(key).not.toBe(upload.mock.calls[0]?.[0].data.get("idempotencyKey"));
   });
 
   it("takes a photo dropped on the saved garment's well the same way", async () => {

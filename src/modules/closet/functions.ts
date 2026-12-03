@@ -34,7 +34,7 @@ import {
   itemIdInput,
   nearbyInput,
   newItemInput,
-  requireFormData,
+  garmentPhotoFrom,
   updateItemInput,
 } from "./inputs";
 import { closetNearby } from "./nearby";
@@ -136,7 +136,7 @@ export const addFromTapListFn = createServerFn({ method: "POST" })
   });
 
 export const uploadPhotoFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => requireFormData(data))
+  .validator(garmentPhotoFrom)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return uploadPhotoFromForm(primaryCoreDb(), userId, data);

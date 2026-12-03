@@ -502,7 +502,11 @@ const inputSources: Record<string, string> = import.meta.glob(
  * and counts it as a parse only when its own body parses the schema.
  */
 const validatorSources: Record<string, string> = import.meta.glob(
-  "../../src/modules/feed/entries/photos.ts",
+  [
+    "../../src/modules/feed/entries/photos.ts",
+    // `garmentPhotoFrom`, the garment photo's multipart body (design 325).
+    "../../src/modules/closet/inputs.ts",
+  ],
   { query: "?raw", import: "default", eager: true },
 );
 
@@ -559,7 +563,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "deletes by id, and a deleted garment can't come back",
   },
   "closet/functions.ts addFromTapListFn": { key: "tapListSelectionSchema" },
-  "closet/functions.ts uploadPhotoFn": { open: 1407 },
+  // Its key outlives the photo (design 325), so a late copy after a
+  // Remove or a Replace stores nothing.
+  "closet/functions.ts uploadPhotoFn": { key: "garmentPhotoFields" },
   "closet/functions.ts removePhotoFn": { open: 1407 },
   // Drafts (design 319). A paste's key outlives its drafts (design 325),
   // so a late one after they were added or removed drafts nothing again.

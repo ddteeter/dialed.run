@@ -143,6 +143,31 @@ export const updateItemInput = z.object({
 });
 
 /**
+ * A garment photo's fields. Multipart, so each arrives as a string; the
+ * key is law 8b's, minted when the photo is picked and resent by Try
+ * again (#1407, design 325). A tab open across the deploy sends none and
+ * is refused; a reload mints one.
+ */
+export const garmentPhotoFields = z.object({
+  itemId: ulidSchema,
+  idempotencyKey: ulidSchema,
+});
+
+/**
+ * The photo upload's body: the multipart form and its fields, parsed.
+ */
+export function garmentPhotoFrom(
+  data: unknown,
+): z.infer<typeof garmentPhotoFields> & { form: FormData } {
+  const form = requireFormData(data);
+  const fields = garmentPhotoFields.parse({
+    itemId: form.get("itemId"),
+    idempotencyKey: form.get("idempotencyKey") ?? undefined,
+  });
+  return { ...fields, form };
+}
+
+/**
  * The multipart body, refused early if it is not one.
  *
  * Here rather than inline in the server function's validator for the same

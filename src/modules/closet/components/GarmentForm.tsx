@@ -53,6 +53,7 @@ import {
   usePhotoPick,
 } from "../../../ui";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
+import { newUlid } from "../../../lib/ids";
 import type { FieldErrors, PhotoStep } from "../../../ui";
 import { productLinkProblem, type TempUnit } from "../../../lib/contracts";
 import type { ProductPlaceholders } from "../form-mapping";
@@ -361,6 +362,23 @@ function useObjectUrl(file: File | undefined): string | undefined {
 }
 
 /**
+ * One key a photo picked (law 8b; #1407, design 325): the same file sends
+ * the same key, so Try again resends it, and a file picked after it sends
+ * its own. Kept per file rather than rotated, since a pick after a refusal
+ * uploads at once, before a rotated key would render.
+ */
+function useKeyPerFile(): (file: File) => string {
+  const keys = useRef(new WeakMap<File, string>());
+  return (file) => {
+    const known = keys.current.get(file);
+    if (known !== undefined) return known;
+    const minted = newUlid();
+    keys.current.set(file, minted);
+    return minted;
+  };
+}
+
+/**
  * The well's half of F: the held or removed photo and its preview, W3's
  * step, Edit's Remove, and what happens to the photo once the row exists —
  * including round 26 #4's saved state when it did not go up.
@@ -402,6 +420,7 @@ function useGarmentPhoto({
   */
   const [reread, setReread] = useState<ClosetNearby | undefined>();
   const photoInFlight = useRef(false);
+  const keyFor = useKeyPerFile();
   const heldUrl = useObjectUrl(held);
   const pick = usePhotoPick({
     renderPhotoStep: photo.renderStep,
@@ -446,6 +465,7 @@ function useGarmentPhoto({
     try {
       const data = new FormData();
       data.set("itemId", itemId);
+      data.set("idempotencyKey", keyFor(file));
       data.set("photo", file);
       const result = await photo.upload({ data });
       if (result.ok) return true;

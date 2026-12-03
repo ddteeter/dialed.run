@@ -8,6 +8,7 @@ import {
   itemIdInput,
   nearbyInput,
   newItemInput,
+  garmentPhotoFrom,
   requireFormData,
   updateItemInput,
 } from "../../src/modules/closet/inputs";
@@ -133,6 +134,43 @@ describe("updateItemInput", () => {
     expect(updateItemInput.safeParse({ itemId: newUlid() }).success).toBe(
       false,
     );
+  });
+});
+
+function photoForm(fields: Readonly<Record<string, string>>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+}
+
+describe("garmentPhotoFrom", () => {
+  it("parses the piece and the press's key, and hands the form on", () => {
+    const itemId = newUlid();
+    const idempotencyKey = newUlid();
+    const form = photoForm({ itemId, idempotencyKey });
+
+    expect(garmentPhotoFrom(form)).toStrictEqual({
+      itemId,
+      idempotencyKey,
+      form,
+    });
+  });
+
+  it("refuses an item id that is not one", () => {
+    // The id comes off the wire as a string; parsing it is what stops a
+    // crafted form reaching another runner's item.
+    const form = photoForm({ itemId: "not-a-ulid", idempotencyKey: newUlid() });
+    expect(() => garmentPhotoFrom(form)).toThrow();
+  });
+
+  it("refuses a press with no key (#1407): a tab open across the deploy", () => {
+    expect(() => garmentPhotoFrom(photoForm({ itemId: newUlid() }))).toThrow(
+      /idempotencyKey/u,
+    );
+  });
+
+  it("refuses a body that is not multipart", () => {
+    expect(() => garmentPhotoFrom({ itemId: newUlid() })).toThrow(/multipart/u);
   });
 });
 
