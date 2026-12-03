@@ -59,7 +59,7 @@ import { actionForKey, rowAfterMove, verdictKeys } from "../backlog-keys";
  * step with `uppercase`, and the accessible name stays in normal case). Its *colour* is not DS2's to choose — see `ui/verdictHue`, which A3
  * reads too, so the two mirrored surfaces cannot drift apart (round 19).
  */
-const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:px-2`;
+const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
 const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
 
 /**
@@ -635,7 +635,9 @@ interface BacklogSelection {
 /**
  * The five verdict segments: five on a card's row, and equal columns at
  * the desk too, as 236a draws them (R2-RUNS-05). At the desk the tracks
- * are `1fr`, whose floor is each button's least width, and a button there
+ * are `1fr`, whose floor is each button's `min-width`: `min-w-min`
+ * (`SLOT_BASE`), its least width, since `target`'s 44px min-width would
+ * otherwise replace the grid's own min-content floor. A button there
  * holds the longest single word unseen, so all five floor at that word
  * and their labels wrap onto two lines: the table gives this column its
  * least width, beside the outfit cell that takes the rest. Holding the

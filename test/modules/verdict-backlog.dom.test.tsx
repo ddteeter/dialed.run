@@ -1478,11 +1478,13 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
     expect(ghost).toHaveTextContent(/^Dialed$/u);
     expect(ghost).toHaveClass("invisible", "hidden", "desk:block");
     // Each button's floor is its longest word at the desk, so 1fr tracks
-    // come out equal and as narrow as the words allow.
+    // come out equal and as narrow as the words allow. `min-w-min`, since
+    // `target`'s 44px min-width replaces the grid's own min-content floor:
+    // without it the five came out 44 and DIALED ran into its edges.
     const buttons = [...(segments?.children ?? [])];
     expect(buttons).toHaveLength(5);
     for (const each of buttons) {
-      expect(each).toHaveClass("target", "text-center");
+      expect(each).toHaveClass("target", "text-center", "desk:min-w-min");
       expect(each).not.toHaveClass("desk:min-w-max");
     }
     // Nothing to skip to: every run is on the page.
