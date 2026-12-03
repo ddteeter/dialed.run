@@ -14,21 +14,23 @@ value or an object (#1124–#1128). Four styling slips remain (#1136): F's
 
 ## Approach
 
-| item | fix | file |
-| --- | --- | --- |
-| #1117 | W3's close clears the screen's status: `step(announce)` calls `announce("")` when an open step closes, once (not again on the sheet's own close report), so a sentence `onReady` says after it stands. Covers F, Edit, Y and A2 with no edit to AttachKit. | `ui/use-photo-pick.tsx` |
-| #1118 | Each lent word carries sr-only words after it, and the explaining line names no colour. **Wording: owner.** A drawn marker is a Design question (to coordinator-26); the grey stays meanwhile. | `GarmentDetail.tsx` `CompositionSection`, `outcomeParts` |
-| CLOSET-01 | The link counts what C shows with retired off: the group's pieces in use, plus the piece being edited when it is in use and stored in that group (the pool leaves it out). No change to C's link. | `AlreadyInCloset.tsx`, `GarmentForm.tsx` (rail) |
-| CLOSET-03/04/05 | Delete `shrink-0`; the tile's tags `right-2`; Clear `justify-end` | `GarmentDetail.tsx`, `ClosetGrid.tsx`, `WorksAt.tsx` |
-| #1124 | Works at: the two thumbs in a `role="group"` named by "Works at", each with `aria-valuetext` in degrees (#613's said form). L/S and `5"`: a said form beside the drawn one. O1's offsets: `optionNotes` takes a said form, drawn as now. **Words: owner.** | `WorksAt.tsx`, `type-labels.ts`, `tap-list-data.ts`, `CalibrateForm.tsx`, `ui/form.tsx` `optionNotes` |
-| #1125 | Wrong? gets `aria-describedby={labelId}`. Replace and Remove are described by the photo (its `<img>` id), and F's alt falls back to words while no name is typed. **Fallback words: owner.** | `GarmentDetail.tsx`, `ui/FileWell.tsx`, `GarmentForm.tsx` `PhotoField` |
-| #1126 | The correction sheet's kicker hides its dot. P3's numbers are `aria-hidden` and its `<ol>` gets `role="list"`. | `CorrectionSheet.tsx`, `NowGoRun.tsx` |
-| #1127 | The closet at the desk: the h1 comes first in the DOM, placed over the grid by the layout, so the outline is h1 → filter h2s → tiles. **Structure: owner.** | `ClosetGrid.tsx`, `ClosetFilters.tsx` |
-| #1128 | F's "Estimated" (**words: owner**); the sent line describes the value field (no words change); `ChoiceList`'s group hint described once, on the fieldset, not on each radio (**owner**, since "a hint is heard with its field" was deliberate); P2.5's chips in a named group (**words: owner**). | `GarmentForm.tsx`, `CorrectionSheet.tsx`, `ui/form.tsx` `ChoiceList`, `NameRowForm.tsx` |
-| #1123 | The owner's rule (2026-12-03): F's photo-refused band draws "Garment saved, photo didn't. Try again?", which the form's status already says, so the drawn copy is `aria-hidden`. | `PhotoRefused.tsx` |
+| item            | fix                                                                                                                                                                                                                                                                                                                                                                                                       | file                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| #1117           | W3's close clears the screen's status: `step(announce)` calls `announce("")` when an open step closes, once (not again on the sheet's own close report), so a sentence `onReady` says after it stands. Covers F, Edit, Y and A2 with no edit to AttachKit.                                                                                                                                                | `ui/use-photo-pick.tsx`                                                                               |
+| #1118           | Each lent word carries a said-only ", from the page" after it, and the explaining line, drawn "Grey values are from the page", is said "Some values are from the page" (owner, 2026-12-03). A drawn marker is Design 400 (#1505); the grey stays meanwhile.                                                                                                                                               | `GarmentDetail.tsx` `CompositionSection`, `outcomeParts`                                              |
+| CLOSET-01       | The link counts what C shows with retired off: the group's pieces in use, plus the piece being edited when it is in use and stored in that group (the pool leaves it out). The edit route hands the stored piece in as the rail's `edited`. No change to C's link.                                                                                                                                        | `AlreadyInCloset.tsx`, `GarmentForm.tsx` (rail), `routes/closet/edit.$itemId.tsx`                     |
+| CLOSET-03/04/05 | Delete `shrink-0`; the tile's tags `right-2`; Clear `justify-end`                                                                                                                                                                                                                                                                                                                                         | `GarmentDetail.tsx`, `ClosetGrid.tsx`, `WorksAt.tsx`                                                  |
+| #1124           | Works at: the two thumbs in a `role="group"` named by "Works at", each with `aria-valuetext` in degrees (#613's said form). L/S and `5"`: a said form beside the drawn one. O1's offsets: `optionNotes` takes a said form, drawn as now. Words (owner, 2026-12-03, literal): "34 degrees", "long-sleeve crew", "5-inch shorts", "plus 8 degrees" / "minus 8 degrees" / "no offset"; drawn text unchanged. | `WorksAt.tsx`, `type-labels.ts`, `tap-list-data.ts`, `CalibrateForm.tsx`, `ui/form.tsx` `optionNotes` |
+| #1125           | Wrong? gets `aria-describedby={labelId}`. Replace and Remove are described by the photo (its `<img>` id), and F's alt falls back to "Your photo" while no name is typed (owner, 2026-12-03).                                                                                                                                                                                                              | `GarmentDetail.tsx`, `ui/FileWell.tsx`, `GarmentForm.tsx` `PhotoField`                                |
+| #1126           | The correction sheet's kicker hides its dot. P3's numbers are `aria-hidden`. Its `<ol>` keeps no `role="list"`: `jsx-a11y-x/no-redundant-roles` refuses it, and the Safari list-role question is the owner's (an ESLint grant and an app-wide sweep, or leave it).                                                                                                                                        | `CorrectionSheet.tsx`, `NowGoRun.tsx`                                                                 |
+| #1127           | The closet at the desk: the h1 comes first in the DOM, placed by the grid beside the rail, which spans both rows, so the outline is h1 → filter h2s → tiles and nothing moves on screen (owner, 2026-12-03).                                                                                                                                                                                              | `ClosetGrid.tsx`, `ClosetFilters.tsx`                                                                 |
+| #1128           | F's "Estimated" is said "Estimated works at, 34 to 58 degrees", drawn unchanged; the sent line describes the value field (no words change; `alsoDescribedBy` is exported from `ui`); `ChoiceList`'s group hint describes the fieldset once, not each radio, while a message still describes each radio; P2.5's chips are groups named "Suggested brands" / "Suggested models". All owner, 2026-12-03.     | `GarmentForm.tsx`, `CorrectionSheet.tsx`, `ui/form.tsx` `ChoiceList`, `NameRowForm.tsx`               |
+| #1123           | The owner's rule (2026-12-03): where the status region is the announcement, the drawn copy is `aria-hidden` only while the region is saying it (26d's `Drawn isHeard`). F's photo-refused band is `isHeard={status === PHOTO_NOT_SAVED}`; `FileWell` takes `isErrorHeard` for its message; A1's UploadForm passes it once 26b's PR is in.                                                                 | `PhotoRefused.tsx`, `GarmentForm.tsx`, `ui/FileWell.tsx`, A1's `UploadForm`                           |
+| #1509           | Added by coordinator-26: a brand-only row offered on P2.5's list says its brand, as `namedResult` does for its answer (`toNameable` reads `namedResult`).                                                                                                                                                                                                                                                 | `onboarding/naming.ts`                                                                                |
 
-Shared files: in `ui/form.tsx` only `ChoiceList` and `optionNotes` (26d
-edits `FormStatus`). `FileWell.tsx` and `use-photo-pick.tsx` are this
+Shared files: in `ui/form.tsx` only `ChoiceList`, `optionNotes` and the
+`alsoDescribedBy` export (26d edits `FormStatus`, `FieldMessage` and
+`FieldShell`). `FileWell.tsx` and `use-photo-pick.tsx` are this
 lane's for the wave; 26b's `FileStrip` may reuse the Replace/Remove change.
 
 ## Contract touches
@@ -54,12 +56,14 @@ lane's for the wave; 26b's `FileStrip` may reuse the Replace/Remove change.
 
 ## Issues
 
-- Closes: #1117, #1118 (if the marker is no blocker), #1136.
+- Closes: #1117, #1118 (the marker is Design 400, #1505), #1136, #1509.
 - Part of: #1123, #1124, #1125, #1126, #1127, #1128 (a comment on each
   saying which bullets).
 
 ## Open questions
 
-- The wording and structure calls marked **owner** above: one dialog after
-  this doc. Built meanwhile on the issues' proposals, marked as guesses.
-- #1118's drawn marker: a Design question to coordinator-26.
+- Answered (owner, 2026-12-03): every wording and structure call above.
+- #1118's drawn marker: Design 400 (#1505).
+- Open, for the owner at ready: Safari drops the list role from a
+  `list-none` list; the lint rule refuses `role="list"` back on
+  `<ol>`/`<ul>`.
