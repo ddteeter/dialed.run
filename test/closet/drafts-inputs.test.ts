@@ -12,14 +12,16 @@ describe("pasteDraftsInput", () => {
   it("takes a paste up to twice the cap of the longest links", () => {
     expect(PASTE_TEXT_MAX).toBe(2 * 50 * 2048);
     const longest = "x".repeat(PASTE_TEXT_MAX);
-    expect(pasteDraftsInput.parse({ text: longest })).toStrictEqual({
-      text: longest,
-    });
+    const idempotencyKey = newUlid();
+    expect(
+      pasteDraftsInput.parse({ text: longest, idempotencyKey }),
+    ).toStrictEqual({ text: longest, idempotencyKey });
   });
 
   it("refuses a longer paste, saying what to do", () => {
     const refused = pasteDraftsInput.safeParse({
       text: "x".repeat(PASTE_TEXT_MAX + 1),
+      idempotencyKey: newUlid(),
     });
     expect(refused.error?.issues.map((issue) => issue.message)).toStrictEqual([
       "Paste fewer links at once.",
@@ -27,8 +29,18 @@ describe("pasteDraftsInput", () => {
   });
 
   it("refuses a paste that is not text", () => {
-    expect(pasteDraftsInput.safeParse({ text: 5 }).success).toBe(false);
-    expect(pasteDraftsInput.safeParse({}).success).toBe(false);
+    const idempotencyKey = newUlid();
+    expect(
+      pasteDraftsInput.safeParse({ text: 5, idempotencyKey }).success,
+    ).toBe(false);
+    expect(pasteDraftsInput.safeParse({ idempotencyKey }).success).toBe(false);
+  });
+
+  it("needs the press's key (#1407): a tab open across the deploy sends none", () => {
+    expect(pasteDraftsInput.safeParse({ text: "a" }).success).toBe(false);
+    expect(
+      pasteDraftsInput.safeParse({ text: "a", idempotencyKey: "nope" }).success,
+    ).toBe(false);
   });
 });
 

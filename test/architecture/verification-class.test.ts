@@ -566,7 +566,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   // Its key outlives the photo (design 325), so a late copy after a
   // Remove or a Replace stores nothing.
   "closet/functions.ts uploadPhotoFn": { key: "garmentPhotoFields" },
-  "closet/functions.ts removePhotoFn": { open: 1407 },
+  // Held to the photo shown (design 325): a late copy after a Replace
+  // is refused, and one after a Remove is done.
+  "closet/functions.ts removePhotoFn": {
+    seen: ["photoRemovalInput", "photoKey"],
+  },
   // Drafts (design 319). A paste's key outlives its drafts (design 325),
   // so a late one after they were added or removed drafts nothing again.
   "closet/functions.ts pasteDraftsFn": { key: "pasteDraftsInput" },

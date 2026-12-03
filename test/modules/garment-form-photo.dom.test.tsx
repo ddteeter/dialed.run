@@ -26,6 +26,13 @@ import { ulidSchema } from "../../src/lib/ids";
 
 type Photo = GarmentFormProps["photo"];
 type Upload = Photo["upload"];
+/**
+The piece's stored photo, as the edit route hands it in.
+*/
+const STORED = {
+  url: "/closet/photo/01ITEM/card",
+  photoKey: "items/01RUNNER/01ITEM/01V1",
+};
 type RemovePhoto = Photo["remove"];
 
 function renderForm({
@@ -107,7 +114,7 @@ describe("GarmentForm: the photo well at rest", () => {
   });
 
   it("previews a stored photo under the garment's name, with Replace and Remove", () => {
-    renderForm({ photo: { url: "/closet/photo/01ITEM/card" } });
+    renderForm({ photo: { stored: STORED } });
 
     expect(well()).toHaveAttribute("data-state", "filled");
     expect(screen.getByRole("img", { name: "Harrier" })).toHaveAttribute(
@@ -692,7 +699,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
     const remove = vi.fn<RemovePhoto>(() => pending.promise);
-    renderForm({ photo: { url: "/closet/photo/01ITEM/card", remove } });
+    renderForm({ photo: { stored: STORED, remove } });
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -711,7 +718,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const { calls, removePhoto, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 
@@ -723,7 +730,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       expect(onSaved).toHaveBeenCalled();
     });
     expect(calls).toStrictEqual(["save", "remove"]);
-    expect(removePhoto).toHaveBeenCalledWith({ data: { itemId: "01SAVED" } });
+    expect(removePhoto).toHaveBeenCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
   });
 
   it("says the photo was kept, under the well, when removing it fails", async () => {
@@ -734,7 +743,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       .mockResolvedValueOnce(undefined);
     const { onSaved, save } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
         remove,
       },
     });
@@ -762,7 +771,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       expect(onSaved).toHaveBeenCalledWith({ id: "01SAVED" });
     });
     expect(remove).toHaveBeenCalledTimes(2);
-    expect(remove).toHaveBeenLastCalledWith({ data: { itemId: "01SAVED" } });
+    expect(remove).toHaveBeenLastCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -770,7 +781,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const { calls, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 
@@ -787,7 +798,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const revoked = vi.spyOn(URL, "revokeObjectURL");
     const { calls, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 

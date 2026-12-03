@@ -50,10 +50,10 @@ import {
   ToggleField,
   useControlAction,
   useFormSubmit,
+  useKeyPerFile,
   usePhotoPick,
 } from "../../../ui";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import { newUlid } from "../../../lib/ids";
 import type { FieldErrors, PhotoStep } from "../../../ui";
 import { productLinkProblem, type TempUnit } from "../../../lib/contracts";
 import type { ProductPlaceholders } from "../form-mapping";
@@ -64,6 +64,7 @@ import {
 } from "../form-schema";
 import { garmentLabel } from "../../../lib/garment-label";
 import type { ClosetNearby } from "../nearby";
+import type { StoredPhoto } from "../photo-url";
 import { AlreadyInCloset } from "./AlreadyInCloset";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import {
@@ -299,16 +300,17 @@ interface GarmentRail {
   reread: () => Promise<ClosetNearby>;
 }
 
-interface GarmentPhoto {
+export interface GarmentPhoto {
   /**
    * The garment's stored photo, when it has one: the well's preview, and
    * what §AH's shade sampler reads a pixel out of.
    *
    * Handed in rather than derived, because the add form has no photo yet
    * and the edit form may. §AH: no photo, no sampler — the hex field
-   * stands alone.
+   * stands alone. Its key is what Remove sends back, so the removal is
+   * held to the photo shown (#1407).
    */
-  url?: string | undefined;
+  stored?: StoredPhoto | undefined;
   /**
    * The photo's two writes, run after the save once the row exists — the
    * add form has no id to attach a photo to until then. Handed in for the
@@ -317,7 +319,9 @@ interface GarmentPhoto {
   upload: (input: {
     data: FormData;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
-  remove: (input: { data: { itemId: string } }) => Promise<unknown>;
+  remove: (input: {
+    data: { itemId: string; photoKey: string };
+  }) => Promise<unknown>;
   /**
   W3's blur, composed by the route — see `usePhotoPick`.
   */
@@ -359,23 +363,6 @@ function useObjectUrl(file: File | undefined): string | undefined {
     };
   }, [file]);
   return url;
-}
-
-/**
- * One key a photo picked (law 8b; #1407, design 325): the same file sends
- * the same key, so Try again resends it, and a file picked after it sends
- * its own. Kept per file rather than rotated, since a pick after a refusal
- * uploads at once, before a rotated key would render.
- */
-function useKeyPerFile(): (file: File) => string {
-  const keys = useRef(new WeakMap<File, string>());
-  return (file) => {
-    const known = keys.current.get(file);
-    if (known !== undefined) return known;
-    const minted = newUlid();
-    keys.current.set(file, minted);
-    return minted;
-  };
 }
 
 /**
@@ -441,8 +428,8 @@ function useGarmentPhoto({
    * Try again removes it and moves on; so does saving again.
    */
   const photoRemoval = useControlAction({
-    action: async (itemId: string) => {
-      await photo.remove({ data: { itemId } });
+    action: async (itemId: string, photoKey: string) => {
+      await photo.remove({ data: { itemId, photoKey } });
     },
     onSuccess: async (itemId) => {
       await onSaved({ id: itemId });
@@ -508,8 +495,9 @@ function useGarmentPhoto({
     file: File | undefined,
   ): Promise<void> {
     if (file === undefined) {
-      if (removed && photo.url !== undefined) await photoRemoval.run(itemId);
-      else await onSaved({ id: itemId });
+      if (removed && photo.stored !== undefined) {
+        await photoRemoval.run(itemId, photo.stored.photoKey);
+      } else await onSaved({ id: itemId });
       return;
     }
     if (photoInFlight.current) return;
@@ -533,7 +521,7 @@ function useGarmentPhoto({
   }
 
   return {
-    preview: heldUrl ?? (removed ? undefined : photo.url),
+    preview: heldUrl ?? (removed ? undefined : photo.stored?.url),
     pending: pick.stepping || photoPending,
     wellRef: pick.wellRef,
     nearby: reread ?? rail?.nearby,

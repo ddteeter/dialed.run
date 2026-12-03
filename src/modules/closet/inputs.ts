@@ -41,6 +41,15 @@ export const closetFiltersInput = z.object({
 export const itemIdInput = z.object({ itemId: ulidSchema });
 
 /**
+ * Remove photo, held to the photo the page showed (#1407, design 325):
+ * its stored key, which names the version. A late copy after a Replace
+ * would otherwise take the new photo off.
+ */
+export const photoRemovalInput= itemIdInput.extend({
+  photoKey: z.string().min(1).max(200),
+});
+
+/**
  * F's rail card, read for the add form (nothing) or for one piece's edit
  * form, which leaves that piece out of its own card (Round 54 · 168.2).
  */

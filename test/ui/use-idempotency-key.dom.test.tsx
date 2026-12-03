@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import { useIdempotencyKey } from "../../src/ui";
+import { useIdempotencyKey, useKeyPerFile } from "../../src/ui";
 
 /**
  * One key per composed submission (CLAUDE.md law 8b).
@@ -100,5 +100,32 @@ describe("useIdempotencyKey", () => {
     seen.add(key());
 
     expect(seen.size).toBe(3);
+  });
+});
+
+const photo = (name: string) =>
+  new File([new Uint8Array([1])], name, { type: "image/jpeg" });
+
+describe("useKeyPerFile (#1407)", () => {
+  it("gives a file one key, across re-renders, and another file its own", () => {
+    const first = photo("a.jpg");
+    const second = photo("b.jpg");
+    const { result, rerender } = renderHook(() => useKeyPerFile());
+
+    const minted = result.current(first);
+    rerender();
+
+    expect(minted).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(result.current(first)).toBe(minted);
+    expect(result.current(second)).not.toBe(minted);
+    expect(result.current(second)).toBe(result.current(second));
+  });
+
+  it("keeps a hook's keys to itself", () => {
+    const file = photo("a.jpg");
+    const one = renderHook(() => useKeyPerFile());
+    const other = renderHook(() => useKeyPerFile());
+
+    expect(one.result.current(file)).not.toBe(other.result.current(file));
   });
 });

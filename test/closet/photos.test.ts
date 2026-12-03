@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 // A 4000x3000 (12 MP) synthetic JPEG, named `.bin` so wrangler/vite's
@@ -46,6 +46,7 @@ import {
 } from "../../src/modules/closet/photos";
 import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { nowSeconds } from "../../src/lib/now";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
   drainOutbox,
   OUTBOX_FAST_PATH_GRACE_S,
@@ -64,6 +65,11 @@ import { keyRowsOf } from "../feed/helpers";
 The drains' registry, as production assembles it (no linker).
 */
 const outboxHandlers = registryWith(undefined);
+
+// `beforeNextWriteBatch` spies on the binding; each test starts clean.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function db() {
   return primaryCoreDb();
@@ -610,6 +616,81 @@ function r2DeleteFailsOnce() {
     .spyOn(env.MEDIA, "delete")
     .mockRejectedValueOnce(new Error("R2 down"));
 }
+
+describe("Remove photo, held to the photo shown (#1407, design 325)", () => {
+  it("takes off the photo the page showed", async () => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+
+    await removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey);
+
+    expect(await photoOf(item.id)).toBeNull();
+  });
+
+  it("is done for a repeat after the photo is gone, and owes nothing again", async () => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    await removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey);
+    const owed = await owedFor(userId, item.id);
+
+    await removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey);
+
+    expect(await owedFor(userId, item.id)).toStrictEqual(owed);
+  });
+
+  it("refuses a late copy after a Replace, and keeps the new photo", async () => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    const replaced = `${photoKeyFor(userId, item.id)}/01V2`;
+    await db()
+      .update(wardrobeItems)
+      .set({ photoKey: replaced })
+      .where(eq(wardrobeItems.id, item.id));
+
+    await expect(
+      removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(await photoOf(item.id)).toBe(replaced);
+  });
+
+  it("refuses, and writes nothing, when a Replace lands while it is on its way", async () => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    const replaced = `${photoKeyFor(userId, item.id)}/01V2`;
+    const window = beforeNextWriteBatch(() =>
+      db()
+        .update(wardrobeItems)
+        .set({ photoKey: replaced })
+        .where(eq(wardrobeItems.id, item.id)),
+    );
+
+    await expect(
+      removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(window.fired()).toBe(true);
+    expect(await photoOf(item.id)).toBe(replaced);
+    expect(await owedFor(userId, item.id)).toStrictEqual([]);
+  });
+
+  it("is done when another Remove lands while it is on its way", async () => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    const window = beforeNextWriteBatch(() =>
+      db()
+        .update(wardrobeItems)
+        .set({ photoKey: sql`NULL` })
+        .where(eq(wardrobeItems.id, item.id)),
+    );
+
+    await removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey);
+
+    expect(window.fired()).toBe(true);
+    expect(await photoOf(item.id)).toBeNull();
+    expect(await owedFor(userId, item.id)).toStrictEqual([]);
+  });
+});
 
 describe("removeItemPhoto (round 22, the well's Remove)", () => {
   it("clears the key, puts the no-photo visibility back, and empties storage", async () => {

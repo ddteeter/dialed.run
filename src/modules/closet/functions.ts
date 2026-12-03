@@ -35,6 +35,7 @@ import {
   nearbyInput,
   newItemInput,
   garmentPhotoFrom,
+  photoRemovalInput,
   updateItemInput,
 } from "./inputs";
 import { closetNearby } from "./nearby";
@@ -143,10 +144,16 @@ export const uploadPhotoFn = createServerFn({ method: "POST" })
   });
 
 export const removePhotoFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => itemIdInput.parse(data))
+  .validator((data: unknown) => photoRemovalInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await removeItemPhoto(primaryCoreDb(), userId, data.itemId);
+    await removeItemPhoto(
+      primaryCoreDb(),
+      userId,
+      data.itemId,
+      captureException,
+      data.photoKey,
+    );
   });
 
 /**

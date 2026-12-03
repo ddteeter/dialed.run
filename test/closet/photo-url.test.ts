@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { photoUrlFor } from "../../src/modules/closet/photo-url";
+import { photoUrlFor, storedPhotoOf } from "../../src/modules/closet/photo-url";
 import { wardrobeItem } from "../modules/closet-fixtures";
 
 describe("photoUrlFor", () => {
@@ -41,5 +41,22 @@ describe("photoUrlFor", () => {
 
   it("answers nothing for a garment with no photo", () => {
     expect(photoUrlFor(wardrobeItem())).toBeUndefined();
+  });
+});
+
+describe("storedPhotoOf (#1407)", () => {
+  it("is the card's address and the key that names the version", () => {
+    expect(
+      storedPhotoOf(
+        wardrobeItem({ id: "01ITEM", photoKey: "items/01USER/01ITEM/01V2" }),
+      ),
+    ).toStrictEqual({
+      url: "/closet/photo/01ITEM/card?v=01V2",
+      photoKey: "items/01USER/01ITEM/01V2",
+    });
+  });
+
+  it("is nothing for a piece with no photo", () => {
+    expect(storedPhotoOf(wardrobeItem())).toBeUndefined();
   });
 });

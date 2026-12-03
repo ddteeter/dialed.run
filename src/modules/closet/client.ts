@@ -13,5 +13,5 @@ export {
 export { garmentLoader } from "./garment-page";
 export { closetSearch } from "./inputs";
 export { draftLink } from "./drafts/view";
-export { photoUrlFor } from "./photo-url";
+export { photoUrlFor, storedPhotoOf } from "./photo-url";
 export { PIECE_NOT_FOUND } from "./piece-not-found";

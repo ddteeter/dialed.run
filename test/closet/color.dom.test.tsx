@@ -153,7 +153,13 @@ describe("colour on the garment form", () => {
     render(
       <GarmentForm
         {...formProps}
-        photo={{ ...formProps.photo, url: "/closet/photo/01ITEM/card" }}
+        photo={{
+          ...formProps.photo,
+          stored: {
+            url: "/closet/photo/01ITEM/card",
+            photoKey: "items/01RUNNER/01ITEM/01V1",
+          },
+        }}
       />,
     );
     await user.click(screen.getByRole("radio", { name: "Navy" }));

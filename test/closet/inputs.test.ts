@@ -6,6 +6,7 @@ import {
   closetFiltersInput,
   closetSearch,
   itemIdInput,
+  photoRemovalInput,
   nearbyInput,
   newItemInput,
   garmentPhotoFrom,
@@ -68,6 +69,30 @@ describe("closetFiltersInput", () => {
     expect(
       closetFiltersInput.safeParse({ performance: "favourite" }).success,
     ).toBe(false);
+  });
+});
+
+describe("photoRemovalInput (#1407)", () => {
+  it("needs the piece and the stored key of the photo shown", () => {
+    const itemId = newUlid();
+    const photoKey = `items/${newUlid()}/${itemId}/${newUlid()}`;
+    expect(photoRemovalInput.parse({ itemId, photoKey })).toStrictEqual({
+      itemId,
+      photoKey,
+    });
+    // A tab open across the deploy sends none; a reload sends it.
+    expect(photoRemovalInput.safeParse({ itemId }).success).toBe(false);
+    expect(photoRemovalInput.safeParse({ itemId, photoKey: "" }).success).toBe(
+      false,
+    );
+    expect(
+      photoRemovalInput.safeParse({ itemId, photoKey: "k".repeat(201) })
+        .success,
+    ).toBe(false);
+    expect(
+      photoRemovalInput.safeParse({ itemId, photoKey: "k".repeat(200) })
+        .success,
+    ).toBe(true);
   });
 });
 

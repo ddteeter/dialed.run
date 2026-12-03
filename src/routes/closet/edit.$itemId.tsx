@@ -6,9 +6,9 @@ import { GarmentForm } from "../../modules/closet/components/GarmentForm";
 import {
   formValuesFromItem,
   garmentLoader,
-  photoUrlFor,
   productPlaceholders,
   storedLinkErrors,
+  storedPhotoOf,
 } from "../../modules/closet/client";
 import {
   closetNearbyFn,
@@ -88,7 +88,7 @@ function EditGarmentPage() {
         pendingLabel="Saving"
         successMessage="Changes saved."
         photo={{
-          url: photoUrlFor(detail.item),
+          stored: storedPhotoOf(detail.item),
           upload: uploadPhotoFn,
           remove: removePhotoFn,
           renderStep: photoBlurStep,

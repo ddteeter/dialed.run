@@ -107,7 +107,7 @@ export type {
   FormShell,
 } from "./use-form-submit";
 export type { ControlFailure } from "./form";
-export { useIdempotencyKey } from "./use-idempotency-key";
+export { useIdempotencyKey, useKeyPerFile } from "./use-idempotency-key";
 export { useReturnFocus } from "./use-return-focus";
 export {
   PHOTO_STEP_LABEL,

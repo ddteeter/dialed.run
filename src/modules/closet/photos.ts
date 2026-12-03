@@ -31,6 +31,7 @@ import { fingerprintOf } from "../../lib/photo-fingerprint";
 import { ownedBy } from "../../lib/sql/owned";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { keyRow, keyedTarget } from "../ops/create-keys";
+import { changedSinceLoaded } from "../../lib/seen-revision";
 import { doesConditionHold } from "../../lib/sql/condition";
 import { claimLimit } from "../ops/limits";
 import { getOwnedItem, itemNotFound } from "./service";
@@ -404,23 +405,43 @@ function sizeKey(keyPrefix: string, size: PhotoSize): string {
  * longer exists for the screening sweep, and leaving a hidden state would
  * hide nothing. Only a row that still names a photo is touched, so a
  * repeated Remove leaves a no-photo row's visibility alone.
+ *
+ * **Held to the photo shown** (#1407, design 325): a photo already gone
+ * is a Remove done, and one replaced since the page loaded is refused
+ * (`changedSinceLoaded`), with nothing written, so a late copy never
+ * takes the new photo off. A call that names no photo (a test's, or a
+ * sweep's) removes whatever photo the row holds as the batch runs.
  */
 export async function removeItemPhoto(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   report: typeof captureException = captureException,
+  /**
+  The stored key the page showed; every Remove from a screen sends it.
+  */
+  shown?: string,
 ): Promise<void> {
-  await getOwnedItem(db, userId, itemId);
+  const { photoKey } = await getOwnedItem(db, userId, itemId);
+  if (shown !== undefined) {
+    // No photo: a Remove that already landed, done.
+    if (photoKey === null) return;
+    if (photoKey !== shown) throw changedSinceLoaded();
+  }
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
-  const stillNamesAPhoto = and(
-    ownedBy(wardrobeItems, { id: itemId, userId }),
-    isNotNull(wardrobeItems.photoKey),
+  // batch-unguarded -- unguarded only for a Remove that names no photo: a
+  // repeat finds none to clear, the review's settle and the debt beside it
+  // find nothing either, and the debt's handler clears only what the row
+  // no longer names
+  const clearPhoto = photoOff(
+    db,
+    and(
+      ownedBy(wardrobeItems, { id: itemId, userId }),
+      shown === undefined
+        ? isNotNull(wardrobeItems.photoKey)
+        : eq(wardrobeItems.photoKey, shown),
+    ),
   );
-  // batch-unguarded -- a repeated Remove finds no photo to clear; the review's
-  // settle and the photo debt beside it then find nothing either, and the
-  // debt's handler clears only what the row no longer names
-  const clearPhoto = photoOff(db, stillNamesAPhoto);
   // Kept under review (design 232), asked in the batch.
   const kept = withdrawnGarmentUnderReview(db, userId, itemId);
   // The keep goes ahead of the settle, which closes the review it asks about.
@@ -429,13 +450,24 @@ export async function removeItemPhoto(
     userId,
     itemId,
   );
-  await db.batch([
+  const written = await runGuarded(db, [
     forgetVerdicts,
     ...kept,
     settleReview,
-    clearPhoto,
+    // Held to the photo shown: a Remove or a Replace that landed while
+    // this was on its way rolls the whole batch back.
+    ...(shown === undefined
+      ? [clearPhoto]
+      : guarded(db, clearPhoto, "photo-still-shown")),
     outboxInsert(db, debt),
   ]);
+  if (!written.ok) {
+    // Read again: a Remove that beat this one is this Remove done, and a
+    // Replace is a photo this press never saw.
+    const now = await getOwnedItem(db, userId, itemId);
+    if (now.photoKey === null) return;
+    throw changedSinceLoaded();
+  }
   await settleOutbox(db, debt, storageHandlers, report);
 }
 
