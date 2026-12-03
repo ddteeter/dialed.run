@@ -485,6 +485,19 @@ describe("namedResult on a row nobody has named", () => {
     expect(offered?.shown).toStrictEqual({ brand: NOTHING, name: "Beanie" });
     expect(offered?.subtitle).toBe("Headwear · Generic");
   });
+
+  it("says a brand-only row's brand on the offer list, as its answer did (#1509)", async () => {
+    // Rule 04: still offered, and still "SMARTWOOL · NO MODEL" when the
+    // page loads again, not back to "TOP · GENERIC".
+    const userId = await seededCloset(["merino-base"]);
+    const first = await firstOffer(userId);
+    const named = await nameItem(coreDb(), userId, first?.itemId ?? "", {
+      brand: "Smartwool",
+    });
+    const offered = await firstOffer(userId);
+    expect(offered?.subtitle).toBe("Smartwool · No model");
+    expect(offered?.label).toBe(namedResult(named).label);
+  });
 });
 
 /**
