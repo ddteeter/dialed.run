@@ -9,6 +9,7 @@ import { nowSeconds } from "../../../../lib/now";
 import {
   Bracketed,
   CHALK_PILL,
+  Drawn,
   FormStatus,
   ListSection,
   Mono,
@@ -68,10 +69,12 @@ export function CopyrightHolds({
   // What a settled row answered: the row has gone, so the list says it.
   const [said, setSaid] = useState("");
   if (holds.length === 0) return undefined;
+  // Drawn, and heard once (#1123): the region beside it keeps the same
+  // words, so a reader in browse mode does not meet them twice.
   const saidLine =
     said === "" ? undefined : (
       <p data-part="holds-said" className="m-0 text-body">
-        {said}
+        <Drawn isHeard>{said}</Drawn>
       </p>
     );
   return (
