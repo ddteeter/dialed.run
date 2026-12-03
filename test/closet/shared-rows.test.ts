@@ -328,6 +328,28 @@ describe("a name the catalogue cannot take", () => {
       expect(await spentBy(userId)).toBeUndefined();
     }
   });
+
+  it("drops the product an earlier name linked when the new name saves as typed", async () => {
+    // A second tab names the piece again after the first linked it: the
+    // row reads as the new name, and carries no product of the old one's,
+    // as an edit's save does (`withResolvedProduct`).
+    const userId = await runner();
+    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    if (row === undefined) throw new Error("the tap list made nothing");
+    const linked = await nameItem(db(), userId, row.id, {
+      brand: uniqueName("Brand"),
+      model: uniqueName("Model"),
+    });
+    expect(linked.productId).not.toBeNull();
+
+    const renamed = await nameItem(db(), userId, row.id, {
+      brand: "!!",
+      model: "Jacket",
+    });
+
+    expect(renamed).toMatchObject({ brand: "!!", name: "Jacket" });
+    expect(renamed.productId).toBeNull();
+  });
 });
 
 describe("updateItemWithProduct", () => {

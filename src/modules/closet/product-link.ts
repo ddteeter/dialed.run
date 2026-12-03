@@ -144,11 +144,16 @@ export async function nameItem(
 ): Promise<WardrobeItemRow> {
   const model = identity.model?.trim() ?? "";
   const row = await getOwnedItem(db, userId, itemId);
+  // A new name owes nothing to an old one's product: the link below
+  // writes the product this name links, and a name saved as typed has
+  // none, as an edit's save drops it (`withResolvedProduct`).
   const typed = {
     brand: identity.brand.trim(),
     name: model === "" ? row.name : model,
     origin: "manual" as const,
   };
+  // An update skips an `undefined` column, so the clear is spelled in SQL.
+  const asTyped = { ...typed, productId: sql`NULL` };
   // Unconfirmed, a listed word (design 232), or a name the catalogue
   // cannot take (#1211, as `isLinkable`): saved as typed, no shared row.
   if (
@@ -157,7 +162,7 @@ export async function nameItem(
     isListedName(typed.name) ||
     (await isUnconfirmed(db, userId))
   ) {
-    return updateOwnedItem(db, userId, itemId, typed);
+    return updateOwnedItem(db, userId, itemId, asTyped);
   }
   const link = await linkedColumns(
     db,
@@ -167,7 +172,7 @@ export async function nameItem(
   );
   // Past the runner's day's count of new shared rows the columns are
   // none, so the row is saved as typed.
-  return updateOwnedItem(db, userId, itemId, { ...typed, ...link.columns });
+  return updateOwnedItem(db, userId, itemId, { ...asTyped, ...link.columns });
 }
 
 /**
