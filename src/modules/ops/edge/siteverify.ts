@@ -45,7 +45,9 @@ export function siteverifyUrl(
   secret: string | undefined,
 ): string {
   const isStandIn = secret === ALWAYS_PASS_SECRET && typeof origin === "string";
-  const url = isStandIn ? (URL.parse(origin.trim()) ?? undefined) : undefined;
+  // No `trim()`: the URL parser strips leading and trailing spaces itself
+  // (WHATWG URL), which the padded case in the tests holds.
+  const url = isStandIn ? (URL.parse(origin) ?? undefined) : undefined;
   const isLocal = url?.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
   return `${isLocal ? url.origin : CLOUDFLARE_ORIGIN}${SITEVERIFY_PATH}`;
 }
