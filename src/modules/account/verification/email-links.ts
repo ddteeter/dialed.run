@@ -17,7 +17,10 @@ import { z } from "zod";
 
 import { user } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
-import { DELETION_LINK_TTL_S } from "../../../lib/contracts";
+import {
+  DELETION_LINK_TTL_S,
+  LINK_SEND_WINDOW_S,
+} from "../../../lib/contracts";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
@@ -135,14 +138,6 @@ async function freshLink(
     },
   };
 }
-
-/**
- * How long a claimed link lives before its email is known to be sent
- * (#1359): long enough for any send to finish, short enough that a Worker
- * which stopped mid-send blocks the next press for minutes, not the link's
- * week. `markLinkSent` gives it its full life once the send returns.
- */
-export const LINK_SEND_WINDOW_S = 10 * 60;
 
 /**
 A link this press claimed: its token, and the row's hash that names this press's link alone.

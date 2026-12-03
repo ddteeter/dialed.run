@@ -1279,6 +1279,24 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     ).toBeNull();
   });
 
+  it("says a link in its send window is live until when, and offers only Reopen (#1469)", async () => {
+    // Claimed and not yet marked sent: it runs out in 10 minutes, not a
+    // week, so it was not sent a week ago.
+    await openClosed({
+      deletionLink: { expiresAt: NOW_S + 10 * 60, isUsed: false },
+    });
+    expect(screen.getByText(bracketed("Live until 12:10"))).toBeInTheDocument();
+    expect(
+      screen.getByText("Send again after it runs out."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reopen account" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Send deletion link|Send again/u }),
+    ).toBeNull();
+  });
+
   it("says a link ran out, and offers Send again, whose ask has a new date", async () => {
     const { user } = await openClosed({
       deletionLink: { expiresAt: NOW_S - 2 * DAY_S, isUsed: false },

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { DELETION_LINK_TTL_S } from "../../src/lib/contracts/garments";
+import {
+  DELETION_LINK_TTL_S,
+  LINK_SEND_WINDOW_S,
+} from "../../src/lib/contracts/garments";
 import {
   closedLineOf,
   closedPanelOf,
@@ -32,11 +35,12 @@ describe("closedPanelOf", () => {
     ).toStrictEqual({ kind: "offer" });
   });
 
-  it("is sent until the second the link runs out, and expired from it", () => {
+  it("is sent while more than the send window is left, and expired from the second it runs out", () => {
     const expiresAt = NOW + DAY;
     const link = { expiresAt, isUsed: false };
+    const sentUntil = expiresAt - LINK_SEND_WINDOW_S - 1;
     expect(
-      closedPanelOf({ deletion: undefined, deletionLink: link }, expiresAt - 1),
+      closedPanelOf({ deletion: undefined, deletionLink: link }, sentUntil),
     ).toStrictEqual({
       kind: "sent",
       sentAt: expiresAt - DELETION_LINK_TTL_S,
@@ -45,6 +49,27 @@ describe("closedPanelOf", () => {
     expect(
       closedPanelOf({ deletion: undefined, deletionLink: link }, expiresAt),
     ).toStrictEqual({ kind: "expired", expiredAt: expiresAt });
+  });
+
+  it("reads a link that runs out within the send window as live, not as sent a week early (#1469)", () => {
+    const panelAt = (expiresAt: number) =>
+      closedPanelOf(
+        { deletion: undefined, deletionLink: { expiresAt, isUsed: false } },
+        NOW,
+      );
+    // Just claimed, or a sent link in its last minutes: either way live.
+    expect(panelAt(NOW + LINK_SEND_WINDOW_S)).toStrictEqual({
+      kind: "live",
+      until: NOW + LINK_SEND_WINDOW_S,
+    });
+    expect(panelAt(NOW + 1)).toStrictEqual({ kind: "live", until: NOW + 1 });
+    // A second past the window: a link that was sent.
+    expect(panelAt(NOW + LINK_SEND_WINDOW_S + 1)).toStrictEqual({
+      kind: "sent",
+      sentAt: NOW + LINK_SEND_WINDOW_S + 1 - DELETION_LINK_TTL_S,
+      until: NOW + LINK_SEND_WINDOW_S + 1,
+    });
+    expect(panelAt(NOW)).toStrictEqual({ kind: "expired", expiredAt: NOW });
   });
 
   it("reads a deletion over any link: the runner's, or the Desk's for age", () => {
@@ -121,6 +146,7 @@ describe("hasClosedActs", () => {
     expect(hasClosedActs({ kind: "offer" })).toBe(true);
     expect(hasClosedActs({ kind: "sent", sentAt: NOW, until: NOW })).toBe(true);
     expect(hasClosedActs({ kind: "expired", expiredAt: NOW })).toBe(true);
+    expect(hasClosedActs({ kind: "live", until: NOW })).toBe(true);
     expect(hasClosedActs({ kind: "age", closedAt: NOW, purgeAfter: NOW })).toBe(
       true,
     );
@@ -147,6 +173,13 @@ describe("closedStatusOf (round 64's words, Desk days in UTC)", () => {
     ).toStrictEqual({
       tag: "Sent Nov 27",
       line: "The link works until Dec 4. Reopening cancels it.",
+    });
+    // Owner, 2026-12-03 (#1469): a time, in UTC as every Desk time.
+    expect(
+      closedStatusOf({ kind: "live", until: NOW + LINK_SEND_WINDOW_S }),
+    ).toStrictEqual({
+      tag: "Live until 12:10",
+      line: "Send again after it runs out.",
     });
     expect(
       closedStatusOf({ kind: "expired", expiredAt: NOW + 7 * DAY }),
