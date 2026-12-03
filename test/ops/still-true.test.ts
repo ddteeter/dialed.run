@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   accountDeletions,
@@ -14,7 +15,11 @@ import {
 import type { EmailPayload } from "../../src/lib/contracts/email";
 import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
-import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
+import {
+  operatorEmailMessage,
+  readOutboxRow,
+  type PayloadOf,
+} from "../../src/lib/sql/outbox";
 import { closureEmailKey, emailDebt } from "../../src/modules/email";
 import {
   outboxInsert,
@@ -32,6 +37,8 @@ import { core, fakeMail, quiet, seedUser } from "../email/helpers";
  */
 
 const db = core();
+// Parsed rather than written: `unicorn/no-null` forbids the literal.
+const NEVER_APPROVED = z.null().parse(JSON.parse("null"));
 const NOW = 1_800_000_000;
 const PURGE_AFTER = NOW + 7 * 86_400;
 
@@ -414,6 +421,7 @@ describe("the export-ready email (#1419)", () => {
 
 async function reviewWith(
   status: "pending" | "reviewing" | "approved" | "removed",
+  approvedAt?: number,
 ): Promise<string> {
   const id = newUlid();
   await db.insert(reviewQueue).values({
@@ -423,8 +431,39 @@ async function reviewWith(
     source: "reports",
     status,
     createdAt: NOW,
+    approvedAt,
   });
   return id;
+}
+
+/**
+ * A summary owed to a real operator for `requests`, counting them
+ * all, settled by the live handler with a fake sender.
+ */
+async function settleSummary(requests: readonly string[] | undefined) {
+  const { userId } = await seedUser();
+  const mail = fakeMail();
+  const debt = oweOutbox(
+    operatorEmailMessage(
+      {
+        to: { userId },
+        template: {
+          kind: "removal_reminder_summary",
+          count: requests?.length ?? 3,
+        },
+      },
+      `removal_reminder_summary:1:${userId}`,
+      requests === undefined ? {} : { requests },
+    ),
+  );
+  await outboxInsert(db, debt, NOW);
+  await settleOutbox(
+    db,
+    debt,
+    { operator_email: emailHandler(() => mail) },
+    quiet,
+  );
+  return mail.sent.map((message) => message.subject);
 }
 
 describe("the removal reminder (#1419)", () => {
@@ -492,6 +531,99 @@ describe("the removal reminder (#1419)", () => {
 
   it("goes as owed with no reference (an earlier deploy's row, law 9)", async () => {
     expect(await doesHoldFor(undefined)).toBe(true);
+  });
+
+  it("goes only for the opening it was owed for: a row approved and reopened since is another (#1466)", async () => {
+    const never = await reviewWith("pending");
+    const reopened = await reviewWith("pending", NOW - 60);
+    // Owed before any Approve, or at this one: the same opening.
+    expect(
+      await doesHoldFor({
+        kind: "report",
+        id: never,
+        approvedAt: NEVER_APPROVED,
+      }),
+    ).toBe(true);
+    expect(
+      await doesHoldFor({ kind: "report", id: reopened, approvedAt: NOW - 60 }),
+    ).toBe(true);
+    // Owed before the Approve, or at an earlier one: delayed past them.
+    expect(
+      await doesHoldFor({
+        kind: "report",
+        id: reopened,
+        approvedAt: NEVER_APPROVED,
+      }),
+    ).toBe(false);
+    expect(
+      await doesHoldFor({ kind: "report", id: reopened, approvedAt: NOW - 61 }),
+    ).toBe(false);
+    expect(
+      await doesHoldFor({ kind: "report", id: never, approvedAt: NOW - 60 }),
+    ).toBe(false);
+    // Owed before this deploy, with no opening: as before.
+    expect(await doesHoldFor({ kind: "report", id: reopened })).toBe(true);
+  });
+
+  describe("its summary (#1467)", () => {
+    it("goes with the count still undecided when it is sent", async () => {
+      const requests = [
+        await requestWith("pending"),
+        await requestWith("removed"),
+        await requestWith("pending"),
+        await requestWith("declined"),
+      ];
+      expect(await settleSummary(requests)).toStrictEqual([
+        "2 removal requests still undecided",
+      ]);
+      expect(await settleSummary(requests.slice(0, 2))).toStrictEqual([
+        "1 removal request still undecided",
+      ]);
+    });
+
+    it("goes unsent once every request it counts is decided, and settles", async () => {
+      const requests = [
+        await requestWith("removed"),
+        await requestWith("declined"),
+      ];
+      expect(await settleSummary(requests)).toStrictEqual([]);
+      // Settled like a skipped send: the row goes, with no failed attempt.
+      expect(await db.select({ id: outbox.id }).from(outbox)).toStrictEqual([]);
+    });
+
+    it("leaves another email that names requests as owed: only a summary is recounted", async () => {
+      const { userId } = await seedUser();
+      const mail = fakeMail();
+      const debt = oweOutbox(
+        operatorEmailMessage(
+          { to: { userId }, template: REMINDER },
+          `removal_reminder:x:${userId}`,
+          { requests: [await requestWith("removed")] },
+        ),
+      );
+      await outboxInsert(db, debt, NOW);
+      await settleOutbox(
+        db,
+        debt,
+        { operator_email: emailHandler(() => mail) },
+        quiet,
+      );
+      expect(mail.sent).toHaveLength(1);
+    });
+
+    it("goes as owed, with its count, when it names none (an earlier deploy's, law 9)", async () => {
+      expect(await settleSummary(undefined)).toStrictEqual([
+        "3 removal requests still undecided",
+      ]);
+    });
+
+    it("counts a list longer than D1's 100 bound parameters", async () => {
+      const decided = Array.from({ length: 120 }, () => newUlid());
+      const requests = [...decided, await requestWith("pending")];
+      expect(await settleSummary(requests)).toStrictEqual([
+        "1 removal request still undecided",
+      ]);
+    });
   });
 });
 

@@ -16,7 +16,18 @@
  * alerted only through the valve's hourly email is reminded of the same
  * way, by a count (`isOneByOne` false).
  */
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -24,8 +35,10 @@ import {
   reviewQueue,
   takedownRequests,
 } from "../../../db/schema-core";
+import { inJsonList } from "../../../lib/sql/json-list";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { RemovalRef } from "../../../lib/sql/outbox";
+import { counted } from "../limits";
 import { REMOVAL_DUE_SECONDS } from "../rules";
 import { reportsOnQueueRow } from "./reports";
 import { firstReportHidingAtOnce } from "../review";
@@ -48,8 +61,9 @@ const REVIEW_UNDECIDED = inArray(reviewQueue.status, ["pending", "reviewing"]);
 
 /**
  * One undecided removal: `kind` says whether a `/takedown` request or a
- * report's Review row, `ref` names that row for the reminder's check
- * (#1419), `key` names it for the reminder's dedupe key, `dueAt` is its
+ * report's Review row, `ref` names that row (and a Review row's opening,
+ * #1466) for the reminder's check (#1419), `key` names it for the
+ * reminder's dedupe key, `dueAt` is its
  * deadline, and `isOneByOne` whether it alerted every operator one by one
  * (every report's Review row did; a request did where it newly hid its
  * subject or the hour's allowance had room).
@@ -104,6 +118,7 @@ export async function undecidedRemovalsDue(
       id: reviewQueue.id,
       subjectType: reviewQueue.subjectType,
       subjectId: reviewQueue.subjectId,
+      approvedAt: reviewQueue.approvedAt,
       dueAt,
     })
     .from(reviewQueue)
@@ -126,8 +141,10 @@ export async function undecidedRemovalsDue(
     })),
     ...rows.map((row) => ({
       kind: "report" as const,
-      ref: { kind: "report" as const, id: row.id },
-      key: `${row.subjectType}:${row.subjectId}`,
+      ref: { kind: "report" as const, id: row.id, approvedAt: row.approvedAt },
+      // The opening too (#1466): a row approved and reopened is a new
+      // removal, which an earlier opening's unsent reminder is not.
+      key: `${row.subjectType}:${row.subjectId}:${String(row.approvedAt ?? 0)}`,
       dueAt: row.dueAt,
       isOneByOne: true,
     })),
@@ -140,17 +157,42 @@ export async function undecidedRemovalsDue(
  * work already done. One read on the row's primary key.
  */
 export function isRemovalUndecided(db: Db, ref: RemovalRef): Promise<boolean> {
-  return ref.kind === "request"
-    ? hasRowWhere(
-        db,
-        takedownRequests,
-        takedownRequests.id,
-        and(eq(takedownRequests.id, ref.id), REQUEST_UNDECIDED),
-      )
-    : hasRowWhere(
-        db,
-        reviewQueue,
-        reviewQueue.id,
-        and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED),
-      );
+  if (ref.kind === "request") {
+    return hasRowWhere(
+      db,
+      takedownRequests,
+      takedownRequests.id,
+      and(eq(takedownRequests.id, ref.id), REQUEST_UNDECIDED),
+    );
+  }
+  // Still the opening it was owed for (#1466).
+  const sameOpening =
+    ref.approvedAt === undefined
+      ? undefined
+      : sql`${reviewQueue.approvedAt} is ${ref.approvedAt}`;
+  return hasRowWhere(
+    db,
+    reviewQueue,
+    reviewQueue.id,
+    and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED, sameOpening),
+  );
+}
+
+/**
+ * How many of a reminder summary's requests are still undecided (#1467):
+ * the count it says when it is sent, and none left means it is not sent.
+ * One read, its ids bound as one JSON list, so a summary of more than
+ * D1's 100 bound parameters still counts in one statement.
+ */
+export async function undecidedRequestCount(
+  db: Db,
+  requests: readonly string[],
+): Promise<number> {
+  const ofTheSummary = inJsonList(takedownRequests.id, requests);
+  return counted(
+    await db
+      .select({ n: count() })
+      .from(takedownRequests)
+      .where(and(ofTheSummary, REQUEST_UNDECIDED)),
+  );
 }

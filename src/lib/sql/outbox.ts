@@ -114,10 +114,17 @@ export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
  * a `/takedown` request by its id, or a report's Review row by its id.
  * Checked when it is due — a removal decided since goes unreminded — by
  * safety's `isRemovalUndecided`.
+ *
+ * `approvedAt` names a Review row's opening (#1466): the row's last
+ * Approve when it was owed, null for none. A row approved and reopened
+ * since is a new removal, so a delayed reminder for the old one goes
+ * unsent. Optional, so an earlier deploy's row still parses and is
+ * checked as before (law 9).
  */
 const removalRefSchema = z.object({
   kind: z.enum(["request", "report"]),
   id: z.string().min(1),
+  approvedAt: z.number().int().nullable().optional(),
 });
 
 export type RemovalRef = z.infer<typeof removalRefSchema>;
@@ -154,6 +161,14 @@ const emailFields = {
    * owed. On both email kinds, whose one handler checks it.
    */
   removal: removalRefSchema.optional(),
+  /**
+   * The removal requests a reminder summary counts
+   * (`removal_reminder_summary`, #1467), by id: at the send it is owed
+   * only while one is still undecided, and says how many are. Optional,
+   * so an earlier deploy's summary still parses (law 9), and goes as
+   * owed, with its count.
+   */
+  requests: z.array(z.string().min(1)).optional(),
   email: z.unknown().transform((value, context): EmailPayload => {
     // A fresh build on every row, never this union's own copy (design
     // 283): the email schemas are built on use, so their mutants are not
@@ -339,17 +354,27 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 /**
  * An email owed to an operator, as an outbox message (design 232): the
  * `operator_email` kind, drained ahead of every other email. `dedupeKey`
- * names "the same email", as `email`'s does; `removal`, for a reminder,
- * the removal it is about.
+ * names "the same email", as `email`'s does; `about` what the send checks
+ * again: for a reminder, the removal it is about (#1419), and for a
+ * reminder summary, the requests it counts (#1467).
  */
 export function operatorEmailMessage(
   email: EmailPayload,
   dedupeKey: string,
-  removal?: RemovalRef,
+  about: {
+    readonly removal?: RemovalRef;
+    readonly requests?: readonly string[];
+  } = {},
 ): OutboxMessageOf<"operator_email"> {
+  const { removal, requests } = about;
   return {
     kind: "operator_email",
-    payload: { dedupeKey, email, ...(removal !== undefined && { removal }) },
+    payload: {
+      dedupeKey,
+      email,
+      ...(removal !== undefined && { removal }),
+      ...(requests !== undefined && { requests: [...requests] }),
+    },
   };
 }
 

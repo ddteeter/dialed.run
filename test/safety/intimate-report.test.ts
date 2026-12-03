@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -10,6 +10,7 @@ import {
   outbox,
   outfitEntries,
   reports,
+  reviewQueue,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
@@ -420,6 +421,83 @@ describe("the Review row's clock", () => {
     const [row] = await pendingReviewQueue();
     expect(row?.dueAt).toBe(reportedAt + 2 * DAY_S);
     expect(row?.due).toBe("Due in 31h");
+  });
+
+  it("runs from the report that reopened an approved row, not the one already decided (#1466)", async () => {
+    const entryId = await entry();
+    await core()
+      .insert(reports)
+      .values({
+        id: newUlid(),
+        reporterId: await makeUser(),
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "intimate",
+        createdAt: nowSeconds() - 60 * 3600,
+      });
+    await reconcileUnhiddenReports(oweInCore, noPurge);
+    // A person approved it 45 hours ago.
+    await core()
+      .update(reviewQueue)
+      .set({ status: "approved", approvedAt: nowSeconds() - 45 * 3600 });
+
+    const before = nowSeconds();
+    await fileReport(
+      {
+        reporterId: await makeUser(),
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "intimate",
+      },
+      oweInCore,
+      noPurge,
+    );
+
+    const [row] = await pendingReviewQueue();
+    expect(row?.dueAt).toBeGreaterThanOrEqual(before + 2 * DAY_S);
+    expect(row?.dueAt).toBeLessThanOrEqual(nowSeconds() + 2 * DAY_S);
+    // The opening is the report's own time, so a report filed before an
+    // Approve that raced it is still on its clock.
+    const [again] = await core()
+      .select({ createdAt: reports.createdAt })
+      .from(reports)
+      .orderBy(desc(reports.createdAt))
+      .limit(1);
+    expect(row?.openedAt).toBe(again?.createdAt);
+  });
+
+  it("is off the clock once a person approved its report, reopened by ordinary reports (#1466)", async () => {
+    const entryId = await entry();
+    await core()
+      .insert(reports)
+      .values({
+        id: newUlid(),
+        reporterId: await makeUser(),
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "intimate",
+        createdAt: nowSeconds() - 60 * 3600,
+      });
+    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await core()
+      .update(reviewQueue)
+      .set({ status: "approved", approvedAt: nowSeconds() - 45 * 3600 });
+    for (let n = 0; n < 3; n += 1) {
+      await fileReport(
+        {
+          reporterId: await makeUser(),
+          subjectType: "entry",
+          subjectId: entryId,
+          reason: "spam",
+        },
+        oweInCore,
+        noPurge,
+      );
+    }
+
+    const [row] = await pendingReviewQueue();
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty("dueAt");
   });
 
   it("is absent from a row no intimate report started", async () => {

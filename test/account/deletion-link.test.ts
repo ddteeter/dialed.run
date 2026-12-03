@@ -8,7 +8,11 @@ import {
   outbox,
   userProfiles,
 } from "../../src/db/schema-core";
-import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../src/lib/contracts";
+import {
+  DELETION_GRACE_S,
+  DELETION_LINK_TTL_S,
+  LINK_SEND_WINDOW_S,
+} from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
 import { runGuarded } from "../../src/lib/sql/batch-guard";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -24,10 +28,7 @@ import {
   sendDeletionLink,
   type DeletionLinkEffects,
 } from "../../src/modules/account/data/deletion-link";
-import {
-  issueEmailLink,
-  LINK_SEND_WINDOW_S,
-} from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../../src/modules/account/verification/email-links";
 import { env } from "../../src/env";
 import { beforeNextWrite } from "../before-write-batch";
 import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
@@ -345,13 +346,11 @@ describe("sendDeletionLink, held to no deletion scheduled", () => {
     const mail = fakeMail();
     // A request the runner sent before the closure, landing after the read.
     beforeNextWrite(() =>
-      db
-        .insert(accountDeletions)
-        .values({
-          userId,
-          requestedAt: NOW,
-          purgeAfter: NOW + DELETION_GRACE_S,
-        }),
+      db.insert(accountDeletions).values({
+        userId,
+        requestedAt: NOW,
+        purgeAfter: NOW + DELETION_GRACE_S,
+      }),
     );
     await expect(
       sendDeletionLink(db, pressFor(userId), mail, NOW),
@@ -1021,11 +1020,17 @@ describe("deletionLinksOf", () => {
     const token = await issueEmailLink(db, { ...used, purpose: "delete" }, NOW);
     await confirmDeletionLink(db, token, effectsFor(fakeMail()).effects, NOW);
     const links = new Map(
-      await deletionLinksOf(db, [sent.userId, used.userId, none.userId]),
+      await deletionLinksOf(
+        db,
+        [sent.userId, used.userId, none.userId],
+        () => NOW + 7,
+      ),
     );
+    // Each says when it was read, after the read (#1469).
+    const expiresAt = NOW + DELETION_LINK_TTL_S;
     expect(Object.fromEntries(links)).toStrictEqual({
-      [sent.userId]: { expiresAt: NOW + DELETION_LINK_TTL_S, isUsed: false },
-      [used.userId]: { expiresAt: NOW + DELETION_LINK_TTL_S, isUsed: true },
+      [sent.userId]: { expiresAt, isUsed: false, readAt: NOW + 7 },
+      [used.userId]: { expiresAt, isUsed: true, readAt: NOW + 7 },
     });
   });
 });

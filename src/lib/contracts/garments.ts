@@ -427,6 +427,15 @@ export const DELETION_GRACE_S = 7 * 24 * 60 * 60;
 export const DELETION_LINK_TTL_S = 7 * 24 * 60 * 60;
 
 /**
+ * How long a claimed link lives before its email is known to be sent
+ * (#1359): long enough for any send to finish, short enough that a Worker
+ * which stopped mid-send blocks the next press for minutes, not the link's
+ * week. `markLinkSent` gives it its full life once the send returns. Here
+ * rather than in `account`, because D8's closed panel reads it too (#1469).
+ */
+export const LINK_SEND_WINDOW_S = 10 * 60;
+
+/**
  * The server's refusal of a deletion from an account with no password
  * whose Google sign-in is more than ten minutes old (ACC-9; round 27
  * #14): where the password field would be, above "Continue with Google".

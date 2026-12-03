@@ -1,5 +1,8 @@
-import { DELETION_LINK_TTL_S } from "../../../../lib/contracts/garments";
-import { monthDayLabel } from "../../../../lib/dates";
+import {
+  DELETION_LINK_TTL_S,
+  LINK_SEND_WINDOW_S,
+} from "../../../../lib/contracts/garments";
+import { monthDayLabel, timeOfDay } from "../../../../lib/dates";
 import type { DeskRunner } from "../runners";
 
 /**
@@ -8,6 +11,10 @@ import type { DeskRunner } from "../runners";
  *
  * - `offer`: nothing sent, so Reopen and "Send deletion link";
  * - `sent`: a link is live, so Reopen only — one link at a time;
+ * - `live`: a link runs out within the send window, so Reopen only, and a
+ *   time rather than a day (#1469). It is either still being sent or a
+ *   sent link in its last minutes; the row cannot tell which, and both
+ *   are true of "live until" (owner, 2026-12-03);
  * - `expired`: the link ran out unused, so Reopen and "Send again";
  * - `deleting`: the runner chose deletion, so no pills — Reopen can't
  *   undo it (owner, 2026-11-27);
@@ -22,6 +29,7 @@ import type { DeskRunner } from "../runners";
 export type ClosedPanel =
   | { readonly kind: "offer" }
   | { readonly kind: "sent"; readonly sentAt: number; readonly until: number }
+  | { readonly kind: "live"; readonly until: number }
   | { readonly kind: "expired"; readonly expiredAt: number }
   | {
       readonly kind: "deleting";
@@ -70,13 +78,20 @@ export function closedPanelOf(
         };
   }
   if (link === undefined || link.isUsed) return { kind: "offer" };
-  return now < link.expiresAt
-    ? {
+  if (now >= link.expiresAt) {
+    return { kind: "expired", expiredAt: link.expiresAt };
+  }
+  // A claimed link lives only its send window until `markLinkSent` gives
+  // it its week (#1359), so its send cannot be dated from it (#1469).
+  // Read from when the link was read: the page's time is taken before its
+  // reads, and a link claimed between the two would read as sent.
+  return link.expiresAt - link.readAt <= LINK_SEND_WINDOW_S
+    ? { kind: "live", until: link.expiresAt }
+    : {
         kind: "sent",
         sentAt: link.expiresAt - DELETION_LINK_TTL_S,
         until: link.expiresAt,
-      }
-    : { kind: "expired", expiredAt: link.expiresAt };
+      };
 }
 
 /**
@@ -96,22 +111,28 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
         line: `The link works until ${monthDayLabel(panel.until)}. Reopening cancels it.`,
       };
     }
+    // Owner, 2026-12-03 (#1469): a time of day, UTC as every Desk time.
+    case "live": {
+      return {
+        tag: `Live until ${timeOfDay(panel.until)}`,
+        line: "Send again after it runs out.",
+      };
+    }
     case "expired": {
       return {
         tag: `Link expired ${monthDayLabel(panel.expiredAt)}`,
         line: undefined,
       };
     }
-    case "deleting": {
-      return {
-        tag: `Deletes ${monthDayLabel(panel.purgeAfter)}`,
-        line: `The runner confirmed on ${monthDayLabel(panel.confirmedAt)}.`,
-      };
-    }
+    // A deletion is scheduled, by the runner or by the Desk for age.
+    case "deleting":
     case "age": {
       return {
         tag: `Deletes ${monthDayLabel(panel.purgeAfter)}`,
-        line: "Reopening before then also cancels the deletion.",
+        line:
+          panel.kind === "age"
+            ? "Reopening before then also cancels the deletion."
+            : `The runner confirmed on ${monthDayLabel(panel.confirmedAt)}.`,
       };
     }
     // Owner, 2026-12-02 (#1285).

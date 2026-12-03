@@ -265,6 +265,7 @@ export async function fileReport(
     canHide,
     isAtOnce,
     heldTo: stillOverTheBar(input.subjectType, input.subjectId, filedRow.id),
+    at: reportedAt,
   });
   return { status: "filed", reporterCount, hiddenPendingReview: canHide };
 }
@@ -599,6 +600,11 @@ async function hidePendingReview(
      * needs none.
      */
     readonly heldTo?: SQL | undefined;
+    /**
+     * The report's own time, which a reopening is stamped with (#1466);
+     * the reconcile's opening is its own.
+     */
+    readonly at?: number | undefined;
   },
 ): Promise<void> {
   const { canHide } = opening;
@@ -614,7 +620,7 @@ async function hidePendingReview(
       // one that only queued, 0.
       hid: hidAs(opening),
     },
-    { reopenOnlyIf: heldTo },
+    { reopenOnlyIf: heldTo, at: opening.at },
   );
   // Queued only, it still owes its alerts (design 232): a person must
   // still look within the 48 hours, and the alert is what says so.

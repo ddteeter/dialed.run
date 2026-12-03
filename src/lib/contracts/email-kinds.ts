@@ -334,8 +334,9 @@ export function removalReminder() {
  * C6 for the removal requests not reminded of one by one: those that did
  * not alert one by one (the valve, or past the hour's one-by-one
  * allowance), and those past the firing's number of one-by-one reminders.
- * One per operator per clock hour, saying how many reached their 40th
- * hour in it. Operator mail, so always sent.
+ * One per operator per firing of the hourly cron, saying how many
+ * reached their 40th hour since the last. Operator mail, so always sent,
+ * unless none of the requests it names is still undecided (#1467).
  */
 export function removalReminderSummary() {
   return emailKind("removal_reminder_summary", {

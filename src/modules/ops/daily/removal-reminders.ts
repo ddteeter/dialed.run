@@ -86,7 +86,11 @@ export async function oweRemindersSince(
     where: sql`${cronCheckpoints.cronName} = ${REMOVAL_REMINDERS} and ${cronCheckpoints.lastRunAt} = ${now}`,
   };
   const oneByOne = ownReminders(due);
-  const quieted = due.length - oneByOne.length;
+  // Every report is reminded of one by one, so the rest are requests, the
+  // soonest due first.
+  const quieted = due
+    .filter((removal) => !oneByOne.includes(removal))
+    .map((removal) => removal.ref.id);
   const reminders = oneByOne.flatMap((removal) =>
     adminUserIds().map((userId) =>
       outboxInsertWhere(
@@ -100,7 +104,7 @@ export async function oweRemindersSince(
             },
             `removal_reminder:${removal.key}:${userId}`,
             // Checked again at the send (#1419): decided since, it goes unsent.
-            removal.ref,
+            { removal: removal.ref },
           ),
         ),
         claimed,
@@ -109,7 +113,7 @@ export async function oweRemindersSince(
     ),
   );
   const summaries =
-    quieted === 0
+    quieted.length === 0
       ? []
       : adminUserIds().map((userId) =>
           outboxInsertWhere(
@@ -123,39 +127,47 @@ export async function oweRemindersSince(
 }
 
 /**
- * The removals reminded of one by one: every report, and the soonest due
- * requests that alerted one by one, up to `REQUEST_REMINDERS_PER_FIRING`.
+ * The removals reminded of one by one: every report (each is, per
+ * `undecidedRemovalsDue`), and the soonest due requests that alerted one
+ * by one, up to `REQUEST_REMINDERS_PER_FIRING`.
+ * One pass in `due`'s order, which reads the requests soonest due first
+ * (`undecidedRemovalsDue`), so each removal is in it once.
  */
 function ownReminders(due: readonly Removal[]): readonly Removal[] {
-  const oneByOne = due.filter((removal) => removal.isOneByOne);
-  // `undecidedRemovalsDue` reads the requests soonest due first.
-  const requests = oneByOne
-    .filter((removal) => removal.kind === "request")
-    .slice(0, REQUEST_REMINDERS_PER_FIRING);
-  return [
-    ...oneByOne.filter((removal) => removal.kind === "report"),
-    ...requests,
-  ];
-}
-
-const HOUR_S = 60 * 60;
-
-function clockHour(now: number): string {
-  return String(Math.floor(now / HOUR_S));
+  let requests = 0;
+  return due.filter((removal) => {
+    if (!removal.isOneByOne) return false;
+    if (removal.kind === "report") return true;
+    if (requests === REQUEST_REMINDERS_PER_FIRING) return false;
+    requests += 1;
+    return true;
+  });
 }
 
 /**
- * One operator's summary of the `count` requests that did not alert one
- * by one and reached 40 hours in this firing's hour, keyed by that hour.
+ * At most this many requests a summary names, for the send to count
+ * again (#1467). An outbox row holds at most 2 MB, and a request's id is
+ * 26 characters, so this is far inside it; a firing past it names none,
+ * and its summary goes as owed, with its count.
  */
-function summaryOwed(userId: string, count: number, now: number) {
+export const SUMMARY_NAMES_AT_MOST = 1000;
+
+/**
+ * One operator's summary of the `requests` that did not alert one by one
+ * and reached 40 hours since the last firing, keyed by this firing
+ * (`now`): two firings in an hour name different requests, and a second
+ * debt with the first's key would keep the first's list (#1467). It
+ * names them, so the send counts the ones still undecided.
+ */
+function summaryOwed(userId: string, requests: readonly string[], now: number) {
   return oweOutbox(
     operatorEmailMessage(
       {
         to: { userId },
-        template: { kind: "removal_reminder_summary", count },
+        template: { kind: "removal_reminder_summary", count: requests.length },
       },
-      `removal_reminder_summary:${clockHour(now)}:${userId}`,
+      `removal_reminder_summary:${String(now)}:${userId}`,
+      requests.length > SUMMARY_NAMES_AT_MOST ? {} : { requests },
     ),
   );
 }

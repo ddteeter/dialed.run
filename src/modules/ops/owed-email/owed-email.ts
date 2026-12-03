@@ -27,12 +27,15 @@ import {
   type EmailDeps,
 } from "../../email";
 import { reminderEmailSent } from "../../runs";
+import { undecidedRequestCount } from "../../safety/reports";
 import { mintReceiptConfirmToken } from "../../safety/takedowns";
 import { isStillTrue } from "./still-true";
 
 type Db = ReturnType<typeof drizzle>;
 
-type OwedEmailMessage = OutboxMessageOf<"email">["payload"]["email"];
+type OwedEmailPayload = OutboxMessageOf<"email">["payload"];
+
+type OwedEmailMessage = OwedEmailPayload["email"];
 
 /**
 The dedupe key's kind: its text before the first `:`, or all of it.
@@ -67,6 +70,29 @@ async function withReceiptConfirmToken(
 }
 
 /**
+ * A removal reminder summary says how many of its requests are still
+ * undecided when it is sent, not how many were when it was owed (#1467),
+ * and none left is nothing to send: `undefined`. One read, which is the
+ * summary's still-true check too (`STILL_TRUE` has it as `"always"`), so
+ * no decision between two reads can send a count of none. A summary
+ * owed with no requests (an earlier deploy's, or past the names a summary
+ * holds), and any other email, goes as owed.
+ */
+async function withSummaryRecount(
+  db: Db,
+  { email, requests }: OwedEmailPayload,
+): Promise<OwedEmailMessage | undefined> {
+  const { template } = email;
+  if (requests === undefined || template.kind !== "removal_reminder_summary") {
+    return email;
+  }
+  const count = await undecidedRequestCount(db, requests);
+  return count === 0
+    ? undefined
+    : { ...email, template: { ...template, count } };
+}
+
+/**
  * An owed email (task 126, ACC-2). A send is at-least-once like every
  * handler here, and the sender has no idempotency key (and sets
  * `Message-ID` itself, refusing ours), so the row is marked sent —
@@ -92,9 +118,11 @@ export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
       // the row goes, nothing is marked.
       if (!(await isStillTrue(db, payload, nowSeconds()))) return;
       const { reminder } = payload;
+      const recounted = await withSummaryRecount(db, payload);
+      if (recounted === undefined) return;
       const sent = await deliverOwedEmail(
         db,
-        await withReceiptConfirmToken(db, payload.email),
+        await withReceiptConfirmToken(db, recounted),
         deps(),
       );
       if (sent.status === "refused") return new Refused(sent.code);

@@ -9,9 +9,10 @@
  * **A table over every kind**, as `lib/contracts/email.ts`'s
  * `PREFERENCE_OF` is, so a lane adding a kind has to say whether it can go
  * stale: the compiler refuses a kind this does not name. `"always"` is a
- * kind nothing reverses before it sends, or one never owed at all (a
- * link, sent at once). Here rather than in the contract, because each
- * check is a read, and contracts run in the browser too.
+ * kind nothing reverses before it sends, one never owed at all (a
+ * link, sent at once), or one its handler checks as it rewrites it (a
+ * removal reminder summary's recount). Here rather than in the contract,
+ * because each check is a read, and contracts run in the browser too.
  *
  * Each check is one read on a primary key or a unique index, on the
  * tables themselves: `account` imports this module's fast path, so this
@@ -258,6 +259,8 @@ const STILL_TRUE: {
   removal_request_received: "always",
   removal_request_decided: "always",
   removal_reminder: isRemovalOwed,
+  // Checked by the handler's recount, the one read that also says how
+  // many are still undecided (#1467): none left, it goes unsent.
   removal_reminder_summary: "always",
   takedown_valve: "always",
   export_ready: isExportLive,

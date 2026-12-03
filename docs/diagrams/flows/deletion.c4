@@ -101,7 +101,7 @@ views {
         **Guard: the closure the Desk showed.** The press carries it, and only an account still closed by it, with no deletion scheduled, can be sent one, read on the primary. Anything else is refused as "This changed since the page loaded.", and the page reads itself again.
       '''
     }
-    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink, LINK_SEND_WINDOW_S; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf
+    // source: src/modules/account/verification/email-links.ts claimFreshEmailLink; src/lib/contracts/garments.ts LINK_SEND_WINDOW_S; src/modules/account/data/deletion-link.ts sendDeletionLink, closedAccountOf
     cf.app.safety.sendDeletionLink -> cf.coreDb 'writes the link: its hash, for the 10-minute send window' {
       notes '''
         **Guard: one live link an account.** The write replaces only a link that ran out unused, so a second press sends nothing.
@@ -115,10 +115,12 @@ views {
         **Not atomic with the write.** A failed send deletes this press\'s link, by its hash, and the Desk reads NOT SENT and can press again. A send that never finished leaves a link that runs out with the send window, so the next press waits minutes, not the link\'s week. The link never rides the outbox.
       '''
     }
-    // source: src/modules/account/verification/email-links.ts markLinkSent, LINK_TTL_S; src/lib/contracts/garments.ts DELETION_LINK_TTL_S
+    // source: src/modules/account/verification/email-links.ts markLinkSent, LINK_TTL_S; src/lib/contracts/garments.ts DELETION_LINK_TTL_S, LINK_SEND_WINDOW_S; src/modules/account/data/deletion-link.ts sendDeletionLink; src/modules/safety/runners/components/ClosedAccountPanel.tsx useClosedPress; src/modules/safety/runners/components/closed-panel.ts closedPanelOf
     cf.app.safety.sendDeletionLink -> cf.coreDb 'gives the sent link its 7 days, from the press' {
       notes '''
         **Guard: this press\'s link.** Held to its hash, so a link withdrawn or replaced since is left as it is.
+
+        **If it fails:** the email has already gone, but the link keeps only its 10-minute send window, and nothing re-drives it. The Desk reads NOT SENT; read again, the panel says the link is LIVE UNTIL the window\'s end. The runner who opens it after then reads LINK EXPIRED, and the next press after the window sends a fresh link.
       '''
     }
     // source: src/modules/account/functions.ts readDeletionLinkFn; src/modules/account/data/deletion-link.ts readDeletionLanding, spendableOrEnd

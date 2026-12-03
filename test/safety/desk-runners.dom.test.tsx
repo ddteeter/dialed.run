@@ -1186,7 +1186,11 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
           [
             {
               ...bo,
-              deletionLink: { expiresAt: NOW_S + DAY_S, isUsed: false },
+              deletionLink: {
+                expiresAt: NOW_S + DAY_S,
+                isUsed: false,
+                readAt: NOW_S,
+              },
             },
           ],
         ]}
@@ -1265,7 +1269,11 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
 
   it("says when a live link went and until when, and offers only Reopen", async () => {
     await openClosed({
-      deletionLink: { expiresAt: NOW_S + 7 * DAY_S, isUsed: false },
+      deletionLink: {
+        expiresAt: NOW_S + 7 * DAY_S,
+        isUsed: false,
+        readAt: NOW_S,
+      },
     });
     expect(screen.getByText(bracketed("Sent Nov 27"))).toBeInTheDocument();
     expect(
@@ -1279,9 +1287,35 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
     ).toBeNull();
   });
 
+  it("says a link in its send window is live until when, and offers only Reopen (#1469)", async () => {
+    // Claimed and not yet marked sent: it runs out in 10 minutes, not a
+    // week, so it was not sent a week ago.
+    await openClosed({
+      deletionLink: {
+        expiresAt: NOW_S + 10 * 60,
+        isUsed: false,
+        readAt: NOW_S,
+      },
+    });
+    expect(screen.getByText(bracketed("Live until 12:10"))).toBeInTheDocument();
+    expect(
+      screen.getByText("Send again after it runs out."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reopen account" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Send deletion link|Send again/u }),
+    ).toBeNull();
+  });
+
   it("says a link ran out, and offers Send again, whose ask has a new date", async () => {
     const { user } = await openClosed({
-      deletionLink: { expiresAt: NOW_S - 2 * DAY_S, isUsed: false },
+      deletionLink: {
+        expiresAt: NOW_S - 2 * DAY_S,
+        isUsed: false,
+        readAt: NOW_S,
+      },
     });
     expect(
       screen.getByText(bracketed("Link expired Nov 25")),
@@ -1317,7 +1351,11 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
   it("offers no pills once the runner chose deletion, and tags the row", async () => {
     await openClosed({
       deletion: LEAVING,
-      deletionLink: { expiresAt: NOW_S + 6 * DAY_S, isUsed: true },
+      deletionLink: {
+        expiresAt: NOW_S + 6 * DAY_S,
+        isUsed: true,
+        readAt: NOW_S,
+      },
     });
     expect(screen.getByText(bracketed("Deletes Dec 3"))).toBeInTheDocument();
     expect(

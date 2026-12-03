@@ -304,12 +304,16 @@ describe("D8 Runners: state and flag (PR#126-1, D-161 1)", () => {
       purgeStartedAt: 5,
     });
 
+    const readFrom = nowSeconds();
     const all = await listed("all");
     const rows = new Map(all.map((row) => [row.userId, row]));
-    expect(rows.get(sent)?.deletionLink).toStrictEqual({
+    expect(rows.get(sent)?.deletionLink).toMatchObject({
       expiresAt: 500,
       isUsed: true,
     });
+    expect(rows.get(sent)?.deletionLink?.readAt).toBeGreaterThanOrEqual(
+      readFrom,
+    );
     expect(rows.get(age)?.deletionLink).toBeUndefined();
     // A started purge too (#1285): the panel offers no Reopen over it.
     expect(rows.get(age)?.deletion).toStrictEqual({
