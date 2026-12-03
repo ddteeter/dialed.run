@@ -221,16 +221,30 @@ describe("VerdictBacklog: what a row offers", () => {
         "desk:px-2",
         "desk:py-1",
         "desk:align-middle",
-        "desk:whitespace-nowrap",
       );
     }
-    const [day, run, , outfit, verdict] = cells;
+    const [day, run, conditions, outfit, verdict] = cells;
     for (const cell of [day, run, outfit, verdict]) {
       expect(cell).toHaveClass("block");
     }
-    // The outfit takes what is left, and truncates in it.
-    expect(cells[3]).toHaveClass("desk:w-full", "desk:max-w-0");
-    expect(screen.getByText(/^Same as /u)).toHaveClass("min-w-0", "truncate");
+    // Dates and numbers hold one line; the outfit and the verdict words
+    // wrap, as 236a draws them (#1135 RUNS-01).
+    for (const cell of [day, run, conditions]) {
+      expect(cell).toHaveClass("desk:whitespace-nowrap");
+    }
+    for (const cell of [outfit, verdict]) {
+      expect(cell).not.toHaveClass("desk:whitespace-nowrap");
+    }
+    // The outfit takes what is left, and wraps in it rather than cutting
+    // the suggestion before its date; the date itself never breaks.
+    expect(outfit).toHaveClass("desk:w-full", "desk:max-w-0");
+    const offer = screen.getByText(/^Same as$/u);
+    expect(offer).not.toHaveClass("truncate");
+    expect(offer).toHaveClass("text-small", "text-quiet");
+    expect(offer.lastElementChild).toHaveClass("whitespace-nowrap");
+    expect(offer.lastElementChild?.textContent).toMatch(
+      /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\?$/u,
+    );
   });
 
   it("offers the kit the runner wore in the nearest conditions", async () => {
@@ -238,9 +252,9 @@ describe("VerdictBacklog: what a row offers", () => {
 
     // "Same as Monday? Use · Pick" — the suggestion names the day it came
     // from rather than saying "a previous run".
-    expect(
-      screen.getByText(/^Same as [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\?$/u),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Same as$/u).textContent).toMatch(
+      /^Same as [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\?$/u,
+    );
     expect(screen.getByRole("button", { name: "Use" })).toBeInTheDocument();
     // Both are described by the row's visible day cell, as its verdict
     // buttons are (D-187): a list of fifty "Use"s says nothing about which
@@ -965,15 +979,17 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     await renderTable([row({ startedAt: lateEvening })]);
 
     const date = screen.getByText("Thu Sep 3");
-    // A body line on a card; the mono date column at the desk.
+    // A body line on a card; the mono date column at the desk, at 600 on
+    // the picked row (Round 62 · 353.1), which a lone row is.
     expect(date).toHaveClass(
       "text-body",
       "font-semibold",
       "desk:font-mono",
       "desk:text-mono-sm",
-      "desk:font-normal",
+      "desk:font-semibold",
       "desk:uppercase",
     );
+    expect(date).not.toHaveClass("desk:font-normal");
   });
 
   it("writes the conditions as one measured line", async () => {
@@ -1070,6 +1086,22 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     // Round 55 · 236: the picked row is marked in the table, so no rail.
     expect(picked).toHaveAttribute("aria-current", "true");
     expect(picked).toHaveClass(...shape, "border-hairline", "desk:bg-tint");
+    // Round 62 · 353.1: the tint alone could barely be seen in dark, so
+    // the picked row also takes the focus ring's 2px in the text colour,
+    // inset, over the tint, and its date is set at 600.
+    const ring = [
+      "desk:outline-2",
+      "desk:-outline-offset-2",
+      "desk:outline-ink",
+    ];
+    expect(picked).toHaveClass(...ring);
+    expect(resting).not.toHaveClass(...ring);
+    const dates = [picked, resting].map((each) =>
+      each?.querySelector(":scope > td:first-child > span"),
+    );
+    expect(dates[0]).toHaveClass("desk:font-semibold");
+    expect(dates[1]).toHaveClass("desk:font-normal");
+    expect(dates[1]).not.toHaveClass("desk:font-semibold");
     expect(screen.getByRole("table").querySelector("tbody")).toHaveClass(
       "flex",
       "flex-col",
@@ -1177,16 +1209,21 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     ]) {
       expect(screen.getByText(does)).toHaveAttribute("aria-hidden", "true");
     }
+    // The owner's words (#1128, 2026-12-03): the arrows said once, with
+    // what moving past a run means, so "↓ skip" is drawn only; Tab says
+    // where it goes.
     const said = [
-      "Up and down arrows: move between rows.",
+      "Up and down arrows: move between rows. A run you move past waits for later.",
       "1 to 5: way cold to way warm.",
       "Enter: save and go to the next.",
-      "Down arrow: skip.",
-      "Tab: outfit.",
+      "Tab: to the row's outfit, Use and Pick.",
     ];
-    for (const sentence of said) {
-      expect(screen.getByText(sentence)).toHaveClass("sr-only");
-    }
+    const legend = screen.getByText("Keys").parentElement;
+    expect(
+      [...(legend?.querySelectorAll(".sr-only") ?? [])].map(
+        (sentence) => sentence.textContent,
+      ),
+    ).toStrictEqual(said);
   });
 
   it("says nothing before anything has happened, and is not waiting", async () => {
@@ -1432,18 +1469,21 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
       "desk:grid-cols-[repeat(5,1fr)]",
     );
     expect(segments).not.toHaveClass("desk:flex");
-    // The widest word, held unseen in each desk segment so the five are
-    // one width, and heard by nobody (it is aria-hidden, so the name is the
-    // drawn word alone).
+    // The longest single word, held unseen in each desk segment so the
+    // five are one width, and heard by nobody (it is aria-hidden, so the
+    // name is the drawn word alone). A word, not a label: the labels wrap
+    // ("A BIT / COLD"), as 236a draws them, so the column narrows and the
+    // outfit cell keeps its date (#1135 RUNS-01).
     const ghost = segments?.querySelector("[aria-hidden='true']");
-    expect(ghost).toHaveTextContent("A bit cold");
+    expect(ghost).toHaveTextContent(/^Dialed$/u);
     expect(ghost).toHaveClass("invisible", "hidden", "desk:block");
-    // Each button's floor is its words at the desk, so 1fr tracks come
-    // out as wide as the widest word, never cut by the outfit cell.
+    // Each button's floor is its longest word at the desk, so 1fr tracks
+    // come out equal and as narrow as the words allow.
     const buttons = [...(segments?.children ?? [])];
     expect(buttons).toHaveLength(5);
     for (const each of buttons) {
-      expect(each).toHaveClass("target", "desk:min-w-max");
+      expect(each).toHaveClass("target", "text-center");
+      expect(each).not.toHaveClass("desk:min-w-max");
     }
     // Nothing to skip to: every run is on the page.
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
