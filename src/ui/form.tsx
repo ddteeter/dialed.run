@@ -1250,6 +1250,7 @@ export function SubmitButton({
   ref,
   tone = "action",
   off,
+  describedBy,
 }: Readonly<{
   /**
   Words, or a `Spoken` measure: R2b's "Set 41–50° and dry".
@@ -1271,14 +1272,24 @@ export function SubmitButton({
    * form's handler is what holds the press (bulk paste at 100 drafts).
    */
   off?: Readonly<{ describedBy: string }> | undefined;
+  /**
+   * The id of what this press acts on, where the label alone is the same
+   * word as another on the page: a removal request's head (#1125).
+   */
+  describedBy?: string | undefined;
 }>): JSX.Element {
+  const described = [off?.describedBy, describedBy].filter(
+    (id) => id !== undefined,
+  );
   return (
     <button
       ref={ref}
       type="submit"
       {...inFlight(pending)}
       aria-disabled={pending || off !== undefined || undefined}
-      aria-describedby={off?.describedBy}
+      aria-describedby={
+        described.length === 0 ? undefined : described.join(" ")
+      }
       className={`target text-body ${SUBMIT_TONE[tone]} ${
         pending ? "cursor-default" : "cursor-pointer"
       }`}

@@ -979,6 +979,40 @@ describe("Review · removal requests", () => {
     }
   });
 
+  it("describes each decision by its own request's head, heard (#1125)", async () => {
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={vi.fn()}
+        asOf={0}
+        requests={[
+          pending({ owner: "tomasz_k", holdState: undefined }),
+          pending({
+            id: "01JREQUEST0000000000000002",
+            subject: undefined,
+            holdState: undefined,
+          }),
+        ]}
+        decide={vi.fn<DecideFn>()}
+        block={vi.fn<BlockFn>()}
+      />,
+    );
+    const bars = screen
+      .getAllByRole("listitem")
+      .filter((row) => row.dataset.part === "removal-request");
+    const heads = [
+      `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form.`,
+      "link. From the takedown form.",
+    ];
+    expect(bars).toHaveLength(heads.length);
+    for (const [index, row] of bars.entries()) {
+      for (const name of ["Take it down", "Decline", "Block and decline all"]) {
+        expect(
+          within(row).getByRole("button", { name }),
+        ).toHaveAccessibleDescription(heads[index] ?? "");
+      }
+    }
+  });
+
   it("puts a failed Take it down's band above the bar, the bar still one row (P3-01)", async () => {
     const decide = vi
       .fn<DecideFn>()

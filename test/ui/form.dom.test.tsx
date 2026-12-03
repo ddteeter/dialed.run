@@ -2846,6 +2846,52 @@ describe("SubmitButton off", () => {
   });
 });
 
+/**
+ * A Take it down with two sentences on the page it may be described by.
+ */
+function described(
+  props: Readonly<{ off?: { describedBy: string }; describedBy?: string }>,
+): HTMLElement {
+  render(
+    <form>
+      <SubmitButton
+        label="Take it down"
+        pendingLabel="Taking it down"
+        pending={false}
+        {...props}
+      />
+      <p id="why">Off for now.</p>
+      <p id="what">Entry by @sam.</p>
+    </form>,
+  );
+  return screen.getByRole("button", { name: "Take it down" });
+}
+
+describe("SubmitButton describedBy (#1125)", () => {
+  it("is described by what it acts on, and stays on", () => {
+    const button = described({ describedBy: "what" });
+    expect(button).toHaveAttribute("aria-describedby", "what");
+    expect(button).toHaveAccessibleDescription("Entry by @sam.");
+    expect(button).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says why it is off alone when nothing else describes it", () => {
+    expect(described({ off: { describedBy: "why" } })).toHaveAttribute(
+      "aria-describedby",
+      "why",
+    );
+  });
+
+  it("says why it is off, then what it acts on", () => {
+    const button = described({
+      off: { describedBy: "why" },
+      describedBy: "what",
+    });
+    expect(button).toHaveAttribute("aria-describedby", "why what");
+    expect(button).toHaveAccessibleDescription("Off for now. Entry by @sam.");
+  });
+});
+
 describe("the Desk's buttons (round 44 #104-#105)", () => {
   it("draws the chalk tone as a pill in the ground's ink, never pink", () => {
     render(
