@@ -27,6 +27,11 @@ import { Bracketed, Mono, Spoken } from "../../../../ui";
  * The measured half is `Mono` at `md`, the mixed-case step: tokens.js makes
  * `xs` and `sm` uppercase and keeps `md` for values that sit inside prose,
  * which this does.
+ *
+ * **"Five states." is drawn, not said** (#1128, the owner's call,
+ * 2026-12-03): heard straight after the five radios it adds nothing. And
+ * the zero line, said, names its band ("No runs in 41 to 50 degrees
+ * yet."), since "this band" heard alone names none.
  */
 export function BandHistory({
   counts,
@@ -43,9 +48,12 @@ export function BandHistory({
 
   return (
     <p className="m-0 text-small text-muted">
-      Five states.{" "}
+      <span aria-hidden="true">Five states. </span>
       {cold + dialed + warm === 0 ? (
-        "No runs in this band yet."
+        <Spoken
+          shown="No runs in this band yet."
+          said={`No runs in ${bandForms(bandFloor, units.temp).said} yet.`}
+        />
       ) : (
         <>
           Your history in this band:{" "}

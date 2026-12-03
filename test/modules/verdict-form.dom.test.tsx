@@ -5,9 +5,8 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { drawnText } from "./spoken-text";
+import { drawnText, saidText } from "./spoken-text";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
-import type { MatcherFunction } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { JSX, ReactElement, ReactNode } from "react";
 import { useState } from "react";
@@ -1902,14 +1901,14 @@ describe("VerdictForm: the details that go missing silently", () => {
 });
 
 /**
- * The element whose whole text is `text`, across the spans inside it —
- * the headline's unit is a span of its own — and none of whose children
- * already is.
- */
-function wholeText(text: string): MatcherFunction {
-  return (_content, element) =>
-    element?.textContent === text &&
-    [...element.children].every((child) => child.textContent !== text);
+The header's part of that name: its `data-part`.
+*/
+function part(header: HTMLElement, name: string): HTMLElement {
+  const found = header.querySelector<HTMLElement>(
+    `[data-part='${CSS.escape(name)}']`,
+  );
+  if (found === null) throw new TypeError(`no ${name} in the header`);
+  return found;
 }
 
 describe("VerdictForm: the run header (round 21)", () => {
@@ -1938,15 +1937,19 @@ describe("VerdictForm: the run header (round 21)", () => {
     const header = screen.getByRole("banner");
     expect(header).toHaveAttribute("data-slot", "header");
     expect(header).toHaveAttribute("data-ground", "ink-until-wide");
-    expect(within(header).getByText("Sat Aug 29 · 6:04 AM")).toBeVisible();
-    const headline = within(header).getByText(wholeText("6.2 mi at 41°"));
+    // The dot is drawn, never said (#1126): a reader hears the day and
+    // the time, not a lone "·".
+    const when = part(header, "when");
+    expect(when).toBeVisible();
+    expect(drawnText(when)).toBe("Sat Aug 29 · 6:04 AM");
+    expect(saidText(when)).toBe("Sat Aug 29, 6:04 AM");
+    // The unit is dropped from the drawing for the temperature, but said,
+    // and said in words (#1124): "6.2 at 41°" told a reader neither miles
+    // nor kilometres, and "mi" was read as the letters.
+    const headline = part(header, "headline");
     expect(headline).toBeVisible();
-    // The unit is dropped from the drawing for the temperature, but said:
-    // "6.2 at 41°" told a reader neither miles nor kilometres.
-    expect(within(headline).getByText("mi")).toHaveClass(
-      "sr-only",
-      "normal-case",
-    );
+    expect(drawnText(headline)).toBe("6.2 at 41°");
+    expect(saidText(headline)).toBe("6.2 miles at 41 degrees");
   });
 
   it("becomes the title line at width: the question, then the run in one mono line", async () => {
@@ -1972,12 +1975,14 @@ describe("VerdictForm: the run header (round 21)", () => {
     // **In reading order, never reordered** (WCAG 1.3.2): the phone's run
     // lines come before the question in the markup, the desk's after it,
     // and each width hides the other's — no `order-*` anywhere.
-    const phoneWhen = within(header).getByText("Sat Aug 29 · 6:04 AM");
-    const phoneHeadline = within(header).getByText(wholeText("6.2 mi at 41°"));
+    const phoneWhen = part(header, "when");
+    const phoneHeadline = part(header, "headline");
     expect(phoneWhen).toHaveClass("wide:hidden");
     expect(phoneHeadline).toHaveClass("wide:hidden");
-    const deskLine = within(header).getByText(
-      wholeText("Sat Aug 29 · 6:04 AM · 6.2 mi at 41°"),
+    const deskLine = part(header, "desk-line");
+    expect(drawnText(deskLine)).toBe("Sat Aug 29 · 6:04 AM · 6.2 at 41°");
+    expect(saidText(deskLine)).toBe(
+      "Sat Aug 29, 6:04 AM, 6.2 miles at 41 degrees",
     );
     expect(deskLine).toHaveClass("hidden", "wide:block", "text-dialed-text");
     // Visual Crossing's credit closes the header at every width (D-144):
@@ -2020,8 +2025,10 @@ describe("VerdictForm: the run header (round 21)", () => {
     );
 
     const header = screen.getByRole("banner");
-    expect(within(header).getByText("6.2 mi")).toBeVisible();
-    expect(within(header).getByText("Sat Aug 29 · 11:04 AM UTC")).toBeVisible();
+    const headline = part(header, "headline");
+    expect(drawnText(headline)).toBe("6.2 mi");
+    expect(saidText(headline)).toBe("6.2 miles");
+    expect(drawnText(part(header, "when"))).toBe("Sat Aug 29 · 11:04 AM UTC");
   });
 
   it("reads the runner's own units", async () => {
@@ -2032,7 +2039,22 @@ describe("VerdictForm: the run header (round 21)", () => {
       }),
     );
 
-    expect(screen.getByText(wholeText("10.0 km at 5°"))).toBeVisible();
+    const headline = part(screen.getByRole("banner"), "headline");
+    expect(drawnText(headline)).toBe("10.0 at 5°");
+    expect(saidText(headline)).toBe("10.0 kilometres at 5 degrees");
+  });
+
+  it("says a freezing start mid-sentence, and draws its minus as one", async () => {
+    await renderWithRouter(
+      form({
+        entry: { distanceM: 9978, conditions: { ...conditions, tempC: -3 } },
+        units: { temp: "c", distance: "km" },
+      }),
+    );
+
+    const headline = part(screen.getByRole("banner"), "headline");
+    expect(drawnText(headline)).toBe("10.0 at \u{2212}3°");
+    expect(saidText(headline)).toBe("10.0 kilometres at minus 3 degrees");
   });
 
   it("reads a run with no zone of its own on the runner's, in the header and the rail (P2a-02)", async () => {

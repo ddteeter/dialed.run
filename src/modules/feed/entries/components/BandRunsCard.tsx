@@ -13,7 +13,7 @@ import { VerdictBadge } from "./VerdictBadge";
 /**
  * The band history card on A2's and A3's desk rails (round 25): the
  * runner's last runs in this band, each a row of its day, its conditions
- * and its verdict, with the pieces worn as pills beneath.
+ * and its verdict, with the pieces worn listed beneath.
  *
  * Read-only: *"Tapping a row does nothing, so 'That's it' stays the one
  * way to take a suggestion."* So the rows are text, not controls.
@@ -95,14 +95,20 @@ function BandRunRow({
           <VerdictBadge verdict={run.verdict} />
         </span>
       </span>
+      {/* A ruled list, TYPE.small, a hairline between, each name wrapping
+          whole words and never truncated (Round 62 · 353.2, #1140): the
+          outlined pills broke a long name mid-word into a lozenge. */}
       {run.pieces.length === 0 ? undefined : (
-        <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+        <ul
+          data-part="band-run-pieces"
+          className="m-0 flex list-none flex-col p-0"
+        >
           {run.pieces.map((piece) => (
             <li
               key={piece.itemId}
-              className="rounded-pill border border-ink px-2 py-1"
+              className="border-t border-hairline py-1 text-small first:border-t-0 first:pt-0"
             >
-              <Mono step="xs">{piece.name}</Mono>
+              {piece.name}
             </li>
           ))}
         </ul>
