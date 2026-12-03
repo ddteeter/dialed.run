@@ -515,6 +515,15 @@ const STRAVA_REMINDER_BODY =
   "New run on Strava. Upload its file, then add what you wore.";
 
 /**
+ * How many times one delivery decides a reminder before it leaves the
+ * job to the queue (#1408). A decision whose claim lost is decided again
+ * from what is there now, and a race settles in one or two: the bound
+ * only keeps a claim that never lands from deciding it forever, in one
+ * Worker, at the database's cost.
+ */
+const REMINDER_DECISIONS = 3;
+
+/**
  * The work the webhook used to do before it could reply. Doing it here
  * costs nothing extra: the consumer has to be idempotent regardless,
  * because queue delivery is at-least-once.
@@ -522,6 +531,7 @@ const STRAVA_REMINDER_BODY =
 async function processReminderJob(
   deps: ConsumerDeps,
   job: ReminderJob,
+  decisionsLeft = REMINDER_DECISIONS,
 ): Promise<void> {
   // Resolve the athlete first, then write both rows together.
   //
@@ -539,6 +549,13 @@ async function processReminderJob(
   // otherwise find the run paired, so no longer "unpaired", and write a
   // stale reminder and owe an email for a run already in the log.
   if (await isClaimed(deps.db, job)) return;
+  // Undecided after every decision this delivery had: the queue is the
+  // retry (law 3), and the redelivery decides it afresh.
+  if (decisionsLeft === 0) {
+    throw new Error(
+      `strava_reminder: no claim landed in ${String(REMINDER_DECISIONS)} decisions`,
+    );
+  }
 
   const [connected] = await deps.db
     .select({ userId: stravaConnections.userId })
@@ -582,7 +599,7 @@ async function processReminderJob(
     ]);
     // Decided again either way: a claim that landed stops it at its
     // first read.
-    await processReminderJob(deps, job);
+    await processReminderJob(deps, job, decisionsLeft - 1);
     return;
   }
 
@@ -645,7 +662,7 @@ async function processReminderJob(
   ]);
   // Decided again either way, as a pairing is: a claim that landed stops
   // it at its first read.
-  await processReminderJob(deps, job);
+  await processReminderJob(deps, job, decisionsLeft - 1);
 }
 
 /**

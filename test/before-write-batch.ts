@@ -11,15 +11,33 @@ import { isWriteStatement } from "../src/lib/sql/d1-session";
  * can read what it likes first. `act`'s own writes are single statements,
  * never a batch, and so never trigger it. Fires once; the spies stay
  * until the test's `vi.restoreAllMocks()`.
- *
- * D1 hands back a new statement from `bind`, so the query text is
- * recorded on both the prepared statement and every one bound from it:
- * the batch only ever sees bound ones.
  */
 export function beforeNextWriteBatch(
   act: () => Promise<unknown>,
   binding: D1Database = env.DIALED_CORE,
 ): { fired: () => boolean } {
+  let isFired = false;
+  beforeEachWriteBatch(async () => {
+    if (isFired) return;
+    isFired = true;
+    await act();
+  }, binding);
+  return { fired: () => isFired };
+}
+
+/**
+ * Runs `act` just before every batch that writes reaches D1, as
+ * `beforeNextWriteBatch` does once: for a race that a job meets again on
+ * each try (#1408).
+ *
+ * D1 hands back a new statement from `bind`, so the query text is
+ * recorded on both the prepared statement and every one bound from it:
+ * the batch only ever sees bound ones.
+ */
+export function beforeEachWriteBatch(
+  act: () => Promise<unknown>,
+  binding: D1Database = env.DIALED_CORE,
+): void {
   const queryOf = new WeakMap<D1PreparedStatement, string>();
   const prepare = binding.prepare.bind(binding);
   const batch = binding.batch.bind(binding);
@@ -34,18 +52,13 @@ export function beforeNextWriteBatch(
     queryOf.set(statement, query);
     return statement;
   });
-  let isFired = false;
   vi.spyOn(binding, "batch").mockImplementation(async (statements) => {
     const isWrites = statements.some((statement) =>
       isWriteStatement(queryOf.get(statement) ?? ""),
     );
-    if (isWrites && !isFired) {
-      isFired = true;
-      await act();
-    }
+    if (isWrites) await act();
     return batch(statements);
   });
-  return { fired: () => isFired };
 }
 
 /**
