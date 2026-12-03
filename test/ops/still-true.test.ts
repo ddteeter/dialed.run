@@ -581,12 +581,34 @@ describe("the removal reminder (#1419)", () => {
       ]);
     });
 
-    it("goes unsent once every request it counts is decided", async () => {
+    it("goes unsent once every request it counts is decided, and settles", async () => {
       const requests = [
         await requestWith("removed"),
         await requestWith("declined"),
       ];
       expect(await settleSummary(requests)).toStrictEqual([]);
+      // Settled like a skipped send: the row goes, with no failed attempt.
+      expect(await db.select({ id: outbox.id }).from(outbox)).toStrictEqual([]);
+    });
+
+    it("leaves another email that names requests as owed: only a summary is recounted", async () => {
+      const { userId } = await seedUser();
+      const mail = fakeMail();
+      const debt = oweOutbox(
+        operatorEmailMessage(
+          { to: { userId }, template: REMINDER },
+          `removal_reminder:x:${userId}`,
+          { requests: [await requestWith("removed")] },
+        ),
+      );
+      await outboxInsert(db, debt, NOW);
+      await settleOutbox(
+        db,
+        debt,
+        { operator_email: emailHandler(() => mail) },
+        quiet,
+      );
+      expect(mail.sent).toHaveLength(1);
     });
 
     it("goes as owed, with its count, when it names none (an earlier deploy's, law 9)", async () => {

@@ -487,6 +487,20 @@ describe("the 40-hour reminder", () => {
     expect(await summaries()).toStrictEqual([]);
   });
 
+  it("reminds of a report one by one past the firing's number of requests, which counts no report", async () => {
+    for (let index = 0; index < REQUEST_REMINDERS_PER_FIRING; index += 1) {
+      await request(41);
+    }
+    await reported(41);
+
+    await oweRemovalReminders(core(), NOW);
+
+    expect(await reminders()).toHaveLength(
+      2 * (REQUEST_REMINDERS_PER_FIRING + 1),
+    );
+    expect(await summaries()).toStrictEqual([]);
+  });
+
   it("runs a reopened row's clock from the reports since its last Approve, not its first report (#1466)", async () => {
     // Reported 60 hours ago, approved 45 hours ago, reported again 41
     // hours ago: due in 7 hours, not 12 hours overdue.

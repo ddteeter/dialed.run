@@ -129,17 +129,19 @@ export async function oweRemindersSince(
 /**
  * The removals reminded of one by one: every report, and the soonest due
  * requests that alerted one by one, up to `REQUEST_REMINDERS_PER_FIRING`.
+ * One pass in `due`'s order, which reads the requests soonest due first
+ * (`undecidedRemovalsDue`), so each removal is in it once.
  */
 function ownReminders(due: readonly Removal[]): readonly Removal[] {
-  const oneByOne = due.filter((removal) => removal.isOneByOne);
-  // `undecidedRemovalsDue` reads the requests soonest due first.
-  const requests = oneByOne
-    .filter((removal) => removal.kind === "request")
-    .slice(0, REQUEST_REMINDERS_PER_FIRING);
-  return [
-    ...oneByOne.filter((removal) => removal.kind === "report"),
-    ...requests,
-  ];
+  let requests = 0;
+  return due.filter((removal) => {
+    if (removal.kind === "report") return true;
+    if (requests === REQUEST_REMINDERS_PER_FIRING || !removal.isOneByOne) {
+      return false;
+    }
+    requests += 1;
+    return true;
+  });
 }
 
 /**
