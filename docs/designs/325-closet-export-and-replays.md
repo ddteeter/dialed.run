@@ -70,7 +70,7 @@ saw and lands `WHERE <field> = <seen>`, refused with
 | Tap list (O3)          | `idempotencyKey` (kind `garment`, one per piece: `<key>:<tap key>`) | key row per piece                                |
 | Paste links            | `idempotencyKey` (kind `paste`)                                     | key row; a repeat drafts nothing                 |
 | Upload a garment photo | `idempotencyKey` (kind `garment_photo`, target the version)         | key row; a late copy stores nothing              |
-| Remove a garment photo | `photoKey` as shown                                                 | `wardrobe_items.photo_key = <seen>`; gone = done |
+| Remove a garment photo | `photoKey` as shown (`photoRemovalInput`)                           | `wardrobe_items.photo_key = <seen>`; gone = done |
 | Name a piece (P2.5)    | `shown`: the brand and name the page showed                         | both columns `IS <shown>`                        |
 | File a correction      | `idempotencyKey` (kind `correction`)                                | key row, not the waiting row's column            |
 | Manual run             | `idempotencyKey`, now required (kind `run`)                         | key row; tombstone                               |
@@ -97,6 +97,40 @@ saw and lands `WHERE <field> = <seen>`, refused with
 - **Split** (coordinator, 2026-12-03): PR 2 is closet, products and
   `createItemFn`. PR 3, after 25c's PR B (#1408): `requestDeletionFn`
   and the runs rows; #1409 stays open until PR 3.
+
+### As built (PR 2)
+
+- **Where each key is minted.** F's add holds one in `AddPiece`, never
+  rotated: a save leaves the page, and a second press before it has
+  gone answers the piece the first made. The paste box rotates after a
+  paste lands, since the box then takes the next. A photo's key is one
+  a picked file (`useKeyPerFile`, `src/ui`), so Try again resends it and
+  a file picked after a refusal, which uploads at once, has its own;
+  garment detail's Replace sends one too, as F's upload does.
+- **What a repeat answers.** A paste answers the count the first
+  drafted (its key's target) and the lines that stay in the box as they
+  stand now. A photo answers the version the first stored. A correction
+  answers nothing, as before.
+- **Remove photo** sends `storedPhotoOf(item).photoKey` (the edit form's
+  `photo.stored`, garment detail's well) as `photoRemovalInput`. The
+  removal's clear is `guarded`; a miss reads the piece again: no photo
+  is a Remove done, anything else `changedSinceLoaded()`. Garment detail
+  re-reads the page on that refusal (`whileFresh`); F keeps its fields,
+  and its band says why.
+- **Naming** sends `shown` from the offer, and each answer carries the
+  piece's new brand and name, so a brand-only piece's next naming holds
+  what the page shows. A piece that no longer reads as shown is
+  answered when it already holds this press's name (compared through
+  `normalizeIdentity`, since a link may spell the brand as the
+  catalogue does), and refused otherwise; the write itself is held to
+  `shown`, so a rename between the read and the write is caught too.
+- **Internal callers.** `uploadItemPhoto`'s key, `removeItemPhoto`'s
+  `shown` and `nameItem`'s `shown` stay optional for the tests and
+  sweeps that call them directly; every server function parses them as
+  required.
+- **The replay check** now reads a sub-module's own `inputs.ts`
+  (closet's drafts) and closet's `inputs.ts` for the named validator
+  `garmentPhotoFrom` (`test/architecture/verification-class.test.ts`).
 
 ## Issues
 

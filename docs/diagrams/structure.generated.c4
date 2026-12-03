@@ -228,6 +228,7 @@ model {
   cf.app.closet -[imports]-> cf.app.enrichment
   cf.app.closet -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet -[wiring]-> cf.app.notifications
+  cf.app.closet -[imports]-> cf.app.ops.createKeys
   cf.app.closet -[imports]-> cf.app.ops.limits
   cf.app.closet -[imports]-> cf.app.ops.outbox
   cf.app.closet -[imports]-> cf.app.ops.sentry
@@ -236,6 +237,7 @@ model {
   cf.app.closet -[imports]-> cf.app.safety.rules
   cf.app.closet -[imports]-> cf.app.safety.screening
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
+  cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
   cf.app.dispatch -[imports]-> cf.app.account.access
   cf.app.dispatch -[imports]-> cf.app.account.exportBuild
@@ -383,6 +385,7 @@ model {
   cf.app.ops.speed -[imports]-> cf.app.ops.sentry
   cf.app.products -[wiring]-> cf.app.auth
   cf.app.products -[imports]-> cf.app.notifications
+  cf.app.products -[imports]-> cf.app.ops.createKeys
   cf.app.products -[imports]-> cf.app.ops.limits
   cf.app.products -[imports]-> cf.app.safety.rules
   cf.app.runs -[wiring]-> cf.app.auth
