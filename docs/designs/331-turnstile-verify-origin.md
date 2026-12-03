@@ -28,10 +28,10 @@ this over a spec-level retry (2026-12-03, on #1501).
   secret is Cloudflare's always-pass test secret, which accepts every token
   anyway. Anything else asks Cloudflare, a value that is not a string
   included. So the variable cannot point the bot check at a host that
-  always says yes, and a real secret is never sent anywhere else. The Garmin stub server also answers
-  `/turnstile/v0/siteverify`, and `pointServerAtStub` writes the origin
-  into the e2e vars file, for dev and preview alike. Nothing in `ci.yml`
-  or `wrangler.jsonc` changes.
+  always says yes, and a real secret is never sent anywhere else. The
+  Garmin stub server also answers `/turnstile/v0/siteverify`, and
+  `pointServerAtStub` writes the origin into the e2e vars file, for dev
+  and preview alike. Nothing in `ci.yml` or `wrangler.jsonc` changes.
 - `known-user.ts`'s retry of an API sign-up refused by Turnstile goes:
   that refusal was the network, and the network is no longer in the path.
 
