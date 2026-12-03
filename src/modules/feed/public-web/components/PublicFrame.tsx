@@ -2,19 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
-import { verdictLabel, type VerdictValue } from "../../../../lib/contracts";
 import {
   MARKETING_INVITE_URL,
   MARKETING_ORIGIN,
 } from "../../../../lib/marketing";
-import {
-  ACTION_PILL,
-  Icon,
-  INK_PILL_INLINE,
-  Mono,
-  Page,
-  verdictHue,
-} from "../../../../ui";
+import { ACTION_PILL, Icon, INK_PILL_INLINE, Mono, Page } from "../../../../ui";
 import { SignedOutFrame } from "../../../../ui/SignedOutFrame";
 
 /**
@@ -425,23 +417,6 @@ function PieceList<Piece extends { readonly name: string }>({
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * A verdict as a chip in its T2 hue, or nothing for a kit with none.
- */
-export function VerdictChip({
-  verdict,
-}: Readonly<{ verdict: VerdictValue | undefined }>) {
-  if (verdict === undefined) return;
-  return (
-    <span
-      data-part="verdict-chip"
-      className={`rounded-pill border px-2 py-1 ${verdictHue(verdict)}`}
-    >
-      <Mono step="xs">{verdictLabel(verdict)}</Mono>
-    </span>
   );
 }
 

@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
+import { Mono, Spoken, VerdictChip, WeatherAttribution } from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import type { PublicKit, PublicPiece } from "../public-kit-shape";
 
@@ -10,7 +10,6 @@ import {
   PieceSection,
   RunnerFrame,
   type OpenWebPageProps,
-  VerdictChip,
 } from "./PublicFrame";
 
 /**

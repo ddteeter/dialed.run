@@ -18,6 +18,7 @@ import {
   QUIET_PILL,
   Spoken,
   WeatherAttribution,
+  VerdictChip,
 } from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import { tagLabel } from "../chips";
@@ -34,7 +35,6 @@ import { PhotoPager } from "./PhotoPager";
 import type { DeletePhotoProps } from "./RetractEntry";
 import { UsefulButton } from "./UsefulButton";
 import type { SetUsefulFn } from "./useful-reaction";
-import { VerdictBadge } from "./VerdictBadge";
 import { BackToFeed } from "../../following/components/BackToFeed";
 import { runZoneOf } from "../../../../lib/dates";
 
@@ -303,7 +303,9 @@ function RunStrip({
             <Spoken {...pace} />
           </Mono>
         )}
-        {showBadge ? <VerdictBadge verdict={entry.verdict} /> : undefined}
+        {showBadge ? (
+          <VerdictChip verdict={entry.verdict} part="verdict-badge" />
+        ) : undefined}
       </div>
       {conditions === undefined ? undefined : (
         <ConditionsCell cell={conditions} />

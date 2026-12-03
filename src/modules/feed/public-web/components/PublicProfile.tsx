@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
-import { Mono, WeatherAttribution } from "../../../../ui";
+import { Mono, VerdictChip, WeatherAttribution } from "../../../../ui";
 import type { RotationPiece } from "../../../closet";
 import {
   moreKits,
@@ -14,7 +14,6 @@ import {
   PieceSection,
   RunnerFrame,
   type OpenWebPageProps,
-  VerdictChip,
 } from "./PublicFrame";
 
 /**

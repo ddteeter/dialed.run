@@ -304,9 +304,14 @@ describe("EntryDetail: the run strip", () => {
 
   it("carries the badge when there is a verdict, and loses it when there is none", async () => {
     await renderFeedScreen(detail({ overrides: { verdict: -1 } }));
-    expect(
-      part("run-strip")?.querySelector('[data-part="verdict-badge"]'),
-    ).toHaveTextContent("A bit cold");
+    const badge = part("run-strip")?.querySelector(
+      '[data-part="verdict-badge"]',
+    );
+    expect(badge).toHaveTextContent("A bit cold");
+    // The T2 chip, cold pink, as /kit draws it: no outlined pill
+    // (Round 62 · 361.5).
+    expect(badge).toHaveClass("bg-action", "text-accent-ink");
+    expect(badge).not.toHaveClass("border-ink");
   });
 
   it("has no badge on an entry nobody judged", async () => {
