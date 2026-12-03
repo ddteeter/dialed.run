@@ -61,9 +61,10 @@ function DenyDomainForm({
   const [reason, setReason] = useState("");
   const [asked, setAsked] = useState<string | undefined>();
   const focusCancel = useFocusWhen(true);
-  // One key for every try of a denial, and a fresh one once it lands or
-  // the form is edited (law 8b, #1405): an edited form is another press,
-  // which the first press's key would answer as done.
+  // One key for every try of a denial, and a fresh one once the form is
+  // edited (law 8b, #1405): an edited form is another press, which the
+  // first press's key would answer as done. A denial that lands clears
+  // both fields, so the next press is an edit, with a key of its own.
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
@@ -75,7 +76,6 @@ function DenyDomainForm({
     successMessage: (site) => `${site} denied.`,
     labels: LABELS,
     onSuccess: async (site) => {
-      rotate();
       setDomain("");
       setReason("");
       setAsked(undefined);
