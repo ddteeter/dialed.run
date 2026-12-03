@@ -213,8 +213,11 @@ function answeredOrRefused(
   shown: ShownName,
 ): WardrobeItemRow {
   const name = model === "" ? shown.name : model;
+  // A press's naming always leaves a brand, so a piece with none does not
+  // hold it.
   const isThisName =
-    normalizeIdentity(row.brand ?? "") === normalizeIdentity(brand) &&
+    row.brand !== null &&
+    normalizeIdentity(row.brand) === normalizeIdentity(brand) &&
     normalizeIdentity(row.name) === normalizeIdentity(name);
   if (isThisName) return row;
   throw changedSinceLoaded();
@@ -222,9 +225,10 @@ function answeredOrRefused(
 
 /**
  * The naming's write: held to the name shown when there is one, so a
- * rename that lands after the read above makes it miss, and the press is
- * answered as one the page was behind on (or as a repeat, when a copy of
- * it was what landed).
+ * rename that lands after the read above makes it miss. The piece is read
+ * again either way and answered as `answeredOrRefused` says: it holds
+ * this press's name when this write or a copy of it landed, and is
+ * refused when a rename beat it.
  */
 async function writtenName(
   db: PrimaryCoreDb,
@@ -238,7 +242,7 @@ async function writtenName(
   const { userId, itemId, values, held } = write;
   if (held === undefined) return updateOwnedItem(db, userId, itemId, values);
   const { shown } = held;
-  const landed = await db
+  await db
     .update(wardrobeItems)
     .set(values)
     .where(
@@ -247,10 +251,8 @@ async function writtenName(
         sql`${wardrobeItems.brand} IS ${shown.brand}`,
         eq(wardrobeItems.name, shown.name),
       ),
-    )
-    .returning({ id: wardrobeItems.id });
-  const row = await getOwnedItem(db, userId, itemId);
-  return landed.length > 0 ? row : answeredOrRefused(row, held, shown);
+    );
+  return answeredOrRefused(await getOwnedItem(db, userId, itemId), held, shown);
 }
 
 /**

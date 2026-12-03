@@ -774,6 +774,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     await user.upload(fileInput(), png());
     await user.click(screen.getByRole("button", { name: "Remove" }));
     reloaded({ stored: STORED });
+
+    // The photo read since is shown, as the save keeps it.
+    expect(well()).toHaveAttribute("data-state", "filled");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {

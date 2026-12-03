@@ -122,8 +122,10 @@ saw and lands `WHERE <field> = <seen>`, refused with
   what the page shows. A piece that no longer reads as shown is
   answered when it already holds this press's name (compared through
   `normalizeIdentity`, since a link may spell the brand as the
-  catalogue does), and refused otherwise; the write itself is held to
-  `shown`, so a rename between the read and the write is caught too.
+  catalogue does), and refused otherwise, before it resolves any
+  product; the write itself is held to `shown`, so a rename between the
+  read and the write is caught too, and every held write's answer is
+  that same comparison on the piece read after it.
 - **Before anything shared.** An Add answers its key before the product
   is resolved (`createItemWithProduct`), so a late copy of a deleted
   piece's Add publishes no brand or product; a draft whose key already
@@ -132,7 +134,12 @@ saw and lands `WHERE <field> = <seen>`, refused with
 - **Kept keys.** A refile keeps the waiting correction's first key on its
   row (a key from before the deploy has no row of its own); F's Remove
   keeps the photo key shown when it was pressed, not the one the page
-  reads at the save.
+  reads at the save, and keeps none when it only let go of a held
+  photo, so a stored photo the page reads after that is shown and kept.
+- **The closet's order.** `listItems` orders by rowid, the order pieces
+  were added. It had no ORDER BY, and with the tap list's pieces keyed
+  `<key>:<slug>` the planner read the key index, so the closet and P2.5
+  listed them alphabetically.
 - **Left open** (second-model review): a paste's count of what it asked
   for (#1502), an allowance spent before the key is claimed (#1503), and
   naming's value hold across a restore (#1504).

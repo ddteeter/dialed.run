@@ -123,7 +123,7 @@ export async function pasteDrafts(
   if (answered !== undefined) {
     return repeatedPaste(db, userId, press.text, Number(answered));
   }
-  const { links, notLinks, overCap } = linesOf(press.text);
+  const { links } = linesOf(press.text);
   const { fresh, room } = await roomFor(db, userId, links);
 
   // Monotonic, so one paste's drafts, which share a second, list in the
@@ -145,7 +145,7 @@ export async function pasteDrafts(
     db.insert(closetDrafts).values(chunk).onConflictDoNothing(),
   );
   const targetId = String(rows.length);
-  const made = await runGuarded(db, [
+  await runGuarded(db, [
     // First, so a copy of this press racing past the read above finds the
     // key taken and drafts nothing.
     ...guarded(
@@ -155,16 +155,15 @@ export async function pasteDrafts(
     ),
     ...inserts,
   ]);
-  if (!made.ok) {
-    // A copy of this press drafted first: its key is there now.
-    const twin = await keyedTarget(db, keyed);
-    return repeatedPaste(db, userId, press.text, Number(twin));
-  }
-  return {
-    drafted: rows.length,
-    notLinks,
-    noRoom: [...fresh.slice(room), ...overCap],
-  };
+  // Answered through the key whether this press drafted or a copy of it
+  // did first (a miss rolled this one back): its count, and the lines
+  // that stay in the box as they stand now.
+  return repeatedPaste(
+    db,
+    userId,
+    press.text,
+    Number(await keyedTarget(db, keyed)),
+  );
 }
 
 /**

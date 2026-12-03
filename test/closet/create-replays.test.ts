@@ -172,8 +172,26 @@ describe("an Add as the server function makes it", () => {
     const again = await createItemWithProduct(db(), userId, named, key);
 
     expect(first.productId).not.toBeNull();
+    expect(first.origin).toBe("manual");
     expect(again).toStrictEqual(first);
     expect(await brandsNamed(brand)).toHaveLength(1);
+  });
+
+  it("asks for no product on a repeat, whatever it carries", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const first = await createItemWithProduct(db(), userId, shirt, key);
+    const brand = `Brand${newUlid()}`;
+    const other = garmentSchema.parse({
+      category: "top",
+      name: "Rover",
+      brand,
+    });
+
+    const again = await createItemWithProduct(db(), userId, other, key);
+
+    expect(again).toStrictEqual(first);
+    expect(await brandsNamed(brand)).toStrictEqual([]);
   });
 });
 

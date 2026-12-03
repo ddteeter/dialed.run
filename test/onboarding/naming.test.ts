@@ -21,6 +21,8 @@ import { beforeNextWrite } from "../before-write-batch";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { GARMENT_BRAND_MAX, GARMENT_NAME_MAX } from "../../src/lib/contracts";
 import { uniqueName } from "../unique-name";
+import { brands, wardrobeItems } from "../../src/db/schema-core";
+import { eq } from "drizzle-orm";
 
 function coreDb() {
   return primaryCoreDb();
@@ -66,6 +68,30 @@ the other had been created by a test above.
 */
 function uniqueBrand() {
   return uniqueName("Brand");
+}
+
+/**
+Whether the shared catalogue holds a brand of this name.
+*/
+async function hasBrandNamed(name: string): Promise<boolean> {
+  const rows = await coreDb()
+    .select({ id: brands.id })
+    .from(brands)
+    .where(eq(brands.name, name));
+  return rows.length > 0;
+}
+
+/**
+Another tab's change to the piece, as it lands in the row.
+*/
+async function changedElsewhere(
+  itemId: string,
+  values: Partial<Pick<typeof wardrobeItems.$inferInsert, "brand" | "name">>,
+) {
+  await coreDb()
+    .update(wardrobeItems)
+    .set(values)
+    .where(eq(wardrobeItems.id, itemId));
 }
 
 beforeEach(async () => {
@@ -283,6 +309,80 @@ describe("nameItem, held to the name shown (#1407, design 325)", () => {
       ),
     ).rejects.toStrictEqual(changedSinceLoaded());
     expect(await getOwnedItem(coreDb(), userId, itemId)).toStrictEqual(later);
+  });
+
+  it("answers a repeat of a naming with a model, once it landed", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const identity = { brand: uniqueBrand(), model: "Intraknit 200" };
+    const first = await nameItem(coreDb(), userId, itemId, identity, shown);
+
+    const again = await nameItem(coreDb(), userId, itemId, identity, shown);
+
+    expect(again).toStrictEqual(first);
+  });
+
+  it.each([
+    ["its brand", { brand: "Elsewhere" }],
+    ["its name", { name: "Wool tee" }],
+  ] as const)(
+    "refuses a press after another tab changed %s, before it makes any shared row",
+    async (_what, change) => {
+      const { userId, itemId, shown } = await shownOffer();
+      await changedElsewhere(itemId, change);
+      const brand = uniqueBrand();
+
+      await expect(
+        nameItem(
+          coreDb(),
+          userId,
+          itemId,
+          { brand, model: "Intraknit 200" },
+          shown,
+        ),
+      ).rejects.toStrictEqual(changedSinceLoaded());
+
+      expect(await hasBrandNamed(brand)).toBe(false);
+    },
+  );
+
+  it("refuses a late copy after a rename to another model of the same brand", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const brand = uniqueBrand();
+    await nameItem(
+      coreDb(),
+      userId,
+      itemId,
+      { brand, model: "Classic 150" },
+      shown,
+    );
+
+    await expect(
+      nameItem(
+        coreDb(),
+        userId,
+        itemId,
+        { brand, model: "Intraknit 200" },
+        shown,
+      ),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+  });
+
+  it("refuses a press whose brand another tab cleared since", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const brand = uniqueBrand();
+    const named = await nameItem(coreDb(), userId, itemId, { brand }, shown);
+    const shownNow = { brand: named.brand, name: named.name };
+    await changedElsewhere(itemId, { brand: NOTHING });
+
+    await expect(
+      nameItem(
+        coreDb(),
+        userId,
+        itemId,
+        { brand, model: "Intraknit 200" },
+        shownNow,
+      ),
+    ).rejects.toStrictEqual(changedSinceLoaded());
   });
 
   it("refuses when a rename lands while it is on its way, and writes nothing", async () => {

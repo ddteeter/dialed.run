@@ -413,6 +413,20 @@ describe("GarmentDetail: the photo", () => {
     expect(uploadPhoto).not.toHaveBeenCalled();
   });
 
+  it("opens no step when the picker is dismissed", async () => {
+    const step = vi.fn<NonNullable<Props["renderPhotoStep"]>>();
+    await renderWithRouter(
+      garment({
+        overrides: photographed(),
+        props: { renderPhotoStep: step },
+      }),
+    );
+
+    fileInput().dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(step).not.toHaveBeenCalled();
+  });
+
   it("shows why a photo was refused, and does not reload", async () => {
     const user = userEvent.setup();
     const { router } = await renderWithRouter(

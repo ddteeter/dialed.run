@@ -422,12 +422,9 @@ export async function removeItemPhoto(
   */
   shown?: string,
 ): Promise<void> {
-  const { photoKey } = await getOwnedItem(db, userId, itemId);
-  if (shown !== undefined) {
-    // No photo: a Remove that already landed, done.
-    if (photoKey === null) return;
-    if (photoKey !== shown) throw changedSinceLoaded();
-  }
+  // Not the runner's piece: not found. Whether it still shows `shown` is
+  // the batch's to say, below, so a stale press writes nothing.
+  await getOwnedItem(db, userId, itemId);
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
   // batch-unguarded -- unguarded only for a Remove that names no photo: a
   // repeat finds none to clear, the review's settle and the debt beside it
@@ -462,8 +459,8 @@ export async function removeItemPhoto(
     outboxInsert(db, debt),
   ]);
   if (!written.ok) {
-    // Read again: a Remove that beat this one is this Remove done, and a
-    // Replace is a photo this press never saw.
+    // Read again: no photo is a Remove done (this one's twin, or one from
+    // another tab), and any other is a photo this press never saw.
     const now = await getOwnedItem(db, userId, itemId);
     if (now.photoKey === null) return;
     throw changedSinceLoaded();

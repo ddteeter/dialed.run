@@ -253,6 +253,27 @@ describe("filing a correction (R48·129)", () => {
     expect(rows.map((row) => row.value)).toStrictEqual(["heavy"]);
   });
 
+  it("answers a late copy of a refile's press as done, though only its key's row knows it", async () => {
+    // The waiting row keeps the first press's key, so the refile's is on
+    // no row; its piece has left the product since.
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await file(ada, productId, "weight", "light");
+    const refile = newUlid();
+    await file(ada, productId, "weight", "heavy", { idempotencyKey: refile });
+    await core()
+      .update(wardrobeItems)
+      .set({ productId: NOTHING })
+      .where(eq(wardrobeItems.id, ada.garmentId));
+
+    await expect(
+      file(ada, productId, "weight", "heavy", { idempotencyKey: refile }),
+    ).resolves.toBeUndefined();
+
+    const rows = await rowsOf(ada.userId);
+    expect(rows.map((row) => row.value)).toStrictEqual(["heavy"]);
+  });
+
   it("answers a key a filing before the deploy kept only on its row", async () => {
     const { productId } = await product();
     const ada = await owner(productId);

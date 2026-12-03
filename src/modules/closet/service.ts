@@ -354,14 +354,19 @@ export async function answeredBy(
   userId: string,
   itemId: string | undefined,
 ): Promise<WardrobeItemRow> {
-  const [piece] =
-    itemId === undefined
-      ? []
-      : await db
-          .select()
-          .from(wardrobeItems)
-          .where(ownedBy(wardrobeItems, { id: itemId, userId }))
-          .limit(1);
+  // A key the batch found and this read does not (its account went in
+  // between) reads `IS NULL`, which no piece is: refused like a gone one.
+  const none = sql`NULL`;
+  const [piece] = await db
+    .select()
+    .from(wardrobeItems)
+    .where(
+      and(
+        eq(wardrobeItems.userId, userId),
+        sql`${wardrobeItems.id} IS ${itemId ?? none}`,
+      ),
+    )
+    .limit(1);
   if (piece === undefined) throw changedSinceLoaded();
   return piece;
 }
