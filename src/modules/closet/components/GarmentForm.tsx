@@ -702,11 +702,12 @@ export function GarmentForm({
     </form>
   );
 
+  const status = well.removal.status || form.status;
   const primary = (
     <>
       {/* The one status region, outside both views: the sentence that
           says the photo did not go up is written as the fields leave. */}
-      <FormStatus>{well.removal.status || form.status}</FormStatus>
+      <FormStatus>{status}</FormStatus>
       {/* The back link's row ends in the phone's bell (Design 169.1). */}
       <div className="flex items-center justify-between">
         {back}
@@ -719,6 +720,7 @@ export function GarmentForm({
         well={well}
         onSaved={onSaved}
         fieldsView={fieldsView}
+        status={status}
       />
       {/* W3, as a sheet over whichever view picked the photo (round 28
           #5: "the closet form and AttachKit use the same sheet"). */}
@@ -749,6 +751,10 @@ interface HeadingAndViewProps {
   well: HeldGarmentPhoto;
   onSaved: GarmentFormProps["onSaved"];
   fieldsView: JSX.Element;
+  /**
+  What the screen's status region is saying now.
+  */
+  status: string;
 }
 
 function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
@@ -767,6 +773,7 @@ function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
           well={props.well}
           refused={refused}
           onSaved={props.onSaved}
+          isHeard={props.status === PHOTO_NOT_SAVED}
         />
       )}
     </>
@@ -780,10 +787,15 @@ function RefusedPhotoView({
   well,
   refused,
   onSaved,
+  isHeard,
 }: Readonly<{
   well: HeldGarmentPhoto;
   refused: NonNullable<HeldGarmentPhoto["refused"]>;
   onSaved: GarmentFormProps["onSaved"];
+  /**
+  Whether the status region is saying the band's sentence now (#1123).
+  */
+  isHeard: boolean;
 }>): JSX.Element {
   return (
     <SavedPhotoRefused
@@ -801,6 +813,7 @@ function RefusedPhotoView({
       />
       <PhotoRefused
         refusal={refused}
+        isHeard={isHeard}
         onRetry={() => {
           void well.finish(refused.itemId);
         }}

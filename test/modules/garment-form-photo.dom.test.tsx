@@ -487,6 +487,55 @@ describe("GarmentForm: a picked photo", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("draws the band's sentence hidden while the status says it, and back once it does not (#1123)", async () => {
+    // The owner's rule (2026-12-03): heard once, from the region; the
+    // drawn copy returns to a reader the moment the region moves on.
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    renderForm({
+      photo: {
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+        renderStep: (file, onReady, _announce, onCancel) => (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                onReady(file);
+              }}
+            >
+              Use this photo
+            </button>
+            <button type="button" onClick={onCancel}>
+              Cancel
+            </button>
+          </>
+        ),
+      },
+    });
+
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Use this photo" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Photo not added");
+    const drawn = screen.getByText("Garment saved, photo didn't. Try again?", {
+      selector: "[data-part='failure-band'] span",
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Garment saved, photo didn't. Try again?",
+      );
+    });
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+
+    // Pick another, then Cancel W3: the step's close clears the region
+    // (#1117), and the band's sentence is a reader's again.
+    await user.upload(screen.getByLabelText("Pick another"), png("other.png"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(drawn).not.toHaveAttribute("aria-hidden");
+  });
+
   it("names a piece with no brand by its name alone", async () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");

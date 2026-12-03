@@ -1,14 +1,7 @@
 import type { JSX } from "react";
 
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import { BAND_PILL, BAND_SECONDARY_PILL, Mono } from "../../../ui";
-
-/**
- * What the band says when the garment saved and its photo did not — the
- * owner's words (task 122), kept by round 26 #4. Both halves are true at
- * once, so the sentence says both.
- */
-export const PHOTO_NOT_SAVED = "Garment saved, photo didn't. Try again?";
+import { BAND_PILL, BAND_SECONDARY_PILL, Drawn, Mono } from "../../../ui";
 
 /**
  * Why the photo did not go up, and whether the same file could.
@@ -21,6 +14,13 @@ export interface PhotoRefusal {
   reason: string;
   canRetry: boolean;
 }
+
+/**
+ * What the band says when the garment saved and its photo did not — the
+ * owner's words (task 122), kept by round 26 #4. Both halves are true at
+ * once, so the sentence says both.
+ */
+export const PHOTO_NOT_SAVED = "Garment saved, photo didn't. Try again?";
 
 /**
  * Round 26 #4's band under F's well, once the garment is saved and its
@@ -39,13 +39,22 @@ export interface PhotoRefusal {
  * both were field-radius rectangles. GUESS (design 241): with no Try
  * again, Pick another is the band's only button and takes the ink pill,
  * since a hairline pill is never alone (R54·167.1).
+ *
+ * **The sentence is heard once** (#1123, the owner's rule of 2026-12-03):
+ * the form's status region says it as the fields leave, so the drawn copy
+ * is hidden from a reader while the region is saying it, and only then.
  */
 export function PhotoRefused({
   refusal,
+  isHeard,
   onRetry,
   onFiles,
 }: Readonly<{
   refusal: PhotoRefusal;
+  /**
+  Whether the screen's status region is saying `PHOTO_NOT_SAVED` now.
+  */
+  isHeard: boolean;
   onRetry: () => void;
   onFiles: (files: FileList | null) => void;
 }>): JSX.Element {
@@ -56,7 +65,9 @@ export function PhotoRefused({
       className="flex flex-col items-start gap-3 border border-ink p-4"
     >
       <Mono step="xs">Photo not added</Mono>
-      <span className="text-body">{PHOTO_NOT_SAVED}</span>
+      <Drawn isHeard={isHeard} className="text-body">
+        {PHOTO_NOT_SAVED}
+      </Drawn>
       <span className="text-small text-label">{refusal.reason}</span>
       <div className="flex flex-wrap gap-2">
         {refusal.canRetry ? (
