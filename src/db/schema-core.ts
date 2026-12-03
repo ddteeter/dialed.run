@@ -1294,7 +1294,14 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
     // What the key made (designs 321, 324). A TS enum only: SQLite holds
     // no CHECK on it, so a new kind needs no migration.
     kind: text("kind", {
-      enum: ["entry", "entry_photo", "block", "domain_deny"],
+      enum: [
+        "entry",
+        "entry_photo",
+        "block",
+        "domain_deny",
+        // A closet piece, by F's add, a draft's add or a tap (design 325).
+        "garment",
+      ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     targetId: text("target_id").notNull(),

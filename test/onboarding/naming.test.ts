@@ -31,7 +31,7 @@ function coreDb() {
  */
 async function seededCloset(keys: string[]) {
   const userId = newUlid();
-  await addFromTapList(coreDb(), userId, { keys });
+  await addFromTapList(coreDb(), userId, { keys, idempotencyKey: newUlid() });
   return userId;
 }
 

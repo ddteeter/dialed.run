@@ -445,6 +445,7 @@ describe("tap-list", () => {
     const userId = newUlid();
     const created = await addFromTapList(db(), userId, {
       keys: ["tee", "shorts-5"],
+      idempotencyKey: newUlid(),
     });
     expect(created).toHaveLength(2);
     for (const item of created) {
@@ -456,6 +457,7 @@ describe("tap-list", () => {
     const userId = newUlid();
     const created = await addFromTapList(db(), userId, {
       keys: ["beanie", "not-a-real-key"],
+      idempotencyKey: newUlid(),
     });
     expect(created).toHaveLength(1);
   });
@@ -468,6 +470,7 @@ describe("tap-list", () => {
     const userId = newUlid();
     const created = await addFromTapList(db(), userId, {
       keys: ["beanie", "beanie", "tee", "beanie"],
+      idempotencyKey: newUlid(),
     });
 
     expect(created).toHaveLength(2);

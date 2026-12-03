@@ -77,7 +77,15 @@ export async function addFromTapList(
     const found = findEntry(key);
     if (!found) continue;
     const parsed = garmentSchema.parse(found.garment);
-    created.push(await createItem(db, userId, parsed, "taplist"));
+    created.push(
+      await createItem(
+        db,
+        userId,
+        parsed,
+        "taplist",
+        `${selection.idempotencyKey}:${key}`,
+      ),
+    );
   }
   return created;
 }

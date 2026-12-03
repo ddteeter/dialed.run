@@ -314,6 +314,7 @@ describe("a name the catalogue cannot take", () => {
       const userId = await runner();
       const [row] = await addFromTapList(db(), userId, {
         keys: ["merino-base"],
+        idempotencyKey: newUlid(),
       });
       if (row === undefined) throw new Error("the tap list made nothing");
 
@@ -334,7 +335,10 @@ describe("a name the catalogue cannot take", () => {
     // row reads as the new name, and carries no product of the old one's,
     // as an edit's save does (`withResolvedProduct`).
     const userId = await runner();
-    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    const [row] = await addFromTapList(db(), userId, {
+      keys: ["merino-base"],
+      idempotencyKey: newUlid(),
+    });
     if (row === undefined) throw new Error("the tap list made nothing");
     const linked = await nameItem(db(), userId, row.id, {
       brand: uniqueName("Brand"),
@@ -388,7 +392,10 @@ describe("updateItemWithProduct", () => {
 describe("the naming step takes the same count", () => {
   it("names a brand alone as typed, past the count, with no brand row", async () => {
     const userId = await runner();
-    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    const [row] = await addFromTapList(db(), userId, {
+      keys: ["merino-base"],
+      idempotencyKey: newUlid(),
+    });
     if (row === undefined) throw new Error("the tap list made nothing");
     await atTheCount(userId);
     const brand = uniqueName("Named brand");
@@ -402,7 +409,10 @@ describe("the naming step takes the same count", () => {
 
   it("names a model as typed, past the count, with no product", async () => {
     const userId = await runner();
-    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    const [row] = await addFromTapList(db(), userId, {
+      keys: ["merino-base"],
+      idempotencyKey: newUlid(),
+    });
     if (row === undefined) throw new Error("the tap list made nothing");
     await atTheCount(userId);
     const brand = uniqueName("Named brand");
@@ -417,7 +427,10 @@ describe("the naming step takes the same count", () => {
 
   it("makes the brand row while within the count", async () => {
     const userId = await runner();
-    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    const [row] = await addFromTapList(db(), userId, {
+      keys: ["merino-base"],
+      idempotencyKey: newUlid(),
+    });
     if (row === undefined) throw new Error("the tap list made nothing");
     const brand = uniqueName("Within brand");
 
@@ -434,6 +447,7 @@ describe("the tap list", () => {
 
     const made = await addFromTapList(db(), userId, {
       keys: ["merino-base"],
+      idempotencyKey: newUlid(),
     });
 
     expect(made).toHaveLength(1);
@@ -470,7 +484,10 @@ describe("the link a confirmation owes, past the count", () => {
 
   it("stops at a brand named alone too, and makes no brand row", async () => {
     const userId = await runner(false);
-    const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+    const [row] = await addFromTapList(db(), userId, {
+      keys: ["merino-base"],
+      idempotencyKey: newUlid(),
+    });
     if (row === undefined) throw new Error("the tap list made nothing");
     const brand = uniqueName("Owed alone");
     await nameItem(db(), userId, row.id, { brand });

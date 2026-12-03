@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 
+import { ulidSchema } from "../ids";
+
 // ---- Onboarding / profile -------------------------------------------------
 
 /** UI: +2 "always freezing" … −2 "sweating in a t-shirt at 40°".
@@ -228,5 +230,8 @@ export const tapListSelectionSchema = z.object({
   keys: z
     .array(z.string())
     .min(1, { message: "Tap what you own, or skip for now." }),
+  // One per press (law 8b; #1407, design 325), each tapped piece keyed by
+  // it and its own tap key, so a late copy makes no piece twice.
+  idempotencyKey: ulidSchema,
 });
 export type TapListSelection = z.infer<typeof tapListSelectionSchema>;
