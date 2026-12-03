@@ -14,7 +14,8 @@ Styling (#1135, #1140):
 - **RUNS-01, DS2's outfit cell.** Each verdict segment holds the longest
   single word unseen (DIALED) instead of the longest label, and its words
   wrap (A BIT / COLD), as 236a draws them. The five stay equal and the
-  column narrows. The outfit cell wraps instead of truncating, so
+  column narrows. Each button floors at `min-w-min`, because `target`'s
+  44px min-width would otherwise replace the grid's min-content floor. The outfit cell wraps instead of truncating, so
   "Same as Sat, Oct 24?" is never cut, and the date never breaks.
 - **353.1, DS2's picked row.** At the desk it gets an inset 2px ring in
   `--ink` over the tint, and its date is set at 600.
@@ -32,7 +33,7 @@ Styling (#1135, #1140):
 - **RUNS-06, A2's tiles.** The hatch well gets `px-2 text-center`.
 - **RUNS-07, treadmill.** No change. tokens.js allows uppercase at
   MONO.xs and sm only, and R55·233 names no exception, so the contract's
-  mixed-case `lg` stands. This goes to the coordinator to confirm.
+  mixed-case `lg` stands (the coordinator agreed, 2026-12-03).
 - **RUNS-08, "[IMPORTED] ›".** The space becomes U+00A0. A flex item
   drops a leading space, and it does not drop a no-break space.
 
@@ -40,11 +41,15 @@ Accessibility:
 
 - **#1123 (owner, 2026-12-03: one rule).** A1 already has one region,
   `Told`. ParsedCard's own `FormStatus` goes, and its retime sentences
-  go through the step's `say`. The strip's "Parsed · file" copies the
-  status sentence, so it is drawn only (`aria-hidden`). It stays as
-  Replace's description, and focus lands on the headline. On a file the
-  well refuses, the drawn message is hidden too, and it stays the
-  field's description.
+  go through the step's `say`. Drawn copy that repeats the status is
+  hidden only while the region holds that sentence (the coordinator's
+  shape, shared with 26d's `Drawn` wrapper, which replaces the local one
+  after design 330). The strip's "Parsed · file" is hidden while the
+  region says "Parsed …" and heard again once a retime sentence replaces
+  it. It stays Replace's description, and focus lands on the headline.
+  The receipt's "Already logged" kicker works the same way. A refused
+  file's drawn message is FileWell's (`src/ui`, 26a's), so it is left to
+  that lane.
 - **#1124.** A3's `RunHeader` and A1's `Headline` say "6.2 miles" through
   `measuredLine`'s said half.
 - **#1125.** "That's it" gets `aria-describedby={fromId}`. A1's Replace
@@ -91,7 +96,6 @@ main first.
 
 ## Open questions
 
-- Owner wording (asked in one dialog): R's "Kit" said, "Five states.",
-  the backlog legend's said lines, and A1's "Wrong time?" line.
-- Coordinator: RUNS-07 (contract over board), and whether 26d's #1123
-  helper replaces the local A1 change.
+None. The owner answered the wording in one dialog (2026-12-03, recorded
+on #1128 and in the delta file). The coordinator confirmed RUNS-07 and
+the #1123 shape.
