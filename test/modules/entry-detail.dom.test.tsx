@@ -464,6 +464,13 @@ describe("EntryDetail: the photos", () => {
     ]);
     expect(screen.getByText("1 / 2")).toHaveClass("font-mono");
     expect(screen.getByText("2 / 2")).toBeVisible();
+    // Each photo is a list item, so a reader already hears "1 of 2": the
+    // counter is drawn only (#1124).
+    const counters = document.querySelectorAll('[data-part="photo-counter"]');
+    expect(counters).toHaveLength(2);
+    for (const counter of counters) {
+      expect(counter).toHaveAttribute("aria-hidden", "true");
+    }
   });
 
   it("gives a lone photo no counter (round 35 #53c)", async () => {

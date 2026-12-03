@@ -128,7 +128,9 @@ function BarAsks({
  * margin keeps the first word on the content edge.
  */
 const FOOTER_LINKS = [
-  { to: "/privacy", label: "Privacy" },
+  // The policy's name everywhere else; Settings' "Privacy" is the
+  // settings (owner, 2026-12-03, #1128).
+  { to: "/privacy", label: "Privacy policy" },
   { to: "/terms", label: "Terms" },
   { to: "/copyright", label: "Copyright" },
   { to: "/open-source", label: "Open source" },

@@ -167,10 +167,17 @@ describe("PhotoCounter", () => {
 
   it("says its place bottom right, in ink on a --ground chip", () => {
     render(<PhotoCounter index={1} count={3} />);
-    const text = screen.getByText("2 / 3");
+    // Drawn "2 / 3", said "Photo 2 of 3" (owner, 2026-12-03, #1124): a
+    // reader heard "2 slash 3".
+    const drawn = screen.getByText("2 / 3");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.nextElementSibling).toHaveTextContent(/^Photo 2 of 3$/u);
+    expect(drawn.nextElementSibling).toHaveClass("sr-only");
+    const text = drawn.parentElement;
     expect(text).toHaveClass("text-mono-xs");
-    expect(text.parentElement).toHaveAttribute("data-part", "photo-counter");
-    expect(text.parentElement).toHaveClass(
+    expect(text?.parentElement).not.toHaveAttribute("aria-hidden");
+    expect(text?.parentElement).toHaveAttribute("data-part", "photo-counter");
+    expect(text?.parentElement).toHaveClass(
       "absolute",
       "right-3",
       "bottom-3",
@@ -180,6 +187,14 @@ describe("PhotoCounter", () => {
       "py-1",
       "text-ink",
     );
+  });
+
+  it("is drawn only in a list, whose position already says it", () => {
+    render(<PhotoCounter index={0} count={2} isListed />);
+    const chip = screen.getByText("1 / 2").closest("[data-part]");
+    expect(chip).toHaveAttribute("data-part", "photo-counter");
+    expect(chip).toHaveAttribute("aria-hidden", "true");
+    expect(chip).toHaveTextContent(/^1 \/ 2$/u);
   });
 });
 

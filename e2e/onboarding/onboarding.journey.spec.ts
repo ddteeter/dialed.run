@@ -374,5 +374,5 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await page.getByRole("link", { name: "Settings" }).first().click();
   await expect(
     page.getByRole("link", { name: /^Privacy New runs/u }),
-  ).toContainText("New runs shared · Not counted", { timeout: 15_000 });
+  ).toContainText("New runs shared · Not counted in totals", { timeout: 15_000 });
 });

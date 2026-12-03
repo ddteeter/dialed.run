@@ -1,6 +1,6 @@
 import { useCallback, useState, type JSX, type ReactNode } from "react";
 
-import { Mono } from "../../../../ui";
+import { Mono, Spoken } from "../../../../ui";
 
 /**
  * Where a posted photo sits, and what it shows while it loads or when it
@@ -107,19 +107,37 @@ export function PhotoSlot({
  * A photo's place among several, bottom right in ink on a `--ground`
  * chip: the same on the card, D and the public tile (R55·207). Absent for
  * a lone photo (round 35 #53c).
+ *
+ * **Said "Photo 1 of 2"** (owner, 2026-12-03, #1124), where "1 / 2" was
+ * read "1 slash 2". In a list of the photos (D's pager, `/kit`'s) the
+ * list's own position already says it, so there it is drawn only.
  */
 export function PhotoCounter({
   index,
   count,
-}: Readonly<{ index: number; count: number }>): JSX.Element | undefined {
+  isListed = false,
+}: Readonly<{
+  index: number;
+  count: number;
+  isListed?: boolean | undefined;
+}>): JSX.Element | undefined {
   if (count < 2) return;
+  const place = String(index + 1);
   return (
     <span
       data-part="photo-counter"
+      aria-hidden={isListed ? true : undefined}
       className="absolute right-3 bottom-3 rounded-pill bg-ground px-2 py-1 text-ink"
     >
       <Mono step="xs">
-        {String(index + 1)} / {String(count)}
+        {isListed ? (
+          `${place} / ${String(count)}`
+        ) : (
+          <Spoken
+            shown={`${place} / ${String(count)}`}
+            said={`Photo ${place} of ${String(count)}`}
+          />
+        )}
       </Mono>
     </span>
   );

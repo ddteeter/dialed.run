@@ -293,8 +293,12 @@ describe("the public kit, signed out", () => {
       "border-b",
       "border-hairline",
       "py-2",
-      "font-semibold",
     );
+    // FEED-05: 600 is the name's; the type word stays MONO.xs's own
+    // weight, as on D's row (R55·212).
+    expect(row).not.toHaveClass("font-semibold");
+    expect(screen.getByText("Old black beanie")).toHaveClass("font-semibold");
+    expect(linked.closest("li > span")).toHaveClass("font-semibold");
     expect(row?.parentElement).toHaveClass("border-t", "border-hairline");
   });
 
@@ -462,7 +466,7 @@ describe("the public kit, signed out", () => {
         .getAllByRole("link")
         .map((each) => each.textContent),
     ).toStrictEqual([
-      "Privacy",
+      "Privacy policy",
       "Terms",
       "Copyright",
       "Open source",

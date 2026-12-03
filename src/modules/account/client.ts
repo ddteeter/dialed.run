@@ -6,6 +6,7 @@
  * commit. A component imports these files directly, never this door.
  */
 export {
+  ACCOUNT_SECTION_BACKS,
   ACCOUNT_SECTION_TITLES,
   accessConfirmSearch,
   DELETE_REAUTH_RETURN,

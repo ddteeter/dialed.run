@@ -65,7 +65,10 @@ export function privacyRowValue(
   current: Pick<CurrentSettings, "defaultAudience" | "countInTotals">,
 ): string {
   const share = audienceWord[current.defaultAudience];
-  const totals = current.countInTotals ? "Counted in totals" : "Not counted";
+  // Both halves say what they are about (owner, 2026-12-03, #1128).
+  const totals = current.countInTotals
+    ? "Counted in totals"
+    : "Not counted in totals";
   return `New runs ${share} · ${totals}`;
 }
 

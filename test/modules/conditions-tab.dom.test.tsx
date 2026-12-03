@@ -607,6 +607,11 @@ describe("ConditionsTab: matched", () => {
     expect(block()).toHaveTextContent(
       "Same conditions · Feels [41–46°] · damp · 3 days",
     );
+    // FEED-02: each "·" is bound to the words after it and "3 days" is
+    // one phrase, so a phone never breaks "3" from "days" (R55·204).
+    expect(block().querySelector(":scope [aria-hidden]")?.textContent).toBe(
+      "Same conditions\u{A0}· Feels [41–46°]\u{A0}· damp\u{A0}· 3\u{A0}days",
+    );
     expect(
       screen.getByText(
         "Same conditions, feels like 41 to 46 degrees, damp, 3 days",

@@ -31,6 +31,7 @@ import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
 interface Coords {
@@ -308,13 +309,18 @@ export function SameConditionsEyebrow({
   );
   return (
     <Mono step="xs">
+      {/* Each "·" bound to the words after it, and the window one phrase
+          (FEED-02, R55·204): a phone never breaks "3" from "days". */}
       <span aria-hidden="true">
-        Same conditions · Feels{" "}
+        Same conditions{BOUND_SEPARATOR}Feels{" "}
         <Bracketed step="xs">
           {formatTempRange(band.minC, band.maxC, units.temp)}
-        </Bracketed>{" "}
-        · {PRECIP_WORD[band.precip]}
-        {windowDays === undefined ? undefined : ` · ${String(windowDays)} days`}
+        </Bracketed>
+        {BOUND_SEPARATOR}
+        {PRECIP_WORD[band.precip]}
+        {windowDays === undefined
+          ? undefined
+          : `${BOUND_SEPARATOR}${String(windowDays)}\u{A0}days`}
       </span>
       <span className="sr-only normal-case">{said}</span>
     </Mono>

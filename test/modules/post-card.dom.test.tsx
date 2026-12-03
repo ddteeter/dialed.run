@@ -150,9 +150,11 @@ describe("PostCard: order and absence", () => {
       "/feed/photo/user/01/a.jpg",
     );
     // It carries only the counter, in mono, saying how many D has.
-    const counter = within(post).getByText("1 / 2");
+    const counter = within(post).getByText("1 / 2").parentElement;
     expect(counter).toHaveClass("text-mono-xs");
-    expect(counter.parentElement).toHaveClass(
+    // The card shows one photo of two, and says so (#1124).
+    expect(within(post).getByText("Photo 1 of 2")).toHaveClass("sr-only");
+    expect(counter?.parentElement).toHaveClass(
       "absolute",
       "right-3",
       "bottom-3",

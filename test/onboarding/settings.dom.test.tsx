@@ -287,7 +287,7 @@ describe("the index (U1/N)", () => {
       "Run reminders in the app only",
     );
     expect(row(/^Privacy New/u)).toHaveTextContent(
-      /^PrivacyNew runs private · Not counted$/u,
+      /^PrivacyNew runs private · Not counted in totals$/u,
     );
     expect(row(/^How you run/u)).toHaveTextContent(
       "Currently very warm, −4° offset",
@@ -300,7 +300,7 @@ describe("the index (U1/N)", () => {
   it("states both Privacy settings on its row, each its own way (round 38 #61b)", () => {
     expect(
       privacyRowValue({ defaultAudience: "runners", countInTotals: false }),
-    ).toBe("New runs shared · Not counted");
+    ).toBe("New runs shared · Not counted in totals");
     expect(
       privacyRowValue({ defaultAudience: "private", countInTotals: true }),
     ).toBe("New runs private · Counted in totals");
@@ -460,6 +460,15 @@ describe("the sub-pages", () => {
       "href",
       "/account/terms",
     );
+  });
+
+  it("goes back to Account from Account's own pages (Round 62 · 361.2)", async () => {
+    await renderWithRouter(<SettingsBack to="account" />);
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute(
+      "href",
+      "/account/sign-in",
+    );
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
   });
 
   it("picks the sub-page's way back", async () => {

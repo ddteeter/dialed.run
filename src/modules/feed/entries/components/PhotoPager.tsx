@@ -131,7 +131,7 @@ export function PhotoPager({
                 shape="portrait"
                 part="photo-slot"
                 className="w-full desk:h-full desk:w-auto"
-                overlay={<PhotoCounter index={page} count={count} />}
+                overlay={<PhotoCounter index={page} count={count} isListed />}
               >
                 {deletePhoto === undefined ? undefined : (
                   <DeletePhoto

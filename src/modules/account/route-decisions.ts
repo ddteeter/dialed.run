@@ -348,6 +348,20 @@ export const ACCOUNT_SECTION_TITLES: Readonly<Record<AccountSection, string>> =
   };
 
 /**
+ * Where each section's back link goes (Round 62 · 361.2): Account and
+ * Notifications are Settings' own rows; email and password are rows on
+ * Account, so they go back to it.
+ */
+export const ACCOUNT_SECTION_BACKS: Readonly<
+  Record<AccountSection, "settings" | "account">
+> = {
+  "sign-in": "settings",
+  email: "account",
+  password: "account",
+  notifications: "settings",
+};
+
+/**
  * X1 for a page with nothing to show, by the same marker
  * `accountSectionOrNotFound` throws.
  */
