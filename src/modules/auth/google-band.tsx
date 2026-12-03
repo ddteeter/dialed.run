@@ -42,6 +42,11 @@ export function GoogleBand({
       message={band.message}
       onRetry={isRefusal ? undefined : onRetry}
       retryRef={retryRef}
+      // #1123: heard once. Google's band is drawn only while it is the
+      // band the page's region says (one band at a time, R55·177, and
+      // `authStatus` says Google's whenever the form's is not drawn), so
+      // its words are always the region's to say.
+      isHeard
     />
   );
 }

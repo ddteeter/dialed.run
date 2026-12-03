@@ -57,6 +57,13 @@ export interface FormFailure {
     | "unconfirmed"
     | "refused";
   message: string;
+  /**
+   * Whether the screen's status region is saying this failure now, as
+   * `useFormSubmit` holds it: its band's words are then hidden from a
+   * reader (#1123), and come back on the first input, which clears the
+   * sentence (R-179).
+   */
+  isHeard?: boolean | undefined;
 }
 
 /**
@@ -505,7 +512,19 @@ function useStatus(formRef: RefObject<HTMLFormElement | null>) {
     };
   }, [isSayingFailure, formRef]);
 
-  return { status, setStatus, setFailureSaid };
+  return { status, setStatus, setFailureSaid, isSayingFailure };
+}
+
+/**
+ * The failure as its band draws it: heard while the status region says it
+ * (#1123). Field by field: a failure is a plain object today, and a spread
+ * would drop the `message` of one that is ever an Error.
+ */
+function heardAs(
+  failure: FormFailure | undefined,
+  isHeard: boolean,
+): FormFailure | undefined {
+  return failure === undefined ? undefined : { kind: failure.kind, message: failure.message, isHeard };
 }
 
 export function useFormSubmit<TSchema extends z.ZodType, TResult>({
@@ -526,7 +545,8 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
   );
   const [failure, setFailure] = useState<FormFailure | undefined>();
   const formRef = useRef<HTMLFormElement>(null);
-  const { status, setStatus, setFailureSaid } = useStatus(formRef);
+  const { status, setStatus, setFailureSaid, isSayingFailure } =
+    useStatus(formRef);
   const summaryRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
@@ -695,6 +715,8 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     ],
   );
 
+  const heardFailure = heardAs(failure, isSayingFailure);
+
   const summaryRows: SummaryRow[] = Object.entries(fieldErrors).map(
     ([name, message]) => ({ name, label: labels?.[name] ?? name, message }),
   );
@@ -720,7 +742,7 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     announce: setStatus,
     pending,
     fieldErrors,
-    failure,
+    failure: heardFailure,
     status,
     summaryRows,
     summaryRef,

@@ -346,8 +346,17 @@ export function authStatus({
   google: ControlFailure | undefined;
 }>): string {
   const said = (status === "" ? undefined : band) ?? google;
-  if (said !== undefined) return `${said.kicker}. ${said.message}`;
+  if (said !== undefined) return bandSaid(said);
   return status.startsWith(CONTRACT_OPENER)
     ? `${AUTH_KICKER}.${status.slice(CONTRACT_OPENER.length)}`
     : status;
+}
+
+/**
+ * A band's words as the status region says them: the kicker, then the
+ * message. A band is heard through the region while the region says this
+ * (#1123), so its drawn words are hidden then (`FailureBand`'s `isHeard`).
+ */
+export function bandSaid(band: ControlFailure): string {
+  return `${band.kicker}. ${band.message}`;
 }
