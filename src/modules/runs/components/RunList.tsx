@@ -318,6 +318,10 @@ function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
  * and said (round 52 #158), on one line that truncates rather than wraps.
  * While the weather is asked for, the line starts with its breathing
  * brackets, flush left like every other line (N1-14).
+ *
+ * **The distance is drawn and not said** (#1128): the row's link name
+ * already says it, so two runs on one day differ, and hearing it again on
+ * this line was noise. Only the lead is said.
  */
 function MetaLine({
   run,
@@ -336,7 +340,7 @@ function MetaLine({
           align="start"
         />
         <span aria-hidden="true">·</span>
-        <Spoken {...measuredLine([distance], units)} />
+        <span aria-hidden="true">{measuredLine([distance], units).shown}</span>
       </Mono>
     );
   }
@@ -347,12 +351,14 @@ function MetaLine({
       step="sm"
       className={`min-w-0 truncate ${isReading ? "text-dialed-text" : "text-label"}`}
     >
-      <Spoken
-        {...measuredLine(
-          lead === undefined ? [distance] : [lead, distance],
-          units,
-        )}
-      />
+      {lead === undefined ? (
+        <span aria-hidden="true">{measuredLine([distance], units).shown}</span>
+      ) : (
+        <Spoken
+          shown={measuredLine([lead, distance], units).shown}
+          said={measuredLine([lead], units).said}
+        />
+      )}
     </Mono>
   );
 }
@@ -454,8 +460,14 @@ function Marks({ run }: Readonly<{ run: RunSummary }>): JSX.Element {
           {verdict.label}
         </Mono>
       )}
+      {/* Drawn KIT, said "Kit logged" (#1128, the owner's words,
+          2026-12-03): heard alone, the bare word said little. */}
       <Mono step="xs" className="text-label">
-        {run.entryId === undefined ? "No kit" : "Kit"}
+        {run.entryId === undefined ? (
+          "No kit"
+        ) : (
+          <Spoken shown="Kit" said="Kit logged" />
+        )}
       </Mono>
     </div>
   );
