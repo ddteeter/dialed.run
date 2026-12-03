@@ -28,7 +28,7 @@ import type { PrefillCandidate } from "../../src/modules/feed/attach/prefill";
 import { TERMS_NOT_ACCEPTED_CODE } from "../../src/lib/auth-signal";
 import { maxPhotosPerEntry } from "../../src/lib/photo-constraints";
 import type { PhotoStep } from "../../src/ui";
-import { ACTION_PRIMARY, TermsRefusalAnswer } from "../../src/ui";
+import { ACTION_PRIMARY, MONO_CLASS, TermsRefusalAnswer } from "../../src/ui";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 import { atWidth, expectBellEnding, withBell } from "./feed-fixtures";
@@ -779,6 +779,14 @@ describe("AttachKit: most likely", () => {
     expect(change).toHaveAccessibleDescription(
       "Most likely · from feels 39° damp, Fri Aug 14",
     );
+    // That's it, the card's primary, is described by the same line
+    // (#1125): heard alone it did not say what it takes.
+    const accept = screen.getByRole("button", { name: "That’s it" });
+    expect(accept).toHaveTextContent(/^That’s it$/u);
+    expect(accept).toHaveAttribute("aria-describedby", from.id);
+    expect(accept).toHaveAccessibleDescription(
+      "Most likely · from feels 39° damp, Fri Aug 14",
+    );
     await user.click(change);
     expect(screen.getByText("6.2 mi · 41°F damp · 1 piece")).toBeVisible();
   });
@@ -855,6 +863,20 @@ describe("AttachKit: the closet picker", () => {
     const list = region("kit-list");
     expect(within(list).getByText("Tops · 2 of 3 match")).toBeVisible();
     expect(within(list).getByText("Bottoms · 1 of 1 match")).toBeVisible();
+    // Each category's count line is an h3 under "From the closet" (#1127,
+    // the owner's call: no visual change), so a reader moves by heading
+    // from one category to the next instead of walking every tile.
+    expect(
+      within(list)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toStrictEqual(["Tops · 2 of 3 match", "Bottoms · 1 of 1 match"]);
+    const tops = within(list).getByRole("heading", {
+      level: 3,
+      name: "Tops · 2 of 3 match",
+    });
+    expect(tops).toHaveClass("m-0", "font-normal");
+    expect(tops.firstElementChild).toHaveClass(...MONO_CLASS.xs.split(" "));
     // The conditions filter is on: the singlet has no history at feels 37°.
     expect(within(list).queryByRole("button", { name: "Singlet" })).toBeNull();
     // Hands and head are a chip, not a row.
@@ -948,6 +970,9 @@ describe("AttachKit: the closet picker", () => {
     expect(tile).toHaveClass("w-18", "flex-col");
     const well = tile.querySelector("[data-part='tile-well']");
     expect(well).toHaveClass("photo-hatch", "size-18", "rounded-field");
+    // The word centred in the 72, inset from its edges (Round 55 · 239;
+    // #1135 RUNS-06): "L/S CREW" ran edge to edge, "SPORTS / BRA" flush left.
+    expect(well).toHaveClass("px-2", "text-center");
     expect(well).toHaveAttribute("aria-hidden", "true");
     expect(well).toHaveTextContent(/^Top$/u);
     expect(well).not.toHaveClass("bg-photo");
