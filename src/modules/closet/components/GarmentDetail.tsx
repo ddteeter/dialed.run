@@ -699,15 +699,21 @@ export type CorrectionActions = Pick<
 function CompositionSection({
   detail,
   correction,
+  labelId,
 }: Readonly<{
   detail: Detail;
   correction: CorrectionActions | undefined;
+  /**
+  The page's h1, the piece's name, which describes WRONG? (#1125).
+  */
+  labelId: string;
 }>): JSX.Element | undefined {
   const { item, composition } = detail;
   const words = attributeWords(detail.effective, item);
   const wrong =
     correction === undefined || item.productId === null ? undefined : (
       <WrongLink
+        labelId={labelId}
         subject={{
           productId: item.productId,
           garmentId: item.id,
@@ -766,9 +772,11 @@ function CompositionSection({
  * a sent one's receipt is not what the next press finds.
  */
 function WrongLink({
+  labelId,
   subject,
   actions,
 }: Readonly<{
+  labelId: string;
   subject: CorrectionSheetProps["subject"];
   actions: CorrectionActions;
 }>): JSX.Element {
@@ -779,6 +787,10 @@ function WrongLink({
       <button
         type="button"
         data-part="wrong"
+        // Described by the piece, as Edit, Retire and Delete are (#1125):
+        // alone after Works at, the bare word sounded like a challenge to
+        // the range.
+        aria-describedby={labelId}
         onClick={() => {
           setOpened((count) => count + 1);
         }}
@@ -935,7 +947,11 @@ export function GarmentDetail({
 
       <Stats detail={detail} units={units} />
 
-      <CompositionSection detail={detail} correction={correction} />
+      <CompositionSection
+        detail={detail}
+        correction={correction}
+        labelId={labelId}
+      />
 
       <PairsWith detail={detail} />
 

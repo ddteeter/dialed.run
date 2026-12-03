@@ -472,6 +472,12 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     await renderWithRouter(element);
     const wrong = screen.getByRole("button", { name: "Wrong?" });
     expect(wrong.closest("section")).toHaveTextContent("Made of");
+    // #1125: described by the piece, as Edit, Retire and Delete are, so
+    // it is heard as about this piece, not as a challenge to the line
+    // before it.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(wrong).toHaveAttribute("aria-describedby", heading.id);
+    expect(wrong).toHaveAccessibleDescription(heading.textContent);
     expect(actions.loadContext).not.toHaveBeenCalled();
     fireEvent.click(wrong);
     expect(

@@ -302,7 +302,8 @@ function ProductKicker({
   if (context === undefined) return;
   return (
     <Mono step="xs" className="text-muted">
-      {context.brandName} · {context.productName}
+      {context.brandName} <span aria-hidden="true">·</span>{" "}
+      {context.productName}
     </Mono>
   );
 }
@@ -414,8 +415,7 @@ function CorrectionReceipt({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {
   return (
-    <SheetReceipt part="correction-receipt" onDone={onDone}
-    >
+    <SheetReceipt part="correction-receipt" onDone={onDone}>
       <p className="m-0 text-body">
         We&apos;ll let you know here when it&apos;s fixed or if we keep it as it
         is.

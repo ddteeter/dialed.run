@@ -94,6 +94,16 @@ describe("NowGoRun", () => {
     expect(numbers).toEqual(["01", "02", "03"]);
   });
 
+  it("keeps the numbers drawn only (#1126)", async () => {
+    // The list position already says one of three: "01" after it is
+    // noise.
+    await renderScreen();
+    const list = screen.getByRole("list");
+    for (const row of within(list).getAllByRole("listitem")) {
+      expect(row.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
   it("draws three completed steps, one per onboarding step, as the steps do (#630 F-09)", async () => {
     // The handle, the city, the tap list. All filled, because arriving here is the end —
     // which is also why it is decoration rather than a progressbar.

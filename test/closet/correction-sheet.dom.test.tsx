@@ -20,6 +20,17 @@ import type { ConfirmGate } from "../../src/ui";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 
+/**
+ * The product kicker, by its whole drawn text: its dot is a span of its
+ * own, hidden from a reader (#1126), so the words are not one text node.
+ */
+function kicker(text: string) {
+  return (_content: string, element: Element | null): boolean =>
+    element?.tagName === "SPAN" &&
+    element.querySelector("[aria-hidden='true']") !== null &&
+    element.textContent === text;
+}
+
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
   return spyOnCarry(await importOriginal());
@@ -76,7 +87,11 @@ describe("WRONG?'s sheet (R48·129)", () => {
         "This fixes it for every runner. Your own garment keeps what you entered.",
       ),
     ).toBeVisible();
-    expect(await screen.findByText("Janji · AFO Middle Layer")).toBeVisible();
+    const named = await screen.findByText(kicker("Janji · AFO Middle Layer"));
+    expect(named).toBeVisible();
+    // #1126: the dot is drawn, not said: "Janji, AFO Middle Layer".
+    const dot = within(named).getByText("·");
+    expect(dot).toHaveAttribute("aria-hidden", "true");
     expect(loadContext).toHaveBeenCalledWith({ data: { productId: PRODUCT } });
   });
 
@@ -138,7 +153,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
   it("quotes what the product says now on the value's label", async () => {
     const user = userEvent.setup();
     renderSheet();
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Weight" }));
     expect(
       screen.getByRole("combobox", { name: "It says Mid. It should say" }),
@@ -229,7 +244,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
           ],
         }),
     });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Weight" }));
     expect(screen.getByRole("combobox")).toHaveValue("light");
     expect(
@@ -380,11 +395,13 @@ describe("WRONG?'s sheet, closer", () => {
     rerender(sheet(true, PRODUCT));
     expect(loadContext).toHaveBeenCalledWith({ data: { productId: PRODUCT } });
     rerender(sheet(true, OTHER));
-    expect(await screen.findByText("Janji · Other Jacket")).toBeVisible();
+    expect(
+      await screen.findByText(kicker("Janji · Other Jacket")),
+    ).toBeVisible();
     first.resolve(CONTEXT);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(screen.queryByText("Janji · AFO Middle Layer")).toBeNull();
-    expect(screen.getByText("Janji · Other Jacket")).toBeVisible();
+    expect(screen.queryByText(kicker("Janji · AFO Middle Layer"))).toBeNull();
+    expect(screen.getByText(kicker("Janji · Other Jacket"))).toBeVisible();
   });
 
   it("opens a field with none waiting empty, whatever was typed or waits elsewhere", async () => {
@@ -399,7 +416,7 @@ describe("WRONG?'s sheet, closer", () => {
           ],
         }),
     });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Name" }));
     const name = screen.getByRole("textbox", { name: /It should say/u });
     expect(name).toHaveValue("");
@@ -434,7 +451,7 @@ describe("WRONG?'s sheet, closer", () => {
       "",
     );
     read.resolve({ ...CONTEXT, waiting });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     expect(screen.getByRole("textbox", { name: /It should say/u })).toHaveValue(
       "AFO Jacket",
     );
@@ -456,7 +473,7 @@ describe("WRONG?'s sheet, closer", () => {
       ...CONTEXT,
       waiting: [{ field: "name", value: "AFO Jacket", createdAt: 1 }],
     });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     expect(screen.getByRole("textbox", { name: /It should say/u })).toHaveValue(
       "My Jacket",
     );
@@ -476,7 +493,7 @@ describe("WRONG?'s sheet, closer", () => {
           waiting: [{ field: "name", value: "AFO Jacket", createdAt: 1 }],
         }),
     });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Name" }));
     const name = screen.getByRole("textbox", { name: /It should say/u });
     expect(name).toHaveValue("AFO Jacket");
@@ -496,7 +513,7 @@ describe("WRONG?'s sheet, closer", () => {
           ],
         }),
     });
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Weight" }));
     const weight = screen.getByRole("combobox");
     expect(within(weight).getAllByRole("option")[0]).toHaveProperty(
@@ -510,7 +527,7 @@ describe("WRONG?'s sheet, closer", () => {
   it("opens fabric with none waiting on its placeholder", async () => {
     const user = userEvent.setup();
     renderSheet();
-    await screen.findByText("Janji · AFO Middle Layer");
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
     await user.click(screen.getByRole("radio", { name: "Fabric" }));
     expect(
       within(screen.getByRole("combobox")).getAllByRole("option")[0],
