@@ -137,12 +137,8 @@ export async function sendDeletionLink(
 ): Promise<SendResult> {
   const { userId, seenBannedAt } = press;
   const account = await closedAccountOf(db, userId);
-  if (
-    account?.bannedAt !== seenBannedAt ||
-    (await pendingDeletionOf(db, userId)) !== undefined
-  ) {
-    throw changedSinceLoaded();
-  }
+  // A scheduled deletion is refused by the claim's hold, below.
+  if (account?.bannedAt !== seenBannedAt) throw changedSinceLoaded();
   const expiresAt = now + DELETION_LINK_TTL_S;
   // Read before the claim (#1277), which needs nothing from it: a read
   // that fails then leaves no link behind it.
