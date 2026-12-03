@@ -1,9 +1,9 @@
 # Design: 325 closet export and replays
 
-> Wave 25, lane 25d. Two PRs. PR 1 (#1442, #1211, #1212) builds on 24b's
-> bulk paste (#1421, design 319). PR 2 (#1407, #1409) builds on 25c's
-> `ops/create-keys` (design 324) and starts once 25c's PR A merges; its
-> section below is filled in then.
+> Wave 25, lane 25d. Three PRs. PR 1 (#1442, #1211, #1212; merged as
+> #1499) builds on 24b's bulk paste (#1421, design 319). PR 2 (#1407,
+> `createItemFn` of #1409) builds on 25c's `ops/create-keys` (design 324,
+> #1500). PR 3 (the rest of #1409) follows 25c's PR B (#1408).
 
 ## Problem
 
@@ -37,8 +37,8 @@ call that cannot succeed (#1212).
 
 ## Contract touches
 
-- Schema changes: **none** (PR 1). PR 2 may need core 0010 for a
-  backfill: asked of the coordinator before generating.
+- Schema changes: **none**. PR 2 adds `idempotency_keys.kind` values,
+  a TS enum with no CHECK (design 324), so no migration.
 - New route files: none. New bindings/queues/crons: **none**.
 - Screens: none changed. The export ZIP gains `drafts.csv`.
 
@@ -54,16 +54,53 @@ call that cannot succeed (#1212).
 - `test/enrichment/fetch-page.test.ts`: "fails on a refusal with an empty
   key, which is how an unset secret arrives, and asks nobody else".
 
-## PR 2 (#1407, #1409)
+## PR 2 (#1407, #1409's `createItemFn`) and PR 3 (the rest of #1409)
 
-Filled in when 25c's PR A merges: the create replays on 25c's
-`keyedTarget`/`keyRow`, the ControlRefusal "This changed since the page
-loaded." (designs 321, 324), and `requestDeletionFn` and the runs rows
-after 25c's PR B (#1408).
+On 25c's `ops/create-keys` (design 324): a create's key goes in
+`idempotency_keys` (new `kind`s, a TS enum: no SQL), written first in the
+create's batch, `guarded`, so it outlives what it made. A repeat answers
+as the first did and writes nothing. An update carries what the screen
+saw and lands `WHERE <field> = <seen>`, refused with
+`changedSinceLoaded()` and re-read through `whileFresh`.
+
+| press                  | input carries                                                       | held to                                          |
+| ---------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
+| Add a piece (F)        | `idempotencyKey`, now required (kind `garment`)                     | key row; tombstone                               |
+| Add a draft (24b)      | the draft's id, as today, as the key                                | key row (kind `garment`)                         |
+| Tap list (O3)          | `idempotencyKey` (kind `garment`, one per piece: `<key>:<tap key>`) | key row per piece                                |
+| Paste links            | `idempotencyKey` (kind `paste`)                                     | key row; a repeat drafts nothing                 |
+| Upload a garment photo | `idempotencyKey` (kind `garment_photo`, target the version)         | key row; a late copy stores nothing              |
+| Remove a garment photo | `photoKey` as shown                                                 | `wardrobe_items.photo_key = <seen>`; gone = done |
+| Name a piece (P2.5)    | `shown`: the brand and name the page showed                         | both columns `IS <shown>`                        |
+| File a correction      | `idempotencyKey` (kind `correction`)                                | key row, not the waiting row's column            |
+| Manual run             | `idempotencyKey`, now required (kind `run`)                         | key row; tombstone                               |
+| Upload a run file      | `idempotencyKey` (kind `run_file`)                                  | key row; tombstone                               |
+| Import from Garmin     | `idempotencyKey` (kind `garmin_run`)                                | key row; tombstone                               |
+| Delete account         | `idempotencyKey` (kind `deletion`)                                  | key row; after Keep, a late copy is refused      |
+
+- **Old keys.** Each table keeps its own key column and UNIQUE index
+  and still writes it, so a late copy of a create made before the deploy
+  is still caught while its row stands. Each delete keeps the row's key
+  in the same batch (as `photoKeyKept` does), so it outlives the row
+  without a backfill. No migration (coordinator, 2026-12-03). The keep
+  functions sit in `ops/create-keys`, which owns `idempotency_keys`, so
+  `eslint/table-owners.ts` is untouched; if the lint disagrees, stop and
+  ask.
+- **A repeat whose target is gone** (the piece deleted, the run deleted):
+  refused with `changedSinceLoaded()`. A retry the runner sees came back
+  from a page that is now out of date.
+- **Required keys.** F's add and the manual run already send a key
+  (tests pin that each form mints one on mount and resends it). A press
+  that newly takes one (tap list, paste, garment photo) from a tab open
+  across the deploy sends none and is refused at the parse; a reload
+  mints one (as designs 322 and 324).
+- **Split** (coordinator, 2026-12-03): PR 2 is closet, products and
+  `createItemFn`. PR 3, after 25c's PR B (#1408): `requestDeletionFn`
+  and the runs rows; #1409 stays open until PR 3.
 
 ## Issues
 
-- Closes (PR 1): #1442, #1211, #1212. (PR 2): #1407, #1409.
+- Closes (PR 1): #1442, #1211, #1212. (PR 2): #1407. (PR 3): #1409.
 - Opens: none yet.
 
 ## Open questions
