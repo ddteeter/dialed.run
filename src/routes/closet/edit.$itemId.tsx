@@ -66,7 +66,12 @@ function EditGarmentPage() {
         heading={`Edit ${detail.item.name}`}
         tempUnit={units.temp}
         back={<BackToCloset />}
-        rail={{ nearby, reread: () => nearbyBut(detail.item.id) }}
+        rail={{
+          nearby,
+          reread: () => nearbyBut(detail.item.id),
+          // See all counts the piece where C shows it (CLOSET-01).
+          edited: detail.item,
+        }}
         initial={formValuesFromItem(detail.item, detail.effective)}
         stored={{
           errors: storedLinkErrors(detail.item, detail.linkDetail),

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { drawnText, saidText } from "./spoken-text";
+import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -87,6 +88,54 @@ function card(
       tempUnit={tempUnit}
     />,
   );
+}
+
+/**
+`count` copies of each view, each with an id of its own.
+*/
+function copies(
+  views: readonly ClosetItemView[],
+  count: number,
+): ClosetItemView[] {
+  return views.flatMap((view) =>
+    Array.from({ length: count }, (_, copy) =>
+      itemView({
+        ...view,
+        item: { ...view.item, id: `${view.item.id}${String(copy)}` },
+      }),
+    ),
+  );
+}
+
+/**
+The card for Outer, under a router so its link can render.
+*/
+async function linkedCard({
+  pieces,
+  edited,
+}: Readonly<{
+  pieces: readonly ClosetItemView[];
+  edited?: ComponentProps<typeof AlreadyInCloset>["edited"];
+}>) {
+  const rootRoute = createRootRoute({
+    component: () => (
+      <AlreadyInCloset
+        tempUnit="c"
+        category="top"
+        type="halfZip"
+        group="outer"
+        pieces={pieces}
+        edited={edited}
+        typed={NOTHING_TYPED}
+      />
+    ),
+  });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/closet/new"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
 }
 
 function rows(): HTMLElement[] {
@@ -344,34 +393,11 @@ describe("AlreadyInCloset", () => {
   });
 
   it("shows five, and closes on See all, to C on the group (248)", async () => {
-    const pieces = [harrier, rover, quarterZip].flatMap((view) =>
-      [1, 2].map((copy) =>
-        itemView({
-          ...view,
-          item: { ...view.item, id: `${view.item.id}${String(copy)}` },
-        }),
-      ),
-    );
-    const rootRoute = createRootRoute({
-      component: () => (
-        <AlreadyInCloset
-          tempUnit="c"
-          category="top"
-          type="halfZip"
-          group="outer"
-          pieces={pieces}
-          typed={NOTHING_TYPED}
-        />
-      ),
-    });
-    const router = createRouter({
-      routeTree: rootRoute,
-      history: createMemoryHistory({ initialEntries: ["/closet/new"] }),
-    });
-    await router.load();
-    render(<RouterProvider router={router} />);
+    // Three copies of each: six in use, and three retired Rovers.
+    await linkedCard({ pieces: copies([harrier, rover, quarterZip], 3) });
 
-    // The whole group's count, as C shows it, not the rest past five.
+    // The group's count as C shows it, retired off (CLOSET-01), not the
+    // rest past five and not the retired pieces C hides.
     const more = await screen.findByRole("link", {
       name: "See all 6 in Outer",
     });
@@ -392,6 +418,46 @@ describe("AlreadyInCloset", () => {
     expect(more.previousElementSibling?.tagName).toBe("UL");
     expect(rows()).toHaveLength(5);
   });
+
+  it("counts no retired piece, which C opens without (CLOSET-01)", async () => {
+    // Seven pieces, two retired: C on Outer shows five, all in the card.
+    await linkedCard({
+      pieces: [...copies([harrier, quarterZip], 2), harrier, rover, rover],
+    });
+    await screen.findByRole("heading", {
+      name: "Already in your closet · Outer",
+    });
+    expect(rows()).toHaveLength(5);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("counts the piece being edited where C files it, while it is in use (CLOSET-01)", async () => {
+    // The card leaves the piece being edited out (168.2), but C shows it.
+    const five = copies([harrier, quarterZip], 3).slice(0, 5);
+    const outer = { category: "top", layer: "outer" } as const;
+    await linkedCard({ pieces: five, edited: { ...outer, retired: false } });
+    expect(
+      await screen.findByRole("link", { name: "See all 6 in Outer" }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["retired", { category: "top", layer: "outer", retired: true }],
+    [
+      "filed in another group",
+      { category: "top", layer: "base", retired: false },
+    ],
+  ] as const)(
+    "does not count the piece being edited when it is %s (CLOSET-01)",
+    async (_, edited) => {
+      const five = copies([harrier, quarterZip], 3).slice(0, 5);
+      await linkedCard({ pieces: five, edited });
+      await screen.findByRole("heading", {
+        name: "Already in your closet · Outer",
+      });
+      expect(screen.queryByRole("link")).toBeNull();
+    },
+  );
 
   it("offers no link under six pieces, where the card shows every one", () => {
     card(

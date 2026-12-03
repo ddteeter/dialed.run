@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
 import {
+  uiGroupFor,
   uiGroupLabels,
   type garmentCategories,
   type TempUnit,
@@ -180,6 +181,28 @@ The most pieces the card lists; a link counts the rest.
 */
 const SHOWN = 5;
 
+type EditedPiece = Readonly<
+  Pick<ClosetItemView["item"], "category" | "layer" | "retired">
+>;
+
+/**
+ * How many pieces C shows on this group, retired off as it opens
+ * (CLOSET-01, R56·248: "it never counts what the closet won't show"):
+ * the group's pieces in use, and the piece being edited when it is one.
+ */
+function shownOnC(
+  pieces: readonly ClosetItemView[],
+  group: UiGroup,
+  edited: EditedPiece | undefined,
+): number {
+  const inUse = pieces.filter((view) => !view.item.retired).length;
+  const isEditedShown =
+    edited !== undefined &&
+    !edited.retired &&
+    uiGroupFor(edited.category, edited.layer) === group;
+  return inUse + Number(isEditedShown);
+}
+
 interface AlreadyInClosetProps {
   category: Category;
   /**
@@ -196,6 +219,12 @@ interface AlreadyInClosetProps {
   */
   pieces: readonly ClosetItemView[] | undefined;
   /**
+   * The piece being edited as it is stored, which `pieces` leaves out
+   * (Round 54 · 168.2) and C still shows: counted in See all while it is
+   * in use and filed in this group (CLOSET-01). Absent on add.
+   */
+  edited?: EditedPiece | undefined;
+  /**
   What the form holds now, for `SAME NAME`.
   */
   typed: { brand: string; name: string };
@@ -204,8 +233,8 @@ interface AlreadyInClosetProps {
 
 /**
  * Round 56 · 248: under the five, "See all 12 in Tops", which opens C on
- * that group, counting the whole group as C does. Under six pieces the
- * card already shows them all, and there is no link.
+ * that group, counting what C shows there. Under six the card already
+ * shows them all, and there is no link.
  */
 function SeeAllLink({
   total,
@@ -241,6 +270,7 @@ export function AlreadyInCloset({
   type,
   group,
   pieces,
+  edited,
   typed,
   tempUnit,
 }: Readonly<AlreadyInClosetProps>): JSX.Element {
@@ -272,7 +302,7 @@ export function AlreadyInCloset({
                 />
               ))}
           </ul>
-          <SeeAllLink total={pieces.length} group={group} />
+          <SeeAllLink total={shownOnC(pieces, group, edited)} group={group} />
         </>
       )}
     </RailCard>

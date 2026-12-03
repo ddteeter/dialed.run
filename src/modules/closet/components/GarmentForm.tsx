@@ -305,6 +305,11 @@ interface GarmentRail {
    * The route hands in the server function its loader calls.
    */
   reread: () => Promise<ClosetNearby>;
+  /**
+   * The piece being edited as stored, which `nearby` leaves out: the
+   * card's See all counts it where C would show it (CLOSET-01).
+   */
+  edited?: ComponentProps<typeof AlreadyInCloset>["edited"];
 }
 
 interface GarmentPhoto {
@@ -737,6 +742,7 @@ export function GarmentForm({
   return (
     <FormFrame
       nearby={well.nearby}
+      edited={rail?.edited}
       values={values}
       type={pickedType}
       tempUnit={tempUnit}
@@ -1407,12 +1413,14 @@ function PhotoField({
  */
 function FormFrame({
   nearby,
+  edited,
   values,
   type,
   tempUnit,
   children,
 }: Readonly<{
   nearby: ClosetNearby | undefined;
+  edited: GarmentRail["edited"];
   tempUnit: TempUnit;
   values: GarmentFormValues;
   /**
@@ -1447,6 +1455,7 @@ function FormFrame({
           type={type}
           group={group}
           pieces={nearby[group]}
+          edited={edited}
           typed={{ brand: values.brand, name: values.name }}
           tempUnit={tempUnit}
         />
