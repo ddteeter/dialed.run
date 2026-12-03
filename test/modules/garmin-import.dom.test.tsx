@@ -156,6 +156,11 @@ describe("A1: Import from Garmin (G3)", () => {
       name: "Imported",
     });
     expect(link).toHaveTextContent("[Imported] ›");
+    // A no-break space before the chevron (Garmin Rulings 79; #1135
+    // RUNS-08): the link is a flex box, and a flex item drops a leading
+    // ordinary space, which drew "[IMPORTED]›".
+    expect(link.lastElementChild?.textContent).toBe("\u{00A0}›");
+    expect(link.lastElementChild).toHaveAttribute("aria-hidden", "true");
     expect(link).toHaveAccessibleDescription(
       "Sat Aug 29 · 6.2 mi · 51 minutes 38 seconds",
     );
