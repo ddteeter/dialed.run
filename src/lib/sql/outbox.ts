@@ -114,10 +114,17 @@ export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
  * a `/takedown` request by its id, or a report's Review row by its id.
  * Checked when it is due — a removal decided since goes unreminded — by
  * safety's `isRemovalUndecided`.
+ *
+ * `approvedAt` names a Review row's opening (#1466): the row's last
+ * Approve when it was owed, null for none. A row approved and reopened
+ * since is a new removal, so a delayed reminder for the old one goes
+ * unsent. Optional, so an earlier deploy's row still parses and is
+ * checked as before (law 9).
  */
 const removalRefSchema = z.object({
   kind: z.enum(["request", "report"]),
   id: z.string().min(1),
+  approvedAt: z.number().int().nullable().optional(),
 });
 
 export type RemovalRef = z.infer<typeof removalRefSchema>;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   dedupeKeyFor,
@@ -76,10 +77,24 @@ describe("operatorEmailMessage (design 232)", () => {
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
     ).toStrictEqual({ ok: true, message });
+    // The opening it was owed for (#1466): an Approve's time, or null.
+    // Parsed rather than written: `unicorn/no-null` forbids the literal.
+    const never = z.null().parse(JSON.parse("null"));
+    for (const approvedAt of [never, 1_800_000_000]) {
+      const opened = operatorEmailMessage(email, "removal_reminder:k", {
+        ...removal,
+        approvedAt,
+      });
+      expect(
+        readOutboxRow("operator_email", JSON.stringify(opened.payload)),
+      ).toStrictEqual({ ok: true, message: opened });
+    }
     for (const bad of [
       { kind: "photo", id: "q1" },
       { kind: "report", id: "" },
       { kind: "report" },
+      { kind: "report", id: "q1", approvedAt: "1800000000" },
+      { kind: "report", id: "q1", approvedAt: 1.5 },
     ]) {
       expect(
         readOutboxRow(

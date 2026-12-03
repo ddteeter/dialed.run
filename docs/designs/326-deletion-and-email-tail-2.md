@@ -25,9 +25,11 @@ Five more loose ends around closing, deleting and reminding.
   - No "Strava disconnected" email (owner, 2026-12-03): the age-closure email is the one notice.
   - A Reopen within the week leaves Strava disconnected; the runner reconnects.
 - **#1466**
-  - `firstReportHidingAtOnce()` counts only reports made since the row's `opened_at`. A row with no `opened_at` counts them all, as now. `opened_at` is already reset on each reopen (`review.ts`, the `onConflictDoUpdate`), so the clock runs from the report that reopened the row.
-  - The reminder's key gets the opening: `removal_reminder:<subjectType>:<subjectId>:<openedAt>:<operator>`.
-  - The report ref gets an optional `openedAt` (law 9). `isRemovalUndecided` holds to it, so a delayed reminder from an earlier opening goes unsent.
+  - `firstReportHidingAtOnce()` counts only the reports filed since the row's last Approve (`approved_at`), its own second included, as `fileReport`'s bar already does (`sinceLastApproved`). A row never approved counts them all, as now. Each caller already joins `review_queue`; the reconcile sweep's LEFT join finds no row, so it counts them all too.
+  - Not `opened_at`, as first designed: a report that reopens a row is written a second or more before `enqueueForReview` stamps the opening, so it would fall outside its own clock; and `opened_at` moves while the row is still open (`keepsOpening`), which would drop an earlier report still waiting.
+  - A burst release approves with no `approved_at`, so a row it released runs its clock from the first report, as now: nobody read those reports.
+  - The reminder's key gets the opening: `removal_reminder:<subjectType>:<subjectId>:<approvedAt or 0>:<operator>`.
+  - The report ref gets an optional `approvedAt` (a number, or null for none; law 9). `isRemovalUndecided` holds to it (`approved_at is ?`), so a delayed reminder from an earlier opening goes unsent.
 - **#1467**
   - The summary owes an optional list of its requests' refs (law 9).
   - At the send, the summary is still owed while any of those requests is undecided, and its `count` becomes the number still undecided. This uses the same before-send rewrite as `withReceiptConfirmToken`.
@@ -53,8 +55,8 @@ Five more loose ends around closing, deleting and reminding.
 ## Test plan
 
 - worker:
-  - the clock and key of a reopened row;
-  - the ref's `openedAt` check;
+  - the clock and key of a reopened row, at the reminder and on the Desk;
+  - the ref's `approvedAt` check;
   - the summary's recount, and the summary unsent at zero;
   - an age closure's batch writes a revocation and deletes the connection;
   - a closure with no connection writes nothing for Strava;

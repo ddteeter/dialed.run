@@ -48,8 +48,9 @@ const REVIEW_UNDECIDED = inArray(reviewQueue.status, ["pending", "reviewing"]);
 
 /**
  * One undecided removal: `kind` says whether a `/takedown` request or a
- * report's Review row, `ref` names that row for the reminder's check
- * (#1419), `key` names it for the reminder's dedupe key, `dueAt` is its
+ * report's Review row, `ref` names that row (and a Review row's opening,
+ * #1466) for the reminder's check (#1419), `key` names it for the
+ * reminder's dedupe key, `dueAt` is its
  * deadline, and `isOneByOne` whether it alerted every operator one by one
  * (every report's Review row did; a request did where it newly hid its
  * subject or the hour's allowance had room).
@@ -104,6 +105,7 @@ export async function undecidedRemovalsDue(
       id: reviewQueue.id,
       subjectType: reviewQueue.subjectType,
       subjectId: reviewQueue.subjectId,
+      approvedAt: reviewQueue.approvedAt,
       dueAt,
     })
     .from(reviewQueue)
@@ -126,8 +128,10 @@ export async function undecidedRemovalsDue(
     })),
     ...rows.map((row) => ({
       kind: "report" as const,
-      ref: { kind: "report" as const, id: row.id },
-      key: `${row.subjectType}:${row.subjectId}`,
+      ref: { kind: "report" as const, id: row.id, approvedAt: row.approvedAt },
+      // The opening too (#1466): a row approved and reopened is a new
+      // removal, which an earlier opening's unsent reminder is not.
+      key: `${row.subjectType}:${row.subjectId}:${String(row.approvedAt ?? 0)}`,
       dueAt: row.dueAt,
       isOneByOne: true,
     })),
@@ -140,17 +144,23 @@ export async function undecidedRemovalsDue(
  * work already done. One read on the row's primary key.
  */
 export function isRemovalUndecided(db: Db, ref: RemovalRef): Promise<boolean> {
-  return ref.kind === "request"
-    ? hasRowWhere(
-        db,
-        takedownRequests,
-        takedownRequests.id,
-        and(eq(takedownRequests.id, ref.id), REQUEST_UNDECIDED),
-      )
-    : hasRowWhere(
-        db,
-        reviewQueue,
-        reviewQueue.id,
-        and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED),
-      );
+  if (ref.kind === "request") {
+    return hasRowWhere(
+      db,
+      takedownRequests,
+      takedownRequests.id,
+      and(eq(takedownRequests.id, ref.id), REQUEST_UNDECIDED),
+    );
+  }
+  // Still the opening it was owed for (#1466).
+  const sameOpening =
+    ref.approvedAt === undefined
+      ? undefined
+      : sql`${reviewQueue.approvedAt} is ${ref.approvedAt}`;
+  return hasRowWhere(
+    db,
+    reviewQueue,
+    reviewQueue.id,
+    and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED, sameOpening),
+  );
 }

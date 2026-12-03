@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   accountDeletions,
@@ -32,6 +33,8 @@ import { core, fakeMail, quiet, seedUser } from "../email/helpers";
  */
 
 const db = core();
+// Parsed rather than written: `unicorn/no-null` forbids the literal.
+const NEVER_APPROVED = z.null().parse(JSON.parse("null"));
 const NOW = 1_800_000_000;
 const PURGE_AFTER = NOW + 7 * 86_400;
 
@@ -414,6 +417,7 @@ describe("the export-ready email (#1419)", () => {
 
 async function reviewWith(
   status: "pending" | "reviewing" | "approved" | "removed",
+  approvedAt?: number,
 ): Promise<string> {
   const id = newUlid();
   await db.insert(reviewQueue).values({
@@ -423,6 +427,7 @@ async function reviewWith(
     source: "reports",
     status,
     createdAt: NOW,
+    approvedAt,
   });
   return id;
 }
@@ -492,6 +497,38 @@ describe("the removal reminder (#1419)", () => {
 
   it("goes as owed with no reference (an earlier deploy's row, law 9)", async () => {
     expect(await doesHoldFor(undefined)).toBe(true);
+  });
+
+  it("goes only for the opening it was owed for: a row approved and reopened since is another (#1466)", async () => {
+    const never = await reviewWith("pending");
+    const reopened = await reviewWith("pending", NOW - 60);
+    // Owed before any Approve, or at this one: the same opening.
+    expect(
+      await doesHoldFor({
+        kind: "report",
+        id: never,
+        approvedAt: NEVER_APPROVED,
+      }),
+    ).toBe(true);
+    expect(
+      await doesHoldFor({ kind: "report", id: reopened, approvedAt: NOW - 60 }),
+    ).toBe(true);
+    // Owed before the Approve, or at an earlier one: delayed past them.
+    expect(
+      await doesHoldFor({
+        kind: "report",
+        id: reopened,
+        approvedAt: NEVER_APPROVED,
+      }),
+    ).toBe(false);
+    expect(
+      await doesHoldFor({ kind: "report", id: reopened, approvedAt: NOW - 61 }),
+    ).toBe(false);
+    expect(
+      await doesHoldFor({ kind: "report", id: never, approvedAt: NOW - 60 }),
+    ).toBe(false);
+    // Owed before this deploy, with no opening: as before.
+    expect(await doesHoldFor({ kind: "report", id: reopened })).toBe(true);
   });
 });
 

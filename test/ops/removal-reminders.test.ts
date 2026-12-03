@@ -26,6 +26,8 @@ import {
  * operator once more when 8 of its 48 hours are left — once, however
  * often the hourly firing runs (law 1).
  */
+// Parsed rather than written: `unicorn/no-null` forbids the literal.
+const NEVER_APPROVED = z.null().parse(JSON.parse("null"));
 const HOUR = 3600;
 const NOW = 1_800_000_000;
 const ADMINS = env.ADMIN_USER_IDS;
@@ -94,6 +96,44 @@ async function reported(
       source: "reports",
       status: options.status ?? "pending",
       createdAt,
+    });
+  return subjectId;
+}
+
+/**
+ * A photo's Review row reported (intimate) `firstAgo` hours before NOW,
+ * approved `approvedAgo` hours before, and reopened, pending, by a second
+ * intimate report `againAgo` hours before (design 326, #1466).
+ */
+async function reopened(hours: {
+  firstAgo: number;
+  approvedAgo: number;
+  againAgo: number;
+}): Promise<string> {
+  const subjectId = newUlid();
+  for (const ago of [hours.firstAgo, hours.againAgo]) {
+    await core()
+      .insert(reports)
+      .values({
+        id: newUlid(),
+        reporterId: newUlid(),
+        subjectType: "photo",
+        subjectId,
+        reason: "intimate",
+        createdAt: NOW - ago * HOUR,
+      });
+  }
+  await core()
+    .insert(reviewQueue)
+    .values({
+      id: newUlid(),
+      subjectType: "photo",
+      subjectId,
+      source: "reports",
+      status: "pending",
+      createdAt: NOW - hours.firstAgo * HOUR,
+      openedAt: NOW - hours.againAgo * HOUR,
+      approvedAt: NOW - hours.approvedAgo * HOUR,
     });
   return subjectId;
 }
@@ -206,10 +246,10 @@ describe("the 40-hour reminder", () => {
 
     expect(await keys()).toStrictEqual(
       [
-        `removal_reminder:photo:${claimed}:op-one`,
-        `removal_reminder:photo:${claimed}:op-two`,
-        `removal_reminder:photo:${pending}:op-one`,
-        `removal_reminder:photo:${pending}:op-two`,
+        `removal_reminder:photo:${claimed}:0:op-one`,
+        `removal_reminder:photo:${claimed}:0:op-two`,
+        `removal_reminder:photo:${pending}:0:op-one`,
+        `removal_reminder:photo:${pending}:0:op-two`,
       ].toSorted((a, b) => a.localeCompare(b)),
     );
     expect(await reminders()).toMatchObject([
@@ -232,8 +272,12 @@ describe("the 40-hour reminder", () => {
     ).toStrictEqual(
       [claimed, claimed, pending, pending]
         .map((subjectId, index) => ({
-          dedupeKey: `removal_reminder:photo:${subjectId}:${index % 2 === 0 ? "op-one" : "op-two"}`,
-          removal: { kind: "report", id: rowOf.get(subjectId) },
+          dedupeKey: `removal_reminder:photo:${subjectId}:0:${index % 2 === 0 ? "op-one" : "op-two"}`,
+          removal: {
+            kind: "report",
+            id: rowOf.get(subjectId),
+            approvedAt: NEVER_APPROVED,
+          },
         }))
         .toSorted((a, b) => a.dedupeKey.localeCompare(b.dedupeKey)),
     );
@@ -322,7 +366,7 @@ describe("the 40-hour reminder", () => {
 
     const soonest = filed.slice(-REQUEST_REMINDERS_PER_FIRING);
     expect(await keys()).toStrictEqual(
-      [...soonest.map((id) => `request:${id}`), `photo:${report}`]
+      [...soonest.map((id) => `request:${id}`), `photo:${report}:0`]
         .flatMap((key) => [
           `removal_reminder:${key}:op-one`,
           `removal_reminder:${key}:op-two`,
@@ -347,6 +391,53 @@ describe("the 40-hour reminder", () => {
     expect(await summaries()).toStrictEqual([]);
   });
 
+  it("runs a reopened row's clock from the reports since its last Approve, not its first report (#1466)", async () => {
+    // Reported 60 hours ago, approved 45 hours ago, reported again 41
+    // hours ago: due in 7 hours, not 12 hours overdue.
+    const again = await reopened({
+      firstAgo: 60,
+      approvedAgo: 45,
+      againAgo: 41,
+    });
+    // Reported again 20 hours ago: 28 hours left, so nothing yet.
+    await reopened({ firstAgo: 60, approvedAgo: 45, againAgo: 20 });
+
+    await oweRemovalReminders(core(), NOW);
+
+    const approvedAt = NOW - 45 * HOUR;
+    const [row] = await core()
+      .select({ id: reviewQueue.id })
+      .from(reviewQueue)
+      .where(eq(reviewQueue.subjectId, again));
+    expect(await reminders()).toStrictEqual(
+      ["op-one", "op-two"].map((userId) => ({
+        // Keyed by its opening, so an earlier opening's unsent reminder
+        // does not stand for it.
+        dedupeKey: `removal_reminder:photo:${again}:${String(approvedAt)}:${userId}`,
+        email: {
+          to: { userId },
+          template: { kind: "removal_reminder", dueAt: NOW + 7 * HOUR },
+        },
+        removal: { kind: "report", id: row?.id, approvedAt },
+      })),
+    );
+  });
+
+  it("counts a report in its Approve's own second, which the page may not have shown (#1466)", async () => {
+    const subjectId = await reopened({
+      firstAgo: 60,
+      approvedAgo: 41,
+      againAgo: 41,
+    });
+
+    await oweRemovalReminders(core(), NOW);
+
+    expect(await keys()).toStrictEqual([
+      `removal_reminder:photo:${subjectId}:${String(NOW - 41 * HOUR)}:op-one`,
+      `removal_reminder:photo:${subjectId}:${String(NOW - 41 * HOUR)}:op-two`,
+    ]);
+  });
+
   it("on its first firing, reminds of an overdue removal too", async () => {
     const overdue = await request(60);
     const report = await reported(60);
@@ -357,8 +448,8 @@ describe("the 40-hour reminder", () => {
       [
         `removal_reminder:request:${overdue}:op-one`,
         `removal_reminder:request:${overdue}:op-two`,
-        `removal_reminder:photo:${report}:op-one`,
-        `removal_reminder:photo:${report}:op-two`,
+        `removal_reminder:photo:${report}:0:op-one`,
+        `removal_reminder:photo:${report}:0:op-two`,
       ].toSorted((a, b) => a.localeCompare(b)),
     );
   });
@@ -398,8 +489,8 @@ describe("once per removal", () => {
         `removal_reminder:request:${later}:op-two`,
         `removal_reminder:request:${edge}:op-one`,
         `removal_reminder:request:${edge}:op-two`,
-        `removal_reminder:photo:${laterReport}:op-one`,
-        `removal_reminder:photo:${laterReport}:op-two`,
+        `removal_reminder:photo:${laterReport}:0:op-one`,
+        `removal_reminder:photo:${laterReport}:0:op-two`,
       ].toSorted((a, b) => a.localeCompare(b)),
     );
   });

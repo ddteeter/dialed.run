@@ -371,11 +371,24 @@ export interface QueueRow {
  * aggregate over a subject's reports; NULL when there is none. Both the
  * review row's clock and the reconcile sweep's second way over the bar
  * read it, so it is written once. Built on call, not at module scope.
+ *
+ * **Only the reports since the row's last Approve** (#1466), its own
+ * second included, as `fileReport`'s bar counts them: a row reopened
+ * after an Approve runs its 48 hours from the report that reopened it,
+ * not from one a person already decided. Every caller joins `review_queue`
+ * to the reports, so the row's `approved_at` is in reach; with no row (the
+ * reconcile sweep's LEFT join) or no Approve, every report counts.
+ *
+ * Not `opened_at`, which a later report can move while the row is still
+ * open (`enqueueForReview`'s `keepsOpening`), and which is stamped after
+ * the report that reopens the row, a second later at times.
  */
 export function firstReportHidingAtOnce(): SQL<number | null> {
+  const onTheClock = inArray(reports.reason, [...reasonsOnTheClock]);
+  const sinceApproved = sql`${reports.createdAt} >= coalesce(${reviewQueue.approvedAt}, 0)`;
   return sql<
     number | null
-  >`min(case when ${inArray(reports.reason, [...reasonsOnTheClock])} then ${reports.createdAt} end)`;
+  >`min(case when ${onTheClock} and ${sinceApproved} then ${reports.createdAt} end)`;
 }
 
 /**
