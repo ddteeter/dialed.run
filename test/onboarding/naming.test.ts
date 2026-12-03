@@ -565,7 +565,12 @@ describe("namingSuggestions", () => {
     // yet to have products, which is why `productsForBrand` takes a
     // complete name where `searchBrands` takes a prefix. The chips appear
     // when the brand does.
-    expect(await namingSuggestions(coreDb(), brand.slice(0, 8))).toEqual({
+    // All but the last four digits: still a partial name, and long enough
+    // that no other brand the suite makes shares it. `slice(0, 8)` kept
+    // only three digits of the random number, which other brands shared
+    // now and then (#1514).
+    const partial = brand.slice(0, -4);
+    expect(await namingSuggestions(coreDb(), partial)).toEqual({
       brands: [brand],
       models: [],
     });
