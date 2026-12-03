@@ -124,6 +124,18 @@ saw and lands `WHERE <field> = <seen>`, refused with
   `normalizeIdentity`, since a link may spell the brand as the
   catalogue does), and refused otherwise; the write itself is held to
   `shown`, so a rename between the read and the write is caught too.
+- **Before anything shared.** An Add answers its key before the product
+  is resolved (`createItemWithProduct`), so a late copy of a deleted
+  piece's Add publishes no brand or product; a draft whose key already
+  made a piece lets go of the draft first, so a piece deleted since does
+  not stop "Add filled pieces" on it every time.
+- **Kept keys.** A refile keeps the waiting correction's first key on its
+  row (a key from before the deploy has no row of its own); F's Remove
+  keeps the photo key shown when it was pressed, not the one the page
+  reads at the save.
+- **Left open** (second-model review): a paste's count of what it asked
+  for (#1502), an allowance spent before the key is claimed (#1503), and
+  naming's value hold across a restore (#1504).
 - **Internal callers.** `uploadItemPhoto`'s key, `removeItemPhoto`'s
   `shown` and `nameItem`'s `shown` stay optional for the tests and
   sweeps that call them directly; every server function parses them as
@@ -135,7 +147,7 @@ saw and lands `WHERE <field> = <seen>`, refused with
 ## Issues
 
 - Closes (PR 1): #1442, #1211, #1212. (PR 2): #1407. (PR 3): #1409.
-- Opens: none yet.
+- Opens: #1502, #1503, #1504 (PR 2).
 
 ## Open questions
 
