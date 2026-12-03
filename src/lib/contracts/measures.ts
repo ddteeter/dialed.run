@@ -11,12 +11,7 @@
  */
 import { counted } from "../counted";
 import type { DistanceUnit, TempUnit, Units } from "./profile";
-import {
-  bandLabel,
-  drawnNumber,
-  formatTemp,
-  tempInUnit,
-} from "./temperature";
+import { bandLabel, drawnNumber, formatTemp, tempInUnit } from "./temperature";
 import { formatTempRange as formatWorksAt } from "./thermal";
 import type { TempRange } from "./thermal";
 
