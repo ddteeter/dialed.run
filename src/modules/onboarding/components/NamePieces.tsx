@@ -3,9 +3,9 @@ import { useId, useState } from "react";
 
 import { CHIP, Mono } from "../../../ui";
 import type { NameableItem, NamedResult, NamingOffer } from "../naming";
-import type { NameIdentity } from "../inputs";
+import type { NameIdentity, ShownName } from "../inputs";
 import { MoreDisclosure } from "./MoreDisclosure";
-import { NameRowForm } from "./NameRowForm";
+import { NameRowForm, type NameRowFormProps } from "./NameRowForm";
 
 /**
  * Screen P2.5 — "make them real" (design §AC).
@@ -43,7 +43,7 @@ export function NamePieces({
 }: Readonly<{
   offer: NamingOffer;
   nameGarment: (input: {
-    data: { itemId: string } & NameIdentity;
+    data: { itemId: string; shown: ShownName } & NameIdentity;
   }) => Promise<NamedResult>;
   /**
   Brand suggestions for the row being named, from the curated seed list.
@@ -172,14 +172,11 @@ function PieceRow({
   result: NamedResult | undefined;
   isNaming: boolean;
   onStartNaming: () => void;
-  nameGarment: (input: {
-    data: { itemId: string } & NameIdentity;
-  }) => Promise<NamedResult>;
-  brandOptions: readonly string[];
-  onBrandInput: (value: string) => void;
-  modelOptions: readonly string[];
-  onNamed: (result: NamedResult) => void;
-}>): JSX.Element {
+}> &
+  Pick<
+    NameRowFormProps,
+    "nameGarment" | "brandOptions" | "onBrandInput" | "modelOptions" | "onNamed"
+  >): JSX.Element {
   // A named row shows what it gained; a brand-only one shows what it now
   // knows and keeps its offer (rule 04).
   const label = result?.label ?? item.label;
@@ -221,6 +218,9 @@ function PieceRow({
         <NameRowForm
           itemId={item.itemId}
           label={item.label}
+          // What the page shows now: the answer of a naming that landed,
+          // whose piece stays on offer when it gave a brand alone.
+          shown={result?.shown ?? item.shown}
           nameGarment={nameGarment}
           brandOptions={brandOptions}
           onBrandInput={onBrandInput}

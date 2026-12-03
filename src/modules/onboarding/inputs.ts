@@ -206,7 +206,19 @@ export const nameGarmentInput = nameIdentityInput.extend({
   // `closet/inputs.ts` already validates them that way — this is a trust
   // boundary, and `min(1)` would wave through anything a client sent.
   itemId: ulidSchema,
+  // The brand and name the page showed the piece with, as stored, so the
+  // naming is held to them (#1407, design 325): a late copy after a rename
+  // is refused. A tab open across the deploy sends none; a reload does.
+  shown: z.object({
+    brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
+    name: z.string().max(GARMENT_NAME_MAX),
+  }),
 });
+
+/**
+What the page showed a piece with, as a naming sends it back.
+*/
+export type ShownName = z.infer<typeof nameGarmentInput>["shown"];
 
 /**
 What the brand field has been typed so far.

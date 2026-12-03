@@ -33,6 +33,8 @@ import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import { wardrobeItems } from "../../db/schema-core";
 import { isListedName } from "../../lib/contracts/profanity";
 import { ownedBy } from "../../lib/sql/owned";
+import { normalizeIdentity } from "../../lib/normalize";
+import { changedSinceLoaded } from "../../lib/seen-revision";
 import { isUnconfirmed } from "../account/verification";
 import { captureException } from "../ops/sentry";
 import {
@@ -135,15 +137,27 @@ interface LinkedColumns {
  * (`linkTypedGarments`). A brand-only answer keeps the tap list's name,
  * which is how the link tells it from a named model. A confirmed runner's
  * answer is linked here, by the same `linkedColumns`, in the same write.
+ *
+ * **Held to the name shown** (#1407, design 325), when the press says
+ * what the page showed: the write lands only while the piece still has
+ * that brand and name. A repeat whose naming already landed answers the
+ * piece as it stands; a piece renamed since is refused
+ * (`changedSinceLoaded`), so a late copy never names it back.
  */
 export async function nameItem(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   identity: { brand: string; model?: string | undefined },
+  shown?: ShownName,
 ): Promise<WardrobeItemRow> {
   const model = identity.model?.trim() ?? "";
   const row = await getOwnedItem(db, userId, itemId);
+  if (shown !== undefined && !isAsShown(row, shown)) {
+    return answeredOrRefused(row, { brand: identity.brand, model }, shown);
+  }
+  const held =
+    shown === undefined ? undefined : { shown, brand: identity.brand, model };
   // A new name owes nothing to an old one's product: the link below
   // writes the product this name links, and a name saved as typed has
   // none, as an edit's save drops it (`withResolvedProduct`).
@@ -162,7 +176,7 @@ export async function nameItem(
     isListedName(typed.name) ||
     (await isUnconfirmed(db, userId))
   ) {
-    return updateOwnedItem(db, userId, itemId, asTyped);
+    return writtenName(db, { userId, itemId, values: asTyped, held });
   }
   const link = await linkedColumns(
     db,
@@ -172,7 +186,78 @@ export async function nameItem(
   );
   // Past the runner's day's count of new shared rows the columns are
   // none, so the row is saved as typed.
-  return updateOwnedItem(db, userId, itemId, { ...asTyped, ...link.columns });
+  return writtenName(db, {
+    userId,
+    itemId,
+    values: { ...asTyped, ...link.columns },
+    held,
+  });
+}
+
+/**
+The brand and name a page showed a piece with, sent back with its press.
+*/
+export interface ShownName {
+  brand: string | null;
+  name: string;
+}
+
+function isAsShown(
+  row: Pick<WardrobeItemRow, "brand" | "name">,
+  shown: ShownName,
+): boolean {
+  return row.brand === shown.brand && row.name === shown.name;
+}
+
+/**
+ * A naming whose piece no longer reads as the page showed it: the piece,
+ * when it already holds this press's name (a repeat that landed, its brand
+ * perhaps the catalogue's spelling), or refused.
+ */
+function answeredOrRefused(
+  row: WardrobeItemRow,
+  { brand, model }: Readonly<{ brand: string; model: string }>,
+  shown: ShownName,
+): WardrobeItemRow {
+  const name = model === "" ? shown.name : model;
+  const isThisName =
+    normalizeIdentity(row.brand ?? "") === normalizeIdentity(brand) &&
+    normalizeIdentity(row.name) === normalizeIdentity(name);
+  if (isThisName) return row;
+  throw changedSinceLoaded();
+}
+
+/**
+ * The naming's write: held to the name shown when there is one, so a
+ * rename that lands after the read above makes it miss, and the press is
+ * answered as one the page was behind on (or as a repeat, when a copy of
+ * it was what landed).
+ */
+async function writtenName(
+  db: PrimaryCoreDb,
+  write: Readonly<{
+    userId: string;
+    itemId: string;
+    values: SQLiteUpdateSetSource<typeof wardrobeItems>;
+    held: { shown: ShownName; brand: string; model: string } | undefined;
+  }>,
+): Promise<WardrobeItemRow> {
+  const { userId, itemId, values, held } = write;
+  if (held === undefined) return updateOwnedItem(db, userId, itemId, values);
+  const { shown } = held;
+  const landed = await db
+    .update(wardrobeItems)
+    .set(values)
+    .where(
+      and(
+        ownedBy(wardrobeItems, { id: itemId, userId }),
+        sql`${wardrobeItems.brand} IS ${shown.brand}`,
+        eq(wardrobeItems.name, shown.name),
+      ),
+    )
+    .returning({ id: wardrobeItems.id });
+  const row = await getOwnedItem(db, userId, itemId);
+  return landed.length > 0 ? row : answeredOrRefused(row, held, shown);
 }
 
 /**

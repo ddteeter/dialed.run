@@ -662,7 +662,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "a later stamp clears the same tag",
   },
   "onboarding/functions.ts lookUpCityFn": { idempotent: "writes nothing" },
-  "onboarding/functions.ts nameGarmentFn": { open: 1407 },
+  // Held to the brand and name shown (design 325): a late copy after a
+  // rename is refused, and a repeat that landed answers the piece.
+  "onboarding/functions.ts nameGarmentFn": {
+    seen: ["nameGarmentInput", "shown"],
+  },
   // ---- ops
   "ops/functions.ts retryGaveUpAction": {
     idempotent:

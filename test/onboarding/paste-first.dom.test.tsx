@@ -10,12 +10,14 @@ const tights: NameableItem = {
   itemId: "running-tights",
   label: "Running tights",
   subtitle: "Bottom · Generic",
+  shown: { brand: "Plain", name: "Running tights" },
 };
 
 const shell: NameableItem = {
   itemId: "rain-shell",
   label: "Rain shell",
   subtitle: "Top · Generic",
+  shown: { brand: "Plain", name: "Rain shell" },
 };
 
 /**
@@ -84,9 +86,9 @@ describe("PasteFirst (P2.5, Design 390.5, Round 67)", () => {
       kicker.compareDocumentPosition(nameIt) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(nameIt).toHaveFocus();
-    expect(screen.getAllByRole("button", { name: "Skip for now" })).toHaveLength(
-      1,
-    );
+    expect(
+      screen.getAllByRole("button", { name: "Skip for now" }),
+    ).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Draft one" })).toBeVisible();
   });
 

@@ -11,10 +11,41 @@ import {
   useFormSubmit,
 } from "../../../ui";
 import { nameIdentityInput } from "../inputs";
-import type { NameIdentity } from "../inputs";
+import type { NameIdentity, ShownName } from "../inputs";
 import type { NamedResult } from "../naming";
 
 const LABELS = { brand: "Brand", model: "Model" };
+
+export type NameRowFormProps = Readonly<{
+  itemId: string;
+  /**
+  The tap-list name, kept when only a brand is given.
+  */
+  label: string;
+  /**
+  The brand and name the page shows, which the naming is held to (#1407).
+  */
+  shown: ShownName;
+  nameGarment: (input: {
+    data: { itemId: string; shown: ShownName } & NameIdentity;
+  }) => Promise<NamedResult>;
+  /**
+   * Names, not ids, and keyed by name — on purpose. A chip only fills
+   * the field with text, and the runner may type a brand that is on no
+   * list at all, so what the form sends is the name either way
+   * and the server resolves it: `createOrGetBrand` and `resolveProduct`
+   * find-or-create the row on the *normalized* name, which is where the
+   * system-level ids are minted. The name is a safe React key because the
+   * same normalization is a UNIQUE index — two rows cannot share one.
+   */
+  brandOptions: readonly string[];
+  onBrandInput: (value: string) => void;
+  /**
+  Product names for the typed brand, on the same terms as `brandOptions`.
+  */
+  modelOptions: readonly string[];
+  onNamed: (result: NamedResult) => void;
+}>;
 
 /**
  * The two fields P2.5 asks for, expanded in place (design §AC2).
@@ -43,44 +74,20 @@ const LABELS = { brand: "Brand", model: "Model" };
 export function NameRowForm({
   itemId,
   label,
+  shown,
   nameGarment,
   brandOptions,
   onBrandInput,
   modelOptions,
   onNamed,
-}: Readonly<{
-  itemId: string;
-  /**
-  The tap-list name, kept when only a brand is given.
-  */
-  label: string;
-  nameGarment: (input: {
-    data: { itemId: string } & NameIdentity;
-  }) => Promise<NamedResult>;
-  /**
-   * Names, not ids, and keyed by name — on purpose. A chip only fills
-   * the field with text, and the runner may type a brand that is on no
-   * list at all, so what the form sends is the name either way
-   * and the server resolves it: `createOrGetBrand` and `resolveProduct`
-   * find-or-create the row on the *normalized* name, which is where the
-   * system-level ids are minted. The name is a safe React key because the
-   * same normalization is a UNIQUE index — two rows cannot share one.
-   */
-  brandOptions: readonly string[];
-  onBrandInput: (value: string) => void;
-  /**
-  Product names for the typed brand, on the same terms as `brandOptions`.
-  */
-  modelOptions: readonly string[];
-  onNamed: (result: NamedResult) => void;
-}>): JSX.Element {
+}: NameRowFormProps): JSX.Element {
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
 
   const form = useFormSubmit({
     carry: "page",
     schema: nameIdentityInput,
-    action: (values) => nameGarment({ data: { itemId, ...values } }),
+    action: (values) => nameGarment({ data: { itemId, shown, ...values } }),
     onSuccess: onNamed,
     successMessage: `${label} named.`,
     labels: LABELS,

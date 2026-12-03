@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
@@ -16,6 +17,9 @@ import {
   nameIdentityInput,
 } from "../../src/modules/onboarding/inputs";
 import { addAccount, resetTables } from "../feed/helpers";
+import { beforeNextWrite } from "../before-write-batch";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { GARMENT_BRAND_MAX, GARMENT_NAME_MAX } from "../../src/lib/contracts";
 import { uniqueName } from "../unique-name";
 
 function coreDb() {
@@ -45,6 +49,13 @@ async function firstOffer(userId: string) {
   return row;
 }
 
+async function shownOffer() {
+  const userId = await seededCloset(["merino-base"]);
+  const row = await firstOffer(userId);
+  if (row === undefined) throw new Error("nothing offered");
+  return { userId, itemId: row.itemId, shown: row.shown };
+}
+
 /**
 A brand nobody else could have typed. `brands` and `products` are shared
 catalogues, seeded with a curated list and deliberately not cleared by
@@ -60,6 +71,16 @@ function uniqueBrand() {
 beforeEach(async () => {
   await resetTables();
 });
+
+// `beforeNextWrite` spies on the binding; each test starts clean.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/**
+A tap-list piece's brand, as the row stores it: none.
+*/
+const NOTHING = z.null().parse(JSON.parse("null"));
 
 describe("namingOffer", () => {
   it("offers every generic piece, never a chosen few", async () => {
@@ -210,6 +231,89 @@ describe("nameItem", () => {
   });
 });
 
+describe("nameItem, held to the name shown (#1407, design 325)", () => {
+  it("names the piece while it reads as the page showed it", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const brand = uniqueBrand();
+
+    const named = await nameItem(
+      coreDb(),
+      userId,
+      itemId,
+      { brand, model: "Intraknit 200" },
+      shown,
+    );
+
+    expect([named.brand, named.name]).toStrictEqual([brand, "Intraknit 200"]);
+  });
+
+  it("answers a repeat whose naming landed with the piece, as typed or as the catalogue spells it", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const brand = uniqueBrand();
+    const first = await nameItem(coreDb(), userId, itemId, { brand }, shown);
+
+    const again = await nameItem(
+      coreDb(),
+      userId,
+      itemId,
+      { brand: ` ${brand.toUpperCase()} ` },
+      shown,
+    );
+
+    expect(again).toStrictEqual(first);
+  });
+
+  it("refuses a late copy after a rename, and names nothing back", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const later = await nameItem(
+      coreDb(),
+      userId,
+      itemId,
+      { brand: uniqueBrand(), model: "Classic 150" },
+      shown,
+    );
+
+    await expect(
+      nameItem(
+        coreDb(),
+        userId,
+        itemId,
+        { brand: uniqueBrand(), model: "Intraknit 200" },
+        shown,
+      ),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+    expect(await getOwnedItem(coreDb(), userId, itemId)).toStrictEqual(later);
+  });
+
+  it("refuses when a rename lands while it is on its way, and writes nothing", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const window = beforeNextWrite(() =>
+      nameItem(coreDb(), userId, itemId, { brand: "Renamed" }),
+    );
+
+    await expect(
+      nameItem(coreDb(), userId, itemId, { brand: uniqueBrand() }, shown),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(window.fired()).toBe(true);
+    const row = await getOwnedItem(coreDb(), userId, itemId);
+    expect(row.brand).toBe("Renamed");
+  });
+
+  it("answers the piece when a copy of the same press lands while it is on its way", async () => {
+    const { userId, itemId, shown } = await shownOffer();
+    const brand = uniqueBrand();
+    const window = beforeNextWrite(() =>
+      nameItem(coreDb(), userId, itemId, { brand }),
+    );
+
+    const named = await nameItem(coreDb(), userId, itemId, { brand }, shown);
+
+    expect(window.fired()).toBe(true);
+    expect(named.brand).toBe(brand);
+  });
+});
+
 describe("namedResult", () => {
   it("states the identity a linked piece gained", async () => {
     const userId = await seededCloset(["merino-base"]);
@@ -223,6 +327,8 @@ describe("namedResult", () => {
       label: "Smartwool Intraknit 200",
       subtitle: "Top · Matched",
       isNamed: true,
+      // What its next naming is held to (#1407).
+      shown: { brand: "Smartwool", name: "Intraknit 200" },
     });
   });
 
@@ -239,6 +345,7 @@ describe("namedResult", () => {
       label: "Merino base layer",
       subtitle: "Smartwool · No model",
       isNamed: false,
+      shown: { brand: "Smartwool", name: "Merino base layer" },
     });
   });
 
@@ -273,7 +380,9 @@ describe("namedResult on a row nobody has named", () => {
       label: "Beanie",
       subtitle: offered?.subtitle,
       isNamed: false,
+      shown: offered?.shown,
     });
+    expect(offered?.shown).toStrictEqual({ brand: NOTHING, name: "Beanie" });
     expect(offered?.subtitle).toBe("Headwear · Generic");
   });
 });
@@ -303,6 +412,7 @@ describe("naming before the address is confirmed (design 133, D-113 Q1)", () => 
       label: `Smartwool ${model}`,
       subtitle: "Top · Matched",
       isNamed: true,
+      shown: { brand: "Smartwool", name: model },
     });
     // And it leaves the offer, as a linked row would.
     const offer = await namingOffer(coreDb(), userId);
@@ -335,6 +445,7 @@ describe("naming before the address is confirmed (design 133, D-113 Q1)", () => 
       label: "Merino base layer",
       subtitle: "Smartwool · No model",
       isNamed: false,
+      shown: { brand: "Smartwool", name: "Merino base layer" },
     });
     expect(await firstOffer(userId)).toMatchObject({ itemId: row?.itemId });
   });
@@ -424,9 +535,41 @@ describe("the naming schemas", () => {
       nameGarmentInput.safeParse({ brand: "Smartwool", itemId: "abc" }).success,
     ).toBe(false);
     expect(
-      nameGarmentInput.safeParse({ brand: "Smartwool", itemId: newUlid() })
-        .success,
+      nameGarmentInput.safeParse({
+        brand: "Smartwool",
+        itemId: newUlid(),
+        shown: { brand: NOTHING, name: "Merino base layer" },
+      }).success,
     ).toBe(true);
+  });
+
+  it("needs what the page showed, so the naming is held to it (#1407)", () => {
+    const itemId = newUlid();
+    // A tab open across the deploy sends none; a reload does.
+    expect(
+      nameGarmentInput.safeParse({ brand: "Smartwool", itemId }).success,
+    ).toBe(false);
+    expect(
+      nameGarmentInput.parse({
+        brand: "Smartwool",
+        itemId,
+        shown: { brand: "Plain", name: " As stored " },
+      }).shown,
+    ).toStrictEqual({ brand: "Plain", name: " As stored " });
+    expect(
+      nameGarmentInput.safeParse({
+        brand: "Smartwool",
+        itemId,
+        shown: { brand: "b".repeat(GARMENT_BRAND_MAX + 1), name: "x" },
+      }).success,
+    ).toBe(false);
+    expect(
+      nameGarmentInput.safeParse({
+        brand: "Smartwool",
+        itemId,
+        shown: { brand: NOTHING, name: "n".repeat(GARMENT_NAME_MAX + 1) },
+      }).success,
+    ).toBe(false);
   });
 
   it("bounds the brand prefix a keystroke can send", () => {
