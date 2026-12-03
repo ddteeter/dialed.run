@@ -8,6 +8,7 @@ import {
   Icon,
   Mono,
   SECONDARY_PILL,
+  Spoken,
 } from "../../../../ui";
 import {
   plainText,
@@ -29,6 +30,7 @@ import {
 import type { BellState } from "../../../notifications";
 import { LegalBlocks } from "./LegalPage";
 import {
+  packagesSaid,
   ReadingFrame,
   ReadingSection,
   ReadingShell,
@@ -282,8 +284,14 @@ function GroupSection({
       id={group.id}
       heading={group.heading}
       aside={
+        // Drawn "57 · NOT SHIPPED", said "57 packages" (owner, 2026-12-03,
+        // #1124): the dot is not read (#1126), and the line under the
+        // heading already says what kind of group it is.
         <Mono step="sm" className="shrink-0 text-muted">
-          {`${count}${COUNT_SUFFIX[group.kind]}`}
+          <Spoken
+            shown={`${count}${COUNT_SUFFIX[group.kind]}`}
+            said={packagesSaid(group.pieces.length)}
+          />
         </Mono>
       }
     >
@@ -316,6 +324,9 @@ function GroupSection({
             press();
             onOpen(group.id);
           }}
+          // Three on the page: whose rows it shows is its description, the
+          // group's h2 (#1125).
+          aria-describedby={group.id}
           className={`target ${SECONDARY_PILL}`}
         >
           {`Show all ${count}`}

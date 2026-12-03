@@ -1,6 +1,13 @@
 import type { ComponentType, JSX, ReactNode } from "react";
 
-import { Layout, Mono, PhoneBell, SignedOutLayout } from "../../../../ui";
+import { counted } from "../../../../lib/counted";
+import {
+  Layout,
+  Mono,
+  PhoneBell,
+  SignedOutLayout,
+  Spoken,
+} from "../../../../ui";
 import type { BellState } from "../../../notifications";
 
 /**
@@ -21,6 +28,14 @@ import type { BellState } from "../../../notifications";
 /**
 One line of the contents: a section's id and its name, and a count if it has one.
 */
+/**
+ * A tally's count as it is heard: "57 packages" (owner, 2026-12-03,
+ * #1124). Drawn as the bare number, it was read "MIT, 57" after the link.
+ */
+export function packagesSaid(count: number): string {
+  return counted(count, "package", "packages");
+}
+
 export interface ContentsEntry {
   readonly id: string;
   readonly title: string;
@@ -156,7 +171,10 @@ export function ReadingFrame({
                 </a>
                 {entry.count === undefined ? undefined : (
                   <Mono step="md" className="text-muted">
-                    {String(entry.count)}
+                    <Spoken
+                      shown={String(entry.count)}
+                      said={packagesSaid(entry.count)}
+                    />
                   </Mono>
                 )}
               </li>
