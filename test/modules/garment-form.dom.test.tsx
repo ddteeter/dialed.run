@@ -573,9 +573,9 @@ describe("GarmentForm: the estimate", () => {
 
     const estimate = await screen.findByText(/Estimated/);
     const first = estimate.textContent;
-    expect(first).toContain("°");
-    expect(first.startsWith("Estimated [")).toBe(true);
-    expect(first.endsWith("]")).toBe(true);
+    expect(drawnText(estimate)).toContain("°");
+    expect(drawnText(estimate).startsWith("Estimated [")).toBe(true);
+    expect(drawnText(estimate).endsWith("]")).toBe(true);
 
     // A heavier garment is a different estimate, not a stale one.
     await user.selectOptions(screen.getByLabelText("Weight"), "heavy");
@@ -602,8 +602,9 @@ describe("GarmentForm: the estimate", () => {
       `Estimated [${formatTempRange(range, "f") ?? ""}]`,
     );
     // Round 53 · 162.3: a light base layer has no high end, so it is
-    // said "and up" rather than "55 degrees plus".
-    expect(saidText(estimated)).toBe("Estimated 55 degrees and up");
+    // said "and up" rather than "55 degrees plus". #1128: and says what
+    // is estimated, in C's name for the range (owner, 2026-12-03).
+    expect(saidText(estimated)).toBe("Estimated works at, 55 degrees and up");
     expect(formatTempRange(range, "f")).not.toBe(formatTempRange(range, "c"));
   });
 

@@ -284,7 +284,7 @@ function described(
  * one — a single option's, which `described` then puts after the field's
  * own hint or message.
  */
-function alsoDescribedBy(
+export function alsoDescribedBy(
   props: FieldProps,
   id: string | undefined,
 ): FieldProps {

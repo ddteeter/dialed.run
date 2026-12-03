@@ -1343,7 +1343,10 @@ function EstimatedRange({
   if (!range) return undefined;
   return (
     <p className="text-small text-quiet">
-      Estimated{" "}
+      Estimated
+      {/* Said what is estimated, in C's name for the range (#1128,
+          owner, 2026-12-03); drawn as the board draws it. */}
+      <span className="sr-only"> works at,</span>{" "}
       <Bracketed className="text-dialed-text">
         <Spoken {...range} />
       </Bracketed>

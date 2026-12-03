@@ -50,6 +50,7 @@ export { Drawn } from "./heard-once";
 export { Spoken } from "./Spoken";
 export { StravaConsent } from "./StravaConsent";
 export {
+  alsoDescribedBy,
   ChoiceField,
   ChoiceList,
   ControlFailureBand,

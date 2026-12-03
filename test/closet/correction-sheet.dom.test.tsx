@@ -252,9 +252,17 @@ describe("WRONG?'s sheet (R48·129)", () => {
         "You sent “Light” for weight on Nov 6. Sending again replaces it.",
       ),
     ).toBeVisible();
+    // #1128: the field that opened filled says why, where it is heard,
+    // not only in a paragraph after the note.
+    expect(screen.getByRole("combobox")).toHaveAccessibleDescription(
+      "You sent “Light” for weight on Nov 6. Sending again replaces it.",
+    );
     await user.click(screen.getByRole("radio", { name: "Fabric" }));
     expect(screen.getByRole("combobox")).toHaveValue("");
     expect(screen.queryByText(/You sent/u)).toBeNull();
+    expect(screen.getByRole("combobox")).not.toHaveAttribute(
+      "aria-describedby",
+    );
   });
 
   it("is still sendable when its context fails to load (law 5)", async () => {
