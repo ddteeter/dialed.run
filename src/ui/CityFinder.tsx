@@ -199,6 +199,10 @@ export function CityFinder({
           onChange={onChange}
           field={own}
           error={shown}
+          // Heard in the region (`say`), so drawn for the eye only while it
+          // is said there (#1123). A surrounding form's message is never
+          // this finder's to hide.
+          isErrorHeard={isSaid(message, saying)}
           hint={CITY_HINT}
           autoComplete="address-level2"
           action={
@@ -302,6 +306,17 @@ function ResolvedCard({
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the status region is saying this field message now: only a
+ * message the finder holds counts, never a surrounding form's.
+ */
+function isSaid(
+  message: string | undefined,
+  saying: string | undefined,
+): boolean {
+  return message !== undefined && saying === message;
 }
 
 /**

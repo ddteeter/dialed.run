@@ -98,6 +98,13 @@ const field = () => screen.getByLabelText("Your city");
 const findButton = () => screen.getByRole("button", { name: "Find" });
 const findPart = () => part("find");
 
+/**
+The field's message line, by the id its description points at.
+*/
+function messageLine(): HTMLElement | null {
+  return document.querySelector(`#${CSS.escape(field().id)}-message`);
+}
+
 function part(name: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(
     `[data-part="${CSS.escape(name)}"]`,
@@ -192,6 +199,48 @@ describe("CityFinder", () => {
 
     const resolved = await screen.findByText("Portland, OR, United States");
     expect(resolved.closest("[aria-hidden]")).toBeNull();
+  });
+
+  it("hides no field message for a caller that keeps no region of its own", () => {
+    render(
+      <CityFinder
+        name="cityLabel"
+        label="Your city"
+        value=""
+        onChange={vi.fn()}
+        error="Press Find, or clear the field to skip."
+        lookUp={vi.fn<LookUp>()}
+        onUse={vi.fn()}
+        announce={vi.fn()}
+      />,
+    );
+
+    expect(messageLine()).toHaveTextContent(
+      "Press Find, or clear the field to skip.",
+    );
+    expect(messageLine()).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("draws its own message for a reader too once the region says something else", async () => {
+    const user = userEvent.setup();
+    render(
+      <CityFinder
+        name="cityLabel"
+        label="Your city"
+        value="Portlnd"
+        onChange={vi.fn()}
+        lookUp={() => Promise.resolve({ kind: "not-found" })}
+        onUse={vi.fn()}
+        announce={vi.fn()}
+        saying="Saved."
+      />,
+    );
+
+    await user.click(findButton());
+
+    await screen.findByText(/^We couldn't find "Portlnd"/u);
+    expect(messageLine()).toHaveTextContent(/^We couldn't find "Portlnd"/u);
+    expect(messageLine()).not.toHaveAttribute("aria-hidden");
   });
 
   it("names the found place as the chip will, and hands on the provider's string (R58·294)", async () => {
@@ -309,6 +358,9 @@ describe("CityFinder", () => {
       "aria-describedby",
       `${field().id}-message`,
     );
+    // The region says it, so the drawn copy is hidden from a reader and
+    // stays the field's description: heard once (#1123).
+    expect(messageLine()).toHaveAttribute("aria-hidden", "true");
   });
 
   it("shows the NOT FOUND YET band when the lookup fails, and Try again asks again", async () => {
@@ -446,6 +498,8 @@ describe("CityFinder", () => {
     expect(field()).toHaveAccessibleDescription(
       "Press Find, or clear the field to skip.",
     );
+    // Not a sentence this finder's region is saying, so nothing hides it.
+    expect(messageLine()).not.toHaveAttribute("aria-hidden");
 
     await user.type(field(), "P");
     expect(onInput).toHaveBeenCalled();
