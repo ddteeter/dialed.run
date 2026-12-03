@@ -91,6 +91,7 @@ model {
     notifications = module 'notifications'
     onboarding = module 'onboarding'
     ops = module 'ops' {
+      createKeys = module 'ops/create-keys'
       daily = module 'ops/daily'
       desk = module 'ops/desk'
       edge = module 'ops/edge'
@@ -293,6 +294,7 @@ model {
   cf.app.feed.entries -[imports]-> cf.app.feed.conditions
   cf.app.feed.entries -[wiring]-> cf.app.feed.following
   cf.app.feed.entries -[imports]-> cf.app.notifications
+  cf.app.feed.entries -[imports]-> cf.app.ops.createKeys
   cf.app.feed.entries -[imports]-> cf.app.ops.limits
   cf.app.feed.entries -[imports]-> cf.app.ops.outbox
   cf.app.feed.entries -[imports]-> cf.app.ops.owedEmail
@@ -412,6 +414,7 @@ model {
   cf.app.safety.limits -[imports]-> cf.app.safety.rules
   cf.app.safety.notices -[imports]-> cf.app.notifications
   cf.app.safety.notices -[imports]-> cf.app.safety.rules
+  cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.notices
@@ -423,6 +426,7 @@ model {
   cf.app.safety.review -[imports]-> cf.app.safety.rules
   cf.app.safety.review -[wiring]-> cf.app.safety.runners
   cf.app.safety.review -[imports]-> cf.app.weather
+  cf.app.safety.rules -[imports]-> cf.app.ops.createKeys
   cf.app.safety.runners -[imports]-> cf.app.email
   cf.app.safety.runners -[imports]-> cf.app.notifications
   cf.app.safety.runners -[imports]-> cf.app.runs

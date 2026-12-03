@@ -29,7 +29,7 @@ import { fingerprintOf } from "../../../lib/photo-fingerprint";
 import type { z } from "zod";
 
 import { uploadPhotoFields } from "../inputs";
-import { keyRow, keyedTarget } from "./create-keys";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { ownEntry } from "./entries";
 import {

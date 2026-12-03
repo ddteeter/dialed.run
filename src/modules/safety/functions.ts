@@ -73,10 +73,11 @@ import { deniedDomains, denyDomain, undenyDomain } from "./rules/denylist";
 import {
   banUserInput,
   blockRunnerInput,
+  unblockRunnerInput,
   copyrightHoldInput,
   deskKitInput,
   counterNoticeInput,
-  denyDomainInput,
+  denyDomainPress,
   undenyDomainInput,
   fileReportInput,
   takedownRequestInput,
@@ -133,15 +134,15 @@ export const blockRunnerAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => blockRunnerInput.parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
-    await blockRunner(blockerId, data.userId);
+    await blockRunner(blockerId, data.userId, data.idempotencyKey);
     return { blocked: true };
   });
 
 export const unblockRunnerAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => blockRunnerInput.parse(input))
+  .validator((input: unknown) => unblockRunnerInput.parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
-    await unblockRunner(blockerId, data.userId);
+    await unblockRunner(blockerId, data);
     return { blocked: false };
   });
 
@@ -275,7 +276,7 @@ export const unblockTakedownRequesterAction = createServerFn({
   .validator((input: unknown) => unblockRequesterInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    return { outcome: await unblockTakedownKey(coreDb(), data.key) };
+    return { outcome: await unblockTakedownKey(coreDb(), data) };
   });
 
 /**
@@ -331,10 +332,10 @@ export const banUserAction = createServerFn({ method: "POST" })
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => denyDomainInput.parse(input))
+  .validator((input: unknown) => denyDomainPress.parse(input))
   .handler(async ({ data }) => {
     const addedBy = requireAdmin(await verifiedUserId());
-    await denyDomain(data.domain, addedBy, data.reason);
+    await denyDomain(data.domain, addedBy, data.reason, data.idempotencyKey);
     return { denied: true };
   });
 

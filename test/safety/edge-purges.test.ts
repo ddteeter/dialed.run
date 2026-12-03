@@ -383,6 +383,7 @@ describe("a runner's profile", () => {
       core(),
       {
         userId,
+        shown: "quadzilla_69",
         typed: "runner_4821",
         reason: "Offensive or sexual",
         recordedAs: () => core().select().from(userProfiles).limit(0),
@@ -404,6 +405,7 @@ describe("a runner's profile", () => {
       core(),
       {
         userId,
+        shown: "quadzilla_69",
         typed: "runner_4821",
         reason: "Offensive or sexual",
         recordedAs: () => core().select().from(userProfiles).limit(0),

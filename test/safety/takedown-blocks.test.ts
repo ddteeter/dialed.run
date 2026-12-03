@@ -151,7 +151,7 @@ describe("Unblock", () => {
     });
     expect(blocked.holdState).toBe("blocked");
 
-    expect(await unblockTakedownKey(core(), "me@example.com")).toBe(
+    expect(await unblockTakedownKey(core(), await listedBlock())).toBe(
       "unblocked",
     );
     const blocks = await core().select().from(takedownBlocks);
@@ -164,8 +164,42 @@ describe("Unblock", () => {
   });
 
   it("says a block already lifted is not found", async () => {
-    expect(await unblockTakedownKey(core(), "nobody@example.com")).toBe(
-      "not_found",
+    expect(
+      await unblockTakedownKey(core(), {
+        key: "nobody@example.com",
+        createdAt: NOW,
+      }),
+    ).toBe("not_found");
+  });
+
+  it("refuses a late Unblock after the key was blocked again, and keeps the new block (#1405)", async () => {
+    await confirmedBlock("me@example.com", "elsewhere");
+    const listed = await listedBlock();
+    expect(await unblockTakedownKey(core(), listed)).toBe("unblocked");
+    // Blocked again since, a minute on.
+    await core()
+      .insert(takedownBlocks)
+      .values({
+        key: "me@example.com",
+        kind: "email",
+        createdAt: listed.createdAt + 60,
+        createdBy: "another-operator",
+      });
+
+    await expect(unblockTakedownKey(core(), listed)).rejects.toThrow(
+      "This changed since the page loaded.",
     );
+    const standing = await core().select().from(takedownBlocks);
+    expect(standing.map((block) => block.key)).toContain("me@example.com");
   });
 });
+
+/**
+The address's block as Review lists it: its key and when it was made.
+*/
+async function listedBlock(): Promise<{ key: string; createdAt: number }> {
+  const listed = await takedownBlocksListed(core());
+  const block = listed.find((each) => each.key === "me@example.com");
+  if (block === undefined) throw new Error("not listed");
+  return { key: block.key, createdAt: block.createdAt };
+}

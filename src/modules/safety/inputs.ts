@@ -25,6 +25,7 @@ import {
 import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
+import { seenTimeSchema } from "../../lib/seen-revision";
 
 import {
   closureRuleSchema,
@@ -88,8 +89,23 @@ export const fileReportInput = z.discriminatedUnion("subjectType", [
 ]);
 export type FileReportValues = z.infer<typeof fileReportInput>;
 
+/**
+ * R55·214's Block without reporting: the runner, and the key the sheet
+ * minted when it opened (law 8b), which outlives the block, so a late
+ * duplicate after an Unblock blocks nothing (#1405).
+ */
 export const blockRunnerInput = z.object({
   userId: rowIdSchema,
+  idempotencyKey: ulidSchema,
+});
+
+/**
+ * W2's Unblock: the runner, and when the block was made as the roster
+ * listed it, so a late duplicate after a second block is refused (#1405).
+ */
+export const unblockRunnerInput = z.object({
+  userId: rowIdSchema,
+  blockedAt: seenTimeSchema,
 });
 
 /**
@@ -158,6 +174,9 @@ export const garmentMatchActionInput = z.object({
   itemId: ulidSchema,
   action: z.enum(["remove", "quarantine"]),
   reason: removalReasonSchema,
+  // The photo the Desk showed (#1406): a decision made on it takes down
+  // nothing once the owner has replaced it.
+  photoKey: z.string().min(1).max(256),
 });
 
 export type GarmentMatchActionValues = z.infer<typeof garmentMatchActionInput>;
@@ -252,8 +271,9 @@ A moderator's force-rename (round 27 #16).
 */
 export const forceRenameInput = z.object({
   userId: rowIdSchema,
-  // The handle the page showed, when it showed one: a Rename takes away
-  // only that one.
+  // The handle the page showed: a Rename takes away only that one. Left
+  // out, the page showed the runner with none (#1406), and a runner who
+  // has picked one since is renamed nothing.
   shown: usernameSchema.optional(),
   // Not `reason`: D8 draws Rename beside Close account, whose field is
   // `reason`, and a field's name is its id.
@@ -295,7 +315,7 @@ export const deletionLinkInput = accountInput.extend({
  * time of the flag the page showed, which the Keep is held to.
  */
 export const keepAccountInput = accountInput.extend({
-  flaggedAt: z.number().int().nonnegative(),
+  flaggedAt: seenTimeSchema,
 });
 
 /**
@@ -339,7 +359,7 @@ export const banUserInput = z.object({
    * close is held to it: nothing decided on the account since, so a late
    * duplicate after a Reopen closes nothing.
    */
-  seenAt: z.number().int().nonnegative(),
+  seenAt: seenTimeSchema,
 });
 
 /**
@@ -381,6 +401,15 @@ export const denyDomainInput = z.object({
 });
 
 /**
+ * Deny domain as the form sends it: the fields, and the key the form
+ * minted (law 8b), which outlives the denial, so a late duplicate after an
+ * Undeny denies nothing (#1405).
+ */
+export const denyDomainPress = denyDomainInput.extend({
+  idempotencyKey: ulidSchema,
+});
+
+/**
  * The Desk's Undeny (#1166): the row as the list showed it, its domain and
  * when it was added, so a retried Undeny cannot delete a newer denial of
  * the same domain that another operator made since.
@@ -416,6 +445,9 @@ export const blockRequesterInput = removalRequestRef;
  */
 export const unblockRequesterInput = z.object({
   key: z.string().min(1).max(EMAIL_MAX_LENGTH),
+  // When the block was made, as Review listed it (#1405): a late duplicate
+  // after the key was blocked again lifts nothing.
+  createdAt: seenTimeSchema,
 });
 
 /**
@@ -435,6 +467,11 @@ export const ncmecReportInput = z.object({
     )
     .optional()
     .transform((id) => (id === "" ? undefined : id)),
+  // When Review showed the record reported, or `null` for not yet
+  // (#1406): a late duplicate after a corrected number writes nothing.
+  seenReportedAt: seenTimeSchema.nullable(),
+  // The number shown with it (#1406): a correction keeps the first time.
+  seenReportId: z.string().max(40).nullable(),
 });
 
 /**

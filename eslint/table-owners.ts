@@ -235,8 +235,10 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     others: { safety: { update: ["screenStatus"], why: statusColumn } },
   },
   entry_tags: { owner: "feed" },
+  // Owner, 2026-12-02 (#1405, design 324): ops/create-keys, a floor unit,
+  // since feed, safety and account all key their creates.
   idempotency_keys: {
-    owner: "feed",
+    owner: "ops",
     others: { account: { delete: true, why: purge } },
   },
   follows: {

@@ -64,6 +64,13 @@
       "when": 1796267943156,
       "tag": "0008_add_access_ask_idempotency_key",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796285573796,
+      "tag": "0009_add_invite_code_revision",
+      "breakpoints": true
     }
   ]
 }

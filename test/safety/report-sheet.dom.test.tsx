@@ -665,7 +665,13 @@ describe("ReportSheet on a profile (R55·214)", () => {
   });
 
   it("blocks without a report or a reason, after its own confirm", async () => {
-    const blockRunner = vi.fn(() => Promise.resolve());
+    const blockRunner = vi
+      .fn<
+        (input: {
+          data: { userId: string; idempotencyKey: string };
+        }) => Promise<void>
+      >()
+      .mockResolvedValue(undefined);
     const { fileReport, onFiled, onClose } = renderSheet({
       subject: profile,
       blockRunner,
@@ -695,7 +701,11 @@ describe("ReportSheet on a profile (R55·214)", () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
-    expect(blockRunner).toHaveBeenCalledWith({ data: { userId: "01RAVI" } });
+    expect(blockRunner).toHaveBeenCalledTimes(1);
+    const [sent] = blockRunner.mock.calls.map(([input]) => input.data);
+    expect(sent?.userId).toBe("01RAVI");
+    // The sheet's own key (law 8b), a ULID as `useIdempotencyKey` mints.
+    expect(sent?.idempotencyKey).toMatch(/^[\dA-HJKMNP-TV-Z]{26}$/u);
     expect(onFiled).toHaveBeenCalledTimes(1);
     expect(fileReport).not.toHaveBeenCalled();
   });
@@ -713,6 +723,37 @@ describe("ReportSheet on a profile (R55·214)", () => {
     const kickers = await screen.findAllByText(/Not blocked/u);
     expect(kickers.length).toBeGreaterThan(0);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("sends one key for every try of a block, and a fresh one once a block lands (#1405)", async () => {
+    const blockRunner = vi
+      .fn<(input: { data: { idempotencyKey: string } }) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue(undefined);
+    renderSheet({ subject: profile, blockRunner });
+    const press = async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Block without reporting" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Block", hidden: true }),
+      );
+    };
+    await press();
+    await screen.findAllByText(/Not blocked/u);
+    await press();
+    await waitFor(() => {
+      expect(blockRunner).toHaveBeenCalledTimes(2);
+    });
+    await press();
+    await waitFor(() => {
+      expect(blockRunner).toHaveBeenCalledTimes(3);
+    });
+    const keys = blockRunner.mock.calls.map(
+      ([input]) => input.data.idempotencyKey,
+    );
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
   });
 
   it("offers no block without a block action, somebody to block, or leave to block", () => {

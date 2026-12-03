@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -61,6 +63,7 @@ const MATCHES: readonly PhotoMatch[] = [
     kind: "garment",
     id: GARMENT,
     photoKey: "items/u/i/v1/card.webp",
+    itemPhotoKey: "items/u/i/v1",
     distance: 5,
     ownerId: "u-kim",
     handle: undefined,
@@ -208,6 +211,7 @@ describe("PhotoMatches", () => {
               kind: "garment",
               id: GARMENT,
               photoKey: "items/u/i/v1/card.webp",
+              itemPhotoKey: "items/u/i/v1",
               distance: 1,
               ownerId: "u-kim",
               handle: undefined,
@@ -533,6 +537,7 @@ describe("a garment match's takedown", () => {
     kind: "garment",
     id: GARMENT,
     photoKey: "items/u/i/v1/card.webp",
+    itemPhotoKey: "items/u/i/v1",
     distance: 5,
     ownerId: "u-kim",
     handle: "k_lopes",
@@ -543,6 +548,7 @@ describe("a garment match's takedown", () => {
     ...GARMENT_MATCH,
     id: OTHER_GARMENT,
     photoKey: "items/u/j/v1/card.webp",
+    itemPhotoKey: "items/u/j/v1",
     handle: undefined,
   };
   const found = {
@@ -667,7 +673,12 @@ describe("a garment match's takedown", () => {
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(decide).toHaveBeenCalledExactlyOnceWith({
-      data: { itemId: GARMENT, action: "remove", reason: "explicit" },
+      data: {
+        itemId: GARMENT,
+        action: "remove",
+        reason: "explicit",
+        photoKey: GARMENT_MATCH.itemPhotoKey,
+      },
     });
     await waitFor(() => {
       expect(screen.queryByText(`Garment ${GARMENT}`)).toBeNull();
@@ -678,6 +689,31 @@ describe("a garment match's takedown", () => {
     );
     expect(screen.getByText(PHOTO)).toBeVisible();
     expect(decideOf(tiles()[1])).toHaveFocus();
+  });
+
+  it("says the photo changed since the page loaded, and keeps the tile, when its owner replaced it (#1406)", async () => {
+    const user = userEvent.setup();
+    const decide = vi.fn<DecideMatch>().mockRejectedValue(changedSinceLoaded());
+    await renderWithRouter(
+      <PhotoMatches
+        found={{
+          fingerprinted: true,
+          matches: [GARMENT_MATCH],
+          isCutOff: false,
+        }}
+        decide={decide}
+      />,
+    );
+
+    await user.click(decideOf(tiles()[0]));
+    await chooseReason(user);
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(part("decide-bar")).not.toBeNull();
+    expect(tiles()).toHaveLength(1);
   });
 
   it("hands focus back to the garment before when the last one is decided", async () => {
@@ -752,7 +788,12 @@ describe("a garment match's takedown", () => {
     await user.click(screen.getByRole("button", { name: "Remove and report" }));
 
     expect(decide).toHaveBeenCalledExactlyOnceWith({
-      data: { itemId: GARMENT, action: "quarantine", reason: "explicit" },
+      data: {
+        itemId: GARMENT,
+        action: "quarantine",
+        reason: "explicit",
+        photoKey: GARMENT_MATCH.itemPhotoKey,
+      },
     });
   });
 

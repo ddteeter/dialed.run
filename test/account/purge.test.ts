@@ -260,15 +260,17 @@ async function seedAccount(): Promise<Seeded> {
       createdAt: NOW,
     }),
     conditionsCopy(runIds, userId),
-    // The key of the kit their form created (design 321), which outlives
-    // the entry but not the account.
-    core.insert(idempotencyKeys).values({
-      userId,
-      kind: "entry",
-      idempotencyKey: newUlid(),
-      targetId: entryId,
-      createdAt: NOW,
-    }),
+    // The keys of what their presses created (designs 321, 324), one of
+    // each kind, which outlive what they made but not the account.
+    core.insert(idempotencyKeys).values(
+      idempotencyKeys.kind.enumValues.map((kind) => ({
+        userId,
+        kind,
+        idempotencyKey: newUlid(),
+        targetId: entryId,
+        createdAt: NOW,
+      })),
+    ),
     core.insert(closetDrafts).values({
       id: newUlid(),
       userId,

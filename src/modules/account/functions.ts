@@ -54,7 +54,8 @@ import {
   newInviteInput,
   requestAccessInput,
   resendInput,
-  restoreCodeInput,
+  codeRevisionInput,
+  declineRequestInput,
   themeInput,
 } from "./inputs";
 import {
@@ -370,20 +371,20 @@ export const inviteFromRequestFn = createServerFn({ method: "POST" })
 D7's Decline, on a request.
 */
 export const declineRequestFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => deskRowInput.parse(data))
+  .validator((data: unknown) => declineRequestInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await declineRequest(db(), data.id);
+    await declineRequest(primaryCoreDb(), data);
   });
 
 /**
-D7's Revoke, on a code: the time it wrote, which Undo carries (#1380).
+D7's Revoke, on a code: the revision it wrote, which Undo carries (#1380).
 */
 export const revokeInviteCodeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => deskRowInput.parse(data))
+  .validator((data: unknown) => codeRevisionInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    return revokeInviteCode(db(), data.id);
+    return revokeInviteCode(primaryCoreDb(), data);
   });
 
 /**
@@ -409,10 +410,10 @@ const openSourcePageQuery = createServerFn({ method: "GET" }).handler(
 Revoke's undo.
 */
 export const restoreInviteCodeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => restoreCodeInput.parse(data))
+  .validator((data: unknown) => codeRevisionInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await restoreInviteCode(db(), data.id, data.revokedAt);
+    await restoreInviteCode(primaryCoreDb(), data);
   });
 
 /**

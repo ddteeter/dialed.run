@@ -530,6 +530,10 @@ export const inviteCodes = /*#__PURE__*/ sqliteTable(
     requestId: text("request_id"),
     createdAt: integer("created_at").notNull(),
     revokedAt: integer("revoked_at"),
+    // Bumped by every revoke and every restore (design 324, #1418, #1406):
+    // what D7's Revoke and Undo hold to. `revoked_at` is whole seconds, so
+    // two revokes in one second shared one time.
+    revision: integer("revision").notNull().default(0),
   },
   (t) => [
     uniqueIndex("invite_codes_code").on(t.code),
@@ -1287,7 +1291,11 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
   "idempotency_keys",
   {
     userId: text("user_id").notNull(),
-    kind: text("kind", { enum: ["entry", "entry_photo"] }).notNull(),
+    // What the key made (designs 321, 324). A TS enum only: SQLite holds
+    // no CHECK on it, so a new kind needs no migration.
+    kind: text("kind", {
+      enum: ["entry", "entry_photo", "block", "domain_deny"],
+    }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     targetId: text("target_id").notNull(),
     createdAt: integer("created_at").notNull(),

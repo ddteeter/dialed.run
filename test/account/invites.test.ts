@@ -82,7 +82,12 @@ beforeEach(async () => {
 
 async function seedCode(
   code: string,
-  values: { maxUses?: number; revokedAt?: number; createdAt?: number } = {},
+  values: {
+    maxUses?: number;
+    revokedAt?: number;
+    createdAt?: number;
+    revision?: number;
+  } = {},
 ): Promise<string> {
   const id = newUlid();
   await db
@@ -384,7 +389,7 @@ describe("Desk D7", () => {
         email: "old@x.test",
         note: "Hi",
         createdAt: 10,
-        updatedAt: 10,
+        updatedAt: 12,
       },
       {
         id: newUlid(),
@@ -395,7 +400,11 @@ describe("Desk D7", () => {
       },
     ]);
     const older = await seedCode("DIAL-OLDR", { maxUses: 3, createdAt: 100 });
-    await seedCode("DIAL-NEWR", { createdAt: 200, revokedAt: 250 });
+    await seedCode("DIAL-NEWR", {
+      createdAt: 200,
+      revokedAt: 250,
+      revision: 3,
+    });
     const handled = { code: "DIAL-OLDR", userId: newUlid(), email: "a@x.test" };
     const bare = { code: "DIAL-OLDR", userId: newUlid(), email: "b@x.test" };
     const ghost = claim("DIAL-OLDR");
@@ -416,6 +425,7 @@ describe("Desk D7", () => {
         note: "Hi",
         blockedRegion: "",
         createdAt: 10,
+        updatedAt: 12,
       },
       {
         id: ANY_STRING,
@@ -423,6 +433,7 @@ describe("Desk D7", () => {
         note: NOTHING,
         blockedRegion: "",
         createdAt: 30,
+        updatedAt: 30,
       },
     ]);
     expect(desk.codes).toStrictEqual([
@@ -433,6 +444,7 @@ describe("Desk D7", () => {
         maxUses: 1,
         createdAt: 200,
         revokedAt: 250,
+        revision: 3,
         usedBy: [],
       },
       {
@@ -442,6 +454,7 @@ describe("Desk D7", () => {
         maxUses: 3,
         createdAt: 100,
         revokedAt: undefined,
+        revision: 0,
         // The handle once picked, the email before O0, and nothing for a
         // claim whose account never came.
         usedBy: ["@maya_runs", "b@x.test"],
@@ -750,40 +763,112 @@ describe("Desk D7", () => {
       createdAt: 1,
       updatedAt: 1,
     });
-    await declineRequest(db, requestId, 7);
-    await declineRequest(db, requestId, 8);
+    await declineRequest(db, { id: requestId, updatedAt: 1 }, 7);
+    // A retry of the press that landed: declined already, so done.
+    await declineRequest(db, { id: requestId, updatedAt: 1 }, 8);
     expect(await db.select().from(accessRequests)).toMatchObject([
       { status: "declined", updatedAt: 7 },
     ]);
   });
 
-  it("revokes at once, keeps the first time, and undoes", async () => {
-    const id = await seedCode("DIAL-RVKE");
-    expect(await revokeInviteCode(db, id, 40)).toStrictEqual({
-      revokedAt: 40,
+  it("refuses a late Decline after the address asked again (#1406)", async () => {
+    const requestId = newUlid();
+    await db.insert(accessRequests).values({
+      id: requestId,
+      email: "d@x.test",
+      createdAt: 1,
+      updatedAt: 1,
     });
-    // A second Revoke, as a second operator's press: it wrote nothing, so
-    // it says no time, and their Desk offers no Undo (#1380).
-    expect(await revokeInviteCode(db, id, 41)).toStrictEqual({
-      revokedAt: undefined,
-    });
-    const [revoked] = await db.select().from(inviteCodes);
-    expect(revoked?.revokedAt).toBe(40);
-    expect(await inviteStanding(db, "DIAL-RVKE")).toBe("invalid");
-    await restoreInviteCode(db, id, 40);
-    expect(await inviteStanding(db, "DIAL-RVKE")).toBe("open");
+    await declineRequest(db, { id: requestId, updatedAt: 1 }, 7);
+    // The address asks again: the same row, pending, from second 9.
+    await db
+      .update(accessRequests)
+      .set({ status: "pending", updatedAt: 9 })
+      .where(eq(accessRequests.id, requestId));
+    await expect(
+      declineRequest(db, { id: requestId, updatedAt: 1 }, 10),
+    ).rejects.toThrow("This changed since the page loaded.");
+    expect(await db.select().from(accessRequests)).toMatchObject([
+      { status: "pending", updatedAt: 9 },
+    ]);
   });
 
-  it("restores only the revoke the Desk showed: a late Undo leaves a later revoke standing (#1347)", async () => {
+  it("answers a Decline of a request that is gone as done", async () => {
+    await declineRequest(db, { id: newUlid(), updatedAt: 1 }, 7);
+    expect(await db.select().from(accessRequests)).toStrictEqual([]);
+  });
+
+  it("revokes at once, answers its revision, and undoes", async () => {
+    const id = await seedCode("DIAL-RVKE");
+    expect(await revokeInviteCode(db, { id, revision: 0 }, 40)).toStrictEqual({
+      revision: 1,
+    });
+    // A second Revoke, as a second operator's press on the same page: it
+    // wrote nothing, so it answers no revision, and their Desk offers no
+    // Undo (#1380).
+    expect(await revokeInviteCode(db, { id, revision: 0 }, 41)).toStrictEqual({
+      revision: undefined,
+    });
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { revokedAt: 40, revision: 1 },
+    ]);
+    expect(await inviteStanding(db, "DIAL-RVKE")).toBe("invalid");
+    await restoreInviteCode(db, { id, revision: 1 });
+    expect(await inviteStanding(db, "DIAL-RVKE")).toBe("open");
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { revokedAt: NOTHING, revision: 2 },
+    ]);
+  });
+
+  it("refuses a late Revoke after an Undo, and leaves the code working (#1406)", async () => {
+    const id = await seedCode("DIAL-REVK");
+    await revokeInviteCode(db, { id, revision: 0 }, 40);
+    await restoreInviteCode(db, { id, revision: 1 });
+    // The first Revoke's duplicate, holding the revision its page loaded.
+    await expect(revokeInviteCode(db, { id, revision: 0 }, 41)).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+    expect(await inviteStanding(db, "DIAL-REVK")).toBe("open");
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { revokedAt: NOTHING, revision: 2 },
+    ]);
+  });
+
+  it("restores only the revoke the press made, even in the same second (#1347, #1418)", async () => {
     const id = await seedCode("DIAL-LATE");
-    await revokeInviteCode(db, id, 40);
-    await restoreInviteCode(db, id, 40);
-    await revokeInviteCode(db, id, 55);
-    // The first Undo's duplicate, arriving after the second revoke.
-    await restoreInviteCode(db, id, 40);
+    // A revokes and undoes; B revokes again, all at second 40.
+    await revokeInviteCode(db, { id, revision: 0 }, 40);
+    await restoreInviteCode(db, { id, revision: 1 });
+    expect(await revokeInviteCode(db, { id, revision: 2 }, 40)).toStrictEqual({
+      revision: 3,
+    });
+    // A's Undo, late: it holds the revision A's revoke answered.
+    await expect(restoreInviteCode(db, { id, revision: 1 })).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
     expect(await inviteStanding(db, "DIAL-LATE")).toBe("invalid");
-    const [row] = await db.select().from(inviteCodes);
-    expect(row?.revokedAt).toBe(55);
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { revokedAt: 40, revision: 3 },
+    ]);
+  });
+
+  it("answers a retried Undo that finds the code working as done", async () => {
+    const id = await seedCode("DIAL-TWCE");
+    await revokeInviteCode(db, { id, revision: 0 }, 40);
+    await restoreInviteCode(db, { id, revision: 1 });
+    await restoreInviteCode(db, { id, revision: 1 });
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { revokedAt: NOTHING, revision: 2 },
+    ]);
+  });
+
+  it("answers a Revoke or an Undo of a code that is not there as nothing to do", async () => {
+    const id = newUlid();
+    expect(await revokeInviteCode(db, { id, revision: 0 }, 40)).toStrictEqual({
+      revision: undefined,
+    });
+    await restoreInviteCode(db, { id, revision: 1 });
+    expect(await db.select().from(inviteCodes)).toStrictEqual([]);
   });
 });
 

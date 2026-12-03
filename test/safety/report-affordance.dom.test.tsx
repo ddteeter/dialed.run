@@ -116,7 +116,9 @@ describe("whether the block is offered alongside", () => {
 
   it("hands the profile sheet its block-only way out (R55·214)", async () => {
     const user = userEvent.setup();
-    const blockRunner = vi.fn(() => Promise.resolve());
+    const blockRunner = vi.fn<NonNullable<Props["blockRunner"]>>(() =>
+      Promise.resolve(),
+    );
     renderAffordance({
       subject: {
         type: "profile",
@@ -135,10 +137,12 @@ describe("whether the block is offered alongside", () => {
       screen.getByRole("button", { name: "Block", hidden: true }),
     );
     await waitFor(() => {
-      expect(blockRunner).toHaveBeenCalledWith({
-        data: { userId: "author-1" },
-      });
+      expect(blockRunner).toHaveBeenCalledOnce();
     });
+    // The runner, and the press's key (#1405).
+    const sent = blockRunner.mock.calls[0]?.[0].data;
+    expect(sent?.userId).toBe("author-1");
+    expect(sent?.idempotencyKey).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
   });
 
   it("does not offer it on an entry", async () => {

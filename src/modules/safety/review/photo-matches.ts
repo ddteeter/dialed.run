@@ -77,7 +77,18 @@ export type PhotoMatch = Readonly<
     A kit not shared with runners; a garment, never shown to anyone, is not tagged.
     */
     isPrivate: boolean;
-  } & ({ kind: "kit"; entryId: string } | { kind: "garment" })
+  } & (
+    | { kind: "kit"; entryId: string }
+    | {
+        kind: "garment";
+        /**
+         * The garment's own `photo_key`, which the Desk's decision is
+         * held to (#1406): `photoKey` is its card-sized copy, the object
+         * the tile shows.
+         */
+        itemPhotoKey: string;
+      }
+  )
 >;
 
 /**
@@ -417,6 +428,7 @@ function garmentMatches(db: Db, probes: readonly Probe[]) {
       match: {
         id: wardrobeItems.id,
         photoKey: sql<string>`${wardrobeItems.photoKey} || '/card.webp'`,
+        itemPhotoKey: sql<string>`${wardrobeItems.photoKey}`,
         ...ownerColumns(ranked, owner),
       },
     })

@@ -17,12 +17,18 @@
  *   the outside so the carve-out cannot rot.
  */
 import { and, count, eq, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { blocks, follows, userProfiles } from "../../../db/schema-core";
-import { coreDb } from "../../../env";
+import { coreDb, primaryCoreDb } from "../../../env";
+import type { PrimaryCoreDb } from "../../../env";
+import { heldDelete } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { keyRow } from "../../ops/create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { counted } from "../limits";
 
 function db() {
@@ -36,46 +42,101 @@ export class SelfBlockError extends Error {
 }
 
 /**
+A key row's target when what the key made is someone else's.
+*/
+const NAMES_NOBODY = "";
+
+/**
  * Blocks `blockedId` for `blockerId`. Idempotent: blocking someone already
  * blocked is a no-op, not an error, because the UI offers no way to tell
  * and a retried submit must not fail (law 8b).
  *
+ * **A press's key outlives the block** (design 324, #1405): a Block from a
+ * screen carries one, written in the block's batch and kept after an
+ * Unblock, so a late duplicate of the press after the runner unblocked
+ * (and the two followed each other again) finds it and changes nothing.
+ *
  * **A conditional insert** (design 232): a row is written only for a
  * runner who exists (has a profile, as anyone a runner can see does), so
- * an invented id writes nothing. There is no cap on how many (owner,
- * 2026-11-16): a real block is one small row.
+ * an invented id writes nothing, and keeps no key. There is no cap on how
+ * many (owner, 2026-11-16): a real block is one small row.
  */
 export async function blockRunner(
   blockerId: string,
   blockedId: string,
+  key?: string,
 ): Promise<void> {
+  const database = primaryCoreDb();
+  const writes = blockWrites(database, blockerId, blockedId);
+  if (key === undefined) {
+    await database.batch(writes);
+    return;
+  }
+  const runnerThere = runnerExists(blockedId);
+  // The press's key first, and guarded: a press already answered, even
+  // by a twin that ran alongside this one, writes nothing at all, and nor
+  // does one for a runner who is not there (`runnerExists`).
+  await runGuarded(database, [
+    ...guarded(
+      database,
+      keyRow(database, {
+        userId: blockerId,
+        kind: "block",
+        key,
+        // Names nobody: the key outlives the block, and the blocked
+        // runner's purge, which forgets them everywhere, could not find
+        // it. Only the key is ever read.
+        targetId: NAMES_NOBODY,
+        while: runnerThere,
+      }),
+      "block-press",
+    ),
+    ...writes,
+  ]);
+}
+
+/**
+ * A block's two writes, for a batch: the block, only of a runner who
+ * exists (design 232) and only while `also` holds as the batch runs, and
+ * the end of the pair's follows, both ways (SA-L02), only where a block
+ * then stands. `blockRunner` runs them alone; W1's Send and block runs
+ * them in the report's own batch (#1472).
+ */
+export function blockWrites(
+  database: PrimaryCoreDb,
+  blockerId: string,
+  blockedId: string,
+  also: SQL = sql`1`,
+) {
   if (blockerId === blockedId) throw new SelfBlockError();
-  const database = db();
   // The pair's follows, in either direction. Built before the batch so the
   // predicate is not nested inside the batch call.
   const pairFollows = or(
     followBetween(blockerId, blockedId),
     followBetween(blockedId, blockerId),
   );
-  const runnerExists = sql`exists (select 1 from ${userProfiles} where ${userProfiles.userId} = ${blockedId})`;
   const blockStands = sql`exists (select 1 from ${blocks} where ${blocks.blockerId} = ${blockerId} and ${blocks.blockedId} = ${blockedId})`;
-  // SA-L02: a block ends the pair's follows, both ways, in the same batch,
-  // so a block never stands beside a follow it should have ended; and only
-  // a block that stands, so one of an invented id (design 232) ends nothing.
-  await database.batch([
+  return [
     // Drizzle names every column of `blocks`, in the table's order.
     // batch-unguarded -- the delete after it is held to a block standing,
     // so one that did not land ends no follows unless one already stood
     database
       .insert(blocks)
       .select(
-        sql`select ${blockerId}, ${blockedId}, ${nowSeconds()} where ${runnerExists}`,
+        sql`select ${blockerId}, ${blockedId}, ${nowSeconds()} where ${runnerExists(blockedId)} and ${also}`,
       )
       .onConflictDoNothing(),
     // batch-unguarded -- a pair with no follow between them has none to end,
     // and they end only where the block before it stands (`blockStands`)
     database.delete(follows).where(and(pairFollows, blockStands)),
-  ]);
+  ] as const;
+}
+
+/**
+Whether `userId` is a runner: one with a profile, as anyone a runner can see is.
+*/
+function runnerExists(userId: string): SQL {
+  return sql`exists (select 1 from ${userProfiles} where ${userProfiles.userId} = ${userId})`;
 }
 
 /**
@@ -106,12 +167,22 @@ function followBetween(followerId: string, followeeId: string) {
  * Unblocks, taking effect immediately. W2: "Unblocking takes effect
  * immediately and doesn't re-follow anyone" — so this touches `blocks` and
  * nothing else. Restoring a follow would be inventing an intent.
+ *
+ * **Held to the block W2 listed** (design 324, #1405), by when it was
+ * made: a late duplicate of an Unblock, after the runner blocked them
+ * again, is refused and leaves the new block. The roster read the time
+ * after the block was made, so only a block, a load, the press and a
+ * second block all in one second could share it. A block that is gone
+ * (a retry of an Unblock that landed) is done.
  */
 export async function unblockRunner(
   blockerId: string,
-  blockedId: string,
+  shown: Readonly<{ userId: string; blockedAt: number }>,
 ): Promise<void> {
-  await db().delete(blocks).where(blockBetween(blockerId, blockedId));
+  const pair = blockBetween(blockerId, shown.userId);
+  const asShown = and(pair, eq(blocks.createdAt, shown.blockedAt));
+  const undone = await heldDelete(db(), blocks, { asShown, stands: pair });
+  if (undone === "changed") throw changedSinceLoaded();
 }
 
 /**

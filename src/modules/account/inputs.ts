@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requestAccessSchema, themeChoiceSchema } from "../../lib/contracts";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { rowIdSchema } from "../../lib/ids";
+import { seenRevisionSchema, seenTimeSchema } from "../../lib/seen-revision";
 
 /**
  * Au4's Resend and the nag's: the address the link goes to. Parsed loosely
@@ -80,12 +81,21 @@ One request or one code, by id — D7's row actions.
 export const deskRowInput = z.object({ id: rowIdSchema });
 
 /**
- * D7's Undo on a revoked code (#1347): the code, and when the revoke the
- * row showed was made, so a late duplicate cannot restore a code revoked
- * again since.
+ * D7's Decline: the request, and when it was last asked as the list
+ * showed it, so a late duplicate after the address asked again is
+ * refused (#1406).
  */
-export const restoreCodeInput = deskRowInput.extend({
-  revokedAt: z.number().int().nonnegative(),
+export const declineRequestInput = deskRowInput.extend({
+  updatedAt: seenTimeSchema,
+});
+
+/**
+ * D7's Revoke and its Undo (#1347, #1406, #1418): the code, and its
+ * revision. Revoke sends the one the list showed; Undo the one its revoke
+ * answered. A late duplicate finds a newer one and changes nothing.
+ */
+export const codeRevisionInput = deskRowInput.extend({
+  revision: seenRevisionSchema,
 });
 
 /**

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BlockedRunners } from "../../src/modules/safety/reports/components/BlockedRunners";
 import type { BlockedRunner } from "../../src/modules/safety/reports/blocks";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { bracketed } from "../ui/bracketed";
 
 function runner(overrides: Partial<BlockedRunner> = {}): BlockedRunner {
@@ -187,7 +188,10 @@ describe("the roster", () => {
 
     // "Unblocking takes effect immediately" — so no dialog, no undo toast.
     // Both would imply the action is heavier than it is.
-    expect(unblock).toHaveBeenCalledWith({ data: { userId: "u-1" } });
+    // Held to the block as listed (#1405).
+    expect(unblock).toHaveBeenCalledWith({
+      data: { userId: "u-1", blockedAt: 1_755_000_000 },
+    });
     await waitFor(() => {
       expect(screen.queryByText("@j_holloway")).not.toBeInTheDocument();
     });
@@ -212,6 +216,49 @@ describe("the roster", () => {
       expect(screen.queryByText("@j_holloway")).not.toBeInTheDocument();
     });
     expect(screen.getByText("@gearfiend22")).toBeInTheDocument();
+  });
+});
+
+describe("Unblock held to the block it listed (#1405)", () => {
+  it("says the block changed since the page loaded, keeps the row, and reads the page again", async () => {
+    const user = userEvent.setup();
+    const unblock = vi.fn().mockRejectedValue(changedSinceLoaded());
+    const onStale = vi.fn();
+    render(
+      <BlockedRunners
+        viewer={UTC_VIEWER}
+        blocked={[runner()]}
+        unblock={unblock}
+        onStale={onStale}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+
+    const row = await screen.findByText("Still blocked");
+    expect(row.closest("li")).toHaveTextContent(
+      "This changed since the page loaded.",
+    );
+    expect(screen.getByText("@j_holloway")).toBeInTheDocument();
+    expect(onStale).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads nothing again for a failure that is not a refusal", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    render(
+      <BlockedRunners
+        viewer={UTC_VIEWER}
+        blocked={[runner()]}
+        unblock={vi.fn().mockRejectedValue(new Error("D1 down"))}
+        onStale={onStale}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+
+    await screen.findByText("Still blocked");
+    expect(onStale).not.toHaveBeenCalled();
   });
 });
 
@@ -311,7 +358,9 @@ describe("Unblock as a control that can fail (round 22, item 21)", () => {
       expect(screen.queryByText("@j_holloway")).not.toBeInTheDocument();
     });
     expect(unblock).toHaveBeenCalledTimes(2);
-    expect(unblock).toHaveBeenLastCalledWith({ data: { userId: "u-1" } });
+    expect(unblock).toHaveBeenLastCalledWith({
+      data: { userId: "u-1", blockedAt: 1_755_000_000 },
+    });
     expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
   });
 });

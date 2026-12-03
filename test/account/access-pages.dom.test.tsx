@@ -45,6 +45,7 @@ import {
   withCounter,
 } from "../../src/modules/account/access/components/RequestAccess";
 import { refusalMessage } from "../../src/lib/contracts/access";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type {
   AccessDesk,
   DeskCode,
@@ -572,6 +573,7 @@ function code(overrides: Partial<DeskCode> = {}): DeskCode {
     maxUses: 8,
     createdAt: 0,
     revokedAt: undefined,
+    revision: 0,
     usedBy: ["@dee_k", "@paulo"],
     ...overrides,
   };
@@ -587,6 +589,7 @@ const DESK: AccessDesk = {
       note: "Winter runner.",
       blockedRegion: "",
       createdAt: 0,
+      updatedAt: 0,
     },
     {
       id: "r2",
@@ -594,6 +597,7 @@ const DESK: AccessDesk = {
       note: NOTHING,
       blockedRegion: "",
       createdAt: 3600 * 20,
+      updatedAt: 3600 * 21,
     },
   ],
   codes: [
@@ -605,7 +609,13 @@ const DESK: AccessDesk = {
       maxUses: 1,
       usedBy: ["maya@example.com"],
     }),
-    code({ id: "c3", code: "DIAL-H2XN", revokedAt: 50, usedBy: [] }),
+    code({
+      id: "c3",
+      code: "DIAL-H2XN",
+      revokedAt: 50,
+      revision: 1,
+      usedBy: [],
+    }),
   ],
 };
 
@@ -618,8 +628,11 @@ const TWO_LIVE: AccessDesk = {
 };
 
 type RowFn = (input: { data: { id: string } }) => Promise<unknown>;
-type RestoreFn = (input: {
-  data: { id: string; revokedAt: number };
+type DeclineFn = (input: {
+  data: { id: string; updatedAt: number };
+}) => Promise<unknown>;
+type CodeFn = (input: {
+  data: { id: string; revision: number };
 }) => Promise<unknown>;
 
 /**
@@ -651,9 +664,9 @@ interface DeskProps {
     data: { label: string; maxUses: number; idempotencyKey: string };
   }) => Promise<{ code: string }>;
   sendInvite: RowFn;
-  decline: RowFn;
-  revoke: RowFn;
-  restore: RestoreFn;
+  decline: DeclineFn;
+  revoke: CodeFn;
+  restore: CodeFn;
 }
 
 /**
@@ -684,9 +697,12 @@ async function desk(overrides: Partial<DeskProps> = {}) {
   const reloads = new Set<() => void>();
   const serve = (id: string, revokedAt: number | undefined) => {
     served = served.map((each) =>
-      each.id === id ? { ...each, revokedAt } : each,
+      each.id === id
+        ? { ...each, revokedAt, revision: each.revision + 1 }
+        : each,
     );
   };
+  const servedCode = (id: string) => served.find((each) => each.id === id);
   const subscribe = (onReload: () => void) => {
     reloads.add(onReload);
     return () => {
@@ -699,19 +715,21 @@ async function desk(overrides: Partial<DeskProps> = {}) {
   }
   const actions = {
     createCode: props.createCode,
-    // As `revokeInviteCode`: the time it wrote, or none when the code was
-    // revoked already.
-    revoke: async (input: { data: { id: string } }) => {
+    // As `revokeInviteCode`: the revision it wrote, none when the code
+    // was revoked already, and a refusal when it moved on while working.
+    revoke: async (input: { data: { id: string; revision: number } }) => {
       await props.revoke(input);
-      const isLive =
-        served.find((each) => each.id === input.data.id)?.revokedAt ===
-        undefined;
-      if (isLive) serve(input.data.id, REVOKED_AT);
-      return { revokedAt: isLive ? REVOKED_AT : undefined };
+      const now = servedCode(input.data.id);
+      if (now?.revokedAt !== undefined) return { revision: undefined };
+      if (now?.revision !== input.data.revision) throw changedSinceLoaded();
+      serve(input.data.id, REVOKED_AT);
+      return { revision: input.data.revision + 1 };
     },
-    restore: async (input: { data: { id: string; revokedAt: number } }) => {
+    restore: async (input: { data: { id: string; revision: number } }) => {
       await props.restore(input);
-      serve(input.data.id, undefined);
+      if (servedCode(input.data.id)?.revision === input.data.revision) {
+        serve(input.data.id, undefined);
+      }
     },
   };
   const rootRoute = createRootRoute({
@@ -904,6 +922,7 @@ describe("D7 · Access", () => {
             note: NOTHING,
             blockedRegion: "TN",
             createdAt: 0,
+            updatedAt: 0,
           },
           {
             id: "r4",
@@ -911,6 +930,7 @@ describe("D7 · Access", () => {
             note: NOTHING,
             blockedRegion: "AL",
             createdAt: 0,
+            updatedAt: 0,
           },
         ],
       },
@@ -954,7 +974,9 @@ describe("D7 · Access", () => {
       within(rowOf("j@example.com")).getByRole("button", { name: "Decline" }),
     );
     await waitFor(() => {
-      expect(props.decline).toHaveBeenCalledWith({ data: { id: "r2" } });
+      expect(props.decline).toHaveBeenCalledWith({
+        data: { id: "r2", updatedAt: 3600 * 21 },
+      });
     });
   });
 
@@ -962,11 +984,13 @@ describe("D7 · Access", () => {
     {
       action: "Send invite" as const,
       prop: "sendInvite" as const,
+      pressed: { id: "r2" },
       kicker: "Not sent",
       sentence: "Send invite didn't go through. No email went out. Try again?",
     },
     {
       action: "Decline" as const,
+      pressed: { id: "r2", updatedAt: 3600 * 21 },
       prop: "decline" as const,
       kicker: "Still waiting",
       sentence:
@@ -974,7 +998,7 @@ describe("D7 · Access", () => {
     },
   ])(
     "says $kicker under the row whose $action failed, announces it, and retries it there (round 29 #14)",
-    async ({ action, prop, kicker, sentence }) => {
+    async ({ action, prop, pressed, kicker, sentence }) => {
       const act = vi
         .fn()
         .mockRejectedValueOnce(new Error("down"))
@@ -1009,7 +1033,7 @@ describe("D7 · Access", () => {
       await waitFor(() => {
         expect(act).toHaveBeenCalledTimes(2);
       });
-      expect(act).toHaveBeenLastCalledWith({ data: { id: "r2" } });
+      expect(act).toHaveBeenLastCalledWith({ data: pressed });
       await waitFor(() => {
         expect(part("failure-band")).toBeNull();
       });
@@ -1426,7 +1450,9 @@ describe("D7 · Access", () => {
     await user.click(
       within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
     );
-    expect(props.revoke).toHaveBeenCalledWith({ data: { id: "c1" } });
+    expect(props.revoke).toHaveBeenCalledWith({
+      data: { id: "c1", revision: 0 },
+    });
     const held = within(rowOf("DIAL-TR8K"));
     // From T1 roles, never opacity (D-92; round 29 #5): the code struck
     // through in `--quiet`, REVOKED in `--quiet`, Undo ink and semibold.
@@ -1452,7 +1478,7 @@ describe("D7 · Access", () => {
     await user.click(held.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
       expect(props.restore).toHaveBeenCalledWith({
-        data: { id: "c1", revokedAt: REVOKED_AT },
+        data: { id: "c1", revision: 1 },
       });
     });
     expect(
@@ -1506,7 +1532,7 @@ describe("D7 · Access", () => {
     });
     expect(restore).toHaveBeenCalledTimes(2);
     expect(restore).toHaveBeenLastCalledWith({
-      data: { id: "c1", revokedAt: REVOKED_AT },
+      data: { id: "c1", revision: 1 },
     });
     expect(onChanged.mock.calls).toHaveLength(reloads + 1);
     expect(undo()).toBeNull();
@@ -1575,6 +1601,66 @@ describe("D7 · Access", () => {
     expect(row.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(props.restore).not.toHaveBeenCalled();
+  });
+
+  it("says the code changed since the page loaded when a Revoke holds an older revision, and reads the page again (#1406)", async () => {
+    // Another operator revoked and undid c1 since this page loaded.
+    const { props, user } = await desk({
+      served: DESK.codes.map((each) =>
+        each.id === "c1" ? { ...each, revision: 2 } : each,
+      ),
+    });
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    const band = await within(rowOf("DIAL-TR8K")).findByText("Still active");
+    expect(band.closest("[data-part='failure-band']")).toHaveTextContent(
+      "This changed since the page loaded.",
+    );
+    expect(statusOf("codes")).toHaveTextContent(
+      "Still active. This changed since the page loaded.",
+    );
+    expect(props.onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // No Try again: it would resend the revision just refused. The
+    // reloaded row holds the newer one, so its own Revoke lands.
+    expect(
+      within(rowOf("DIAL-TR8K")).queryByRole("button", { name: "Try again" }),
+    ).toBeNull();
+    await user.click(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Revoke" }),
+    );
+    await waitFor(() => {
+      expect(props.revoke).toHaveBeenLastCalledWith({
+        data: { id: "c1", revision: 2 },
+      });
+    });
+    expect(
+      within(rowOf("DIAL-TR8K")).getByRole("button", { name: "Undo" }),
+    ).toBeVisible();
+  });
+
+  it("says the request changed since the page loaded when a Decline is refused, and reads the page again (#1406)", async () => {
+    const decline = vi.fn().mockRejectedValueOnce(changedSinceLoaded());
+    const { props, user } = await desk({ decline });
+    await user.click(
+      within(rowOf("j@example.com")).getByRole("button", { name: "Decline" }),
+    );
+    const band = await within(rowOf("j@example.com")).findByText(
+      "Still waiting",
+    );
+    expect(band.closest("[data-part='failure-band']")).toHaveTextContent(
+      "This changed since the page loaded.",
+    );
+    expect(statusOf("access")).toHaveTextContent(
+      "Still waiting. This changed since the page loaded.",
+    );
+    expect(props.onChanged).toHaveBeenCalledTimes(1);
+    expect(
+      within(rowOf("j@example.com")).queryByRole("button", {
+        name: "Try again",
+      }),
+    ).toBeNull();
   });
 
   it("keeps a second revoke's Undo busy until its own time is back, not the first's (#1380)", async () => {
@@ -1653,7 +1739,9 @@ describe("D7 · Access", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(revoke).toHaveBeenCalledTimes(2);
-    expect(revoke).toHaveBeenLastCalledWith({ data: { id: "c1" } });
+    expect(revoke).toHaveBeenLastCalledWith({
+      data: { id: "c1", revision: 0 },
+    });
     expect(within(rowOf("DIAL-TR8K")).queryByText("Still active")).toBeNull();
     expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
   });

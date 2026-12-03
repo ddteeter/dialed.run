@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../../lib/dates";
+import { whileFresh } from "../../../../lib/seen-revision";
 import { FailureBand, useControlAction } from "../../../../ui";
 
 const MINUTE_S = 60;
@@ -70,7 +71,10 @@ type RowFailureKind = keyof typeof ROW_FAILURES;
  * One row action: in flight behind the server (never optimistic), which
  * row it was last pressed on, and that row's band. A failure is said once
  * in the page's one status region, in the band's own words; focus stays on
- * the control, and Try again repeats the same action on the same row.
+ * the control, and Try again repeats the same action on the same row. A
+ * press the server refused because the row moved on since the page loaded
+ * (design 324) says the server's sentence in place of the board's, and
+ * the page is read again, so the next press holds what it shows now.
  */
 export function useRowAction<Data extends RowData = RowData>({
   kind,
@@ -90,15 +94,19 @@ export function useRowAction<Data extends RowData = RowData>({
   const control = useControlAction<[Data]>({
     kicker,
     action: async (data) => {
-      await act({ data });
+      await whileFresh(
+        () => act({ data }),
+        () => void onChanged(),
+      );
       await onChanged();
     },
     onSuccess,
   });
   const { failure } = control;
+  const said = failure?.isRefused === true ? failure.message : sentence;
   useEffect(() => {
-    if (failure !== undefined) announce(`${kicker}. ${sentence}`);
-  }, [failure, announce, kicker, sentence]);
+    if (failure !== undefined) announce(`${kicker}. ${said}`);
+  }, [failure, announce, kicker, said]);
   return {
     isFailed: failure !== undefined,
     run: (data: Data) => {
@@ -112,8 +120,10 @@ export function useRowAction<Data extends RowData = RowData>({
       failure !== undefined && id === target ? (
         <FailureBand
           kicker={failure.kicker}
-          message={sentence}
-          onRetry={control.retry}
+          message={said}
+          // A refusal has no Try again: it would send what the server has
+          // just refused, and the reloaded row's own control is the press.
+          onRetry={failure.isRefused === true ? undefined : control.retry}
           retryRef={control.retryRef}
         />
       ) : undefined,
@@ -123,7 +133,7 @@ export function useRowAction<Data extends RowData = RowData>({
 /**
 One row action, as a row uses it: press it on a row, and read that row's band.
 */
-export type RowActionHandle = Pick<
-  ReturnType<typeof useRowAction>,
-  "run" | "bandFor"
->;
+export type RowActionHandle<Data extends RowData = RowData> = Readonly<{
+  run: (data: Data) => void;
+  bandFor: (id: string) => JSX.Element | undefined;
+}>;

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TakedownBlocks } from "../../src/modules/safety/takedowns/components/TakedownBlocks";
 import type { TakedownBlockListed } from "../../src/modules/safety/takedowns/takedown-blocks";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { carriedSince } from "../ui/carry-spy";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
@@ -96,7 +97,9 @@ describe("Review · Blocked", () => {
 
     await user.click(inRow.getByRole("button", { name: "Unblock" }));
     await user.click(inRow.getByRole("button", { name: "Unblock" }));
-    expect(unblock).toHaveBeenCalledWith({ data: { key: NETWORK } });
+    expect(unblock).toHaveBeenCalledWith({
+      data: { key: NETWORK, createdAt: AT },
+    });
     await waitFor(
       () => {
         expect(inRow.queryByRole("button")).toBeNull();
@@ -104,6 +107,34 @@ describe("Review · Blocked", () => {
       { timeout: SETTLED_MS },
     );
     expect(inRow.getByRole("status")).toHaveTextContent(/^Unblocked\.$/u);
+  });
+
+  it("says the block changed since the page loaded, and reads the page again (#1405)", async () => {
+    const unblock = vi.fn<UnblockFn>().mockRejectedValue(changedSinceLoaded());
+    const onStale = vi.fn();
+    render(
+      <TakedownBlocks blocks={[address]} unblock={unblock} onStale={onStale} />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeVisible();
+    expect(onStale).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads nothing again when an Unblock fails for another reason", async () => {
+    const unblock = vi.fn<UnblockFn>().mockRejectedValue(new Error("down"));
+    const onStale = vi.fn();
+    render(
+      <TakedownBlocks blocks={[address]} unblock={unblock} onStale={onStale} />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+    await user.click(screen.getByRole("button", { name: "Unblock" }));
+    expect(await screen.findAllByText(/Our end failed\./u)).not.toHaveLength(0);
+    expect(onStale).not.toHaveBeenCalled();
   });
 
   it("says nothing in a row until Unblock is answered, and draws Unblock as an outline pill", () => {

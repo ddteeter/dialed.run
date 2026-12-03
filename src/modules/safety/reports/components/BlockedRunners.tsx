@@ -13,10 +13,17 @@ import {
   inFlight,
   useControlAction,
 } from "../../../../ui";
+import { whileFresh } from "../../../../lib/seen-revision";
 import type { BlockedRunner } from "../blocks";
 import { useSettled } from "../../components/use-settled";
 
-type Unblock = (input: { data: { userId: string } }) => Promise<unknown>;
+/**
+ * The press, held to the block as the roster listed it, by when it was
+ * made (#1405): a block made again since is not lifted by a late copy.
+ */
+type Unblock = (input: {
+  data: { userId: string; blockedAt: number };
+}) => Promise<unknown>;
 
 /**
 What W2 takes: the list, the press, and the clock its days are read on.
@@ -24,6 +31,11 @@ What W2 takes: the list, the press, and the clock its days are read on.
 type BlockedRunnersProps = Readonly<{
   blocked: readonly BlockedRunner[];
   unblock: Unblock;
+  /**
+   * Reads the page again, when a press was refused because the block it
+   * held to is not the one there now: the roster then lists the new one.
+   */
+  onStale?: (() => void) | undefined;
   /**
   The runner's home zone, which the blocked day is read in, as every other
   date is (R57·259d, #677).
@@ -107,6 +119,7 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
               runner={runner}
               blockedOn={monthDayLabel(runner.blockedAt, props.viewer.homeZone)}
               unblock={props.unblock}
+              onStale={props.onStale}
               onUnblocked={settle}
               announce={setStatus}
             />
@@ -153,6 +166,7 @@ type BlockedRowProps = Readonly<{
   */
   blockedOn: string;
   unblock: Unblock;
+  onStale: (() => void) | undefined;
   onUnblocked: (userId: string) => void;
   announce: (sentence: string) => void;
 }>;
@@ -166,7 +180,14 @@ type BlockedRowProps = Readonly<{
 function BlockedRow(props: BlockedRowProps): JSX.Element {
   const { runner, announce } = props;
   const control = useControlAction<[]>({
-    action: () => props.unblock({ data: { userId: runner.userId } }),
+    action: () =>
+      whileFresh(
+        () =>
+          props.unblock({
+            data: { userId: runner.userId, blockedAt: runner.blockedAt },
+          }),
+        props.onStale,
+      ),
     kicker: "Still blocked",
     onSuccess: () => {
       props.onUnblocked(runner.userId);

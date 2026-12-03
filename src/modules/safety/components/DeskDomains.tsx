@@ -15,6 +15,7 @@ import {
   TextField,
   useControlAction,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../ui";
 import { useFocusWhen } from "./use-focus-when";
 import { denyDomainInput } from "../inputs";
@@ -26,7 +27,7 @@ import type { DeniedDomain } from "../rules";
 const LABELS = { domain: "Domain", reason: "Why · for you only" } as const;
 
 type Deny = (input: {
-  data: { domain: string; reason: string };
+  data: { domain: string; reason: string; idempotencyKey: string };
 }) => Promise<unknown>;
 
 type Undeny = (input: {
@@ -60,11 +61,16 @@ function DenyDomainForm({
   const [reason, setReason] = useState("");
   const [asked, setAsked] = useState<string | undefined>();
   const focusCancel = useFocusWhen(true);
+  // One key for every try of a denial, and a fresh one once the form is
+  // edited (law 8b, #1405): an edited form is another press, which the
+  // first press's key would answer as done. A denial that lands clears
+  // both fields, so the next press is an edit, with a key of its own.
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
     schema: denyDomainInput,
     action: async (values) => {
-      await deny({ data: values });
+      await deny({ data: { ...values, idempotencyKey } });
       return typedSite(values.domain);
     },
     successMessage: (site) => `${site} denied.`,
@@ -119,6 +125,7 @@ function DenyDomainForm({
         onChange={(value) => {
           setDomain(value);
           setAsked(undefined);
+          rotate();
         }}
         field={form.field}
         error={form.fieldErrors.domain}
@@ -132,6 +139,7 @@ function DenyDomainForm({
         onChange={(value) => {
           setReason(value);
           setAsked(undefined);
+          rotate();
         }}
         field={form.field}
         error={form.fieldErrors.reason}

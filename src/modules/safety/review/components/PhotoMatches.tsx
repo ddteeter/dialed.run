@@ -361,7 +361,7 @@ function DecideBar({
       <RemovalDecision
         key={open.photoKey}
         schema={garmentMatchActionInput}
-        subject={{ itemId: open.id }}
+        subject={{ itemId: open.id, photoKey: open.itemPhotoKey }}
         act={(values) => decide({ data: values })}
         subjectType="garment"
         owner={open.handle}

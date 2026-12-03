@@ -17,6 +17,17 @@ import { ControlRefusal, controlRefusalMessage } from "./control-refusal";
 export const seenRevisionSchema = z.number().int().nonnegative();
 
 /**
+ * A time the screen read, in epoch seconds, sent back with a press so the
+ * write is held to it (designs 307 and 324): when a closure, a block or a
+ * denial was made, as the page showed it. Enough where the page read the
+ * time after it was written: then a late duplicate could match a newer
+ * one only if the write, a page load, the press and the rewrite all fell
+ * in one second. A value a press's own answer hands back (Undo's) is a
+ * revision instead.
+ */
+export const seenTimeSchema = z.number().int().nonnegative();
+
+/**
  * The cause line of a press its fact has moved on from (owner,
  * 2026-12-01): the control's failure band says it, and the page reloads
  * what it shows.

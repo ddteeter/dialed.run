@@ -1,0 +1,1 @@
+ALTER TABLE `invite_codes` ADD `revision` integer DEFAULT 0 NOT NULL;

@@ -519,10 +519,14 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
   "account/functions.ts inviteFromRequestFn": "claim",
-  "account/functions.ts declineRequestFn": { open: 1406 },
-  "account/functions.ts revokeInviteCodeFn": { open: 1406 },
+  "account/functions.ts declineRequestFn": {
+    seen: ["declineRequestInput", "updatedAt"],
+  },
+  "account/functions.ts revokeInviteCodeFn": {
+    seen: ["codeRevisionInput", "revision"],
+  },
   "account/functions.ts restoreInviteCodeFn": {
-    seen: ["restoreCodeInput", "revokedAt"],
+    seen: ["codeRevisionInput", "revision"],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { open: 1409 },
@@ -612,7 +616,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts decideReviewAction": {
     seen: ["reviewActionInput", "shown"],
   },
-  "feed/functions.ts decideGarmentMatchAction": { open: 1406 },
+  "feed/functions.ts decideGarmentMatchAction": {
+    seen: ["garmentMatchActionInput", "photoKey"],
+  },
   "feed/functions.ts takedownAction": "claim",
   "feed/functions.ts caseOverDeleteAction": "claim",
   "feed/functions.ts decideRemovalRequestAction": "claim",
@@ -670,16 +676,22 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   // ---- safety
   "safety/functions.ts fileReportAction": "claim",
-  "safety/functions.ts blockRunnerAction": { open: 1405 },
-  "safety/functions.ts unblockRunnerAction": { open: 1405 },
+  "safety/functions.ts blockRunnerAction": { key: "blockRunnerInput" },
+  "safety/functions.ts unblockRunnerAction": {
+    seen: ["unblockRunnerInput", "blockedAt"],
+  },
   "safety/functions.ts takedownRequestFn": { key: "takedownRequestInput" },
   "safety/functions.ts confirmTakedownFn": "claim",
   "safety/functions.ts blockTakedownRequesterAction": "claim",
-  "safety/functions.ts unblockTakedownRequesterAction": { open: 1405 },
-  "safety/functions.ts recordNcmecReportAction": { open: 1406 },
+  "safety/functions.ts unblockTakedownRequesterAction": {
+    seen: ["unblockRequesterInput", "createdAt"],
+  },
+  "safety/functions.ts recordNcmecReportAction": {
+    seen: ["ncmecReportInput", "seenReportedAt"],
+  },
   "safety/functions.ts releaseHoldsAction": "claim",
   "safety/functions.ts banUserAction": { seen: ["banUserInput", "seenAt"] },
-  "safety/functions.ts denyDomainAction": { open: 1405 },
+  "safety/functions.ts denyDomainAction": { key: "denyDomainPress" },
   "safety/functions.ts undenyDomainAction": {
     seen: ["undenyDomainInput", "createdAt"],
   },
@@ -695,7 +707,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts reviewHandleAction": {
     seen: ["handleReviewInput", "shown"],
   },
-  "safety/functions.ts forceRenameAction": { open: 1406 },
+  "safety/functions.ts forceRenameAction": {
+    seen: ["forceRenameInput", "shown"],
+  },
   "safety/functions.ts counterNoticeAction": "claim",
   "safety/functions.ts courtActionAction": "claim",
   "safety/functions.ts caseOverRestoreAction": "claim",
@@ -907,12 +921,9 @@ describe("the replay text check", () => {
     [".validator(parsing)", { key: "built" }, "does not parse built"],
     [".validator(unknown)", { key: "base" }, "does not parse base"],
     ["parsing(input)", { key: "base" }, "does not parse base"],
-  ])(
-    "follows a named validator: %s as %j: %s",
-    (body, replay, expected) => {
-      expect(textRefusal(declared, validators, body, replay)).toBe(expected);
-    },
-  );
+  ])("follows a named validator: %s as %j: %s", (body, replay, expected) => {
+    expect(textRefusal(declared, validators, body, replay)).toBe(expected);
+  });
 
   it("reads the validators it follows", () => {
     expect(validatorDeclarations().get("photoUploadFrom")).toMatch(

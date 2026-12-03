@@ -17,7 +17,12 @@ import { ncmecReportInput } from "../../inputs";
 import type { QuarantineSummary, recordNcmecReport } from "../quarantine";
 
 type RecordReport = (input: {
-  data: { recordId: string; reportId?: string | undefined };
+  data: {
+    recordId: string;
+    reportId?: string | undefined;
+    seenReportedAt: number | null;
+    seenReportId: string | null;
+  };
 }) => ReturnType<typeof recordNcmecReport>;
 
 /**
@@ -159,7 +164,12 @@ function QuarantineRow({
           // A hairline above the card's form, as above a queue card's bar.
           className="flex flex-col gap-4 border-t border-hairline pt-3"
           onSubmit={() => {
-            void form.submit({ recordId: held.id, reportId });
+            void form.submit({
+              recordId: held.id,
+              reportId,
+              seenReportedAt: held.ncmecReportedAt,
+              seenReportId: held.ncmecReportId,
+            });
           }}
           submit={{
             label: "Record the NCMEC report",
