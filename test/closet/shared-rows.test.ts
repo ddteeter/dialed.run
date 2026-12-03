@@ -303,6 +303,31 @@ describe("a name the catalogue cannot take", () => {
     expect(garment.productId).toBeUndefined();
     expect(await spentBy(userId)).toBeUndefined();
   });
+
+  it("names a garment whose brand or model normalizes to nothing as typed, with no count", async () => {
+    // #1211: the naming step takes the save's check, so it neither spends
+    // the runner's count nor fails on the brand's write.
+    for (const identity of [
+      { brand: "!!", model: uniqueName("Model") },
+      { brand: uniqueName("Odd brand"), model: "?" },
+    ]) {
+      const userId = await runner();
+      const [row] = await addFromTapList(db(), userId, {
+        keys: ["merino-base"],
+      });
+      if (row === undefined) throw new Error("the tap list made nothing");
+
+      const named = await nameItem(db(), userId, row.id, identity);
+
+      expect(named).toMatchObject({
+        brand: identity.brand,
+        name: identity.model,
+        origin: "manual",
+      });
+      expect(named.productId).toBeNull();
+      expect(await spentBy(userId)).toBeUndefined();
+    }
+  });
 });
 
 describe("updateItemWithProduct", () => {

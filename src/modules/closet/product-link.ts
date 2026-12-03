@@ -149,8 +149,10 @@ export async function nameItem(
     name: model === "" ? row.name : model,
     origin: "manual" as const,
   };
-  // Unconfirmed, or a listed word (design 232): saved as typed, no shared row.
+  // Unconfirmed, a listed word (design 232), or a name the catalogue
+  // cannot take (#1211, as `isLinkable`): saved as typed, no shared row.
   if (
+    !isCatalogueName(typed.brand, typed.name) ||
     isListedName(typed.brand) ||
     isListedName(typed.name) ||
     (await isUnconfirmed(db, userId))
