@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
+  closetDrafts,
   entryPhotos,
   entryTags,
   imports,
@@ -175,6 +176,12 @@ async function seedStranger(startedAt: number): Promise<string> {
   await weather
     .insert(manualConditions)
     .values({ runId, tempC: 30, setAt: NOW, sky: "snow" });
+  await db.insert(closetDrafts).values({
+    id: newUlid(),
+    userId: strangerId,
+    url: `https://example.test/${strangerId}`,
+    createdAt: NOW - 450,
+  });
   return strangerId;
 }
 
@@ -371,6 +378,25 @@ describe("exportData and exportFiles", () => {
         createdAt: indoorAt + 120,
       },
     ]);
+    // Links pasted and not yet added (#1442): inserted newest first, and
+    // the older one's link sorts last, so only the paste time orders them.
+    // What a draft's read made of it is not the runner's to export.
+    await db.insert(closetDrafts).values([
+      {
+        id: newUlid(),
+        userId,
+        url: "https://example.test/alpine-jacket",
+        readsBackAt: NOW + 3600,
+        createdAt: NOW - 50,
+      },
+      {
+        id: newUlid(),
+        userId,
+        url: "https://example.test/zephyr-vest?size=m,l",
+        readId: newUlid(),
+        createdAt: NOW - 400,
+      },
+    ]);
     const strangerId = await seedStranger(observedAt);
     // The terms they accepted (D-95): inserted newest first, written
     // oldest first. Version 1 is from before `how` was kept (round 29
@@ -408,7 +434,13 @@ describe("exportData and exportFiles", () => {
       "entries.csv",
       "kit.csv",
       "garments.csv",
+      "drafts.csv",
       "terms.csv",
+    ]);
+    expect(linesOf(texts, "drafts.csv")).toStrictEqual([
+      "url,pasted_at",
+      `"https://example.test/zephyr-vest?size=m,l",${iso(NOW - 400)}`,
+      `https://example.test/alpine-jacket,${iso(NOW - 50)}`,
     ]);
     expect(linesOf(texts, "terms.csv")).toStrictEqual([
       "version,accepted_at,how",
@@ -674,6 +706,7 @@ describe("exportData and exportFiles", () => {
       entriesSheet,
       kitSheet,
       garmentsSheet,
+      draftsSheet,
       termsSheet,
     } = buildSheets({
       profile: {
@@ -686,6 +719,7 @@ describe("exportData and exportFiles", () => {
       entries: [],
       kit: [],
       garments: [],
+      drafts: [],
       terms: [],
     });
     expect(readme).toBe(
@@ -708,6 +742,8 @@ describe("exportData and exportFiles", () => {
         readmeSection(kitSheet),
         "",
         readmeSection(garmentsSheet),
+        "",
+        readmeSection(draftsSheet),
         "",
         readmeSection(termsSheet),
         "",
@@ -735,6 +771,7 @@ describe("exportData and exportFiles", () => {
       "entries.csv",
       "kit.csv",
       "garments.csv",
+      "drafts.csv",
       "terms.csv",
     ]) {
       expect(linesOf(empty.texts, name)).toHaveLength(1);

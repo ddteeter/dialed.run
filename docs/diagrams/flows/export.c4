@@ -85,7 +85,7 @@ views {
     // source: src/modules/account/export-build/export.ts exportData, conditionsFor; src/modules/weather/index.ts observationsForRuns, manualReadingsForRuns
     cf.app.account.exportBuild.consumer -> cf.app.weather 'reads each run\'s conditions, as the app shows them' {
       notes '''
-        With the runner\'s account, closet, runs, entries, uploads and accepted terms from the core database. The conditions are the derived reading only, never a raw provider row.
+        With the runner\'s account, closet, pasted links not yet added, runs, entries, uploads and accepted terms from the core database. The conditions are the derived reading only, never a raw provider row.
       '''
     }
     // source: src/modules/account/export-build/export-build.ts writeZip, zeros, FixedLengthStream; src/modules/account/data/data-exports.ts exportKeyFor, exportPrefixFor

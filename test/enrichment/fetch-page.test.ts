@@ -629,6 +629,22 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("fails on a refusal with an empty key, which is how an unset secret arrives, and asks nobody else", async () => {
+    // #1212: an empty key is no key, as the model's is (`from-env.ts`):
+    // no proxy call, and none of the day's spent on one.
+    const fetchImpl = refusingShop(403);
+    const canProxy = vi.fn(() => Promise.resolve(true));
+    await expect(
+      fetchProductPage("https://shop.example.com/p", {
+        fetchImpl,
+        proxyApiKey: "",
+        claimProxy: canProxy,
+      }),
+    ).rejects.toThrow("Page returned 403");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(canProxy).not.toHaveBeenCalled();
+  });
+
   it("fetches the refused URL through the proxy when there is a key", async () => {
     const fetchImpl = refusingShop(403);
     const page = await fetchProductPage("https://shop.example.com/p", {

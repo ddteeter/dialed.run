@@ -4,8 +4,9 @@
  * writes it).
  *
  * **What it reads**: the account and profile, the closet (retired garments
- * too), every run with its conditions, every entry with its kit, tags and
- * photos, every upload, and every version of the terms they accepted.
+ * too), the links pasted and not yet added (#1442), every run with its
+ * conditions, every entry with its kit, tags and photos, every upload, and
+ * every version of the terms they accepted.
  * **Derived conditions only** — the reading the
  * app shows for the run, never a raw Visual Crossing row (its licence,
  * §1.8): no cache key, no place, no fetch time.
@@ -15,6 +16,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { user } from "../../../db/schema-auth";
 import {
+  closetDrafts,
   entryPhotos,
   entryTags,
   imports,
@@ -64,12 +66,19 @@ export async function exportData(db: Db, userId: string) {
     userProfiles,
     eq(userProfiles.userId, userId),
   );
-  const [garments, runRows, entries, uploads, terms] = await db.batch([
+  const [garments, drafts, runRows, entries, uploads, terms] = await db.batch([
     db
       .select()
       .from(wardrobeItems)
       .where(eq(wardrobeItems.userId, userId))
       .orderBy(asc(wardrobeItems.createdAt)),
+    // Each draft's link and when it was pasted, oldest first: its fill and
+    // state are derived from its read (design 319), not the runner's.
+    db
+      .select({ url: closetDrafts.url, createdAt: closetDrafts.createdAt })
+      .from(closetDrafts)
+      .where(eq(closetDrafts.userId, userId))
+      .orderBy(asc(closetDrafts.createdAt)),
     db
       .select()
       .from(runs)
@@ -137,6 +146,7 @@ export async function exportData(db: Db, userId: string) {
     account,
     profile,
     garments,
+    drafts,
     runs: runRows.map((run) => ({
       ...run,
       conditions: conditions.get(run.id),

@@ -199,8 +199,9 @@ export interface FetchedPage {
 export interface FetchOptions {
   /**
    * The Firecrawl key, read from `env` by the consumer and passed in so this
-   * module stays importable without bindings. Absent means no proxy: a
-   * refusal is recorded as a failed fetch, exactly as before there was one.
+   * module stays importable without bindings. Absent or empty means no
+   * proxy: a refusal is recorded as a failed fetch, exactly as before there
+   * was one.
    */
   proxyApiKey?: string | undefined;
   /**
@@ -242,7 +243,10 @@ async function refused(
 ): Promise<FetchedPage> {
   if (
     REFUSALS.has(response.status) &&
+    // An unset secret arrives as an empty string as often as undefined
+    // (#1212), as `model/from-env.ts` says of the model's key.
     options.proxyApiKey !== undefined &&
+    options.proxyApiKey !== "" &&
     (options.claimProxy === undefined || (await options.claimProxy()))
   ) {
     const proxied = await scrapeThroughProxy(

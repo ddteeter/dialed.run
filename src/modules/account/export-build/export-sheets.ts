@@ -1,5 +1,5 @@
 /**
- * The export ZIP's six sheets themselves — one column table each (task
+ * The export ZIP's seven sheets themselves — one column table each (task
  * 126, ACC-10; round 27 #13), kept apart from the behaviour that resolves
  * photos, formats times and builds each sheet's rows (`./export-files`),
  * and from the CSV/README rendering (`./export-format`).
@@ -78,6 +78,14 @@ export type GarmentRow = Omit<Garment, "createdAt"> & {
 };
 
 /**
+A link pasted and not yet added, its time written out.
+*/
+export interface DraftRow {
+  readonly url: string;
+  readonly pastedAt: string;
+}
+
+/**
 One acceptance of the terms, its time written out.
 */
 export interface TermsRow {
@@ -99,6 +107,7 @@ export interface ExportRows {
   readonly entries: readonly EntryRow[];
   readonly kit: readonly KitRow[];
   readonly garments: readonly GarmentRow[];
+  readonly drafts: readonly DraftRow[];
   readonly terms: readonly TermsRow[];
 }
 
@@ -108,6 +117,7 @@ interface ExportSheets {
   readonly entriesSheet: Sheet<EntryRow>;
   readonly kitSheet: Sheet<KitRow>;
   readonly garmentsSheet: Sheet<GarmentRow>;
+  readonly draftsSheet: Sheet<DraftRow>;
   readonly termsSheet: Sheet<TermsRow>;
 }
 
@@ -447,6 +457,25 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     ],
   };
 
+  // Owner, 2026-12-02 (#1442): the words.
+  const draftsSheet: Sheet<DraftRow> = {
+    file: "drafts.csv",
+    about: "links you pasted that are not in your closet yet.",
+    rows: rows.drafts,
+    columns: [
+      {
+        name: "url",
+        about: "the product page you pasted.",
+        value: (draft) => draft.url,
+      },
+      {
+        name: "pasted_at",
+        about: "when you pasted it (UTC).",
+        value: (draft) => draft.pastedAt,
+      },
+    ],
+  };
+
   const termsSheet: Sheet<TermsRow> = {
     file: "terms.csv",
     about: "every version of the terms you accepted, oldest first.",
@@ -477,6 +506,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     entriesSheet,
     kitSheet,
     garmentsSheet,
+    draftsSheet,
     termsSheet,
   };
 }
