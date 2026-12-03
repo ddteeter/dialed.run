@@ -358,6 +358,31 @@ const HEADING_LENGTH = 40;
 const LOWERCASE = /\p{Ll}/u;
 
 /**
+A Markdown heading's marks, Blue Oak's `## Purpose`.
+*/
+const HEADING_MARKS = /^#+\s+/u;
+
+/**
+ * A line as the page reads it: out of its frame, without its heading
+ * marks. No word changes.
+ */
+function unmarked(line: string): string {
+  return unframed(line).replace(HEADING_MARKS, "");
+}
+
+/**
+ * A line inside a box drawn in stars, MPL-2.0's warranty: `*  words  *`,
+ * or `* *` with nothing in it, read as the words alone; a reader heard the
+ * frame as "star star" (#1126). A star with no space after it is
+ * emphasis, and a line of stars is a rule, so both stay as written.
+ */
+function unframed(line: string): string {
+  if (!line.startsWith("*") || !line.endsWith("*")) return line;
+  const inner = line.slice(1, -1);
+  return /^\s/u.test(inner) ? inner.trim() : line;
+}
+
+/**
  * A paragraph so far that is a heading: one short line in capitals, which
  * a line of ordinary text then follows. A disclaimer in capitals goes on
  * in capitals, so its lines stay one paragraph.
@@ -388,7 +413,7 @@ export function reflowed(text: string): readonly string[] {
     lines = [];
   };
   for (const raw of text.split("\n")) {
-    const line = raw.trim();
+    const line = unmarked(raw.trim());
     if (line === "" || RULE_LINE.test(line)) {
       close();
       continue;

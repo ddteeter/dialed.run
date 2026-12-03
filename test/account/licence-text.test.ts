@@ -527,6 +527,45 @@ describe("reflowed (A-12)", () => {
     expect(reflowed("AB\nCD\nmore")).toEqual(["AB CD more"]);
   });
 
+  it("reads MPL's boxed warranty as its words, without the frame (#1126)", () => {
+    const box = [
+      "************************************************************************",
+      "*                                                                      *",
+      "*  6. Disclaimer of Warranty                                           *",
+      "*  -------------------------                                           *",
+      "*                                                                      *",
+      '*  Covered Software is provided under this License on an "as is"       *',
+      "*  basis, without warranty of any kind.                                *",
+      "*                                                                      *",
+      "************************************************************************",
+    ].join("\n");
+    expect(reflowed(box)).toEqual([
+      "6. Disclaimer of Warranty",
+      'Covered Software is provided under this License on an "as is" basis, without warranty of any kind.',
+    ]);
+  });
+
+  it("drops a Markdown heading's marks and keeps its words (#1126)", () => {
+    expect(
+      reflowed("# Blue Oak Model License\n\n## Purpose\n\nThis license gives."),
+    ).toEqual(["Blue Oak Model License", "Purpose", "This license gives."]);
+    expect(reflowed("###   Spaced out")).toEqual(["Spaced out"]);
+    // Only a run of marks that opens the line: a "#" in the words stays.
+    expect(reflowed("A # B")).toEqual(["A # B"]);
+    expect(reflowed("Issue #12 and C#\n#hashtag")).toEqual([
+      "Issue #12 and C# #hashtag",
+    ]);
+  });
+
+  it("keeps emphasis as written: a frame is a star, a space, and a star at the end", () => {
+    expect(reflowed("Words\n*emphasis* here\n*all of it*")).toEqual([
+      "Words *emphasis* here *all of it*",
+    ]);
+    // A frame opens the line, and may close tight on its words.
+    expect(reflowed("a * b *")).toEqual(["a * b *"]);
+    expect(reflowed("* tight*")).toEqual(["tight"]);
+  });
+
   it("reads a rule only as a whole line of dashes or the like", () => {
     expect(reflowed("Words ---\n--- words")).toEqual(["Words --- --- words"]);
   });
