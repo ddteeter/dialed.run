@@ -776,13 +776,20 @@ describe("OtherProfile (H)", () => {
       expect(emptyLine()?.textContent).toBe(followed);
     });
     expect(screen.getByText("No shared runs yet.")).toBeVisible();
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    // The pill's in-flight word is also its result, so the region says it
+    // worked (#1125, owner 2026-12-03), and the line itself stays unsaid.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Following @ravi_k\.$/u,
+    );
     expect(emptyLine()?.closest("[aria-live], [role='status']")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Following" }));
     await waitFor(() => {
       expect(emptyLine()?.textContent).toBe(ask);
     });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Unfollowed @ravi_k\.$/u,
+    );
   });
 
   it("opens on the followed line for a runner already followed", async () => {
@@ -1022,6 +1029,10 @@ describe("Follow, on the control-failure pattern", () => {
     });
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
+    // A row's follow speaks over the search's count in the one region.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Following @ana\.$/u,
+    );
     // Following, on a row, is muted text and no pill.
     expect(pill).toHaveClass("target", "shrink-0", "text-muted", "px-2");
     expect(pill).not.toHaveClass("rounded-pill");
@@ -1034,6 +1045,9 @@ describe("Follow, on the control-failure pattern", () => {
       expect(pill).toHaveAccessibleName("Follow");
     });
     expect(pill).toHaveAccessibleDescription("@ana");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Unfollowed @ana\.$/u,
+    );
   });
 
   it("waits behind [ Following ] without flipping first", async () => {

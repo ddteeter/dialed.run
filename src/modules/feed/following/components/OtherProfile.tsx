@@ -42,14 +42,14 @@ export function OtherProfile({
   reportAffordance?: ReactNode;
 }>) {
   const [status, setStatus] = useState("");
+  const name = handleText(profile.username);
   const toggle = useFollowToggle({
-    userId: profile.userId,
+    runner: { userId: profile.userId, name },
     isFollowing,
     follow,
     unfollow,
     onStatus: setStatus,
   });
-  const name = handleText(profile.username);
 
   return (
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>

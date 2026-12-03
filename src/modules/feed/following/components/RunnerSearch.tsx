@@ -15,7 +15,7 @@ import { counted } from "../../../../lib/counted";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
-import { Handle } from "./Handle";
+import { Handle, handleText } from "./Handle";
 import { FollowBand, FollowPill, useFollowToggle } from "./Follow";
 import type { FollowAction } from "./Follow";
 
@@ -209,7 +209,7 @@ function ResultRow({
   onStatus: (status: string) => void;
 }>) {
   const toggle = useFollowToggle({
-    userId: result.userId,
+    runner: { userId: result.userId, name: handleText(result.username) },
     isFollowing: result.following,
     follow,
     unfollow,
