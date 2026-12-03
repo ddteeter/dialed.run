@@ -10,6 +10,7 @@
  * preference, and the contract keeps storing SI either way.
  */
 import { counted } from "../counted";
+import { thermalOffset } from "./profile";
 import type { DistanceUnit, TempUnit, Units } from "./profile";
 import { bandLabel, drawnNumber, formatTemp, tempInUnit } from "./temperature";
 import { formatTempRange as formatWorksAt } from "./thermal";
@@ -430,10 +431,23 @@ function signed(value: number): string {
 }
 
 /**
-"33 degrees", "1 degree", "minus 1 degree".
+"33 degrees", "1 degree", "minus 1 degree": also how the closet's Works
+at thumbs are said (#1124).
 */
-function degrees(value: number): string {
+export function degrees(value: number): string {
   return `${signed(value)} ${Math.abs(value) === 1 ? "degree" : "degrees"}`;
+}
+
+/**
+ * O1's offset as it is said (owner, 2026-12-03, #1124): the drawn sign in
+ * words, "plus 8 degrees", "minus 8 degrees", and "no offset" for `0°`.
+ * Not "warmer" or "colder": those could be heard as how the runner runs,
+ * which is the opposite of `+8°` beside "Always freezing".
+ */
+export function thermalOffsetSaid(level: number, unit: TempUnit): string {
+  const offset = thermalOffset(level, unit);
+  if (offset === 0) return "no offset";
+  return offset > 0 ? `plus ${degrees(offset)}` : degrees(offset);
 }
 
 /**

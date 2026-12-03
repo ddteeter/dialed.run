@@ -40,6 +40,7 @@ import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
 import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
+import { GarmentWords } from "./GarmentWords";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
@@ -266,7 +267,9 @@ function IdentityKicker({
     .join(" · ");
   return (
     <p className="m-0 text-muted">
-      <Mono step="xs">{words}</Mono>
+      <Mono step="xs">
+        <GarmentWords drawn={words} />
+      </Mono>
       {isGeneric ? (
         <>
           <Mono step="xs"> · </Mono>

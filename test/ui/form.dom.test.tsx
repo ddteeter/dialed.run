@@ -2171,9 +2171,9 @@ describe("ChoiceList", () => {
   const LABELS = { hot: "Runs hot", mild: "About average", cold: "Runs cold" };
 
   const NOTES = {
-    hot: "\u{2212}8\u{00B0}",
-    mild: "0\u{00B0}",
-    cold: "+8\u{00B0}",
+    hot: { shown: "\u{2212}8\u{00B0}", said: "minus 8 degrees" },
+    mild: { shown: "0\u{00B0}", said: "no offset" },
+    cold: { shown: "+8\u{00B0}", said: "plus 8 degrees" },
   };
 
   function renderList(
@@ -2348,9 +2348,12 @@ describe("ChoiceList", () => {
     // mono means in this system.
     renderList(vi.fn(), { extras: { notes: NOTES } });
 
+    // #1124: drawn "+8°", said "plus 8 degrees" (owner, 2026-12-03).
     const cold = screen.getByLabelText(/^Runs cold/);
-    expect(cold).toHaveAccessibleName("Runs cold +8\u{00B0}");
-    expect(screen.getByText("+8\u{00B0}")).toHaveClass("font-mono");
+    expect(cold).toHaveAccessibleName("Runs cold plus 8 degrees");
+    const drawn = screen.getByText("+8\u{00B0}");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.parentElement).toHaveClass("font-mono");
   });
 
   it("puts a hint under the option's label, inside its name, in the quiet small type", () => {

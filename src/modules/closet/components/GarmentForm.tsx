@@ -82,7 +82,13 @@ import {
   ReadMissBand,
 } from "./FromLink";
 import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
-import { garmentTypeLabels, kindLabel, typeOf } from "../type-labels";
+import {
+  garmentTypeLabels,
+  garmentTypeSaid,
+  kindLabel,
+  typeOf,
+} from "../type-labels";
+import { GarmentWords } from "./GarmentWords";
 import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
 
 type Category = (typeof garmentCategories)[number];
@@ -891,6 +897,7 @@ function IdentityFields({
             layout="chips"
             options={types}
             optionLabels={garmentTypeLabels}
+            optionSaid={garmentTypeSaid}
             value={pickedType}
             field={form.field}
             error={form.fieldErrors.type}
@@ -1468,7 +1475,9 @@ export function FormHeading({
       {saved === undefined ? undefined : (
         // Ink, not the dialed hue (round 28 #13): a save is not a verdict.
         <Mono step="xs" className="text-ink">
-          {`Saved to closet · ${kindLabel(saved.category, savedType)}`}
+          <GarmentWords
+            drawn={`Saved to closet · ${kindLabel(saved.category, savedType)}`}
+          />
         </Mono>
       )}
       <h1

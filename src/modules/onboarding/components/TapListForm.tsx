@@ -4,12 +4,14 @@ import { useState } from "react";
 
 import { tapListSelectionSchema } from "../../../lib/contracts";
 import type { TapListSelection } from "../../../lib/contracts";
+import { saidGarmentWords } from "../../../lib/said-garment-words";
 import { toggledIn } from "../../../lib/toggled-in";
 import {
   FieldMessage,
   FormFailureBand,
   FormStatus,
   Mono,
+  Spoken,
   SubmitButton,
   useFormSubmit,
   useIdempotencyKey,
@@ -251,8 +253,22 @@ function TapChip({
       />
       <Mono step="sm" className="flex items-center gap-2">
         <span aria-hidden="true">{isOn ? "✓" : "+"}</span>
-        {label}
+        <TapLabel label={label} />
       </Mono>
     </label>
+  );
+}
+
+/**
+ * A tap-list name, said where a reader would read its marks (#1124):
+ * `5" shorts` is heard as "5-inch shorts" (owner, 2026-12-03). The name
+ * the closet stores is the drawn one.
+ */
+function TapLabel({ label }: Readonly<{ label: string }>): JSX.Element {
+  const said = saidGarmentWords(label);
+  return said === undefined ? (
+    <>{label}</>
+  ) : (
+    <Spoken shown={label} said={said} />
   );
 }

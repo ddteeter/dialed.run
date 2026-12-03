@@ -16,6 +16,7 @@ import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
 import type { ClosetItemView } from "../service";
 import { garmentTypePlurals } from "../type-labels";
+import { GarmentWords } from "./GarmentWords";
 
 type Category = (typeof garmentCategories)[number];
 
@@ -254,7 +255,9 @@ export function AlreadyInCloset({
           group that has pieces. */}
       {pieces === undefined ? (
         // Round 40 C4: the heading stays; this line replaces the rows.
-        <p className="m-0 text-body text-quiet">{`No ${plural} yet.`}</p>
+        <p className="m-0 text-body text-quiet">
+          <GarmentWords drawn={`No ${plural} yet.`} />
+        </p>
       ) : (
         <>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">

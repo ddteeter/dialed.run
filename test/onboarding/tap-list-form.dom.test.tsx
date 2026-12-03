@@ -198,6 +198,13 @@ describe("TapListForm", () => {
     }
   });
 
+  it("says an inch mark as a word, and draws it as it is (#1124)", () => {
+    renderForm({ entries: [entry("shorts-5", '5" shorts')] });
+    // Heard "5-inch shorts", not "5 quote shorts" (owner, 2026-12-03).
+    const shorts = screen.getByRole("checkbox", { name: "5-inch shorts" });
+    expect(shorts.closest("label")).toHaveTextContent('5" shorts');
+  });
+
   it("toggles, both ways, and counts taps", async () => {
     const user = userEvent.setup();
     renderForm();

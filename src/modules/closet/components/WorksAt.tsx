@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { TempUnit } from "../../../lib/contracts";
 import { tempInUnit, unitToC } from "../../../lib/contracts/temperature";
 import {
+  degrees,
   openSpanInUnit,
   spanInUnit,
   worksAtForms,
@@ -197,6 +198,9 @@ function Thumb({
     <input
       type="range"
       aria-label={label}
+      // Said in degrees (#1124): a bare "34" with its max and min says
+      // nothing about what is being set.
+      aria-valuetext={degrees(value)}
       min={bounds.low}
       max={bounds.high}
       step={1}
@@ -392,6 +396,11 @@ function useAskedEnds(
 }
 
 /**
+ * The filter's name: its heading's words, and the thumbs' group's (#1124).
+ */
+const WORKS_AT = "Works at";
+
+/**
  * #109h with script: the bar is the control. Its value sits in the header
  * row (Round 55 · 192) and moves with the thumbs, and the search changes
  * when a thumb is let go — one history entry for one drag, replaced
@@ -439,7 +448,7 @@ function SpanBar({
   return (
     <>
       <WorksAtHeading
-        label="Works at"
+        label={WORKS_AT}
         labelRef={labelRef}
         room={<ValueRoom bounds={bounds} tempUnit={tempUnit} />}
       >
@@ -458,8 +467,15 @@ function SpanBar({
           }}
         />
       </WorksAtHeading>
-      {/* 44 high, so each thumb's input is a full target (rule 03). */}
-      <div data-part="span-bar" className="relative h-11">
+      {/* 44 high, so each thumb's input is a full target (rule 03). One
+          group named for the filter, so the two thumbs are heard as its
+          ends (#1124). */}
+      <div
+        data-part="span-bar"
+        role="group"
+        aria-label={WORKS_AT}
+        className="relative h-11"
+      >
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-pill bg-hairline">
           <div
             data-part="span"
@@ -644,7 +660,7 @@ export function WorksAt({
         // (`WORKS AT · °F`); with no span there are no numbers for a unit
         // to belong to, and no value to show.
         label={
-          span === undefined ? "Works at" : `Works at · ${UNIT_MARK[tempUnit]}`
+          span === undefined ? WORKS_AT : `${WORKS_AT} · ${UNIT_MARK[tempUnit]}`
         }
         labelRef={labelRef}
         room={

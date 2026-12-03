@@ -224,10 +224,15 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
     renderForm();
 
     const group = screen.getByRole("group", { name: "Type" });
+    // The drawn words; a said form, where there is one, is beside them.
     expect(
       within(group)
         .getAllByRole("radio")
-        .map((radio) => radio.closest("label")?.textContent),
+        .map(
+          (radio) =>
+            radio.closest("label")?.querySelector("[aria-hidden='true']")
+              ?.textContent ?? radio.closest("label")?.textContent,
+        ),
     ).toStrictEqual([
       "Singlet",
       "Tee",
@@ -238,6 +243,10 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
       "Sports bra",
     ]);
     expect(within(group).queryByRole("radio", { checked: true })).toBeNull();
+    // #1124: heard as words, not "L slash S crew".
+    expect(
+      within(group).getByRole("radio", { name: "long-sleeve crew" }),
+    ).toBeInTheDocument();
   });
 
   it("asks nothing where a category has one type", async () => {

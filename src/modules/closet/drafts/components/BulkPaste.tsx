@@ -37,6 +37,7 @@ import {
   waitingDrafts,
   type DraftTag,
 } from "../view";
+import { GarmentWords } from "../../components/GarmentWords";
 import { PasteBox } from "./PasteBox";
 
 /**
@@ -353,7 +354,9 @@ function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
         <span className="truncate text-body font-semibold">{rowName(row)}</span>
         {sub !== undefined && (
           <span className="truncate text-quiet">
-            <Mono step="xs">{sub}</Mono>
+            <Mono step="xs">
+              <GarmentWords drawn={sub} />
+            </Mono>
           </span>
         )}
       </span>

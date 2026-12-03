@@ -4,6 +4,7 @@ import {
   garmentTypesFor,
   type GarmentType,
 } from "../../lib/contracts/garment-fields";
+import { saidGarmentWords } from "../../lib/said-garment-words";
 
 /**
  * Each garment type as F's TYPE chips name it (round 26 #10, D-75).
@@ -110,3 +111,15 @@ export function typeWordOf(
     ? garmentCategoryLabels[category]
     : garmentTypeLabels[type];
 }
+
+/**
+ * The types whose label is said differently, for the type chips'
+ * `optionSaid` (#1124): read from the labels, so it cannot drift from them.
+ */
+export const garmentTypeSaid: Partial<Record<GarmentType, string>> =
+  Object.fromEntries(
+    Object.entries(garmentTypeLabels).flatMap(([type, label]) => {
+      const said = saidGarmentWords(label);
+      return said === undefined ? [] : [[type, said]];
+    }),
+  );

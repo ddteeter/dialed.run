@@ -1653,16 +1653,18 @@ export function ChoiceList<TOption extends string>(
        * label, so it joins the option's accessible name ("Always freezing
        * plus 8 degrees") instead of being decoration a screen reader skips —
        * which matters here, since design's whole point is that the offset is
-       * visible on purpose.
+       * visible on purpose. Drawn and said apart (#1124): a reader says
+       * "+8°" as glyphs.
        */
-      optionNotes?: Readonly<Record<TOption, string>> | undefined;
+      optionNotes?:
+        Readonly<Record<TOption, { shown: string; said: string }>> | undefined;
       /**
        * How each option's words are said, where that differs from how
        * they are drawn: R2b's bands, drawn "41–50°" and said "41 to 50
        * degrees" (round 53 · 162.3). The drawn words are `aria-hidden`,
        * so the option's accessible name is the said one.
        */
-      optionSaid?: Readonly<Record<TOption, string>> | undefined;
+      optionSaid?: Readonly<Partial<Record<TOption, string>>> | undefined;
       /**
        * A sentence under each option's label, saying what it means — A3's
        * PRIVATE "Only you." (round 41 #86a). Inside the label for
@@ -1810,7 +1812,7 @@ export function ChoiceList<TOption extends string>(
             />
             {optionNotes === undefined ? undefined : (
               <Mono step="md" className="ml-auto tabular-nums text-quiet">
-                {optionNotes[option]}
+                <Spoken {...optionNotes[option]} />
               </Mono>
             )}
           </OptionRow>
