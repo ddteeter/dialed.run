@@ -65,6 +65,7 @@ import {
 import { garmentLabel } from "../../../lib/garment-label";
 import type { ClosetNearby } from "../nearby";
 import type { StoredPhoto } from "../photo-url";
+import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import {
@@ -300,7 +301,7 @@ interface GarmentRail {
   reread: () => Promise<ClosetNearby>;
 }
 
-export interface GarmentPhoto {
+interface GarmentPhoto {
   /**
    * The garment's stored photo, when it has one: the well's preview, and
    * what §AH's shade sampler reads a pixel out of.
@@ -316,12 +317,8 @@ export interface GarmentPhoto {
    * add form has no id to attach a photo to until then. Handed in for the
    * same reason as `save`.
    */
-  upload: (input: {
-    data: FormData;
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
-  remove: (input: {
-    data: { itemId: string; photoKey: string };
-  }) => Promise<unknown>;
+  upload: UploadGarmentPhoto;
+  remove: RemoveGarmentPhoto;
   /**
   W3's blur, composed by the route — see `usePhotoPick`.
   */

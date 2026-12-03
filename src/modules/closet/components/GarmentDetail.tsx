@@ -44,7 +44,7 @@ import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
 import { GarmentConfirm, type ConfirmKind } from "./GarmentConfirm";
-import type { GarmentPhoto } from "./GarmentForm";
+import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import type { LinkOutcome } from "../garment-link";
 import type {
@@ -462,8 +462,8 @@ type GarmentDetailProps = Readonly<{
   retire: (input: { data: { itemId: string } }) => Promise<unknown>;
   unretire: (input: { data: { itemId: string } }) => Promise<unknown>;
   remove: (input: { data: { itemId: string } }) => Promise<unknown>;
-  uploadPhoto: GarmentPhoto["upload"];
-  removePhoto: GarmentPhoto["remove"];
+  uploadPhoto: UploadGarmentPhoto;
+  removePhoto: RemoveGarmentPhoto;
   /**
    * W3's blur, composed by the route: a garment photo is a photo, and a
    * face in it is somebody's face whatever screen it was taken on.
