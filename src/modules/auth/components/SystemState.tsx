@@ -158,9 +158,11 @@ function SignedOutBody({
   return (
     <SignedOutFrame>
       <main className="flex-1 px-5 pt-12 pb-16 wide:px-6 wide:pt-24">
-        {/* The column's own 24 inside it from 720, as every other column
-            has, so the body starts where theirs do (#697 R2-SHELL-09). */}
-        <div className="mx-auto w-full max-w-column wide:px-6">{children}</div>
+        {/* The column has no gutter of its own (R57·263): 620 of content,
+            centred, so the body starts where every signed-in column's
+            does, x=330 at 1280. #697's R2-SHELL-09 gave it 24 inside
+            while columns still had one. */}
+        <div className="mx-auto w-full max-w-column">{children}</div>
       </main>
     </SignedOutFrame>
   );

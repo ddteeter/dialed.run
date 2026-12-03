@@ -13,6 +13,18 @@ import { BellProvider } from "../../src/ui/PhoneBell";
  * a contract (Round 54 · 168.1: one column for every runner screen),
  * not because a look is being pinned.
  */
+/**
+ * The phone gutter a `Page` of this width draws: its one unprefixed
+ * `px-` class.
+ */
+function phoneGutter(
+  width: "column" | "page" | "step" | "close" | "table",
+): string[] | undefined {
+  return render(<Page width={width}>body</Page>)
+    .container.firstElementChild?.className.split(" ")
+    .filter((name) => name.startsWith("px-"));
+}
+
 describe("Page", () => {
   it("is the reading column by default", () => {
     const { container } = render(<Page title="Runs">body</Page>);
@@ -96,15 +108,24 @@ describe("Page", () => {
         .firstElementChild;
       expect([width, page?.className.split(" ")]).toEqual([
         width,
-        expect.arrayContaining(["px-6", "wide:px-0"]),
+        expect.arrayContaining(["px-5", "wide:px-0"]),
       ]);
     }
     for (const width of ["page", "table"] as const) {
       const page = render(<Page width={width}>body</Page>).container
         .firstElementChild;
-      expect(page).toHaveClass("px-6");
+      expect(page).toHaveClass("wide:px-6");
       expect(page).not.toHaveClass("wide:px-0");
     }
+  });
+
+  it("sets one phone gutter, SPACE[5], and the closet's 16 (R62·360)", () => {
+    expect(phoneGutter("column")).toEqual(["px-5"]);
+    expect(phoneGutter("step")).toEqual(["px-5"]);
+    expect(phoneGutter("close")).toEqual(["px-5"]);
+    expect(phoneGutter("table")).toEqual(["px-5"]);
+    // The closet list's own gutter, for a system state that replaces it.
+    expect(phoneGutter("page")).toEqual(["px-4"]);
   });
 
   it("renders the title as the page's heading", () => {

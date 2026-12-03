@@ -101,9 +101,13 @@ describe("X1 · not found", () => {
       "wide:pt-24",
     );
     expect(state()?.parentElement).toHaveClass("mx-auto", "max-w-column");
-    // The column's own 24 inside it from 720, so the body starts where
-    // every other column's does (#697 R2-SHELL-09).
-    expect(state()?.parentElement).toHaveClass("wide:px-6");
+    // No gutter of the column's own (R57·263, #1139 SHELL-02): the body
+    // starts where every signed-in column's does.
+    expect(
+      state()
+        ?.parentElement?.className.split(" ")
+        .filter((name) => name.includes("px-")),
+    ).toEqual([]);
     expect(state()?.parentElement?.parentElement).toBe(main);
     const logIn = within(main).getByRole("link", { name: "Log in" });
     expect(logIn).toHaveAttribute("href", "/auth/login");

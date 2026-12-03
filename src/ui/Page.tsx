@@ -58,20 +58,25 @@ const STEP = COLUMN;
 /**
  * Gutters belong to the page, never to a column (R57·263, tokens.js
  * MEASURE_RULES): a 620 column is 620 of content, centred on the page's
- * axis (x=330 at 1280). So from 720 a column drops the phone's 24, and
- * the measure alone sets its edge. The page measure has its gutters
+ * axis (x=330 at 1280). So from 720 a column drops the phone's gutter,
+ * and the measure alone sets its edge. The page measure has its gutters
  * inside it, so it keeps them.
+ *
+ * The phone's gutter is SPACE[5], 20, on every `Page` screen (R62·360,
+ * tokens.js "Screen edge: SPACE[5] on phone"), so A1, A2 and A3 share one
+ * content edge. The closet's 16 is the one exception (R55·185, kept by
+ * R62·360), and a system state that replaces the closet keeps it.
  */
-const COLUMN_GUTTER_CLASS = "px-6 wide:px-0";
+const COLUMN_GUTTER_CLASS = "px-5 wide:px-0";
 
 const WIDTH_CLASS: Readonly<Record<PageWidth, string>> = {
   column: `${COLUMN} ${COLUMN_GUTTER_CLASS}`,
-  page: "mx-auto w-full max-w-page px-6",
+  page: "mx-auto w-full max-w-page px-4 wide:px-6",
   step: `${STEP} ${COLUMN_GUTTER_CLASS}`,
   close: `${STEP} ${COLUMN_GUTTER_CLASS}`,
   // The Desk's tables, Runners, Codes and Review (Round 54 · 168.3): the
   // whole width beside the rail, up to MEASURE.page, left-aligned.
-  table: "max-w-page px-6",
+  table: "max-w-page px-5 wide:px-6",
 };
 
 export function Page({
@@ -126,10 +131,7 @@ export function Page({
 
   return (
     <div
-      // The phone's `px-6` is left alone: dropping it to SPACE[5] to
-      // complete DS3's "SPACE[5] → SPACE[6]" would move every screen this
-      // wraps on a device this lane is not here to touch. Each width says
-      // its own gutter, since a column has none from 720.
+      // Each width says its own gutter, since a column has none from 720.
       className={`flex w-full ${WIDTH_CLASS[width]} flex-col gap-6 py-8`}
     >
       {back === undefined ? undefined : (
