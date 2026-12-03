@@ -14,6 +14,7 @@ import { z } from "zod";
 import {
   brands,
   domainDenylist,
+  idempotencyKeys,
   notifications,
   productCorrections,
   products,
@@ -28,6 +29,8 @@ import { newUlid } from "../../src/lib/ids";
 import { NotFoundError } from "../../src/lib/errors";
 import { FIELD_REFUSAL_CODE } from "../../src/lib/field-refusal";
 import { waitingCorrectionsCountOf } from "../../src/modules/products";
+import { beforeNextWriteBatch } from "../before-write-batch";
+import { keyRowsOf } from "../feed/helpers";
 import {
   correctionContext,
   fileCorrection,
@@ -221,6 +224,71 @@ describe("filing a correction (R48·129)", () => {
     const rows = await rowsOf(ada.userId);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.value).toBe("light");
+  });
+
+  it("keeps the filing's key in a row of its own, of kind correction (#1407)", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const idempotencyKey = newUlid();
+
+    await file(ada, productId, "weight", "light", { idempotencyKey });
+
+    expect(await keyRowsOf(ada.userId)).toStrictEqual([
+      { kind: "correction", key: idempotencyKey, targetId: productId },
+    ]);
+  });
+
+  it("files nothing for a late copy of an earlier press after a refile (#1407)", async () => {
+    // The refile took the waiting row's key column, so only the key's own
+    // row still knows the first press.
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const first = newUlid();
+    await file(ada, productId, "weight", "light", { idempotencyKey: first });
+    await file(ada, productId, "weight", "heavy");
+
+    await file(ada, productId, "weight", "light", { idempotencyKey: first });
+
+    const rows = await rowsOf(ada.userId);
+    expect(rows.map((row) => row.value)).toStrictEqual(["heavy"]);
+  });
+
+  it("answers a key a filing before the deploy kept only on its row", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const idempotencyKey = newUlid();
+    await file(ada, productId, "weight", "light", { idempotencyKey });
+    await core()
+      .delete(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, ada.userId));
+
+    await file(ada, productId, "weight", "heavy", { idempotencyKey });
+
+    const rows = await rowsOf(ada.userId);
+    expect(rows.map((row) => row.value)).toStrictEqual(["light"]);
+  });
+
+  it("writes nothing when a copy of the press files while it is on its way", async () => {
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const idempotencyKey = newUlid();
+    const window = beforeNextWriteBatch(() =>
+      core().insert(idempotencyKeys).values({
+        userId: ada.userId,
+        kind: "correction",
+        idempotencyKey,
+        targetId: productId,
+        createdAt: nowSeconds(),
+      }),
+    );
+
+    await file(ada, productId, "weight", "light", { idempotencyKey });
+
+    expect(window.fired()).toBe(true);
+    expect(await rowsOf(ada.userId)).toStrictEqual([]);
   });
 
   it("refuses a garment that is not the runner's, or not this product", async () => {

@@ -672,7 +672,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "deletes by id; a new failure is a new id",
   },
   // ---- products
-  "products/functions.ts fileCorrectionFn": { open: 1407 },
+  // Its key outlives the waiting row's (design 325), so a late copy
+  // after a refile files nothing.
+  "products/functions.ts fileCorrectionFn": { key: "fileCorrectionInput" },
   "products/functions.ts applyCorrectionFn": "claim",
   "products/functions.ts declineCorrectionFn": "claim",
   // ---- runs
