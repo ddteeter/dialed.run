@@ -650,19 +650,18 @@ const VERDICT_SEGMENTS_CLASS =
   "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
 
 /**
- * A cell: a block on a card, a table cell at the desk, where it holds one
- * line — dates and numbers never break (Round 55 · 236).
- */
-const CELL =
-  "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle desk:whitespace-nowrap";
-
-/**
  * A cell of words that wrap: the verdict segments (A BIT / COLD) and the
  * outfit (#1135 RUNS-01). The date inside the outfit's suggestion holds
  * its own line.
  */
 const WORDS_CELL =
   "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle";
+
+/**
+ * Any other cell: a block on a card, a table cell at the desk, where it
+ * holds one line — dates and numbers never break (Round 55 · 236).
+ */
+const CELL = `${WORDS_CELL} desk:whitespace-nowrap`;
 
 /**
  * The conditions' own cell: the desk's column. On a card the run cell
