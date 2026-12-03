@@ -486,7 +486,12 @@ type Replay =
   | { readonly open: number };
 
 const inputSources: Record<string, string> = import.meta.glob(
-  ["../../src/modules/*/inputs.ts", "../../src/lib/contracts/*.ts"],
+  [
+    "../../src/modules/*/inputs.ts",
+    // A sub-module's own (closet's drafts, design 319).
+    "../../src/modules/*/*/inputs.ts",
+    "../../src/lib/contracts/*.ts",
+  ],
   { query: "?raw", import: "default", eager: true },
 );
 
@@ -556,10 +561,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "closet/functions.ts addFromTapListFn": { key: "tapListSelectionSchema" },
   "closet/functions.ts uploadPhotoFn": { open: 1407 },
   "closet/functions.ts removePhotoFn": { open: 1407 },
-  // Drafts (design 319). A paste is insert-once on its link
-  // (`closet_drafts_user_url`), so a double press drafts nothing twice,
-  // but a late one after the draft was added or removed drafts it again.
-  "closet/functions.ts pasteDraftsFn": { open: 1407 },
+  // Drafts (design 319). A paste's key outlives its drafts (design 325),
+  // so a late one after they were added or removed drafts nothing again.
+  "closet/functions.ts pasteDraftsFn": { key: "pasteDraftsInput" },
   "closet/functions.ts readWaitingDraftsFn": {
     idempotent:
       "reads only the drafts still waiting when it lands, and each read is insert-once on its link",

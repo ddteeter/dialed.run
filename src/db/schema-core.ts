@@ -1301,6 +1301,8 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "domain_deny",
         // A closet piece, by F's add, a draft's add or a tap (design 325).
         "garment",
+        // A bulk paste's press; its target is how many it drafted.
+        "paste",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

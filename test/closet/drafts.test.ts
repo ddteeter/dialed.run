@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   closetDrafts,
   domainDenylist,
+  idempotencyKeys,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -22,10 +23,16 @@ import type {
   LinkRead,
   StartingValues,
 } from "../../src/modules/enrichment/link-reads";
+import { beforeNextWriteBatch } from "../before-write-batch";
+import { keyRowsOf } from "../feed/helpers";
 
 const NOW = 1_800_000_000;
 const link = (name: string) => `https://shop.example/p/${name}`;
 const readOf = (url: string) => `read:${url}`;
+/**
+A paste's press, with a key of its own.
+*/
+const pressOf = (text: string) => ({ text, idempotencyKey: newUlid() });
 
 /**
  * Enrichment's reads, answering as each case needs: a link with no
@@ -147,7 +154,7 @@ describe("pasteDrafts", () => {
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      [link("b"), "Harrier", link("a"), link("b")].join("\n"),
+      pressOf([link("b"), "Harrier", link("a"), link("b")].join("\n")),
       fake,
       NOW,
     );
@@ -165,12 +172,18 @@ describe("pasteDrafts", () => {
 
   it("drafts and reads nothing again for a link already drafted", async () => {
     const userId = newUlid();
-    await pasteDrafts(primaryCoreDb(), userId, link("a"), reads(), NOW);
+    await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      pressOf(link("a")),
+      reads(),
+      NOW,
+    );
     const again = reads();
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      `${link("a")}\n${link("c")}`,
+      pressOf(`${link("a")}\n${link("c")}`),
       again,
       NOW,
     );
@@ -190,7 +203,7 @@ describe("pasteDrafts", () => {
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      [link("a"), link("b"), link("c"), link("d")].join("\n"),
+      pressOf([link("a"), link("b"), link("c"), link("d")].join("\n")),
       fake,
       NOW,
     );
@@ -214,7 +227,7 @@ describe("pasteDrafts", () => {
     await pasteDrafts(
       primaryCoreDb(),
       userId,
-      `${link("a")}\n${link("b")}`,
+      pressOf(`${link("a")}\n${link("b")}`),
       reads({
         answers: {
           [link("a")]: {
@@ -247,7 +260,7 @@ describe("pasteDrafts", () => {
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      [link("held-0"), ...overCap, link("past-the-paste")].join("\n"),
+      pressOf([link("held-0"), ...overCap, link("past-the-paste")].join("\n")),
       fake,
       NOW,
     );
@@ -267,7 +280,7 @@ describe("pasteDrafts", () => {
     const outcome = await pasteDrafts(
       primaryCoreDb(),
       userId,
-      link("one-more"),
+      pressOf(link("one-more")),
       fake,
       NOW,
     );
@@ -277,6 +290,120 @@ describe("pasteDrafts", () => {
       notLinks: [],
       noRoom: [link("one-more")],
     });
+  });
+});
+
+async function draftIdsOf(userId: string) {
+  return primaryCoreDb()
+    .select({ id: closetDrafts.id, url: closetDrafts.url })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId));
+}
+
+describe("a paste's key (#1407, design 325)", () => {
+  it("keeps the press's key, of kind paste, naming how many it drafted", async () => {
+    const userId = newUlid();
+    const press = pressOf(`${link("a")}\n${link("b")}`);
+
+    await pasteDrafts(primaryCoreDb(), userId, press, reads(), NOW);
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "paste", key: press.idempotencyKey, targetId: "2" },
+    ]);
+  });
+
+  it("keeps the key of a press that drafted nothing new", async () => {
+    const userId = newUlid();
+    await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      pressOf(link("a")),
+      reads(),
+      NOW,
+    );
+    const press = pressOf(link("a"));
+
+    await pasteDrafts(primaryCoreDb(), userId, press, reads(), NOW);
+
+    const rows = await keyRowsOf(userId);
+    expect(
+      rows.find((row) => row.key === press.idempotencyKey),
+    ).toStrictEqual({
+      kind: "paste",
+      key: press.idempotencyKey,
+      targetId: "0",
+    });
+  });
+
+  it("reads and drafts nothing for a late copy after its drafts were removed, and answers the first's count", async () => {
+    const userId = newUlid();
+    const press = pressOf(`${link("a")}\nHarrier\n${link("b")}`);
+    await pasteDrafts(primaryCoreDb(), userId, press, reads(), NOW);
+    const held = await draftIdsOf(userId);
+    for (const draft of held) {
+      await deleteDraft(primaryCoreDb(), userId, draft.id);
+    }
+    const again = reads();
+
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      press,
+      again,
+      NOW,
+    );
+
+    expect(again.asked).toStrictEqual([]);
+    expect(await draftsOf(userId)).toStrictEqual([]);
+    // The links are no drafts now, so they stay in the box.
+    expect(outcome).toStrictEqual({
+      drafted: 2,
+      notLinks: ["Harrier"],
+      noRoom: [link("a"), link("b")],
+    });
+  });
+
+  it("answers a repeat whose drafts still stand with the first's count, and nothing left in the box", async () => {
+    const userId = newUlid();
+    const press = pressOf(link("a"));
+    await pasteDrafts(primaryCoreDb(), userId, press, reads(), NOW);
+
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      press,
+      reads(),
+      NOW,
+    );
+
+    expect(outcome).toStrictEqual({ drafted: 1, notLinks: [], noRoom: [] });
+    expect(await draftsOf(userId)).toHaveLength(1);
+  });
+
+  it("answers with the twin's count when a copy of the press landed while this one read", async () => {
+    const userId = newUlid();
+    const press = pressOf(link("a"));
+    const window = beforeNextWriteBatch(() =>
+      primaryCoreDb().insert(idempotencyKeys).values({
+        userId,
+        kind: "paste",
+        idempotencyKey: press.idempotencyKey,
+        targetId: "3",
+        createdAt: NOW,
+      }),
+    );
+
+    const outcome = await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      press,
+      reads(),
+      NOW,
+    );
+
+    expect(window.fired()).toBe(true);
+    expect(outcome.drafted).toBe(3);
+    expect(await draftsOf(userId)).toStrictEqual([]);
   });
 });
 
@@ -363,7 +490,13 @@ describe("listDrafts", () => {
   it("lists one paste's drafts in the order pasted", async () => {
     const userId = newUlid();
     const pasted = ["m", "z", "a", "q", "b"].map((name) => link(name));
-    await pasteDrafts(primaryCoreDb(), userId, pasted.join("\n"), reads(), NOW);
+    await pasteDrafts(
+      primaryCoreDb(),
+      userId,
+      pressOf(pasted.join("\n")),
+      reads(),
+      NOW,
+    );
     const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
     expect(rows.map((row) => row.url)).toStrictEqual(pasted);
   });
@@ -586,8 +719,16 @@ describe("readWaitingDrafts", () => {
     ).toStrictEqual({ read: 2 });
     expect(fake.asked).toStrictEqual([link("b-back"), link("a-back")]);
     expect(await waitingOf(userId)).toStrictEqual([
-      { url: link("a-back"), readId: readOf(link("a-back")), readsBackAt: undefined },
-      { url: link("b-back"), readId: readOf(link("b-back")), readsBackAt: undefined },
+      {
+        url: link("a-back"),
+        readId: readOf(link("a-back")),
+        readsBackAt: undefined,
+      },
+      {
+        url: link("b-back"),
+        readId: readOf(link("b-back")),
+        readsBackAt: undefined,
+      },
       { url: link("not-yet"), readId: undefined, readsBackAt: NOW + 1 },
       { url: link("read"), readId: "r1", readsBackAt: undefined },
     ]);

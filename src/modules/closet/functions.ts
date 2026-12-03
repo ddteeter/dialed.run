@@ -177,7 +177,7 @@ const pasteDraftsFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
-    return pasteDrafts(client, userId, data.text, draftReads(userId, client));
+    return pasteDrafts(client, userId, data, draftReads(userId, client));
   });
 
 /**
@@ -255,7 +255,8 @@ export const removeDraftFn = createServerFn({ method: "POST" })
  * closet's drafts page and P2.5, which both show it, wire it once.
  */
 export const bulkPasteActions = {
-  paste: (text: string) => pasteDraftsFn({ data: { text } }),
+  paste: (press: { text: string; idempotencyKey: string }) =>
+    pasteDraftsFn({ data: press }),
   list: () => listDraftsFn(),
   addFilled: () => addFilledDraftsFn({ data: {} }),
   readWaiting: () => readWaitingDraftsFn({ data: {} }),

@@ -11,7 +11,7 @@
  * paths here are tested against a read that answers exactly as each case
  * needs, and the server functions hand in enrichment's.
  */
-import { and, asc, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { monotonicFactory } from "ulidx";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -23,6 +23,8 @@ import type { ViewerZone } from "../../../lib/dates";
 import { garmentSchema, type Garment } from "../../../lib/contracts";
 import { ControlRefusal } from "../../../lib/control-refusal";
 import { nowSeconds } from "../../../lib/now";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { deniedLinksOf } from "../../safety/rules";
 import {
   createItem,
@@ -39,7 +41,6 @@ import type {
 import { linesOf, OPEN_DRAFTS_CAP } from "./lines";
 
 type Db = ReturnType<typeof drizzle>;
-
 
 /**
  * Drafts per insert: D1 refuses a statement with more than 100 bound
@@ -101,26 +102,28 @@ function readColumns(answer: LinkRead) {
  *
  * **Re-runnable** (law 1, law 8b). The reads come first and are each
  * idempotent on the link, and the drafts are one batch whose unique
- * (runner, link) pair makes a second paste of a link, or a retried paste,
- * draft nothing new. Two pastes at once can each fill the room they read
- * as free, so the cap holds to within one paste: a bound on the table,
- * not a promise.
+ * (runner, link) pair makes a second paste of a link draft nothing new.
+ * The press's key goes first in that batch and outlives its drafts
+ * (#1407, design 325), so a retried or late copy reads nothing and drafts
+ * nothing, even after its drafts were added or removed, and answers with
+ * the count the first drafted. Two pastes at once can each fill the room
+ * they read as free, so the cap holds to within one paste: a bound on the
+ * table, not a promise.
  */
 export async function pasteDrafts(
   db: PrimaryCoreDb,
   userId: string,
-  text: string,
+  press: Readonly<{ text: string; idempotencyKey: string }>,
   reads: Pick<DraftReads, "read">,
   now = nowSeconds(),
 ): Promise<PasteOutcome> {
-  const { links, notLinks, overCap } = linesOf(text);
-  const held = await db
-    .select({ url: closetDrafts.url })
-    .from(closetDrafts)
-    .where(eq(closetDrafts.userId, userId));
-  const drafted = new Set(held.map((row) => row.url));
-  const fresh = links.filter((link) => !drafted.has(link));
-  const room = Math.max(0, OPEN_DRAFTS_CAP - held.length);
+  const keyed = { userId, kind: "paste", key: press.idempotencyKey } as const;
+  const answered = await keyedTarget(db, keyed);
+  if (answered !== undefined) {
+    return repeatedPaste(db, userId, press.text, Number(answered));
+  }
+  const { links, notLinks, overCap } = linesOf(press.text);
+  const { fresh, room } = await roomFor(db, userId, links);
 
   // Monotonic, so one paste's drafts, which share a second, list in the
   // order pasted (`listDrafts` breaks a tie in age by id).
@@ -136,15 +139,70 @@ export async function pasteDrafts(
       createdAt: now,
     });
   }
-  const [first, ...rest] = chunked(rows, DRAFTS_PER_INSERT).map((chunk) =>
+  const inserts = chunked(rows, DRAFTS_PER_INSERT).map((chunk) =>
     // batch-unguarded -- a link another paste drafted first is that paste's draft, so skipping it is the idempotent answer
     db.insert(closetDrafts).values(chunk).onConflictDoNothing(),
   );
-  if (first !== undefined) await db.batch([first, ...rest]);
+  const targetId = String(rows.length);
+  const made = await runGuarded(db, [
+    // First, so a copy of this press racing past the read above finds the
+    // key taken and drafts nothing.
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId, while: sql`1` }),
+      "paste-key",
+    ),
+    ...inserts,
+  ]);
+  if (!made.ok) {
+    // A copy of this press drafted first: its key is there now.
+    const twin = await keyedTarget(db, keyed);
+    return repeatedPaste(db, userId, press.text, Number(twin));
+  }
   return {
     drafted: rows.length,
     notLinks,
     noRoom: [...fresh.slice(room), ...overCap],
+  };
+}
+
+/**
+ * The links of a paste not yet drafts, and the room left for them under
+ * `OPEN_DRAFTS_CAP`.
+ */
+async function roomFor(
+  db: PrimaryCoreDb,
+  userId: string,
+  links: readonly string[],
+): Promise<{ fresh: string[]; room: number }> {
+  const held = await db
+    .select({ url: closetDrafts.url })
+    .from(closetDrafts)
+    .where(eq(closetDrafts.userId, userId));
+  const drafted = new Set(held.map((row) => row.url));
+  return {
+    fresh: links.filter((link) => !drafted.has(link)),
+    room: Math.max(0, OPEN_DRAFTS_CAP - held.length),
+  };
+}
+
+/**
+ * A paste's answer to a repeat of its press, which writes nothing: the
+ * count the first drafted, kept as its key's target, and the lines that
+ * stay in the box, as they stand now.
+ */
+async function repeatedPaste(
+  db: PrimaryCoreDb,
+  userId: string,
+  text: string,
+  drafted: number,
+): Promise<PasteOutcome> {
+  const { links, notLinks, overCap } = linesOf(text);
+  const { fresh } = await roomFor(db, userId, links);
+  return {
+    drafted,
+    notLinks,
+    noRoom: [...fresh, ...overCap],
   };
 }
 
