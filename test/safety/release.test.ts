@@ -256,6 +256,31 @@ describe("what a release may reach (SA-L12)", () => {
     expect(await statusesOf()).toStrictEqual(["approved", "pending"]);
   });
 
+  it("releases a reports row whose intimate report a person approved before ordinary reports reopened it (#1466)", async () => {
+    const subjectId = await reportsRowWith("spam");
+    await core()
+      .insert(reports)
+      .values({
+        id: newUlid(),
+        reporterId: await makeUser(),
+        subjectType: "entry",
+        subjectId,
+        reason: "intimate",
+        createdAt: SINCE - 100,
+      });
+    await core()
+      .update(reviewQueue)
+      .set({ approvedAt: SINCE - 50 });
+
+    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+      { cause: "reports", waiting: 1 },
+    ]);
+    expect(await releaseHolds("reports", SINCE, "op")).toStrictEqual({
+      released: 1,
+      hasMore: false,
+    });
+  });
+
   it("approves nothing for a row a report of a reason that hides at once reached after the release read it", async () => {
     const subjectId = await reportsRowWith("spam");
     const [row] = await core().select({ id: reviewQueue.id }).from(reviewQueue);

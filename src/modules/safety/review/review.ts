@@ -65,7 +65,7 @@ import { otherPhotosOf, type OtherPhotos } from "./other-photos";
 import { photoMatchesOf, type PhotoMatches } from "./photo-matches";
 import { removedMatchesOf, type RemovedImage } from "./removed-fingerprints";
 import { heldPhotoStatus, publicPhotoStatus } from "../rules";
-import { reportHidingAtOnce } from "./at-once";
+import { inThisOpening, reportHidingAtOnce } from "./at-once";
 import { requestHolds } from "./request-holds";
 
 function db() {
@@ -109,6 +109,7 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
   {
     reopenOnlyIf = sql`1`,
     onlyIf = sql`1`,
+    at = nowSeconds(),
   }: {
     /**
      * When an existing row may be re-opened; every time, unless given. A
@@ -123,9 +124,16 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
      * that lands after its runner deleted the photo asks nobody about it.
      */
     onlyIf?: SQL;
+    /**
+     * The opening's time: now, unless given. A report's opening passes
+     * the report's own (#1466), so the removal clock (`inThisOpening`)
+     * counts the report that reopened the row even when an Approve
+     * landed between its filing and this write.
+     */
+    at?: number | undefined;
   } = {},
 ) {
-  const now = nowSeconds();
+  const now = at;
   const stillOpen = sql`${reviewQueue.status} in ('pending', 'reviewing')`;
   const stillCountedHide = sql`(${stillOpen} and ${reviewQueue.hid} = 1)`;
   // An opening the reports breaker counts as a hide keeps the row's hour
@@ -372,23 +380,18 @@ export interface QueueRow {
  * review row's clock and the reconcile sweep's second way over the bar
  * read it, so it is written once. Built on call, not at module scope.
  *
- * **Only the reports since the row's last Approve** (#1466), its own
- * second included, as `fileReport`'s bar counts them: a row reopened
- * after an Approve runs its 48 hours from the report that reopened it,
- * not from one a person already decided. Every caller joins `review_queue`
- * to the reports, so the row's `approved_at` is in reach; with no row (the
- * reconcile sweep's LEFT join) or no Approve, every report counts.
- *
- * Not `opened_at`, which a later report can move while the row is still
- * open (`enqueueForReview`'s `keepsOpening`), and which is stamped after
- * the report that reopens the row, a second later at times.
+ * **Only the reports in the row's current opening** (#1466,
+ * `inThisOpening`): a row reopened after an Approve runs its 48 hours
+ * from the report that reopened it, not from one a person already
+ * decided. Every caller joins `review_queue` to the reports, so the row
+ * is in reach; with no row (the reconcile sweep's LEFT join) or no
+ * Approve, every report counts.
  */
 export function firstReportHidingAtOnce(): SQL<number | null> {
   const onTheClock = inArray(reports.reason, [...reasonsOnTheClock]);
-  const sinceApproved = sql`${reports.createdAt} >= coalesce(${reviewQueue.approvedAt}, 0)`;
   return sql<
     number | null
-  >`min(case when ${onTheClock} and ${sinceApproved} then ${reports.createdAt} end)`;
+  >`min(case when ${onTheClock} and ${inThisOpening()} then ${reports.createdAt} end)`;
 }
 
 /**
@@ -417,7 +420,7 @@ export async function pendingReviewQueue(options?: {
   const mostPressingFirst = asc(firstReportHidingAtOnce());
   const [page, onTheClock] = await Promise.all([
     pendingRows().orderBy(oldestFirst).limit(limit),
-    pendingRows(reportOnTheClock()).orderBy(mostPressingFirst),
+    pendingRows(reportHidingAtOnce()).orderBy(mostPressingFirst),
   ]);
   const onThePage = new Set(page.map((row) => row.id));
   const rows = [...page, ...onTheClock.filter((row) => !onThePage.has(row.id))];
@@ -574,7 +577,7 @@ function pendingRows(also?: SQL) {
 function waitingOnReview(): SQL | undefined {
   return and(
     eq(reviewQueue.status, "pending"),
-    or(ownerNotClosed(), reportOnTheClock()),
+    or(ownerNotClosed(), reportHidingAtOnce()),
   );
 }
 
@@ -604,13 +607,6 @@ export function subjectOwner(): SQL {
     when 'photo' then (select ${kitAuthor} from ${entryPhotos} join ${outfitEntries} on ${kitId} = ${qualified(entryPhotos, entryPhotos.entryId)} where ${qualified(entryPhotos, entryPhotos.id)} = ${id})
     when 'garment' then (select ${qualified(wardrobeItems, wardrobeItems.userId)} from ${wardrobeItems} where ${qualified(wardrobeItems, wardrobeItems.id)} = ${id})
   end`;
-}
-
-/**
-A row whose subject has a report of a reason that hides at once.
-*/
-function reportOnTheClock(): SQL {
-  return sql`exists (select 1 from ${reports} where ${reports.subjectType} = ${reviewQueue.subjectType} and ${reports.subjectId} = ${reviewQueue.subjectId} and ${inArray(reports.reason, [...reasonsOnTheClock])})`;
 }
 
 /**

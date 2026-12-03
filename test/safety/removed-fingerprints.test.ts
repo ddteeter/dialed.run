@@ -8,6 +8,7 @@ import {
   notifications,
   outfitEntries,
   removedFingerprints,
+  reports,
   reviewQueue,
   takedownRequests,
   userProfiles,
@@ -995,6 +996,25 @@ describe("an owner's delete under review (design 232)", () => {
 
     expect(await keptRows()).toStrictEqual([]);
     expect(await withdrawals()).toStrictEqual([]);
+  });
+
+  it("keeps nothing when a person approved the intimate report and ordinary reports reopened it (#1466)", async () => {
+    const first = await posted(await sceneJpeg(4));
+    await reportedAs("intimate", "photo", first.photoId);
+    // Approved a minute after that report, then reopened.
+    await core()
+      .update(reports)
+      .set({ createdAt: nowSeconds() - 120 })
+      .where(eq(reports.subjectId, first.photoId));
+    await core()
+      .update(reviewQueue)
+      .set({ approvedAt: nowSeconds() - 60, openedAt: nowSeconds() })
+      .where(eq(reviewQueue.subjectId, first.photoId));
+
+    await deleteEntryPhoto(core(), first.userId, first.photoId, quiet, noPurge);
+
+    expect(await withdrawals()).toStrictEqual([]);
+    expect(await keptRows()).toStrictEqual([]);
   });
 
   it("keeps it while an operator has the review open", async () => {

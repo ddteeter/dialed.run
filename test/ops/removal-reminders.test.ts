@@ -439,6 +439,29 @@ describe("the 40-hour reminder", () => {
     );
   });
 
+  it("counts the report that reopened the row, filed before an Approve that raced it (#1466)", async () => {
+    // Filed a second before the Approve, whose page it reached too late:
+    // `fileReport`'s bar still counts it, so it reopened the row, stamped
+    // with its own time.
+    const subjectId = await reopened({
+      firstAgo: 60,
+      approvedAgo: 41,
+      againAgo: 41 + 1 / HOUR,
+    });
+
+    await oweRemovalReminders(core(), NOW);
+
+    const reportedAt = NOW - 41 * HOUR - 1;
+    expect(await reminders()).toMatchObject([
+      { email: { template: { dueAt: reportedAt + 48 * HOUR } } },
+      { email: { template: { dueAt: reportedAt + 48 * HOUR } } },
+    ]);
+    expect(await keys()).toStrictEqual([
+      `removal_reminder:photo:${subjectId}:${String(NOW - 41 * HOUR)}:op-one`,
+      `removal_reminder:photo:${subjectId}:${String(NOW - 41 * HOUR)}:op-two`,
+    ]);
+  });
+
   it("counts a report in its Approve's own second, which the page may not have shown (#1466)", async () => {
     const subjectId = await reopened({
       firstAgo: 60,
