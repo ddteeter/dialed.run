@@ -10,6 +10,7 @@ import {
   TextField,
   useFormSubmit,
 } from "../../../ui";
+import { whileFresh } from "../../../lib/seen-revision";
 import { nameIdentityInput } from "../inputs";
 import type { ShownName } from "../../../lib/contracts";
 import type { NameIdentity } from "../inputs";
@@ -46,6 +47,10 @@ export type NameRowFormProps = Readonly<{
   */
   modelOptions: readonly string[];
   onNamed: (result: NamedResult) => void;
+  /**
+  Reads the page again when a naming is refused as out of date (#1407).
+  */
+  onStale?: (() => void) | undefined;
 }>;
 
 /**
@@ -81,6 +86,7 @@ export function NameRowForm({
   onBrandInput,
   modelOptions,
   onNamed,
+  onStale,
 }: NameRowFormProps): JSX.Element {
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
@@ -88,7 +94,13 @@ export function NameRowForm({
   const form = useFormSubmit({
     carry: "page",
     schema: nameIdentityInput,
-    action: (values) => nameGarment({ data: { itemId, shown, ...values } }),
+    // A refusal means the page showed a name the piece no longer has, so
+    // it is read again: the next press holds what the piece reads now.
+    action: (values) =>
+      whileFresh(
+        () => nameGarment({ data: { itemId, shown, ...values } }),
+        onStale,
+      ),
     onSuccess: onNamed,
     successMessage: `${label} named.`,
     labels: LABELS,

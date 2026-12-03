@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { NamePieces } from "../../src/modules/onboarding/components/NamePieces";
 import { CHIP } from "../../src/ui";
 import type {
@@ -57,18 +58,25 @@ function renderScreen(
     totalCount?: number;
     result?: NamedResult;
     models?: readonly string[];
+    /**
+    What every naming is answered with instead of a result.
+    */
+    failure?: Error;
+    onStale?: () => void;
   } = {},
 ) {
   const items = overrides.items ?? SIX;
   const nameGarment = vi.fn(() =>
-    Promise.resolve(
-      overrides.result ?? {
-        label: "Smartwool Intraknit 200",
-        subtitle: "Top · Matched",
-        isNamed: true,
-        shown: { brand: "Smartwool", name: "Intraknit 200" },
-      },
-    ),
+    overrides.failure === undefined
+      ? Promise.resolve(
+          overrides.result ?? {
+            label: "Smartwool Intraknit 200",
+            subtitle: "Top · Matched",
+            isNamed: true,
+            shown: { brand: "Smartwool", name: "Intraknit 200" },
+          },
+        )
+      : Promise.reject(overrides.failure),
   );
   const onBrandInput = vi.fn();
   render(
@@ -78,6 +86,7 @@ function renderScreen(
       brandOptions={["Smartwool", "Smartwater"]}
       onBrandInput={onBrandInput}
       modelOptions={overrides.models ?? ["Intraknit 200", "Classic 150"]}
+      onStale={overrides.onStale}
     />,
   );
   return { nameGarment, onBrandInput };
@@ -286,6 +295,42 @@ describe("NamePieces", () => {
         model: "Intraknit 200",
       },
     });
+  });
+
+  it("reads the page again when a naming is refused as out of date (#1407)", async () => {
+    // The page showed a name the piece no longer has: Try again would be
+    // refused the same way until the page holds what the piece reads now.
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    renderScreen({ failure: changedSinceLoaded(), onStale });
+
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("This changed since the page loaded.", {
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
+    expect(onStale).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the page as it is when a naming fails for another reason", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    renderScreen({ failure: new TypeError("Failed to fetch"), onStale });
+
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    });
+    expect(onStale).not.toHaveBeenCalled();
   });
 
   it("edges the open row in 2px ink, the rest in hairline, and sets the note beside Save (AC2a, R55·229)", async () => {

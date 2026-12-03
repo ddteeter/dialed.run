@@ -41,6 +41,7 @@ export function NamePieces({
   onBrandInput,
   modelOptions,
   firstRef,
+  onStale,
 }: Readonly<{
   offer: NamingOffer;
   nameGarment: (input: {
@@ -59,6 +60,7 @@ export function NamePieces({
   The first row's "Name it", for P2.5 to move focus to as the list opens (393).
   */
   firstRef?: Ref<HTMLButtonElement> | undefined;
+  onStale?: NameRowFormProps["onStale"];
 }>): JSX.Element {
   const [naming, setNaming] = useState<string>();
   const [named, setNamed] = useState<ReadonlyMap<string, NamedResult>>(
@@ -101,6 +103,7 @@ export function NamePieces({
               brandOptions={brandOptions}
               onBrandInput={onBrandInput}
               modelOptions={modelOptions}
+              onStale={onStale}
               onNamed={(result) => {
                 setNamed((previous) =>
                   new Map(previous).set(item.itemId, result),
@@ -167,6 +170,7 @@ function PieceRow({
   onBrandInput,
   modelOptions,
   onNamed,
+  onStale,
 }: Readonly<{
   item: NameableItem;
   startRef: Ref<HTMLButtonElement> | undefined;
@@ -176,7 +180,12 @@ function PieceRow({
 }> &
   Pick<
     NameRowFormProps,
-    "nameGarment" | "brandOptions" | "onBrandInput" | "modelOptions" | "onNamed"
+    | "nameGarment"
+    | "brandOptions"
+    | "onBrandInput"
+    | "modelOptions"
+    | "onNamed"
+    | "onStale"
   >): JSX.Element {
   // A named row shows what it gained; a brand-only one shows what it now
   // knows and keeps its offer (rule 04).
@@ -227,6 +236,7 @@ function PieceRow({
           onBrandInput={onBrandInput}
           modelOptions={modelOptions}
           onNamed={onNamed}
+          onStale={onStale}
         />
       ) : undefined}
     </div>
