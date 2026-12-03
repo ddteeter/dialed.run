@@ -251,6 +251,13 @@ describe("OwnProfile (G): day one", () => {
     );
     expect(part("counts")).toHaveClass("text-ink");
     expect(part("counts")).not.toHaveClass("text-muted");
+    // Each dot is drawn, not said: "0 Runs, 0 Following", never a lone
+    // dot between them (#1126, as a run row's).
+    const dots = part("counts")?.querySelectorAll(":scope [aria-hidden]");
+    expect([...(dots ?? [])].map((dot) => dot.textContent)).toStrictEqual([
+      "\u{A0}· ",
+      "\u{A0}· ",
+    ]);
   });
 
   it("counts one in the singular (R55·209b)", async () => {
@@ -1034,7 +1041,11 @@ describe("Follow, on the control-failure pattern", () => {
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
     // A row's follow speaks over the search's count in the one region.
-    expect(screen.getByRole("status")).toHaveTextContent(/^Following @ana\.$/u);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Following @ana\.$/u,
+      );
+    });
     // Following, on a row, is muted text and no pill.
     expect(pill).toHaveClass("target", "shrink-0", "text-muted", "px-2");
     expect(pill).not.toHaveClass("rounded-pill");

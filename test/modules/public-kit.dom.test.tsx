@@ -555,6 +555,8 @@ describe("not public (round 41 #86f)", () => {
     );
 
     expect(screen.getByText("404")).toHaveClass("text-mono-xs", "text-muted");
+    // Drawn for the eye: main starts with the heading, not "404" (#1126).
+    expect(screen.getByText("404")).toHaveAttribute("aria-hidden", "true");
     expect(
       screen.getByRole("heading", {
         level: 1,

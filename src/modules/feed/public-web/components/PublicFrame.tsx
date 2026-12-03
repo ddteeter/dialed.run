@@ -507,8 +507,10 @@ export function NotPublicPage({
       heading={{
         text: "Nothing to see at this link",
         className: "m-0 font-display text-display uppercase",
+        // Drawn for the eye: a reader's main opens on the heading, not
+        // on "404" (#1126).
         kicker: (
-          <Mono step="xs" className="text-muted">
+          <Mono step="xs" className="text-muted" isUnheard>
             404
           </Mono>
         ),

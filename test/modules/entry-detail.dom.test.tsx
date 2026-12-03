@@ -521,7 +521,12 @@ describe("EntryDetail: the note, the kit and the tags", () => {
       "Patagonia Houdini",
       "L/S crew[Generic]",
     ]);
-    expect(screen.getByText("Kit")).toHaveClass("font-mono");
+    // A heading, drawn as the mono label it was, so moving by heading
+    // reaches the kit: D had only its h1 (#1127).
+    const kit = screen.getByRole("heading", { level: 2, name: "Kit" });
+    expect(kit).toHaveClass("m-0", "text-muted");
+    expect(kit.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
+    expect(kit.parentElement).toBe(part("kit"));
   });
 
   it("links a piece to its shop with the site beside it, as /kit does (round 43 #96)", async () => {

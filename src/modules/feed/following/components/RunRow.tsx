@@ -71,7 +71,7 @@ export function RunRow({
  * (R55·204's rule), so a wrapped line never ends on one, and is drawn
  * rather than said: a reader hears "Dialed, 8.2 miles", not a lone dot.
  */
-function Separator(): JSX.Element {
+export function Separator(): JSX.Element {
   return <span aria-hidden="true">{BOUND_SEPARATOR}</span>;
 }
 

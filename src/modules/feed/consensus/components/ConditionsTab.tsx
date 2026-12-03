@@ -544,7 +544,11 @@ function Matched({
       <div className="flex flex-col gap-3 py-5">
         {result.groups.length === 0 ? undefined : (
           <>
-            <Eyebrow>What they wore</Eyebrow>
+            {/* Under "N runners logged this", and what moving by heading
+                should reach (#1127): drawn as the eyebrow it was. */}
+            <h3 className="m-0 text-muted">
+              <Mono step="xs">What they wore</Mono>
+            </h3>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {bars.map(({ row, share }) => {
                 return (

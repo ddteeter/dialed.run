@@ -23,11 +23,10 @@ import {
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
 import { counted } from "../../../../lib/counted";
-import { BOUND_SEPARATOR } from "../../posted";
 import type { ownProfile } from "../profiles";
 import { Avatar } from "./Avatar";
 import { Handle } from "./Handle";
-import { RunRow } from "./RunRow";
+import { RunRow, Separator } from "./RunRow";
 
 type Profile = Awaited<ReturnType<typeof ownProfile>>;
 
@@ -96,14 +95,15 @@ export function OwnProfile({
           <PhoneBell />
         </div>
         {/* R55·209b, d: in ink, one for one ("1 RUN"), as 209f draws
-            them, each "·" bound to the count after it. */}
+            them, each "·" bound to the count after it and drawn, not
+            said, as a run row's is (#1126). */}
         <p data-part="counts" className="m-0 text-ink">
           <Mono>
-            {[
-              counted(profile.runCount, "Run", "Runs"),
-              counted(profile.followingCount, "Following", "Following"),
-              counted(profile.followerCount, "Follower", "Followers"),
-            ].join(BOUND_SEPARATOR)}
+            {counted(profile.runCount, "Run", "Runs")}
+            <Separator />
+            {counted(profile.followingCount, "Following", "Following")}
+            <Separator />
+            {counted(profile.followerCount, "Follower", "Followers")}
           </Mono>
         </p>
       </div>

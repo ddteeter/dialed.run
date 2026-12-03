@@ -363,9 +363,11 @@ function Kit({
   if (items.length === 0) return;
   return (
     <div data-part="kit" className="flex flex-col gap-2">
-      <Mono step="xs" className="text-muted">
-        Kit
-      </Mono>
+      {/* A heading, drawn as the label it was: D has only its h1, and the
+          kit is what moving by heading should reach (#1127). */}
+      <h2 className="m-0 text-muted">
+        <Mono step="xs">Kit</Mono>
+      </h2>
       <ul className={isYoursNext ? KIT_LIST_CLASS.open : KIT_LIST_CLASS.closed}>
         {items.map((item) => (
           <li

@@ -671,7 +671,15 @@ describe("ConditionsTab: matched", () => {
     expect(screen.getByText("5/6").parentElement).toHaveClass("font-mono");
     expect(screen.getByText("5 of 6 runners")).toHaveClass("sr-only");
     expect(screen.getByText("Most")).toHaveClass("font-mono");
-    expect(screen.getByText("What they wore")).toBeVisible();
+    // A heading under "N runners logged this", drawn as the mono eyebrow it
+    // was, so moving by heading reaches the kit rows (#1127).
+    const wore = screen.getByRole("heading", {
+      level: 3,
+      name: "What they wore",
+    });
+    expect(wore).toBeVisible();
+    expect(wore).toHaveClass("m-0", "text-muted");
+    expect(wore.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
   });
 
   it("reads each bar as a share of the runners: All beside others, a tie as two Mosts, a lone minority as Some (round 35 #54)", async () => {
