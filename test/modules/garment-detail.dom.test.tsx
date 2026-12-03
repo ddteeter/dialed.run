@@ -17,6 +17,8 @@ import type {
   WardrobeItemRow,
 } from "../../src/modules/closet/service";
 import { itemView, wardrobeItem } from "./closet-fixtures";
+import { ulidSchema } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { bracketed } from "../ui/bracketed";
 import { drawnText, saidText } from "./spoken-text";
@@ -393,6 +395,11 @@ describe("GarmentDetail: the photo", () => {
     const sent = uploadPhoto.mock.calls[0]?.[0].data;
     expect(sent?.get("itemId")).toBe("01ITEM");
     expect((sent?.get("photo") as File).name).toBe("new.jpg");
+    // The press's key (#1407), so a lost answer's retry stores nothing
+    // twice.
+    expect(ulidSchema.safeParse(sent?.get("idempotencyKey")).success).toBe(
+      true,
+    );
   });
 
   it("does nothing when the picker is dismissed", async () => {
@@ -404,6 +411,20 @@ describe("GarmentDetail: the photo", () => {
     fileInput().dispatchEvent(new Event("change", { bubbles: true }));
 
     expect(uploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it("opens no step when the picker is dismissed", async () => {
+    const step = vi.fn<NonNullable<Props["renderPhotoStep"]>>();
+    await renderWithRouter(
+      garment({
+        overrides: photographed(),
+        props: { renderPhotoStep: step },
+      }),
+    );
+
+    fileInput().dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(step).not.toHaveBeenCalled();
   });
 
   it("shows why a photo was refused, and does not reload", async () => {
@@ -577,7 +598,29 @@ describe("GarmentDetail: Remove photo", () => {
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalled();
     });
-    expect(removePhoto).toHaveBeenCalledWith({ data: { itemId: "01ITEM" } });
+    // The photo shown, so a late copy after a Replace takes nothing off
+    // (#1407).
+    expect(removePhoto).toHaveBeenCalledWith({
+      data: { itemId: "01ITEM", photoKey: "items/01USER/01ITEM" },
+    });
+  });
+
+  it("reads the page again when the photo changed since it loaded (#1407)", async () => {
+    const user = userEvent.setup();
+    const removePhoto = vi.fn<Props["removePhoto"]>(() =>
+      Promise.reject(changedSinceLoaded()),
+    );
+    const { router } = await renderWithRouter(
+      garment({ overrides: photographed(), props: { removePhoto } }),
+    );
+    const invalidate = vi.spyOn(router, "invalidate");
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeVisible();
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the photo and says so when the remove fails", async () => {

@@ -12,7 +12,7 @@ import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { wardrobeItems } from "../../db/schema-core";
-import { newUlid, ulidSchema } from "../../lib/ids";
+import { newUlid } from "../../lib/ids";
 import {
   PHOTO_LIMIT_REACHED,
   PHOTOS_STILL_HELD,
@@ -30,6 +30,8 @@ import { nowSeconds } from "../../lib/now";
 import { fingerprintOf } from "../../lib/photo-fingerprint";
 import { ownedBy } from "../../lib/sql/owned";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
+import { keyRow, keyedTarget } from "../ops/create-keys";
+import { changedSinceLoaded } from "../../lib/seen-revision";
 import { doesConditionHold } from "../../lib/sql/condition";
 import { claimLimit } from "../ops/limits";
 import { getOwnedItem, itemNotFound } from "./service";
@@ -94,18 +96,27 @@ export interface PhotoUploadResult {
 }
 
 /**
+The label of the upload's key row in its batch.
+*/
+const PHOTO_KEY = "garment-photo-key";
+
+/**
  * What refused an upload's batch, to throw once its stored objects are
- * gone, or nothing when it landed. Two things refuse it: another of the
- * runner's uploads took the last of their held photos' room while this
- * one was being stored, or the garment is no longer theirs to point at
- * the photo.
+ * gone, or nothing when it landed. Three things refuse it: a copy of the
+ * same press stored its photo first (`PHOTO_KEY`, answered with the
+ * copy's), another of the runner's uploads took the last of their held
+ * photos' room while this one was being stored, or the garment is no
+ * longer theirs to point at the photo.
  */
 async function refusalOf(
-  run: () => Promise<{ readonly ok: boolean }>,
-): Promise<Error | undefined> {
+  run: () => Promise<
+    { readonly ok: true } | { readonly ok: false; readonly missed: string }
+  >,
+): Promise<Error | typeof PHOTO_KEY | undefined> {
   try {
     const written = await run();
-    return written.ok ? undefined : itemNotFound();
+    if (written.ok) return undefined;
+    return written.missed === PHOTO_KEY ? PHOTO_KEY : itemNotFound();
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
     return new PhotoValidationError(PHOTOS_STILL_HELD);
@@ -127,12 +138,27 @@ export async function uploadItemPhoto(
   the same reason as `classify`.
   */
   report: typeof captureException = captureException,
+  /**
+   * The press's key (law 8b; #1407, design 325), which every upload from
+   * a form sends (`garmentPhotoFields`).
+   */
+  idempotencyKey?: string,
 ): Promise<PhotoUploadResult> {
   validatePhoto(contentType, bytes.byteLength);
   // Read from the header, before anything decodes it (SAF-2, R-3): a
   // 10 MB file can decode to ~96 MB, and the isolate has 128.
   const refusal = photoRefusal(bytes);
   if (refusal !== undefined) throw new PhotoValidationError(refusal);
+  const keyed =
+    idempotencyKey === undefined
+      ? undefined
+      : ({ userId, kind: "garment_photo", key: idempotencyKey } as const);
+  // A repeat of a press already stored answers with the version it
+  // stored, and stores nothing, even once that photo was replaced or
+  // removed: its key's row outlives it. Before the day's count, so a
+  // retry spends none of it.
+  const answered = await answerOf(db, keyed);
+  if (answered !== undefined) return answered;
   await getOwnedItem(db, userId, itemId);
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
@@ -247,6 +273,15 @@ export async function uploadItemPhoto(
   const refused = await refusalOf(() =>
     runGuarded(db, [
       forgetVerdicts,
+      // Ahead of the writes that count, so a copy of this press racing
+      // past the read above finds the key taken and stores nothing.
+      ...(keyed === undefined
+        ? []
+        : guarded(
+            db,
+            keyRow(db, { ...keyed, targetId: keyPrefix, while: sql`1` }),
+            PHOTO_KEY,
+          )),
       ...kept,
       settleReview,
       // Held to the garment still being the runner's as the batch runs:
@@ -268,7 +303,9 @@ export async function uploadItemPhoto(
     // Nothing was written, so the objects just stored go, and a garment
     // still there keeps the photo it had.
     await env.MEDIA.delete(versionKeys(keyPrefix));
-    throw refused;
+    if (refused !== PHOTO_KEY) throw refused;
+    // The copy that stored first answers for both.
+    return (await answerOf(db, keyed)) ?? Promise.reject(itemNotFound());
   }
   await settleOutbox(db, debt, storageHandlers, report);
   // A held photo waits for a person, not the classifier.
@@ -290,6 +327,19 @@ export async function uploadItemPhoto(
   );
 
   return { photoKey: keyPrefix };
+}
+
+/**
+ * What a press already stored answers with: the version its key names,
+ * or nothing when no upload took the key yet.
+ */
+async function answerOf(
+  db: PrimaryCoreDb,
+  keyed: Parameters<typeof keyedTarget>[1] | undefined,
+): Promise<PhotoUploadResult | undefined> {
+  if (keyed === undefined) return undefined;
+  const stored = await keyedTarget(db, keyed);
+  return stored === undefined ? undefined : { photoKey: stored };
 }
 
 /**
@@ -355,23 +405,40 @@ function sizeKey(keyPrefix: string, size: PhotoSize): string {
  * longer exists for the screening sweep, and leaving a hidden state would
  * hide nothing. Only a row that still names a photo is touched, so a
  * repeated Remove leaves a no-photo row's visibility alone.
+ *
+ * **Held to the photo shown** (#1407, design 325): a photo already gone
+ * is a Remove done, and one replaced since the page loaded is refused
+ * (`changedSinceLoaded`), with nothing written, so a late copy never
+ * takes the new photo off. A call that names no photo (a test's, or a
+ * sweep's) removes whatever photo the row holds as the batch runs.
  */
 export async function removeItemPhoto(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string,
   report: typeof captureException = captureException,
+  /**
+  The stored key the page showed; every Remove from a screen sends it.
+  */
+  shown?: string,
 ): Promise<void> {
+  // Not the runner's piece: not found. Whether it still shows `shown` is
+  // the batch's to say, below, so a stale press writes nothing.
   await getOwnedItem(db, userId, itemId);
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
-  const stillNamesAPhoto = and(
-    ownedBy(wardrobeItems, { id: itemId, userId }),
-    isNotNull(wardrobeItems.photoKey),
+  // batch-unguarded -- unguarded only for a Remove that names no photo: a
+  // repeat finds none to clear, the review's settle and the debt beside it
+  // find nothing either, and the debt's handler clears only what the row
+  // no longer names
+  const clearPhoto = photoOff(
+    db,
+    and(
+      ownedBy(wardrobeItems, { id: itemId, userId }),
+      shown === undefined
+        ? isNotNull(wardrobeItems.photoKey)
+        : eq(wardrobeItems.photoKey, shown),
+    ),
   );
-  // batch-unguarded -- a repeated Remove finds no photo to clear; the review's
-  // settle and the photo debt beside it then find nothing either, and the
-  // debt's handler clears only what the row no longer names
-  const clearPhoto = photoOff(db, stillNamesAPhoto);
   // Kept under review (design 232), asked in the batch.
   const kept = withdrawnGarmentUnderReview(db, userId, itemId);
   // The keep goes ahead of the settle, which closes the review it asks about.
@@ -380,13 +447,24 @@ export async function removeItemPhoto(
     userId,
     itemId,
   );
-  await db.batch([
+  const written = await runGuarded(db, [
     forgetVerdicts,
     ...kept,
     settleReview,
-    clearPhoto,
+    // Held to the photo shown: a Remove or a Replace that landed while
+    // this was on its way rolls the whole batch back.
+    ...(shown === undefined
+      ? [clearPhoto]
+      : guarded(db, clearPhoto, "photo-still-shown")),
     outboxInsert(db, debt),
   ]);
+  if (!written.ok) {
+    // Read again: no photo is a Remove done (this one's twin, or one from
+    // another tab), and any other is a photo this press never saw.
+    const now = await getOwnedItem(db, userId, itemId);
+    if (now.photoKey === null) return;
+    throw changedSinceLoaded();
+  }
   await settleOutbox(db, debt, storageHandlers, report);
 }
 
@@ -438,8 +516,9 @@ export type UploadPhotoResult =
   { ok: true; result: PhotoUploadResult } | { ok: false; error: string };
 
 /**
- * The multipart upload path: pull the item and the file out of the form,
- * and turn any failure into a reportable result.
+ * The multipart upload path: pull the file out of the form whose fields
+ * `garmentPhotoFrom` parsed, and turn any failure into a reportable
+ * result.
  *
  * In this file rather than in `functions.ts` because every line of it is a
  * decision — is there a file, did validation pass, what does the runner
@@ -449,9 +528,9 @@ export type UploadPhotoResult =
 export async function uploadPhotoFromForm(
   db: PrimaryCoreDb,
   userId: string,
-  form: FormData,
+  upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
 ): Promise<UploadPhotoResult> {
-  const itemId = ulidSchema.parse(form.get("itemId"));
+  const { form, itemId, idempotencyKey } = upload;
   const photo = form.get("photo");
   if (!(photo instanceof File)) {
     return { ok: false, error: "No photo file provided." };
@@ -465,7 +544,16 @@ export async function uploadPhotoFromForm(
     // Stryker disable next-line CallExpression
     validatePhoto(photo.type, photo.size);
     const bytes = new Uint8Array(await photo.arrayBuffer());
-    const result = await uploadItemPhoto(db, userId, itemId, bytes, photo.type);
+    const result = await uploadItemPhoto(
+      db,
+      userId,
+      itemId,
+      bytes,
+      photo.type,
+      undefined,
+      captureException,
+      idempotencyKey,
+    );
     return { ok: true, result };
   } catch (error) {
     return { ok: false, error: reasonFrom(error) };

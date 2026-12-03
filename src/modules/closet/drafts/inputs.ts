@@ -18,7 +18,16 @@ export const PASTE_TEXT_MAX = 2 * PASTE_LINK_CAP * MAX_PRODUCT_LINK_LENGTH;
 
 export const pasteDraftsInput = z.object({
   text: z.string().max(PASTE_TEXT_MAX, "Paste fewer links at once."),
+  // One per press (law 8b; #1407, design 325), so a late copy drafts
+  // nothing again after the drafts were added or removed. A tab open
+  // across the deploy sends none and is refused; a reload mints one.
+  idempotencyKey: ulidSchema,
 });
+
+/**
+A paste's press, as the box sends it.
+*/
+export type PastePress = z.infer<typeof pasteDraftsInput>;
 
 export const draftIdInput = z.object({ draftId: ulidSchema });
 

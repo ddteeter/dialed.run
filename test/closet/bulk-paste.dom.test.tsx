@@ -25,7 +25,11 @@ import {
   PasteBox,
   readLabel,
 } from "../../src/modules/closet/drafts/components/PasteBox";
-import { PASTE_TEXT_MAX } from "../../src/modules/closet/drafts/inputs";
+import { ulidSchema } from "../../src/lib/ids";
+import {
+  PASTE_TEXT_MAX,
+  type PastePress,
+} from "../../src/modules/closet/drafts/inputs";
 import type {
   DraftRow,
   PasteOutcome,
@@ -106,7 +110,10 @@ describe("PasteBox", () => {
     await waitFor(() => {
       expect(onPasted).toHaveBeenCalledWith(outcome);
     });
-    expect(paste).toHaveBeenCalledWith(text);
+    expect(paste).toHaveBeenCalledWith({
+      text,
+      idempotencyKey: expect.any(String) as unknown,
+    });
     expect(box()).toHaveValue("Harrier half-zip\nhttps://a.example/4");
     expect(screen.getByRole("status")).toHaveTextContent("2 drafts added.");
 
@@ -176,6 +183,41 @@ describe("PasteBox", () => {
       expect(box()).toHaveAccessibleDescription(/Paste fewer links at once\./u);
     });
     expect(paste).not.toHaveBeenCalled();
+  });
+
+  it("sends one key a press: Try again resends it, and the next paste takes a new one (#1407)", async () => {
+    const paste = vi.fn<(press: PastePress) => Promise<PasteOutcome>>();
+    paste
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({
+        ...NOTHING_LEFT,
+        drafted: 1,
+        noRoom: ["https://b.example/2"],
+      })
+      .mockResolvedValueOnce({ ...NOTHING_LEFT, drafted: 1 });
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
+    fireEvent.change(box(), {
+      target: { value: "https://a.example/1\nhttps://b.example/2" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Read 2 links" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try again" }),
+    );
+    await waitFor(() => {
+      expect(box()).toHaveValue("https://b.example/2");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
+    await waitFor(() => {
+      expect(paste).toHaveBeenCalledTimes(3);
+    });
+
+    const [first, retry, next] = paste.mock.calls.map(
+      ([press]) => press.idempotencyKey,
+    );
+    expect(ulidSchema.safeParse(first).success).toBe(true);
+    expect(retry).toBe(first);
+    expect(ulidSchema.safeParse(next).success).toBe(true);
+    expect(next).not.toBe(first);
   });
 
   it("says nothing was read when the paste fails", async () => {

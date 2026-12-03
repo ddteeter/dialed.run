@@ -69,7 +69,10 @@ async function productRows(name: string) {
 A tap-list row, as O3 makes it: generic, with the tap list's own name.
 */
 async function tapListRow(userId: string): Promise<string> {
-  const [row] = await addFromTapList(db(), userId, { keys: ["merino-base"] });
+  const [row] = await addFromTapList(db(), userId, {
+    keys: ["merino-base"],
+    idempotencyKey: newUlid(),
+  });
   if (row === undefined) throw new Error("the tap list made nothing");
   return row.id;
 }

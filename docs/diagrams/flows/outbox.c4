@@ -17,10 +17,12 @@ views {
         The worked example. Every write that owes work to another system has this shape: a deleted kit\'s photos, a run file, a runner\'s email, a deleted run\'s condition band.
       '''
     }
-    // source: src/modules/closet/photos.ts removeItemPhoto (db.batch, outboxInsert); src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S
+    // source: src/modules/closet/photos.ts removeItemPhoto (runGuarded, outboxInsert); src/modules/closet/inputs.ts photoRemovalInput; src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S
     cf.app.closet.removePhoto -> cf.coreDb 'clears the photo and owes its delete, in one batch' {
       notes '''
         **Not atomic with R2.** D1 and the bucket are two systems, so the debt is a row, and the row lands with the change or not at all.
+
+        **Guard: the photo shown.** The press names the stored photo the page showed, and the batch lands only while the piece still holds it: a photo already gone is a Remove done, and one replaced since is refused with nothing written, so a late copy never takes the new photo off.
 
         **Guard: one row a debt.** A second debt for the same work takes the row over with its own id, so the first writer\'s fast path cannot settle the second\'s.
 

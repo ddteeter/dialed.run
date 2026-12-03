@@ -6,8 +6,10 @@ import {
   closetFiltersInput,
   closetSearch,
   itemIdInput,
+  photoRemovalInput,
   nearbyInput,
   newItemInput,
+  garmentPhotoFrom,
   requireFormData,
   updateItemInput,
 } from "../../src/modules/closet/inputs";
@@ -70,6 +72,30 @@ describe("closetFiltersInput", () => {
   });
 });
 
+describe("photoRemovalInput (#1407)", () => {
+  it("needs the piece and the stored key of the photo shown", () => {
+    const itemId = newUlid();
+    const photoKey = `items/${newUlid()}/${itemId}/${newUlid()}`;
+    expect(photoRemovalInput.parse({ itemId, photoKey })).toStrictEqual({
+      itemId,
+      photoKey,
+    });
+    // A tab open across the deploy sends none; a reload sends it.
+    expect(photoRemovalInput.safeParse({ itemId }).success).toBe(false);
+    expect(photoRemovalInput.safeParse({ itemId, photoKey: "" }).success).toBe(
+      false,
+    );
+    expect(
+      photoRemovalInput.safeParse({ itemId, photoKey: "k".repeat(201) })
+        .success,
+    ).toBe(false);
+    expect(
+      photoRemovalInput.safeParse({ itemId, photoKey: "k".repeat(200) })
+        .success,
+    ).toBe(true);
+  });
+});
+
 describe("itemIdInput", () => {
   it("needs a ULID, not any string", () => {
     // Every owner-scoped read and write takes its id through this.
@@ -97,12 +123,15 @@ describe("nearbyInput", () => {
 describe("newItemInput", () => {
   const garment = { category: "top", name: "Rover Half-Zip" };
 
-  it("needs a garment, and takes an idempotency key with it", () => {
-    expect(newItemInput.safeParse({ garment }).success).toBe(true);
+  it("needs a garment and an idempotency key (#1409)", () => {
     expect(
       newItemInput.safeParse({ garment, idempotencyKey: newUlid() }).success,
     ).toBe(true);
-    expect(newItemInput.safeParse({}).success).toBe(false);
+    // A tab open across the deploy sends none, and a reload mints one.
+    expect(newItemInput.safeParse({ garment }).success).toBe(false);
+    expect(newItemInput.safeParse({ idempotencyKey: newUlid() }).success).toBe(
+      false,
+    );
   });
 
   it("refuses a key that is not a ULID", () => {
@@ -130,6 +159,43 @@ describe("updateItemInput", () => {
     expect(updateItemInput.safeParse({ itemId: newUlid() }).success).toBe(
       false,
     );
+  });
+});
+
+function photoForm(fields: Readonly<Record<string, string>>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+}
+
+describe("garmentPhotoFrom", () => {
+  it("parses the piece and the press's key, and hands the form on", () => {
+    const itemId = newUlid();
+    const idempotencyKey = newUlid();
+    const form = photoForm({ itemId, idempotencyKey });
+
+    expect(garmentPhotoFrom(form)).toStrictEqual({
+      itemId,
+      idempotencyKey,
+      form,
+    });
+  });
+
+  it("refuses an item id that is not one", () => {
+    // The id comes off the wire as a string; parsing it is what stops a
+    // crafted form reaching another runner's item.
+    const form = photoForm({ itemId: "not-a-ulid", idempotencyKey: newUlid() });
+    expect(() => garmentPhotoFrom(form)).toThrow();
+  });
+
+  it("refuses a press with no key (#1407): a tab open across the deploy", () => {
+    expect(() => garmentPhotoFrom(photoForm({ itemId: newUlid() }))).toThrow(
+      /idempotencyKey/u,
+    );
+  });
+
+  it("refuses a body that is not multipart", () => {
+    expect(() => garmentPhotoFrom({ itemId: newUlid() })).toThrow(/multipart/u);
   });
 });
 

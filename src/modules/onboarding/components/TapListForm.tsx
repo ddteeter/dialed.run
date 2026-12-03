@@ -12,6 +12,7 @@ import {
   Mono,
   SubmitButton,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../ui";
 import type { FieldProps } from "../../../ui";
 import type { TapListEntry } from "../../closet";
@@ -120,6 +121,10 @@ export function TapListForm({
 }>): JSX.Element {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
+  // One press's key, kept for every retry of it and never rotated: the
+  // press is made once, and a second Next before the page has gone (#1254)
+  // answers the pieces the first made rather than adding them again.
+  const { idempotencyKey } = useIdempotencyKey();
 
   const hidden = entries.slice(fold);
   const shown = expanded ? entries : entries.slice(0, fold);
@@ -140,7 +145,7 @@ export function TapListForm({
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.submit({ keys: [...ticked] });
+        void form.submit({ keys: [...ticked], idempotencyKey });
       }}
     >
       <FormStatus>{form.status}</FormStatus>

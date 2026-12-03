@@ -9,6 +9,7 @@ import {
   SubmitButton,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../ui";
 import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
@@ -43,9 +44,18 @@ export interface AddPieceProps {
   */
   poll: NonNullable<GarmentLink["poll"]>;
   /**
-  Everything F takes besides what the first step decides.
-  */
-  form: Omit<GarmentFormProps, "initial" | "link">;
+   * Everything F takes besides what the first step decides, and the save
+   * with the key this add holds (law 8b; #1409, design 325): minted as the
+   * add mounts and resent by every save from it. Never rotated: a save
+   * leaves for the piece's page, and a second press before it has gone
+   * answers the piece the first made (#1254).
+   */
+  form: Omit<GarmentFormProps, "initial" | "link" | "save"> & {
+    save: (
+      garment: Parameters<GarmentFormProps["save"]>[0],
+      idempotencyKey: string,
+    ) => ReturnType<GarmentFormProps["save"]>;
+  };
   /**
   The runner's clock, for when their reads come back.
   */
@@ -70,6 +80,7 @@ export function AddPiece({
   several,
 }: Readonly<AddPieceProps>) {
   const [opened, setOpened] = useState<Opened | undefined>();
+  const { idempotencyKey } = useIdempotencyKey();
   if (opened === undefined) {
     return (
       <LinkFirstStep
@@ -86,7 +97,14 @@ export function AddPiece({
       />
     );
   }
-  return <GarmentForm {...form} initial={opened.initial} link={opened.link} />;
+  return (
+    <GarmentForm
+      {...form}
+      save={(garment) => form.save(garment, idempotencyKey)}
+      initial={opened.initial}
+      link={opened.link}
+    />
+  );
 }
 
 /**

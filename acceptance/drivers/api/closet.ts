@@ -6,8 +6,8 @@
  *
  * Deep imports (design 282's debt): `newItemInput`, `itemIdInput` and
  * `closetFiltersInput` (`src/modules/closet/inputs.ts`), and
- * `createItem`, `retireItem` and `withResolvedProduct`
- * (`src/modules/closet/service.ts:266`, `:375`, `:1025`), none of which
+ * `createItemWithProduct` and `retireItem`
+ * (`src/modules/closet/service.ts`), none of which
  * the door holds since 261's C1 dropped the names no source file imports.
  * They clear at P1's `ops.ts`.
  */
@@ -19,10 +19,10 @@ import {
   itemIdInput,
   newItemInput,
 } from "../../../src/modules/closet/inputs";
+import { newUlid } from "../../../src/lib/ids";
 import {
-  createItem,
+  createItemWithProduct,
   retireItem,
-  withResolvedProduct,
 } from "../../../src/modules/closet/service";
 import { refusalOf } from "./refusals";
 
@@ -43,16 +43,17 @@ export function closetPort(userId: string): ClosetPort {
   return {
     addPiece: (input) =>
       attempt(async () => {
-        // createItemFn's handler, as it reads: one primary client, since
-        // whether the runner is confirmed decides a shared product row.
-        const data = newItemInput.parse({ garment: input });
-        const client = primaryCoreDb();
-        const garment = await withResolvedProduct(client, data.garment, userId);
-        const item = await createItem(
-          client,
+        // createItemFn's handler, as it reads: the primary, since whether
+        // the runner is confirmed decides a shared product row. A key per
+        // press, as F mints one on mount.
+        const data = newItemInput.parse({
+          garment: input,
+          idempotencyKey: newUlid(),
+        });
+        const item = await createItemWithProduct(
+          primaryCoreDb(),
           userId,
-          garment,
-          "manual",
+          data.garment,
           data.idempotencyKey,
         );
         return { pieceId: item.id };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { garmentSchema } from "../../src/lib/contracts";
+import { newUlid } from "../../src/lib/ids";
 import {
   climateBands,
   tapList,
@@ -155,14 +156,37 @@ describe("tapListFor", () => {
 
 describe("tapListSelectionSchema", () => {
   it("needs at least one key", () => {
-    expect(tapListSelectionSchema.safeParse({ keys: [] }).success).toBe(false);
+    expect(
+      tapListSelectionSchema.safeParse({ keys: [], idempotencyKey: newUlid() })
+        .success,
+    ).toBe(false);
+    expect(
+      tapListSelectionSchema.safeParse({
+        keys: ["tee"],
+        idempotencyKey: newUlid(),
+      }).success,
+    ).toBe(true);
+  });
+
+  it("needs the press's idempotency key, and a ULID for it (#1407)", () => {
+    // A tab open across the deploy sends none and is refused here; a
+    // reload mints one (design 325, as designs 322 and 324).
     expect(tapListSelectionSchema.safeParse({ keys: ["tee"] }).success).toBe(
-      true,
+      false,
     );
+    expect(
+      tapListSelectionSchema.safeParse({
+        keys: ["tee"],
+        idempotencyKey: "retry-1",
+      }).success,
+    ).toBe(false);
   });
 
   it("takes no band, because a key means the same thing in every band", () => {
-    const parsed = tapListSelectionSchema.parse({ keys: ["tee"] });
+    const parsed = tapListSelectionSchema.parse({
+      keys: ["tee"],
+      idempotencyKey: newUlid(),
+    });
 
     expect(parsed).not.toHaveProperty("band");
   });
@@ -179,8 +203,10 @@ describe("tapListSelectionSchema", () => {
     const everything = tapList().map((row) => row.key);
 
     expect(
-      tapListSelectionSchema.safeParse({ keys: [...everything, "tee", "tee"] })
-        .success,
+      tapListSelectionSchema.safeParse({
+        keys: [...everything, "tee", "tee"],
+        idempotencyKey: newUlid(),
+      }).success,
     ).toBe(true);
   });
 

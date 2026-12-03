@@ -1,12 +1,13 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 
 import { requireSession } from "../../modules/auth/functions";
 import { BulkPaste } from "../../modules/closet/drafts/components/BulkPaste";
-import {
-  bulkPasteActions,
-  listDraftsFn,
-} from "../../modules/closet/functions";
+import { bulkPasteActions, listDraftsFn } from "../../modules/closet/functions";
 import { PasteFirst } from "../../modules/onboarding/components/PasteFirst";
 import {
   nameGarmentFn,
@@ -41,6 +42,7 @@ async function offerAndDrafts() {
 function NamePage() {
   const loaded = Route.useLoaderData();
   const navigate = useNavigate();
+  const router = useRouter();
   const [suggestions, setSuggestions] = useState<{
     brands: string[];
     models: string[];
@@ -70,6 +72,7 @@ function NamePage() {
           naming={{
             offer: loaded.offer,
             nameGarment: nameGarmentFn,
+            onStale: () => void router.invalidate(),
             brandOptions: suggestions.brands,
             modelOptions: suggestions.models,
             onBrandInput: (brand) => {

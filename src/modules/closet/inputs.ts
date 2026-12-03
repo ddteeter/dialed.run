@@ -41,6 +41,15 @@ export const closetFiltersInput = z.object({
 export const itemIdInput = z.object({ itemId: ulidSchema });
 
 /**
+ * Remove photo, held to the photo the page showed (#1407, design 325):
+ * its stored key, which names the version. A late copy after a Replace
+ * would otherwise take the new photo off.
+ */
+export const photoRemovalInput= itemIdInput.extend({
+  photoKey: z.string().min(1).max(200),
+});
+
+/**
  * F's rail card, read for the add form (nothing) or for one piece's edit
  * form, which leaves that piece out of its own card (Round 54 · 168.2).
  */
@@ -131,13 +140,41 @@ export function closetSearch(search: Record<string, unknown>): ClosetSearch {
  */
 export const newItemInput = z.object({
   garment: garmentSchema,
-  idempotencyKey: ulidSchema.optional(),
+  // Required (#1409, design 325): F's add mints it as it mounts
+  // (`AddPiece`). A tab open across the deploy that sends none is refused
+  // here, and a reload mints one, as designs 322 and 324 do.
+  idempotencyKey: ulidSchema,
 });
 
 export const updateItemInput = z.object({
   itemId: ulidSchema,
   garment: garmentSchema,
 });
+
+/**
+ * A garment photo's fields. Multipart, so each arrives as a string; the
+ * key is law 8b's, minted when the photo is picked and resent by Try
+ * again (#1407, design 325). A tab open across the deploy sends none and
+ * is refused; a reload mints one.
+ */
+export const garmentPhotoFields = z.object({
+  itemId: ulidSchema,
+  idempotencyKey: ulidSchema,
+});
+
+/**
+ * The photo upload's body: the multipart form and its fields, parsed.
+ */
+export function garmentPhotoFrom(
+  data: unknown,
+): z.infer<typeof garmentPhotoFields> & { form: FormData } {
+  const form = requireFormData(data);
+  const fields = garmentPhotoFields.parse({
+    itemId: form.get("itemId"),
+    idempotencyKey: form.get("idempotencyKey") ?? undefined,
+  });
+  return { ...fields, form };
+}
 
 /**
  * The multipart body, refused early if it is not one.

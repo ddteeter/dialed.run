@@ -13,6 +13,7 @@ import { z } from "zod";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { BAND_PILL, BAND_SECONDARY_PILL, DURATION } from "../../src/ui";
+import { ulidSchema } from "../../src/lib/ids";
 
 /**
  * F's photo well (round 22, items 8 and 17): the last thing before the
@@ -25,6 +26,13 @@ import { BAND_PILL, BAND_SECONDARY_PILL, DURATION } from "../../src/ui";
 
 type Photo = GarmentFormProps["photo"];
 type Upload = Photo["upload"];
+/**
+The piece's stored photo, as the edit route hands it in.
+*/
+const STORED = {
+  url: "/closet/photo/01ITEM/card",
+  photoKey: "items/01RUNNER/01ITEM/01V1",
+};
 type RemovePhoto = Photo["remove"];
 
 function renderForm({
@@ -45,7 +53,7 @@ function renderForm({
     return Promise.resolve();
   });
   const onSaved = vi.fn<GarmentFormProps["onSaved"]>(() => Promise.resolve());
-  render(
+  const form = (shown: Partial<Photo>) => (
     <GarmentForm
       tempUnit="c"
       heading="Add a garment"
@@ -54,12 +62,19 @@ function renderForm({
       submitLabel="Save"
       pendingLabel="Saving"
       successMessage="Saved."
-      photo={{ upload: uploadPhoto, remove: removePhoto, ...photo }}
+      photo={{ upload: uploadPhoto, remove: removePhoto, ...shown }}
       initial={{ name: "Harrier" }}
       {...overrides}
-    />,
+    />
   );
-  return { calls, save, uploadPhoto, removePhoto, onSaved };
+  const view = render(form(photo));
+  /**
+  The edit route's loader read again, handing in what the piece holds now.
+  */
+  const reloaded = (next: Partial<Photo>) => {
+    view.rerender(form({ ...photo, ...next }));
+  };
+  return { calls, save, uploadPhoto, removePhoto, onSaved, reloaded };
 }
 
 function well(): HTMLElement {
@@ -106,7 +121,7 @@ describe("GarmentForm: the photo well at rest", () => {
   });
 
   it("previews a stored photo under the garment's name, with Replace and Remove", () => {
-    renderForm({ photo: { url: "/closet/photo/01ITEM/card" } });
+    renderForm({ photo: { stored: STORED } });
 
     expect(well()).toHaveAttribute("data-state", "filled");
     expect(screen.getByRole("img", { name: "Harrier" })).toHaveAttribute(
@@ -538,6 +553,11 @@ describe("GarmentForm: a picked photo", () => {
     const retried = upload.mock.calls[1]?.[0].data;
     expect(retried?.get("itemId")).toBe("01SAVED");
     expect((retried?.get("photo") as File | null)?.name).toBe("kit.png");
+    // The same press, so the same key (#1407): a first try that landed
+    // with its answer lost stores nothing twice.
+    const first = upload.mock.calls[0]?.[0].data.get("idempotencyKey");
+    expect(ulidSchema.safeParse(first).success).toBe(true);
+    expect(retried?.get("idempotencyKey")).toBe(first);
   });
 
   it("offers no Try again when our end failed rather than the connection", async () => {
@@ -590,6 +610,10 @@ describe("GarmentForm: a picked photo", () => {
     const sent = upload.mock.calls[1]?.[0].data;
     expect(sent?.get("itemId")).toBe("01SAVED");
     expect((sent?.get("photo") as File | null)?.name).toBe("other.png");
+    // Another photo is another press, with a key of its own (#1407).
+    const key = sent?.get("idempotencyKey");
+    expect(ulidSchema.safeParse(key).success).toBe(true);
+    expect(key).not.toBe(upload.mock.calls[0]?.[0].data.get("idempotencyKey"));
   });
 
   it("takes a photo dropped on the saved garment's well the same way", async () => {
@@ -682,7 +706,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<undefined>();
     const remove = vi.fn<RemovePhoto>(() => pending.promise);
-    renderForm({ photo: { url: "/closet/photo/01ITEM/card", remove } });
+    renderForm({ photo: { stored: STORED, remove } });
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -701,7 +725,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const { calls, removePhoto, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 
@@ -713,7 +737,52 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       expect(onSaved).toHaveBeenCalled();
     });
     expect(calls).toStrictEqual(["save", "remove"]);
-    expect(removePhoto).toHaveBeenCalledWith({ data: { itemId: "01SAVED" } });
+    expect(removePhoto).toHaveBeenCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
+  });
+
+  it("removes the photo that was shown when Remove was pressed, though the page read another since", async () => {
+    // Another tab replaced it, and the edit route's loader ran again: the
+    // removal is still held to the photo the runner chose to remove, so
+    // the server refuses it rather than taking off one never seen.
+    const user = userEvent.setup();
+    const { removePhoto, onSaved, reloaded } = renderForm({
+      photo: { stored: STORED },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    reloaded({
+      stored: { url: STORED.url, photoKey: "items/01RUNNER/01ITEM/01V2" },
+    });
+    expect(well()).toHaveAttribute("data-state", "empty");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(removePhoto).toHaveBeenCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
+  });
+
+  it("removes nothing when Remove only let go of a held photo", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const { calls, onSaved, reloaded } = renderForm();
+
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    reloaded({ stored: STORED });
+
+    // The photo read since is shown, as the save keeps it.
+    expect(well()).toHaveAttribute("data-state", "filled");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(calls).toStrictEqual(["save"]);
   });
 
   it("says the photo was kept, under the well, when removing it fails", async () => {
@@ -724,7 +793,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       .mockResolvedValueOnce(undefined);
     const { onSaved, save } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
         remove,
       },
     });
@@ -752,7 +821,9 @@ describe("GarmentForm: editing a garment that has a photo", () => {
       expect(onSaved).toHaveBeenCalledWith({ id: "01SAVED" });
     });
     expect(remove).toHaveBeenCalledTimes(2);
-    expect(remove).toHaveBeenLastCalledWith({ data: { itemId: "01SAVED" } });
+    expect(remove).toHaveBeenLastCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -760,7 +831,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const user = userEvent.setup();
     const { calls, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 
@@ -777,7 +848,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     const revoked = vi.spyOn(URL, "revokeObjectURL");
     const { calls, onSaved } = renderForm({
       photo: {
-        url: "/closet/photo/01ITEM/card",
+        stored: STORED,
       },
     });
 

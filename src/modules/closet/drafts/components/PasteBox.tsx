@@ -9,8 +9,9 @@ import {
   SubmitButton,
   TextAreaField,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../../ui";
-import { pasteDraftsInput } from "../inputs";
+import { pasteDraftsInput, type PastePress } from "../inputs";
 import { linesOf } from "../lines";
 import type { PasteOutcome } from "../service";
 import { readLinksLabel } from "../view";
@@ -86,7 +87,7 @@ export function PasteBox({
   isFull,
   children,
 }: Readonly<{
-  paste: (text: string) => Promise<PasteOutcome>;
+  paste: (press: PastePress) => Promise<PasteOutcome>;
   onPasted: (outcome: PasteOutcome) => void | Promise<void>;
   /**
   The runner holds `OPEN_DRAFTS_CAP` drafts already.
@@ -100,14 +101,18 @@ export function PasteBox({
   const [text, setText] = useState("");
   const [outcome, setOutcome] = useState<PasteOutcome | undefined>();
   const fullId = useId();
+  // One per press (law 8b; #1407): resent by Try again, and a new one once
+  // a paste lands, since the box then takes the next.
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const form = useFormSubmit({
     schema: pasteDraftsInput,
-    action: (values) => paste(values.text),
+    action: (values) => paste(values),
     successMessage: (done) =>
       done.drafted === 1
         ? "1 draft added."
         : `${String(done.drafted)} drafts added.`,
     onSuccess: async (done) => {
+      rotate();
       setOutcome(done);
       setText([...done.notLinks, ...done.noRoom].join("\n"));
       await onPasted(done);
@@ -122,7 +127,7 @@ export function PasteBox({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!isFull) void form.submit({ text });
+        if (!isFull) void form.submit({ text, idempotencyKey });
       }}
     >
       <FormStatus>{form.status}</FormStatus>

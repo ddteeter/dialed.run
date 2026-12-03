@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TapListSelection } from "../../src/lib/contracts";
+import { ulidSchema } from "../../src/lib/ids";
 import type { TapListEntry } from "../../src/modules/closet";
 import { TapListForm } from "../../src/modules/onboarding/components/TapListForm";
 import { carriedSince } from "../ui/carry-spy";
@@ -70,6 +71,8 @@ function renderForm(
   return { save, onSaved, onSkip };
 }
 
+// A matcher is `any`; typed `unknown` it assigns without widening anything.
+const someKey: unknown = expect.any(String);
 const counter = () => screen.getByText(/^Closet:/);
 const next = () => screen.getByRole("button", { name: "Next" });
 const disclosure = () =>
@@ -222,7 +225,9 @@ describe("TapListForm", () => {
     expect(counter()).toHaveTextContent(/^Closet: 1 piece$/u);
 
     await user.click(next());
-    expect(save).toHaveBeenCalledWith({ data: { keys: ["singlet"] } });
+    expect(save).toHaveBeenCalledWith({
+      data: { keys: ["singlet"], idempotencyKey: someKey },
+    });
   });
 
   it("says 'enough to start' at six and not at five", async () => {
@@ -253,7 +258,9 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Running tights" }));
     await user.click(next());
 
-    expect(save).toHaveBeenCalledWith({ data: { keys: ["tights"] } });
+    expect(save).toHaveBeenCalledWith({
+      data: { keys: ["tights"], idempotencyKey: someKey },
+    });
     // After the announce, never before it — `onSaved` navigates, and
     // navigation unmounts the live region the success sentence went into.
     await waitFor(() => {
@@ -269,7 +276,9 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Running tights" }));
     await user.click(next());
 
-    expect(save).toHaveBeenCalledWith({ data: { keys: ["gloves", "tights"] } });
+    expect(save).toHaveBeenCalledWith({
+      data: { keys: ["gloves", "tights"], idempotencyKey: someKey },
+    });
   });
 
   it("answers a zero-tap Next with the schema's own sentence", async () => {
@@ -421,6 +430,23 @@ describe("TapListForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends one key a mount, and resends it on a retry (#1407)", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn<(input: { data: TapListSelection }) => Promise<never>>(
+      () => Promise.reject(new Error("D1 is down")),
+    );
+    renderForm({ saveTapList: save });
+
+    await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
+    await user.click(next());
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    const keys = save.mock.calls.map(([input]) => input.data.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(ulidSchema.safeParse(keys[0]).success).toBe(true);
+    expect(keys[1]).toBe(keys[0]);
   });
 });
 

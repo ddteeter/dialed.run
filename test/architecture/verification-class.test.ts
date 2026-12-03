@@ -486,7 +486,12 @@ type Replay =
   | { readonly open: number };
 
 const inputSources: Record<string, string> = import.meta.glob(
-  ["../../src/modules/*/inputs.ts", "../../src/lib/contracts/*.ts"],
+  [
+    "../../src/modules/*/inputs.ts",
+    // A sub-module's own (closet's drafts, design 319).
+    "../../src/modules/*/*/inputs.ts",
+    "../../src/lib/contracts/*.ts",
+  ],
   { query: "?raw", import: "default", eager: true },
 );
 
@@ -497,7 +502,11 @@ const inputSources: Record<string, string> = import.meta.glob(
  * and counts it as a parse only when its own body parses the schema.
  */
 const validatorSources: Record<string, string> = import.meta.glob(
-  "../../src/modules/feed/entries/photos.ts",
+  [
+    "../../src/modules/feed/entries/photos.ts",
+    // `garmentPhotoFrom`, the garment photo's multipart body (design 325).
+    "../../src/modules/closet/inputs.ts",
+  ],
   { query: "?raw", import: "default", eager: true },
 );
 
@@ -538,7 +547,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["changePasswordSchema", "currentPassword"],
   },
   // ---- closet
-  "closet/functions.ts createItemFn": { open: 1409 },
+  // Its key outlives the piece (design 325), so a late Add after a
+  // Delete makes nothing.
+  "closet/functions.ts createItemFn": { key: "newItemInput" },
   "closet/functions.ts updateItemFn": {
     idempotent: "the runner's own garment, written whole as sent",
   },
@@ -551,13 +562,18 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "closet/functions.ts deleteItemFn": {
     idempotent: "deletes by id, and a deleted garment can't come back",
   },
-  "closet/functions.ts addFromTapListFn": { open: 1407 },
-  "closet/functions.ts uploadPhotoFn": { open: 1407 },
-  "closet/functions.ts removePhotoFn": { open: 1407 },
-  // Drafts (design 319). A paste is insert-once on its link
-  // (`closet_drafts_user_url`), so a double press drafts nothing twice,
-  // but a late one after the draft was added or removed drafts it again.
-  "closet/functions.ts pasteDraftsFn": { open: 1407 },
+  "closet/functions.ts addFromTapListFn": { key: "tapListSelectionSchema" },
+  // Its key outlives the photo (design 325), so a late copy after a
+  // Remove or a Replace stores nothing.
+  "closet/functions.ts uploadPhotoFn": { key: "garmentPhotoFields" },
+  // Held to the photo shown (design 325): a late copy after a Replace
+  // is refused, and one after a Remove is done.
+  "closet/functions.ts removePhotoFn": {
+    seen: ["photoRemovalInput", "photoKey"],
+  },
+  // Drafts (design 319). A paste's key outlives its drafts (design 325),
+  // so a late one after they were added or removed drafts nothing again.
+  "closet/functions.ts pasteDraftsFn": { key: "pasteDraftsInput" },
   "closet/functions.ts readWaitingDraftsFn": {
     idempotent:
       "reads only the drafts still waiting when it lands, and each read is insert-once on its link",
@@ -646,7 +662,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "a later stamp clears the same tag",
   },
   "onboarding/functions.ts lookUpCityFn": { idempotent: "writes nothing" },
-  "onboarding/functions.ts nameGarmentFn": { open: 1407 },
+  // Held to the brand and name shown (design 325): a late copy after a
+  // rename is refused, and a repeat that landed answers the piece.
+  "onboarding/functions.ts nameGarmentFn": {
+    seen: ["nameGarmentInput", "shown"],
+  },
   // ---- ops
   "ops/functions.ts retryGaveUpAction": {
     idempotent:
@@ -656,7 +676,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     idempotent: "deletes by id; a new failure is a new id",
   },
   // ---- products
-  "products/functions.ts fileCorrectionFn": { open: 1407 },
+  // Its key outlives the waiting row's (design 325), so a late copy
+  // after a refile files nothing.
+  "products/functions.ts fileCorrectionFn": { key: "fileCorrectionInput" },
   "products/functions.ts applyCorrectionFn": "claim",
   "products/functions.ts declineCorrectionFn": "claim",
   // ---- runs

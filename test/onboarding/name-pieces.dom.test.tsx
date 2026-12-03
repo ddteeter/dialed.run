@@ -1,7 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { NamePieces } from "../../src/modules/onboarding/components/NamePieces";
 import { CHIP } from "../../src/ui";
 import type {
@@ -14,6 +16,11 @@ vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
   return spyOnCarry(await importOriginal());
 });
+
+/**
+A tap-list piece's brand, as the row stores it: none.
+*/
+const NOTHING = z.null().parse(JSON.parse("null"));
 
 /**
  * Screen P2.5 (design §AC), whose argument is that a category cannot
@@ -32,6 +39,7 @@ function piece(name: string, category = "Top"): NameableItem {
     itemId: name.toLowerCase().replaceAll(" ", "-"),
     label: name,
     subtitle: `${category} · Generic`,
+    shown: { brand: NOTHING, name },
   };
 }
 
@@ -50,17 +58,25 @@ function renderScreen(
     totalCount?: number;
     result?: NamedResult;
     models?: readonly string[];
+    /**
+    What every naming is answered with instead of a result.
+    */
+    failure?: Error;
+    onStale?: () => void;
   } = {},
 ) {
   const items = overrides.items ?? SIX;
   const nameGarment = vi.fn(() =>
-    Promise.resolve(
-      overrides.result ?? {
-        label: "Smartwool Intraknit 200",
-        subtitle: "Top · Matched",
-        isNamed: true,
-      },
-    ),
+    overrides.failure === undefined
+      ? Promise.resolve(
+          overrides.result ?? {
+            label: "Smartwool Intraknit 200",
+            subtitle: "Top · Matched",
+            isNamed: true,
+            shown: { brand: "Smartwool", name: "Intraknit 200" },
+          },
+        )
+      : Promise.reject(overrides.failure),
   );
   const onBrandInput = vi.fn();
   render(
@@ -70,6 +86,7 @@ function renderScreen(
       brandOptions={["Smartwool", "Smartwater"]}
       onBrandInput={onBrandInput}
       modelOptions={overrides.models ?? ["Intraknit 200", "Classic 150"]}
+      onStale={overrides.onStale}
     />,
   );
   return { nameGarment, onBrandInput };
@@ -174,6 +191,7 @@ describe("NamePieces", () => {
     expect(nameGarment).toHaveBeenCalledWith({
       data: {
         itemId: "running-tights",
+        shown: { brand: NOTHING, name: "Running tights" },
         brand: "Smartwool",
         model: "Intraknit 200",
       },
@@ -197,6 +215,7 @@ describe("NamePieces", () => {
         label: "Running tights",
         subtitle: "Smartwool · No model",
         isNamed: false,
+        shown: { brand: "Smartwool", name: "Running tights" },
       },
     });
 
@@ -205,7 +224,13 @@ describe("NamePieces", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(nameGarment).toHaveBeenCalledWith({
-      data: { itemId: "running-tights", brand: "Smartwool" },
+      data: {
+        itemId: "running-tights",
+        // What the page showed, so a late copy after a rename is refused
+        // (#1407).
+        shown: { brand: NOTHING, name: "Running tights" },
+        brand: "Smartwool",
+      },
     });
   });
 
@@ -219,6 +244,7 @@ describe("NamePieces", () => {
         label: "Running tights",
         subtitle: "Smartwool · No model",
         isNamed: false,
+        shown: { brand: "Smartwool", name: "Running tights" },
       },
     });
 
@@ -231,6 +257,80 @@ describe("NamePieces", () => {
     });
     expect(counter().textContent).toBe("0 of 6 named");
     expect(screen.getAllByRole("button", { name: "Name it" })).toHaveLength(5);
+  });
+
+  it("holds a brand-only row's next naming to what the page shows now (#1407)", async () => {
+    // The first naming gave it a brand, so the row it shows is no longer
+    // the tap list's: a second naming held to the old name would be
+    // refused as out of date.
+    const user = userEvent.setup();
+    const { nameGarment } = renderScreen({
+      result: {
+        label: "Running tights",
+        subtitle: "Smartwool · No model",
+        isNamed: false,
+        shown: { brand: "Smartwool", name: "Running tights" },
+      },
+    });
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getByText("Smartwool · No model")).toBeVisible();
+    });
+
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.type(screen.getByLabelText("Model"), "Intraknit 200");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(nameGarment).toHaveBeenCalledTimes(2);
+    });
+    expect(nameGarment).toHaveBeenLastCalledWith({
+      data: {
+        itemId: "running-tights",
+        shown: { brand: "Smartwool", name: "Running tights" },
+        brand: "Smartwool",
+        model: "Intraknit 200",
+      },
+    });
+  });
+
+  it("reads the page again when a naming is refused as out of date (#1407)", async () => {
+    // The page showed a name the piece no longer has: Try again would be
+    // refused the same way until the page holds what the piece reads now.
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    renderScreen({ failure: changedSinceLoaded(), onStale });
+
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("This changed since the page loaded.", {
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
+    expect(onStale).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the page as it is when a naming fails for another reason", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    renderScreen({ failure: new TypeError("Failed to fetch"), onStale });
+
+    await nameFirst(user);
+    await user.type(screen.getByLabelText("Brand"), "Smartwool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    });
+    expect(onStale).not.toHaveBeenCalled();
   });
 
   it("edges the open row in 2px ink, the rest in hairline, and sets the note beside Save (AC2a, R55·229)", async () => {
@@ -292,6 +392,7 @@ describe("NamePieces", () => {
         label: "Running tights",
         subtitle: "Smartwool · No model",
         isNamed: false,
+        shown: { brand: "Smartwool", name: "Running tights" },
       },
     });
     await nameFirst(user);
@@ -394,6 +495,7 @@ describe("NamePieces", () => {
     expect(nameGarment).toHaveBeenCalledWith({
       data: {
         itemId: "running-tights",
+        shown: { brand: NOTHING, name: "Running tights" },
         brand: "Smartwool",
         model: "Classic 150",
       },
@@ -495,6 +597,7 @@ describe("NamePieces", () => {
         label: "Running tights",
         subtitle: "Smartwool · No model",
         isNamed: false,
+        shown: { brand: "Smartwool", name: "Running tights" },
       },
     });
 

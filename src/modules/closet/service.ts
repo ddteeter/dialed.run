@@ -66,6 +66,9 @@ import {
   resolveProduct,
 } from "../products";
 import { claimLimit, type SendClaim } from "../ops/limits";
+import { garmentKeyKept, keyRow, keyedTarget } from "../ops/create-keys";
+import { guarded, runGuarded } from "../../lib/sql/batch-guard";
+import { changedSinceLoaded } from "../../lib/seen-revision";
 import { normalizeIdentity } from "../../lib/normalize";
 import type { ProductAttributeDefaults, ProductComposition } from "../products";
 import { ownedBy } from "../../lib/sql/owned";
@@ -272,47 +275,119 @@ export async function createItem(
   idempotencyKey?: string,
 ): Promise<WardrobeItemRow> {
   await assertLinkAllowed(garment);
+  if (idempotencyKey === undefined) {
+    return insertedItem(db, userId, garment, origin);
+  }
   // Add-a-piece is the highest-traffic form in the product, and a
   // double-click, a browser POST replay and a retry over a flaky
   // connection are indistinguishable from someone genuinely adding two of
-  // the same shirt (law 8b). Resubmitting a key we already have returns
-  // the row it made, so a retry looks like the success it is.
-  //
-  // The insert is what decides. The row's id is new, so the one thing it
-  // can conflict on is the runner's key: under a key that already made a
-  // piece it does nothing, a retry or two saves at once (a bulk paste's
-  // double press, design 319) alike, and the answer is the row the key
-  // holds. Without a key nothing conflicts, and the row is this one.
+  // the same shirt (law 8b). A key that already made a piece answers it,
+  // and its row outlives the piece (#1409, design 325), so a late copy
+  // after a Delete makes nothing.
+  const answered = await keyedItem(db, userId, idempotencyKey);
+  if (answered !== undefined) return answered;
+  const keyed = { userId, kind: "garment", key: idempotencyKey } as const;
   const id = newUlid();
-  await db
-    .insert(wardrobeItems)
-    .values({
-      id,
-      userId,
-      ...garmentRowValues(garment),
-      origin,
-      idempotencyKey,
-      retired: false,
-      visibility: "ok",
-      createdAt: nowSeconds(),
-    })
-    .onConflictDoNothing();
-  return (
-    (await keyedItem(db, userId, idempotencyKey)) ??
-    getOwnedItem(db, userId, id)
-  );
+  const made = await runGuarded(db, [
+    // First, so a copy of this press racing past the read above finds the
+    // key taken and makes nothing.
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId: id, while: sql`1` }),
+      "garment-key",
+    ),
+    db.insert(wardrobeItems).values(
+      itemValues(userId, garment, origin, {
+        id,
+        idempotencyKey,
+      }),
+    ),
+  ]);
+  return made.ok
+    ? getOwnedItem(db, userId, id)
+    : await answeredBy(db, userId, await keyedTarget(db, keyed));
 }
 
 /**
- * The runner's piece a save's key made, if one has; none for a save with
- * no key.
+A piece with no key: every call makes one.
+*/
+async function insertedItem(
+  db: PrimaryCoreDb,
+  userId: string,
+  garment: Garment,
+  origin: ItemOrigin,
+): Promise<WardrobeItemRow> {
+  const id = newUlid();
+  await db
+    .insert(wardrobeItems)
+    .values(itemValues(userId, garment, origin, { id }));
+  return getOwnedItem(db, userId, id);
+}
+
+/**
+A new piece's columns.
+*/
+function itemValues(
+  userId: string,
+  garment: Garment,
+  origin: ItemOrigin,
+  made: Readonly<{ id: string; idempotencyKey?: string }>,
+) {
+  return {
+    ...made,
+    userId,
+    ...garmentRowValues(garment),
+    origin,
+    retired: false,
+    visibility: "ok" as const,
+    createdAt: nowSeconds(),
+  };
+}
+
+/**
+ * The piece a key made, for a press that repeats it: refused when the
+ * piece has gone since (the page it came from is out of date), since there
+ * is nothing to answer with.
+ */
+export async function answeredBy(
+  db: PrimaryCoreDb,
+  userId: string,
+  itemId: string | undefined,
+): Promise<WardrobeItemRow> {
+  // A key the batch found and this read does not (its account went in
+  // between) reads `IS NULL`, which no piece is: refused like a gone one.
+  const none = sql`NULL`;
+  const [piece] = await db
+    .select()
+    .from(wardrobeItems)
+    .where(
+      and(
+        eq(wardrobeItems.userId, userId),
+        sql`${wardrobeItems.id} IS ${itemId ?? none}`,
+      ),
+    )
+    .limit(1);
+  if (piece === undefined) throw changedSinceLoaded();
+  return piece;
+}
+
+/**
+ * The runner's piece a save's key made, if one has: named by the key's own
+ * row (design 325), or, for a piece made before the keys moved there, by
+ * the key on the piece. Refused when the key made a piece that has gone
+ * since; nothing for a key that made none.
  */
 export async function keyedItem(
   db: PrimaryCoreDb,
   userId: string,
-  idempotencyKey: string | undefined,
+  idempotencyKey: string,
 ): Promise<WardrobeItemRow | undefined> {
-  if (idempotencyKey === undefined) return undefined;
+  const target = await keyedTarget(db, {
+    userId,
+    kind: "garment",
+    key: idempotencyKey,
+  });
+  if (target !== undefined) return answeredBy(db, userId, target);
   const [made] = await db
     .select()
     .from(wardrobeItems)
@@ -372,6 +447,24 @@ export async function updateItem(
 ): Promise<WardrobeItemRow> {
   await assertLinkAllowed(garment);
   return updateOwnedItem(db, userId, itemId, garmentRowValues(garment));
+}
+
+/**
+ * An Add as the server function makes it: a key that already made a
+ * piece is answered (or refused, the piece gone) before any shared row is
+ * resolved, so a late copy publishes no brand or product for a piece that
+ * is not there; then the product is resolved and the piece written.
+ */
+export async function createItemWithProduct(
+  db: PrimaryCoreDb,
+  userId: string,
+  submitted: Garment,
+  idempotencyKey: string,
+): Promise<WardrobeItemRow> {
+  const answered = await keyedItem(db, userId, idempotencyKey);
+  if (answered !== undefined) return answered;
+  const garment = await withResolvedProduct(db, submitted, userId);
+  return createItem(db, userId, garment, "manual", idempotencyKey);
 }
 
 /**
@@ -466,6 +559,9 @@ export async function deleteItem(
     // Kept under review (design 232), asked in the batch.
     ...withdrawnGarmentUnderReview(db, userId, itemId),
     ...garmentPhotoForgotten(db, userId, itemId),
+    // The piece's key outlives it (design 325), so a late copy of its Add
+    // makes nothing. Before the row goes.
+    garmentKeyKept(db, { userId, itemId }),
     // batch-unguarded -- a miss is the runner's own second Delete, landing
     // after the first took the garment: the kit rows, the review and the photo
     // debt beside it are the first one's again
@@ -875,7 +971,11 @@ export async function listItems(
           ? eq(wardrobeItems.category, filters.category)
           : undefined,
       ),
-    );
+    )
+    // The order they were added. Unsaid, it was whichever index the
+    // planner read: a tap list's keys (`<key>:<slug>`) listed its pieces
+    // alphabetically, and P2.5 offers them in this order.
+    .orderBy(sql`${wardrobeItems}.rowid`);
 
   const all = await viewsOf(db, userId, rows);
   const views = all.filter(

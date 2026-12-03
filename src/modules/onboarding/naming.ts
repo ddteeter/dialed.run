@@ -4,6 +4,7 @@ import { garmentCategoryLabels } from "../../lib/contracts";
 import { isTapListPlaceholder, listItems } from "../closet";
 import type { ClosetItemView, WardrobeItemRow } from "../closet";
 import { productsForBrand, searchBrands } from "../products";
+import type { ShownName } from "../../lib/contracts";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -22,6 +23,10 @@ export interface NameableItem {
    * category is and that nothing more is known.
    */
   subtitle: string;
+  /**
+  The brand and name as stored, which a naming is held to (#1407).
+  */
+  shown: ShownName;
 }
 
 export interface NamingOffer {
@@ -88,6 +93,7 @@ function toNameable(view: ClosetItemView): NameableItem {
     // there is nothing to prefix it with.
     label: view.item.name,
     subtitle: genericSubtitle(view.item.category),
+    shown: { brand: view.item.brand, name: view.item.name },
   };
 }
 
@@ -108,6 +114,10 @@ export interface NamedResult {
   label: string;
   subtitle: string;
   isNamed: boolean;
+  /**
+  The brand and name the piece now has, which its next naming holds.
+  */
+  shown: ShownName;
 }
 
 /**
@@ -118,6 +128,10 @@ export interface NamedResult {
  * screen whose entire job, in design's own words, is to be believed.
  */
 export function namedResult(row: WardrobeItemRow): NamedResult {
+  return { ...namedLines(row), shown: { brand: row.brand, name: row.name } };
+}
+
+function namedLines(row: WardrobeItemRow): Omit<NamedResult, "shown"> {
   const brand = row.brand;
   // Three states, and each is one a row can actually be in. An earlier
   // version read `row.brand ?? ""`, whose fallback no input could reach —

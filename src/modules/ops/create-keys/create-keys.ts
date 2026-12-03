@@ -1,11 +1,13 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import {
   entryPhotos,
   idempotencyKeys,
   outfitEntries,
+  wardrobeItems,
 } from "../../../db/schema-core";
 import { nowSeconds } from "../../../lib/now";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
@@ -77,6 +79,59 @@ export function keyRow(
 }
 
 /**
+The columns of a key row copied from a target's own row as it goes.
+*/
+function keptColumns<
+  User extends SQLiteColumn,
+  Key extends SQLiteColumn,
+  Target extends SQLiteColumn,
+>(
+  kind: CreateKind,
+  from: Readonly<{ userId: User; idempotencyKey: Key; targetId: Target }>,
+) {
+  return {
+    userId: from.userId,
+    kind: sql<CreateKind>`${kind}`.as(idempotencyKeys.kind.name),
+    idempotencyKey: from.idempotencyKey,
+    targetId: from.targetId,
+    createdAt: sql<number>`${nowSeconds()}`.as(idempotencyKeys.createdAt.name),
+  };
+}
+
+/**
+ * A closet piece's key, kept as the piece is deleted (design 325): the key
+ * on the piece's own row, written to this table if no row has it yet. A
+ * piece made before the keys moved here has its key only on its row, and
+ * taken off without this, a late copy of its Add would find no key and
+ * make it again. In the piece's deletion batch, before the row goes.
+ */
+export function garmentKeyKept(
+  database: DrizzleD1Database<Record<string, unknown>>,
+  piece: Readonly<{ userId: string; itemId: string }>,
+) {
+  const kept = database
+    .select(
+      keptColumns("garment", {
+        userId: wardrobeItems.userId,
+        idempotencyKey: wardrobeItems.idempotencyKey,
+        targetId: wardrobeItems.id,
+      }),
+    )
+    .from(wardrobeItems)
+    .where(
+      and(
+        eq(wardrobeItems.id, piece.itemId),
+        eq(wardrobeItems.userId, piece.userId),
+        isNotNull(wardrobeItems.idempotencyKey),
+      ),
+    );
+  // batch-unguarded -- a piece whose key is already kept, or that has none,
+  // or that is gone since the read, has nothing to keep, and its deletion
+  // stands
+  return database.insert(idempotencyKeys).select(kept).onConflictDoNothing();
+}
+
+/**
  * A photo's key, kept as it is deleted (design 321): the key on the
  * photo's own row, written to this table if no row has it yet. Every
  * upload since 0005 wrote one, and 0005 brought the older ones over, but
@@ -96,15 +151,13 @@ export function photoKeyKept(
     isNotNull(entryPhotos.idempotencyKey),
   );
   const kept = database
-    .select({
-      userId: outfitEntries.userId,
-      kind: sql<CreateKind>`'entry_photo'`.as(idempotencyKeys.kind.name),
-      idempotencyKey: entryPhotos.idempotencyKey,
-      targetId: entryPhotos.photoKey,
-      createdAt: sql<number>`${nowSeconds()}`.as(
-        idempotencyKeys.createdAt.name,
-      ),
-    })
+    .select(
+      keptColumns("entry_photo", {
+        userId: outfitEntries.userId,
+        idempotencyKey: entryPhotos.idempotencyKey,
+        targetId: entryPhotos.photoKey,
+      }),
+    )
     .from(entryPhotos)
     .innerJoin(outfitEntries, eq(outfitEntries.id, entryPhotos.entryId))
     .where(keyedPhoto);

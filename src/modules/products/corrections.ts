@@ -26,6 +26,8 @@ import {
 import { newUlid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { orSqlNull } from "../../lib/sql/sql-null";
+import { guarded, runGuarded } from "../../lib/sql/batch-guard";
+import { keyRow, keyedTarget } from "../ops/create-keys";
 import { isWithinRateLimit } from "../ops/limits";
 import { deniedLinksOf } from "../safety/rules";
 import {
@@ -79,7 +81,10 @@ const DAY_S = 24 * 60 * 60;
 /**
  * Files a correction, or replaces the one this runner has waiting on the
  * same product and field (R48·129e: one row, refiled date). Law 8b: a
- * repeat of the same key changes nothing.
+ * repeat of the same key changes nothing. The key is kept in a row of its
+ * own (#1407, design 325), since a refile replaces the waiting row's key:
+ * a late copy of an earlier press then still finds its key, and never
+ * files its older value over the newer one.
  *
  * The garment must be the runner's and be this product, read from the
  * primary because it authorizes the write; anything else is not found,
@@ -100,6 +105,13 @@ export async function fileCorrection(
     eq(productCorrections.userId, userId),
     eq(productCorrections.idempotencyKey, filing.idempotencyKey),
   );
+  const keyed = {
+    userId,
+    kind: "correction",
+    key: filing.idempotencyKey,
+  } as const;
+  if ((await keyedTarget(db, keyed)) !== undefined) return;
+  // A key a filing before the deploy kept only on its row.
   const [owned, repeat] = await db.batch([
     db
       .select({ category: wardrobeItems.category })
@@ -134,27 +146,38 @@ export async function fileCorrection(
     value: filing.value,
     // A refile with no note clears the old one, so NULL rather than omitted.
     note: orSqlNull(note),
-    idempotencyKey: filing.idempotencyKey,
     createdAt: now,
   };
-  await db
-    .insert(productCorrections)
-    .values({
-      id: newUlid(),
-      productId: filing.productId,
-      userId,
-      field: filing.field,
-      ...refiled,
-    })
-    .onConflictDoUpdate({
-      target: [
-        productCorrections.userId,
-        productCorrections.productId,
-        productCorrections.field,
-      ],
-      targetWhere: sql`${productCorrections.status} = 'waiting'`,
-      set: refiled,
-    });
+  // A miss on the key is a copy of this press that filed first: this one
+  // is done, and writes nothing.
+  await runGuarded(db, [
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId: filing.productId, while: sql`1` }),
+      "correction-key",
+    ),
+    db
+      .insert(productCorrections)
+      .values({
+        id: newUlid(),
+        productId: filing.productId,
+        userId,
+        field: filing.field,
+        idempotencyKey: filing.idempotencyKey,
+        ...refiled,
+      })
+      .onConflictDoUpdate({
+        target: [
+          productCorrections.userId,
+          productCorrections.productId,
+          productCorrections.field,
+        ],
+        targetWhere: sql`${productCorrections.status} = 'waiting'`,
+        // The waiting row keeps its first filing's key: one filed before
+        // the deploy has no row of its own, and a refile's has one.
+        set: refiled,
+      }),
+  ]);
 }
 
 /**

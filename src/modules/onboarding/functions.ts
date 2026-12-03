@@ -240,7 +240,13 @@ export const nameGarmentFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => nameGarmentInput.parse(data))
   .handler(async ({ data }) =>
     namedResult(
-      await nameItem(primaryCoreDb(), await requireUserId(), data.itemId, data),
+      await nameItem(
+        primaryCoreDb(),
+        await requireUserId(),
+        data.itemId,
+        data,
+        data.shown,
+      ),
     ),
   );
 

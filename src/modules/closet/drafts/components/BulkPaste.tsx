@@ -20,6 +20,7 @@ import {
 } from "../../../../ui";
 import { viewerClockDayLabel, type ViewerZone } from "../../../../lib/dates";
 import { nowSeconds } from "../../../../lib/now";
+import type { PastePress } from "../inputs";
 import { OPEN_DRAFTS_CAP } from "../lines";
 import type { DraftList, DraftRow, PasteOutcome } from "../service";
 import {
@@ -60,7 +61,7 @@ export interface BulkPasteProps {
   The drafts the page loaded with.
   */
   readonly initial: DraftList;
-  readonly paste: (text: string) => Promise<PasteOutcome>;
+  readonly paste: (press: PastePress) => Promise<PasteOutcome>;
   readonly list: () => Promise<DraftList>;
   readonly addFilled: () => Promise<{ added: number; remaining: number }>;
   /**
@@ -151,10 +152,7 @@ function Drafting({
  * takes the reload's when it lands, rather than keeping the first it
  * was given.
  */
-function useLoadedDrafts(
-  initial: DraftList,
-  list: BulkPasteProps["list"],
-) {
+function useLoadedDrafts(initial: DraftList, list: BulkPasteProps["list"]) {
   const client = useQueryClient();
   // The key is written at both ends rather than shared, so the test of a
   // reload fails if they ever differ; one shared constant could change

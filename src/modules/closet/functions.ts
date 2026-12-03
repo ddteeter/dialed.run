@@ -34,14 +34,14 @@ import {
   itemIdInput,
   nearbyInput,
   newItemInput,
-  requireFormData,
+  garmentPhotoFrom,
+  photoRemovalInput,
   updateItemInput,
 } from "./inputs";
 import { closetNearby } from "./nearby";
 import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
 import {
-  createItem,
-  withResolvedProduct,
+  createItemWithProduct,
   deleteItem,
   getItemDetailWithPairs,
   listItems,
@@ -83,13 +83,15 @@ export const createItemFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => newItemInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    // Resolved here rather than in the browser: it is a rule about what a
-    // garment *is*, so it belongs where the garment is written and not
-    // somewhere a caller can forget to go. The primary, because whether
+    // The product is resolved on the server rather than in the browser: it
+    // is a rule about what a garment *is*. The primary, because whether
     // the runner is confirmed decides a shared product row (#1324).
-    const client = primaryCoreDb();
-    const garment = await withResolvedProduct(client, data.garment, userId);
-    return createItem(client, userId, garment, "manual", data.idempotencyKey);
+    return createItemWithProduct(
+      primaryCoreDb(),
+      userId,
+      data.garment,
+      data.idempotencyKey,
+    );
   });
 
 export const updateItemFn = createServerFn({ method: "POST" })
@@ -136,17 +138,23 @@ export const addFromTapListFn = createServerFn({ method: "POST" })
   });
 
 export const uploadPhotoFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => requireFormData(data))
+  .validator(garmentPhotoFrom)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return uploadPhotoFromForm(primaryCoreDb(), userId, data);
   });
 
 export const removePhotoFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => itemIdInput.parse(data))
+  .validator((data: unknown) => photoRemovalInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await removeItemPhoto(primaryCoreDb(), userId, data.itemId);
+    await removeItemPhoto(
+      primaryCoreDb(),
+      userId,
+      data.itemId,
+      captureException,
+      data.photoKey,
+    );
   });
 
 /**
@@ -177,7 +185,7 @@ const pasteDraftsFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
-    return pasteDrafts(client, userId, data.text, draftReads(userId, client));
+    return pasteDrafts(client, userId, data, draftReads(userId, client));
   });
 
 /**
@@ -255,7 +263,8 @@ export const removeDraftFn = createServerFn({ method: "POST" })
  * closet's drafts page and P2.5, which both show it, wire it once.
  */
 export const bulkPasteActions = {
-  paste: (text: string) => pasteDraftsFn({ data: { text } }),
+  paste: (press: { text: string; idempotencyKey: string }) =>
+    pasteDraftsFn({ data: press }),
   list: () => listDraftsFn(),
   addFilled: () => addFilledDraftsFn({ data: {} }),
   readWaiting: () => readWaitingDraftsFn({ data: {} }),

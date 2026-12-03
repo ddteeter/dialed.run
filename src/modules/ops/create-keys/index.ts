@@ -4,4 +4,9 @@
  * denied domains. A floor unit, so any module may import it; it imports
  * no feature module.
  */
-export { keyRow, keyedTarget, photoKeyKept } from "./create-keys";
+export {
+  garmentKeyKept,
+  keyRow,
+  keyedTarget,
+  photoKeyKept,
+} from "./create-keys";

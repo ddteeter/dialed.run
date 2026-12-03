@@ -19,13 +19,43 @@ export function photoUrlFor(
   // (task 126, ACC-10), which is the most of the photo the app keeps.
   size: PhotoSize = "card",
 ): string | undefined {
-  if (item.photoKey === null) return undefined;
+  return item.photoKey === null
+    ? undefined
+    : servedAt(item.id, item.photoKey, size);
+}
+
+/**
+A stored photo's address, by its piece and its versioned key.
+*/
+function servedAt(itemId: string, photoKey: string, size: PhotoSize): string {
   // **Versioned**, because the GET route caches as `immutable`: each
   // upload writes under a new version of the key, and the version rides
   // the URL, so a replaced photo is a new address rather than a stale
   // cache entry. The route ignores the query; only the cache reads it.
-  const version = item.photoKey.split("/").at(-1);
-  return `/closet/photo/${item.id}/${size}?v=${String(version)}`;
+  const version = photoKey.split("/").at(-1);
+  return `/closet/photo/${itemId}/${size}?v=${String(version)}`;
+}
+
+/**
+ * A garment's stored photo as a screen shows it: where it is served from,
+ * and the key that names its version, which Remove sends back so the
+ * removal is held to the photo shown (#1407, design 325). Nothing when the
+ * piece has no photo.
+ */
+export function storedPhotoOf(
+  item: Pick<WardrobeItemRow, "id" | "photoKey">,
+): StoredPhoto | undefined {
+  return item.photoKey === null
+    ? undefined
+    : {
+        url: servedAt(item.id, item.photoKey, "card"),
+        photoKey: item.photoKey,
+      };
+}
+
+export interface StoredPhoto {
+  url: string;
+  photoKey: string;
 }
 
 /**

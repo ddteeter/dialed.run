@@ -27,12 +27,14 @@ import {
   SECONDARY_PILL,
   Spoken,
   useControlAction,
+  useKeyPerFile,
   usePhotoPick,
 } from "../../../ui";
 import type { PhotoStep } from "../../../ui";
 import { ProductLink } from "../../../ui/ProductLink";
 import { garmentLabel } from "../../../lib/garment-label";
-import { isPhotoBeingChecked, photoUrlFor } from "../photo-url";
+import { isPhotoBeingChecked, storedPhotoOf } from "../photo-url";
+import { whileFresh } from "../../../lib/seen-revision";
 import { runsLabel } from "../../../lib/runs-label";
 import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
@@ -42,6 +44,7 @@ import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
 import { GarmentConfirm, type ConfirmKind } from "./GarmentConfirm";
+import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import type { LinkOutcome } from "../garment-link";
 import type {
@@ -459,10 +462,8 @@ type GarmentDetailProps = Readonly<{
   retire: (input: { data: { itemId: string } }) => Promise<unknown>;
   unretire: (input: { data: { itemId: string } }) => Promise<unknown>;
   remove: (input: { data: { itemId: string } }) => Promise<unknown>;
-  uploadPhoto: (input: {
-    data: FormData;
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
-  removePhoto: (input: { data: { itemId: string } }) => Promise<unknown>;
+  uploadPhoto: UploadGarmentPhoto;
+  removePhoto: RemoveGarmentPhoto;
   /**
    * W3's blur, composed by the route: a garment photo is a photo, and a
    * face in it is somebody's face whatever screen it was taken on.
@@ -501,6 +502,7 @@ function usePhotoActions({
 }: Pick<GarmentDetailProps, "uploadPhoto" | "removePhoto" | "renderPhotoStep"> &
   Readonly<{ itemId: string }>) {
   const router = useRouter();
+  const keyFor = useKeyPerFile();
   const [photoError, setPhotoError] = useState<string | undefined>();
   const [status, setStatus] = useState("");
 
@@ -514,6 +516,8 @@ function usePhotoActions({
       setPhotoError(undefined);
       const formData = new FormData();
       formData.set("itemId", itemId);
+      // One key a file (#1407): Try again resends it.
+      formData.set("idempotencyKey", keyFor(file));
       formData.set("photo", file);
       const result = await uploadPhoto({ data: formData });
       if (!result.ok) {
@@ -526,8 +530,13 @@ function usePhotoActions({
   });
 
   const removal = useControlAction({
-    action: async () => {
-      await removePhoto({ data: { itemId } });
+    // Held to the photo shown (#1407): one replaced since is refused, and
+    // the page is read again so the next Remove holds what it shows.
+    action: async (photoKey: string) => {
+      await whileFresh(
+        () => removePhoto({ data: { itemId, photoKey } }),
+        () => void router.invalidate(),
+      );
       await router.invalidate();
     },
     kicker: PHOTO_STILL_ON,
@@ -632,9 +641,9 @@ function GarmentPhoto({
   photo: ReturnType<typeof usePhotoActions>;
   photoChecking: ReactNode;
 }>): JSX.Element | undefined {
-  const photoUrl = photoUrlFor(item);
+  const stored = storedPhotoOf(item);
   const { upload, removal } = photo;
-  if (photoUrl === undefined) return undefined;
+  if (stored === undefined) return undefined;
   return (
     <div className="flex flex-col gap-2">
       <FileWell
@@ -644,9 +653,9 @@ function GarmentPhoto({
         inputRef={photo.photo.wellRef}
         accept={photoAcceptAttribute}
         error={photo.photoError}
-        preview={{ src: photoUrl, alt: label }}
+        preview={{ src: stored.url, alt: label }}
         onRemove={() => {
-          void removal.run();
+          void removal.run(stored.photoKey);
         }}
         onFiles={(files) => {
           // Equivalent mutant on the optional index: a `change` from a

@@ -50,6 +50,7 @@ import {
   ToggleField,
   useControlAction,
   useFormSubmit,
+  useKeyPerFile,
   usePhotoPick,
 } from "../../../ui";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
@@ -63,6 +64,8 @@ import {
 } from "../form-schema";
 import { garmentLabel } from "../../../lib/garment-label";
 import type { ClosetNearby } from "../nearby";
+import type { StoredPhoto } from "../photo-url";
+import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import {
@@ -305,18 +308,17 @@ interface GarmentPhoto {
    *
    * Handed in rather than derived, because the add form has no photo yet
    * and the edit form may. §AH: no photo, no sampler — the hex field
-   * stands alone.
+   * stands alone. Its key is what Remove sends back, so the removal is
+   * held to the photo shown (#1407).
    */
-  url?: string | undefined;
+  stored?: StoredPhoto | undefined;
   /**
    * The photo's two writes, run after the save once the row exists — the
    * add form has no id to attach a photo to until then. Handed in for the
    * same reason as `save`.
    */
-  upload: (input: {
-    data: FormData;
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
-  remove: (input: { data: { itemId: string } }) => Promise<unknown>;
+  upload: UploadGarmentPhoto;
+  remove: RemoveGarmentPhoto;
   /**
   W3's blur, composed by the route — see `usePhotoPick`.
   */
@@ -385,7 +387,15 @@ function useGarmentPhoto({
    * the device, and Remove marks the stored one to go.
    */
   const [held, setHeld] = useState<File | undefined>();
-  const [removed, setRemoved] = useState(false);
+  /**
+   * The stored photo Remove took away: the one shown when it was pressed,
+   * and none when it only let go of a held one, so a stored photo the
+   * page reads after that press is shown and kept. Kept from the press
+   * rather than read at the save, so a page read again since (another
+   * tab's Replace) is refused rather than removing a photo never seen
+   * (#1407).
+   */
+  const [removed, setRemoved] = useState<{ photoKey: string } | undefined>();
   /**
    * The saved garment whose photo did not go up, and why, when that is the
    * state (round 26 #4). The form has done its job — the row exists — so
@@ -402,6 +412,7 @@ function useGarmentPhoto({
   */
   const [reread, setReread] = useState<ClosetNearby | undefined>();
   const photoInFlight = useRef(false);
+  const keyFor = useKeyPerFile();
   const heldUrl = useObjectUrl(held);
   const pick = usePhotoPick({
     renderPhotoStep: photo.renderStep,
@@ -422,8 +433,8 @@ function useGarmentPhoto({
    * Try again removes it and moves on; so does saving again.
    */
   const photoRemoval = useControlAction({
-    action: async (itemId: string) => {
-      await photo.remove({ data: { itemId } });
+    action: async (itemId: string, photoKey: string) => {
+      await photo.remove({ data: { itemId, photoKey } });
     },
     onSuccess: async (itemId) => {
       await onSaved({ id: itemId });
@@ -446,6 +457,7 @@ function useGarmentPhoto({
     try {
       const data = new FormData();
       data.set("itemId", itemId);
+      data.set("idempotencyKey", keyFor(file));
       data.set("photo", file);
       const result = await photo.upload({ data });
       if (result.ok) return true;
@@ -488,8 +500,8 @@ function useGarmentPhoto({
     file: File | undefined,
   ): Promise<void> {
     if (file === undefined) {
-      if (removed && photo.url !== undefined) await photoRemoval.run(itemId);
-      else await onSaved({ id: itemId });
+      if (removed === undefined) await onSaved({ id: itemId });
+      else await photoRemoval.run(itemId, removed.photoKey);
       return;
     }
     if (photoInFlight.current) return;
@@ -513,7 +525,7 @@ function useGarmentPhoto({
   }
 
   return {
-    preview: heldUrl ?? (removed ? undefined : photo.url),
+    preview: heldUrl ?? (removed === undefined ? photo.stored?.url : undefined),
     pending: pick.stepping || photoPending,
     wellRef: pick.wellRef,
     nearby: reread ?? rail?.nearby,
@@ -526,8 +538,13 @@ function useGarmentPhoto({
     */
     finish: (itemId: string) => finishWithPhoto(itemId, held),
     remove: () => {
+      // Before the held photo goes, as the press reads the photo shown.
+      setRemoved(
+        photo.stored === undefined
+          ? undefined
+          : { photoKey: photo.stored.photoKey },
+      );
       setHeld(undefined);
-      setRemoved(true);
     },
   };
 }
