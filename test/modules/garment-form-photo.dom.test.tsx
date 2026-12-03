@@ -129,7 +129,25 @@ describe("GarmentForm: the photo well at rest", () => {
       "/closet/photo/01ITEM/card",
     );
     expect(screen.getByRole("button", { name: "Remove" })).toBeVisible();
+    // #1125: Replace and Remove say what they act on.
+    expect(
+      screen.getByRole("button", { name: "Remove" }),
+    ).toHaveAccessibleDescription("Harrier");
   });
+
+  it.each(["", " ".repeat(3)])(
+    "calls the photo yours while no name is typed (%j), so Replace and Remove still say what they act on (#1125)",
+    async (typed) => {
+      const user = userEvent.setup();
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+      renderForm({ overrides: { initial: { name: typed } } });
+      await user.upload(fileInput(), png());
+      expect(screen.getByRole("img", { name: "Your photo" })).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Remove" }),
+      ).toHaveAccessibleDescription("Your photo");
+    },
+  );
 });
 
 describe("GarmentForm: a picked photo", () => {

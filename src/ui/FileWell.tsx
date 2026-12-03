@@ -107,6 +107,13 @@ export interface FileWellProps {
    */
   error?: string | undefined;
   /**
+   * Whether the screen's status region is saying `error` now: the drawn
+   * message is then hidden from a reader, who hears it from the region
+   * and still in the control's description (#1123, the owner's rule of
+   * 2026-12-03). Absent, it is drawn for everyone.
+   */
+  isErrorHeard?: boolean | undefined;
+  /**
    * The photo, when there is one. The well becomes its preview, with
    * Replace (the same input, so the same path) and, if `onRemove` is given,
    * Remove.
@@ -179,11 +186,14 @@ function WellInput({
       // name a sentence long: the title alone names it, and the kicker
       // and hint describe it, then the message when there is one.
       aria-labelledby={isFilled ? undefined : ids.title}
-      aria-describedby={
-        isFilled
-          ? message
-          : [ids.kicker, ids.hint, message].filter(Boolean).join(" ")
-      }
+      // Filled, Replace is described by the photo, the thing it replaces
+      // (#1125), then by the message.
+      aria-describedby={(isFilled
+        ? [ids.photo, message]
+        : [ids.kicker, ids.hint, message]
+      )
+        .filter(Boolean)
+        .join(" ")}
       {...inFlight(pending)}
       className="sr-only"
       onChange={(event) => {
@@ -203,14 +213,14 @@ function FilledWell({
   preview,
   input,
   onRemove,
-  error,
+  message,
 }: Readonly<{
   part: FileWellProps["part"];
   drop: ReturnType<typeof useFileDrop>;
-  preview: { src: string; alt: string };
+  preview: { src: string; alt: string; id: string };
   input: JSX.Element;
   onRemove: FileWellProps["onRemove"];
-  error: string | undefined;
+  message: JSX.Element;
 }>): JSX.Element {
   return (
     <div className="flex flex-col gap-2">
@@ -230,6 +240,7 @@ function FilledWell({
         }
       >
         <img
+          id={preview.id}
           src={preview.src}
           alt={preview.alt}
           className="h-full w-full object-contain"
@@ -245,6 +256,9 @@ function FilledWell({
         {onRemove === undefined ? undefined : (
           <button
             type="button"
+            // The photo it removes (#1125): "Remove" alone sat beside
+            // "Delete, <the piece>" with no object.
+            aria-describedby={preview.id}
             onClick={onRemove}
             className="target cursor-pointer border-none bg-transparent p-0 text-body font-semibold text-quiet underline underline-offset-4"
           >
@@ -252,29 +266,24 @@ function FilledWell({
           </button>
         )}
       </div>
-      <FieldMessage name={part} error={error} />
+      {message}
     </div>
   );
 }
 
-export function FileWell({
-  part,
-  copy,
-  pending,
-  accept,
-  error,
-  preview,
-  onRemove,
-  onFiles,
-  inputRef,
-}: Readonly<FileWellProps>): JSX.Element {
+export function FileWell(props: Readonly<FileWellProps>): JSX.Element {
+  const { part, copy, pending, accept, error, preview, onRemove, onFiles } =
+    props;
   const drop = useFileDrop(onFiles);
   const ids = wellIds(useId());
   const message = error === undefined ? undefined : messageIdFor(part);
+  const drawnMessage = (
+    <FieldMessage name={part} error={error} isHeard={props.isErrorHeard} />
+  );
   const isFilled = preview !== undefined && !pending;
   const input = (
     <WellInput
-      inputRef={inputRef}
+      inputRef={props.inputRef}
       accept={accept}
       hasError={error !== undefined}
       isFilled={isFilled}
@@ -290,10 +299,10 @@ export function FileWell({
       <FilledWell
         part={part}
         drop={drop}
-        preview={preview}
+        preview={{ ...preview, id: ids.photo }}
         input={input}
         onRemove={onRemove}
-        error={error}
+        message={drawnMessage}
       />
     );
   }
@@ -331,23 +340,26 @@ export function FileWell({
         </span>
         {input}
       </label>
-      <FieldMessage name={part} error={error} />
+      {drawnMessage}
     </div>
   );
 }
 
 /**
-The ids of an empty well's three lines, from one `useId()`.
+The ids of an empty well's three lines and a filled well's photo, from
+one `useId()`.
 */
 function wellIds(base: string): {
   kicker: string;
   title: string;
   hint: string;
+  photo: string;
 } {
   return {
     kicker: `${base}-kicker`,
     title: `${base}-title`,
     hint: `${base}-hint`,
+    photo: `${base}-photo`,
   };
 }
 

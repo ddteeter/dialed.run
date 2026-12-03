@@ -1345,6 +1345,12 @@ function EstimatedRange({
 }
 
 /**
+ * The photo's alt before a name is typed (owner, 2026-12-03, #1125): the
+ * alt is what Replace and Remove are described by, so it is never empty.
+ */
+const UNNAMED_PHOTO_ALT = "Your photo";
+
+/**
  * The well, and the band under it for Edit's Remove.
  *
  * Round 22, item 17: the well is the last thing before the save —
@@ -1368,7 +1374,9 @@ function PhotoField({
         inputRef={well.wellRef}
         accept={photoAcceptAttribute}
         preview={
-          preview === undefined ? undefined : { src: preview, alt: name }
+          preview === undefined
+            ? undefined
+            : { src: preview, alt: name.trim() || UNNAMED_PHOTO_ALT }
         }
         onRemove={well.remove}
         onFiles={well.onFiles}
