@@ -1358,6 +1358,31 @@ describe("A1: the parsed card", () => {
     expect(screen.getByLabelText("Start time")).toBeVisible();
   });
 
+  it("clears a failed correction from the step's region once the runner edits the time (R-179)", async () => {
+    // The card says its sentences through the step's one region (#1123),
+    // so the region follows the form's status both ways: a failure that
+    // the form clears on the first input must not stay behind as stale.
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("refused"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await screen.findByText("Nothing saved");
+    await waitFor(() => {
+      expect(told()).not.toHaveTextContent(/^$/u);
+    });
+    expect(told()).not.toHaveTextContent(/^Parsed /u);
+
+    await user.type(screen.getByLabelText("Start time"), "7");
+
+    await waitFor(() => {
+      expect(told()).toHaveTextContent(/^$/u);
+    });
+  });
+
   it("keeps the page where it is when the time is sent", async () => {
     const user = setupUser();
     const submitted: SubmitEvent[] = [];
@@ -2116,6 +2141,12 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
 
     expect(document.activeElement).toHaveTextContent(/^run\.gpx$/u);
     expect(document.activeElement).toHaveAttribute("data-part", "file-line");
+    // Focusable by script only, never a stop in the Tab order.
+    expect(document.activeElement).toHaveAttribute("tabindex", "-1");
+    // One place takes focus: the receipt's headline is not a second one.
+    const headline = parsedCard().querySelector("[data-part='headline']");
+    expect(headline).toHaveTextContent(/^6\.2 mi · 51:38/u);
+    expect(headline).not.toHaveAttribute("tabindex");
   });
 
   it("leaves focus where the runner put it, when it was not lost", async () => {

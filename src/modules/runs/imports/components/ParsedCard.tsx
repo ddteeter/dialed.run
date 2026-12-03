@@ -469,10 +469,16 @@ function useRetimeForm({
   });
   // Said by the step's region, not a second one of the card's own: A1
   // mounts one region, outside everything it swaps (`UploadForm`'s `Told`).
+  // Every change of the form's status goes there, an empty one too, or a
+  // failure the form clears on the next input (R-179) would stay behind,
+  // heard as current. The empty status on mount never reaches the runner:
+  // the card mounts in the commit that turns the step's news to "Parsed
+  // …", and React runs this child effect before `UploadForm`'s, which
+  // says that.
   const { status } = form;
   const { say } = on;
   useEffect(() => {
-    if (status !== "") say(status);
+    say(status);
   }, [status, say]);
   return form;
 }
@@ -729,16 +735,11 @@ export function DuplicateCard({
   filename,
   run,
   units,
-  told,
   onReplace,
 }: Readonly<{
   filename: string;
   run: RunSummary;
   units: Units;
-  /**
-  What the step's status region says now (#1123).
-  */
-  told: string;
   onReplace: () => void;
 }>): JSX.Element {
   const { conditions, entryId } = run;
@@ -779,8 +780,10 @@ export function DuplicateCard({
           takesFocus
         />
         <div className="flex flex-col gap-2 p-4">
-          {/* Drawn only while the region says it (#1123). */}
-          <Drawn isHeard={told === `${ALREADY_LOGGED}.`}>
+          {/* Drawn only while the region says it (#1123), which is the
+              whole time a receipt is up: a duplicate's news is "Already
+              logged.", and nothing on the receipt says anything else. */}
+          <Drawn isHeard>
             <Mono step="xs" className="text-muted">
               {ALREADY_LOGGED}
             </Mono>

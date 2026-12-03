@@ -542,7 +542,6 @@ function ImportWatch({
         filename={strip}
         run={data.run}
         units={units}
-        told={region.told}
         onReplace={onReplace}
       />
     );
