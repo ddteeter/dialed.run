@@ -777,6 +777,13 @@ describe("ClosetGrid: what a tile says", () => {
         .getByRole("link", { name: /^Tee/ })
         .querySelector("[data-part='tile-tags']"),
     ).toHaveTextContent(/^\[Generic\]\[Retired\]$/);
+    // CLOSET-04 (#1136): the pills wrap inside the well's inset on both
+    // sides (R55·187/188), never running to the tile's right edge.
+    expect(
+      screen
+        .getByRole("link", { name: /^Tee/ })
+        .querySelector("[data-part='tile-tags']"),
+    ).toHaveClass("absolute", "top-2", "left-2", "right-2", "flex-wrap");
   });
 
   it("tags a piece whose link is still being read [READING], on its own (Design 390.2)", async () => {

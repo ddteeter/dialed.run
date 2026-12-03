@@ -148,7 +148,7 @@ function TileTags({
   return (
     <span
       data-part="tile-tags"
-      className="absolute top-2 left-2 flex flex-wrap gap-1"
+      className="absolute top-2 right-2 left-2 flex flex-wrap gap-1"
     >
       {view.isGeneric ? (
         <TilePill>

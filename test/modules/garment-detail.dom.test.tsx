@@ -1036,7 +1036,9 @@ describe("GarmentDetail: actions", () => {
     const retire = within(actions).getByRole("button", { name: "Retire" });
     expect(retire).toBeVisible();
     const remove = within(actions).getByRole("button", { name: "Delete" });
-    expect(remove).toHaveClass("ml-auto", "underline");
+    // CLOSET-03 (#1136): `target`'s 44 floor would let flex squeeze the
+    // word past the column on a phone; it keeps its own width.
+    expect(remove).toHaveClass("ml-auto", "underline", "shrink-0");
     for (const pill of [edit, retire]) {
       expect(pill).toHaveClass(
         "target",

@@ -545,10 +545,11 @@ function ClearControl({
 
 /**
  * Clear, as board 192 draws it: underlined, so it reads as a control, and
- * a full target whose row is already 44 high.
+ * a full target whose row is already 44 high. Its word sits at the
+ * target's right, so it ends where the track and ANY end (CLOSET-05).
  */
 const CLEAR_CLASS =
-  "target inline-flex items-center text-small font-bold text-ink underline";
+  "target inline-flex items-center justify-end text-small font-bold text-ink underline";
 
 /**
  * WORKS AT's header row: the label at the left, the value and Clear at

@@ -995,7 +995,7 @@ export function GarmentDetail({
           onClick={() => {
             setConfirming("delete");
           }}
-          className="target ml-auto cursor-pointer border-none bg-transparent px-1 text-body text-quiet underline underline-offset-4"
+          className="target ml-auto shrink-0 cursor-pointer border-none bg-transparent px-1 text-body text-quiet underline underline-offset-4"
         >
           Delete
         </button>

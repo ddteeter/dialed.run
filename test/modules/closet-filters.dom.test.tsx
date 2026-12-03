@@ -386,6 +386,9 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
       "font-bold",
       "text-ink",
       "underline",
+      // CLOSET-05 (#1136): its word ends at the rail's right edge, where
+      // the track and ANY end (Round 55 · 192), not 44 in from its left.
+      "justify-end",
     );
   });
 
