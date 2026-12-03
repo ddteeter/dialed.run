@@ -150,7 +150,7 @@ const RUN_FILES_LINE =
   "run-files/ holds the GPX, FIT and TCX files you uploaded, as uploaded.";
 
 /**
- * Everything the ZIP holds: the six CSVs and the README as text, and the
+ * Everything the ZIP holds: the seven CSVs and the README as text, and the
  * photos and run files to copy from R2.
  *
  * Every sheet's rows are built here, each value decided once — a photo
@@ -183,6 +183,7 @@ export function exportFiles(
     entriesSheet,
     kitSheet,
     garmentsSheet,
+    draftsSheet,
     termsSheet,
   } = buildSheets({
     profile: profileRow(data),
@@ -209,6 +210,10 @@ export function exportFiles(
       createdAt: iso(garment.createdAt),
       photo: photo?.name,
     })),
+    drafts: data.drafts.map((draft) => ({
+      url: draft.url,
+      pastedAt: iso(draft.createdAt),
+    })),
     terms: data.terms.map((acceptance) => ({
       version: acceptance.version,
       acceptedAt: iso(acceptance.acceptedAt),
@@ -222,6 +227,7 @@ export function exportFiles(
     csvOf(entriesSheet),
     csvOf(kitSheet),
     csvOf(garmentsSheet),
+    csvOf(draftsSheet),
     csvOf(termsSheet),
   ];
   const readme = [
@@ -245,6 +251,8 @@ export function exportFiles(
     readmeSection(kitSheet),
     "",
     readmeSection(garmentsSheet),
+    "",
+    readmeSection(draftsSheet),
     "",
     readmeSection(termsSheet),
     "",

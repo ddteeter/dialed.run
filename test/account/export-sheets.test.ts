@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildSheets } from "../../src/modules/account/export-build/export-sheets";
 
 /**
- * The export ZIP's six column tables (task 126, ACC-10; round 27 #13),
+ * The export ZIP's seven column tables (task 126, ACC-10; round 27 #13),
  * unit-tested directly against `buildSheets` rather than through
  * `exportFiles`: the "about" sentences and the id columns are static, so
  * they need no seeded data. Every value a column reads is decided on
@@ -22,6 +22,7 @@ const NO_ROWS = {
   entries: [],
   kit: [],
   garments: [],
+  drafts: [],
   terms: [],
 };
 
@@ -50,6 +51,9 @@ describe("buildSheets", () => {
     );
     expect(sheets.garmentsSheet.columns[0]?.about).toBe(
       "the garment's id; kit.csv names it.",
+    );
+    expect(sheets.draftsSheet.about).toBe(
+      "links you pasted that are not in your closet yet.",
     );
     expect(sheets.termsSheet.about).toBe(
       "every version of the terms you accepted, oldest first.",
@@ -82,6 +86,40 @@ describe("buildSheets", () => {
         about:
           "how you accepted it: sign-up when you made your account, page when you pressed Accept on the terms page. Empty for an acceptance recorded before we kept this.",
         values: [undefined, "page"],
+      },
+    ]);
+  });
+
+  it("writes drafts.csv from the drafts it is handed (#1442)", () => {
+    const drafts = [
+      {
+        url: "https://example.test/a",
+        pastedAt: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        url: "https://example.test/b",
+        pastedAt: "2026-12-02T00:00:00.000Z",
+      },
+    ];
+    const { draftsSheet } = buildSheets({ ...NO_ROWS, drafts });
+    expect(draftsSheet.file).toBe("drafts.csv");
+    expect(draftsSheet.rows).toStrictEqual(drafts);
+    expect(
+      draftsSheet.columns.map((column) => ({
+        name: column.name,
+        about: column.about,
+        values: drafts.map((row) => column.value(row)),
+      })),
+    ).toStrictEqual([
+      {
+        name: "url",
+        about: "the product page you pasted.",
+        values: ["https://example.test/a", "https://example.test/b"],
+      },
+      {
+        name: "pasted_at",
+        about: "when you pasted it (UTC).",
+        values: ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"],
       },
     ]);
   });
