@@ -111,6 +111,18 @@ describe("the groups", () => {
     ).toEqual(["Tracksmith[38 pieces]", "Nike[19 pieces]"]);
   });
 
+  it("draws each as 197's card, its count one unbroken token (R62·361.1, #1137)", () => {
+    renderReport();
+    for (const card of cards()) {
+      expect(card).toHaveClass("rounded-card", "border", "border-hairline");
+    }
+    const [tracksmith] = cards();
+    const count = within(tracksmith ?? document.body).getByText(
+      bracketed("38 pieces"),
+    );
+    expect(count).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+
   it("puts the probable name first, in bold", () => {
     renderReport();
     const [tracksmith] = cards();
