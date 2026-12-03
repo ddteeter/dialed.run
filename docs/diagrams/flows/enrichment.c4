@@ -11,10 +11,10 @@ views {
         description 'The products row is the durable marker'
       }
 
-    // source: src/modules/closet/functions.ts createItemFn, updateItemFn, withResolvedProduct (then createItem with data.idempotencyKey); src/modules/closet/service.ts withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/closet/product-link.ts linkTypedGarments, productLinkFor, productLinkHandler
+    // source: src/modules/closet/functions.ts createItemFn, updateItemFn; src/modules/closet/service.ts createItemWithProduct (keyedItem, then withResolvedProduct), withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/closet/product-link.ts linkTypedGarments, productLinkFor, productLinkHandler
     runner -> cf.app.closet.saveGarment 'saves a garment with a brand, a model and a product link' {
       notes '''
-        **Guard: the garment\'s idempotency key, on a create.** A repeat of the save also asks for enrichment again, which the claim below turns into nothing.
+        **Guard: the garment\'s idempotency key, on a create.** A repeat is answered with the piece the first save made before any product is found or made, so it asks for nothing; a repeat whose piece was deleted since is refused, and publishes nothing.
 
         **Guard: only a nameable product.** An empty or listed brand or model, one that normalizes to nothing, or an unconfirmed runner, makes no product and asks for nothing; the garment saves as typed. Confirming the account later links those garments the same way, and that asks for enrichment too. An edit reads the garment as the runner\'s before anything shared is found or made.
 
@@ -69,7 +69,7 @@ views {
       '''
       navigateTo enrichmentRecovery
     }
-    // source: src/modules/closet/functions.ts createItemFn (createItem after withResolvedProduct); src/modules/closet/service.ts createItem, updateItem, assertLinkAllowed
+    // source: src/modules/closet/service.ts createItemWithProduct (createItem after withResolvedProduct), createItem, updateItem, assertLinkAllowed
     runner <- cf.app.closet.saveGarment 'saves the garment and answers' {
       notes '''
         **Timing boundary: the request ends here.** The runner waits for the save, never for the page.

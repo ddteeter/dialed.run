@@ -28,6 +28,7 @@ import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { deniedLinksOf } from "../../safety/rules";
 import {
   createItem,
+  answeredBy,
   keyedItem,
   withResolvedProduct,
   type WardrobeItemRow,
@@ -416,6 +417,17 @@ export async function addDraft(
     const added = await keyedItem(db, userId, draftId);
     if (added === undefined) throw new ControlRefusal(DRAFT_REMOVED);
     return added;
+  }
+  const keyed = { userId, kind: "garment", key: draftId } as const;
+  const target = await keyedTarget(db, keyed);
+  if (target !== undefined) {
+    // Its add landed and its delete did not: the delete is all that is
+    // owed, then the piece answers, or the refusal when it has gone
+    // since. Before the product is resolved, so a late add of a deleted
+    // piece publishes nothing, and a stuck draft cannot stop the bulk add
+    // twice.
+    await deleteDraft(db, userId, draftId);
+    return answeredBy(db, userId, target);
   }
   const garment = await withResolvedProduct(db, submitted, userId);
   const item = await createItem(db, userId, garment, "manual", draftId);

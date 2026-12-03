@@ -10,6 +10,8 @@ import {
 import { primaryCoreDb } from "../../src/env";
 import { chunked } from "../../src/lib/chunked";
 import { newUlid } from "../../src/lib/ids";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { createItem, deleteItem } from "../../src/modules/closet/service";
 import {
   addDraft,
   addFilledDrafts,
@@ -326,9 +328,7 @@ describe("a paste's key (#1407, design 325)", () => {
     await pasteDrafts(primaryCoreDb(), userId, press, reads(), NOW);
 
     const rows = await keyRowsOf(userId);
-    expect(
-      rows.find((row) => row.key === press.idempotencyKey),
-    ).toStrictEqual({
+    expect(rows.find((row) => row.key === press.idempotencyKey)).toStrictEqual({
       kind: "paste",
       key: press.idempotencyKey,
       targetId: "0",
@@ -630,6 +630,28 @@ describe("addDraft", () => {
     ).rejects.toThrow("This draft was removed.");
     expect(await draftsOf(owner)).toHaveLength(1);
     expect(await piecesOf(stranger)).toStrictEqual([]);
+  });
+
+  it("lets a draft go whose add landed and whose piece was deleted since, and adds nothing back", async () => {
+    // The add's piece and key landed, its draft's delete did not, and the
+    // runner then deleted the piece: the draft is done, not owed again.
+    const userId = newUlid();
+    const draftId = await seedDraft(userId, link("a"), "r1");
+    const made = await createItem(
+      primaryCoreDb(),
+      userId,
+      harrier,
+      "manual",
+      draftId,
+    );
+    await deleteItem(primaryCoreDb(), userId, made.id);
+
+    await expect(
+      addDraft(primaryCoreDb(), userId, draftId, harrier),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(await draftsOf(userId)).toStrictEqual([]);
+    expect(await piecesOf(userId)).toStrictEqual([]);
   });
 
   it("refuses a draft removed before its save, and saves nothing", async () => {

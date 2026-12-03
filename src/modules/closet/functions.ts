@@ -41,8 +41,7 @@ import {
 import { closetNearby } from "./nearby";
 import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
 import {
-  createItem,
-  withResolvedProduct,
+  createItemWithProduct,
   deleteItem,
   getItemDetailWithPairs,
   listItems,
@@ -84,13 +83,15 @@ export const createItemFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => newItemInput.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    // Resolved here rather than in the browser: it is a rule about what a
-    // garment *is*, so it belongs where the garment is written and not
-    // somewhere a caller can forget to go. The primary, because whether
+    // The product is resolved on the server rather than in the browser: it
+    // is a rule about what a garment *is*. The primary, because whether
     // the runner is confirmed decides a shared product row (#1324).
-    const client = primaryCoreDb();
-    const garment = await withResolvedProduct(client, data.garment, userId);
-    return createItem(client, userId, garment, "manual", data.idempotencyKey);
+    return createItemWithProduct(
+      primaryCoreDb(),
+      userId,
+      data.garment,
+      data.idempotencyKey,
+    );
   });
 
 export const updateItemFn = createServerFn({ method: "POST" })

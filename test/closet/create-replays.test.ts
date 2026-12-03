@@ -1,13 +1,17 @@
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { wardrobeItems } from "../../src/db/schema-core";
+import { brands, wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import { createItem, deleteItem } from "../../src/modules/closet/service";
+import {
+  createItem,
+  createItemWithProduct,
+  deleteItem,
+} from "../../src/modules/closet/service";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { addAccount, keyRowsOf } from "../feed/helpers";
@@ -121,6 +125,54 @@ describe("createItem's key", () => {
 
     expect(theirs.id).not.toBe(mine.id);
     expect(theirs.userId).toBe(other);
+  });
+});
+
+async function brandsNamed(name: string) {
+  return db()
+    .select({ id: brands.id })
+    .from(brands)
+    .where(eq(brands.name, name));
+}
+
+describe("an Add as the server function makes it", () => {
+  it("resolves no shared product for a late copy after the piece's Delete", async () => {
+    // The first Add, unconfirmed, made no shared rows; confirmed since, a
+    // late copy must not make them for a piece that is gone.
+    const userId = await runner();
+    const key = newUlid();
+    const brand = `Brand${newUlid()}`;
+    const named = garmentSchema.parse({
+      category: "top",
+      name: "Rover",
+      brand,
+    });
+    const made = await createItem(db(), userId, shirt, "manual", key);
+    await deleteItem(db(), userId, made.id);
+
+    await expect(
+      createItemWithProduct(db(), userId, named, key),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(await brandsNamed(brand)).toStrictEqual([]);
+  });
+
+  it("answers a repeat with the piece the first made, and makes a new one with its product", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const brand = `Brand${newUlid()}`;
+    const named = garmentSchema.parse({
+      category: "top",
+      name: "Rover",
+      brand,
+    });
+
+    const first = await createItemWithProduct(db(), userId, named, key);
+    const again = await createItemWithProduct(db(), userId, named, key);
+
+    expect(first.productId).not.toBeNull();
+    expect(again).toStrictEqual(first);
+    expect(await brandsNamed(brand)).toHaveLength(1);
   });
 });
 

@@ -349,7 +349,7 @@ function itemValues(
  * piece has gone since (the page it came from is out of date), since there
  * is nothing to answer with.
  */
-async function answeredBy(
+export async function answeredBy(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string | undefined,
@@ -442,6 +442,24 @@ export async function updateItem(
 ): Promise<WardrobeItemRow> {
   await assertLinkAllowed(garment);
   return updateOwnedItem(db, userId, itemId, garmentRowValues(garment));
+}
+
+/**
+ * An Add as the server function makes it: a key that already made a
+ * piece is answered (or refused, the piece gone) before any shared row is
+ * resolved, so a late copy publishes no brand or product for a piece that
+ * is not there; then the product is resolved and the piece written.
+ */
+export async function createItemWithProduct(
+  db: PrimaryCoreDb,
+  userId: string,
+  submitted: Garment,
+  idempotencyKey: string,
+): Promise<WardrobeItemRow> {
+  const answered = await keyedItem(db, userId, idempotencyKey);
+  if (answered !== undefined) return answered;
+  const garment = await withResolvedProduct(db, submitted, userId);
+  return createItem(db, userId, garment, "manual", idempotencyKey);
 }
 
 /**
