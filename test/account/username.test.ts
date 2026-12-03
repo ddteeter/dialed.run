@@ -636,13 +636,27 @@ describe("claimUsername", () => {
       const userId = await runner({ username: "first_pick" });
       // Tab one showed first_pick; tab two claims second_pick.
       await claimUsername(db, userId, "second_pick", CLEAR, purgePublicPages);
+      const screen = vi.fn<ScreenHandle>(CLEAR);
 
       await expect(
-        claimUsername(db, userId, "first_pick", CLEAR, purgePublicPages, {
+        claimUsername(db, userId, "first_pick", screen, purgePublicPages, {
           shown: "first_pick",
         }),
       ).rejects.toThrow("This changed since the page loaded.");
       expect(await handleOf(userId)).toBe("second_pick");
+      // Refused before it costs a screening call.
+      expect(screen).not.toHaveBeenCalled();
+    });
+
+    it("claims a first pick held to no handle, making the profile row", async () => {
+      const userId = newUlid();
+
+      expect(
+        await claimUsername(db, userId, "first_held", CLEAR, purgePublicPages, {
+          shown: undefined,
+        }),
+      ).toStrictEqual({ kind: "claimed", username: "first_held" });
+      expect(await handleOf(userId)).toBe("first_held");
     });
 
     it("refuses a late first pick once a handle was picked since", async () => {
@@ -727,17 +741,20 @@ describe("claimUsername", () => {
 
       // The first press again, days on: its page showed alpha_one, which
       // the runner holds again.
+      const screen = vi.fn<ScreenHandle>(CLEAR);
       expect(
         await claimUsername(
           db,
           userId,
           "bravo_one",
-          CLEAR,
+          screen,
           purgePublicPages,
           first,
         ),
       ).toStrictEqual({ kind: "claimed", username: "bravo_one" });
       expect(await handleOf(userId)).toBe("alpha_one");
+      // Answered by its key, before it costs a screening call.
+      expect(screen).not.toHaveBeenCalled();
     });
 
     it("keeps the key of a claim that landed, naming nobody", async () => {
