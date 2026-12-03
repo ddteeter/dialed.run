@@ -69,12 +69,12 @@ views {
         Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing.
       '''
     }
-    // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided
+    // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed, isSummaryOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount
     cf.app.ops.owedEmail -> operator 'emails the Desk the alert, and the reminder if it is still undecided' {
       notes '''
         One email to each operator. The request waits in Review until one of them decides it.
 
-        **Guard: still true.** The reminder names its request, and at the send it reads that the request is still pending; one decided since settles unsent.
+        **Guard: still true.** The reminder names its request, and at the send it reads that the request is still pending; one decided since settles unsent. The summary names its requests, goes only while one is still pending, and says how many are.
       '''
     }
     // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
