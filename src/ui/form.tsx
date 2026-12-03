@@ -351,7 +351,16 @@ function FieldGroup({
   }
 >): JSX.Element {
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+    <fieldset
+      // The group's hint describes the group, once (#1128, owner,
+      // 2026-12-03): on each radio it was heard with every one of them,
+      // thirteen times for a color. A message still goes on each radio,
+      // because it corrects the answer.
+      aria-describedby={
+        hint !== undefined && error === undefined ? hintIdFor(name) : undefined
+      }
+      className="m-0 flex flex-col gap-2 border-0 p-0"
+    >
       <FieldShell
         name={name}
         hint={hint}
@@ -1787,7 +1796,8 @@ export function ChoiceList<TOption extends string>(
               {...described(
                 alsoDescribedBy(field(name), props.optionDescribedBy?.(option)),
                 name,
-                { hint, error },
+                // The hint is the fieldset's (see `FieldGroup`).
+                { hint: undefined, error },
               )}
               type="radio"
               value={option}
