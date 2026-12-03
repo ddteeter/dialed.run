@@ -1,31 +1,22 @@
 document
 main
 status
-Garment saved, photo didn't. Try again?
-end of status
 link, Closet
 link, Notifications
-Saved to closet · Top · Half-zip
+paragraph
+Top · Half-zip
+end of paragraph
 heading, Janji Rover Half-zip, level 1
-Photo · optional
-Add a photo
-Flat on the floor works best. JPG, PNG or WebP.
-Add a photo, Photo · optional Flat on the floor works best. JPG, PNG or WebP.
-Photo not added
-Garment saved, photo didn't. Try again?
-Your connection dropped.
-button, Try again
-Pick another
-Pick another
-button, Done
-heading, Already in your closet · Tops, level 2
-list
-listitem, level 1, position 1, set size 1
-Janji Rover Half-zip
-# runs · No verdict yet
-Same name
-end of listitem, level 1, position 1, set size 1
-end of list
+No runs yet
+paragraph
+Untested
+end of paragraph
+button, Wrong?
+Wrong?
+end of button, Wrong?
+link, Edit, Janji Rover Half-zip
+button, Retire, Janji Rover Half-zip
+button, Delete, Janji Rover Half-zip
 end of main
 navigation, Main
 list
