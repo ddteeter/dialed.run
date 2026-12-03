@@ -966,7 +966,11 @@ export async function listItems(
           ? eq(wardrobeItems.category, filters.category)
           : undefined,
       ),
-    );
+    )
+    // The order they were added. Unsaid, it was whichever index the
+    // planner read: a tap list's keys (`<key>:<slug>`) listed its pieces
+    // alphabetically, and P2.5 offers them in this order.
+    .orderBy(sql`${wardrobeItems}.rowid`);
 
   const all = await viewsOf(db, userId, rows);
   const views = all.filter(

@@ -11,6 +11,7 @@ import {
   createItem,
   createItemWithProduct,
   deleteItem,
+  listItems,
 } from "../../src/modules/closet/service";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { beforeNextWriteBatch } from "../before-write-batch";
@@ -197,6 +198,24 @@ describe("the tap list's key", () => {
     ).toStrictEqual([
       `${press.idempotencyKey}:merino-base`,
       `${press.idempotencyKey}:tights`,
+    ]);
+  });
+
+  it("lists the tapped pieces in the order they were added, whatever their keys", async () => {
+    // The keys end in the tap list's slug, so an index on them reads the
+    // pieces alphabetically; the closet and P2.5's offer read them as added.
+    const userId = await runner();
+    await addFromTapList(db(), userId, {
+      keys: ["merino-base", "tights", "beanie"],
+      idempotencyKey: newUlid(),
+    });
+
+    const listing = await listItems(db(), userId);
+
+    expect(listing.items.map((view) => view.item.name)).toStrictEqual([
+      "Merino base layer",
+      "Running tights",
+      "Beanie",
     ]);
   });
 
