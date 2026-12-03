@@ -59,12 +59,14 @@ views {
     opt 'the runner signs in within the week and keeps it' {
       // source: src/modules/account/functions.ts keepAccountFn; src/modules/account/data/deletion.ts keepAccount
       runner -> cf.app.account.keep 'keeps the account'
-      // source: src/modules/account/data/deletion.ts keepAccount, theirsToKeep (db.batch, purgeStartedAt)
+      // source: src/modules/account/data/deletion.ts keepAccount, theirsToKeep (purgeAfter, purgeStartedAt); src/lib/sql/held-delete.ts heldDelete
       cf.app.account.keep -> cf.coreDb 'deletes the claim, only the runner\'s own, if the purge has not started' {
         notes '''
           **Guard: claim, then work.** Once the purge has claimed the account it owns it, and Keep is too late.
 
           **Guard: the runner\'s own.** A claim the Desk made or marked when it closed the account for age is not the runner\'s to keep: a Keep that lands after one leaves it, and reads too late.
+
+          **Guard: the request the page showed.** Keep names the request by the day its week ends. A late Keep, after the runner kept the account and asked again, leaves the new request and is refused: the page changed since it loaded.
         '''
       }
     }
