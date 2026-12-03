@@ -127,6 +127,16 @@ seconds time's parse. So:
 - **Strava reminder timing (PR B).** The reminder's bell row and email
   are timed after its reads, just before their batch, so a list loaded
   while they ran cannot end above it.
+- **A reminder decided at most three times (PR B, as built).** A
+  reminder whose claim lost is decided again from what is there now, by
+  the job calling itself. Only `isClaimed` stopped that, so a claim that
+  never landed (in production a pathological race, under mutation testing
+  any mutant of the stop) decided it forever in one Worker, writing to D1
+  each time: CI's `modules/runs/service` shard lost its runner twice to
+  it. One delivery now decides a reminder at most three times
+  (`REMINDER_DECISIONS`), then throws, and the queue redelivers it (law
+  3). A test makes the claim lose on every decision and sees the job
+  retried with nothing written.
 - **Mark all read (PR B).** A notice raised again keeps its id and takes
   a new `created_at`, so `id` alone cannot bound the list. The bound is
   the row value `(created_at, id)` in the list's own order, and
