@@ -146,7 +146,6 @@ export async function fileCorrection(
     value: filing.value,
     // A refile with no note clears the old one, so NULL rather than omitted.
     note: orSqlNull(note),
-    idempotencyKey: filing.idempotencyKey,
     createdAt: now,
   };
   // A miss on the key is a copy of this press that filed first: this one
@@ -164,6 +163,7 @@ export async function fileCorrection(
         productId: filing.productId,
         userId,
         field: filing.field,
+        idempotencyKey: filing.idempotencyKey,
         ...refiled,
       })
       .onConflictDoUpdate({
@@ -173,6 +173,8 @@ export async function fileCorrection(
           productCorrections.field,
         ],
         targetWhere: sql`${productCorrections.status} = 'waiting'`,
+        // The waiting row keeps its first filing's key: one filed before
+        // the deploy has no row of its own, and a refile's has one.
         set: refiled,
       }),
   ]);

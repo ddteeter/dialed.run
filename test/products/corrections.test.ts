@@ -268,6 +268,24 @@ describe("filing a correction (R48·129)", () => {
     expect(rows.map((row) => row.value)).toStrictEqual(["light"]);
   });
 
+  it("keeps a key a filing before the deploy kept on its row, past a refile under a new one", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const before = newUlid();
+    await file(ada, productId, "weight", "light", { idempotencyKey: before });
+    await core()
+      .delete(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, ada.userId));
+    await file(ada, productId, "weight", "heavy", {
+      idempotencyKey: newUlid(),
+    });
+
+    await file(ada, productId, "weight", "light", { idempotencyKey: before });
+
+    const rows = await rowsOf(ada.userId);
+    expect(rows.map((row) => row.value)).toStrictEqual(["heavy"]);
+  });
+
   it("writes nothing when a copy of the press files while it is on its way", async () => {
     onTestFinished(() => {
       vi.restoreAllMocks();
