@@ -868,6 +868,7 @@ async function askAs(
     blockedRegion?: "MS" | "TN";
     isLimited?: boolean;
     attempt?: TurnstileAttempt;
+    idempotencyKey?: string | undefined;
   }>,
   now: number,
 ) {
@@ -879,6 +880,10 @@ async function askAs(
       attempt: input.attempt ?? ATTEMPT,
       isLimited: input.isLimited ?? false,
       blockedRegion: input.blockedRegion,
+      // A fresh mount's key, as Au5's form sends one, unless the test
+      // names one (or none, as the marketing site's form sends).
+      idempotencyKey:
+        "idempotencyKey" in input ? input.idempotencyKey : newUlid(),
     },
     verifyAs(true).verify,
     asking.sending,
@@ -893,6 +898,17 @@ The ask's link opened, on a deployment that limits or not.
 */
 function confirmAt(token: string, now: number, isLimited = false) {
   return confirmAccessAsk(db, { token, isLimited }, now);
+}
+
+/**
+The address's confirm links counted so far.
+*/
+async function linksCounted(): Promise<number | undefined> {
+  const [row] = await db
+    .select({ count: rateLimits.count })
+    .from(rateLimits)
+    .where(eq(rateLimits.kind, "access-confirm-to"));
+  return row?.count;
 }
 
 describe("requestAccess (Au5)", () => {
@@ -911,6 +927,7 @@ describe("requestAccess (Au5)", () => {
         tokenHash: await confirmTokenHash(token),
         createdAt: 5,
         confirmedAt: NOTHING,
+        idempotencyKey: ANY_STRING,
       },
     ]);
     expect(await db.select().from(accessRequests)).toStrictEqual([]);
@@ -951,6 +968,7 @@ describe("requestAccess (Au5)", () => {
           attempt: ATTEMPT,
           isLimited: true,
           blockedRegion: undefined,
+          idempotencyKey: newUlid(),
         },
         verify,
         asking.sending,
@@ -1061,6 +1079,123 @@ describe("requestAccess (Au5)", () => {
     expect(await db.select().from(accessAsks)).toHaveLength(6);
     expect(asking.mail.sent).toHaveLength(6);
     expect(await db.select().from(rateLimits)).toStrictEqual([]);
+  });
+
+  it.each([true, false])(
+    "keeps one ask, sends one link and counts one for a retry of one request, answering the same (limited: %s)",
+    async (isLimited) => {
+      const asking = askMail();
+      const key = newUlid();
+      const ask = (now: number) =>
+        askAs(
+          asking,
+          { isLimited, idempotencyKey: key, note: String(now) },
+          now,
+        );
+      expect(await ask(5)).toStrictEqual({ status: "sent" });
+      expect(await ask(6)).toStrictEqual({ status: "sent" });
+      expect(await db.select().from(accessAsks)).toMatchObject([
+        { note: "5", createdAt: 5, idempotencyKey: key },
+      ]);
+      expect(asking.mail.sent).toHaveLength(1);
+      expect(await linksCounted()).toBe(isLimited ? 1 : undefined);
+    },
+  );
+
+  it("answers a retry of a visitor's fifth request as sent, spending none of their tries", async () => {
+    const asking = askMail();
+    const ask = (n: number, idempotencyKey = newUlid()) =>
+      askAs(
+        asking,
+        { email: `${String(n)}@x.test`, isLimited: true, idempotencyKey },
+        1000,
+      );
+    for (const n of [1, 2, 3, 4]) await ask(n);
+    const key = newUlid();
+    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(5);
+    expect(asking.mail.sent).toHaveLength(5);
+    const [visitor] = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.kind, "access"));
+    expect(visitor).toStrictEqual({ count: 5 });
+  });
+
+  it("keeps one ask and sends one link for two presses of one request at once", async () => {
+    const asking = askMail();
+    const key = newUlid();
+    const ask = (n: number) =>
+      askAs(
+        asking,
+        {
+          isLimited: true,
+          idempotencyKey: key,
+          attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
+        },
+        5,
+      );
+    expect(await Promise.all([ask(1), ask(2)])).toStrictEqual([
+      { status: "sent" },
+      { status: "sent" },
+    ]);
+    expect(await db.select().from(accessAsks)).toHaveLength(1);
+    expect(asking.mail.sent).toHaveLength(1);
+    expect(await linksCounted()).toBe(1);
+  });
+
+  it("keeps an ask for each address one request's key is sent with", async () => {
+    const asking = askMail();
+    const key = newUlid();
+    await askAs(asking, { email: "sma@x.test", idempotencyKey: key }, 5);
+    await askAs(asking, { email: "sam@x.test", idempotencyKey: key }, 6);
+    const asks = await db
+      .select({ email: accessAsks.email })
+      .from(accessAsks)
+      .orderBy(accessAsks.createdAt);
+    expect(asks).toStrictEqual([
+      { email: "sma@x.test" },
+      { email: "sam@x.test" },
+    ]);
+    expect(asking.mail.sent.map((sent) => sent.to)).toStrictEqual([
+      "sma@x.test",
+      "sam@x.test",
+    ]);
+  });
+
+  it("keeps every request that carries no key, as the marketing site's form sends", async () => {
+    const asking = askMail();
+    for (const now of [5, 6]) {
+      await askAs(asking, { idempotencyKey: undefined, isLimited: true }, now);
+    }
+    expect(await db.select().from(accessAsks)).toMatchObject([
+      { idempotencyKey: NOTHING },
+      { idempotencyKey: NOTHING },
+    ]);
+    expect(asking.mail.sent).toHaveLength(2);
+  });
+
+  it("keeps no ask past the address's links, so the same request the next day is kept and sent", async () => {
+    const asking = askMail();
+    const ask = (n: number, now: number, idempotencyKey = newUlid()) =>
+      askAs(
+        asking,
+        {
+          note: `Ask ${String(n)}.`,
+          attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
+          isLimited: true,
+          idempotencyKey,
+        },
+        now,
+      );
+    for (const n of [1, 2, 3]) await ask(n, 1000);
+    const key = newUlid();
+    expect(await ask(4, 1000, key)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(3);
+    expect(await ask(4, 1000 + 86_400, key)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(4);
+    expect(asking.mail.sent).toHaveLength(4);
   });
 
   it("reports a link that did not send by its surface alone, and answers the same", async () => {
@@ -1318,6 +1453,63 @@ describe("confirmAccessAsk (Au5's link)", () => {
       { note: "Ask 5.", status: "pending", updatedAt: 1001 + 86_400 },
     ]);
   });
+
+  it.each([true, false])(
+    "counts two opens of one link at once as one confirmed ask, and puts one request on D7 (limited: %s)",
+    async (isLimited) => {
+      const asking = askMail();
+      await askAs(asking, { isLimited }, 5);
+      const [token = ""] = tokensSent(asking.mail);
+      const receipt = {
+        status: "confirmed",
+        email: "sam@x.test",
+        isFromBlockedRegion: false,
+      };
+      expect(
+        await Promise.all([
+          confirmAt(token, 6, isLimited),
+          confirmAt(token, 7, isLimited),
+        ]),
+      ).toStrictEqual([receipt, receipt]);
+      const counted = await db
+        .select({ count: rateLimits.count })
+        .from(rateLimits)
+        .where(eq(rateLimits.kind, "access-to"));
+      expect(counted).toStrictEqual(isLimited ? [{ count: 1 }] : []);
+      // One open won: the request is the winner's, and only its.
+      const requests = await db.select().from(accessRequests);
+      const asks = await db.select().from(accessAsks);
+      expect(requests).toMatchObject([
+        { email: "sam@x.test", status: "pending" },
+      ]);
+      expect(asks.map((ask) => ask.confirmedAt)).toStrictEqual(
+        requests.map((request) => request.createdAt),
+      );
+    },
+  );
+
+  it.each([true, false])(
+    "answers an ask the sweep took after the link was read as unknown, writing nothing (limited: %s)",
+    async (isLimited) => {
+      const asking = askMail();
+      await askAs(asking, { isLimited }, 5);
+      const [token = ""] = tokensSent(asking.mail);
+      const batch = db.batch.bind(db);
+      vi.spyOn(db, "batch").mockImplementationOnce(async (items) => {
+        await db.delete(accessAsks);
+        return batch(items);
+      });
+      expect(await confirmAt(token, 6, isLimited)).toStrictEqual({
+        status: "not_found",
+      });
+      expect(await db.select().from(accessRequests)).toStrictEqual([]);
+      const counted = await db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.kind, "access-to"));
+      expect(counted).toStrictEqual([]);
+    },
+  );
 
   it("counts no confirmed ask where the deployment does not limit", async () => {
     const asking = askMail();

@@ -16,6 +16,7 @@ import {
   Mono,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
   useTurnstileToken,
 } from "../../../../ui";
 import type { FieldProps } from "../../../../ui";
@@ -176,7 +177,9 @@ export function withCounter(props: FieldProps, length: number): FieldProps {
 /**
  * Au5 · Request access (task 126, ACC-5; round 26 #20, round 28 #9): an
  * email and a one-line optional note, Turnstile directly above the
- * primary (round 27 #12), and the one receipt.
+ * primary (round 27 #12), and the one receipt. One key for the mount
+ * (law 8b, #1280): a retry after a lost answer keeps one ask and sends
+ * one link. The form is gone once it is sent, so the key never rotates.
  */
 export function RequestAccess({
   siteKey,
@@ -184,18 +187,26 @@ export function RequestAccess({
 }: Readonly<{
   siteKey: string | undefined;
   request: (input: {
-    data: { email: string; note: string; turnstileToken?: string | undefined };
+    data: {
+      email: string;
+      note: string;
+      idempotencyKey: string;
+      turnstileToken?: string | undefined;
+    };
   }) => Promise<AccessRequestResult>;
 }>): JSX.Element {
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   // A token works once: each request takes it, and the widget answers again.
   const turnstile = useTurnstileToken();
+  const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<AccessRequestResult>();
   const form = useFormSubmit({
     schema: requestAccessSchema,
     action: (values) =>
-      request({ data: { ...values, turnstileToken: turnstile.take() } }),
+      request({
+        data: { ...values, idempotencyKey, turnstileToken: turnstile.take() },
+      }),
     successMessage: "Request sent.",
     labels: { email: "Email", note: "Note · optional" },
     onSuccess: setOutcome,

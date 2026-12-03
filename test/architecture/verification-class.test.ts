@@ -515,10 +515,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts confirmDeletionLinkFn": "claim",
   "account/functions.ts confirmEmailFn": "claim",
   "account/functions.ts requestEmailChangeFn": { open: 1408 },
-  "account/functions.ts requestAccessFn": {
-    idempotent:
-      "each press is a fresh unconfirmed ask that reaches nobody until its own link is confirmed",
-  },
+  "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
   "account/functions.ts inviteFromRequestFn": "claim",

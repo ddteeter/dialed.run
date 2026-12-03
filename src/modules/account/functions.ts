@@ -298,6 +298,7 @@ export const requestAccessFn = createServerFn({ method: "POST" })
         ),
         isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
         blockedRegion: blockedRegionOf(getRequest()),
+        idempotencyKey: data.idempotencyKey,
       },
       verifyTurnstileToken,
       {

@@ -1,8 +1,7 @@
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { accessAsks, rateLimits } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { ACCESS_NOTE_MAX } from "../../src/lib/contracts/access";
 import { receiveAccessRequest } from "../../src/modules/account/access";
 import type { AccessEndpointDeps } from "../../src/modules/account/access/access-endpoint";
@@ -16,7 +15,7 @@ import { fakeMail } from "../email/helpers";
  * `POST /api/access-requests` (round 31, design 187) on real D1: the form
  * in, the 303 out, and the row `requestAccess` left behind.
  */
-const db = drizzle(env.DIALED_CORE);
+const db = primaryCoreDb();
 
 const ENDPOINT = "https://app.dialed.run/api/access-requests";
 const SENT = "https://dialed.run/invite/sent";

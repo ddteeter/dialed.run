@@ -10,7 +10,7 @@
  * reads a form, names the host the challenge was solved on, and turns
  * `requestAccess`'s answer into one of round 31's 303s.
  */
-import type { drizzle } from "drizzle-orm/d1";
+import type { PrimaryCoreDb } from "../../../env";
 import { z } from "zod";
 
 import { requestAccessSchema } from "../../../lib/contracts";
@@ -21,8 +21,6 @@ import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
 import { turnstileAttempt } from "../../ops/edge";
 import type { Background } from "../verification";
 import { requestAccess } from "./access";
-
-type Db = ReturnType<typeof drizzle>;
 
 /**
  * M5's fields, form-encoded. The note is optional on the wire because M5
@@ -46,7 +44,7 @@ export interface AccessEndpointDeps {
   /**
   The primary: its abuse limit gates the write (D-123, design 143).
   */
-  readonly db: Db;
+  readonly db: PrimaryCoreDb;
   readonly verify: (attempt: TurnstileAttempt) => Promise<TurnstileVerdict>;
   readonly isLimited: boolean;
   /**
@@ -116,6 +114,8 @@ export async function receiveAccessRequest(
       },
       isLimited: deps.isLimited,
       blockedRegion: blockedRegionOf(request),
+      // M5 sends no key yet (#1462), so each of its requests is new.
+      idempotencyKey: undefined,
     },
     deps.verify,
     deps.mail,

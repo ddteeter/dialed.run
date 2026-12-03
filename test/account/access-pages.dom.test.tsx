@@ -110,7 +110,12 @@ function answeringTurnstile(token: string): void {
 }
 
 type RequestFn = (input: {
-  data: { email: string; note: string; turnstileToken?: string | undefined };
+  data: {
+    email: string;
+    note: string;
+    idempotencyKey: string;
+    turnstileToken?: string | undefined;
+  };
 }) => Promise<AccessRequestResult>;
 
 describe("Au5 · Request access", () => {
@@ -280,6 +285,7 @@ describe("Au5 · Request access", () => {
       data: {
         email: "sam@example.com",
         note: "Duluth.",
+        idempotencyKey: ANY_STRING,
         turnstileToken: "answer",
       },
     });
@@ -340,7 +346,7 @@ describe("Au5 · Request access", () => {
     );
   });
 
-  it("says a Turnstile refusal as NOT SENT, and tries again from the band", async () => {
+  it("says a Turnstile refusal as NOT SENT, and tries again from the band with the same key", async () => {
     const request = vi
       .fn<RequestFn>()
       .mockResolvedValueOnce({ status: "refused" })
@@ -359,13 +365,46 @@ describe("Au5 · Request access", () => {
     expect(band).toHaveTextContent("Not sent");
     expect(band).toHaveTextContent(TURNSTILE_REFUSED);
     expect(request).toHaveBeenLastCalledWith({
-      data: { email: "sam@example.com", note: "", turnstileToken: undefined },
+      data: {
+        email: "sam@example.com",
+        note: "",
+        idempotencyKey: ANY_STRING,
+        turnstileToken: undefined,
+      },
     });
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
       expect(part("check-email")).not.toBeNull();
     });
-    expect(request).toHaveBeenCalledTimes(2);
+    // A retry is the same request (law 8b, #1280): one key for both.
+    const [first, second] = request.mock.calls.map(
+      ([input]) => input.data.idempotencyKey,
+    );
+    expect(second).toBe(first);
+  });
+
+  it("keeps the mount's key across a failed send and its retry", async () => {
+    const request = vi
+      .fn<RequestFn>()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce({ status: "sent" });
+    await renderWithRouter(
+      <RequestAccess siteKey={undefined} request={request} />,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Email"), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+    await waitFor(() => {
+      expect(part("check-email")).not.toBeNull();
+    });
+    const [first, second] = request.mock.calls.map(
+      ([input]) => input.data.idempotencyKey,
+    );
+    expect(second).toBe(first);
   });
 
   it("refuses a bad address on its field, before any round trip", async () => {

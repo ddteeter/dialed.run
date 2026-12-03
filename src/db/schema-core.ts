@@ -627,9 +627,15 @@ export const accessAsks = /*#__PURE__*/ sqliteTable(
     tokenHash: text("token_hash").notNull(),
     createdAt: integer("created_at").notNull(),
     confirmedAt: integer("confirmed_at"),
+    // Law 8b's key, minted when Au5's form mounts, so a retried request
+    // keeps one ask and sends one link (#1280). Scoped to the address the
+    // ask names, the nearest thing a signed-out form has to its user.
+    // `NULL` for an ask the marketing site's form posted, which sends none.
+    idempotencyKey: text("idempotency_key"),
   },
   (t) => [
     uniqueIndex("access_asks_token").on(t.tokenHash),
+    uniqueIndex("access_asks_idempotency").on(t.email, t.idempotencyKey),
     // The account purge forgets a proved address's asks.
     index("access_asks_email").on(t.email),
     // The daily sweep of asks whose link has run out.
@@ -1287,11 +1293,7 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
-    uniqueIndex("idempotency_keys_pk").on(
-      t.userId,
-      t.kind,
-      t.idempotencyKey,
-    ),
+    uniqueIndex("idempotency_keys_pk").on(t.userId, t.kind, t.idempotencyKey),
   ],
 );
 

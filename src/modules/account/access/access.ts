@@ -4,7 +4,7 @@
  * gate `modules/auth` is built with.
  */
 import type { PrimaryCoreDb } from "../../../env";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -17,6 +17,7 @@ import type { BlockedRegion, FormRefusal } from "../../../lib/contracts/access";
 import { confirmTokenHash, newConfirmToken } from "../../../lib/confirm-token";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { TURNSTILE_ACTIONS } from "../../../lib/turnstile-actions";
@@ -115,7 +116,7 @@ export function accessConfirmUrl(origin: string, token: string): string {
  * hash of a fresh token, and its link is sent to the address it names:
  * on a real deployment only within that address's confirm links for the
  * day (`access-confirm-to`), counted in one batch with the ask's
- * conditional insert. Nothing reaches D7 until the link is opened
+ * insert. Nothing reaches D7 until the link is opened
  * (`confirmAccessAsk`).
  *
  * `blockedRegion` is the gate's answer for the request
@@ -125,16 +126,25 @@ export function accessConfirmUrl(origin: string, token: string): string {
  *
  * The link is sent after the answer, like an email change's (SA-L18: it
  * carries a live token, so no outbox row may hold it): a send that fails
- * is reported, and asking again is the retry.
+ * is reported, and asking again from a fresh form is the retry.
+ *
+ * `idempotencyKey` is Au5's form's (law 8b, #1280), minted when it mounts:
+ * a request sent again with it, to the same address, keeps nothing more,
+ * counts nothing more and sends nothing more, and answers the same. A
+ * repeat is found before the visitor's count, so a retry of a fifth
+ * request is not refused as a sixth, and a repeat that races its first
+ * is caught by the ask's guarded insert. The marketing site's form sends
+ * none, and each of its requests is new.
  */
 export async function requestAccess(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{
     email: string;
     note: string;
     attempt: TurnstileAttempt;
     isLimited: boolean;
     blockedRegion: BlockedRegion | undefined;
+    idempotencyKey: string | undefined;
   }>,
   verify: (attempt: TurnstileAttempt) => Promise<TurnstileVerdict>,
   mail: Readonly<{ deps: EmailDeps; background: Background }>,
@@ -142,6 +152,9 @@ export async function requestAccess(
 ): Promise<AccessRequestResult> {
   const verdict = await verify(input.attempt);
   if (!verdict.ok) return { status: "refused" };
+  const email = input.email.toLowerCase();
+  if (await isRepeat(db, email, input.idempotencyKey))
+    return { status: "sent" };
   if (input.isLimited) {
     const visitor = input.attempt.remoteIp ?? "unknown";
     const claim = await claimEmailSend(db, "access", visitor, now);
@@ -150,17 +163,39 @@ export async function requestAccess(
   const { token, hash } = await newConfirmToken();
   const ask = {
     id: newUlid(),
-    email: input.email.toLowerCase(),
+    email,
     note: input.note === "" ? undefined : input.note,
     blockedRegion: input.blockedRegion,
     tokenHash: hash,
     createdAt: now,
+    idempotencyKey: input.idempotencyKey,
   };
-  if (await isAskKept(db, ask, input.isLimited, now)) {
+  const isKept = input.isLimited
+    ? await isCountedAskKept(db, ask, now)
+    : await isAskKept(db, ask);
+  if (isKept) {
     const { background } = mail;
     background.keepAlive(sendConfirmLink(db, ask.email, token, mail));
   }
   return { status: "sent" };
+}
+
+/**
+ * Whether this address already has an ask kept under this key. `NULL`
+ * matches no key, so a request that carries none is never a repeat.
+ */
+async function isRepeat(
+  db: PrimaryCoreDb,
+  email: string,
+  idempotencyKey: string | undefined,
+): Promise<boolean> {
+  const key = orSqlNull(idempotencyKey);
+  const sameKey = and(
+    eq(accessAsks.email, email),
+    eq(accessAsks.idempotencyKey, key),
+  );
+  const earlier = await firstRowWhere(db, accessAsks, sameKey);
+  return earlier !== undefined;
 }
 
 type NewAsk = Readonly<{
@@ -170,35 +205,51 @@ type NewAsk = Readonly<{
   blockedRegion: BlockedRegion | undefined;
   tokenHash: string;
   createdAt: number;
+  idempotencyKey: string | undefined;
 }>;
 
 /**
- * Keep the ask, and say whether its link may go. On a real deployment
- * the address's count and the insert are one batch, and the insert lands
- * only where the count it sits beside allowed it.
+ * Keep the ask, and say whether its link may go. The insert is guarded:
+ * a repeat of a key already kept for the address changes no row and
+ * rolls its batch back, so it counts nothing and its link does not go.
  */
-async function isAskKept(
+async function isAskKept(db: Db, ask: NewAsk): Promise<boolean> {
+  const result = await runGuarded(db, keptAsk(db, ask));
+  return result.ok;
+}
+
+function keptAsk(db: Db, ask: NewAsk) {
+  // No conflict target: the ask's other unique keys are its fresh ULID
+  // and the hash of a fresh 32-byte token, so the one conflict it can
+  // meet is `access_asks_idempotency`, a repeat of its address and key.
+  const insert = db.insert(accessAsks).values(ask).onConflictDoNothing();
+  return guarded(db, insert, "ask-kept");
+}
+
+/**
+ * `isAskKept`, on a real deployment: the address's count follows the
+ * insert in its batch, and the ask is deleted again where that count
+ * refused it, so an ask past the limit is never kept.
+ */
+async function isCountedAskKept(
   db: Db,
   ask: NewAsk,
-  isLimited: boolean,
   now: number,
 ): Promise<boolean> {
-  if (!isLimited) {
-    await db.insert(accessAsks).values(ask);
-    return true;
-  }
-  const allowed = limitAllowed("access-confirm-to", ask.email);
-  const [counted] = await db.batch([
+  const refused = not(limitAllowed("access-confirm-to", ask.email));
+  // batch-unguarded -- it deletes only an ask the count before it
+  // refused, and an allowed ask is meant to stay
+  const unkept = db
+    .delete(accessAsks)
+    .where(and(eq(accessAsks.id, ask.id), refused));
+  const result = await runGuarded(db, [
+    ...keptAsk(db, ask),
     countLimit(db, "access-confirm-to", ask.email, now),
-    // batch-unguarded -- an ask the limit refuses is not kept, and the
-    // count beside it is the limit's own record of the try either way
-    db
-      .insert(accessAsks)
-      .select(
-        sql`SELECT ${ask.id}, ${ask.email}, ${orSqlNull(ask.note)}, ${orSqlNull(ask.blockedRegion)}, ${ask.tokenHash}, ${ask.createdAt}, NULL WHERE ${allowed}`,
-      ),
+    unkept,
   ]);
-  return limitClaimOf("access-confirm-to", counted).isAllowed;
+  return (
+    result.ok && limitClaimOf("access-confirm-to", result.results[2]).isAllowed
+  );
 }
 
 async function sendConfirmLink(
@@ -249,8 +300,11 @@ export type AccessConfirmResult =
  * one past them changes nothing and answers the same receipt.
  *
  * A link works for `ACCESS_CONFIRM_S` from its ask, and past them answers
- * as an unknown link. A second open of a confirmed link answers the same
- * receipt and writes nothing.
+ * as an unknown link. A second open of a link answers the same receipt
+ * and writes nothing, whether it comes later or at the same time (a mail
+ * scanner and the runner, a double press): the confirm is guarded on the
+ * ask being unconfirmed, and the count and the request follow it in its
+ * batch, so only the open that confirms counts (#1279, #1411).
  */
 export async function confirmAccessAsk(
   db: PrimaryCoreDb,
@@ -270,21 +324,40 @@ export async function confirmAccessAsk(
     email: ask.email,
     isFromBlockedRegion: ask.blockedRegion !== null,
   } as const;
-  if (ask.confirmedAt !== null) return receipt;
-  const confirmed = db
-    .update(accessAsks)
-    .set({ confirmedAt: now })
-    .where(eq(accessAsks.id, ask.id));
-  if (input.isLimited) {
-    await db.batch([
-      confirmed,
-      countLimit(db, "access-to", ask.email, now),
-      upsertRequest(db, ask, limitAllowed("access-to", ask.email), now),
-    ]);
-  } else {
-    await db.batch([confirmed, upsertRequest(db, ask, sql`1`, now)]);
-  }
-  return receipt;
+  const theAsk = eq(accessAsks.id, ask.id);
+  // Two guards, so a miss says which: the ask is gone (the daily sweep, or
+  // the account purge, since the read), or another open confirmed it.
+  // The first writes nothing new: it only finds the ask.
+  const held = guarded(
+    db,
+    db
+      .update(accessAsks)
+      .set({ confirmedAt: sql`${accessAsks.confirmedAt}` })
+      .where(theAsk),
+    "ask-gone",
+  );
+  const unconfirmed = and(theAsk, isNull(accessAsks.confirmedAt));
+  const confirmed = guarded(
+    db,
+    db.update(accessAsks).set({ confirmedAt: now }).where(unconfirmed),
+    "ask-confirmed",
+  );
+  const result = await (input.isLimited
+    ? runGuarded(db, [
+        ...held,
+        ...confirmed,
+        countLimit(db, "access-to", ask.email, now),
+        upsertRequest(db, ask, limitAllowed("access-to", ask.email), now),
+      ])
+    : runGuarded(db, [
+        ...held,
+        ...confirmed,
+        upsertRequest(db, ask, sql`1`, now),
+      ]));
+  // Confirmed now or by another open (nothing more written): the receipt.
+  return result.ok || result.missed === "ask-confirmed"
+    ? receipt
+    : { status: "not_found" };
 }
 
 /**

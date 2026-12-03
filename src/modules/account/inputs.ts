@@ -41,14 +41,6 @@ export const accessConfirmInput = z.object({
 export { changeEmailSchema as changeEmailInput } from "../../lib/contracts";
 
 /**
- * Au5's request as the server takes it: the form's fields and the
- * Turnstile token the widget handed the form.
- */
-export const requestAccessInput = requestAccessSchema.extend({
-  turnstileToken: turnstileTokenSchema,
-});
-
-/**
  * D7's New code (undrawn beyond "a label, a uses limit"): the label names
  * who it is for, and the limit is a whole number from 1 to 100.
  */
@@ -64,7 +56,7 @@ export const newInviteSchema = z.object({
 
 /**
  * A user-initiated create's key (law 8b), minted when the control mounts
- * and resent on a retry of that press. One field, so the two creates here
+ * and resent on a retry of that press. One field, so the creates here
  * cannot disagree about what a key is.
  */
 const idempotentPress = z.object({
@@ -72,6 +64,15 @@ const idempotentPress = z.object({
 });
 
 export const newInviteInput = newInviteSchema.extend(idempotentPress.shape);
+
+/**
+ * Au5's request as the server takes it: the form's fields, the Turnstile
+ * token the widget handed the form, and the form's key (#1280).
+ */
+export const requestAccessInput = requestAccessSchema.extend({
+  turnstileToken: turnstileTokenSchema,
+  ...idempotentPress.shape,
+});
 
 /**
 One request or one code, by id — D7's row actions.
