@@ -12,7 +12,7 @@ fixes its screens' share, and builds the shared half of #1123 that lanes
 
 - **Heard once (#1123, owner's call 2026-12-03).** A sentence the status
   region says is not also read from the screen. New `src/ui/heard-once.tsx`:
-  `Drawn`, a span that is `aria-hidden` while `heard` is true. `heard` is
+  `Drawn`, a span that is `aria-hidden` while `isHeard` is true. `isHeard` is
   `status === sentence`, so a region that clears on the first input
   (R-179) hands the drawn copy back to the reader. `FailureBand` and its
   two cases take `isHeard`, hiding the kicker and message and never Try
@@ -79,6 +79,6 @@ fixes its screens' share, and builds the shared half of #1123 that lanes
 
 ## Open questions
 
-Wording is the owner's, asked in one dialog: Review's photo alt, the said
-Desk ages and due clock, X2's sentence and h1, and the Desk's heard heads.
-Each is built on the issue's proposal meanwhile.
+Answered by the owner, 2026-12-03 (one dialog; each answer is on its issue):
+the issues' proposals for #1122, #1124 (with "waiting" on Review), #1121
+and #1128 ("From reports.", "probable spelling").
