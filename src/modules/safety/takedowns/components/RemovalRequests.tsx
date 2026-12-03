@@ -121,6 +121,17 @@ const HOLD_WORDS: Readonly<Record<HoldState, string>> = {
 };
 
 /**
+ * Each hold as a heard head says it: a phrase of its own, after the
+ * source's (#1128).
+ */
+const SAID_HOLDS: Readonly<Record<HoldState, string>> = {
+  held: "Hidden.",
+  confirm: "Unconfirmed.",
+  valve: "Valve shut.",
+  blocked: "Blocked.",
+};
+
+/**
 A request needs no state to be returned to: focus is all it takes.
 */
 function ignoreRow(): void {
@@ -362,8 +373,9 @@ function requestHeard({
       ? "link"
       : `${subject.subjectType} · ${shortId(subject.subjectId)}`;
   const whose = owner === undefined ? "" : ` · @${owner}`;
-  const hold = holdState === undefined ? "" : ` ${HOLD_WORDS[holdState]}`;
-  return `${named}${whose} via /takedown${hold}`;
+  const hold = holdState === undefined ? "" : ` ${SAID_HOLDS[holdState]}`;
+  // #1128 (owner, 2026-12-03): the source is a phrase of its own.
+  return `${named}${whose}. From the takedown form.${hold}`;
 }
 
 /**

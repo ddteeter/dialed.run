@@ -28,13 +28,13 @@ type Props = Parameters<typeof ReviewQueue>[0];
 /**
  * A row's head strip, the button that opens it, by the name its head
  * starts with: the strip also carries the row's summary and age
- * (R55·197). The head is heard without its brackets (D-150), so a name
- * ends where the next word is not a further ` · ` part of the head, and
- * cannot match a longer one by prefix.
+ * (R55·197). The head is heard without its brackets (D-150), as one
+ * sentence before its source's phrase (#1128), so a name ends at that
+ * sentence's full stop and cannot match a longer head by prefix.
  */
 function rowNamed(head: string): RegExp {
   const escaped = head.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-  return new RegExp(`^${escaped} (?!· )`, "u");
+  return new RegExp(String.raw`^${escaped}\. `, "u");
 }
 
 function row(overrides: Partial<QueueRow> = {}): QueueRow {
@@ -1071,7 +1071,7 @@ describe("what a row tells the reviewer", () => {
     expect(head).toHaveAttribute("aria-hidden", "true");
     expect(head?.nextElementSibling).toHaveClass("sr-only");
     expect(head?.nextElementSibling?.textContent).toBe(
-      "photo · p-1 · @nightrun_nico_ferreira classifier",
+      "photo · p-1 · @nightrun_nico_ferreira. From the classifier.",
     );
     expect(head).toHaveClass("block", "wrap-anywhere", "desk:truncate");
     // One run of inline text: below desk a break drawn only there parts
@@ -1159,7 +1159,7 @@ describe("what a row tells the reviewer", () => {
     renderQueue([row(), row({ id: "b", subjectId: "e-2" })]);
     const closed = screen.getByRole("button", { expanded: false });
     expect(closed).toHaveAccessibleName(
-      "entry · e-2 reports 3 people · The photo shows someone inappropriately 0m",
+      "entry · e-2. From reports. 3 people · The photo shows someone inappropriately 0m",
     );
     // The fold's mark is drawn, not said (R56·244.2): ▸ closed, ▾ open.
     const open = screen.getByRole("button", { expanded: true });

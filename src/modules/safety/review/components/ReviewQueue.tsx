@@ -88,6 +88,19 @@ const SOURCE_TAGS: Readonly<Record<ReviewSource, string>> = {
 };
 
 /**
+ * Each source tag as a heard row head says it: a phrase of its own after
+ * the head's sentence, not run into it (#1128, owner 2026-12-03: "entry ·
+ * 01HX… · @maya. From reports.").
+ */
+const SAID_SOURCES: Readonly<Record<ReviewSource, string>> = {
+  reports: "From reports.",
+  classifier: "From the classifier.",
+  fingerprint: "Held on upload.",
+  unscreened: "Not screened in a day.",
+  missing_file: "File missing.",
+};
+
+/**
  * Why a stuck photo is here (D-157, design 167), where a reported row
  * lists what the reporters said: nobody reported it, and "Nobody reported
  * this" would leave the reviewer guessing why they are looking. The two
@@ -550,7 +563,7 @@ brackets and no break.
 function rowHeard(row: QueueRow, label: string): string {
   const { owner } = row.subject;
   const whose = owner === undefined ? "" : ` · @${owner}`;
-  return `${rowKind(row)} · ${headName(row, label)}${whose} ${SOURCE_TAGS[row.source]}`;
+  return `${rowKind(row)} · ${headName(row, label)}${whose}. ${SAID_SOURCES[row.source]}`;
 }
 
 const NO_BREAK_SPACE = String.fromCodePoint(0xa0);
