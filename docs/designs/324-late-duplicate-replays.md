@@ -112,12 +112,13 @@ seconds time's parse. So:
   report's batch, held to this report having landed. A repeat filing is
   still dropped before anything is written, so a late duplicate after
   an Unblock blocks nothing (a test pins it; #1468 closed).
-- **Not here:** #1406's deletion-link send is 25b's (lane 25b).
+- **Not here:** #1406's deletion-link send, which lane 25b built in
+  #1477 (design 323).
 
 ## Contract touches
 
-- Schema (additive, core **0009_add_invite_code_revision**; generated as
-  0006 on this branch and renumbered at the rebase, law 11):
+- Schema (additive, core **0009_add_invite_code_revision**, on 25a's
+  0008, law 11):
   `invite_codes.revision integer NOT NULL DEFAULT 0`, and the three new
   `kind` values (no SQL).
 - `eslint/table-owners.ts`, `DIRECTION_LISTS.floor` and one
@@ -146,9 +147,8 @@ flow.
 
 ## Issues
 
-- PR A (this branch): closes #1405, #1418 and #1472, and builds #1406
-  but for the deletion-link send (25b's). #1406 closes with whichever of the two
-  lands second.
+- PR A (this branch): closes #1405, #1418, #1472 and #1406, whose
+  deletion-link send landed first in #1477.
 - PR B (`fix/w25-account-replays`): closes #1408.
 
 ## Decided
