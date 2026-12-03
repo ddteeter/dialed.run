@@ -131,7 +131,10 @@ export function closetSearch(search: Record<string, unknown>): ClosetSearch {
  */
 export const newItemInput = z.object({
   garment: garmentSchema,
-  idempotencyKey: ulidSchema.optional(),
+  // Required (#1409, design 325): F's add mints it as it mounts
+  // (`AddPiece`). A tab open across the deploy that sends none is refused
+  // here, and a reload mints one, as designs 322 and 324 do.
+  idempotencyKey: ulidSchema,
 });
 
 export const updateItemInput = z.object({

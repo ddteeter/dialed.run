@@ -97,12 +97,15 @@ describe("nearbyInput", () => {
 describe("newItemInput", () => {
   const garment = { category: "top", name: "Rover Half-Zip" };
 
-  it("needs a garment, and takes an idempotency key with it", () => {
-    expect(newItemInput.safeParse({ garment }).success).toBe(true);
+  it("needs a garment and an idempotency key (#1409)", () => {
     expect(
       newItemInput.safeParse({ garment, idempotencyKey: newUlid() }).success,
     ).toBe(true);
-    expect(newItemInput.safeParse({}).success).toBe(false);
+    // A tab open across the deploy sends none, and a reload mints one.
+    expect(newItemInput.safeParse({ garment }).success).toBe(false);
+    expect(newItemInput.safeParse({ idempotencyKey: newUlid() }).success).toBe(
+      false,
+    );
   });
 
   it("refuses a key that is not a ULID", () => {

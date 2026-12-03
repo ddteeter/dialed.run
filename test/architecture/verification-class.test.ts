@@ -538,7 +538,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["changePasswordSchema", "currentPassword"],
   },
   // ---- closet
-  "closet/functions.ts createItemFn": { open: 1409 },
+  // Its key outlives the piece (design 325), so a late Add after a
+  // Delete makes nothing.
+  "closet/functions.ts createItemFn": { key: "newItemInput" },
   "closet/functions.ts updateItemFn": {
     idempotent: "the runner's own garment, written whole as sent",
   },
@@ -551,7 +553,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "closet/functions.ts deleteItemFn": {
     idempotent: "deletes by id, and a deleted garment can't come back",
   },
-  "closet/functions.ts addFromTapListFn": { open: 1407 },
+  "closet/functions.ts addFromTapListFn": { key: "tapListSelectionSchema" },
   "closet/functions.ts uploadPhotoFn": { open: 1407 },
   "closet/functions.ts removePhotoFn": { open: 1407 },
   // Drafts (design 319). A paste is insert-once on its link

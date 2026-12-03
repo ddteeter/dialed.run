@@ -6,6 +6,7 @@ import {
   AddPiece,
   type AddPieceProps,
 } from "../../src/modules/closet/components/AddPiece";
+import { ulidSchema } from "../../src/lib/ids";
 import { DENIED_LINK } from "../../src/modules/closet/link-copy";
 import { SECONDARY_PILL } from "../../src/ui";
 import type { LinkRead } from "../../src/modules/enrichment/link-reads";
@@ -22,7 +23,9 @@ type Read = AddPieceProps["read"];
 type Poll = AddPieceProps["poll"];
 
 function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
-  const save = vi.fn(() => Promise.resolve({ id: "01ITEM" }));
+  const save = vi.fn<AddPieceProps["form"]["save"]>(() =>
+    Promise.resolve({ id: "01ITEM" }),
+  );
   render(
     <AddPiece
       read={read}
@@ -296,6 +299,27 @@ describe("F from the first step", () => {
 
     expect(await linkBox()).toHaveValue("https://shop.example.com/p");
     expect(band()).not.toBeNull();
+  });
+});
+
+describe("the add's key (#1409, design 325)", () => {
+  it("saves with one key a mount, and resends it on Try again", async () => {
+    const { save } = renderAdd(vi.fn<Read>());
+    save.mockRejectedValueOnce(new Error("D1 is down"));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add by hand" }));
+    await user.type(await screen.findByLabelText("Model / name"), "Plain tee");
+    await user.click(screen.getByRole("radio", { name: "Half-zip" }));
+
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    const [first, retry] = save.mock.calls.map(([, key]) => key);
+    expect(ulidSchema.safeParse(first).success).toBe(true);
+    expect(retry).toBe(first);
   });
 });
 

@@ -22,7 +22,6 @@ import {
   bellStateFn,
   viewerZoneFn,
 } from "../../modules/notifications/functions";
-import { useIdempotencyKey } from "../../ui";
 
 export const Route = createFileRoute("/closet/new")({
   // D-102's name for the page, in round 30 #4b's words.
@@ -47,7 +46,6 @@ async function handleBrandInput(prefix: string) {
 
 function NewGarmentPage() {
   const navigate = useNavigate();
-  const { idempotencyKey, rotate } = useIdempotencyKey();
   const { nearby, units, bell, zone } = Route.useLoaderData();
 
   return (
@@ -63,10 +61,9 @@ function NewGarmentPage() {
           tempUnit: units.temp,
           back: <BackToCloset />,
           rail: { nearby, reread: closetNearbyFn },
-          save: async (garment) =>
+          save: async (garment, idempotencyKey) =>
             createItemFn({ data: { garment, idempotencyKey } }),
           onSaved: async (created) => {
-            rotate();
             await navigate({
               to: "/closet/$itemId",
               params: { itemId: created.id },
