@@ -16,10 +16,8 @@ import type { TurnstileAction } from "../../../lib/turnstile-actions";
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { siteverifyUrl } from "./siteverify";
 import { captureException } from "../sentry";
-
-const SITEVERIFY_URL =
-  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /**
 Law 4: every outbound fetch is bounded.
@@ -131,6 +129,7 @@ export async function verifyTurnstile(
   secret: string | undefined,
   { token, remoteIp, hostname, action }: TurnstileAttempt,
   fetchImpl: typeof fetch = fetch,
+  verifyUrl: string = siteverifyUrl(undefined),
 ): Promise<TurnstileVerdict> {
   if (secret === undefined || secret === "") return refuse("missing-secret");
   if (token === undefined || token === "" || token.length > MAX_TOKEN_LENGTH) {
@@ -141,7 +140,7 @@ export async function verifyTurnstile(
   let response: Response;
   let payload: unknown;
   try {
-    response = await fetchImpl(SITEVERIFY_URL, {
+    response = await fetchImpl(verifyUrl, {
       method: "POST",
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -185,7 +184,12 @@ const OUR_FAULT: ReadonlySet<TurnstileRefusal> = new Set([
 export async function verifyTurnstileToken(
   attempt: TurnstileAttempt,
 ): Promise<TurnstileVerdict> {
-  const verdict = await verifyTurnstile(env.TURNSTILE_SECRET_KEY, attempt);
+  const verdict = await verifyTurnstile(
+    env.TURNSTILE_SECRET_KEY,
+    attempt,
+    fetch,
+    siteverifyUrl(env.TURNSTILE_VERIFY_ORIGIN),
+  );
   reportIfOurs(verdict);
   return verdict;
 }

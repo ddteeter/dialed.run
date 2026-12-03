@@ -73,6 +73,11 @@ declare namespace Cloudflare {
     /** Turnstile's public site key (125, OPS-5), handed to the widget by a
      * loader. A var, not a secret: it is printed into the page. */
     TURNSTILE_SITE_KEY?: string;
+    /** Set only by e2e, which answers siteverify on this machine (#1501);
+     * Cloudflare's origin otherwise, and for any origin that is not
+     * loopback (`ops/edge/turnstile.ts`'s `siteverifyUrl`). No deployment
+     * sets it, which `test/ops/turnstile.test.ts` holds. */
+    TURNSTILE_VERIFY_ORIGIN?: string;
     /** The app's public origin, `https://…` in production (125, OPS-4).
      * Better Auth builds its callbacks from it, and its scheme decides the
      * `__Host-` cookie prefix. A var in wrangler.jsonc, set by the
