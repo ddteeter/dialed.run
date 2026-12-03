@@ -135,12 +135,15 @@ function ReportedPhotos({
   const [first, ...rest] = keys;
   if (first === undefined) return undefined;
   // R58·275: the first fills the photo column at its own ratio; the
-  // entry's other photos are 96 squares in a row under it, 8 apart.
+  // entry's other photos are 96 squares in a row under it, 8 apart. One
+  // neutral alt for every photo on Review (#1122, owner 2026-12-03): a row
+  // held by the classifier or for a missing file was never reported. No
+  // "photo" in it: a reader already says "image" (img-redundant-alt).
   return (
     <>
       <img
         src={reviewPhotoSrc(first)}
-        alt="Reported"
+        alt="Under review"
         data-part="reported-photo"
         className="h-auto w-full border border-hairline"
       />
@@ -150,7 +153,7 @@ function ReportedPhotos({
             <img
               key={key}
               src={reviewPhotoSrc(key)}
-              alt="Reported"
+              alt="Under review"
               className="size-24 border border-hairline object-cover"
             />
           ))}
@@ -177,7 +180,7 @@ function GarmentPhoto({
       >
         <img
           src={reviewPhotoSrc(photoKey)}
-          alt="Reported garment"
+          alt="Garment under review"
           className="h-full w-full object-contain"
         />
       </span>

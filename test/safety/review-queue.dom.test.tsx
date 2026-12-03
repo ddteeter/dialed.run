@@ -484,7 +484,9 @@ describe("deciding", () => {
       "garment photo · g-1 · @k_lopes [classifier]",
     ]);
     expect(screen.getAllByText(sourceTag("classifier"))).toHaveLength(1);
-    const photo = screen.getByRole("img", { name: "Reported garment" });
+    const photo = screen.getByRole("img", {
+      name: "Garment under review",
+    });
     expect(photo).toHaveAttribute(
       "src",
       "/desk/review-photo/items/u/g-1/v1/card.webp",
@@ -557,7 +559,7 @@ describe("deciding", () => {
         .closest("[data-part='row-head']"),
     ).not.toBeNull();
     // R58·275: one photo fills the photo column at its own ratio.
-    expect(screen.getByRole("img", { name: "Reported" })).toHaveClass(
+    expect(screen.getByRole("img", { name: "Under review" })).toHaveClass(
       "w-full",
       "h-auto",
     );
@@ -576,7 +578,9 @@ describe("deciding", () => {
       }),
     ]);
 
-    const [first, ...rest] = screen.getAllByRole("img", { name: "Reported" });
+    const [first, ...rest] = screen.getAllByRole("img", {
+      name: "Under review",
+    });
     expect(first).toHaveAttribute("data-part", "reported-photo");
     expect(first).toHaveClass("w-full", "h-auto");
     expect(first?.getAttribute("src")).toContain("entries/u/e/1");
@@ -1318,7 +1322,7 @@ describe("the subject itself", () => {
     // queue is hidden precisely because somebody reported it, so the
     // ordinary route refuses it — pointing at that one would give a
     // reviewer a broken image on the subject that most needs looking at.
-    const photo = screen.getByRole("img", { name: "Reported" });
+    const photo = screen.getByRole("img", { name: "Under review" });
     expect(photo).toHaveAttribute(
       "src",
       "/desk/review-photo/entries/u-1/e-1/p-1",
@@ -1335,7 +1339,9 @@ describe("the subject itself", () => {
 
     // A kit posted as two photos is one thing to judge, and judging half
     // of it is judging something else.
-    expect(screen.getAllByRole("img", { name: "Reported" })).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Under review" })).toHaveLength(
+      2,
+    );
   });
 
   it("names a runner or a product instead of its id", () => {
@@ -1368,7 +1374,7 @@ describe("the subject itself", () => {
     // An empty frame on a profile row reads as an image that failed to
     // load, which is a different problem from the one being reviewed.
     expect(
-      screen.queryByRole("img", { name: "Reported" }),
+      screen.queryByRole("img", { name: "Under review" }),
     ).not.toBeInTheDocument();
 
     // And no empty container either. The row is a flex column with a gap,
@@ -1426,7 +1432,7 @@ describe("a photo still pending a day after upload (D-157)", () => {
     // Not a reported row: no count of people, no "Nobody reported this".
     expect(screen.queryByText(/Nobody reported this/)).toBeNull();
     expect(screen.queryByText(bracketed("0 people"))).toBeNull();
-    expect(screen.getByRole("img", { name: "Reported" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "Under review" })).toHaveAttribute(
       "src",
       "/desk/review-photo/entries/u-1/e-1/p-7",
     );
@@ -1442,7 +1448,7 @@ describe("a photo still pending a day after upload (D-157)", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("img", { name: "Reported" }),
+      screen.queryByRole("img", { name: "Under review" }),
     ).not.toBeInTheDocument();
   });
 
