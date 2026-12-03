@@ -16,7 +16,18 @@
  * alerted only through the valve's hourly email is reminded of the same
  * way, by a count (`isOneByOne` false).
  */
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -24,8 +35,10 @@ import {
   reviewQueue,
   takedownRequests,
 } from "../../../db/schema-core";
+import { inJsonList } from "../../../lib/sql/json-list";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { RemovalRef } from "../../../lib/sql/outbox";
+import { counted } from "../limits";
 import { REMOVAL_DUE_SECONDS } from "../rules";
 import { reportsOnQueueRow } from "./reports";
 import { firstReportHidingAtOnce } from "../review";
@@ -162,5 +175,24 @@ export function isRemovalUndecided(db: Db, ref: RemovalRef): Promise<boolean> {
     reviewQueue,
     reviewQueue.id,
     and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED, sameOpening),
+  );
+}
+
+/**
+ * How many of a reminder summary's requests are still undecided (#1467):
+ * the count it says when it is sent, and none left means it is not sent.
+ * One read, its ids bound as one JSON list, so a summary of more than
+ * D1's 100 bound parameters still counts in one statement.
+ */
+export async function undecidedRequestCount(
+  db: Db,
+  requests: readonly string[],
+): Promise<number> {
+  const ofTheSummary = inJsonList(takedownRequests.id, requests);
+  return counted(
+    await db
+      .select({ n: count() })
+      .from(takedownRequests)
+      .where(and(ofTheSummary, REQUEST_UNDECIDED)),
   );
 }

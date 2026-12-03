@@ -86,7 +86,11 @@ export async function oweRemindersSince(
     where: sql`${cronCheckpoints.cronName} = ${REMOVAL_REMINDERS} and ${cronCheckpoints.lastRunAt} = ${now}`,
   };
   const oneByOne = ownReminders(due);
-  const quieted = due.length - oneByOne.length;
+  // Every report is reminded of one by one, so the rest are requests, the
+  // soonest due first.
+  const quieted = due
+    .filter((removal) => !oneByOne.includes(removal))
+    .map((removal) => removal.ref.id);
   const reminders = oneByOne.flatMap((removal) =>
     adminUserIds().map((userId) =>
       outboxInsertWhere(
@@ -100,7 +104,7 @@ export async function oweRemindersSince(
             },
             `removal_reminder:${removal.key}:${userId}`,
             // Checked again at the send (#1419): decided since, it goes unsent.
-            removal.ref,
+            { removal: removal.ref },
           ),
         ),
         claimed,
@@ -109,7 +113,7 @@ export async function oweRemindersSince(
     ),
   );
   const summaries =
-    quieted === 0
+    quieted.length === 0
       ? []
       : adminUserIds().map((userId) =>
           outboxInsertWhere(
@@ -145,17 +149,19 @@ function clockHour(now: number): string {
 }
 
 /**
- * One operator's summary of the `count` requests that did not alert one
- * by one and reached 40 hours in this firing's hour, keyed by that hour.
+ * One operator's summary of the `requests` that did not alert one by one
+ * and reached 40 hours in this firing's hour, keyed by that hour. It
+ * names them, so the send counts the ones still undecided (#1467).
  */
-function summaryOwed(userId: string, count: number, now: number) {
+function summaryOwed(userId: string, requests: readonly string[], now: number) {
   return oweOutbox(
     operatorEmailMessage(
       {
         to: { userId },
-        template: { kind: "removal_reminder_summary", count },
+        template: { kind: "removal_reminder_summary", count: requests.length },
       },
       `removal_reminder_summary:${clockHour(now)}:${userId}`,
+      { requests },
     ),
   );
 }

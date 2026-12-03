@@ -36,7 +36,10 @@ import type {
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { PayloadOf } from "../../../lib/sql/outbox";
 import { isReminderStillOwed } from "../../runs";
-import { isRemovalUndecided } from "../../safety/reports";
+import {
+  isRemovalUndecided,
+  undecidedRequestCount,
+} from "../../safety/reports";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -234,6 +237,17 @@ const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
 const isRemovalOwed: StillTrue<"removal_reminder"> = async (db, { removal }) =>
   removal === undefined || (await isRemovalUndecided(db, removal));
 
+/**
+ * A reminder summary is owed while one request it counts is still
+ * undecided (#1467); the handler sends it with the count still undecided
+ * (`owed-email.ts`). One owed with no requests (an earlier deploy's) goes
+ * as owed.
+ */
+const isSummaryOwed: StillTrue<"removal_reminder_summary"> = async (
+  db,
+  { requests },
+) => requests === undefined || (await undecidedRequestCount(db, requests)) > 0;
+
 const STILL_TRUE: {
   readonly [K in EmailKind]: "always" | StillTrue<K>;
 } = {
@@ -258,7 +272,7 @@ const STILL_TRUE: {
   removal_request_received: "always",
   removal_request_decided: "always",
   removal_reminder: isRemovalOwed,
-  removal_reminder_summary: "always",
+  removal_reminder_summary: isSummaryOwed,
   takedown_valve: "always",
   export_ready: isExportLive,
 };

@@ -138,10 +138,15 @@ async function reopened(hours: {
   return subjectId;
 }
 
+function byText(a: string, b: string): number {
+  return a.localeCompare(b);
+}
+
 const owedEmail = z.object({
   dedupeKey: z.string(),
   email: z.object({ to: z.unknown(), template: z.unknown() }),
   removal: z.unknown().optional(),
+  requests: z.array(z.string()).optional(),
 });
 
 async function reminders() {
@@ -324,31 +329,39 @@ describe("the 40-hour reminder", () => {
 
   it("reminds of the requests that did not alert one by one in one summary an operator, however many", async () => {
     for (let index = 0; index < 10; index += 1) await request(41);
-    await request(41, { holdState: "valve", alertedAt: undefined });
-    await request(41.5, { holdState: "valve", alertedAt: undefined });
-    // Held a subject already out of view past the hour's allowance.
-    await request(41, { alertedAt: undefined, heldAt: NOW - 41 * HOUR });
+    const quieted = [
+      // The soonest due first, as the summary names them.
+      await request(41.5, { holdState: "valve", alertedAt: undefined }),
+      await request(41, { holdState: "valve", alertedAt: undefined }),
+      // Held a subject already out of view past the hour's allowance.
+      await request(41, { alertedAt: undefined, heldAt: NOW - 41 * HOUR }),
+    ];
 
     await oweRemovalReminders(core(), NOW);
 
     expect(await reminders()).toHaveLength(20);
     const hour = String(Math.floor(NOW / HOUR));
-    expect(await summaries()).toStrictEqual([
-      {
-        dedupeKey: `removal_reminder_summary:${hour}:op-one`,
+    const owed = await summaries();
+    expect(
+      owed.map((email) => ({ ...email, requests: undefined })),
+    ).toStrictEqual(
+      ["op-one", "op-two"].map((userId) => ({
+        dedupeKey: `removal_reminder_summary:${hour}:${userId}`,
         email: {
-          to: { userId: "op-one" },
+          to: { userId },
           template: { kind: "removal_reminder_summary", count: 3 },
         },
-      },
-      {
-        dedupeKey: `removal_reminder_summary:${hour}:op-two`,
-        email: {
-          to: { userId: "op-two" },
-          template: { kind: "removal_reminder_summary", count: 3 },
-        },
-      },
-    ]);
+        requests: undefined,
+      })),
+    );
+    // Each names the requests it counts, which the send counts again
+    // (#1467). Two are due in the same second, in no order.
+    for (const email of owed) {
+      expect(email.requests?.[0]).toBe(quieted[0]);
+      expect(email.requests?.toSorted(byText)).toStrictEqual(
+        quieted.toSorted(byText),
+      );
+    }
   });
 
   it("reminds one by one of the soonest due requests up to the firing's number, every report, and counts the rest", async () => {
@@ -378,6 +391,9 @@ describe("the 40-hour reminder", () => {
       { kind: "removal_reminder_summary", count: 5 },
       { kind: "removal_reminder_summary", count: 5 },
     ]);
+    // The ones past the firing's number: the latest due, which were filed first.
+    const rest = filed.slice(0, 5).toReversed();
+    expect(owed.map((email) => email.requests)).toStrictEqual([rest, rest]);
   });
 
   it("reminds one by one of exactly the firing's number of requests, with no summary", async () => {

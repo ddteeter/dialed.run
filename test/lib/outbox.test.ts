@@ -68,7 +68,9 @@ describe("operatorEmailMessage (design 232)", () => {
       template: { kind: "removal_reminder", dueAt: 100 },
     } as const;
     const removal = { kind: "report", id: "q1" } as const;
-    const message = operatorEmailMessage(email, "removal_reminder:k", removal);
+    const message = operatorEmailMessage(email, "removal_reminder:k", {
+      removal,
+    });
     expect(message.payload).toStrictEqual({
       dedupeKey: "removal_reminder:k",
       email,
@@ -82,8 +84,7 @@ describe("operatorEmailMessage (design 232)", () => {
     const never = z.null().parse(JSON.parse("null"));
     for (const approvedAt of [never, 1_800_000_000]) {
       const opened = operatorEmailMessage(email, "removal_reminder:k", {
-        ...removal,
-        approvedAt,
+        removal: { ...removal, approvedAt },
       });
       expect(
         readOutboxRow("operator_email", JSON.stringify(opened.payload)),
@@ -100,6 +101,51 @@ describe("operatorEmailMessage (design 232)", () => {
         readOutboxRow(
           "operator_email",
           JSON.stringify({ ...message.payload, removal: bad }),
+        ).ok,
+        JSON.stringify(bad),
+      ).toBe(false);
+    }
+  });
+});
+
+describe("a removal reminder summary's requests (#1467, law 9)", () => {
+  const summary = {
+    to: { userId: "op-one" },
+    template: { kind: "removal_reminder_summary", count: 2 },
+  } as const;
+
+  it("carries them, which read back whole", () => {
+    const message = operatorEmailMessage(
+      summary,
+      "removal_reminder_summary:k",
+      {
+        requests: ["r1", "r2"],
+      },
+    );
+    expect(message.payload).toStrictEqual({
+      dedupeKey: "removal_reminder_summary:k",
+      email: summary,
+      requests: ["r1", "r2"],
+    });
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(message.payload)),
+    ).toStrictEqual({ ok: true, message });
+  });
+
+  it("reads a summary without them, as an earlier deploy owed it, and refuses a malformed list", () => {
+    const message = operatorEmailMessage(summary, "removal_reminder_summary:k");
+    expect(message.payload).toStrictEqual({
+      dedupeKey: "removal_reminder_summary:k",
+      email: summary,
+    });
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(message.payload)),
+    ).toStrictEqual({ ok: true, message });
+    for (const bad of [[""], "r1", [1]]) {
+      expect(
+        readOutboxRow(
+          "operator_email",
+          JSON.stringify({ ...message.payload, requests: bad }),
         ).ok,
         JSON.stringify(bad),
       ).toBe(false);

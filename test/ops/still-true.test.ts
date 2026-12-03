@@ -15,7 +15,11 @@ import {
 import type { EmailPayload } from "../../src/lib/contracts/email";
 import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
-import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
+import {
+  operatorEmailMessage,
+  readOutboxRow,
+  type PayloadOf,
+} from "../../src/lib/sql/outbox";
 import { closureEmailKey, emailDebt } from "../../src/modules/email";
 import {
   outboxInsert,
@@ -432,6 +436,36 @@ async function reviewWith(
   return id;
 }
 
+/**
+ * A summary owed to a real operator for `requests`, counting them
+ * all, settled by the live handler with a fake sender.
+ */
+async function settleSummary(requests: readonly string[] | undefined) {
+  const { userId } = await seedUser();
+  const mail = fakeMail();
+  const debt = oweOutbox(
+    operatorEmailMessage(
+      {
+        to: { userId },
+        template: {
+          kind: "removal_reminder_summary",
+          count: requests?.length ?? 3,
+        },
+      },
+      `removal_reminder_summary:1:${userId}`,
+      requests === undefined ? {} : { requests },
+    ),
+  );
+  await outboxInsert(db, debt, NOW);
+  await settleOutbox(
+    db,
+    debt,
+    { operator_email: emailHandler(() => mail) },
+    quiet,
+  );
+  return mail.sent.map((message) => message.subject);
+}
+
 describe("the removal reminder (#1419)", () => {
   const REMINDER = { kind: "removal_reminder", dueAt: PURGE_AFTER } as const;
   const OPERATOR = { userId: "op-one" };
@@ -529,6 +563,55 @@ describe("the removal reminder (#1419)", () => {
     ).toBe(false);
     // Owed before this deploy, with no opening: as before.
     expect(await doesHoldFor({ kind: "report", id: reopened })).toBe(true);
+  });
+
+  describe("its summary (#1467)", () => {
+    it("goes with the count still undecided when it is sent", async () => {
+      const requests = [
+        await requestWith("pending"),
+        await requestWith("removed"),
+        await requestWith("pending"),
+        await requestWith("declined"),
+      ];
+      expect(await settleSummary(requests)).toStrictEqual([
+        "2 removal requests still undecided",
+      ]);
+      expect(await settleSummary(requests.slice(0, 2))).toStrictEqual([
+        "1 removal request still undecided",
+      ]);
+    });
+
+    it("goes unsent once every request it counts is decided", async () => {
+      const requests = [
+        await requestWith("removed"),
+        await requestWith("declined"),
+      ];
+      expect(await settleSummary(requests)).toStrictEqual([]);
+      expect(
+        await doesHoldNow({
+          dedupeKey: "removal_reminder_summary:1:op-one",
+          email: {
+            to: OPERATOR,
+            template: { kind: "removal_reminder_summary", count: 2 },
+          },
+          requests,
+        }),
+      ).toBe(false);
+    });
+
+    it("goes as owed, with its count, when it names none (an earlier deploy's, law 9)", async () => {
+      expect(await settleSummary(undefined)).toStrictEqual([
+        "3 removal requests still undecided",
+      ]);
+    });
+
+    it("counts a list longer than D1's 100 bound parameters", async () => {
+      const decided = Array.from({ length: 120 }, () => newUlid());
+      const requests = [...decided, await requestWith("pending")];
+      expect(await settleSummary(requests)).toStrictEqual([
+        "1 removal request still undecided",
+      ]);
+    });
   });
 });
 
