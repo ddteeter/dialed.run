@@ -52,6 +52,14 @@ fixes its screens' share, and builds the shared half of #1123 that lanes
   Sign out sits on the bar's edge. Drop sits flush. A not-found page lights
   no tab (R62·361.3).
 
+**Shipped as two PRs** (coordinator-26, 2026-12-03), so the shared
+#1123 pieces reach main sooner and each gate mutates fewer files:
+
+- PR A: #1123's shared part (`Drawn`, the field message, the bands),
+  #1463, #1122, #1124, #1126, #1128, and the transcripts.
+- PR B, cut from PR A's head: #1125, X2 (#1121), CopyrightHolds' "Case
+  over", and the edges (#1133, #1137, #1139, #1141's 361.1 and 361.3).
+
 ## Contract touches
 
 - Schema changes needed: **none**
