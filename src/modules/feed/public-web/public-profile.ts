@@ -125,6 +125,7 @@ async function kitRowsOf(database: Database, userId: string, limit: number) {
         startedAt: runs.startedAt,
         durationS: runs.durationS,
         distanceM: runs.distanceM,
+        indoor: runs.indoor,
         lat: runs.lat,
         lng: runs.lng,
       },
@@ -186,6 +187,9 @@ function shapedRow(
     ...(photo !== undefined && { photo }),
     day: runDayOf(row.run.startedAt, conditions?.timeZone, runnerZone),
     ...conditionsOf(conditions, row.verdict, units),
+    // The strip's rule (`stripConditions`): conditions where there are
+    // any, else INDOOR for an indoor run (Round 62 · 361.4).
+    ...(conditions === undefined && row.run.indoor && { indoor: true }),
     ...(verdict !== undefined && { verdict }),
     distance: {
       value: distanceNumber(row.run.distanceM, units.distance),

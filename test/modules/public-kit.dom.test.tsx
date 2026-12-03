@@ -447,7 +447,7 @@ describe("the public kit, signed out", () => {
     expect(foot?.parentElement?.tagName).toBe("MAIN");
     expect(foot?.parentElement?.lastElementChild).toBe(foot);
     expect(foot).toHaveClass(
-      "px-6",
+      "px-5",
       "wide:px-0",
       "pb-8",
       "text-small",

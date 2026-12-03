@@ -99,8 +99,10 @@ const CONDITIONS_PLACE_CLASS =
   "col-start-2 row-start-1 text-body font-semibold desk:col-start-1 desk:row-start-2";
 const DAY_PLACE_CLASS =
   "col-start-2 row-start-2 desk:col-span-2 desk:col-start-1 desk:row-start-3";
+// A flex box too (FEED-03): the pill inline would overflow its line by
+// its own py-1 and touch the tile above at the desk.
 const CHIP_PLACE_CLASS =
-  "col-start-3 row-span-2 row-start-1 desk:col-start-2 desk:row-span-1 desk:row-start-2";
+  "flex col-start-3 row-span-2 row-start-1 desk:col-start-2 desk:row-span-1 desk:row-start-2";
 const MORE_CLASS =
   "target inline-flex items-center self-start text-small text-ink underline underline-offset-4";
 const KIT_TILE_CLASS =
@@ -170,16 +172,7 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
         <span className={KIT_TILE_PLACE_CLASS}>
           <KitTile photo={row.photo} />
         </span>
-        {row.conditions === undefined ? undefined : (
-          <span className={CONDITIONS_PLACE_CLASS}>
-            {/* Drawn for the eye, said in words (round 52 #158). */}
-            <span aria-hidden="true">
-              {row.conditions.feelsLike}{" "}
-              <span className="text-dialed-text">{row.conditions.sky}</span>
-            </span>
-            <span className="sr-only">{row.conditions.said}</span>
-          </span>
-        )}
+        <RowConditions row={row} />
         <span className={DAY_PLACE_CLASS}>
           <Mono step="xs" className="text-muted">
             {`${row.day} · ${row.distance.value} ${row.distance.unit}`}
@@ -191,6 +184,30 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
       </Link>
     </li>
   );
+}
+
+/**
+ * A row's first line: its conditions, drawn for the eye and said in words
+ * (round 52 #158); INDOOR for an indoor run with none, muted as G's row
+ * says it (Round 62 · 361.4); otherwise nothing.
+ */
+function RowConditions({ row }: Readonly<{ row: PublicKitRow }>) {
+  if (row.conditions !== undefined) {
+    return (
+      <span className={CONDITIONS_PLACE_CLASS}>
+        <span aria-hidden="true">
+          {row.conditions.feelsLike}{" "}
+          <span className="text-dialed-text">{row.conditions.sky}</span>
+        </span>
+        <span className="sr-only">{row.conditions.said}</span>
+      </span>
+    );
+  }
+  return row.indoor === true ? (
+    <span className={CONDITIONS_PLACE_CLASS}>
+      <span className="text-muted">Indoor</span>
+    </span>
+  ) : undefined;
 }
 
 /**

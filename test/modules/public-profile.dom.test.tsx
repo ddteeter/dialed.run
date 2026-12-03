@@ -55,6 +55,7 @@ const PROFILE: PublicProfile = {
     {
       entryId: IDS[1],
       day: "Sun Oct 12",
+      indoor: true,
       verdict: 0,
       distance: { value: "13.1", unit: "mi" },
     },
@@ -221,10 +222,14 @@ describe("the public profile, signed out", () => {
     const third = within(rows[2] ?? document.body).getByRole("link");
     expect(third).toHaveTextContent(/^Sat Sep 27 · 5\.0 mi$/u);
     expect(third.querySelector('[data-part="verdict-chip"]')).toBeNull();
-    expect(within(rows[1] ?? document.body).getByRole("link")).toHaveAttribute(
-      "href",
-      `/kit/${IDS[1]}`,
-    );
+    const second = within(rows[1] ?? document.body).getByRole("link");
+    expect(second).toHaveAttribute("href", `/kit/${IDS[1]}`);
+    // Indoor: said where the conditions sit, muted, as G's row says it
+    // (Round 62 · 361.4).
+    const indoor = within(second).getByText("Indoor");
+    expect(indoor).toHaveClass("text-muted");
+    expect(indoor.parentElement).toHaveClass("col-start-2", "row-start-1");
+    expect(second).toHaveTextContent(/^IndoorSun Oct 12 · 13\.1 mi/u);
   });
 
   it("draws each kit's tile as a --tint row on the phone and a square in the desk's 3-up grid", async () => {
@@ -285,7 +290,10 @@ describe("the public profile, signed out", () => {
       "desk:row-start-3",
     );
     expect(chip?.querySelector("[data-part='verdict-chip']")).not.toBeNull();
+    // FEED-03: a flex box, so the pill is a sized item whose py-1 counts,
+    // not an inline child overflowing its line into the 4 gap above.
     expect(chip).toHaveClass(
+      "flex",
       "col-start-3",
       "row-span-2",
       "row-start-1",
@@ -331,7 +339,7 @@ describe("the public profile, signed out", () => {
       "desk:w-full",
     );
     expect(link(/Sun Oct 12/u)).toHaveAccessibleName(
-      "Sun Oct 12 · 13.1 mi Dialed",
+      "Indoor Sun Oct 12 · 13.1 mi Dialed",
     );
   });
 
@@ -402,7 +410,7 @@ describe("the public profile, signed out", () => {
     await show(profilePage(PROFILE));
 
     const rail = part("rail");
-    expect(rail).toHaveClass("desk:row-span-2", "px-6", "wide:px-0");
+    expect(rail).toHaveClass("desk:row-span-2", "px-5", "wide:px-0");
     // R57·263: at the desk the page's 24 is the split's own, so the rail
     // ends on the content edge, not 24 past it.
     expect(rail?.parentElement).toHaveClass("desk:grid", "desk:px-6");
@@ -611,7 +619,7 @@ describe("the public profile, signed out", () => {
     const invite = part("invite");
     expect(invite?.parentElement).toHaveClass(
       "desk:col-start-1",
-      "px-6",
+      "px-5",
       "wide:px-0",
     );
     // The invite closes the page; only the page's own Report link follows.

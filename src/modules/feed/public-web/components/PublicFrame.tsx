@@ -128,12 +128,13 @@ const MEASURE = {
 
 /**
  * One content edge (R57·263): gutters belong to the page, never a column.
- * Below 720 each part keeps the phone's 24; from 720 the column is 620 of
- * content, as `Page`'s column is, and at the desk the split's own 24 is
- * the page's gutter, so the rail ends on the same edge the list starts on
- * the other side of, not 24 past it.
+ * Below 720 each part keeps the bar's and the footer's 20, so the body
+ * starts on their edge (FEED-01, R2-FEED-07's phone half); from 720 the
+ * column is 620 of content, as `Page`'s column is, and at the desk the
+ * split's own 24 is the page's gutter, so the rail ends on the same edge
+ * the list starts on the other side of, not 24 past it.
  */
-const PART_GUTTER = "px-6 wide:px-0";
+const PART_GUTTER = "px-5 wide:px-0";
 
 /**
  * A public page's own address and what its foot's Report link says, from
