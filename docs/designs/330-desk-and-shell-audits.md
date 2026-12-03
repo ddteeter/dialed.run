@@ -19,9 +19,16 @@ fixes its screens' share, and builds the shared half of #1123 that lanes
   again. `useFormSubmit` returns `isSayingFailure`. Applied to
   `FormFailureBand`, the auth bands (Au4, Au6, F's photo line through
   `authStatus`'s callers) and CopyrightHolds' "Case over".
-- **#1463.** `toFieldErrors` keeps only paths named in `labels`. An issue
-  that names an undrawn field goes to the band as a failure ("Nothing
-  saved"), as an issue that names no field does now.
+- **#1463.** A refusal keeps a field error only for a field the form
+  draws: one it names in `labels`, or one with a control by that name in
+  `formRef` (what `focusField` reaches). An issue naming neither goes to
+  the band as a failure ("Nothing saved"), as an issue that names no field
+  does now. Not `labels` alone, as the issue proposed: VerdictForm labels
+  its tags, which have no control by that name, and HandleForm passes `{}`
+  while it draws `username`. A form that passes no `labels` keeps every
+  issue, since DeleteAccount draws its reauth group only once the error
+  exists. No labelled form draws a field only on its own error (checked
+  2026-12-03).
 - **X2 (#1121).** On a client-side navigation, `LoaderFailedState` says
   one sentence in the shell's status region (the one `SlowRouteStatus`
   owns, so X3's "Loading Closet." is followed rather than left in

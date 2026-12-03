@@ -168,6 +168,37 @@ function toFieldErrors(issues: readonly FieldIssue[]): FieldErrors {
 }
 
 /**
+ * A refusal's field errors, kept only for fields the form draws (#1463).
+ * A field is drawn when the form names it in `labels`, or has a control by
+ * its name, the one `focusField` reaches. An issue naming neither (a tab
+ * open across a deploy that added a required field) is no fix the runner
+ * can make, so it joins the issues that name no field and goes to the
+ * band.
+ *
+ * Both, because neither is the whole list: VerdictForm labels its tags,
+ * which have no control by that name, and HandleForm passes `{}` while it
+ * draws `username`. A form that passes no `labels` keeps every issue: it
+ * gave nothing to check against, and DeleteAccount's reauth group is drawn
+ * only once its error exists.
+ */
+function drawnFieldErrors(
+  issues: readonly FieldIssue[] | undefined,
+  form: HTMLFormElement | null,
+  labels: Record<string, string> | undefined,
+): FieldErrors {
+  const named = toFieldErrors(issues ?? []);
+  return labels === undefined
+    ? named
+    : Object.fromEntries(
+        Object.entries(named).filter(
+          ([name]) =>
+            Object.hasOwn(labels, name) ||
+            form?.querySelector(`[name="${CSS.escape(name)}"]`) !== null,
+        ),
+      );
+}
+
+/**
  * The shape of a zod issue, re-declared and *parsed* rather than cast.
  *
  * A rejection from a server function has crossed a structured clone, so it
@@ -524,7 +555,9 @@ function heardAs(
   failure: FormFailure | undefined,
   isHeard: boolean,
 ): FormFailure | undefined {
-  return failure === undefined ? undefined : { kind: failure.kind, message: failure.message, isHeard };
+  return failure === undefined
+    ? undefined
+    : { kind: failure.kind, message: failure.message, isHeard };
 }
 
 export function useFormSubmit<TSchema extends z.ZodType, TResult>({
@@ -660,8 +693,11 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
         // name no field. The second used to reach `land` with nothing in
         // it and announce "Nothing saved. 0 fields need a fix." — a
         // sentence pointing at a fix that is nowhere on screen.
-        const issues = zodIssuesOf(error);
-        const named = issues === undefined ? {} : toFieldErrors(issues);
+        const named = drawnFieldErrors(
+          zodIssuesOf(error),
+          formRef.current,
+          labels,
+        );
         if (Object.keys(named).length === 0) {
           const classified = classifyFailure(error);
           setFieldErrors({});

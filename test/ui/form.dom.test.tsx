@@ -867,33 +867,9 @@ describe("what counts as field errors coming back from a server function", () =>
     );
   });
 
-  it("joins a nested path with dots, so a field name is one string", async () => {
-    // `issue.path.join(".")` — the key has to be the whole path, because a
-    // nested field's name is `items.0.flag`, and keying on the first
-    // segment alone would collapse every item's flag into one error.
-    //
-    // Read off the summary rather than a field message: a key with no
-    // control on screen has nothing to render into, and the summary falls
-    // back to the key when no label is given for it. Numbers in the path
-    // are why the segment schema admits them.
-    await submitAndReject({
-      issues: [
-        { path: ["items", 0, "flag"], message: "Pick one." },
-        { path: ["items", 1, "flag"], message: "Pick another." },
-      ],
-    });
-
-    expect(
-      await screen.findByRole("button", { name: /items\.0\.flag/ }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: /items\.1\.flag/ }),
-    ).toBeVisible();
-    // Two distinct fields, so two rows — not one key overwriting the other.
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Nothing saved. 2 fields need a fix.",
-    );
-  });
+  // A nested path's key (`items.0.flag`) is pinned with the fields it
+  // names drawn, in `undrawn-field.dom.test.tsx`: a key with no control on
+  // screen is the band's since #1463.
 
   it("keeps the first message per field, never a stack", async () => {
     await submitAndReject({
@@ -2822,7 +2798,11 @@ describe("SubmitButton off", () => {
   it("is on, with no description, when nothing holds it off", () => {
     render(
       <form>
-        <SubmitButton label="Read links" pendingLabel="Reading" pending={false} />
+        <SubmitButton
+          label="Read links"
+          pendingLabel="Reading"
+          pending={false}
+        />
       </form>,
     );
     const button = screen.getByRole("button", { name: "Read links" });
