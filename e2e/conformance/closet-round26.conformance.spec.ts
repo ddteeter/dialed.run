@@ -261,6 +261,16 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   expect(builtBand[2]).toBe("YOUR CONNECTION DROPPED.");
   const heading = await cellsOf(page, '[data-part="primary"] > div:has(h1)');
   expect(heading).toStrictEqual(identity);
+  // What a screen reader hears of the band. The transcript is taken on the
+  // page Done opens, so it no longer reads F (#1289): the refusal is
+  // announced, and Try again and Done are buttons by those names.
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Garment saved, photo didn't. Try again?" }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
 
   // The refusal reads the rail again so it lists the piece the save made
   // (R-114), without waiting for it: until the re-read lands, the rail
