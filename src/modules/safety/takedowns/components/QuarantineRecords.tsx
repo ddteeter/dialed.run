@@ -41,13 +41,12 @@ function yearDayLabel(epochSeconds: number): string {
 }
 
 /**
- * The section's head: how many are shown, and of how many when the page
- * holds only some (owner, 2026-11-24).
+ * The section's head counts how many are shown, and of how many when the
+ * page holds only some (owner, 2026-11-24). Its dot is drawn, never read
+ * aloud (#1126).
  */
-function quarantineTitle(shown: number, total: number): string {
-  return shown < total
-    ? `Quarantine · ${String(shown)} of ${String(total)}`
-    : `Quarantine · ${String(shown)}`;
+function quarantineCount(shown: number, total: number): string {
+  return shown < total ? `${String(shown)} of ${String(total)}` : String(shown);
 }
 
 /**
@@ -73,7 +72,8 @@ export function QuarantineRecords({
 }>): JSX.Element | undefined {
   return (
     <ListSection
-      title={quarantineTitle(records.length, total)}
+      title={`Quarantine · ${quarantineCount(records.length, total)}`}
+      said={`Quarantine, ${quarantineCount(records.length, total)}`}
       items={records}
       hasCards
       whenEmpty={

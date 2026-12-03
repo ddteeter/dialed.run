@@ -151,3 +151,32 @@ describe("ListSection's ruled rows (R55·210)", () => {
     expect(screen.getByRole("list")).not.toHaveClass("border-t");
   });
 });
+
+describe("ListSection's said title (#1126)", () => {
+  it("draws the title and says the said form, as the heading's name", () => {
+    render(
+      <ListSection title="Quarantine · 3" said="Quarantine, 3" items={["a"]}>
+        {(item: string) => <li key={item}>{item}</li>}
+      </ListSection>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveAccessibleName("Quarantine, 3");
+    const drawn = screen.getByText("Quarantine · 3");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.parentElement).toHaveClass("font-mono", "text-muted");
+    expect(screen.getByText("Quarantine, 3")).toHaveClass("sr-only");
+  });
+
+  it("is the title, drawn and said, when no said form is given", () => {
+    render(
+      <ListSection title="Most worn" items={["a"]}>
+        {(item: string) => <li key={item}>{item}</li>}
+      </ListSection>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveAccessibleName("Most worn");
+    expect(screen.getByText("Most worn")).not.toHaveAttribute("aria-hidden");
+  });
+});
