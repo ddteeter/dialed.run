@@ -848,15 +848,20 @@ describe("GarmentDetail: composition", () => {
       }),
     );
     // One line, each word its own span so a lent one can be grey (round
-    // 43 #94): read as the line a runner sees.
-    expect(
-      within(part("composition")).getByText(
-        (_, element) =>
-          element?.tagName === "P" &&
-          element.textContent ===
-            "heavyweight · merino · wind resistant · water resistant · hi-viz",
-      ),
-    ).toBeVisible();
+    // 43 #94): read as the line a runner sees, without the words only a
+    // reader hears (#1118).
+    const line = within(part("composition")).getByText(
+      (_, element) =>
+        element instanceof HTMLParagraphElement &&
+        element.dataset.part === "words",
+    );
+    const drawn = line.cloneNode(true);
+    if (!(drawn instanceof HTMLElement)) throw new TypeError("no copy");
+    for (const said of drawn.querySelectorAll(".sr-only")) said.remove();
+    expect(drawn.textContent).toBe(
+      "heavyweight · merino · wind resistant · water resistant · hi-viz",
+    );
+    expect(line).toBeVisible();
   });
 
   it.each([

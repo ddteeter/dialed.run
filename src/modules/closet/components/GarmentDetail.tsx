@@ -165,7 +165,7 @@ function Site({ domain }: Readonly<{ domain: string | undefined }>) {
 function outcomeParts(
   outcome: LinkOutcome,
   hasLentWords: boolean,
-): { statement: ReactNode; clause: string | undefined } {
+): { statement: ReactNode; clause: ReactNode } {
   switch (outcome.kind) {
     case "found": {
       return {
@@ -174,7 +174,15 @@ function outcomeParts(
             Specs from <Site domain={outcome.source} />
           </>
         ),
-        clause: hasLentWords ? "Grey values are from the page" : undefined,
+        // Drawn naming the grey, said without it (#1118, owner,
+        // 2026-12-03): a listener cannot see grey. Design 400 may draw a
+        // mark that lets the drawn line drop the colour too.
+        clause: hasLentWords ? (
+          <Spoken
+            shown="Grey values are from the page"
+            said="Some values are from the page"
+          />
+        ) : undefined,
       };
     }
     case "nothing": {
@@ -238,7 +246,10 @@ function ShopPage({
         <p className="m-0 text-quiet">
           <Bracketed step="xs">{parts.statement}</Bracketed>
           {parts.clause === undefined ? undefined : (
-            <Mono step="xs">{` · ${parts.clause}`}</Mono>
+            <Mono step="xs">
+              {" · "}
+              {parts.clause}
+            </Mono>
           )}
         </p>
       )}
@@ -761,7 +772,14 @@ function CompositionSection({
           {words.map(({ word, isLent }, index) => (
             <span key={word}>
               {index > 0 ? " · " : undefined}
-              <span className={isLent ? "text-quiet" : "text-ink"}>{word}</span>
+              <span className={isLent ? "text-quiet" : "text-ink"}>
+                {word}
+                {/* Grey is not the only channel (#1118): a lent word is
+                    heard with where it came from (owner, 2026-12-03). */}
+                {isLent ? (
+                  <span className="sr-only">, from the page</span>
+                ) : undefined}
+              </span>
             </span>
           ))}
         </p>
