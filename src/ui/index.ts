@@ -46,6 +46,7 @@ export { focusSheetHeading, Sheet, SheetFooter } from "./Sheet";
 export { SheetReceipt } from "./SheetReceipt";
 export { ConfirmLink, ConfirmSheet } from "./ConfirmSheet";
 export { Skeleton } from "./Skeleton";
+export { Drawn } from "./heard-once";
 export { Spoken } from "./Spoken";
 export { StravaConsent } from "./StravaConsent";
 export {
