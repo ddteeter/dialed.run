@@ -200,10 +200,11 @@ describe("directionOf", () => {
     ).toThrow(/21 units, more than the direction can order \(20\)$/u);
   });
 
-  it("lists the composers and the floor of design 261 ruling 4", () => {
+  it("lists the composers and the floor of design 261 ruling 4, with design 324's create-keys", () => {
     expect(DIRECTION_LISTS).toStrictEqual({
       composers: ["account/purge", "dispatch"],
       floor: [
+        "ops/create-keys",
         "ops/gave-up",
         "ops/limits",
         "ops/outbox",
