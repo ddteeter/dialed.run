@@ -237,12 +237,14 @@ describe("denying a domain denies everything under it (design 163, Q2)", () => {
     // A host's last label alone is never one of its suffixes: a row
     // reading "example" must not deny every site under it. `denyDomain`
     // refuses one now (#1312), so the row is written as an older one was.
-    await core().insert(domainDenylist).values({
-      domain: "example",
-      addedBy: await makeUser(),
-      reason: "spam",
-      createdAt: nowSeconds(),
-    });
+    await core()
+      .insert(domainDenylist)
+      .values({
+        domain: "example",
+        addedBy: await makeUser(),
+        reason: "spam",
+        createdAt: nowSeconds(),
+      });
     expect(await isDeniedLink("https://spam.example/x")).toBe(false);
   });
 });

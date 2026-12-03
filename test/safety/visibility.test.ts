@@ -15,10 +15,7 @@ import { newUlid } from "../../src/lib/ids";
 import { recentPublicEntriesStatement } from "../../src/modules/feed/consensus/consensus";
 import { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
 import { followingFeed } from "../../src/modules/feed/following/feed";
-import {
-  follow,
-  isFollowing,
-} from "../../src/modules/feed/following/follows";
+import { follow, isFollowing } from "../../src/modules/feed/following/follows";
 import {
   isPhotoVisible,
   photoResponse,

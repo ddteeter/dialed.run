@@ -22,6 +22,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import {
   accountDeletions,
+  dataExports,
   inviteCodes,
   stravaConnections,
   userProfiles,
@@ -35,6 +36,7 @@ import type {
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { PayloadOf } from "../../../lib/sql/outbox";
 import { isReminderStillOwed } from "../../runs";
+import { isRemovalUndecided } from "../../safety/reports";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -74,22 +76,39 @@ async function isTrueOfRunner(
   return userId !== undefined && (await isTrueOf(userId));
 }
 
-function hasClosure(db: Db, userId: string): Promise<boolean> {
+/**
+ * The account is closed: by the closure `bannedAt` names, when one is
+ * given, or by any.
+ */
+function hasClosure(
+  db: Db,
+  userId: string,
+  bannedAt?: number,
+): Promise<boolean> {
   return hasRowWhere(
     db,
     userProfiles,
     userProfiles.userId,
-    and(eq(userProfiles.userId, userId), isNotNull(userProfiles.bannedAt)),
+    and(
+      eq(userProfiles.userId, userId),
+      bannedAt === undefined
+        ? isNotNull(userProfiles.bannedAt)
+        : eq(userProfiles.bannedAt, bannedAt),
+    ),
   );
 }
 
 /**
-The account is closed: the closure email, and the age closure's.
-*/
+ * The account is closed by the closure the email was owed for (#1417):
+ * its generation is that closure's `banned_at`, so after a Reopen and a
+ * new closure the first closure's notice goes unsent, and the new one's
+ * goes. A row with no generation (an earlier deploy's, law 9) checks
+ * that the account is closed at all.
+ */
 const isClosedNow: StillTrue<"account_closed" | "account_closed_age"> = (
   db,
-  { email },
-) => isTrueOfRunner(email.to, (userId) => hasClosure(db, userId));
+  { email, generation },
+) => isTrueOfRunner(email.to, (userId) => hasClosure(db, userId, generation));
 
 /**
  * The account is open: no closure on its profile. A runner with no
@@ -185,6 +204,36 @@ function liveOrUndoable(now: number) {
 const isReminderOwed: StillTrue<"run_reminder"> = async (db, { reminder }) =>
   reminder === undefined || (await isReminderStillOwed(db, reminder));
 
+/**
+ * The export it announces can still be downloaded (#1419): the runner's,
+ * by the link's own token, still `ready` and not past its seven days. A
+ * send held up past them would otherwise say "ready" over the dead-link
+ * page, once the sweep removed the ZIP. Read as the download reads it
+ * (`account`'s `exportFileResponse`), on `data_exports_link`.
+ */
+const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
+  isTrueOfRunner(email.to, (userId) =>
+    hasRowWhere(
+      db,
+      dataExports,
+      dataExports.id,
+      and(
+        eq(dataExports.linkToken, email.template.token),
+        eq(dataExports.userId, userId),
+        eq(dataExports.status, "ready"),
+        gt(dataExports.expiresAt, now),
+      ),
+    ),
+  );
+
+/**
+ * The removal a 40-hour reminder is about is still undecided (#1419): one
+ * an operator decided before the drain ran is not reminded of. A reminder
+ * owed with no reference (an earlier deploy's) goes as owed.
+ */
+const isRemovalOwed: StillTrue<"removal_reminder"> = async (db, { removal }) =>
+  removal === undefined || (await isRemovalUndecided(db, removal));
+
 const STILL_TRUE: {
   readonly [K in EmailKind]: "always" | StillTrue<K>;
 } = {
@@ -208,10 +257,10 @@ const STILL_TRUE: {
   removal_requested: "always",
   removal_request_received: "always",
   removal_request_decided: "always",
-  removal_reminder: "always",
+  removal_reminder: isRemovalOwed,
   removal_reminder_summary: "always",
   takedown_valve: "always",
-  export_ready: "always",
+  export_ready: isExportLive,
 };
 
 function stillTrueOf<K extends EmailKind>(kind: K): (typeof STILL_TRUE)[K] {

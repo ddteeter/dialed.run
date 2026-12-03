@@ -3,6 +3,7 @@ import type { JSX } from "react";
 
 import { DELETION_LINK_TTL_S } from "../../../../lib/contracts/garments";
 import { proseDayLabel } from "../../../../lib/dates";
+import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
   CHALK_PILL,
@@ -20,32 +21,64 @@ import {
   closedLineOf,
   closedPanelOf,
   closedStatusOf,
+  hasClosedActs,
   type ClosedPanel,
 } from "./closed-panel";
 
 /**
-Send deletion link: an act on the account by id.
-*/
-type OnAccount = (input: { data: { userId: string } }) => Promise<unknown>;
-/**
-Reopen account: the account, and the closure the page showed (#1346).
-*/
-type OnReopen = (input: {
+ * Reopen account (#1346) and Send deletion link (#1406): the account, and
+ * the closure the page showed. A press the page is behind is refused as
+ * "This changed since the page loaded.", and the page reads itself again.
+ */
+type OnClosed = (input: {
   data: { userId: string; bannedAt: number };
 }) => Promise<unknown>;
+
+/**
+ * A press on the closed account, held to the closure the page showed: it
+ * fails under `kicker`, and a refusal reads the page again (`whileFresh`),
+ * since the page is behind.
+ */
+type ClosedPress = ReturnType<typeof useControlAction>;
+
+/**
+ * A press's failure band, under its own kicker.
+ */
+function PressBand({ press }: Readonly<{ press: ClosedPress }>): JSX.Element {
+  return (
+    <ControlFailureBand
+      failure={press.failure}
+      onRetry={press.retry}
+      retryRef={press.retryRef}
+    />
+  );
+}
+
+function useClosedPress(
+  act: OnClosed,
+  kicker: string,
+  press: Readonly<{ userId: string; bannedAt: number; onDone: () => void }>,
+): ClosedPress {
+  const { userId, bannedAt, onDone } = press;
+  return useControlAction({
+    action: () => whileFresh(() => act({ data: { userId, bannedAt } }), onDone),
+    kicker,
+    onSuccess: onDone,
+  });
+}
 
 interface PanelProps {
   readonly runner: DeskRunner;
   /**
-  When it was closed: Reopen is held to this closure (#1346).
+  When it was closed: Reopen and the link are held to this closure.
   */
   readonly bannedAt: number;
   /**
   The page's load time, in epoch seconds: what the link's state is read at.
   */
   readonly now: number;
-  readonly reopen: OnReopen;
-  readonly sendLink: OnAccount;
+  readonly reopen: OnClosed;
+  readonly sendLink: OnClosed;
   readonly onDone: () => void;
 }
 
@@ -54,7 +87,8 @@ interface PanelProps {
  * deletion stands, and the acts it has left. "Send deletion link" sits
  * beside Reopen, the same kind of pill, and neither is the panel's
  * primary: the Desk offers deletion, it doesn't do it. Once the runner
- * has chosen deletion there are none, since Reopen can't undo it.
+ * has chosen deletion there are none, since Reopen can't undo it, nor
+ * once the purge has started (#1285).
  */
 export function ClosedAccountPanel(props: PanelProps): JSX.Element {
   const panel = closedPanelOf(props.runner, props.now);
@@ -73,9 +107,9 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
           )}
         </div>
       )}
-      {panel.kind === "deleting" ? undefined : (
+      {hasClosedActs(panel) ? (
         <ClosedActs {...props} panel={panel} />
-      )}
+      ) : undefined}
     </section>
   );
 }
@@ -83,6 +117,10 @@ export function ClosedAccountPanel(props: PanelProps): JSX.Element {
 /**
  * Reopen, and the deletion link's pill while one can be sent. Its ask
  * replaces the pills in place, and Cancel hands focus back to the pill.
+ * The ask stays open only while the panel still offers a link: a page
+ * read again after a refusal (another operator sent one) closes it, and
+ * the pills carry the send's band, so the refusal is still said. Cancel
+ * puts the send, and its band, away.
  */
 function ClosedActs({
   runner,
@@ -95,26 +133,22 @@ function ClosedActs({
 }: PanelProps & { readonly panel: ClosedPanel }): JSX.Element {
   // The pills until the ask opens; "cancelled" is the pills again, focused.
   const [phase, setPhase] = useState<"asking" | "cancelled">();
-  const reopening = useControlAction({
-    action: () => reopen({ data: { userId: runner.userId, bannedAt } }),
-    kicker: "Still closed",
-    onSuccess: onDone,
-  });
+  const closure = { userId: runner.userId, bannedAt, onDone };
+  const reopening = useClosedPress(reopen, "Still closed", closure);
+  const sending = useClosedPress(sendLink, "Not sent", closure);
   const focusPill = useFocusWhen(phase === "cancelled");
-  if (phase === "asking") {
+  const isOffersLink = panel.kind === "offer" || panel.kind === "expired";
+  if (phase === "asking" && isOffersLink) {
     return (
       <LinkAsk
-        runner={runner}
-        now={now}
-        sendLink={sendLink}
-        onDone={onDone}
+        ask={linkAskOf(runner, now)}
+        sending={sending}
         onCancel={() => {
           setPhase("cancelled");
         }}
       />
     );
   }
-  const isOffersLink = panel.kind === "offer" || panel.kind === "expired";
   return (
     <>
       <FormStatus>{reopening.status}</FormStatus>
@@ -142,44 +176,36 @@ function ClosedActs({
           </button>
         ) : undefined}
       </div>
-      <ControlFailureBand
-        failure={reopening.failure}
-        onRetry={reopening.retry}
-        retryRef={reopening.retryRef}
-      />
+      <PressBand press={reopening} />
+      {phase === "asking" ? <PressBand press={sending} /> : undefined}
     </>
   );
 }
 
 /**
- * The ask (round 64 #372): to whom, until when, and that nothing is
- * deleted unless they use it. A failed send fails here, as NOT SENT.
+ * The ask's sentence (round 64 #372): to whom, until when, and that
+ * nothing is deleted unless they use it. Desk days are UTC.
+ */
+function linkAskOf(runner: DeskRunner, now: number): string {
+  const until = proseDayLabel(now + DELETION_LINK_TTL_S);
+  return `Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`;
+}
+
+/**
+ * The ask, in place of the pills. A failed send fails here, as NOT SENT.
  */
 function LinkAsk({
-  runner,
-  now,
-  sendLink,
-  onDone,
+  ask,
+  sending,
   onCancel,
 }: Readonly<{
-  runner: DeskRunner;
-  now: number;
-  sendLink: OnAccount;
-  onDone: () => void;
+  ask: string;
+  sending: ClosedPress;
   onCancel: () => void;
 }>): JSX.Element {
-  const sending = useControlAction({
-    action: () => sendLink({ data: { userId: runner.userId } }),
-    kicker: "Not sent",
-    onSuccess: onDone,
-  });
-  // Desk days are UTC.
-  const until = proseDayLabel(now + DELETION_LINK_TTL_S);
   return (
     <div data-part="deletion-ask" className="flex flex-col gap-3">
-      <p className="m-0 text-body">
-        {`Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`}
-      </p>
+      <p className="m-0 text-body">{ask}</p>
       <FormStatus>{sending.status}</FormStatus>
       <div className="flex flex-wrap gap-3">
         <button
@@ -200,11 +226,7 @@ function LinkAsk({
           Cancel
         </button>
       </div>
-      <ControlFailureBand
-        failure={sending.failure}
-        onRetry={sending.retry}
-        retryRef={sending.retryRef}
-      />
+      <PressBand press={sending} />
     </div>
   );
 }

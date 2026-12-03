@@ -1,4 +1,5 @@
 export {
+  isRemovalUndecided,
   REMOVAL_REMINDER_LEAD_SECONDS,
   undecidedRemovalsDue,
 } from "./removal-reminders";

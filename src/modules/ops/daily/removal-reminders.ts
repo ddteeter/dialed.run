@@ -99,6 +99,8 @@ export async function oweRemindersSince(
               template: { kind: "removal_reminder", dueAt: removal.dueAt },
             },
             `removal_reminder:${removal.key}:${userId}`,
+            // Checked again at the send (#1419): decided since, it goes unsent.
+            removal.ref,
           ),
         ),
         claimed,

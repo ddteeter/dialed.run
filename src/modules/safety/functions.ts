@@ -49,7 +49,13 @@ import { captureException } from "../ops/sentry";
 import { settleOwedEmail } from "../ops/owed-email";
 
 import { keepAccount } from "./runners/account-flags";
-import { banEmail, banUser, reopenEmailFor, unbanUser } from "./runners/bans";
+import {
+  banEmail,
+  banUser,
+  deskReopenAnswer,
+  reopenEmailFor,
+  unbanUser,
+} from "./runners/bans";
 import { accountCount, listAccounts } from "../account/access";
 import { forceRename, reviewFlaggedHandle } from "../account/handles";
 import { placeholderHandle, renameRecord } from "./runners/rename";
@@ -85,7 +91,7 @@ import {
   runnersFilterInput,
   runRemovalsInput,
   unbanUserInput,
-  accountInput,
+  deletionLinkInput,
   keepAccountInput,
   reportersInput,
 } from "./inputs";
@@ -300,22 +306,26 @@ export const banUserAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const bannedBy = requireAdmin(await verifiedUserId());
     const ban = { ...data, bannedBy };
+    // One clock for the closure: its email's key names it (#1417).
+    const bannedAt = nowSeconds();
     // Round 64 #373: an age closure schedules the deletion in the ban's
     // batch and sends the age email in place of the ban's.
     const age = await ageClosure(
       primaryCoreDb(),
       data.userId,
       isAgeClosure(data.rule),
+      bannedAt,
     );
     // The ban's email, owed in the ban's batch, then the fast path. A
     // close the page's view no longer holds for writes nothing and is
     // refused (#1286, #1377).
-    const debt = oweOutbox(age.email ?? banEmail(ban));
+    const debt = oweOutbox(age.email ?? banEmail(ban, bannedAt));
     await banUser(
       ban,
       purgePublicPages,
       (database) => [...age.writes(database), outboxInsert(database, debt)],
       () => settleOwedEmail(primaryCoreDb(), debt),
+      bannedAt,
     );
     return { banned: true };
   });
@@ -358,7 +368,8 @@ export const unbanUserAction = createServerFn({ method: "POST" })
     // lift's batch only while the account is still closed, and sent by the
     // fast path only when the lift reopened it (`unbanUser`).
     const debt = oweOutbox(await reopenEmailFor(data.userId));
-    const { isReopened } = await unbanUser(data.userId, unbannedBy, {
+    // A lift that did not land is refused, never read as done (#1285).
+    const outcome = await unbanUser(data.userId, unbannedBy, {
       // The closure the page showed (#1346).
       seenBannedAt: data.bannedAt,
       reopening: {
@@ -374,19 +385,24 @@ export const unbanUserAction = createServerFn({ method: "POST" })
           reopenDeletionWrites(database, data.userId, stillBanned),
       },
     });
-    return { banned: !isReopened };
+    return deskReopenAnswer(outcome);
   });
 
 /**
  * D8's "Send deletion link" on a closed account (round 64 #372): a
- * single-use link to the account's own address, for 7 days. Admin-only;
- * the read that allows it is the primary's.
+ * single-use link to the account's own address, for 7 days, held to the
+ * closure the page showed (#1406). Admin-only; the read that allows it is
+ * the primary's.
  */
 export const sendDeletionLinkAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => accountInput.parse(input))
+  .validator((input: unknown) => deletionLinkInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    return sendDeletionLink(primaryCoreDb(), data.userId, emailDepsFromEnv());
+    return sendDeletionLink(
+      primaryCoreDb(),
+      { userId: data.userId, seenBannedAt: data.bannedAt },
+      emailDepsFromEnv(),
+    );
   });
 
 /**

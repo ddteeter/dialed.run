@@ -29,6 +29,7 @@ import {
   reopenEmailFor,
   banStateOf,
   banUser,
+  deskReopenAnswer,
   unbanUser,
   type Reopening,
   type ReopenDeletion,
@@ -167,13 +168,16 @@ describe("banning", () => {
       rule: "spam" as const,
       bannedBy: "op",
     };
-    const message = banEmail(ban);
+    const bannedAt = NOW - 30;
+    const message = banEmail(ban, bannedAt);
 
-    // The rule rides with the reason (C8, D-145).
+    // The rule rides with the reason (C8, D-145), and the closure is its
+    // key and generation (#1417).
     expect(message).toStrictEqual({
       kind: "email",
       payload: {
-        dedupeKey: `account_closed:${userId}`,
+        dedupeKey: `account_closed:${userId}:${String(bannedAt)}`,
+        generation: bannedAt,
         email: {
           to: { userId },
           template: {
@@ -184,23 +188,34 @@ describe("banning", () => {
         },
       },
     });
-    await banUser(ban, noPurge, (database) => [
-      outboxInsert(database, oweOutbox(message)),
-    ]);
+    await banUser(
+      ban,
+      noPurge,
+      (database) => [outboxInsert(database, oweOutbox(message))],
+      undefined,
+      bannedAt,
+    );
     const owed = await core()
       .select({ dedupeKey: outbox.dedupeKey })
       .from(outbox)
       .where(eq(outbox.kind, "email"));
-    expect(owed).toStrictEqual([{ dedupeKey: `account_closed:${userId}` }]);
+    expect(owed).toStrictEqual([
+      { dedupeKey: `account_closed:${userId}:${String(bannedAt)}` },
+    ]);
+    // The closure written is the one the key names.
+    expect(await banStateOf(userId)).toMatchObject({ bannedAt });
   });
 
   it("names no rule for a closure over suspected CSAM (C8)", () => {
-    const message = banEmail({
-      userId: "u1",
-      reason: "Closed",
-      rule: "suspected_csam",
-      bannedBy: "op",
-    });
+    const message = banEmail(
+      {
+        userId: "u1",
+        reason: "Closed",
+        rule: "suspected_csam",
+        bannedBy: "op",
+      },
+      NOW,
+    );
     // The generic email (owner, 2026-10-24): no reason and no rule said,
     // though the reason is still carried for the build before (law 9).
     expect(message.payload).toMatchObject({
@@ -234,7 +249,10 @@ describe("banning", () => {
       noPurge,
     );
     await expectChanged(
-      banUser({ userId, reason: "spam", rule: "spam", bannedBy: "op" }, noPurge),
+      banUser(
+        { userId, reason: "spam", rule: "spam", bannedBy: "op" },
+        noPurge,
+      ),
     );
 
     const told = await core()
@@ -392,7 +410,8 @@ describe("banning", () => {
       .insert(accountDeletions)
       .values({ userId, requestedAt: NOW, purgeAfter: NOW + 500 });
     const age = await ageClosure(core(), userId, true);
-    if (age.email === undefined) throw new Error("an age closure owes its email");
+    if (age.email === undefined)
+      throw new Error("an age closure owes its email");
     const debt = oweOutbox(age.email);
     // Keep, between the read and the close.
     await core().delete(accountDeletions);
@@ -431,7 +450,7 @@ describe("banning", () => {
 
     // The first close's duplicate, owing its email in its batch.
     const late = purgeSpy();
-    const debt = oweOutbox(banEmail(close));
+    const debt = oweOutbox(banEmail(close, NOW));
     const settle = vi.fn(() => Promise.resolve());
     await expectChanged(
       banUser(
@@ -779,6 +798,20 @@ describe("unbanning", () => {
     // They sign in again, which is correct — the rows were deleted, not
     // suspended, and inventing new ones would be forging a login.
     expect(await sessionCountOf(userId)).toBe(0);
+  });
+});
+
+describe("deskReopenAnswer (#1285)", () => {
+  it("answers a lift that landed as reopened", () => {
+    expect(deskReopenAnswer({ isReopened: true })).toStrictEqual({
+      banned: false,
+    });
+  });
+
+  it("refuses a lift that did not land with the band's line, never as done", () => {
+    expect(() => deskReopenAnswer({ isReopened: false })).toThrow(
+      "This changed since the page loaded.",
+    );
   });
 });
 

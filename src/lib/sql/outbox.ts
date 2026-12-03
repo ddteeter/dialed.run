@@ -110,6 +110,19 @@ const reminderEmailRefSchema = z.object({
 export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
 
 /**
+ * Which undecided removal an operator's 40-hour reminder is about (#1419):
+ * a `/takedown` request by its id, or a report's Review row by its id.
+ * Checked when it is due — a removal decided since goes unreminded — by
+ * safety's `isRemovalUndecided`.
+ */
+const removalRefSchema = z.object({
+  kind: z.enum(["request", "report"]),
+  id: z.string().min(1),
+});
+
+export type RemovalRef = z.infer<typeof removalRefSchema>;
+
+/**
  * An email owed (task 126, ACC-2): anything secondary to the write that
  * owes it — an invite, a notice, the run reminder — so the event and the
  * intent to tell someone about it commit together (law 8c) and the drain
@@ -135,6 +148,12 @@ export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
  */
 const emailFields = {
   dedupeKey: z.string().min(1),
+  /**
+   * The removal a reminder is about (`removal_reminder`, #1419). Optional,
+   * so a row an earlier deploy wrote still parses (law 9), and goes as
+   * owed. On both email kinds, whose one handler checks it.
+   */
+  removal: removalRefSchema.optional(),
   email: z.unknown().transform((value, context): EmailPayload => {
     // A fresh build on every row, never this union's own copy (design
     // 283): the email schemas are built on use, so their mutants are not
@@ -172,7 +191,9 @@ const email = z.object({
  * 40-hour reminder, a removal request's alert, the takedown valve's.
  * Its own kind so that its own cap is drained first, ahead of every other
  * email, and nothing a visitor can cause to be mailed waits in front of
- * it. Sent as `email` is; scheduled, since no fast path sends it.
+ * it. Sent as `email` is; scheduled, so a row is due at once for the next
+ * drain — except the morning digest's, which its own fast path sends, and
+ * whose row waits out the fast path's grace (ops' `oweFastPathed`, #1220).
  */
 const operatorEmail = z.object({
   kind: z.literal("operator_email"),
@@ -243,7 +264,9 @@ export const scheduledOutboxKinds: readonly OutboxKind[] = [
   "import_file_expire",
   // Never a fast path's (D-113 Q1): the drain is the only worker it has.
   "product_link",
-  // Never a fast path's either (design 232): due at once, for the next drain.
+  // Due at once, for the next drain (design 232): every one but the
+  // morning digest's, whose writer settles it by a fast path and owes it
+  // with the grace (ops' `oweFastPathed`, #1220).
   "operator_email",
 ];
 
@@ -316,13 +339,18 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 /**
  * An email owed to an operator, as an outbox message (design 232): the
  * `operator_email` kind, drained ahead of every other email. `dedupeKey`
- * names "the same email", as `email`'s does.
+ * names "the same email", as `email`'s does; `removal`, for a reminder,
+ * the removal it is about.
  */
 export function operatorEmailMessage(
   email: EmailPayload,
   dedupeKey: string,
+  removal?: RemovalRef,
 ): OutboxMessageOf<"operator_email"> {
-  return { kind: "operator_email", payload: { dedupeKey, email } };
+  return {
+    kind: "operator_email",
+    payload: { dedupeKey, email, ...(removal !== undefined && { removal }) },
+  };
 }
 
 /**

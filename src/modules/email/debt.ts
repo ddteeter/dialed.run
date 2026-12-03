@@ -37,3 +37,18 @@ export function emailDebt(
     },
   };
 }
+
+/**
+ * A closure email's key and generation (#1417): the runner, and the
+ * closure by its `banned_at`. The ban's email and the age closure's share
+ * it, so a closure owes one of the two.
+ */
+export function closureEmailKey(
+  userId: string,
+  bannedAt: number,
+): { readonly dedupeKey: string; readonly generation: number } {
+  return {
+    dedupeKey: `account_closed:${userId}:${String(bannedAt)}`,
+    generation: bannedAt,
+  };
+}

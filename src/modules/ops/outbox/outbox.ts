@@ -134,6 +134,13 @@ export interface OutboxDebt {
    * fast path's grace has passed.
    */
   readonly notBefore?: number | undefined;
+  /**
+   * Its writer settles it at once, by a fast path, though its kind is
+   * scheduled (#1220): the operators' morning digest. Its row then waits
+   * out the grace, the same wait a fast path's row takes, so a drain never
+   * sends it too.
+   */
+  readonly hasFastPath?: true | undefined;
 }
 
 /**
@@ -152,6 +159,17 @@ export function oweOutbox<M extends OutboxMessage>(
   notBefore?: number,
 ): OutboxDebt & { readonly message: M } {
   return { id: newUlid(), message, notBefore };
+}
+
+/**
+ * A debt of a scheduled kind that its writer settles at once anyway, by a
+ * fast path (#1220): its row waits out the grace, as every fast path's
+ * does, where its kind's rows are otherwise due at once.
+ */
+export function oweFastPathed<M extends OutboxMessage>(
+  message: M,
+): OutboxDebt & { readonly message: M } {
+  return { ...oweOutbox(message), hasFastPath: true };
 }
 
 /**
@@ -206,12 +224,13 @@ export function outboxInsertWhere(
  * says, or after the grace if that is later: the drain must still not race
  * a fast path. A scheduled kind has no fast path to race, so it waits for
  * no grace — a `product_link` is due at once, and the next hourly drain
- * takes it.
+ * takes it — unless this debt's writer runs one (`oweFastPathed`, #1220).
  */
 function outboxRow(debt: OutboxDebt, now: number) {
-  const grace = scheduledOutboxKinds.includes(debt.message.kind)
-    ? 0
-    : OUTBOX_FAST_PATH_GRACE_S;
+  const isScheduled =
+    debt.hasFastPath === undefined &&
+    scheduledOutboxKinds.includes(debt.message.kind);
+  const grace = isScheduled ? 0 : OUTBOX_FAST_PATH_GRACE_S;
   return {
     id: debt.id,
     kind: debt.message.kind,

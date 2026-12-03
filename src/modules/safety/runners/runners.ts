@@ -52,13 +52,15 @@ export interface ListedAccount {
 
 /**
  * A deletion waiting on the account, whatever its state: when it was
- * asked for, when the purge comes, and who scheduled it (round 64 #373:
- * `under_18` is the Desk's age closure).
+ * asked for, when the purge comes, who scheduled it (round 64 #373:
+ * `under_18` is the Desk's age closure), and when its purge started, once
+ * it has (#1285): nothing can stop it then, Reopen included.
  */
 export interface DeskDeletion {
   requestedAt: number;
   purgeAfter: number;
   cause: "asked" | "under_18";
+  purgeStartedAt: number | undefined;
 }
 
 /**
@@ -204,6 +206,7 @@ export async function deskRunners(
         requestedAt: row.requestedAt,
         purgeAfter: row.purgeAfter,
         cause: row.cause,
+        purgeStartedAt: row.purgeStartedAt ?? undefined,
       },
     ]),
   );

@@ -14,6 +14,7 @@ import {
   type DigestMail,
 } from "../../src/modules/ops/daily/digest-email";
 import {
+  OUTBOX_FAST_PATH_GRACE_S,
   settleOutbox,
   type OutboxDebt,
 } from "../../src/modules/ops/outbox/outbox";
@@ -137,6 +138,15 @@ describe("oweDigestEmail", () => {
     expect(await owedDigests()).toStrictEqual([
       `digest:${day}:op-a`,
       `digest:${day}:op-b`,
+    ]);
+    // Out of a drain's reach while this fast path settles them (#1220).
+    const due = await db
+      .select({ nextAttemptAt: outbox.nextAttemptAt })
+      .from(outbox)
+      .where(eq(outbox.kind, "operator_email"));
+    expect(due).toStrictEqual([
+      { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
+      { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
     ]);
     expect(settled.map((debt) => debt.message)).toStrictEqual(
       ["op-a", "op-b"].map((userId) => ({
@@ -448,6 +458,15 @@ describe("only to a confirmed address (OPS-11)", () => {
     expect(await owedDigests()).toStrictEqual([
       `digest:${day}:op-a`,
       `digest:${day}:op-b`,
+    ]);
+    // Out of a drain's reach while this fast path settles them (#1220).
+    const due = await db
+      .select({ nextAttemptAt: outbox.nextAttemptAt })
+      .from(outbox)
+      .where(eq(outbox.kind, "operator_email"));
+    expect(due).toStrictEqual([
+      { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
+      { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
     ]);
     expect(await unconfirmedMark()).toStrictEqual([{ lastRunAt: now }]);
   });
