@@ -142,16 +142,20 @@ function ownReminders(due: readonly Removal[]): readonly Removal[] {
   ];
 }
 
-const HOUR_S = 60 * 60;
-
-function clockHour(now: number): string {
-  return String(Math.floor(now / HOUR_S));
-}
+/**
+ * At most this many requests a summary names, for the send to count
+ * again (#1467). An outbox row holds at most 2 MB, and a request's id is
+ * 26 characters, so this is far inside it; a firing past it names none,
+ * and its summary goes as owed, with its count.
+ */
+export const SUMMARY_NAMES_AT_MOST = 1000;
 
 /**
  * One operator's summary of the `requests` that did not alert one by one
- * and reached 40 hours in this firing's hour, keyed by that hour. It
- * names them, so the send counts the ones still undecided (#1467).
+ * and reached 40 hours since the last firing, keyed by this firing
+ * (`now`): two firings in an hour name different requests, and a second
+ * debt with the first's key would keep the first's list (#1467). It
+ * names them, so the send counts the ones still undecided.
  */
 function summaryOwed(userId: string, requests: readonly string[], now: number) {
   return oweOutbox(
@@ -160,8 +164,8 @@ function summaryOwed(userId: string, requests: readonly string[], now: number) {
         to: { userId },
         template: { kind: "removal_reminder_summary", count: requests.length },
       },
-      `removal_reminder_summary:${clockHour(now)}:${userId}`,
-      { requests },
+      `removal_reminder_summary:${String(now)}:${userId}`,
+      requests.length > SUMMARY_NAMES_AT_MOST ? {} : { requests },
     ),
   );
 }

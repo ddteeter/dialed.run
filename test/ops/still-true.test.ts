@@ -587,16 +587,6 @@ describe("the removal reminder (#1419)", () => {
         await requestWith("declined"),
       ];
       expect(await settleSummary(requests)).toStrictEqual([]);
-      expect(
-        await doesHoldNow({
-          dedupeKey: "removal_reminder_summary:1:op-one",
-          email: {
-            to: OPERATOR,
-            template: { kind: "removal_reminder_summary", count: 2 },
-          },
-          requests,
-        }),
-      ).toBe(false);
     });
 
     it("goes as owed, with its count, when it names none (an earlier deploy's, law 9)", async () => {

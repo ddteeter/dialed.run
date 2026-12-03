@@ -71,22 +71,25 @@ async function withReceiptConfirmToken(
 
 /**
  * A removal reminder summary says how many of its requests are still
- * undecided when it is sent, not how many were when it was owed (#1467).
- * `isStillTrue` has just found one at least, or it would not be sent; a
- * decision landing between the two reads is the window every checked
- * email has. A summary owed with no requests (an earlier deploy's), and
- * any other email, goes as owed.
+ * undecided when it is sent, not how many were when it was owed (#1467),
+ * and none left is nothing to send: `undefined`. One read, which is the
+ * summary's still-true check too (`STILL_TRUE` has it as `"always"`), so
+ * no decision between two reads can send a count of none. A summary
+ * owed with no requests (an earlier deploy's, or past the names a summary
+ * holds), and any other email, goes as owed.
  */
 async function withSummaryRecount(
   db: Db,
   { email, requests }: OwedEmailPayload,
-): Promise<OwedEmailMessage> {
+): Promise<OwedEmailMessage | undefined> {
   const { template } = email;
   if (requests === undefined || template.kind !== "removal_reminder_summary") {
     return email;
   }
   const count = await undecidedRequestCount(db, requests);
-  return { ...email, template: { ...template, count } };
+  return count === 0
+    ? undefined
+    : { ...email, template: { ...template, count } };
 }
 
 /**
@@ -115,12 +118,11 @@ export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
       // the row goes, nothing is marked.
       if (!(await isStillTrue(db, payload, nowSeconds()))) return;
       const { reminder } = payload;
+      const recounted = await withSummaryRecount(db, payload);
+      if (recounted === undefined) return;
       const sent = await deliverOwedEmail(
         db,
-        await withReceiptConfirmToken(
-          db,
-          await withSummaryRecount(db, payload),
-        ),
+        await withReceiptConfirmToken(db, recounted),
         deps(),
       );
       if (sent.status === "refused") return new Refused(sent.code);

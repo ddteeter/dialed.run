@@ -19,6 +19,7 @@ import {
   oweRemindersSince,
   oweRemovalReminders,
   REQUEST_REMINDERS_PER_FIRING,
+  SUMMARY_NAMES_AT_MOST,
 } from "../../src/modules/ops/daily/removal-reminders";
 
 /**
@@ -136,6 +137,29 @@ async function reopened(hours: {
       approvedAt: NOW - hours.approvedAgo * HOUR,
     });
   return subjectId;
+}
+
+/**
+ * `count` requests the valve quieted, each due 8 hours after `at`, in
+ * bulk: D1 binds at most 100 values a statement.
+ */
+async function quietedRequests(count: number, at = NOW): Promise<string[]> {
+  const rows = Array.from({ length: count }, () => ({
+    id: newUlid(),
+    requesterEmail: "sam@example.com",
+    signature: "Sam Runner",
+    location: "https://elsewhere.example/img",
+    dueAt: at + 8 * HOUR,
+    createdAt: at - 40 * HOUR,
+    idempotencyKey: newUlid(),
+    holdState: "valve" as const,
+  }));
+  for (let start = 0; start < rows.length; start += 8) {
+    await core()
+      .insert(takedownRequests)
+      .values(rows.slice(start, start + 8));
+  }
+  return rows.map((row) => row.id);
 }
 
 function byText(a: string, b: string): number {
@@ -340,13 +364,15 @@ describe("the 40-hour reminder", () => {
     await oweRemovalReminders(core(), NOW);
 
     expect(await reminders()).toHaveLength(20);
-    const hour = String(Math.floor(NOW / HOUR));
+    // Keyed by the firing (#1467): another firing's summary names other
+    // requests, so it is never this one's row.
+    const firing = String(NOW);
     const owed = await summaries();
     expect(
       owed.map((email) => ({ ...email, requests: undefined })),
     ).toStrictEqual(
       ["op-one", "op-two"].map((userId) => ({
-        dedupeKey: `removal_reminder_summary:${hour}:${userId}`,
+        dedupeKey: `removal_reminder_summary:${firing}:${userId}`,
         email: {
           to: { userId },
           template: { kind: "removal_reminder_summary", count: 3 },
@@ -394,6 +420,60 @@ describe("the 40-hour reminder", () => {
     // The ones past the firing's number: the latest due, which were filed first.
     const rest = filed.slice(0, 5).toReversed();
     expect(owed.map((email) => email.requests)).toStrictEqual([rest, rest]);
+  });
+
+  it("owes each firing in an hour its own summary, naming its own requests (#1467)", async () => {
+    const first = await request(41, {
+      holdState: "valve",
+      alertedAt: undefined,
+    });
+    await oweRemovalReminders(core(), NOW);
+    // Due 5 minutes into the next firing's window, which a re-run of the
+    // hour's firing at NOW + 5 minutes reaches.
+    const later = await request(40 - 300 / HOUR, {
+      holdState: "valve",
+      alertedAt: undefined,
+    });
+
+    await oweRemovalReminders(core(), NOW + 300);
+
+    const owed = await summaries();
+    expect(
+      owed.map((email) => [email.dedupeKey, email.requests]),
+    ).toStrictEqual([
+      [`removal_reminder_summary:${String(NOW)}:op-one`, [first]],
+      [`removal_reminder_summary:${String(NOW)}:op-two`, [first]],
+      [`removal_reminder_summary:${String(NOW + 300)}:op-one`, [later]],
+      [`removal_reminder_summary:${String(NOW + 300)}:op-two`, [later]],
+    ]);
+  });
+
+  it("names at most SUMMARY_NAMES_AT_MOST requests, and past it names none and counts them as owed (#1467)", async () => {
+    const named = await quietedRequests(SUMMARY_NAMES_AT_MOST);
+
+    await oweRemovalReminders(core(), NOW);
+
+    const [owed] = await summaries();
+    expect(owed?.email.template).toStrictEqual({
+      kind: "removal_reminder_summary",
+      count: SUMMARY_NAMES_AT_MOST,
+    });
+    expect(owed?.requests?.toSorted(byText)).toStrictEqual(
+      named.toSorted(byText),
+    );
+
+    // One more, in a later firing's window: a list that size would not
+    // fit the row's 2 MB, so it is counted and named nowhere.
+    await core().delete(outbox);
+    await quietedRequests(SUMMARY_NAMES_AT_MOST + 1, NOW + HOUR);
+    await oweRemovalReminders(core(), NOW + HOUR);
+
+    const [past] = await summaries();
+    expect(past?.email.template).toStrictEqual({
+      kind: "removal_reminder_summary",
+      count: SUMMARY_NAMES_AT_MOST + 1,
+    });
+    expect(past).not.toHaveProperty("requests");
   });
 
   it("reminds one by one of exactly the firing's number of requests, with no summary", async () => {
