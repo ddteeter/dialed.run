@@ -499,17 +499,21 @@ export function reopenDeletionWrites(
 
 /**
  * Each listed account's deletion link, for the Desk's panel: when it
- * runs out, and whether it was used. One read over a chunk of ids, on
- * the `(user_id, purpose)` index.
+ * runs out, whether it was used, and when it was read (#1469), taken
+ * after the read: a link claimed before it runs out within the send
+ * window of then, whenever the page's own time was taken. One read over
+ * a chunk of ids, on the `(user_id, purpose)` index.
  */
 export interface DeletionLinkState {
   readonly expiresAt: number;
   readonly isUsed: boolean;
+  readonly readAt: number;
 }
 
 export async function deletionLinksOf(
   db: Db,
   userIds: readonly string[],
+  clock: () => number = nowSeconds,
 ): Promise<[string, DeletionLinkState][]> {
   const rows = await db
     .select({
@@ -524,8 +528,9 @@ export async function deletionLinksOf(
         eq(emailVerifications.purpose, "delete"),
       ),
     );
+  const readAt = clock();
   return rows.map((row) => [
     row.userId,
-    { expiresAt: row.expiresAt, isUsed: row.usedAt !== null },
+    { expiresAt: row.expiresAt, isUsed: row.usedAt !== null, readAt },
   ]);
 }

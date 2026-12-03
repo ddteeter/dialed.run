@@ -64,13 +64,15 @@ export interface DeskDeletion {
 }
 
 /**
- * A closed account's deletion link (round 64 #372): when it runs out, and
- * whether it was used. Account reads it (`deletionLinksOf`), and the
- * route's server function hands it in, as it does the accounts.
+ * A closed account's deletion link (round 64 #372): when it runs out,
+ * whether it was used, and when it was read (#1469). Account reads it
+ * (`deletionLinksOf`), and the route's server function hands it in, as
+ * it does the accounts.
  */
 export interface DeskDeletionLink {
   expiresAt: number;
   isUsed: boolean;
+  readAt: number;
 }
 
 export interface DeskRunner extends ListedAccount {

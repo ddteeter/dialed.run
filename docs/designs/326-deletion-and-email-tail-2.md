@@ -32,10 +32,12 @@ Five more loose ends around closing, deleting and reminding.
   - The report ref gets an optional `approvedAt` (a number, or null for none; law 9). `isRemovalUndecided` holds to it (`approved_at is ?`), so a delayed reminder from an earlier opening goes unsent.
 - **#1467**
   - The summary owes an optional list of its requests' refs (law 9).
-  - At the send, the summary is still owed while any of those requests is undecided, and its `count` becomes the number still undecided. This uses the same before-send rewrite as `withReceiptConfirmToken`.
+  - At the send, the summary is still owed while any of those requests is undecided, and its `count` becomes the number still undecided. This uses the same before-send rewrite as `withReceiptConfirmToken`, and that one read is the check: a count of none is not sent (second-model review).
+  - The summary is keyed by its firing, not its clock hour: two firings in an hour name different requests, and the outbox keeps a key's first payload (second-model review).
+  - It names at most `SUMMARY_NAMES_AT_MOST` (1,000) requests, far inside an outbox row's 2 MB; past that it names none and goes as owed, with its count (second-model review).
   - A summary from before this deploy has no refs: it checks nothing and keeps its count.
 - **#1469** (owner, 2026-12-03)
-  - A link whose expiry falls within `LINK_SEND_WINDOW_S` of the page load is its own panel state.
+  - A link whose expiry falls within `LINK_SEND_WINDOW_S` of when it was read is its own panel state. The time is the link read's own (`deletionLinksOf`'s `readAt`), not the page's: the loader takes its time before its reads (#1286), so a link claimed between the two would read as sent (second-model review).
   - Tag: `[LIVE UNTIL <time>]`, in UTC as every Desk time.
   - Line: "Send again after it runs out."
   - No pill: a press would be refused while the link is live.

@@ -61,20 +61,20 @@ views {
         '''
       }
     }
-    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests
+    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING, SUMMARY_NAMES_AT_MOST; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests
     cf.app.cronHourly00 -> cf.coreDb 'owes the Desk a reminder 8 hours before a request is due' {
       notes '''
-        **Guard: one reminder a request a person**, by its dedupe key, for a request that alerted one by one, up to the firing\'s number (`REQUEST_REMINDERS_PER_FIRING`), soonest due first. The rest come in one summary a person an hour, which counts them.
+        **Guard: one reminder a request a person**, by its dedupe key, for a request that alerted one by one, up to the firing\'s number (`REQUEST_REMINDERS_PER_FIRING`), soonest due first. The rest come in one summary a person a firing, keyed by the firing, which names them (up to `SUMMARY_NAMES_AT_MOST`) and counts them.
 
         Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing.
       '''
     }
-    // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed, isSummaryOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount
+    // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount
     cf.app.ops.owedEmail -> operator 'emails the Desk the alert, and the reminder if it is still undecided' {
       notes '''
         One email to each operator. The request waits in Review until one of them decides it.
 
-        **Guard: still true.** The reminder names its request, and at the send it reads that the request is still pending; one decided since settles unsent. The summary names its requests, goes only while one is still pending, and says how many are.
+        **Guard: still true.** The reminder names its request, and at the send it reads that the request is still pending; one decided since settles unsent. The summary is recounted at the send in one read: it says how many of its requests are still pending, and settles unsent when none is.
       '''
     }
     // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest

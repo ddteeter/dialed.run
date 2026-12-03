@@ -83,7 +83,9 @@ export function closedPanelOf(
   }
   // A claimed link lives only its send window until `markLinkSent` gives
   // it its week (#1359), so its send cannot be dated from it (#1469).
-  return link.expiresAt - now <= LINK_SEND_WINDOW_S
+  // Read from when the link was read: the page's time is taken before its
+  // reads, and a link claimed between the two would read as sent.
+  return link.expiresAt - link.readAt <= LINK_SEND_WINDOW_S
     ? { kind: "live", until: link.expiresAt }
     : {
         kind: "sent",

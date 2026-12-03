@@ -1020,11 +1020,17 @@ describe("deletionLinksOf", () => {
     const token = await issueEmailLink(db, { ...used, purpose: "delete" }, NOW);
     await confirmDeletionLink(db, token, effectsFor(fakeMail()).effects, NOW);
     const links = new Map(
-      await deletionLinksOf(db, [sent.userId, used.userId, none.userId]),
+      await deletionLinksOf(
+        db,
+        [sent.userId, used.userId, none.userId],
+        () => NOW + 7,
+      ),
     );
+    // Each says when it was read, after the read (#1469).
+    const expiresAt = NOW + DELETION_LINK_TTL_S;
     expect(Object.fromEntries(links)).toStrictEqual({
-      [sent.userId]: { expiresAt: NOW + DELETION_LINK_TTL_S, isUsed: false },
-      [used.userId]: { expiresAt: NOW + DELETION_LINK_TTL_S, isUsed: true },
+      [sent.userId]: { expiresAt, isUsed: false, readAt: NOW + 7 },
+      [used.userId]: { expiresAt, isUsed: true, readAt: NOW + 7 },
     });
   });
 });

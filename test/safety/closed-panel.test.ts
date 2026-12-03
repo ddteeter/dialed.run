@@ -28,7 +28,7 @@ describe("closedPanelOf", () => {
       closedPanelOf(
         {
           deletion: undefined,
-          deletionLink: { expiresAt: NOW + DAY, isUsed: true },
+          deletionLink: { expiresAt: NOW + DAY, isUsed: true, readAt: NOW },
         },
         NOW,
       ),
@@ -37,24 +37,48 @@ describe("closedPanelOf", () => {
 
   it("is sent while more than the send window is left, and expired from the second it runs out", () => {
     const expiresAt = NOW + DAY;
-    const link = { expiresAt, isUsed: false };
-    const sentUntil = expiresAt - LINK_SEND_WINDOW_S - 1;
-    expect(
-      closedPanelOf({ deletion: undefined, deletionLink: link }, sentUntil),
-    ).toStrictEqual({
+    // Loaded at `at`, the link read in the same second.
+    const panelAt = (at: number) =>
+      closedPanelOf(
+        {
+          deletion: undefined,
+          deletionLink: { expiresAt, isUsed: false, readAt: at },
+        },
+        at,
+      );
+    expect(panelAt(expiresAt - LINK_SEND_WINDOW_S - 1)).toStrictEqual({
       kind: "sent",
       sentAt: expiresAt - DELETION_LINK_TTL_S,
       until: expiresAt,
     });
+    expect(panelAt(expiresAt)).toStrictEqual({
+      kind: "expired",
+      expiredAt: expiresAt,
+    });
+  });
+
+  it("reads the send window from when the link was read, not the page's earlier time (#1469)", () => {
+    // The page's time is taken before its reads; another operator claimed
+    // a link 5 seconds into the load, before the link was read.
+    const expiresAt = NOW + 5 + LINK_SEND_WINDOW_S;
     expect(
-      closedPanelOf({ deletion: undefined, deletionLink: link }, expiresAt),
-    ).toStrictEqual({ kind: "expired", expiredAt: expiresAt });
+      closedPanelOf(
+        {
+          deletion: undefined,
+          deletionLink: { expiresAt, isUsed: false, readAt: NOW + 6 },
+        },
+        NOW,
+      ),
+    ).toStrictEqual({ kind: "live", until: expiresAt });
   });
 
   it("reads a link that runs out within the send window as live, not as sent a week early (#1469)", () => {
     const panelAt = (expiresAt: number) =>
       closedPanelOf(
-        { deletion: undefined, deletionLink: { expiresAt, isUsed: false } },
+        {
+          deletion: undefined,
+          deletionLink: { expiresAt, isUsed: false, readAt: NOW },
+        },
         NOW,
       );
     // Just claimed, or a sent link in its last minutes: either way live.
@@ -73,7 +97,7 @@ describe("closedPanelOf", () => {
   });
 
   it("reads a deletion over any link: the runner's, or the Desk's for age", () => {
-    const deletionLink = { expiresAt: NOW + DAY, isUsed: false };
+    const deletionLink = { expiresAt: NOW + DAY, isUsed: false, readAt: NOW };
     expect(
       closedPanelOf(
         {
