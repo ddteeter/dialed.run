@@ -125,6 +125,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/**
+How long a submit may take to settle when the whole suite loads the
+machine: the default second is not always enough (#1408's key test).
+*/
+const SETTLED_MS = 5000;
+
 describe("ResendLink", () => {
   it("is the band's text link unless asked for the sheet's pill (round 29 #12)", () => {
     render(
@@ -1227,14 +1233,23 @@ describe("ChangeEmail (ACC-8)", () => {
     request.mockRejectedValueOnce(new Error("down"));
     await fillChange(user, "mistyped@example.com");
     await user.click(sendLink());
-    await screen.findByRole("button", { name: "Try again" });
+    await screen.findByRole(
+      "button",
+      { name: "Try again" },
+      {
+        timeout: SETTLED_MS,
+      },
+    );
     await user.clear(newEmailField());
     await user.type(newEmailField(), "meant@example.com");
     await user.click(sendLink());
 
-    await waitFor(() => {
-      expect(request).toHaveBeenCalledTimes(2);
-    });
+    await waitFor(
+      () => {
+        expect(request).toHaveBeenCalledTimes(2);
+      },
+      { timeout: SETTLED_MS },
+    );
     // The first may have landed with its answer lost: its key would
     // answer the corrected address as sent, and send it nothing.
     const [first, corrected] = keysSent(request);
