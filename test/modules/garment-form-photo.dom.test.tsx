@@ -53,7 +53,7 @@ function renderForm({
     return Promise.resolve();
   });
   const onSaved = vi.fn<GarmentFormProps["onSaved"]>(() => Promise.resolve());
-  render(
+  const form = (shown: Partial<Photo>) => (
     <GarmentForm
       tempUnit="c"
       heading="Add a garment"
@@ -62,12 +62,19 @@ function renderForm({
       submitLabel="Save"
       pendingLabel="Saving"
       successMessage="Saved."
-      photo={{ upload: uploadPhoto, remove: removePhoto, ...photo }}
+      photo={{ upload: uploadPhoto, remove: removePhoto, ...shown }}
       initial={{ name: "Harrier" }}
       {...overrides}
-    />,
+    />
   );
-  return { calls, save, uploadPhoto, removePhoto, onSaved };
+  const view = render(form(photo));
+  /**
+  The edit route's loader read again, handing in what the piece holds now.
+  */
+  const reloaded = (next: Partial<Photo>) => {
+    view.rerender(form({ ...photo, ...next }));
+  };
+  return { calls, save, uploadPhoto, removePhoto, onSaved, reloaded };
 }
 
 function well(): HTMLElement {
@@ -733,6 +740,46 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     expect(removePhoto).toHaveBeenCalledWith({
       data: { itemId: "01SAVED", photoKey: STORED.photoKey },
     });
+  });
+
+  it("removes the photo that was shown when Remove was pressed, though the page read another since", async () => {
+    // Another tab replaced it, and the edit route's loader ran again: the
+    // removal is still held to the photo the runner chose to remove, so
+    // the server refuses it rather than taking off one never seen.
+    const user = userEvent.setup();
+    const { removePhoto, onSaved, reloaded } = renderForm({
+      photo: { stored: STORED },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    reloaded({
+      stored: { url: STORED.url, photoKey: "items/01RUNNER/01ITEM/01V2" },
+    });
+    expect(well()).toHaveAttribute("data-state", "empty");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(removePhoto).toHaveBeenCalledWith({
+      data: { itemId: "01SAVED", photoKey: STORED.photoKey },
+    });
+  });
+
+  it("removes nothing when Remove only let go of a held photo", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const { calls, onSaved, reloaded } = renderForm();
+
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    reloaded({ stored: STORED });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(calls).toStrictEqual(["save"]);
   });
 
   it("says the photo was kept, under the well, when removing it fails", async () => {

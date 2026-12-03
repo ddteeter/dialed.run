@@ -387,7 +387,15 @@ function useGarmentPhoto({
    * the device, and Remove marks the stored one to go.
    */
   const [held, setHeld] = useState<File | undefined>();
-  const [removed, setRemoved] = useState(false);
+  /**
+   * What Remove took away: the stored photo shown when it was pressed, or
+   * none when it only let go of a held one. Kept from the press rather
+   * than read at the save, so a page read again since (another tab's
+   * Replace) is refused rather than removing a photo never seen (#1407).
+   */
+  const [removed, setRemoved] = useState<
+    { photoKey: string | undefined } | undefined
+  >();
   /**
    * The saved garment whose photo did not go up, and why, when that is the
    * state (round 26 #4). The form has done its job — the row exists — so
@@ -492,9 +500,8 @@ function useGarmentPhoto({
     file: File | undefined,
   ): Promise<void> {
     if (file === undefined) {
-      if (removed && photo.stored !== undefined) {
-        await photoRemoval.run(itemId, photo.stored.photoKey);
-      } else await onSaved({ id: itemId });
+      if (removed?.photoKey === undefined) await onSaved({ id: itemId });
+      else await photoRemoval.run(itemId, removed.photoKey);
       return;
     }
     if (photoInFlight.current) return;
@@ -518,7 +525,7 @@ function useGarmentPhoto({
   }
 
   return {
-    preview: heldUrl ?? (removed ? undefined : photo.stored?.url),
+    preview: heldUrl ?? (removed === undefined ? photo.stored?.url : undefined),
     pending: pick.stepping || photoPending,
     wellRef: pick.wellRef,
     nearby: reread ?? rail?.nearby,
@@ -532,7 +539,7 @@ function useGarmentPhoto({
     finish: (itemId: string) => finishWithPhoto(itemId, held),
     remove: () => {
       setHeld(undefined);
-      setRemoved(true);
+      setRemoved({ photoKey: photo.stored?.photoKey });
     },
   };
 }
