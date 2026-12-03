@@ -310,7 +310,7 @@ describe("verifyTurnstile", () => {
     // What siteverify answers for the always-pass test secret, verified
     // 2026-09-26. Local dev and CI run on it.
     const verdict = await verifyTurnstile(
-      "1x0000000000000000000000000000000AA",
+      ALWAYS_PASS_SECRET,
       attempt("XXXX.DUMMY.TOKEN.XXXX", undefined),
       answering({
         success: true,
@@ -396,7 +396,7 @@ describe("verifyTurnstile", () => {
 
   it("accepts the test key's answer, which names no form, for any action", async () => {
     const verdict = await verifyTurnstile(
-      "1x0000000000000000000000000000000AA",
+      ALWAYS_PASS_SECRET,
       attempt("XXXX.DUMMY.TOKEN.XXXX", undefined, "sign-up"),
       answering({
         success: true,
@@ -490,6 +490,16 @@ describe("siteverifyUrl (#1501)", () => {
     ...Object.entries(workflows),
   ])("is set by no deployed configuration: %s", (_file, text) => {
     expect(text).not.toContain("TURNSTILE_VERIFY_ORIGIN");
+  });
+
+  // The stand-in answers only under ALWAYS_PASS_SECRET, so the secret
+  // local runs and CI's e2e verify with must be that one: if either moved
+  // to another, e2e would ask Cloudflare again, in silence.
+  it.each([
+    [".dev.vars.example", devVarsExample],
+    ["ci.yml", workflows["../../.github/workflows/ci.yml"] ?? ""],
+  ])("is the secret %s verifies with", (_file, text) => {
+    expect(text).toContain(`TURNSTILE_SECRET_KEY=${ALWAYS_PASS_SECRET}`);
   });
 });
 
