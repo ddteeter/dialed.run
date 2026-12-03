@@ -18,19 +18,34 @@ export const SITEVERIFY_PATH = "/turnstile/v0/siteverify";
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
 
 /**
+ * Cloudflare's always-pass test secret
+ * (https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
+ * which local runs and CI verify with. The only secret a stand-in may
+ * answer for: Cloudflare accepts every token under it, so a stand-in that
+ * says yes says nothing Cloudflare would not, and a real secret is never
+ * sent anywhere but Cloudflare.
+ */
+export const ALWAYS_PASS_SECRET = "1x0000000000000000000000000000000AA";
+
+/**
  * Where siteverify is asked (#1501): Cloudflare's, unless `origin` is a
- * stand-in on this machine. e2e sets `TURNSTILE_VERIFY_ORIGIN` to the
- * stub it serves (`e2e/garmin/stub-origin.ts`), so the suite never waits
- * on Cloudflare; no deployment sets it.
+ * stand-in on this machine and `secret` is the always-pass test secret.
+ * e2e sets `TURNSTILE_VERIFY_ORIGIN` to the stub it serves
+ * (`e2e/garmin/stub-origin.ts`), so the suite never waits on Cloudflare;
+ * no deployment sets it.
  *
  * **Loopback over plain http, or Cloudflare's.** A Worker cannot reach
  * this machine, so the stub's origin is useless anywhere but a local run.
- * Anything else is ignored rather than honoured, so the variable cannot
- * point the bot check at a host that always says yes.
+ * Anything else, a value that is not a string included (a binding can be
+ * JSON), is ignored rather than honoured, so the variable cannot point
+ * the bot check at a host that always says yes.
  */
-export function siteverifyUrl(origin: string | undefined): string {
-  const url =
-    origin === undefined ? undefined : (URL.parse(origin.trim()) ?? undefined);
+export function siteverifyUrl(
+  origin: unknown,
+  secret: string | undefined,
+): string {
+  const isStandIn = secret === ALWAYS_PASS_SECRET && typeof origin === "string";
+  const url = isStandIn ? (URL.parse(origin.trim()) ?? undefined) : undefined;
   const isLocal = url?.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
   return `${isLocal ? url.origin : CLOUDFLARE_ORIGIN}${SITEVERIFY_PATH}`;
 }

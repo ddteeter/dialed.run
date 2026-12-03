@@ -22,11 +22,13 @@ this over a spec-level retry (2026-12-03, on #1501).
   `context.route`: routing every request slowed page loads until the a11y
   fixture checked a document that was still parsing.
 - **Siteverify.** `ops/edge/turnstile.ts` reads an optional
-  `TURNSTILE_VERIFY_ORIGIN`. Unset, it is Cloudflare's origin, as now.
-  It is honoured only for a loopback `http:` origin (localhost,
-  127.0.0.1). A deployment that sets it to anything else still asks
-  Cloudflare, so the variable cannot be used to point the bot check at a
-  host that always says yes. The Garmin stub server also answers
+  `TURNSTILE_VERIFY_ORIGIN` (`ops/edge/siteverify.ts`, which plain Node
+  can load). Unset, it is Cloudflare's origin, as now. It is honoured only
+  for a loopback `http:` origin (localhost, 127.0.0.1), and only while the
+  secret is Cloudflare's always-pass test secret, which accepts every token
+  anyway. Anything else asks Cloudflare, a value that is not a string
+  included. So the variable cannot point the bot check at a host that
+  always says yes, and a real secret is never sent anywhere else. The Garmin stub server also answers
   `/turnstile/v0/siteverify`, and `pointServerAtStub` writes the origin
   into the e2e vars file, for dev and preview alike. Nothing in `ci.yml`
   or `wrangler.jsonc` changes.
@@ -44,9 +46,11 @@ this over a spec-level retry (2026-12-03, on #1501).
 ## Test plan
 
 - unit (`test/ops/turnstile.test.ts`): the verify URL is Cloudflare's when
-  the origin is unset, blank or not loopback (https, another host, a host
-  that only starts with localhost), and the stub's for `http://localhost:N`
-  and `http://127.0.0.1:N`. `verifyTurnstileToken` reads the deployed var.
+  the origin is unset, blank, not a string or not loopback (https, another
+  host, a host that only starts with localhost), and for any secret but
+  the always-pass one. It is the stub's for `http://localhost:N` and
+  `http://127.0.0.1:N` under that secret. `verifyTurnstileToken` reads the
+  deployed var and secret.
 - unit, law 10's shape: no deployed configuration sets the variable
   (`wrangler.jsonc`, `.dev.vars.example`, every workflow file).
 - e2e: none new. The journeys that pass through Turnstile (auth, account,

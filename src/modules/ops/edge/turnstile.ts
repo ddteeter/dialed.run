@@ -129,7 +129,7 @@ export async function verifyTurnstile(
   secret: string | undefined,
   { token, remoteIp, hostname, action }: TurnstileAttempt,
   fetchImpl: typeof fetch = fetch,
-  verifyUrl: string = siteverifyUrl(undefined),
+  verifyUrl: string = siteverifyUrl(undefined, secret),
 ): Promise<TurnstileVerdict> {
   if (secret === undefined || secret === "") return refuse("missing-secret");
   if (token === undefined || token === "" || token.length > MAX_TOKEN_LENGTH) {
@@ -188,7 +188,7 @@ export async function verifyTurnstileToken(
     env.TURNSTILE_SECRET_KEY,
     attempt,
     fetch,
-    siteverifyUrl(env.TURNSTILE_VERIFY_ORIGIN),
+    siteverifyUrl(env.TURNSTILE_VERIFY_ORIGIN, env.TURNSTILE_SECRET_KEY),
   );
   reportIfOurs(verdict);
   return verdict;
