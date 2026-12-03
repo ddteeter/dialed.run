@@ -14,7 +14,7 @@ Five more loose ends around closing, deleting and reminding.
 
 ## Approach
 
-- **#1497** (owner, 2026-12-03)
+- **#1497** (owner, 2026-12-03). **Its own PR (PR 3), on a branch from main after 25c's PR B (#1408) merges** (coordinator-25, 2026-12-03), so #1466 ships hours sooner. PR 2 carries the other four.
   - The age closure revokes the Strava grant in the closing batch. It goes through the revocation outbox, `strava_revocations` (law 8c), which the purge and a disconnect use.
   - `disconnect()`'s three batch statements, in `runs/strava/oauth.ts`, become one exported builder in `runs/strava/deauthorize.ts`, beside `revocationOf`:
     1. the revocation row, `INSERT … SELECT` from the connection;
@@ -65,7 +65,8 @@ Five more loose ends around closing, deleting and reminding.
 
 ## Issues
 
-- Closes: #1497, #1466, #1467, #1469, #1491.
+- PR 2 closes: #1466, #1467, #1469, #1491.
+- PR 3 closes: #1497.
 
 ## Open questions
 
