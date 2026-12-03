@@ -24,6 +24,6 @@ describe("BandRunsCard", () => {
     const heading = screen.getByRole("heading", {
       name: "In minus 10 to minus 5 degrees, dry",
     });
-    expect(heading).toHaveTextContent(/^In -10–-5° dry/u);
+    expect(heading).toHaveTextContent(/^In −10–−5° dry/u);
   });
 });

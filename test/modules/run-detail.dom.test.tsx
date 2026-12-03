@@ -382,9 +382,9 @@ describe("R2b: no weather saved", () => {
     const warm = within(sheet).getByRole("group", { name: "How warm · °C" });
     const bands = within(warm).getAllByRole("radio");
     expect(bands).toHaveLength(12);
-    // Drawn "-20–-15°", said as a range (round 53 · 162.3).
+    // Drawn "−20–−15°", said as a range (round 53 · 162.3).
     expect(bands[0]).toHaveAccessibleName("minus 20 to minus 15 degrees");
-    expect(within(warm).getByText("-20–-15°")).toHaveAttribute(
+    expect(within(warm).getByText("−20–−15°")).toHaveAttribute(
       "aria-hidden",
       "true",
     );

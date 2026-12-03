@@ -225,7 +225,9 @@ function SetConditionsForm({
         Roughly is fine. This stays on your run and never counts toward anyone
         else&rsquo;s.
       </p>
-      {/* Three to a row, coldest top-left (round 26, item 2). */}
+      {/* Three to a row, coldest top-left (round 26, item 2). A band is a
+          measured value, so Plex Mono, at MONO.md, the mixed-case step,
+          as R2b draws it (#1135 RUNS-04). */}
       <ChoiceList
         name="bandFloorC"
         legend={`How warm · °${units.temp.toUpperCase()}`}
@@ -233,6 +235,7 @@ function SetConditionsForm({
         options={BAND_OPTIONS}
         optionLabels={bandLabels}
         optionSaid={bandSaid}
+        optionStep="md"
         value={band}
         field={form.field}
         onChange={setBand}

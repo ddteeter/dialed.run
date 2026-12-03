@@ -227,19 +227,19 @@ describe("B2 for a runner with a few runs in the band", () => {
         line(
           "zip",
           "half-zip",
-          "DIALED [1 OF 3] · [-5–0°]",
+          "DIALED [1 OF 3] · [−5–0°]",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
         line(
           "tights",
           "tights",
-          "DIALED [1 OF 3] · [-5–0°]",
+          "DIALED [1 OF 3] · [−5–0°]",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
         line(
           "pegasus",
           "Pegasus",
-          "DIALED [1 OF 3] · [-5–0°]",
+          "DIALED [1 OF 3] · [−5–0°]",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
       ],

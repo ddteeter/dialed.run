@@ -52,12 +52,24 @@ function cToF(c: number): number {
 }
 
 /**
+ * A whole number as a measured value draws it: a minus is U+2212, never
+ * the hyphen-minus `String` writes. In mono a hyphen sits at the wrong
+ * height and width, and beside a band's en dash it read "-20–-15°"
+ * (Round 26 R2b, "−4–5"; #1135 RUNS-04). `thermalOffsetLabel` draws its
+ * sign the same way. Said forms never come through here: `measures.ts`
+ * says "minus".
+ */
+export function drawnNumber(value: number): string {
+  return String(value).replace("-", "\u{2212}");
+}
+
+/**
 "[38–46°]"-style band text in the user's unit (docs/product.md).
 */
 export function bandLabel(bandFloor: number, unit: TempUnit): string {
   return unit === "c"
-    ? `${String(bandFloor)}–${String(bandFloor + 5)}°`
-    : `${String(cToF(bandFloor))}–${String(cToF(bandFloor + 5))}°`;
+    ? `${drawnNumber(bandFloor)}–${drawnNumber(bandFloor + 5)}°`
+    : `${drawnNumber(cToF(bandFloor))}–${drawnNumber(cToF(bandFloor + 5))}°`;
 }
 
 /**
@@ -80,5 +92,5 @@ export function unitToC(value: number, unit: TempUnit): number {
 }
 
 export function formatTemp(tempC: number, unit: TempUnit): string {
-  return `${String(tempInUnit(tempC, unit))}°`;
+  return `${drawnNumber(tempInUnit(tempC, unit))}°`;
 }

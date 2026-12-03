@@ -63,7 +63,14 @@ describe("bandFloorC", () => {
 describe("bandLabel", () => {
   it("spans five degrees in celsius", () => {
     expect(bandLabel(5, "c")).toBe("5–10°");
-    expect(bandLabel(-5, "c")).toBe("-5–0°");
+    expect(bandLabel(-5, "c")).toBe("−5–0°");
+  });
+
+  it("draws a minus as U+2212 at both ends, never a hyphen beside the en dash", () => {
+    // R2b's coldest °C band (Round 26 R2b; #1135 RUNS-04): "-20–-15°" set
+    // a hyphen-minus beside an en dash.
+    expect(bandLabel(-20, "c")).toBe("\u{2212}20–\u{2212}15°");
+    expect(bandLabel(-20, "f")).toBe("\u{2212}4–5°");
   });
 
   it("converts both ends to fahrenheit", () => {
@@ -79,7 +86,7 @@ describe("bandLabel", () => {
     // wrong offset breaks one of these.
     expect(formatTemp(0, "f")).toBe("32°");
     expect(formatTemp(100, "f")).toBe("212°");
-    expect(formatTemp(-40, "f")).toBe("-40°");
+    expect(formatTemp(-40, "f")).toBe("−40°");
   });
 });
 

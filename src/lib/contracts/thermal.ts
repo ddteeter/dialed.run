@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import type { garmentSchema, layerSchema, weightSchema } from "./garments";
 import type { TempUnit } from "./profile";
-import { tempInUnit } from "./temperature";
+import { drawnNumber, tempInUnit } from "./temperature";
 
 type Category = z.infer<typeof garmentSchema>["category"];
 type Layer = z.infer<typeof layerSchema>;
@@ -224,8 +224,8 @@ export function formatTempRange(
   const high =
     range.highC === undefined ? undefined : tempInUnit(range.highC, unit);
   if (low !== undefined && high !== undefined)
-    return `${String(low)}–${String(high)}°`;
-  if (low !== undefined) return `${String(low)}°+`;
-  if (high !== undefined) return `under ${String(high)}°`;
+    return `${drawnNumber(low)}–${drawnNumber(high)}°`;
+  if (low !== undefined) return `${drawnNumber(low)}°+`;
+  if (high !== undefined) return `under ${drawnNumber(high)}°`;
   return undefined;
 }

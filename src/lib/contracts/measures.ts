@@ -11,7 +11,12 @@
  */
 import { counted } from "../counted";
 import type { DistanceUnit, TempUnit, Units } from "./profile";
-import { bandLabel, formatTemp, tempInUnit } from "./temperature";
+import {
+  bandLabel,
+  drawnNumber,
+  formatTemp,
+  tempInUnit,
+} from "./temperature";
 import { formatTempRange as formatWorksAt } from "./thermal";
 import type { TempRange } from "./thermal";
 
@@ -496,7 +501,7 @@ export function spanInUnit(
   unit: TempUnit,
 ): { shown: string; said: string } {
   return {
-    shown: `${String(low)}–${String(high)}°${unit.toUpperCase()}`,
+    shown: `${drawnNumber(low)}–${drawnNumber(high)}°${unit.toUpperCase()}`,
     said: `${span(low, high)} ${TEMP_UNIT_WORD[unit]}`,
   };
 }
@@ -514,12 +519,12 @@ export function openSpanInUnit(
   const letter = `°${unit.toUpperCase()}`;
   if ("low" in end) {
     return {
-      shown: `${String(end.low)}${letter}+`,
+      shown: `${drawnNumber(end.low)}${letter}+`,
       said: `${degrees(end.low)} ${TEMP_UNIT_WORD[unit]} and up`,
     };
   }
   return {
-    shown: `under ${String(end.high)}${letter}`,
+    shown: `under ${drawnNumber(end.high)}${letter}`,
     said: `under ${degrees(end.high)} ${TEMP_UNIT_WORD[unit]}`,
   };
 }
