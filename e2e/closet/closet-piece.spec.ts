@@ -97,7 +97,8 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     await expect(
       page
         .locator("[data-part='composition']")
-        .getByText("synthetic", { exact: true }),
+        // Heard with where it came from (#1118).
+        .getByText("synthetic, from the page", { exact: true }),
     ).toHaveClass(/text-quiet/);
     await expect(
       page
