@@ -319,6 +319,11 @@ describe("Gave up, on Today", () => {
     expect(
       within(retry ?? document.body).getByText("Retry").parentElement,
     ).toHaveClass("place-items-center");
+    // No side padding of its own, so a wrapped Drop starts on the row's
+    // edge (#1137 DESK-06).
+    expect(
+      drop?.className.split(" ").filter((name) => /^p[xl]-/u.test(name)),
+    ).toEqual([]);
   });
 
   it("gives enrichment its two retries, re-run disabled with no stored page", async () => {
