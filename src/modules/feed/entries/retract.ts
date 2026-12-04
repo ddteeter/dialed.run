@@ -52,7 +52,7 @@ import {
 } from "../../../lib/cache-tags";
 import { runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
-import { photoKeyKept } from "../../ops/create-keys";
+import { photoKeyKept, runKeysKept } from "../../ops/create-keys";
 import {
   type OutboxDebtOf,
   outboxInsert,
@@ -549,6 +549,7 @@ function runStatements(
   userId: string,
   ownedRuns: ReturnType<typeof owned>,
   theirEntries: ReturnType<typeof owned>,
+  kept: readonly BatchItem<"sqlite">[],
 ): Statements {
   return [
     ...keeping(
@@ -560,6 +561,8 @@ function runStatements(
       ),
     ),
     deleteNotificationsAbout(db, userId, ownedRuns),
+    // Before the upload rows and the runs they read go.
+    ...kept,
     // batch-unguarded -- a run logged by hand has no upload row, and nothing
     // after this reads one
     db.delete(imports).where(uploadsOf(userId, ownedRuns)),
@@ -628,8 +631,12 @@ export async function deleteRuns(
           );
     const bandRuns = scope === "all" ? [] : await ownedRuns;
     const theirEntries = owned(db, outfitEntries, userId, entryScope);
+    // The runs' keys, and their uploads', outlive the runs named (design
+    // 325). "All" is the account purge's, which forgets the runner: no key
+    // naming them may survive it, so it keeps none.
+    const kept = scope === "all" ? [] : runKeysKept(db, userId, ownedRuns);
     return {
-      statements: runStatements(db, userId, ownedRuns, theirEntries),
+      statements: runStatements(db, userId, ownedRuns, theirEntries, kept),
       debts: [
         ...mediaDebts(userId, entryScope),
         ...uploads.map((upload) =>
@@ -674,7 +681,8 @@ export async function deleteRunsThrough(
     "all",
     inArray(outfitEntries.runId, ownedRuns),
   );
-  const statements = runStatements(db, userId, ownedRuns, theirEntries);
+  // The purge's: it forgets the runner, so it keeps no key of theirs.
+  const statements = runStatements(db, userId, ownedRuns, theirEntries, []);
   await commit(db, statements, [], report, held);
   purge(deletionCacheTags(userId, "all"));
 }

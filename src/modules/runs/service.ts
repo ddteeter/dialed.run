@@ -12,6 +12,7 @@ import {
   inArray,
   lte,
   notInArray,
+  sql,
 } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../env";
@@ -26,6 +27,8 @@ import type { Ulid } from "../../lib/ids";
 import type { CoreDb } from "./core-db";
 import { selectOwnedRow } from "../../lib/sql/owned";
 import { isWithinRateLimit } from "../ops/limits";
+import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
+import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import type { WeatherReading } from "../weather";
 import { bandMiddleC, canSetConditions } from "./run-conditions";
@@ -161,16 +164,8 @@ export async function createManualRun(
   // connection are indistinguishable from a genuine second submission
   // without one, and all three used to create a duplicate run.
   if (idempotencyKey !== undefined) {
-    const [existing] = await db
-      .select({ id: runs.id, weatherStatus: runs.weatherStatus })
-      .from(runs)
-      .where(
-        and(eq(runs.userId, userId), eq(runs.idempotencyKey, idempotencyKey)),
-      )
-      .limit(1);
-    if (existing !== undefined) {
-      return { id: existing.id, weatherStatus: existing.weatherStatus };
-    }
+    const answered = await keyedRun(db, userId, idempotencyKey);
+    if (answered !== undefined) return answered;
   }
   // After the repeat's read, so a resent submission is not counted twice.
   await spendManualRun(db, userId, MANUAL_RUN_REFUSALS.log);
@@ -187,7 +182,7 @@ export async function createManualRun(
   const withHome = { ...draft, lat, lng };
   const weatherStatus = initialWeatherStatus(withHome);
   const id = newUlid();
-  await db.insert(runs).values({
+  const insert = db.insert(runs).values({
     id,
     userId,
     source: "manual",
@@ -201,7 +196,57 @@ export async function createManualRun(
     weatherStatus,
     idempotencyKey,
   });
-  return { id, weatherStatus };
+  if (idempotencyKey === undefined) {
+    await insert;
+    return { id, weatherStatus };
+  }
+  const keyed = { userId, kind: "run", key: idempotencyKey } as const;
+  const made = await runGuarded(db, [
+    // First, so a copy of this press racing past the read above finds the
+    // key taken and logs nothing (design 325).
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId: id, while: sql`1` }),
+      "run-key",
+    ),
+    insert,
+  ]);
+  return made.ok
+    ? { id, weatherStatus }
+    : answeredRun(db, userId, await keyedTarget(db, keyed));
+}
+
+/**
+ * The run a save's key made, if one has (`keyedRow`): refused when it has
+ * gone since; nothing for a key that made none.
+ */
+async function keyedRun(
+  db: PrimaryCoreDb,
+  userId: string,
+  idempotencyKey: string,
+): Promise<CreatedRun | undefined> {
+  const run = await keyedRow(db, runs, {
+    userId,
+    kind: "run",
+    key: idempotencyKey,
+  });
+  return run === undefined ? undefined : createdRunOf(run);
+}
+
+/**
+ * The run a key made, for a press that repeats it: refused when the run
+ * has gone since (`answeredRow`).
+ */
+async function answeredRun(
+  db: PrimaryCoreDb,
+  userId: string,
+  runId: string | undefined,
+): Promise<CreatedRun> {
+  return createdRunOf(await answeredRow(db, runs, userId, runId));
+}
+
+function createdRunOf(run: typeof runs.$inferSelect): CreatedRun {
+  return { id: run.id, weatherStatus: run.weatherStatus };
 }
 
 /**

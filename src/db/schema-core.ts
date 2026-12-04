@@ -1312,6 +1312,13 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "email_change",
         // A handle claim's press, kept only with a claim that landed.
         "handle_claim",
+        // A run logged by hand; its target is the run (design 325).
+        "run",
+        // A run file's upload or a Garmin import; its target is the
+        // import, whose own key column is one space for both.
+        "run_import",
+        // An account deletion's press; its target is the day it ends.
+        "deletion",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

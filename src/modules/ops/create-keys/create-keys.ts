@@ -1,12 +1,14 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import {
   entryPhotos,
   idempotencyKeys,
+  imports,
   outfitEntries,
+  runs,
   wardrobeItems,
 } from "../../../db/schema-core";
 import { nowSeconds } from "../../../lib/now";
@@ -20,7 +22,7 @@ import { rowWhere } from "../../../lib/sql/row-where";
  * late duplicate of the create found nothing and made the kit, or the
  * photo, again. Nothing deletes these rows but the account's purge.
  */
-type CreateKind = (typeof idempotencyKeys.$inferInsert)["kind"];
+export type CreateKind = (typeof idempotencyKeys.$inferInsert)["kind"];
 
 /**
  * What the first call with this key made, or nothing: the entry's id, or
@@ -99,36 +101,83 @@ function keptColumns<
 }
 
 /**
- * A closet piece's key, kept as the piece is deleted (design 325): the key
- * on the piece's own row, written to this table if no row has it yet. A
- * piece made before the keys moved here has its key only on its row, and
- * taken off without this, a late copy of its Add would find no key and
- * make it again. In the piece's deletion batch, before the row goes.
+ * The keys on the rows `where` matches, written to this table if no row
+ * has them yet, so they outlive the rows the batch they ride in deletes
+ * (design 325). A row made before the keys moved here has its key only on
+ * itself, and taken off without this, a late copy of its create would find
+ * no key and make it again. Before the rows go.
+ */
+function rowKeysKept(
+  database: DrizzleD1Database<Record<string, unknown>>,
+  kind: CreateKind,
+  table: SQLiteTable & {
+    id: SQLiteColumn;
+    userId: SQLiteColumn;
+    idempotencyKey: SQLiteColumn;
+  },
+  where: SQL | undefined,
+) {
+  const kept = database
+    .select(
+      keptColumns(kind, {
+        userId: table.userId,
+        idempotencyKey: table.idempotencyKey,
+        targetId: table.id,
+      }),
+    )
+    .from(table)
+    .where(and(where, isNotNull(table.idempotencyKey)));
+  // batch-unguarded -- rows whose keys are already kept, that have none, or
+  // that are gone since the read, have nothing to keep, and their deletion
+  // stands
+  return database.insert(idempotencyKeys).select(kept).onConflictDoNothing();
+}
+
+/**
+ * The keys of a runner's runs, kept as the runs are deleted: each run
+ * logged by hand's (kind `run`) and each upload's or Garmin import's
+ * behind them (kind `run_import`), so a late copy of the press that made
+ * one logs nothing after the Delete, whenever it was made. Never on the
+ * account purge's path, which forgets the runner.
+ */
+export function runKeysKept(
+  database: DrizzleD1Database<Record<string, unknown>>,
+  userId: string,
+  runIds: SQLWrapper,
+) {
+  return [
+    rowKeysKept(
+      database,
+      "run",
+      runs,
+      and(eq(runs.userId, userId), inArray(runs.id, runIds)),
+    ),
+    rowKeysKept(
+      database,
+      "run_import",
+      imports,
+      and(eq(imports.userId, userId), inArray(imports.runId, runIds)),
+    ),
+  ] as const;
+}
+
+/**
+ * A closet piece's key, kept as the piece is deleted. In the piece's
+ * deletion batch, before the row goes.
  */
 export function garmentKeyKept(
   database: DrizzleD1Database<Record<string, unknown>>,
   piece: Readonly<{ userId: string; itemId: string }>,
 ) {
-  const kept = database
-    .select(
-      keptColumns("garment", {
-        userId: wardrobeItems.userId,
-        idempotencyKey: wardrobeItems.idempotencyKey,
-        targetId: wardrobeItems.id,
-      }),
-    )
-    .from(wardrobeItems)
-    .where(
-      and(
-        eq(wardrobeItems.id, piece.itemId),
-        eq(wardrobeItems.userId, piece.userId),
-        isNotNull(wardrobeItems.idempotencyKey),
-      ),
-    );
-  // batch-unguarded -- a piece whose key is already kept, or that has none,
-  // or that is gone since the read, has nothing to keep, and its deletion
-  // stands
-  return database.insert(idempotencyKeys).select(kept).onConflictDoNothing();
+  return rowKeysKept(
+    database,
+    "garment",
+    wardrobeItems,
+    and(
+      eq(wardrobeItems.id, piece.itemId),
+      eq(wardrobeItems.userId, piece.userId),
+    ),
+  );
 }
 
 /**
