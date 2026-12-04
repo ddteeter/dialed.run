@@ -120,6 +120,7 @@ function SystemFrame({
   loadBell,
   width = "column",
   said,
+  lightsNoTab,
   children,
 }: Readonly<{
   signedIn: boolean;
@@ -134,6 +135,10 @@ function SystemFrame({
   phone-width panel at desk goes"; #697 R2-SHELL-09).
   */
   width?: PageWidth | undefined;
+  /**
+  A not-found page: the bars mark no tab (R62·361.3).
+  */
+  lightsNoTab?: boolean | undefined;
   children: ReactNode;
 }>): JSX.Element {
   const bell = useLoadedBell(signedIn, loadBell);
@@ -141,7 +146,7 @@ function SystemFrame({
   const body = <Page width={width}>{children}</Page>;
   // Signed in, `Layout`'s content is the page's main landmark.
   return (
-    <Layout bell={bell} said={said}>
+    <Layout bell={bell} said={said} lightsNoTab={lightsNoTab}>
       {body}
     </Layout>
   );
@@ -207,7 +212,12 @@ export function NotFoundState({
   subject?: NotFoundSubject | undefined;
 }>): JSX.Element {
   return (
-    <SystemFrame signedIn={signedIn} loadBell={loadBell} width={subject?.width}>
+    <SystemFrame
+      signedIn={signedIn}
+      loadBell={loadBell}
+      width={subject?.width}
+      lightsNoTab
+    >
       <section
         data-part="system-state"
         data-state="not-found"

@@ -39,9 +39,14 @@ export function Layout({
   children,
   bell,
   said,
+  lightsNoTab,
 }: Readonly<{
   children: ReactNode;
   bell?: ReactNode;
+  /**
+  For a not-found page: neither bar marks a tab, whatever the path (R62·361.3, "Never").
+  */
+  lightsNoTab?: boolean | undefined;
   /**
   One sentence for the status region once the screen has arrived: X2's "Closet didn't load." after a client navigation (#1121).
   */
@@ -51,7 +56,7 @@ export function Layout({
 
   return (
     <div className="flex min-h-dvh flex-col bg-ground text-ink">
-      <TopBar bell={bell} />
+      <TopBar bell={bell} lightsNoTab={lightsNoTab} />
       {/* DS4: "content max 1180 inside SPACE[6] gutters" — the page
           measure lives here rather than on each screen, so a reflowed
           column left-aligns inside the page rather than against the
@@ -70,7 +75,7 @@ export function Layout({
             have above every screen is gone. */}
         <BellProvider value={bell}>{children}</BellProvider>
       </main>
-      <TabBar />
+      <TabBar lightsNoTab={lightsNoTab} />
       <SlowRouteStatus said={said} />
     </div>
   );

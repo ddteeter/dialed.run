@@ -249,6 +249,45 @@ function arriveBy(how: "navigation" | "load"): void {
   }
 }
 
+/**
+ * Renders a page at a path a tab owns by pattern (You owns
+ * `/account/$section`), and says which tabs are lit.
+ */
+async function litUnderYou(element: ReactElement): Promise<string[]> {
+  const rootRoute = createRootRoute({ component: () => element });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/account/nope"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  return [...document.querySelectorAll("[aria-current='true']")].map(
+    (tab) => tab.textContent,
+  );
+}
+
+describe("X1 marks no tab (R62·361.3)", () => {
+  it("lights no tab, in either bar, under a path You owns", async () => {
+    expect(await litUnderYou(<NotFoundState signedIn />)).toEqual([]);
+    expect(document.querySelector("[data-slot='tab-indicator']")).toBeNull();
+  });
+
+  it("where any other screen on that path lights You in both bars", async () => {
+    expect(
+      await litUnderYou(
+        <LoaderFailedState
+          signedIn
+          message="Our end failed."
+          onRetry={vi.fn()}
+        />,
+      ),
+    ).toEqual(["You", "You"]);
+    expect(
+      document.querySelector("[data-slot='tab-indicator']"),
+    ).not.toBeNull();
+  });
+});
+
 describe("X2 · heard (#1121, owner 2026-12-03)", () => {
   it("names the screen in its heading, and does not say the kicker twice", async () => {
     arriveBy("load");
