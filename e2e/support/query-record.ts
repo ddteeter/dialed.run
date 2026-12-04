@@ -1,9 +1,9 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 
-import { test as base } from "@playwright/test";
 import type { Response } from "@playwright/test";
 
 import { parseQueryHeader, QUERY_HEADER } from "../../src/lib/query-report";
+import { test as base } from "./turnstile-stub";
 
 /**
  * Design 182, part 2: every response that says what it asked D1 (the

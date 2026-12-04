@@ -1,7 +1,9 @@
 /**
  * A stand-in for Garmin's Personal API, for the Garmin demo (plan 160,
  * step 9). Playwright starts it beside the app's server, and that
- * server's `GARMIN_API_ORIGIN` points the app's own client at it.
+ * server's `GARMIN_API_ORIGIN` points the app's own client at it. It
+ * answers Turnstile's siteverify as well (#1501,
+ * `e2e/support/siteverify-stub.ts`), through `TURNSTILE_VERIFY_ORIGIN`.
  *
  * Every answer is synthetic: the list in the shape the client's zod
  * schema reads, and each download a zip of a FIT file built by the unit
@@ -15,9 +17,11 @@
 import { createServer } from "node:http";
 import process from "node:process";
 
+import { SITEVERIFY_PATH } from "../../src/modules/ops/edge/siteverify";
 import { GARMIN_PATHS } from "../../src/modules/runs/garmin/api";
 import { fitFile } from "../../test/runs/fit-file";
 import { zipOf } from "../../test/runs/zip-file";
+import { answerSiteverify } from "../support/siteverify-stub";
 import { GARMIN_STUB_RUNS, stubSummaryOf } from "./stub-runs";
 
 /**
@@ -61,6 +65,11 @@ const server = createServer((request, response) => {
 
   if (url.pathname === "/health") {
     response.end("ok");
+    return;
+  }
+  // Turnstile's siteverify too (#1501), which needs no Garmin token.
+  if (url.pathname === SITEVERIFY_PATH && request.method === "POST") {
+    answerSiteverify(request, response);
     return;
   }
   const authorization = request.headers.authorization ?? "";

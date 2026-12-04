@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// The deployed configuration's own bytes (#1501): nothing deployed may
+// point siteverify anywhere. `?raw`, as `bindings-conformance` reads it,
+// because the workers pool has no real filesystem.
+import wranglerJsonc from "../../wrangler.jsonc?raw";
+import devVarsExample from "../../.dev.vars.example?raw";
+
 import { env } from "../../src/env";
 import {
   reportIfOurs,
@@ -10,6 +16,18 @@ import {
   type TurnstileVerdict,
 } from "../../src/modules/ops/edge/turnstile";
 import type { TurnstileAction } from "../../src/lib/turnstile-actions";
+import {
+  ALWAYS_PASS_SECRET,
+  siteverifyUrl,
+} from "../../src/modules/ops/edge/siteverify";
+
+/**
+Every workflow, which between them write each deployment's vars.
+*/
+const workflows: Record<string, string> = import.meta.glob(
+  "../../.github/workflows/*.yml",
+  { query: "?raw", import: "default", eager: true },
+);
 
 /**
  * Turnstile's server half (OPS-5). Every way a token can be refused, and
@@ -292,7 +310,7 @@ describe("verifyTurnstile", () => {
     // What siteverify answers for the always-pass test secret, verified
     // 2026-09-26. Local dev and CI run on it.
     const verdict = await verifyTurnstile(
-      "1x0000000000000000000000000000000AA",
+      ALWAYS_PASS_SECRET,
       attempt("XXXX.DUMMY.TOKEN.XXXX", undefined),
       answering({
         success: true,
@@ -378,7 +396,7 @@ describe("verifyTurnstile", () => {
 
   it("accepts the test key's answer, which names no form, for any action", async () => {
     const verdict = await verifyTurnstile(
-      "1x0000000000000000000000000000000AA",
+      ALWAYS_PASS_SECRET,
       attempt("XXXX.DUMMY.TOKEN.XXXX", undefined, "sign-up"),
       answering({
         success: true,
@@ -398,6 +416,93 @@ describe("verifyTurnstile", () => {
     );
 
     expect(verdict).toMatchObject({ ok: false, reason: "malformed-answer" });
+  });
+});
+
+const CLOUDFLARE_SITEVERIFY =
+  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+describe("siteverifyUrl (#1501)", () => {
+  it.each([
+    ["unset", undefined],
+    ["blank", "  "],
+    ["not a URL", "localhost:3900"],
+    ["loopback over https", "https://localhost:3900"],
+    ["another host", "http://verify.example:3900"],
+    ["a host that only starts like loopback", "http://localhost.example"],
+    ["an address that only starts like loopback", "http://127.0.0.10:3900"],
+    ["not a string (a JSON binding)", false],
+    ["a number", 3900],
+    // A JSON binding that stringifies to a loopback URL: the parser would
+    // take it, so only the string check refuses it.
+    ["an array that reads as a loopback URL", ["http://localhost:3900"]],
+  ])("asks Cloudflare when the origin is %s", (_case, origin) => {
+    expect(siteverifyUrl(origin, ALWAYS_PASS_SECRET)).toBe(
+      CLOUDFLARE_SITEVERIFY,
+    );
+  });
+
+  it.each([
+    ["a real secret", "0x4AAAAAAA-real-secret"],
+    [
+      "Cloudflare's always-fail test secret",
+      "2x0000000000000000000000000000000AA",
+    ],
+    ["no secret", undefined],
+  ])("never sends %s to a stand-in, even on loopback", (_case, secret) => {
+    expect(siteverifyUrl("http://localhost:3900", secret)).toBe(
+      CLOUDFLARE_SITEVERIFY,
+    );
+  });
+
+  it.each([
+    ["localhost", " http://localhost:3900 ", "http://localhost:3900"],
+    ["127.0.0.1", "http://127.0.0.1:3907/", "http://127.0.0.1:3907"],
+    [
+      "localhost with a path",
+      "http://localhost:3900/x/",
+      "http://localhost:3900",
+    ],
+  ])(
+    "asks the stand-in on %s, at siteverify's own path",
+    (_case, origin, served) => {
+      expect(siteverifyUrl(origin, ALWAYS_PASS_SECRET)).toBe(
+        `${served}/turnstile/v0/siteverify`,
+      );
+    },
+  );
+
+  it("is where verifyTurnstile asks, when it is handed one", async () => {
+    const fetchImpl = answering({ success: true });
+
+    await verifyTurnstile(
+      SECRET,
+      attempt("tok", undefined),
+      fetchImpl,
+      siteverifyUrl("http://localhost:3900", ALWAYS_PASS_SECRET),
+    );
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      "http://localhost:3900/turnstile/v0/siteverify",
+    );
+  });
+
+  it.each([
+    ["wrangler.jsonc", wranglerJsonc],
+    [".dev.vars.example", devVarsExample],
+    ...Object.entries(workflows),
+  ])("is set by no deployed configuration: %s", (_file, text) => {
+    expect(text).not.toContain("TURNSTILE_VERIFY_ORIGIN");
+  });
+
+  // The stand-in answers only under ALWAYS_PASS_SECRET, so the secret
+  // local runs and CI's e2e verify with must be that one: if either moved
+  // to another, e2e would ask Cloudflare again, in silence.
+  it.each([
+    [".dev.vars.example", devVarsExample],
+    ["ci.yml", workflows["../../.github/workflows/ci.yml"] ?? ""],
+  ])("is the secret %s verifies with", (_file, text) => {
+    expect(text).toContain(`TURNSTILE_SECRET_KEY=${ALWAYS_PASS_SECRET}`);
   });
 });
 
@@ -436,10 +541,50 @@ describe("reportIfOurs", () => {
 describe("against the deployed configuration", () => {
   const ORIGINAL_SECRET: unknown = env.TURNSTILE_SECRET_KEY;
   const ORIGINAL_SITE_KEY: unknown = env.TURNSTILE_SITE_KEY;
+  const ORIGINAL_VERIFY_ORIGIN: unknown = env.TURNSTILE_VERIFY_ORIGIN;
 
   afterEach(() => {
     Reflect.set(env, "TURNSTILE_SECRET_KEY", ORIGINAL_SECRET);
     Reflect.set(env, "TURNSTILE_SITE_KEY", ORIGINAL_SITE_KEY);
+    Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", ORIGINAL_VERIFY_ORIGIN);
+  });
+
+  it("asks Cloudflare when no stand-in is configured", async () => {
+    Reflect.set(env, "TURNSTILE_SECRET_KEY", ALWAYS_PASS_SECRET);
+    Reflect.deleteProperty(env, "TURNSTILE_VERIFY_ORIGIN");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ success: true, hostname: HOST }));
+
+    await verifyTurnstileToken(attempt("tok", undefined));
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(CLOUDFLARE_SITEVERIFY);
+  });
+
+  it("asks Cloudflare with a real secret, whatever stand-in is configured", async () => {
+    Reflect.set(env, "TURNSTILE_SECRET_KEY", "deployed-secret");
+    Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", "http://localhost:3900");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ success: true, hostname: HOST }));
+
+    await verifyTurnstileToken(attempt("tok", undefined));
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(CLOUDFLARE_SITEVERIFY);
+  });
+
+  it("asks the stand-in e2e configures, under the test secret", async () => {
+    Reflect.set(env, "TURNSTILE_SECRET_KEY", ALWAYS_PASS_SECRET);
+    Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", "http://localhost:3900");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ success: true, hostname: HOST }));
+
+    await verifyTurnstileToken(attempt("tok", undefined));
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://localhost:3900/turnstile/v0/siteverify",
+    );
   });
 
   it("verifies with the deployed secret", async () => {

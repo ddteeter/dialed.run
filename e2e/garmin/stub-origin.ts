@@ -8,8 +8,8 @@
  * share one either. One number, chosen once, handed to both sides.
  *
  * Handing it to the server is the awkward half, because the Worker reads
- * `GARMIN_API_ORIGIN` from a vars file and never from the process
- * environment while a `.dev.vars` exists
+ * `GARMIN_API_ORIGIN` (and `TURNSTILE_VERIFY_ORIGIN`, #1501) from a vars
+ * file and never from the process environment while a `.dev.vars` exists
  * (https://developers.cloudflare.com/workers/development-testing/environment-variables/):
  *
  * - **dev** — `CLOUDFLARE_ENV=e2e` makes the Vite plugin load
@@ -45,14 +45,35 @@ export function garminStubPort(appPort: number): number {
 }
 
 /**
-`vars` (dotenv text) with its `GARMIN_API_ORIGIN` line set to `origin`.
+ * The settings that point the server's outbound calls at the stub: Garmin's
+ * Personal API, and Turnstile's siteverify (#1501), which the stub answers
+ * too, so no spec waits on Cloudflare.
+ */
+const STUB_ORIGIN_KEYS: readonly string[] = [
+  "GARMIN_API_ORIGIN",
+  "TURNSTILE_VERIFY_ORIGIN",
+];
+
+/**
+The name a dotenv line sets, as written before its `=`.
+*/
+function keyOf(line: string): string {
+  return (line.split("=", 1)[0] ?? "").trim();
+}
+
+/**
+`vars` (dotenv text) with each of `STUB_ORIGIN_KEYS` set to `origin`.
 */
 export function withStubOrigin(vars: string, origin: string): string {
   const kept = vars
     .split("\n")
-    .filter((line) => !/^\s*GARMIN_API_ORIGIN\s*=/u.test(line));
+    .filter((line) => !STUB_ORIGIN_KEYS.includes(keyOf(line)));
   while (kept.length > 0 && kept.at(-1)?.trim() === "") kept.pop();
-  return [...kept, `GARMIN_API_ORIGIN=${origin}`, ""].join("\n");
+  return [
+    ...kept,
+    ...STUB_ORIGIN_KEYS.map((key) => `${key}=${origin}`),
+    "",
+  ].join("\n");
 }
 
 function readIfPresent(file: string): string {

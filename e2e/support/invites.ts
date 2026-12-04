@@ -15,10 +15,11 @@ import { withLocalDb } from "./local-db";
  * migration would be a way in on every real deployment too.
  *
  * **Turnstile** runs on Cloudflare's documented always-pass test keys in
- * CI (`.github/workflows/ci.yml` writes them into `.dev.vars`): the
- * widget answers on its own, and the server accepts that answer. A
- * sign-up through the API has no widget, and sends the token Cloudflare
- * documents for its test secret instead.
+ * CI (`.github/workflows/ci.yml` writes them into `.dev.vars`), and both
+ * of its halves are answered on this machine (#1501): the widget by a
+ * stand-in (`turnstile-stub.ts`) that hands back the token below, and
+ * siteverify by the stub server (`siteverify-stub.ts`). A sign-up through
+ * the API has no widget, and sends the same token itself.
  */
 export const E2E_INVITE_CODE = "DIAL-TEST-CASE";
 
