@@ -105,6 +105,20 @@ describe("searchRunners", () => {
     expect(await searchRunners(viewer, "\\")).toStrictEqual([]);
   });
 
+  it("finds the longest handle typed whole, and nobody for one character more", async () => {
+    // #1524: D1 refuses a LIKE pattern over 50 bytes, and the field takes
+    // 60 characters. Past a handle's 20 the search finds nobody without a
+    // query, so the pattern never grows past 41 bytes.
+    const viewer = await makeVerifiedUser();
+    const longest = "a_".repeat(10);
+    const userId = await makeVerifiedUser({ username: longest });
+
+    const found = await searchRunners(viewer, longest);
+    expect(found.map((row) => row.userId)).toStrictEqual([userId]);
+    expect(await searchRunners(viewer, `${longest}a`)).toStrictEqual([]);
+    expect(await searchRunners(viewer, "a".repeat(60))).toStrictEqual([]);
+  });
+
   it("finds a handle typed with the @ the field shows in front of it", async () => {
     const viewer = await makeVerifiedUser();
     const maya = await makeVerifiedUser({ username: "maya" });

@@ -19,7 +19,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { follows, outfitEntries, userProfiles } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
-import { normalizeUsername } from "../../../lib/contracts";
+import { canStartAHandle, normalizeUsername } from "../../../lib/contracts";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { publiclyVisibleEntry } from "../../safety/rules";
 import { runnersVisibleTo } from "../conditions";
@@ -29,11 +29,11 @@ const RESULT_LIMIT = 20;
 /**
  * `typed` as a LIKE prefix that matches only itself: `_` is in nearly
  * every handle and is LIKE's any-one-character, so unescaped `maya_` would
- * find `mayax`. One pass over the three, so a `\` added as an escape is
- * never escaped again.
+ * find `mayax`. It is the only wildcard to escape: `typed` already passed
+ * `canStartAHandle`, so it holds no `%` and no `\`.
  */
 function likePrefix(typed: string): string {
-  const escaped = typed.replaceAll(/[\\%_]/gu, String.raw`\$&`);
+  const escaped = typed.replaceAll("_", String.raw`\_`);
   return `${escaped}%`;
 }
 
@@ -83,7 +83,9 @@ export async function searchRunners(
   // The handle as it is stored: no "@", no spaces, lowercased — the field
   // shows "@" before a handle, so a runner may well type one.
   const typed = normalizeUsername(prefix);
-  if (typed.length === 0) return [];
+  // Nothing, or more than a handle could hold, finds nobody: answered
+  // here, which also keeps the LIKE pattern under D1's 50 bytes.
+  if (!canStartAHandle(typed)) return [];
   const database = coreDb();
   const rows = await searchStatement(database, viewerId, typed);
   const found = rows.map((row) => row.userId);

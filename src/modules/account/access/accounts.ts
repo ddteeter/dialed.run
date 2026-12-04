@@ -44,23 +44,21 @@ The most rows one read returns.
 export const ACCOUNTS_PAGE = 100;
 
 /**
-The `LIKE` pattern for a prefix, with the wildcards in what was typed escaped.
-*/
-export function prefixPattern(typed: string): string {
-  const escaped = typed
-    .toLowerCase()
-    .replaceAll(/[\\%_]/gu, (wildcard) => `\\${wildcard}`);
-  return `${escaped}%`;
-}
-
+ * A handle or an address that begins with what was typed, any case, with
+ * or without the "@" in front of a handle. By position, not by `LIKE`: D1
+ * refuses a `LIKE` pattern over 50 bytes, and the box takes an address of
+ * up to 254 characters. A typed `%` or `_` is then a character like any
+ * other, with nothing to escape. Handles are stored lowercased; an address
+ * is compared lowercased, so neither side could use an index either way.
+ */
 function matching(query: string | undefined) {
-  // An empty query needs no guard of its own: its pattern is `%`, which
+  // An empty query needs no guard of its own: `instr` finds "" at 1, so it
   // matches every row, exactly as no filter does.
   if (query === undefined) return;
-  const pattern = prefixPattern(query.replace(/^@/u, ""));
+  const prefix = query.replace(/^@/u, "").toLowerCase();
   return or(
-    sql`${userProfiles.username} LIKE ${pattern} ESCAPE '\\'`,
-    sql`LOWER(${user.email}) LIKE ${pattern} ESCAPE '\\'`,
+    sql`instr(${userProfiles.username}, ${prefix}) = 1`,
+    sql`instr(LOWER(${user.email}), ${prefix}) = 1`,
   );
 }
 

@@ -50,10 +50,7 @@ import {
 } from "../../src/modules/feed/entries/photos";
 import { accountCount, listAccounts } from "../../src/modules/account/access";
 import { forceRename, usernameOf } from "../../src/modules/account/handles";
-import {
-  ACCOUNTS_PAGE,
-  prefixPattern,
-} from "../../src/modules/account/access/accounts";
+import { ACCOUNTS_PAGE } from "../../src/modules/account/access/accounts";
 import { claimUsername } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
 import { takedownInput } from "../../src/modules/safety";
@@ -2406,9 +2403,30 @@ describe("deskRunners, D8 (round 27 #22)", () => {
     expect(await idsFor({ query: "_", filter: "all" })).toStrictEqual([]);
   });
 
-  it("escapes LIKE's wildcards and its escape", () => {
-    expect(prefixPattern("A_b%c\\")).toBe(String.raw`a\_b\%c\\%`);
+  it("reads a page of 100", () => {
     expect(ACCOUNTS_PAGE).toBe(100);
+  });
+
+  it("matches a long address by prefix, past LIKE's 50-byte pattern limit (#1524)", async () => {
+    // D1 refuses a LIKE pattern over 50 bytes and the local D1 does not,
+    // so what this pins is that a long query still matches by prefix,
+    // whole or in part, any case; the match is by position now.
+    const address = `${"long.name".repeat(6)}@example.com`;
+    const owner = await account(address, "long_name", 1000);
+    await account("other@example.com", "other", 2000);
+
+    expect(
+      await idsFor({ query: address.slice(0, 60), filter: "all" }),
+    ).toStrictEqual([owner]);
+    expect(
+      await idsFor({ query: address.toUpperCase(), filter: "all" }),
+    ).toStrictEqual([owner]);
+    expect(await idsFor({ query: `${address}x`, filter: "all" })).toStrictEqual(
+      [],
+    );
+    expect(
+      await idsFor({ query: "x".repeat(254), filter: "all" }),
+    ).toStrictEqual([]);
   });
 
   it("only strips a leading @, never one buried in the middle", async () => {

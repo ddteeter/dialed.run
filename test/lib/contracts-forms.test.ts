@@ -18,6 +18,7 @@ import {
   resetRequestSchema,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
+  canStartAHandle,
   normalizeUsername,
   MAX_RUN_START,
   runDraftSchema,
@@ -517,6 +518,22 @@ describe("usernameSchema (round 26 #7)", () => {
     expect(underscore).toBe(USERNAME_UNDERSCORE_REFUSAL.shown);
     // A message drawn in plain words has no second form.
     expect(spokenFormOf("Add a name.")).toBeUndefined();
+  });
+
+  // #1524: what runner search answers without a query. Each refusal is a
+  // search no handle could match, and every one it lets through stays
+  // under D1's 50-byte LIKE pattern once escaped.
+  it("knows a search that could start a handle: 1 to 20 of its characters", () => {
+    expect(canStartAHandle("m")).toBe(true);
+    expect(canStartAHandle("_".repeat(20))).toBe(true);
+    expect(canStartAHandle("r_2")).toBe(true);
+    expect(canStartAHandle("")).toBe(false);
+    expect(canStartAHandle("a".repeat(21))).toBe(false);
+    expect(canStartAHandle("maya.")).toBe(false);
+    expect(canStartAHandle(".maya")).toBe(false);
+    expect(canStartAHandle("m%")).toBe(false);
+    expect(canStartAHandle("mayä")).toBe(false);
+    expect(canStartAHandle("Maya")).toBe(false);
   });
 });
 
