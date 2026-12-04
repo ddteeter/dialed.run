@@ -171,12 +171,22 @@ saw and lands `WHERE <field> = <seen>`, refused with
   insert does. A Garmin activity already imported still answers first,
   so two presses for one activity import it once.
 - **Keep on delete.** `deleteRuns` keeps the keys of the named runs and
-  of their uploads (`runKeysKept`, `importKeysKept` in
-  `ops/create-keys`) in the batch that deletes them. **Never on the
+  of their uploads (`runKeysKept` in `ops/create-keys`, one call that
+  returns both inserts) in the batch that deletes them. **Never on the
   purge path**: `deleteRuns(…, "all")` and `deleteRunsThrough` keep
   nothing, by construction rather than by the purge's order, since the
   purge forgets the runner and no key row naming them may survive it
   (coordinator, 2026-12-03; tested).
+- **As built.** The read a repeat answers through moved into
+  `ops/create-keys` as `answeredRow` and `keyedRow`, which the closet,
+  manual runs and imports share, and the garment's keep is the same
+  `rowKeysKept` the runs' is; the commit gate named the three copies.
+  The upload's key is parsed through a named `importUploadFields`, so
+  the verification-class table can name it. The purge test seeds its
+  runs and an import with keys on their rows and finds no key row left;
+  as the purge deletes runs before it deletes key rows, that holds
+  either way, and the skip itself is held by `run-replays.test.ts`'s
+  `deleteRuns(…, "all")` and `deleteRunsThrough` tests.
 
 ## Issues
 
