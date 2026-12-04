@@ -74,6 +74,20 @@ function dropInput(): HTMLInputElement {
   return input;
 }
 
+/**
+ * #1123: the well's sentence is heard once. The step's region says it, so
+ * the drawn copy is hidden from a reader, and the field is still
+ * described by it (a hidden node an `aria-describedby` names is read).
+ */
+function expectHeardOnce(sentence: string): void {
+  expect(told()).toHaveTextContent(sentence);
+  const drawn = screen.getByText(sentence, ON_SCREEN);
+  expect(drawn).toHaveAttribute("aria-hidden", "true");
+  expect(dropInput().getAttribute("aria-describedby")?.split(" ")).toContain(
+    drawn.id,
+  );
+}
+
 function well(): HTMLElement {
   const found = document.querySelector<HTMLElement>("[data-part='drop-zone']");
   if (found === null) throw new Error("no drop zone");
@@ -387,6 +401,7 @@ describe("A1: a file refused before it is sent", () => {
     expect(screen.getByText(sentence, ON_SCREEN)).toBeVisible();
     expect(well()).toHaveAttribute("data-state", "error");
     expect(upload).not.toHaveBeenCalled();
+    expectHeardOnce(sentence);
   });
 
   it("marks the well when the server says the day's uploads are used up (SA-M29)", async () => {
@@ -883,6 +898,9 @@ describe("A1: a file that would not parse", () => {
       ),
     ).toBeVisible();
     expect(well()).toHaveAttribute("data-state", "error");
+    expectHeardOnce(
+      "MORNING_RUN.GPX has no track in it. Export the run again.",
+    );
   });
 
   it("says it could not read one with no reason recorded", async () => {
