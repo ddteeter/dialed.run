@@ -94,10 +94,6 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
       page,
       `${drawnPost("with-photo")} [data-part="verdict-badge"]`,
     ),
-    offFill: await fillOf(
-      page,
-      `${drawnPost("no-photo")} [data-part="verdict-badge"]`,
-    ),
     indoorStrip: await cellsOf(
       page,
       `${drawnPost("no-conditions")} [data-part="run-strip"]`,
@@ -169,7 +165,9 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
       drawn.indoor,
     );
 
-    // **The badge fill follows A3**: dialed teal, off verdicts unfilled.
+    // **The badge is the T2 chip** (Round 62 · 361.5, which retired the
+    // board's unfilled off verdicts): dialed teal, as the board draws it,
+    // and an off verdict in its own T2 hue, here warm's quiet grey.
     expect(
       await fillOf(
         page,
@@ -181,7 +179,7 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
         page,
         `${builtPost(noPhoto.entryId)} [data-part="verdict-badge"]`,
       ),
-    ).toBe(drawn.offFill);
+    ).toBe("--quiet");
 
     // **No conditions reads INDOOR**, behind the same divider — never a
     // dash. The distance is data; the divider and the word are not.

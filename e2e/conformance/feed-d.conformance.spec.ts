@@ -121,7 +121,6 @@ test("D for someone else's entry: strip with badge, kit, tags, Useful, Report", 
   await openBoard(page, BOARD, baseURL);
   const drawn = {
     parts: await entryParts(page, `[data-screen-label="${THEIRS}"]`),
-    badgeFill: await fillOf(page, part(THEIRS, "verdict-badge")),
     tagFills: await fillsOf(page, part(THEIRS, "tags")),
     kit: await cellsOf(page, part(THEIRS, "kit")),
   };
@@ -155,9 +154,10 @@ test("D for someone else's entry: strip with badge, kit, tags, Useful, Report", 
     expect(await entryParts(page, "body")).toEqual(
       drawn.parts.filter((name) => name !== "item-flag"),
     );
-    expect(await fillOf(page, '[data-part="verdict-badge"]')).toBe(
-      drawn.badgeFill,
-    );
+    // The board's outlined pill is retired: Round 62 · 361.5 makes a
+    // verdict in a row or card the T2 chip, and the board will not catch
+    // up. A bit warm is T2's quiet grey.
+    expect(await fillOf(page, '[data-part="verdict-badge"]')).toBe("--quiet");
     // Tags on the bar-track fill, so they do not read as tappable.
     expect(await fillsOf(page, '[data-part="tags"]')).toEqual(drawn.tagFills);
     const kit = await cellsOf(page, '[data-part="kit"]');
