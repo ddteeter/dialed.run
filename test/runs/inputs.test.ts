@@ -55,14 +55,14 @@ describe("newRunSearch (Round 55 · 183)", () => {
 });
 
 describe("manualRunInput", () => {
-  it("takes a run draft with an idempotency key, and without one", () => {
+  it("takes a run draft with its idempotency key, and refuses one without (#1409)", () => {
     const key = newUlid();
     expect(
       manualRunInput.parse({ ...draft, idempotencyKey: key }),
     ).toMatchObject({
       idempotencyKey: key,
     });
-    expect(manualRunInput.parse(draft).idempotencyKey).toBeUndefined();
+    expect(manualRunInput.safeParse(draft).success).toBe(false);
   });
 
   it("refuses a key that is not a ULID", () => {
@@ -80,6 +80,7 @@ describe("manualRunInput", () => {
   it("drops moving time and a climb, which only a file can say (D-111)", () => {
     const parsed = manualRunInput.parse({
       ...draft,
+      idempotencyKey: newUlid(),
       movingS: 1700,
       elevationGainM: 42,
     });
@@ -267,9 +268,17 @@ describe("stravaCallbackInput", () => {
   });
 });
 
-function upload(file?: File | string, field = "file"): FormData {
+/**
+An upload's form: the file under `field`, and the press's key.
+*/
+function upload(
+  file?: File | string,
+  field = "file",
+  key: string = newUlid(),
+): FormData {
   const form = new FormData();
   if (file !== undefined) form.append(field, file);
+  form.append("idempotencyKey", key);
   return form;
 }
 
@@ -317,17 +326,16 @@ describe("importUploadFrom", () => {
 
   it("carries the key a retry of the same upload is sent under", () => {
     const key = newUlid();
-    const form = upload(fileOfSize(10));
-    form.append("idempotencyKey", key);
+    const form = upload(fileOfSize(10), "file", key);
 
     expect(importUploadFrom(form).idempotencyKey).toBe(key);
   });
 
-  it("takes an upload with no key at all, and refuses one that is not a ULID", () => {
-    const keyless = upload(fileOfSize(10));
-    expect(importUploadFrom(keyless).idempotencyKey).toBeUndefined();
-    const form = upload(fileOfSize(10));
-    form.append("idempotencyKey", "not-a-key");
+  it("refuses an upload with no key (#1409), or one that is not a ULID", () => {
+    const keyless = new FormData();
+    keyless.append("file", fileOfSize(10));
+    expect(() => importUploadFrom(keyless)).toThrow();
+    const form = upload(fileOfSize(10), "file", "not-a-key");
     expect(() => importUploadFrom(form)).toThrow();
   });
 });

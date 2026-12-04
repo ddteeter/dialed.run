@@ -77,6 +77,8 @@ export function runsPort(userId: string): RunsPort {
           startedAt: Date.parse(input.startedAt) / MS_PER_SECOND,
           durationS: input.minutes * SECONDS_PER_MINUTE,
           distanceM: input.distanceKm * METRES_PER_KM,
+          // The key R1 mints as it mounts (law 8b, #1409).
+          idempotencyKey: newUlid(),
         });
         // submitManualRun's handler, as it reads.
         const { idempotencyKey, ...draft } = data;

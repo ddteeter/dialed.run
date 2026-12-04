@@ -41,8 +41,9 @@ export const manualRunInput = runDraftSchema
   .extend({
     startedAt: typedStart,
     // Minted once when the form mounts, resent on every retry of that same
-    // composed submission.
-    idempotencyKey: ulidSchema.optional(),
+    // composed submission. Required (#1409, design 325): a tab open across
+    // the deploy that sends none is refused here, and a reload mints one.
+    idempotencyKey: ulidSchema,
   });
 
 /**
@@ -155,20 +156,26 @@ const IMPORT_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
  * are copied out of the form (the request body was bounded before the
  * framework read it, `modules/ops/edge/body-cap.ts`). `startImport` checks the cap again
  * against the bytes it was actually handed — this is the early exit, not
- * the guarantee. The key is optional because a form that predates it still
- * sends a file and nothing else.
+ * the guarantee. The key is required (#1409, design 325): a tab open
+ * across the deploy that sends a file and nothing else is refused, and a
+ * reload mints one.
  */
 export function importUploadFrom(input: unknown): {
   file: File;
-  idempotencyKey: string | undefined;
+  idempotencyKey: string;
 } {
   const part = filePartFrom(input, "file", MAX_IMPORT_BYTES);
   if (!part.ok) throw new ImportUploadError(IMPORT_REFUSALS[part.problem]);
-  const key = ulidSchema
-    .optional()
-    .parse(part.form.get("idempotencyKey") ?? undefined);
-  return { file: part.file, idempotencyKey: key };
+  const fields = importUploadFields.parse({
+    idempotencyKey: part.form.get("idempotencyKey") ?? undefined,
+  });
+  return { file: part.file, ...fields };
 }
+
+/**
+An upload's fields beside its file: the press's key (law 8b).
+*/
+export const importUploadFields = z.object({ idempotencyKey: ulidSchema });
 
 /**
  * How many the runs list shows (R58·299): fifty, then fifty more for each
