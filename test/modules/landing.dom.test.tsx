@@ -251,18 +251,18 @@ describe("SignOutButton", () => {
       "underline",
       "underline-offset-4",
       "text-ink",
-      "px-1",
+      "p-0",
     );
     expect(button).not.toHaveClass(
       "self-center",
-      "p-0",
+      "px-1",
       "text-body",
       "font-semibold",
       "text-cold-text",
     );
-    // The label at the start of the room it holds for "Signing out", so
-    // it sits right after OPERATOR · (R2-DESK-12a).
-    expect(button.firstElementChild).toHaveClass("justify-items-start");
+    // No room held for "Signing out": the word alone, so it ends on the
+    // bar's edge and sits right after OPERATOR · (#1137 DESK-05).
+    expect(button.textContent).toBe("Sign out");
     const root = button.closest("[data-part='desk-sign-out']");
     expect(root).toHaveClass("flex", "flex-col", "items-end");
     expect(root).not.toHaveClass("gap-3");
