@@ -835,13 +835,23 @@ export interface ClaimedPurge {
 }
 
 /**
+ * The most holds one sweep claims for its purge. The claim is read back
+ * by id (`claimedPurges`), and D1 binds at most 100 parameters a
+ * statement, so an unbounded claim of more than that would commit and
+ * then fail its read, every sweep after it the same way. The rest wait
+ * for the next sweep, soonest purge first.
+ */
+export const COPYRIGHT_PURGE_PAGE = 50;
+
+/**
  * The sweep's purge claim: holds 30 days old with no counter-notice
  * recorded move to `purging`, and so do purges an earlier sweep claimed
- * and did not finish. A counter-notice keeps a hold from the purge either
- * way: until its restore, or, once a court action follows it, until the
- * Desk ends the case (D-146). One statement, so two sweeps never claim
- * the same hold; the claim's moment is `settled_at`, which is how a stale
- * one is told apart.
+ * and did not finish, at most a page of them (`COPYRIGHT_PURGE_PAGE`),
+ * soonest purge first. A counter-notice keeps a hold from the purge
+ * either way: until its restore, or, once a court action follows it,
+ * until the Desk ends the case (D-146). One statement, the page chosen
+ * inside it, so two sweeps never claim the same hold; the claim's moment
+ * is `settled_at`, which is how a stale one is told apart.
  */
 async function claimDuePurges(
   db: Db,
@@ -856,10 +866,16 @@ async function claimDuePurges(
     eq(copyrightHolds.status, "purging"),
     lt(copyrightHolds.settledAt, now - PURGE_LEASE_SECONDS),
   );
+  const page = db
+    .select({ id: copyrightHolds.id })
+    .from(copyrightHolds)
+    .where(or(due, stale))
+    .orderBy(asc(copyrightHolds.purgeAt))
+    .limit(COPYRIGHT_PURGE_PAGE);
   const claimed = await db
     .update(copyrightHolds)
     .set({ status: "purging", settledAt: now })
-    .where(or(due, stale))
+    .where(inArray(copyrightHolds.id, page))
     .returning({ id: copyrightHolds.id });
   return claimedPurges(db, claimed);
 }

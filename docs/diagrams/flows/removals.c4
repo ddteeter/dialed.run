@@ -184,10 +184,12 @@ views {
         **Guard: claim, then work.** One batch claims each hold as restored and gives its subject back. A subject another request or review still holds goes back to review, not to the public, and its author is told.
       '''
     }
-    // source: src/modules/safety/takedowns/copyright-holds.ts sweepClaims, claimDuePurges, PURGE_LEASE_SECONDS
-    cf.app.cronDaily1200 -> cf.coreDb 'claims the holds 30 days old with no counter-notice' {
+    // source: src/modules/safety/takedowns/copyright-holds.ts sweepClaims, claimDuePurges, PURGE_LEASE_SECONDS, COPYRIGHT_PURGE_PAGE (50)
+    cf.app.cronDaily1200 -> cf.coreDb 'claims up to 50 holds 30 days old with no counter-notice, soonest first' {
       notes '''
         **Guard: claim, then work.** A claim is held for an hour, so a purge that died is taken over by a later firing, never shared.
+
+        **Bounded.** One firing claims at most 50, so the claim can be read back in one statement. The rest wait for the next day\'s firing.
       '''
       navigateTo removalRecovery
     }
