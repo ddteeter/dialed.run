@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { idempotencyKeys, runs } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { idempotencyKeys, imports, runs } from "../../src/db/schema-core";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
@@ -12,6 +12,8 @@ import {
   deleteRunsThrough,
 } from "../../src/modules/feed";
 import { createManualRun } from "../../src/modules/runs/service";
+import { startFileUpload } from "../../src/modules/runs/imports/imports";
+import type { ImportJob } from "../../src/modules/runs/queue-messages";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { addAccount, keyRowsOf } from "../feed/helpers";
 
@@ -48,10 +50,7 @@ const draft = {
 } as const;
 
 async function runsOf(userId: string) {
-  return db()
-    .select({ id: runs.id })
-    .from(runs)
-    .where(eq(runs.userId, userId));
+  return db().select({ id: runs.id }).from(runs).where(eq(runs.userId, userId));
 }
 
 describe("a run logged by hand, keyed", () => {
@@ -199,5 +198,135 @@ describe("deleting runs keeps their keys, but never for the purge", () => {
 
     expect(await runsOf(userId)).toStrictEqual([]);
     expect(await keyRowsOf(userId)).toStrictEqual([]);
+  });
+});
+
+function fakeQueue() {
+  const sent: ImportJob[] = [];
+  return {
+    sent,
+    send: (message: ImportJob) => {
+      sent.push(message);
+      return Promise.resolve();
+    },
+  };
+}
+
+const gpx = new TextEncoder().encode("<gpx/>").buffer;
+
+async function uploaded(
+  userId: string,
+  idempotencyKey: string,
+  queue = fakeQueue(),
+): Promise<string> {
+  const started = await startFileUpload(
+    db(),
+    env.IMPORTS,
+    queue,
+    { userId, filename: "run.gpx", bytes: gpx, idempotencyKey },
+    quiet,
+  );
+  if (!started.isStarted) throw new Error(started.refusal);
+  return started.importId;
+}
+
+async function importsOf(userId: string) {
+  return db()
+    .select({ id: imports.id })
+    .from(imports)
+    .where(eq(imports.userId, userId));
+}
+
+async function storedFilesOf(userId: string): Promise<number> {
+  const listed = await env.IMPORTS.list({ prefix: `imports/${userId}/` });
+  return listed.objects.length;
+}
+
+/**
+The run an upload made, as the parse would link it.
+*/
+async function linkedRun(userId: string, importId: string): Promise<string> {
+  const run = await createManualRun(db(), userId, draft);
+  await db()
+    .update(imports)
+    .set({ runId: run.id })
+    .where(eq(imports.id, importId));
+  return run.id;
+}
+
+describe("a run file's upload, keyed", () => {
+  it("keeps its key in a row of its own, of kind run_import, naming the import", async () => {
+    const userId = await runner();
+    const key = newUlid();
+
+    const importId = await uploaded(userId, key);
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "run_import", key, targetId: importId },
+    ]);
+  });
+
+  it("answers a repeat with the import the first started, storing and sending nothing more", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const queue = fakeQueue();
+    const first = await uploaded(userId, key, queue);
+
+    const again = await uploaded(userId, key, queue);
+
+    expect(again).toBe(first);
+    expect(await importsOf(userId)).toStrictEqual([{ id: first }]);
+    expect(queue.sent).toHaveLength(1);
+    expect(await storedFilesOf(userId)).toBe(1);
+  });
+
+  it("refuses a late copy after its run's Delete, and stores nothing", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const importId = await uploaded(userId, key);
+    const runId = await linkedRun(userId, importId);
+    await deleteRun(db(), userId, runId, quiet, purgeNothing);
+    const filesBefore = await storedFilesOf(userId);
+
+    await expect(uploaded(userId, key)).rejects.toStrictEqual(
+      changedSinceLoaded(),
+    );
+
+    expect(await importsOf(userId)).toStrictEqual([]);
+    expect(await storedFilesOf(userId)).toBe(filesBefore);
+  });
+
+  it("keeps the key of an upload made before the deploy, its key only on its row, as its run goes", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const importId = await uploaded(userId, key);
+    await db()
+      .delete(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, userId));
+    const runId = await linkedRun(userId, importId);
+
+    await deleteRun(db(), userId, runId, quiet, purgeNothing);
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      { kind: "run_import", key, targetId: importId },
+    ]);
+  });
+
+  it("answers the import a copy of the same press started while it was on its way, and takes its own file back", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const queue = fakeQueue();
+    let twin = "";
+    const window = beforeNextWriteBatch(async () => {
+      twin = await uploaded(userId, key, queue);
+    });
+
+    const answered = await uploaded(userId, key, queue);
+
+    expect(window.fired()).toBe(true);
+    expect(answered).toBe(twin);
+    expect(await importsOf(userId)).toStrictEqual([{ id: twin }]);
+    expect(queue.sent).toHaveLength(1);
+    expect(await storedFilesOf(userId)).toBe(1);
   });
 });
