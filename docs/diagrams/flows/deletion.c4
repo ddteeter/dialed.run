@@ -187,14 +187,14 @@ views {
         No link is sent: the Desk made this call.
       '''
     }
-    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded); src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationOf
+    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded); src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationAndRemoval, revocationOf; src/modules/ops/gave-up/gave-up.ts gaveUpClearPrefix
     cf.app.safety.closeAccount -> cf.coreDb 'closes it, signs it out, writes the claim, revokes Strava and owes the age email, in one batch' {
       notes '''
         **Guard: the open account the page showed.** The close lands only while the account is open and nothing has been closed or reopened on it since the page loaded, so a late duplicate after a Reopen writes nothing at all.
 
         **Guard: the deletion the read saw.** A runner whose own request is still there keeps its date and cause, and only that request is marked as closed for age. With none, a claim a week on is written only where none has appeared since. The email names the date the read saw.
 
-        **Strava is disconnected at once**, not at the purge: the batch records the revocation of the grant in the runner\'s connection row and deletes that row, with their dead-lettered reminders on the Desk. The revocation is read from the row as the batch runs, so a connection gone since the read revokes nothing, and never refuses the close. No Strava email is sent: the age email is the one notice.
+        **Strava is disconnected at once**, not at the purge: the batch records the revocation of the grant in the runner\'s connection row and deletes that row, with their dead-lettered reminders on the Desk. The revocation is read from the row as the batch runs, so a connection gone since the read revokes nothing and never refuses the close, and one made since is revoked with the rest. The reminders go only while the connection is still that athlete\'s. No Strava email is sent: the age email is the one notice.
 
         **If it fails:** a guard that misses writes nothing at all, and Close account reads "This account changed since the page loaded."
       '''
