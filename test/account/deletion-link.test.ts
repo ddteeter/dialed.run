@@ -838,9 +838,10 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
         generation: NOW,
       },
     });
-    // The write and its guard (#1377).
+    // The write and its guard (#1377), then the Strava revocation and
+    // delete (#1497), which find no connection here and write nothing.
     const writes = closure.writes(db);
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(4);
     await run(writes);
     expect(await deletionRows()).toStrictEqual([
       {
