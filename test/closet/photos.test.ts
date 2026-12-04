@@ -994,6 +994,13 @@ function photoFile(type = "image/jpeg"): File {
   return new File([samplePhotoBytes], "photo.jpg", { type });
 }
 
+/**
+`PNG_1X1` as a form's photo: the pipeline's whole path, on one pixel.
+*/
+function pixelFile(): File {
+  return new File([PNG_1X1], "pixel.png", { type: "image/png" });
+}
+
 async function pieceFor(userId: string) {
   await import("@cf-wasm/photon/workerd");
   return createItem(db(), userId, { category: "top", name: "Keyed shirt" });
@@ -1097,16 +1104,19 @@ describe("a garment photo's key (#1407, design 325)", () => {
     const mine = await pieceFor(userId);
     const theirs = await pieceFor(other);
     const idempotencyKey = newUlid();
+    // One pixel each: what is checked is whose key the second upload is
+    // stored under, not the photo, and two 12 MP pipelines sat near the
+    // local test timeout under load (#1516).
 
     await uploadPhotoFromForm(
       db(),
       userId,
-      formFor(mine.id, photoFile(), idempotencyKey),
+      formFor(mine.id, pixelFile(), idempotencyKey),
     );
     const result = await uploadPhotoFromForm(
       db(),
       other,
-      formFor(theirs.id, photoFile(), idempotencyKey),
+      formFor(theirs.id, pixelFile(), idempotencyKey),
     );
 
     expect(result.ok && result.result.photoKey).toMatch(
