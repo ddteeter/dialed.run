@@ -132,7 +132,7 @@ function productFrom(node: object): ExtractedProduct | undefined {
 
 export const jsonLdExtractor: PageExtractor = {
   rung: "jsonld",
-  extract(_url, html) {
+  extract(_url, html): ExtractedProduct | undefined {
     for (const { attribs, body } of readPage(html).scripts) {
       // Case-folded: the type is a MIME string, and shops write it both ways.
       if (attribs.type?.toLowerCase() !== LD_TYPE) continue;
@@ -141,6 +141,7 @@ export const jsonLdExtractor: PageExtractor = {
       const extracted = productFrom(node);
       if (extracted !== undefined) return extracted;
     }
-    // Falls off the end: no block held a Product this rung could read.
+    // No block held a Product this rung could read.
+    return undefined;
   },
 };

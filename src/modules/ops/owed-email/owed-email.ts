@@ -112,7 +112,7 @@ async function withSummaryRecount(
  */
 export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
   return {
-    run: async (db, payload, rowId) => {
+    run: async (db, payload, rowId): Promise<Refused | undefined> => {
       // An email whose state has gone (#1334) — a closure lifted, a
       // deletion kept, a reminder answered — settles like a skipped send:
       // the row goes, nothing is marked.
@@ -138,6 +138,7 @@ export function emailHandler(deps: () => EmailDeps): OutboxHandler<"email"> {
         markSent,
         ...(reminder === undefined ? [] : [reminderEmailSent(db, reminder)]),
       ]);
+      return undefined;
     },
     // Ids only (law 7): never the address, which is what a report would
     // otherwise carry, and of the dedupe key only its kind (the text
