@@ -12,15 +12,12 @@ What happens as you log
 end of heading, What happens as you log, level 2
 list
 listitem, level 1, position 1, set size 3
-#
 Weather comes with each run, fetched for when and where you ran.
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
-#
 Each piece learns the range it actually works in, for you.
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
-#
 After # verdicts we start making the call for you.
 end of listitem, level 1, position 3, set size 3
 end of list

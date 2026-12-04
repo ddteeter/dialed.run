@@ -45,11 +45,12 @@ paragraph
 As labelled by
 Janji
 end of paragraph
-button, Wrong?
+button, Wrong?, Janji AFO Middle Layer #
 Wrong?
-end of button, Wrong?
+end of button, Wrong?, Janji AFO Middle Layer #
 paragraph
 lightweight
+, from the page
 end of paragraph
 link, Edit, Janji AFO Middle Layer #
 button, Retire, Janji AFO Middle Layer #

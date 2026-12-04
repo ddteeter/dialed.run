@@ -24,6 +24,10 @@ link, Notifications
 button, Log a run
 end of banner
 main
+status
+heading, # pieces, level 1
+Show retired (#)
+switch, Show retired (#), checked
 navigation, Filter the closet
 heading, Group, level 2
 Group
@@ -52,8 +56,10 @@ heading, Works at, level 2
 Works at
 end of heading, Works at, level 2
 Any
-slider, Lowest, #, orientated horizontally, max value #, min value #
-slider, Highest, #, orientated horizontally, max value #, min value #
+group, Works at
+slider, Lowest, orientated horizontally, max value #, min value #, current value # degrees
+slider, Highest, orientated horizontally, max value #, min value #, current value # degrees
+end of group, Works at
 heading, Coverage, level 2
 Coverage
 end of heading, Coverage, level 2
@@ -78,10 +84,6 @@ end of button, Untested #, not pressed
 end of listitem, level 1, position 3, set size 3
 end of list
 end of navigation, Filter the closet
-status
-heading, # pieces, level 1
-Show retired (#)
-switch, Show retired (#), checked
 list
 listitem, level 1, position 1, set size 3
 link, Patagonia Houdini Jacket No runs yet # to # degrees

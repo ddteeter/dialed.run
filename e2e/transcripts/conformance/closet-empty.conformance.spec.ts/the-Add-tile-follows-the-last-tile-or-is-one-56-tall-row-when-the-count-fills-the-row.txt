@@ -24,6 +24,14 @@ link, Notifications
 button, Log a run
 end of banner
 main
+status
+heading, # pieces, level 1
+paragraph
+#
+of
+#
+pieces are still generic. Name the ones you reach for.
+end of paragraph
 navigation, Filter the closet
 heading, Group, level 2
 Group
@@ -72,14 +80,6 @@ end of button, Untested #, not pressed
 end of listitem, level 1, position 3, set size 3
 end of list
 end of navigation, Filter the closet
-status
-heading, # pieces, level 1
-paragraph
-#
-of
-#
-pieces are still generic. Name the ones you reach for.
-end of paragraph
 list
 listitem, level 1, position 1, set size 7
 link, Row tile # No runs yet Generic
