@@ -43,6 +43,7 @@ import type { StravaApi, StravaConfig } from "./api";
 import {
   disconnectedEmail,
   disconnectionWrites,
+  revocationAndRemoval,
   revocationOf,
   type Owe,
 } from "./deauthorize";
@@ -546,8 +547,9 @@ async function dispatchRevocation(
  * age closure revokes the grant in its own batch. `writes`, on the
  * primary this read was on, go in that batch, unheld, so a connection gone since this read revokes nothing
  * and refuses nothing; `afterwards` is the revoke's fast path, for once
- * the batch has landed. A runner with no connection gets no writes and
- * no `afterwards`.
+ * the batch has landed. A runner with no connection at the read gets
+ * the revocation and the delete, for a connection made since, and no
+ * `afterwards`.
  */
 export interface StravaDisconnection {
   readonly writes: () => BatchItem<"sqlite">[];
@@ -563,18 +565,22 @@ export async function stravaDisconnectionOf(
   at = nowSeconds(),
 ): Promise<StravaDisconnection> {
   const connection = await getStravaConnection(db, userId);
-  if (connection === undefined) {
-    return { writes: () => [] };
-  }
   const revocationId = newUlid();
+  const grant = {
+    revocationId,
+    at,
+    which: eq(stravaConnections.userId, userId),
+  };
+  if (connection === undefined) {
+    // A first connection made between this read and the batch is revoked
+    // with it (#1497): the daily digest dispatches its revocation, and with
+    // none made the statements write nothing. It can have no dead-lettered
+    // reminder yet.
+    return { writes: () => revocationAndRemoval(db, grant) };
+  }
   return {
     writes: () =>
-      disconnectionWrites(db, {
-        athleteId: connection.athleteId,
-        revocationId,
-        at,
-        which: eq(stravaConnections.userId, userId),
-      }),
+      disconnectionWrites(db, { ...grant, athleteId: connection.athleteId }),
     afterwards: (queue, captureException) =>
       dispatchRevocation(queue, revocationId, captureException),
   };

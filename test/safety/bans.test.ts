@@ -1070,6 +1070,54 @@ describe("an age closure disconnects Strava at once (#1497)", () => {
     expect(await core().select().from(stravaRevocations)).toHaveLength(1);
   });
 
+  it("revokes a first connection made between its read and the close (#1497 review)", async () => {
+    const userId = await signedInUser(1);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // The runner's OAuth callback lands in between.
+    await connected(userId);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+    );
+
+    expect(await core().select().from(stravaConnections)).toStrictEqual([]);
+    expect(await core().select().from(stravaRevocations)).toMatchObject([
+      { refreshToken: `refresh-${userId}` },
+    ]);
+  });
+
+  it("leaves the reminders of an athlete another runner linked since its read (#1497 review)", async () => {
+    const userId = await signedInUser(1);
+    const athleteId = await connected(userId);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // Disconnected in between, and the same athlete linked to another
+    // account, whose reminder then dead-lettered.
+    await core().delete(stravaConnections);
+    await core()
+      .insert(stravaConnections)
+      .values({
+        userId: await signedInUser(1),
+        athleteId,
+        refreshToken: "refresh-theirs",
+      });
+    const left = await seedAthleteGaveUp(athleteId);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+    );
+
+    expect(await left()).toStrictEqual({
+      theirs: true,
+      neighbour: true,
+      otherKind: true,
+    });
+    expect(await core().select().from(stravaConnections)).toHaveLength(1);
+  });
+
   it("leaves Strava disconnected after a Reopen: the runner reconnects", async () => {
     const userId = await signedInUser(1);
     await connected(userId);
