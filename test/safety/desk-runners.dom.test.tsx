@@ -195,7 +195,29 @@ describe("D8's table", () => {
       "truncate",
     );
     expect(email).toHaveAttribute("title", "ada@example.com");
-    expect(email).toHaveClass("max-wide:hidden", "w-1/3");
+    expect(email).toHaveClass("max-wide:hidden");
+    // The heads set fixed tracks, so no filter moves a column (#1137).
+    expect(email?.closest("table")).toHaveClass("table-fixed");
+    expect(
+      screen.getAllByRole("columnheader").map((head) =>
+        head.className
+          .split(" ")
+          .filter((name) => /^(?:wide:)?w-/u.test(name))
+          .join(" "),
+      ),
+    ).toEqual([
+      "w-1/2 wide:w-1/5",
+      "w-1/4",
+      "w-1/8",
+      "w-1/12",
+      "w-1/6 wide:w-1/12",
+      "",
+    ]);
+    // The handle's 44 sits inside the cell's padding (#1137, as Codes).
+    expect(within(handle ?? document.body).getByRole("button")).toHaveClass(
+      "-my-3",
+      "py-3",
+    );
     // Truncated inside a one-track grid, so the column never widens to the
     // text, and no width is pinned (DS4).
     const cut = email?.firstElementChild;

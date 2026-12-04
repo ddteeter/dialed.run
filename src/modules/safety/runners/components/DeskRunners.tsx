@@ -301,12 +301,18 @@ const WIDE_CELL = "max-wide:hidden";
  */
 const CUT = "grid grid-cols-[minmax(0,1fr)]";
 
+/**
+ * The columns, each a fixed share of the table (R54·168d, #1137 DESK-01):
+ * with `table-fixed` the heads set the tracks, so a filter never moves a
+ * column and a long state tag never takes the handle's width. On a phone
+ * only Handle, Reports and State show; State takes what is left.
+ */
 const COLUMNS: readonly { heading: string; className: string }[] = [
-  { heading: "Handle", className: CELL },
-  { heading: "Email", className: `${CELL} ${WIDE_CELL}` },
-  { heading: "Joined", className: `${CELL} ${WIDE_CELL}` },
-  { heading: "Runs", className: `${NUMBER_CELL} ${WIDE_CELL}` },
-  { heading: "Reports", className: NUMBER_CELL },
+  { heading: "Handle", className: `${CELL} w-1/2 wide:w-1/5` },
+  { heading: "Email", className: `${CELL} ${WIDE_CELL} w-1/4` },
+  { heading: "Joined", className: `${CELL} ${WIDE_CELL} w-1/8` },
+  { heading: "Runs", className: `${NUMBER_CELL} ${WIDE_CELL} w-1/12` },
+  { heading: "Reports", className: `${NUMBER_CELL} w-1/6 wide:w-1/12` },
   { heading: "State", className: CELL },
 ];
 
@@ -335,14 +341,16 @@ function RunnerRow({
       className="group cursor-pointer border-b border-hairline aria-selected:bg-panel"
     >
       <td
-        className={`${CELL} w-full border-l-3 border-transparent group-aria-selected:border-hi-viz wide:w-1/4`}
+        className={`${CELL} border-l-3 border-transparent group-aria-selected:border-hi-viz`}
       >
         <span className={CUT}>
           <button
             ref={nameRef}
             type="button"
             title={handle}
-            className="target block w-full truncate text-left font-semibold"
+            // Its 44 inside the cell's 12 + 12, not stacked on them, so a
+            // one-line row is the board's height (#1137 DESK-01, as Codes).
+            className="target -my-3 block w-full truncate py-3 text-left font-semibold"
             onClick={onSelect}
           >
             {handle}
@@ -355,7 +363,7 @@ function RunnerRow({
           </span>
         </span>
       </td>
-      <td title={runner.email} className={`${CELL} ${WIDE_CELL} w-1/3`}>
+      <td title={runner.email} className={`${CELL} ${WIDE_CELL}`}>
         <span className={CUT}>
           <span className="truncate">{runner.email}</span>
         </span>
@@ -762,7 +770,7 @@ export function DeskRunners({
               }
         }
       >
-        <table className="w-full text-left">
+        <table className="w-full table-fixed text-left">
           <thead>
             <tr className="border-b border-hairline">
               {COLUMNS.map(({ heading, className }) => (
