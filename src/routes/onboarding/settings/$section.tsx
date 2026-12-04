@@ -75,6 +75,7 @@ function SectionPage() {
           // (round 42 #92).
           <HandleForm
             claim={claimUsernameFn}
+            onStale={() => void router.invalidate()}
             submitLabel="Save"
             pendingLabel="Saving"
             successMessage="Username saved."

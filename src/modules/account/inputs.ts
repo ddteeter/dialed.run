@@ -5,7 +5,13 @@
  */
 import { z } from "zod";
 
-import { requestAccessSchema, themeChoiceSchema } from "../../lib/contracts";
+import {
+  changeEmailSchema,
+  requestAccessSchema,
+  themeChoiceSchema,
+  usernameInput,
+  usernameSchema,
+} from "../../lib/contracts";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { rowIdSchema } from "../../lib/ids";
 import { seenRevisionSchema, seenTimeSchema } from "../../lib/seen-revision";
@@ -38,8 +44,6 @@ export const confirmLinkForm = z.object({});
 export const accessConfirmInput = z.object({
   token: z.string().min(1).max(128),
 });
-
-export { changeEmailSchema as changeEmailInput } from "../../lib/contracts";
 
 /**
  * D7's New code (undrawn beyond "a label, a uses limit"): the label names
@@ -74,6 +78,13 @@ export const requestAccessInput = requestAccessSchema.extend({
   turnstileToken: turnstileTokenSchema,
   ...idempotentPress.shape,
 });
+
+/**
+ * ACC-8's change as the server takes it: the form's fields and the press's
+ * key (law 8b, #1408), so a late duplicate sends no second link over a
+ * later request's.
+ */
+export const changeEmailPress = changeEmailSchema.extend(idempotentPress.shape);
 
 /**
 One request or one code, by id — D7's row actions.
@@ -124,3 +135,26 @@ export const exportRequestInput = idempotentPress;
 U1 › Display › Theme's save (R48·133).
 */
 export const themeInput = z.object({ theme: themeChoiceSchema });
+
+/**
+ * A handle claim as O0 and Settings › Username send it (#1408): the
+ * handle typed, and the handle the page showed the runner holding, left
+ * out when it showed none (a first pick). A late duplicate from a tab
+ * whose handle has changed since takes nothing back.
+ */
+export const claimUsernamePress = usernameInput.extend({
+  shown: usernameSchema.optional(),
+  ...idempotentPress.shape,
+});
+
+/**
+ * O0's Keep (#1408): the placeholder the page showed. Each rename mints a
+ * new one, so a late Keep after a second rename clears nothing.
+ */
+export const keepPlaceholderInput = z.object({ shown: usernameSchema });
+
+/**
+ * Keep my account (#1408): the day the request the page showed ends, which
+ * the Keep is held to. A runner who kept it and asked again has a new one.
+ */
+export const keepMyAccountInput = z.object({ purgeAfter: seenTimeSchema });

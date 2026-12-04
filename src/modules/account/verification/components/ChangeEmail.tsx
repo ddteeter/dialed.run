@@ -16,6 +16,7 @@ import {
   SubmitButton,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../../ui";
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { ChangeResult } from "../verification";
@@ -75,9 +76,12 @@ export function ChangeEmail({
    */
   viewer: ViewerZone;
   request: (input: {
-    data: { email: string; currentPassword: string };
+    data: { email: string; currentPassword: string; idempotencyKey: string };
   }) => Promise<ChangeResult>;
 }>): JSX.Element {
+  // Law 8b (#1408): a retry of this press resends its key; a new key once
+  // a link has gone, or the address is edited.
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [outcome, setOutcome] = useState<ChangeResult | undefined>();
@@ -86,7 +90,7 @@ export function ChangeEmail({
     schema: changeEmailSchema,
     labels: LABELS,
     action: async (values) => {
-      const result = await request({ data: values });
+      const result = await request({ data: { ...values, idempotencyKey } });
       if (result.status === "wrong-password") {
         throw new PasswordRefused(CURRENT_PASSWORD_WRONG);
       }
@@ -97,7 +101,10 @@ export function ChangeEmail({
       return result;
     },
     successMessage: "Link sent.",
-    onSuccess: setOutcome,
+    onSuccess: (result) => {
+      rotate();
+      setOutcome(result);
+    },
     // Refused for an unconfirmed address, the sheet leads with "Confirm
     // this address before you change it." (round 29 #11).
     confirmTrigger: "email-change",
@@ -129,7 +136,13 @@ export function ChangeEmail({
         type="email"
         autoComplete="email"
         value={email}
-        onChange={setEmail}
+        onChange={(value) => {
+          setEmail(value);
+          // An edited address is another press: the first may have landed
+          // with its answer lost, and its key would answer this one as
+          // sent, to the address it named (#1408).
+          rotate();
+        }}
         field={form.field}
         error={form.fieldErrors.email}
       />

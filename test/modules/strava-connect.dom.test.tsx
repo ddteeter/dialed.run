@@ -9,6 +9,7 @@ import {
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { StravaConnect } from "../../src/modules/runs/strava/components/StravaConnect";
 import { INK_PILL, SECONDARY_PILL } from "../../src/ui";
 import { expectBusy } from "../ui/unavailable";
@@ -46,18 +47,28 @@ async function renderInRouter(element: ReactElement) {
   return render(<RouterProvider router={router} />);
 }
 
+/**
+T3's connection, made at a time the page carries to Disconnect (#1408).
+*/
+const CONNECTED = { connected: true, connectedAt: 1_700_000_000 } as const;
+const NOT_CONNECTED = { connected: false } as const;
+
 async function screenFor(
   isConnected: boolean,
   overrides: {
-    disconnect?: () => Promise<unknown>;
+    disconnect?: (input: {
+      data: { connectedAt: number | null };
+    }) => Promise<unknown>;
+    onStale?: () => void;
   } = {},
 ) {
   return renderInRouter(
     <StravaConnect
       configured
-      connected={isConnected}
+      status={isConnected ? CONNECTED : NOT_CONNECTED}
       runCount={186}
       disconnect={overrides.disconnect ?? nothing}
+      onStale={overrides.onStale}
     />,
   );
 }
@@ -77,7 +88,12 @@ describe("StravaConnect: one run (R2-RUNS-07)", () => {
   it("keeps 'your run, its outfit and verdict', never 'All 1 runs'", async () => {
     const user = userEvent.setup();
     await renderInRouter(
-      <StravaConnect configured connected runCount={1} disconnect={nothing} />,
+      <StravaConnect
+        configured
+        status={CONNECTED}
+        runCount={1}
+        disconnect={nothing}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -94,7 +110,7 @@ describe("StravaConnect: not configured", () => {
       <div data-testid="host">
         <StravaConnect
           configured={false}
-          connected={false}
+          status={NOT_CONNECTED}
           runCount={0}
           disconnect={nothing}
         />
@@ -241,13 +257,38 @@ describe("StravaConnect: connected", () => {
     await waitFor(() => {
       expect(location.reload).toHaveBeenCalledTimes(1);
     });
-    expect(disconnect).toHaveBeenCalledTimes(1);
+    // Held to the connection the page showed (#1408).
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith({
+      data: { connectedAt: CONNECTED.connectedAt },
+    });
+  });
+
+  it("says the page changed when Strava was reconnected since, and reads it again (#1408)", async () => {
+    const user = userEvent.setup();
+    const onStale = vi.fn();
+    await screenFor(true, {
+      disconnect: () => Promise.reject(changedSinceLoaded()),
+      onStale,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    await user.click(
+      within(confirmBox()).getByRole("button", { name: "Disconnect" }),
+    );
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(location.reload).not.toHaveBeenCalled();
   });
 
   it("says still connected when the disconnect fails, and tries again", async () => {
     const user = userEvent.setup();
     const disconnect = vi
-      .fn<() => Promise<unknown>>()
+      .fn<
+        (input: { data: { connectedAt: number | null } }) => Promise<unknown>
+      >()
       .mockRejectedValueOnce(new Error("D1 unavailable"))
       .mockResolvedValueOnce(undefined);
     await screenFor(true, { disconnect });

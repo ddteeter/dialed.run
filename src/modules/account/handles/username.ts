@@ -40,11 +40,14 @@ import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { homeZoneOf, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import {
   isProfaneHandle,
   readBackDigits,
 } from "../../../lib/contracts/profanity";
 import { followRowsNaming, followRowsOpeningWith } from "../../notifications";
+import { keyedTarget, keyRow } from "../../ops/create-keys";
 import { claimLimit } from "../../ops/limits";
 import { purgePublicPages } from "../../ops/public-web";
 import { isPlaceholderHandle } from "../../safety/runners";
@@ -394,14 +397,88 @@ async function renameStanding(
  * or when D-56 refuses `typed` — the claim below writes nothing then
  * either.
  */
-function retireCurrent(db: Db, userId: string, typed: string, at: number) {
+function retireCurrent(
+  db: Db,
+  claim: Readonly<{ userId: string; typed: string; at: number; asShown: SQL }>,
+) {
+  const { userId, typed, at } = claim;
   // batch-unguarded -- it retires nothing only where the claim beside it is
   // refused on the same conditions, or there is no handle to retire
   return db
     .insert(usernameHistory)
     .select(
-      sql`SELECT ${userProfiles.username}, ${userProfiles.userId}, ${at}, NULL FROM ${userProfiles} WHERE ${userProfiles.userId} = ${userId} AND ${userProfiles.username} <> ${typed} AND ${notRetiredByAnother(userId, typed)} AND ${withinRenameCap(userId, typed, at)}`,
+      sql`SELECT ${userProfiles.username}, ${userProfiles.userId}, ${at}, NULL FROM ${userProfiles} WHERE ${userProfiles.userId} = ${userId} AND ${userProfiles.username} <> ${typed} AND ${notRetiredByAnother(userId, typed)} AND ${withinRenameCap(userId, typed, at)} AND ${claim.asShown}`,
     );
+}
+
+/**
+ * What a claim's page showed (#1408): the handle the runner held there,
+ * or `undefined` for none (a first pick). A claim that carries it is
+ * refused once the runner holds another, so a late duplicate of a claim
+ * from an older tab takes nothing back. Internal callers that hold the
+ * claim to nothing leave it out.
+ */
+export interface HandleShown {
+  readonly shown: string | undefined;
+  /**
+   * The press's key (law 8b), kept only with a claim that landed: a
+   * duplicate of it is answered as claimed and writes nothing, even after
+   * the runner went back to the handle it was pressed from (#1408).
+   */
+  readonly key?: string | undefined;
+}
+
+/**
+ * Whether this press was answered already: its key is kept.
+ */
+async function isAnswered(
+  db: PrimaryCoreDb,
+  press: ReturnType<typeof pressOf>,
+): Promise<boolean> {
+  return press !== undefined && (await keyedTarget(db, press)) !== undefined;
+}
+
+/**
+ * The press's key for the claim's batch, only where the claim landed,
+ * and guarded: a twin of this press that keyed it first leaves this one
+ * writing nothing. Nothing for a claim with no key.
+ */
+function claimKeyed(
+  db: PrimaryCoreDb,
+  press: ReturnType<typeof pressOf>,
+  holdsTyped: SQL | undefined,
+) {
+  if (press === undefined) return [] as const;
+  return guarded(
+    db,
+    keyRow(db, {
+      ...press,
+      targetId: "",
+      while: sql`exists (select 1 from ${userProfiles} where ${holdsTyped})`,
+    }),
+    "handle-claim-press",
+  );
+}
+
+/**
+ * The claim's press, for its key row, or none for a claim with no key.
+ */
+function pressOf(userId: string, held: HandleShown | undefined) {
+  return held?.key === undefined
+    ? undefined
+    : ({ userId, kind: "handle_claim", key: held.key } as const);
+}
+
+/**
+ * The profile as the claim's page showed it, read where the batch runs,
+ * so a handle that moved while the screen was asked is not retired or
+ * replaced. Every profile when nothing was shown to hold to.
+ */
+function handleAsShown(held: HandleShown | undefined): SQL {
+  if (held === undefined) return sql`1`;
+  return held.shown === undefined
+    ? sql`${userProfiles.username} IS NULL`
+    : sql`${userProfiles.username} = ${held.shown}`;
 }
 
 /**
@@ -413,6 +490,50 @@ function ensureProfile(db: Db, userId: string) {
   // batch-unguarded -- a profile already there is the row this makes, and
   // what follows needs only that one exists
   return db.insert(userProfiles).values({ userId }).onConflictDoNothing();
+}
+
+/**
+ * Refuses a press from a page that showed another handle than the one
+ * held now (#1408). No `held` is a claim held to nothing.
+ */
+function refuseIfMoved(
+  held: HandleShown | undefined,
+  profile: Readonly<{ username: string | null }> | undefined,
+): void {
+  if (held !== undefined && (profile?.username ?? undefined) !== held.shown) {
+    throw changedSinceLoaded();
+  }
+}
+
+/**
+ * What a claim answers before it costs a screening call or a rename:
+ * saving the handle already held keeps it, and a press from a page that
+ * showed another handle than the one held now is refused (#1408).
+ */
+async function settledFirst(
+  db: PrimaryCoreDb,
+  claim: Readonly<{
+    userId: string;
+    typed: string;
+    held: HandleShown | undefined;
+  }>,
+  profile: Readonly<{ username: string | null }> | undefined,
+): Promise<HandleClaim | undefined> {
+  const { userId, typed, held } = claim;
+  if (await isAnswered(db, pressOf(userId, held))) {
+    // A press already answered: claimed then, whatever is held now.
+    return { kind: "claimed", username: typed };
+  }
+  if (profile?.username === typed) {
+    // Saving the handle you hold is a choice to keep it — on O0's re-pick,
+    // the placeholder itself — so an owed re-pick is settled here too, or
+    // the next load sends the runner straight back to O0. A retry of a
+    // claim that landed is this too.
+    await keepPlaceholder(db, userId, typed);
+    return { kind: "claimed", username: typed };
+  }
+  refuseIfMoved(held, profile);
+  return undefined;
 }
 
 /**
@@ -448,6 +569,7 @@ export async function claimUsername(
   typed: string,
   screen: ScreenHandle,
   purge: PurgeTags,
+  held?: HandleShown,
 ): Promise<HandleClaim> {
   const refused: HandleClaim = {
     kind: "taken",
@@ -456,13 +578,8 @@ export async function claimUsername(
   };
   if (isReservedHandle(typed)) return refused;
   const profile = await profileOf(db, userId);
-  if (profile?.username === typed) {
-    // Saving the handle you hold is a choice to keep it — on O0's re-pick,
-    // the placeholder itself — so an owed re-pick is settled here too, or
-    // the next load sends the runner straight back to O0.
-    await keepPlaceholder(db, userId);
-    return { kind: "claimed", username: typed };
-  }
+  const settled = await settledFirst(db, { userId, typed, held }, profile);
+  if (settled !== undefined) return settled;
   // A moderator's placeholder is only theirs to give (SA-L12): refused as
   // a reserved handle is, before it costs a screening call. Keeping the
   // one you were given is the branch above.
@@ -502,24 +619,37 @@ export async function claimUsername(
   const takenBack = and(ownUnlocked(userId, typed), stillHolds(userId, typed));
   // The handle is set only where D-56 and the rename cap still allow it; a
   // refusal writes nothing, and the read at the end of the batch notices.
+  const asShown = handleAsShown(held);
   const mayTake = and(
     eq(userProfiles.userId, userId),
     notRetiredByAnother(userId, typed),
     or(isNull(userProfiles.username), withinRenameCap(userId, typed, now)),
+    asShown,
   );
   const holdsTyped = and(eq(userProfiles.userId, userId), sameHandle(typed));
+  const press = pressOf(userId, held);
+  /**
+   * The batch refused the claim: someone gave this handle up after the
+   * read above said it was free, a parallel change used the runner's last
+   * rename, or the handle the page showed moved while the screen was asked
+   * (#1408), which is no answer about `typed` and so is refused.
+   */
+  const refusal = async (): Promise<HandleClaim> => {
+    refuseIfMoved(held, await profileOf(db, userId));
+    const standing = await renameStanding(db, userId, typed, now);
+    return standing.within ? await taken() : tooOften(standing);
+  };
   try {
-    const results = await db.batch([
-      retireCurrent(db, userId, typed, now),
+    const ran = await runGuarded(db, [
+      retireCurrent(db, { userId, typed, at: now, asShown }),
       ensureProfile(db, userId),
       // The verdict beside the handle it is about, so the two cannot
       // disagree; and a moderator's re-pick, if one was owed, is done.
       // batch-unguarded -- the claim, set only where D-56 and the rename cap
       // still allow it: on a refusal `retireCurrent` before it wrote nothing
       // either (the same conditions), the history delete after it is held to
-      // the claim having landed (`stillHolds`), and the read that ends the
-      // batch notices. Each statement carries its own hold, so nothing has to
-      // fail
+      // the claim having landed (`stillHolds`), and the read after them
+      // notices. Each statement carries its own hold, so nothing has to fail
       db
         .update(userProfiles)
         .set({
@@ -534,17 +664,17 @@ export async function claimUsername(
       // landed (`stillHolds`)
       db.delete(usernameHistory).where(takenBack),
       holdersNow(db, holdsTyped),
+      ...claimKeyed(db, press, holdsTyped),
     ]);
-    const held = results[4];
-    // Nothing held means the batch refused the claim: someone gave this
-    // handle up after the read above said it was free, or a parallel
-    // change used the runner's last rename.
-    if (held.length === 0) {
-      const standing = await renameStanding(db, userId, typed, now);
-      return standing.within ? await taken() : tooOften(standing);
+    if (ran.ok && ran.results[4].length > 0) {
+      purge(profileCacheTags(userId, typed));
+      return { kind: "claimed", username: typed };
     }
-    purge(profileCacheTags(userId, typed));
-    return { kind: "claimed", username: typed };
+    // A miss is the key's: its twin's answer stands, or the claim did not
+    // land and so the key was not written.
+    return (await isAnswered(db, press))
+      ? { kind: "claimed", username: typed }
+      : await refusal();
   } catch (error: unknown) {
     if (isHandleIndexViolation(error)) return taken();
     throw error;
@@ -953,9 +1083,20 @@ export async function renameNoticeOf(
  * "Keep @runner_4821 for now": the re-pick is no longer owed, and the
  * placeholder stays. Settings › Username works as usual afterwards.
  */
-export async function keepPlaceholder(db: Db, userId: string): Promise<void> {
-  await db
+export async function keepPlaceholder(
+  db: Db,
+  userId: string,
+  shown: string,
+): Promise<void> {
+  // Held to the placeholder the page showed (#1408): each rename mints a
+  // new one, so a late Keep after a second rename clears nothing, and the
+  // runner still sees why. A Keep already done matches again and is done.
+  const kept = await db
     .update(userProfiles)
     .set({ usernameResetReason: CLEARED })
-    .where(eq(userProfiles.userId, userId));
+    .where(
+      and(eq(userProfiles.userId, userId), eq(userProfiles.username, shown)),
+    )
+    .returning({ one: sql<number>`1` });
+  if (kept.length === 0) throw changedSinceLoaded();
 }

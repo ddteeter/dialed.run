@@ -1,4 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 
 import { OnboardingHandle } from "../../modules/account/handles/components/OnboardingHandle";
 import {
@@ -24,18 +28,21 @@ export const Route = createFileRoute("/onboarding/handle")({
 });
 
 function HandlePage() {
-  const { notice } = Route.useLoaderData();
+  const { notice, current } = Route.useLoaderData();
   const navigate = useNavigate();
+  const router = useRouter();
 
   return (
     <OnboardingShell>
       <Page width="step">
         <OnboardingHandle
           notice={notice}
+          current={current}
           claim={claimUsernameFn}
-          keep={() => keepPlaceholderFn({ data: {} })}
+          keep={keepPlaceholderFn}
           onFirstHandle={() => navigate({ to: "/onboarding/calibrate" })}
           onRepicked={() => navigate({ to: "/" })}
+          onStale={() => void router.invalidate()}
         />
       </Page>
     </OnboardingShell>

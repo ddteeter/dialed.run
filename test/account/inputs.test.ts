@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newUlid } from "../../src/lib/ids";
 
 import {
   acceptTermsInput,
@@ -9,7 +10,11 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
+  changeEmailPress,
+  claimUsernamePress,
   codeRevisionInput,
+  keepMyAccountInput,
+  keepPlaceholderInput,
   declineRequestInput,
 } from "../../src/modules/account/inputs";
 
@@ -207,5 +212,79 @@ describe("acceptTermsInput (ACC-6)", () => {
     for (const version of [0, -1, 1.5, "2", undefined]) {
       expect(acceptTermsInput.safeParse({ version }).success).toBe(false);
     }
+  });
+});
+
+describe("claimUsernamePress (#1408)", () => {
+  const idempotencyKey = newUlid();
+
+  it("takes the handle typed, the one the page showed, and the press's key, stored as typed is", () => {
+    expect(
+      claimUsernamePress.parse({
+        username: "Next_One",
+        shown: "First_One",
+        idempotencyKey,
+      }),
+    ).toStrictEqual({
+      username: "next_one",
+      shown: "first_one",
+      idempotencyKey,
+    });
+  });
+
+  it("takes a first pick, which showed no handle", () => {
+    expect(
+      claimUsernamePress.parse({ username: "first_one", idempotencyKey }),
+    ).toStrictEqual({ username: "first_one", idempotencyKey });
+  });
+
+  it("refuses a shown handle that is not one, and a press with no key", () => {
+    expect(
+      claimUsernamePress.safeParse({
+        username: "first_one",
+        shown: "x",
+        idempotencyKey,
+      }).success,
+    ).toBe(false);
+    expect(
+      claimUsernamePress.safeParse({ username: "first_one" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("keepPlaceholderInput (#1408)", () => {
+  it("takes the placeholder shown, and refuses a Keep that names none", () => {
+    expect(keepPlaceholderInput.parse({ shown: "runner_4821" })).toStrictEqual({
+      shown: "runner_4821",
+    });
+    expect(keepPlaceholderInput.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("keepMyAccountInput (#1408)", () => {
+  it("takes the day the request shown ends, and refuses a Keep without it", () => {
+    expect(
+      keepMyAccountInput.parse({ purgeAfter: 1_759_536_000 }),
+    ).toStrictEqual({ purgeAfter: 1_759_536_000 });
+    for (const purgeAfter of [undefined, -1, 1.5]) {
+      expect(keepMyAccountInput.safeParse({ purgeAfter }).success).toBe(false);
+    }
+  });
+});
+
+describe("changeEmailPress (#1408)", () => {
+  const fields = { email: "new@example.com", currentPassword: "typed-one" };
+
+  it("takes the form's fields and the press's key", () => {
+    expect(
+      changeEmailPress.parse({ ...fields, idempotencyKey: "press-1" }),
+    ).toStrictEqual({ ...fields, idempotencyKey: "press-1" });
+  });
+
+  it("refuses a change that carries no key", () => {
+    expect(changeEmailPress.safeParse(fields).success).toBe(false);
+    expect(
+      changeEmailPress.safeParse({ ...fields, idempotencyKey: "" }).success,
+    ).toBe(false);
   });
 });

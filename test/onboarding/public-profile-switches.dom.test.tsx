@@ -17,7 +17,10 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import { HandleForm } from "../../src/modules/account/handles/components/HandleForm";
+import {
+  HandleForm,
+  type Claim,
+} from "../../src/modules/account/handles/components/HandleForm";
 import type { HandleClaim } from "../../src/modules/account/handles/username";
 import {
   NO_HANDLE_LINE,
@@ -1162,9 +1165,7 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
  * The route's username form, as `$section.tsx` builds it: Settings ›
  * Username's form and words, its claim answered here.
  */
-function usernameForm(
-  claim: (input: { data: { username: string } }) => Promise<HandleClaim>,
-): PickUsernameForm {
+function usernameForm(claim: Claim): PickUsernameForm {
   return (onClaimed) => (
     <HandleForm
       claim={claim}
@@ -1218,9 +1219,8 @@ describe("Privacy before the runner has a handle (round 42 #92)", () => {
 
   it("opens the username sheet, and on save shows the switch, focused, under its address", async () => {
     const user = userEvent.setup();
-    const claim = vi.fn(
-      (input: { data: { username: string } }): Promise<HandleClaim> =>
-        Promise.resolve({ kind: "claimed", username: input.data.username }),
+    const claim = vi.fn<Claim>((input): Promise<HandleClaim> =>
+      Promise.resolve({ kind: "claimed", username: input.data.username }),
     );
     await renderWithRouter(
       privacy(NO_HANDLE, vi.fn(), undefined, usernameForm(claim)),
@@ -1242,9 +1242,8 @@ describe("Privacy before the runner has a handle (round 42 #92)", () => {
     const profile = await screen.findByRole("switch", {
       name: "Public profile",
     });
-    expect(claim).toHaveBeenCalledExactlyOnceWith({
-      data: { username: "maya_runs" },
-    });
+    expect(claim).toHaveBeenCalledOnce();
+    expect(claim.mock.calls[0]?.[0].data.username).toBe("maya_runs");
     expect(profile).toHaveAccessibleDescription(OFF_LINE);
     expect(profile).toHaveFocus();
     // The sheet went with the line and the press.

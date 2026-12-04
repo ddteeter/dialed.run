@@ -12,7 +12,7 @@
  * (law 8c).
  */
 import type { PrimaryCoreDb } from "../../../env";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -38,6 +38,7 @@ import {
   claimRunnerChange,
   claimLimit,
 } from "../../ops/limits";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { type OutboxDebtOf, outboxInsert, oweOutbox } from "../../ops/outbox";
 import { settleOwedEmail } from "../../ops/owed-email";
 import {
@@ -532,6 +533,10 @@ export interface EmailChangeRequest {
   readonly newEmail: string;
   readonly currentPassword: string;
   /**
+  The press's key (law 8b), minted when the form mounts.
+  */
+  readonly idempotencyKey: string;
+  /**
    * Whether the password is this account's, within the limit on tries —
    * Better Auth's own check, wired by the server function (`auth`'s
    * `checkCurrentPassword`).
@@ -636,6 +641,15 @@ export async function requestEmailChange(
     return { status: "password-limited", until: password.until };
   }
   if (password.status === "wrong") return { status: "wrong-password" };
+  // A press already answered (law 8b, #1408): its link went, or its
+  // notice is owed, so a late duplicate sends nothing again and spends
+  // none of the hour's count — it would replace a later request's link.
+  const press = {
+    userId,
+    kind: "email_change",
+    key: request.idempotencyKey,
+  } as const;
+  if ((await keyedTarget(db, press)) !== undefined) return { status: "sent" };
   // The runner's own count first, so a refused request is not counted
   // against the address it named.
   const byRunner = await claimRunnerChange(db, userId, now);
@@ -646,21 +660,36 @@ export async function requestEmailChange(
   const claim = await claimEmailSend(db, "change", email, now);
   if (!claim.isAllowed) return { status: "limited", until: claim.until };
   const mail = await changeMail(db, userId, email, deps.origin, now);
+  // The key first, and guarded: a twin of this press that ran alongside
+  // it and wrote the key first leaves this one writing nothing, so it
+  // neither replaces a later request's link nor owes a second notice.
+  // It names nobody: the address may be another runner's, and their
+  // purge could not find it here.
+  const keyed = guarded(
+    db,
+    keyRow(db, { ...press, targetId: "", while: sql`1` }),
+    "email-change-press",
+  );
   // Both after the answer, so neither it nor its timing says whether the
   // address was taken.
   if ("debt" in mail) {
-    await outboxInsert(db, mail.debt, now);
-    owed.keepAlive(owed.settle(db, mail.debt, owed.report));
+    const owing = await runGuarded(db, [
+      ...keyed,
+      outboxInsert(db, mail.debt, now),
+    ]);
+    if (owing.ok) owed.keepAlive(owed.settle(db, mail.debt, owed.report));
   } else {
-    await mail.write;
+    const linked = await runGuarded(db, [...keyed, mail.write]);
     // The runner's next request is the retry of a link that did not go.
-    owed.keepAlive(
-      reported(
-        () => deliverEmail(db, mail.message, deps),
-        owed.report,
-        "email-change-link",
-      ),
-    );
+    if (linked.ok) {
+      owed.keepAlive(
+        reported(
+          () => deliverEmail(db, mail.message, deps),
+          owed.report,
+          "email-change-link",
+        ),
+      );
+    }
   }
   return { status: "sent" };
 }

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { userProfiles } from "../src/db/schema-core";
+import { notifications, userProfiles } from "../src/db/schema-core";
 import { runnerVisibleToViewer } from "../src/modules/safety/rules";
 import { follow } from "../src/modules/feed/following/follows";
 import { blockRunner } from "../src/modules/safety/reports/blocks";
@@ -10,6 +10,7 @@ import { blockRunner } from "../src/modules/safety/reports/blocks";
 import { newUlid } from "../src/lib/ids";
 import { coreDb } from "../src/modules/runs/core-db";
 import { notificationsDb } from "../src/modules/notifications/db";
+import { markAllReadInput } from "../src/modules/notifications/inputs";
 import { bellState, notificationRaise } from "../src/modules/notifications";
 import {
   createNotification,
@@ -78,7 +79,7 @@ describe("notifications (102 §7, resilience law 1)", () => {
 
     expect(await unreadNotificationCount(db, userId)).toBe(2);
 
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
     expect(await unreadNotificationCount(db, userId)).toBe(0);
 
     const rows = await listNotifications(
@@ -116,6 +117,105 @@ describe("notifications (102 §7, resilience law 1)", () => {
   });
 });
 
+describe("Mark all read, held to the list it was pressed on (#1408)", () => {
+  it("leaves unread what arrived after the list was read", async () => {
+    const db = notificationsDb();
+    const userId = newUlid();
+    await db.batch([
+      notificationRaise(db, {
+        userId,
+        kind: "import_failed",
+        subjectId: newUlid(),
+        body: "Shown.",
+        createdAt: NOW,
+      }),
+    ]);
+    const through = await newestListed(db, userId);
+    await db.batch([
+      notificationRaise(db, {
+        userId,
+        kind: "import_failed",
+        subjectId: newUlid(),
+        body: "Since.",
+        createdAt: NOW + 60,
+      }),
+    ]);
+
+    await markAllNotificationsRead(db, userId, through);
+
+    expect(await readByBody(db, userId)).toStrictEqual({
+      Shown: true,
+      Since: false,
+    });
+  });
+
+  it("leaves unread a notice raised again since, though its row was listed", async () => {
+    const db = notificationsDb();
+    const userId = newUlid();
+    const draft = {
+      userId,
+      kind: "content_hidden" as const,
+      subjectId: newUlid(),
+    };
+    await db.batch([
+      notificationRaise(db, { ...draft, body: "First.", createdAt: NOW }),
+    ]);
+    const through = await newestListed(db, userId);
+    await db.batch([
+      notificationRaise(db, { ...draft, body: "Again.", createdAt: NOW + 60 }),
+    ]);
+
+    await markAllNotificationsRead(db, userId, through);
+
+    expect(await readByBody(db, userId)).toStrictEqual({ Again: false });
+  });
+
+  it("orders rows of one second by id, as the list does: marks those at or below the newest shown", async () => {
+    const db = notificationsDb();
+    const userId = newUlid();
+    const row = (id: string, body: string) => ({
+      id,
+      userId,
+      kind: "import_failed",
+      subjectId: newUlid(),
+      body,
+      createdAt: NOW,
+    });
+    await db
+      .insert(notifications)
+      .values([row("02", "Shown"), row("01", "Below")]);
+    const through = await newestListed(db, userId);
+    await db.insert(notifications).values(row("03", "Since"));
+
+    await markAllNotificationsRead(db, userId, through);
+
+    expect(await readByBody(db, userId)).toStrictEqual({
+      Since: false,
+      Shown: true,
+      Below: true,
+    });
+  });
+});
+
+describe("markAllReadInput (#1408)", () => {
+  it("takes the newest row the list showed, by time and id", () => {
+    const through = { createdAt: NOW, id: newUlid() };
+    expect(markAllReadInput.parse({ through })).toStrictEqual({ through });
+  });
+
+  it("refuses a press that names no row, or names one by half", () => {
+    for (const input of [
+      {},
+      { through: { createdAt: NOW } },
+      { through: { id: newUlid() } },
+      { through: { createdAt: -1, id: newUlid() } },
+      { through: { createdAt: NOW, id: "" } },
+    ]) {
+      expect(markAllReadInput.safeParse(input).success).toBe(false);
+    }
+  });
+});
+
 describe("raising a notice again (C8)", () => {
   it("re-raises the one row: unread, with the new words and time", async () => {
     const db = notificationsDb();
@@ -126,7 +226,7 @@ describe("raising a notice again (C8)", () => {
     await db.batch([
       notificationRaise(db, { ...draft, body: "First.", createdAt: NOW }),
     ]);
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
     await db.batch([
       notificationRaise(db, { ...draft, body: "Again.", createdAt: NOW + 60 }),
     ]);
@@ -340,7 +440,7 @@ describe("which rows Mark all read can clear", () => {
       subjectId: newUlid(),
       body: "read",
     });
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
 
     const [row] = await listNotifications(
       db,
@@ -373,7 +473,7 @@ describe("which rows Mark all read can clear", () => {
     );
     const offered = before.filter((row) => row.markable).map((row) => row.body);
 
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
 
     const after = await listNotifications(
       db,
@@ -417,7 +517,7 @@ describe("mark all read never clears a verdict still owed", () => {
       body: "New run on Strava — log your kit?",
     });
 
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
 
     const rows = await listNotifications(
       db,
@@ -441,7 +541,7 @@ describe("mark all read never clears a verdict still owed", () => {
       body: "Add your kit.",
     });
 
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
 
     expect(await unreadNotificationCount(db, userId)).toBe(1);
   });
@@ -465,7 +565,7 @@ describe("mark all read never clears a verdict still owed", () => {
       });
     }
 
-    await markAllNotificationsRead(db, userId);
+    await markAllAsListed(db, userId);
 
     // Each reminder's body is its run's id, so the two sets compare as
     // plain strings.
@@ -493,7 +593,13 @@ describe("mark all read never clears a verdict still owed", () => {
       body: "Not yours.",
     });
 
-    await markAllNotificationsRead(db, userId);
+    // Held through the other runner's own row, so only the runner's scope
+    // keeps it unread.
+    await markAllNotificationsRead(
+      db,
+      userId,
+      await newestListed(db, otherUserId),
+    );
 
     expect(await unreadNotificationCount(db, otherUserId)).toBe(1);
   });
@@ -637,3 +743,46 @@ describe("what a row links to (design 183)", () => {
     });
   });
 });
+
+/**
+The newest row the list shows, as Mark all read sends it.
+*/
+async function newestListed(
+  db: ReturnType<typeof notificationsDb>,
+  userId: string,
+): Promise<{ createdAt: number; id: string }> {
+  const [newest] = await listNotifications(
+    db,
+    userId,
+    runnerVisibleToViewer(userId),
+  );
+  if (newest === undefined) throw new Error("nothing listed");
+  return { createdAt: newest.createdAt, id: newest.id };
+}
+
+/**
+Mark all read pressed on the list as it stands now.
+*/
+async function markAllAsListed(
+  db: ReturnType<typeof notificationsDb>,
+  userId: string,
+): Promise<void> {
+  await markAllNotificationsRead(db, userId, await newestListed(db, userId));
+}
+
+/**
+Whether each of the runner's notifications is read, by its words.
+*/
+async function readByBody(
+  db: ReturnType<typeof notificationsDb>,
+  userId: string,
+): Promise<Record<string, boolean>> {
+  const rows = await listNotifications(
+    db,
+    userId,
+    runnerVisibleToViewer(userId),
+  );
+  return Object.fromEntries(
+    rows.map((row) => [row.body.replace(/\.$/u, ""), row.read]),
+  );
+}

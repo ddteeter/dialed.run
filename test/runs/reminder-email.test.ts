@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   notifications,
   outbox,
+  processedWebhookEvents,
   reminderEmailDays,
   runs,
   stravaConnections,
@@ -42,6 +43,7 @@ import {
   oweInCore,
   weatherLater,
 } from "../queue-fakes";
+import { beforeEachWriteBatch } from "../before-write-batch";
 
 /**
 The drains' registry, as production assembles it (no linker).
@@ -252,6 +254,36 @@ function deps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps {
 async function deliver(body: unknown, consumer = deps()): Promise<void> {
   const message = fakeMessage(newUlid(), body);
   await handleImportsBatch(batchOf("dialed-imports", [message]), consumer);
+}
+
+/**
+ * The race a reminder's claim loses: an upload it has not paired lands
+ * (so its own reminder is not owed), or, when one is there, another
+ * reminder pairs it first.
+ */
+async function loseTheClaim(userId: string): Promise<void> {
+  const [unpaired] = await core()
+    .select({ id: runs.id })
+    .from(runs)
+    .where(and(eq(runs.userId, userId), isNull(runs.reminderMatchedAt)));
+  if (unpaired === undefined) {
+    await core()
+      .insert(runs)
+      .values({
+        id: newUlid(),
+        userId,
+        source: "file",
+        startedAt: nowSeconds() - 2000,
+        durationS: 1800,
+        distanceM: 5000,
+        title: "Uploaded meanwhile",
+      });
+    return;
+  }
+  await core()
+    .update(runs)
+    .set({ reminderMatchedAt: nowSeconds() })
+    .where(eq(runs.id, unpaired.id));
 }
 
 async function owedFor(userId: string) {
@@ -504,6 +536,73 @@ describe("the consumer owes it in the bell row's batch", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("times the bell row and its email once the reads are done, not before them (#1408)", async () => {
+    // A list loaded while the reads ran ends at a row newer than their
+    // start; Mark all read on it must not reach this reminder.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = nowSeconds();
+    vi.setSystemTime(start * 1000);
+    try {
+      const { userId, athleteId } = await connectedRunner();
+      await deliver(
+        reminderJob(athleteId),
+        deps({
+          runnerTimeZone: () => {
+            vi.setSystemTime((start + 30) * 1000);
+            return Promise.resolve("UTC");
+          },
+        }),
+      );
+
+      const [bell] = await reminderRows(userId);
+      expect(bell?.createdAt).toBe(start + 30);
+      const [row] = await owedFor(userId);
+      expect(row?.nextAttemptAt).toBe(start + 30 + 1200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a reminder whose claim never lands to the queue after three decisions, writing nothing (#1408)", async () => {
+    const { userId, athleteId } = await connectedRunner();
+    const job = reminderJob(athleteId);
+    // Before each batch, the race that makes its claim lose: an upload
+    // lands before the reminder's batch, and another reminder pairs it
+    // before the pairing's. Twelve at most, so a delivery that never
+    // stops still ends here, its claim landed.
+    let races = 0;
+    beforeEachWriteBatch(async () => {
+      if (races >= 12) return;
+      races += 1;
+      await loseTheClaim(userId);
+    });
+    const consumer = deps();
+    const message = fakeMessage(newUlid(), job);
+
+    try {
+      await handleImportsBatch(batchOf("dialed-imports", [message]), consumer);
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(races).toBe(3);
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(
+      vi.mocked(consumer.captureException).mock.calls[0]?.[0],
+    ).toStrictEqual(
+      new Error("strava_reminder: no claim landed in 3 decisions"),
+    );
+    expect(await reminderRows(userId)).toStrictEqual([]);
+    expect(await owedFor(userId)).toStrictEqual([]);
+    expect(
+      await core()
+        .select()
+        .from(processedWebhookEvents)
+        .where(eq(processedWebhookEvents.objectId, job.objectId)),
+    ).toStrictEqual([]);
   });
 
   it("reckons the runner's day and clock in their zone", async () => {

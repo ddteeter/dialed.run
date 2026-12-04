@@ -12,6 +12,8 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { ReactElement } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -363,17 +365,31 @@ describe("DeleteAccount (U1's last row)", () => {
   });
 });
 
+/**
+The day the request shown ends, as the page carries it to Keep.
+*/
+const PURGE_AFTER = 1_759_536_000;
+
 function leaving(
   view: Parameters<typeof Leaving>[0]["view"],
   keepResult: KeepResult = "kept",
+  keep: Parameters<typeof Leaving>[0]["keep"] = vi.fn(() =>
+    Promise.resolve(keepResult),
+  ),
 ) {
-  const keep = vi.fn(() => Promise.resolve(keepResult));
   const logOut = vi.fn(() => Promise.resolve());
   const onKept = vi.fn(() => Promise.resolve());
+  const onStale = vi.fn();
   const rendered = renderWithRouter(
-    <Leaving view={view} keep={keep} logOut={logOut} onKept={onKept} />,
+    <Leaving
+      view={view}
+      keep={keep}
+      logOut={logOut}
+      onKept={onKept}
+      onStale={onStale}
+    />,
   );
-  return { keep, logOut, onKept, rendered, user: userEvent.setup() };
+  return { keep, logOut, onKept, onStale, rendered, user: userEvent.setup() };
 }
 
 /**
@@ -439,6 +455,7 @@ describe("Leaving (round 27 #14)", () => {
     const { rendered, user, keep, onKept, logOut } = leaving({
       state: "ask",
       day: "Sat, Oct 4",
+      purgeAfter: PURGE_AFTER,
     });
     await rendered;
     expect(
@@ -479,14 +496,33 @@ describe("Leaving (round 27 #14)", () => {
     await waitFor(() => {
       expect(onKept).toHaveBeenCalledTimes(1);
     });
-    expect(keep).toHaveBeenCalledTimes(1);
+    // Held to the request the page showed (#1408).
+    expect(keep).toHaveBeenCalledExactlyOnceWith({
+      data: { purgeAfter: PURGE_AFTER },
+    });
     expect(logOut).not.toHaveBeenCalled();
     expect(screen.queryByText(TOO_LATE.message)).toBeNull();
   });
 
+  it("says the page changed when the runner asked again since, and reads it again (#1408)", async () => {
+    const { rendered, user, onKept, onStale } = leaving(
+      { state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER },
+      "kept",
+      () => Promise.reject(changedSinceLoaded()),
+    );
+    await rendered;
+    await user.click(screen.getByRole("button", { name: "Keep my account" }));
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(onKept).not.toHaveBeenCalled();
+  });
+
   it("says NOT KEPT in Keep's place when the purge has already begun, and Log out stays", async () => {
     const { rendered, user, onKept, keep, logOut } = leaving(
-      { state: "ask", day: "Sat, Oct 4" },
+      { state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER },
       "too-late",
     );
     await rendered;
@@ -536,7 +572,7 @@ describe("Leaving (round 27 #14)", () => {
     const onKept = vi.fn(() => Promise.resolve());
     await renderWithRouter(
       <Leaving
-        view={{ state: "ask", day: "Sat, Oct 4" }}
+        view={{ state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER }}
         keep={keep}
         logOut={() => Promise.resolve()}
         onKept={onKept}
@@ -562,7 +598,7 @@ describe("Leaving (round 27 #14)", () => {
   it("says a failed Log out after NOT KEPT, not the refusal again", async () => {
     await renderWithRouter(
       <Leaving
-        view={{ state: "ask", day: "Sat, Oct 4" }}
+        view={{ state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER }}
         keep={() => Promise.resolve("too-late")}
         logOut={() => Promise.reject(new Error("down"))}
         onKept={() => Promise.resolve()}
@@ -584,6 +620,7 @@ describe("Leaving (round 27 #14)", () => {
     const { rendered, user, keep, logOut } = leaving({
       state: "ask",
       day: "Sat, Oct 4",
+      purgeAfter: PURGE_AFTER,
     });
     await rendered;
     await user.click(screen.getByRole("button", { name: "Log out" }));
@@ -601,7 +638,7 @@ describe("Leaving (round 27 #14)", () => {
     const onKept = vi.fn(() => Promise.resolve());
     await renderWithRouter(
       <Leaving
-        view={{ state: "ask", day: "Sat, Oct 4" }}
+        view={{ state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER }}
         keep={keep}
         logOut={() => Promise.resolve()}
         onKept={onKept}
@@ -623,7 +660,7 @@ describe("Leaving (round 27 #14)", () => {
   it("shows a band when Log out fails", async () => {
     await renderWithRouter(
       <Leaving
-        view={{ state: "ask", day: "Sat, Oct 4" }}
+        view={{ state: "ask", day: "Sat, Oct 4", purgeAfter: PURGE_AFTER }}
         keep={() => Promise.resolve("kept")}
         logOut={() => Promise.reject(new Error("down"))}
         onKept={() => Promise.resolve()}

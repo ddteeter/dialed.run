@@ -515,6 +515,15 @@ const STRAVA_REMINDER_BODY =
   "New run on Strava. Upload its file, then add what you wore.";
 
 /**
+ * How many times one delivery decides a reminder before it leaves the
+ * job to the queue (#1408). A decision whose claim lost is decided again
+ * from what is there now, and a race settles in one or two: the bound
+ * only keeps a claim that never lands from deciding it forever, in one
+ * Worker, at the database's cost.
+ */
+const REMINDER_DECISIONS = 3;
+
+/**
  * The work the webhook used to do before it could reply. Doing it here
  * costs nothing extra: the consumer has to be idempotent regardless,
  * because queue delivery is at-least-once.
@@ -522,6 +531,7 @@ const STRAVA_REMINDER_BODY =
 async function processReminderJob(
   deps: ConsumerDeps,
   job: ReminderJob,
+  decisionsLeft = REMINDER_DECISIONS,
 ): Promise<void> {
   // Resolve the athlete first, then write both rows together.
   //
@@ -539,6 +549,13 @@ async function processReminderJob(
   // otherwise find the run paired, so no longer "unpaired", and write a
   // stale reminder and owe an email for a run already in the log.
   if (await isClaimed(deps.db, job)) return;
+  // Undecided after every decision this delivery had: the queue is the
+  // retry (law 3), and the redelivery decides it afresh.
+  if (decisionsLeft === 0) {
+    throw new Error(
+      `strava_reminder: no claim landed in ${String(REMINDER_DECISIONS)} decisions`,
+    );
+  }
 
   const [connected] = await deps.db
     .select({ userId: stravaConnections.userId })
@@ -582,28 +599,41 @@ async function processReminderJob(
     ]);
     // Decided again either way: a claim that landed stops it at its
     // first read.
-    await processReminderJob(deps, job);
+    await processReminderJob(deps, job, decisionsLeft - 1);
     return;
   }
 
   // The reminder email (STR-9; D-43; round 26 #19), owed in the same batch
   // as the bell row it repeats, so neither lands without the other (law
   // 8c). Whether it is owed at all is read first: a batch cannot branch.
-  const landedAt = nowSeconds();
+  const decidedAt = nowSeconds();
   const zone = await runnerTimeZoneOf(deps, connected.userId);
   // A failed lookup owes no email for this landing. Reckoned in UTC
   // instead, the day could differ from the runner's own — and the same day
   // reckoned both ways is two keys, so two emails.
-  const email =
+  const history =
     zone === LOOKUP_FAILED
       ? undefined
-      : owedReminderEmail(
-          await reminderHistory(deps.db, connected.userId, {
-            at: landedAt,
+      : {
+          zone,
+          sent: await reminderHistory(deps.db, connected.userId, {
+            at: decidedAt,
             zone,
           }),
-          { userId: connected.userId, at: landedAt, zone },
-        );
+        };
+  // The landing is timed once the reads are done, as its batch goes
+  // (#1408): Mark all read clears what is at or before the newest row its
+  // list showed, so a row timed before the reads would fall under a list
+  // loaded while they ran, and be cleared unseen.
+  const landedAt = nowSeconds();
+  const email =
+    history === undefined
+      ? undefined
+      : owedReminderEmail(history.sent, {
+          userId: connected.userId,
+          at: landedAt,
+          zone: history.zone,
+        });
   //
   // The claim is guarded, and held to what the reads above decided. Two
   // messages for one event can both pass `isClaimed`, and the other may
@@ -632,7 +662,7 @@ async function processReminderJob(
   ]);
   // Decided again either way, as a pairing is: a claim that landed stops
   // it at its first read.
-  await processReminderJob(deps, job);
+  await processReminderJob(deps, job, decisionsLeft - 1);
 }
 
 /**

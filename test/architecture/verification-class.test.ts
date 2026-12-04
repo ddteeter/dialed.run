@@ -515,15 +515,17 @@ const OWN_SETTING =
 
 const REPLAYS: Readonly<Record<string, Replay>> = {
   // ---- account
-  "account/functions.ts claimUsernameFn": { open: 1408 },
-  "account/functions.ts keepPlaceholderFn": { open: 1408 },
+  "account/functions.ts claimUsernameFn": { key: "claimUsernamePress" },
+  "account/functions.ts keepPlaceholderFn": {
+    seen: ["keepPlaceholderInput", "shown"],
+  },
   "account/functions.ts resendConfirmationFn": {
     idempotent:
       "reads the account as it sends; at worst it replaces an unspent link to the same inbox, within the address's limit",
   },
   "account/functions.ts confirmDeletionLinkFn": "claim",
   "account/functions.ts confirmEmailFn": "claim",
-  "account/functions.ts requestEmailChangeFn": { open: 1408 },
+  "account/functions.ts requestEmailChangeFn": { key: "changeEmailPress" },
   "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
@@ -539,7 +541,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { open: 1409 },
-  "account/functions.ts keepAccountFn": { open: 1408 },
+  "account/functions.ts keepAccountFn": {
+    seen: ["keepMyAccountInput", "purgeAfter"],
+  },
   "account/functions.ts acceptTermsFn": "claim",
   "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
   // ---- auth
@@ -639,7 +643,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "feed/functions.ts caseOverDeleteAction": "claim",
   "feed/functions.ts decideRemovalRequestAction": "claim",
   // ---- notifications
-  "notifications/functions.ts markAllNotificationsReadFn": { open: 1408 },
+  "notifications/functions.ts markAllNotificationsReadFn": {
+    seen: ["markAllReadInput", "through"],
+  },
   // ---- onboarding
   "onboarding/functions.ts saveCalibrationFn": { idempotent: OWN_SETTING },
   "onboarding/functions.ts saveConditionsCityAction": {
@@ -692,7 +698,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       "the runner's own run's start, set to the time sent and held to its day",
   },
   "runs/functions.ts completeStravaConnectFn": "claim",
-  "runs/functions.ts disconnectStravaFn": { open: 1408 },
+  "runs/functions.ts disconnectStravaFn": {
+    seen: ["disconnectStravaInput", "connectedAt"],
+  },
   "runs/functions.ts deleteRunFn": {
     idempotent: "deletes by id, and a deleted run can't come back",
   },

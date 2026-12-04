@@ -29,7 +29,8 @@ import { DELETION_GRACE_S } from "../../../lib/contracts";
 import { homeZoneOf, proseDayLabel } from "../../../lib/dates";
 import type { ViewerZone } from "../../../lib/dates";
 import { heldDelete } from "../../../lib/sql/held-delete";
-import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { nowSeconds } from "../../../lib/now";
 import { emailDebt } from "../../email";
 import { countLimit, limitAllowed, limitClaimOf } from "../../ops/limits";
@@ -239,21 +240,34 @@ export type KeepResult = "kept" | "too-late";
  * is the Desk's: a Keep the runner sent before the closure, landing after
  * it, leaves it and reads `too-late`. No claim at all is kept already.
  */
-export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
+export async function keepAccount(
+  db: Db,
+  userId: string,
+  shownPurgeAfter: number,
+): Promise<KeepResult> {
   const mine = eq(accountDeletions.userId, userId);
+  // The request the page showed, by the day it ends (#1408): a runner who
+  // kept it and asked again has a new week, which a late Keep leaves.
+  const asShown = and(mine, eq(accountDeletions.purgeAfter, shownPurgeAfter));
   const theirsToKeep = and(
-    mine,
+    asShown,
     isNull(accountDeletions.purgeStartedAt),
     eq(accountDeletions.cause, "asked"),
     isNull(accountDeletions.closedUnder18At),
   );
-  // A claim still there is one the purge started on or the Desk's age
-  // closure holds (`too-late`), and no claim at all is kept already.
   const kept = await heldDelete(db, accountDeletions, {
     asShown: theirsToKeep,
     stands: mine,
   });
-  return kept === "changed" ? "too-late" : "kept";
+  if (kept !== "changed") return "kept";
+  // A claim still there: the one shown, which the purge started on or the
+  // Desk's age closure holds (`too-late`), or one asked for since.
+  if (
+    await hasRowWhere(db, accountDeletions, accountDeletions.userId, asShown)
+  ) {
+    return "too-late";
+  }
+  throw changedSinceLoaded();
 }
 
 /**
@@ -263,7 +277,7 @@ export async function keepAccount(db: Db, userId: string): Promise<KeepResult> {
  * nothing to anyone else.
  */
 export type LeavingView =
-  | { readonly state: "ask"; readonly day: string }
+  | { readonly state: "ask"; readonly day: string; readonly purgeAfter: number }
   | { readonly state: "scheduled"; readonly day: string }
   | { readonly state: "none" };
 
@@ -279,6 +293,7 @@ export async function leavingView(
       : {
           state: "ask",
           day: deletionDay(pending.purgeAfter, await viewerZone(db, userId)),
+          purgeAfter: pending.purgeAfter,
         };
   }
   // Signed out: the zone the request's redirect carried (see

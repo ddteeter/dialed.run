@@ -9,6 +9,7 @@ import {
   newRunSearch,
   conditionsBandInput,
   garminImportInput,
+  disconnectStravaInput,
   importIdInput,
   importUploadFrom,
   MAX_START_AHEAD_SECONDS,
@@ -416,6 +417,22 @@ describe("the bounds on ids and Strava's callback (SA-M17)", () => {
       expect(
         stravaCallbackInput.safeParse({ [key]: "x".repeat(1025) }).success,
       ).toBe(false);
+    }
+  });
+});
+
+describe("disconnectStravaInput (#1408)", () => {
+  it("takes the time the connection shown was made, or none for one made before it was kept", () => {
+    expect(
+      disconnectStravaInput.parse({ connectedAt: 1_700_000_000 }),
+    ).toStrictEqual({ connectedAt: 1_700_000_000 });
+    const none: unknown = JSON.parse('{"connectedAt":null}');
+    expect(disconnectStravaInput.parse(none)).toStrictEqual(none);
+  });
+
+  it("refuses a Disconnect that names no connection", () => {
+    for (const data of [{}, { connectedAt: -1 }, { connectedAt: 1.5 }]) {
+      expect(disconnectStravaInput.safeParse(data).success).toBe(false);
     }
   });
 });

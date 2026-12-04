@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { HandleForm } from "../../modules/account/handles/components/HandleForm";
 import {
@@ -26,6 +26,7 @@ export const Route = createFileRoute("/account/username")({
 
 function UsernamePage() {
   const { username, bell } = Route.useLoaderData();
+  const router = useRouter();
 
   return (
     <BelledLayout {...bell}>
@@ -33,6 +34,8 @@ function UsernamePage() {
         <HandleForm
           carry="settings"
           initial={username}
+          shown={username}
+          onStale={() => void router.invalidate()}
           claim={claimUsernameFn}
           submitLabel="Save"
           pendingLabel="Saving"

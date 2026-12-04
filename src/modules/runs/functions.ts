@@ -31,6 +31,7 @@ import {
   runListInput,
   conditionsBandInput,
   stravaCallbackInput,
+  disconnectStravaInput,
 } from "./inputs";
 import {
   countRuns,
@@ -42,7 +43,6 @@ import {
   listRunPage,
 } from "./service";
 import { env, primaryCoreDb, waitUntil } from "../../env";
-import { noInput } from "../../lib/no-input";
 import { oweInCore } from "../ops/outbox";
 import { captureException } from "../ops/sentry";
 import { stravaApiFromEnv, stravaConfigFromEnv } from "./strava";
@@ -216,8 +216,8 @@ export const completeStravaConnectFn = createServerFn({ method: "POST" })
   });
 
 export const disconnectStravaFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => {
+  .validator((data: unknown) => disconnectStravaInput.parse(data))
+  .handler(async ({ data }) => {
     const userId = await requireUserId();
     // The revoke goes on the queue, so this returns as soon as the local
     // row is gone rather than waiting on Strava. The confirmation email is
@@ -228,6 +228,7 @@ export const disconnectStravaFn = createServerFn({ method: "POST" })
       userId,
       captureException,
       oweInCore,
+      data,
     );
   });
 

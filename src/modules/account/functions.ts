@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 import { coreDb, env, primaryCoreDb, waitUntil } from "../../env";
-import { accountDeletionInput, usernameInput } from "../../lib/contracts";
+import { accountDeletionInput } from "../../lib/contracts";
 import {
   blockedRegionOf,
   isFromBlockedRegion,
@@ -24,7 +24,6 @@ import {
   verifiedUserId,
 } from "../auth";
 import { nowSeconds } from "../../lib/now";
-import { noInput } from "../../lib/no-input";
 import { TURNSTILE_ACTIONS } from "../../lib/turnstile-actions";
 import { emailDepsFromEnv } from "../email";
 import { turnstileSiteKey, verifyTurnstileToken } from "../ops/edge";
@@ -46,7 +45,10 @@ import { confirmDeletionLink, readDeletionLanding } from "./data/deletion-link";
 import {
   acceptTermsInput,
   accessConfirmInput,
-  changeEmailInput,
+  changeEmailPress,
+  claimUsernamePress,
+  keepMyAccountInput,
+  keepPlaceholderInput,
   confirmInput,
   deskRowInput,
   exportRequestInput,
@@ -101,7 +103,7 @@ function db() {
  * is free instead.
  */
 export const claimUsernameFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => usernameInput.parse(data))
+  .validator((data: unknown) => claimUsernamePress.parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return claimUsername(
@@ -110,6 +112,7 @@ export const claimUsernameFn = createServerFn({ method: "POST" })
       data.username,
       handleScreenFromEnv(captureException),
       purgePublicPagesFor(userId),
+      { shown: data.shown, key: data.idempotencyKey },
     );
   });
 
@@ -126,16 +129,25 @@ export const usernameQuery = createServerFn({ method: "GET" }).handler(
  * was taken, what stands in for it, and why — or nothing, which is O0.
  */
 export const renameNoticeQuery = createServerFn({ method: "GET" }).handler(
-  async () => ({ notice: await renameNoticeOf(db(), await requireUserId()) }),
+  async () => {
+    const userId = await requireUserId();
+    // The handle held now too: Back from O1 opens the first pick again,
+    // and its claim is held to what the runner holds (#1408).
+    const [notice, current] = await Promise.all([
+      renameNoticeOf(db(), userId),
+      usernameOf(db(), userId),
+    ]);
+    return { notice, current };
+  },
 );
 
 /**
  * "Keep @runner_4821 for now": the re-pick is no longer owed.
  */
 export const keepPlaceholderFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => {
-    await keepPlaceholder(db(), await requireUserId());
+  .validator((data: unknown) => keepPlaceholderInput.parse(data))
+  .handler(async ({ data }) => {
+    await keepPlaceholder(primaryCoreDb(), await requireUserId(), data.shown);
   });
 
 /**
@@ -242,7 +254,7 @@ export const confirmEmailFn = createServerFn({ method: "POST" })
  * current password is proved.
  */
 export const requestEmailChangeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => changeEmailInput.parse(data))
+  .validator((data: unknown) => changeEmailPress.parse(data))
   .handler(async ({ data }) =>
     requestEmailChange(
       primaryCoreDb(),
@@ -251,6 +263,7 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
         userId: await verifiedUserId(),
         newEmail: data.email,
         currentPassword: data.currentPassword,
+        idempotencyKey: data.idempotencyKey,
         checkPassword: checkCurrentPassword,
       },
       emailDepsFromEnv(),
@@ -459,8 +472,14 @@ export const requestDeletionFn = createServerFn({ method: "POST" })
  * a runner inside their deletion's week may call.
  */
 export const keepAccountFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
-  .handler(async () => keepAccount(db(), await requireUserIdWhileLeaving()));
+  .validator((data: unknown) => keepMyAccountInput.parse(data))
+  .handler(async ({ data }) =>
+    keepAccount(
+      primaryCoreDb(),
+      await requireUserIdWhileLeaving(),
+      data.purgeAfter,
+    ),
+  );
 
 /**
  * What `/account/leaving` shows this visitor: a signed-in runner's

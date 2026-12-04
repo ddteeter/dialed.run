@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { isAuthRequired } from "../../../../lib/auth-signal";
+import { whileFresh } from "../../../../lib/seen-revision";
 import { Mono, useControlAction } from "../../../../ui";
 import type { ControlFailure } from "../../../../ui";
 import { SignedOutPanel } from "../../../../ui/SignedOutPanel";
@@ -25,14 +26,24 @@ export function Leaving({
   keep,
   logOut,
   onKept,
+  onStale,
 }: Readonly<{
   view: LeavingView;
-  keep: () => Promise<KeepResult>;
+  /**
+   * Keep, held to the request the page showed by the day it ends (#1408):
+   * a runner who kept it and asked again has a new one, which a late Keep
+   * leaves.
+   */
+  keep: (input: { data: { purgeAfter: number } }) => Promise<KeepResult>;
   logOut: () => Promise<unknown>;
   /**
   Where a kept account goes next (the route's to wire).
   */
   onKept: () => Promise<void>;
+  /**
+  Reads the page again when a Keep was refused for a request asked since.
+  */
+  onStale?: (() => void) | undefined;
 }>): JSX.Element | undefined {
   // Nothing to say: the route has already sent this visitor home.
   if (view.state === "none") return undefined;
@@ -67,7 +78,17 @@ export function Leaving({
       notice={notice}
       intoApp={<SignedInMark />}
     >
-      <KeepOrLeave day={view.day} keep={keep} logOut={logOut} onKept={onKept} />
+      <KeepOrLeave
+        day={view.day}
+        keep={() =>
+          whileFresh(
+            () => keep({ data: { purgeAfter: view.purgeAfter } }),
+            onStale,
+          )
+        }
+        logOut={logOut}
+        onKept={onKept}
+      />
     </SignedOutPanel>
   );
 }

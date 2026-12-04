@@ -180,6 +180,7 @@ model {
   cf.app.account.exportBuild -[imports]-> cf.app.weather
   cf.app.account.handles -[imports]-> cf.app.account.terms
   cf.app.account.handles -[imports]-> cf.app.notifications
+  cf.app.account.handles -[imports]-> cf.app.ops.createKeys
   cf.app.account.handles -[imports]-> cf.app.ops.limits
   cf.app.account.handles -[imports]-> cf.app.ops.publicWeb
   cf.app.account.handles -[imports]-> cf.app.ops.sentry
@@ -204,6 +205,7 @@ model {
   cf.app.account.terms -[imports]-> cf.app.notifications
   cf.app.account.terms -[imports]-> cf.app.runs
   cf.app.account.verification -[imports]-> cf.app.email
+  cf.app.account.verification -[imports]-> cf.app.ops.createKeys
   cf.app.account.verification -[imports]-> cf.app.ops.limits
   cf.app.account.verification -[imports]-> cf.app.ops.outbox
   cf.app.account.verification -[imports]-> cf.app.ops.owedEmail

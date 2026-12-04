@@ -6,9 +6,15 @@ import {
   inFlight,
   useControlAction,
 } from "../../../../ui";
-import type { HandleClaim, RenameNotice } from "../username";
-import { HandleForm } from "./HandleForm";
+import { whileFresh } from "../../../../lib/seen-revision";
+import type { RenameNotice } from "../username";
+import { HandleForm, type Claim } from "./HandleForm";
 import { HandleStep } from "./HandleStep";
+
+/**
+O0's Keep as the server function takes it: the placeholder shown.
+*/
+type Keep = (input: { data: { shown: string } }) => Promise<unknown>;
 
 /**
  * "Keep @runner_4821 for now" (round 27 #16): the re-pick is dismissed and
@@ -20,14 +26,17 @@ function KeepPlaceholder({
   current,
   keep,
   onKept,
+  onStale,
 }: Readonly<{
   current: string;
-  keep: () => Promise<unknown>;
+  keep: Keep;
   onKept: () => void | Promise<void>;
+  onStale: (() => void) | undefined;
 }>): JSX.Element {
   const keeping = useControlAction<[]>({
     kicker: "Not kept",
-    action: keep,
+    // Held to the placeholder shown (#1408): a later rename's is another.
+    action: () => whileFresh(() => keep({ data: { shown: current } }), onStale),
     onSuccess: onKept,
   });
   return (
@@ -63,14 +72,25 @@ function KeepPlaceholder({
  */
 export function OnboardingHandle({
   notice,
+  current,
   claim,
   keep,
   onFirstHandle,
   onRepicked,
+  onStale,
 }: Readonly<{
   notice: RenameNotice | undefined;
-  claim: (input: { data: { username: string } }) => Promise<HandleClaim>;
-  keep: () => Promise<unknown>;
+  /**
+   * The handle held now, if any: a first pick reached again by Back from
+   * O1 is held to it (#1408), not to having none.
+   */
+  current?: string | undefined;
+  claim: Claim;
+  keep: Keep;
+  /**
+  Reads the page again when a press was refused because the handle moved.
+  */
+  onStale?: (() => void) | undefined;
   /**
   After the first pick: on to O1. Each returns its navigation, so the button keeps working until the page has gone (#1254).
   */
@@ -86,6 +106,8 @@ export function OnboardingHandle({
         <HandleForm
           carry="page"
           claim={claim}
+          shown={current}
+          onStale={onStale}
           submitLabel="Next"
           pendingLabel="Checking"
           successMessage="Handle saved."
@@ -96,6 +118,8 @@ export function OnboardingHandle({
           <HandleForm
             carry="page"
             claim={claim}
+            shown={notice.current}
+            onStale={onStale}
             isRuleOnly
             submitLabel="Save username"
             pendingLabel="Saving"
@@ -106,6 +130,7 @@ export function OnboardingHandle({
             current={notice.current}
             keep={keep}
             onKept={onRepicked}
+            onStale={onStale}
           />
         </>
       )}

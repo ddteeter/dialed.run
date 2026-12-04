@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { countedKeys } from "../rate-limit-rows";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 import { session, user, verification } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -10,6 +11,7 @@ import { RESENDS_PER_VISITOR_PER_HOUR } from "../../src/modules/ops/limits/rate-
 import {
   rateLimits,
   emailVerifications,
+  idempotencyKeys,
   outbox,
 } from "../../src/db/schema-core";
 import { authMail } from "../../src/modules/account/verification";
@@ -1349,6 +1351,133 @@ describe("requestEmailChange", () => {
     });
   });
 
+  it("sends nothing again for a late duplicate of a press, and leaves a later request's link (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const first = change(userId, "first@example.com");
+    await requestEmailChange(db, first, mail, later.owed, NOW);
+    await requestEmailChange(
+      db,
+      change(userId, "second@example.com"),
+      mail,
+      later.owed,
+      NOW,
+    );
+    await later.settled();
+    const counted = await db.select().from(rateLimits);
+
+    expect(
+      await requestEmailChange(db, first, mail, later.owed, NOW),
+    ).toStrictEqual({ status: "sent" });
+    await later.settled();
+
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([
+      "first@example.com",
+      "second@example.com",
+    ]);
+    // The second request's link still stands, and no count was spent.
+    expect(
+      await readEmailLink(db, tokenIn(mail.sent[1]), CONFIRM_PURPOSES),
+    ).toMatchObject({ email: "second@example.com" });
+    expect(await db.select().from(rateLimits)).toStrictEqual(counted);
+  });
+
+  it("owes no second notice for a late duplicate naming a taken address (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const held = await seedUser({
+      email: `held-${newUlid().toLowerCase()}@example.com`,
+    });
+    const press = change(userId, held.email);
+
+    const answers = [
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+    ];
+    expect(answers).toStrictEqual([{ status: "sent" }, { status: "sent" }]);
+
+    await later.settled();
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("writes nothing when a twin of the press wrote its key first, and names nobody in the key (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const held = await seedUser({
+      email: `held-${newUlid().toLowerCase()}@example.com`,
+    });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
+    for (const address of [
+      `fresh-${newUlid().toLowerCase()}@example.com`,
+      held.email,
+    ]) {
+      const press = change(userId, address);
+      // The twin's key lands after this press read none.
+      beforeNextWriteBatch(() =>
+        db.insert(idempotencyKeys).values({
+          userId,
+          kind: "email_change",
+          idempotencyKey: press.idempotencyKey,
+          targetId: "",
+          createdAt: NOW,
+        }),
+      );
+      expect(
+        await requestEmailChange(db, press, mail, later.owed, NOW),
+      ).toStrictEqual({ status: "sent" });
+      vi.restoreAllMocks();
+    }
+
+    await later.settled();
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(emailVerifications)).toStrictEqual([]);
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+
+    // A press of its own: its key is kept, and names no address.
+    await requestEmailChange(
+      db,
+      change(userId, held.email),
+      mail,
+      later.owed,
+      NOW,
+    );
+    const keys = await db
+      .select({ targetId: idempotencyKeys.targetId })
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.userId, userId));
+    expect(keys).toHaveLength(3);
+    expect(keys.map((key) => key.targetId)).toStrictEqual(["", "", ""]);
+  });
+
+  it("keys only a press that sent: the same press with the right password then goes (#1408)", async () => {
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    const { userId } = await seedUser();
+    const press = change(userId, "fresh@example.com");
+
+    await requestEmailChange(
+      db,
+      { ...press, checkPassword: () => Promise.resolve({ status: "wrong" }) },
+      mail,
+      later.owed,
+      NOW,
+    );
+    expect(
+      await requestEmailChange(db, press, mail, later.owed, NOW),
+    ).toStrictEqual({ status: "sent" });
+
+    await later.settled();
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([
+      "fresh@example.com",
+    ]);
+  });
+
   it("reports a link that would not send, and keeps the link's row (SA-L18)", async () => {
     const mail = fakeMail();
     mail.failing(true);
@@ -1548,6 +1677,8 @@ function change(
     userId,
     newEmail,
     currentPassword: TYPED,
+    // A press of its own each time, unless a test repeats one.
+    idempotencyKey: newUlid(),
     checkPassword: check,
   };
 }

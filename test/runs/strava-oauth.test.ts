@@ -984,9 +984,13 @@ describe("stravaStatusOf (T1 and T3a)", () => {
     const userId = newUlid();
     await completeStravaConnect(db, fakeApi(), userId, "code");
 
+    // With when, for T3's Disconnect to hold to (#1408).
+    const row = await getStravaConnection(db, userId);
     expect(await stravaStatusOf(db, userId)).toStrictEqual({
       connected: true,
+      connectedAt: row?.connectedAt,
     });
+    expect(row?.connectedAt).toBeGreaterThan(0);
   });
 });
 

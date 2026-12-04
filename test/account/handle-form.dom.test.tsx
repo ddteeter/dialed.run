@@ -6,9 +6,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
 
-import { HandleForm } from "../../src/modules/account/handles/components/HandleForm";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
+
+import {
+  HandleForm,
+  type Claim,
+} from "../../src/modules/account/handles/components/HandleForm";
 import {
   HandleStep,
   renamedLine,
@@ -16,6 +22,23 @@ import {
 import { OnboardingHandle } from "../../src/modules/account/handles/components/OnboardingHandle";
 import type { HandleClaim } from "../../src/modules/account/handles/username";
 import { carriedSince } from "../ui/carry-spy";
+
+/**
+ * What each claim sent, its key apart (`keysOf`).
+ */
+function pressesOf(claim: Mock<Claim>) {
+  return claim.mock.calls.map(([input]) => ({
+    username: input.data.username,
+    shown: input.data.shown,
+  }));
+}
+
+/**
+ * The key each claim sent.
+ */
+function keysOf(claim: Mock<Claim>) {
+  return claim.mock.calls.map(([input]) => input.data.idempotencyKey);
+}
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -40,7 +63,7 @@ function renderForm({
     carry?: "page" | "settings";
   };
 } = {}) {
-  const claim = vi.fn((input: { data: { username: string } }) =>
+  const claim = vi.fn<Claim>((input) =>
     Promise.resolve(answer(input.data.username)),
   );
   const onClaimed = vi.fn();
@@ -126,7 +149,9 @@ describe("Next", () => {
       // Handed the handle now held: Privacy's switch names it (round 42 #92).
       expect(onClaimed).toHaveBeenCalledExactlyOnceWith("maya_runs");
     });
-    expect(claim).toHaveBeenCalledWith({ data: { username: "maya_runs" } });
+    expect(pressesOf(claim)).toStrictEqual([
+      { username: "maya_runs", shown: undefined },
+    ]);
     expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
     // The cap's band only after the cap's answer.
     expect(screen.queryByText("Not changed")).toBeNull();
@@ -264,7 +289,7 @@ describe("Next", () => {
   });
 
   it("gives a server fault the form's band, not the field", async () => {
-    const claim = vi.fn(() => Promise.reject(new Error("boom")));
+    const claim = vi.fn<Claim>(() => Promise.reject(new Error("boom")));
     render(
       <HandleForm
         carry="page"
@@ -301,6 +326,128 @@ describe("the submit", () => {
   });
 });
 
+/**
+ * Settings › Username, as the route builds it: it stays mounted after a
+ * save, and its page shows `shown` until it reads again.
+ */
+function settingsForm(claim: Claim, shown: string) {
+  return (
+    <HandleForm
+      carry="settings"
+      initial={shown}
+      shown={shown}
+      claim={claim}
+      submitLabel="Save"
+      pendingLabel="Saving"
+      successMessage="Username saved."
+    />
+  );
+}
+
+/**
+ * Settings › Username showing alpha, whose first save fails.
+ */
+function renderSettings() {
+  const claim = vi
+    .fn<Claim>()
+    .mockRejectedValueOnce(new Error("down"))
+    .mockImplementation((input) =>
+      Promise.resolve<HandleClaim>({
+        kind: "claimed",
+        username: input.data.username,
+      }),
+    );
+  const view = render(settingsForm(claim, "alpha"));
+  return { claim, view, user: userEvent.setup() };
+}
+
+/**
+ * Types `handle` over what the field holds and presses Save.
+ */
+async function save(user: ReturnType<typeof userEvent.setup>, handle: string) {
+  // Editable again once the last save settled.
+  await waitFor(() => {
+    expect(field()).not.toHaveAttribute("readonly");
+  });
+  await user.clear(field());
+  await user.type(field(), handle);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+}
+
+describe("the press (#1408)", () => {
+  it("resends its key on Try again, and sends a new one for the next change, held to the handle just saved", async () => {
+    const { claim, user } = renderSettings();
+    await save(user, "bravo");
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByText("Username saved.");
+    await save(user, "charlie");
+    await waitFor(() => {
+      expect(claim).toHaveBeenCalledTimes(3);
+    });
+
+    expect(pressesOf(claim)).toStrictEqual([
+      { username: "bravo", shown: "alpha" },
+      { username: "bravo", shown: "alpha" },
+      { username: "charlie", shown: "bravo" },
+    ]);
+    const [first, retried, next] = keysOf(claim);
+    expect(retried).toBe(first);
+    expect(next).not.toBe(first);
+  });
+
+  it("sends a new key once the handle is edited after a failure", async () => {
+    const { claim, user } = renderSettings();
+    await save(user, "bravo");
+    await screen.findByRole("button", { name: "Try again" });
+    await save(user, "brava");
+    await waitFor(() => {
+      expect(claim).toHaveBeenCalledTimes(2);
+    });
+
+    const [first, edited] = keysOf(claim);
+    expect(edited).not.toBe(first);
+  });
+
+  it("sends a new key for a save pressed again unedited after one landed", async () => {
+    const { claim, view, user } = renderSettings();
+    await save(user, "bravo");
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByText("Username saved.");
+    // Another tab moved the handle on, and this page read it again: Save
+    // with bravo still typed is a new press, not the one that landed.
+    view.rerender(settingsForm(claim, "delta"));
+    await waitFor(() => {
+      expect(field()).not.toHaveAttribute("readonly");
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(claim).toHaveBeenCalledTimes(3);
+    });
+
+    const [first, retried, again] = keysOf(claim);
+    expect(retried).toBe(first);
+    expect(again).not.toBe(first);
+  });
+
+  it("holds to the handle the page shows once it shows another", async () => {
+    const { claim, view, user } = renderSettings();
+    await save(user, "bravo");
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByText("Username saved.");
+    // The page read again, and another tab had moved the handle on.
+    view.rerender(settingsForm(claim, "delta"));
+    await save(user, "echo");
+    await waitFor(() => {
+      expect(claim).toHaveBeenCalledTimes(3);
+    });
+
+    expect(pressesOf(claim).at(-1)).toStrictEqual({
+      username: "echo",
+      shown: "delta",
+    });
+  });
+});
+
 describe("O0's head", () => {
   it("puts the step kicker over the question, and the form under it", () => {
     render(
@@ -331,8 +478,12 @@ const NOTICE = {
 /**
 O0's re-pick for NOTICE, with Keep as given and every claim succeeding.
 */
-function renderRepick(keep: () => Promise<unknown> = () => Promise.resolve()) {
-  const claim = vi.fn((input: { data: { username: string } }) =>
+function renderRepick(
+  keep: (input: { data: { shown: string } }) => Promise<unknown> = () =>
+    Promise.resolve(),
+  onStale?: () => void,
+) {
+  const claim = vi.fn<Claim>((input) =>
     Promise.resolve<HandleClaim>({
       kind: "claimed",
       username: input.data.username,
@@ -347,6 +498,7 @@ function renderRepick(keep: () => Promise<unknown> = () => Promise.resolve()) {
       keep={keep}
       onFirstHandle={onFirstHandle}
       onRepicked={onRepicked}
+      onStale={onStale}
     />,
   );
   return { claim, onFirstHandle, onRepicked, user: userEvent.setup() };
@@ -387,7 +539,10 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
     await waitFor(() => {
       expect(onRepicked).toHaveBeenCalledTimes(1);
     });
-    expect(claim).toHaveBeenCalledWith({ data: { username: "quiet_mile" } });
+    // Held to the placeholder the page showed (#1408).
+    expect(pressesOf(claim)).toStrictEqual([
+      { username: "quiet_mile", shown: "runner_4821" },
+    ]);
     expect(onFirstHandle).not.toHaveBeenCalled();
   });
 
@@ -400,16 +555,61 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
     await waitFor(() => {
       expect(onRepicked).toHaveBeenCalledTimes(1);
     });
-    expect(keep).toHaveBeenCalledTimes(1);
+    expect(keep).toHaveBeenCalledExactlyOnceWith({
+      data: { shown: "runner_4821" },
+    });
     // R58·293: left under its primary at every width, 600, underlined.
     expect(
       screen.getByRole("button", { name: "Keep @runner_4821 for now" }),
     ).toHaveClass("self-start", "font-semibold", "underline");
   });
 
+  it("says the page changed when a later rename came first, and reads it again (#1408)", async () => {
+    const keep = vi.fn(() => Promise.reject(changedSinceLoaded()));
+    const onStale = vi.fn();
+    const { onRepicked, user } = renderRepick(keep, onStale);
+    await user.click(
+      screen.getByRole("button", { name: "Keep @runner_4821 for now" }),
+    );
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(onRepicked).not.toHaveBeenCalled();
+  });
+
+  it("says the page changed when a save finds another handle held, and reads it again (#1408)", async () => {
+    const onStale = vi.fn();
+    const claim = vi.fn<Claim>(() => Promise.reject(changedSinceLoaded()));
+    render(
+      <HandleForm
+        carry="settings"
+        initial="first_pick"
+        shown="first_pick"
+        onStale={onStale}
+        claim={claim}
+        submitLabel="Save"
+        pendingLabel="Saving"
+        successMessage="Username saved."
+      />,
+    );
+    const user = userEvent.setup();
+    await user.clear(field());
+    await user.type(field(), "next_pick");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findAllByText("This changed since the page loaded."),
+    ).not.toHaveLength(0);
+    expect(pressesOf(claim)).toStrictEqual([
+      { username: "next_pick", shown: "first_pick" },
+    ]);
+    expect(onStale).toHaveBeenCalledTimes(1);
+  });
+
   it("says Not kept when Keep fails, and tries it again", async () => {
     const keep = vi
-      .fn<() => Promise<unknown>>()
+      .fn<(input: { data: { shown: string } }) => Promise<unknown>>()
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValueOnce(undefined);
     const { onRepicked, user } = renderRepick(keep);
@@ -425,7 +625,7 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
   });
 
   it("is O0's first pick with no notice: Next goes on to O1, and nothing to keep", async () => {
-    const claim = vi.fn(() =>
+    const claim = vi.fn<Claim>(() =>
       Promise.resolve<HandleClaim>({ kind: "claimed", username: "dee" }),
     );
     const onFirstHandle = vi.fn();
@@ -448,6 +648,35 @@ describe("O0's re-pick after a moderator's rename (ACC-12; round 27 #16)", () =>
       expect(onFirstHandle).toHaveBeenCalledTimes(1);
     });
     expect(onRepicked).not.toHaveBeenCalled();
+    // No handle held: the first pick is held to none.
+    expect(pressesOf(claim)).toStrictEqual([
+      { username: "dee", shown: undefined },
+    ]);
+  });
+
+  it("holds a first pick reached again by Back from O1 to the handle held now (#1408)", async () => {
+    const claim = vi.fn<Claim>(() =>
+      Promise.resolve<HandleClaim>({ kind: "claimed", username: "second" }),
+    );
+    render(
+      <OnboardingHandle
+        notice={undefined}
+        current="first"
+        claim={claim}
+        keep={vi.fn()}
+        onFirstHandle={vi.fn()}
+        onRepicked={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(field(), "second");
+    await user.click(next());
+
+    await waitFor(() => {
+      expect(pressesOf(claim)).toStrictEqual([
+        { username: "second", shown: "first" },
+      ]);
+    });
   });
 
   it("reads every reason on the fixed list mid-sentence", () => {

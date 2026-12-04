@@ -407,7 +407,7 @@ describe("requestAccountDeletion", () => {
       const result = await requestAccountDeletion(db, request, fx.effects, at);
       const owed = await owedNow();
       await fx.settled();
-      expect(await keepAccount(db, userId)).toBe("kept");
+      expect(await keepAsShown(userId)).toBe("kept");
       return { result, owed, keptAlive: fx.keepAlive.mock.calls.length };
     };
 
@@ -513,7 +513,7 @@ describe("keepAccount", () => {
       .insert(accountDeletions)
       .values({ userId, requestedAt: NOW, purgeAfter: NOW + DELETION_GRACE_S });
 
-    expect(await keepAccount(db, userId)).toBe("kept");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe("kept");
     expect(await claimOf(userId)).toStrictEqual([]);
     expect(await pendingDeletionOf(db, userId)).toBeUndefined();
   });
@@ -528,7 +528,9 @@ describe("keepAccount", () => {
     };
     await db.insert(accountDeletions).values(claim);
 
-    expect(await keepAccount(db, userId)).toBe("too-late");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe(
+      "too-late",
+    );
     expect(await claimOf(userId)).toStrictEqual([
       { ...claim, cause: "asked", closedUnder18At: undefined },
     ]);
@@ -547,7 +549,9 @@ describe("keepAccount", () => {
     };
     await db.insert(accountDeletions).values(closure);
 
-    expect(await keepAccount(db, userId)).toBe("too-late");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe(
+      "too-late",
+    );
     expect(await claimOf(userId)).toStrictEqual([
       { ...closure, purgeStartedAt: undefined },
     ]);
@@ -563,7 +567,9 @@ describe("keepAccount", () => {
     };
     await db.insert(accountDeletions).values(asked);
 
-    expect(await keepAccount(db, userId)).toBe("too-late");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe(
+      "too-late",
+    );
     expect(await claimOf(userId)).toStrictEqual([
       { ...asked, cause: "asked", purgeStartedAt: undefined },
     ]);
@@ -571,8 +577,30 @@ describe("keepAccount", () => {
 
   it("calls an account with no deletion pending kept already", async () => {
     const { userId } = await seedUser();
-    expect(await keepAccount(db, userId)).toBe("kept");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe("kept");
     expect(await claimOf(userId)).toStrictEqual([]);
+  });
+
+  it("refuses a late Keep after the runner asked again, and leaves the new request (#1408)", async () => {
+    const { userId } = await seedUser();
+    const shown = NOW + DELETION_GRACE_S;
+    await db
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW, purgeAfter: shown });
+    expect(await keepAccount(db, userId, shown)).toBe("kept");
+    // Asked again a minute on: a new week.
+    await db.insert(accountDeletions).values({
+      userId,
+      requestedAt: NOW + 60,
+      purgeAfter: shown + 60,
+    });
+
+    await expect(keepAccount(db, userId, shown)).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+    expect(await pendingDeletionOf(db, userId)).toStrictEqual({
+      purgeAfter: shown + 60,
+    });
   });
 
   it("touches only its own runner's claim", async () => {
@@ -586,7 +614,7 @@ describe("keepAccount", () => {
         purgeAfter: NOW + DELETION_GRACE_S,
       },
     ]);
-    expect(await keepAccount(db, userId)).toBe("kept");
+    expect(await keepAccount(db, userId, NOW + DELETION_GRACE_S)).toBe("kept");
     expect(await pendingDeletionOf(db, other.userId)).toStrictEqual({
       purgeAfter: NOW + DELETION_GRACE_S,
     });
@@ -617,14 +645,16 @@ describe("leavingView", () => {
       .values({ userId, requestedAt: NOW, purgeAfter });
 
     // No profile zone yet: the day is UTC's, unmarked.
+    // It carries the request's day as stored, for Keep to hold to (#1408).
     expect(await leavingView(db, userId, {})).toStrictEqual({
       state: "ask",
       day: "Fri, Jan 22",
+      purgeAfter,
     });
     // The pending date wins over whatever the link carried.
     expect(
       await leavingView(db, userId, { on: NOW, zone: "Pacific/Honolulu" }),
-    ).toStrictEqual({ state: "ask", day: "Fri, Jan 22" });
+    ).toStrictEqual({ state: "ask", day: "Fri, Jan 22", purgeAfter });
   });
 
   it("names a signed-in runner's day on their profile's zone, not the link's (R-96 (3))", async () => {
@@ -637,7 +667,11 @@ describe("leavingView", () => {
     // 08:00 UTC on the 22nd is still the 21st in Honolulu.
     expect(
       await leavingView(db, userId, { zone: "Europe/Berlin" }),
-    ).toStrictEqual({ state: "ask", day: "Thu, Jan 21" });
+    ).toStrictEqual({
+      state: "ask",
+      day: "Thu, Jan 21",
+      purgeAfter: NOW + DELETION_GRACE_S,
+    });
   });
 
   it("shows nothing to a signed-in runner with no deletion pending", async () => {
@@ -704,3 +738,11 @@ describe("deletionEffectsFromEnv", () => {
     ).toStrictEqual([{ refreshToken }]);
   });
 });
+
+/**
+Keep pressed on the page as it reads now: held to the deletion pending.
+*/
+async function keepAsShown(userId: string) {
+  const pending = await pendingDeletionOf(db, userId);
+  return keepAccount(db, userId, pending?.purgeAfter ?? 0);
+}
