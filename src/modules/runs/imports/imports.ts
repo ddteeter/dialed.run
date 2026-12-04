@@ -19,6 +19,7 @@ import {
   keyedTarget,
 } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import {
   ImportUploadError,
   UPLOAD_REFUSALS,
@@ -125,7 +126,14 @@ export async function startImport(
   try {
     twin = await insertedImport(db, input, { id: importId, r2Key });
   } catch (error) {
-    await takeBack();
+    // An error can come back for a batch that landed, its answer lost on
+    // the way: then the row names this file, a retry answers that import,
+    // and the file stays for it. Only a file no row names goes.
+    if (
+      !(await hasRowWhere(db, imports, imports.id, eq(imports.id, importId)))
+    ) {
+      await takeBack();
+    }
     throw error;
   }
   if (twin !== undefined) {
@@ -188,7 +196,7 @@ async function insertedImport(
  * seen from this runner (`keyedRow`): refused when that import has gone
  * since, with the run it made (design 325).
  */
-async function repeatOf(
+export async function repeatOf(
   db: PrimaryCoreDb,
   input: Readonly<Pick<StartImportInput, "userId" | "idempotencyKey">>,
 ): Promise<string | undefined> {

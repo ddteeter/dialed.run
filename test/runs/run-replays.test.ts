@@ -312,6 +312,58 @@ describe("a run file's upload, keyed", () => {
     ]);
   });
 
+  it("keeps the file of an upload whose batch landed though its answer was lost, for the retry it answers", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const batch = env.DIALED_CORE.batch.bind(env.DIALED_CORE);
+    let isLost = false;
+    vi.spyOn(env.DIALED_CORE, "batch").mockImplementation(
+      async (statements) => {
+        const results = await batch(statements);
+        // The import's batch: its key, the key's guard and the row.
+        if (!isLost && statements.length === 3) {
+          isLost = true;
+          throw new Error("Network connection lost.");
+        }
+        return results;
+      },
+    );
+    await expect(uploaded(userId, key)).rejects.toThrow(
+      "Network connection lost.",
+    );
+
+    const importId = await uploaded(userId, key);
+
+    const [row] = await db()
+      .select({ r2Key: imports.r2Key })
+      .from(imports)
+      .where(eq(imports.id, importId));
+    expect(await env.IMPORTS.head(row?.r2Key ?? "")).not.toBeNull();
+    expect(await storedFilesOf(userId)).toBe(1);
+  });
+
+  it("takes back the file of an upload whose batch failed, which no row names", async () => {
+    const userId = await runner();
+    const batch = env.DIALED_CORE.batch.bind(env.DIALED_CORE);
+    let isRefused = false;
+    vi.spyOn(env.DIALED_CORE, "batch").mockImplementation(
+      async (statements) => {
+        // The import's batch, refused before it lands; the file was put.
+        if (!isRefused && statements.length === 3) {
+          isRefused = true;
+          throw new Error("D1 is down.");
+        }
+        return batch(statements);
+      },
+    );
+
+    await expect(uploaded(userId, newUlid())).rejects.toThrow("D1 is down.");
+
+    expect(isRefused).toBe(true);
+    expect(await importsOf(userId)).toStrictEqual([]);
+    expect(await storedFilesOf(userId)).toBe(0);
+  });
+
   it("answers the import a copy of the same press started while it was on its way, and takes its own file back", async () => {
     const userId = await runner();
     const key = newUlid();

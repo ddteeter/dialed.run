@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 
 import { imports, runs } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
@@ -23,6 +23,10 @@ import {
 import { urlOf } from "./request-url";
 import { fitFile } from "./fit-file";
 import { zipOf } from "./zip-file";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { deleteRun } from "../../src/modules/feed";
+import { createManualRun } from "../../src/modules/runs/service";
+import { addAccount, keyRowsOf } from "../feed/helpers";
 
 /**
  * "Import from Garmin" against a stubbed Personal API. Synthetic
@@ -418,5 +422,122 @@ describe("importGarminActivity", () => {
         idempotencyKey: newUlid(),
       }),
     ).rejects.toThrow();
+  });
+});
+
+/**
+A runner with an account, so their runs can be deleted as a runner would.
+*/
+async function garminRunner(): Promise<string> {
+  const userId = newUlid();
+  await addAccount(userId, true);
+  return userId;
+}
+
+/**
+The run an import made, as the parse would link it, then deleted.
+*/
+async function runDeleted(userId: string, importId: string): Promise<void> {
+  const run = await createManualRun(primaryCoreDb(), userId, {
+    title: "Garmin run",
+    startedAt: nowSeconds() - 3600,
+    durationS: 2400,
+    distanceM: 7000,
+    indoor: false,
+  });
+  await primaryCoreDb()
+    .update(imports)
+    .set({ runId: run.id })
+    .where(eq(imports.id, importId));
+  await deleteRun(primaryCoreDb(), userId, run.id, ignoreException, vi.fn());
+}
+
+function startedId(result: Awaited<ReturnType<typeof importGarminActivity>>) {
+  if (result?.status !== "started") throw new Error("not started");
+  return result.importId;
+}
+
+describe("importGarminActivity, keyed (#1409, design 325)", () => {
+  it("answers a repeat of a press with its import, before it looks for the activity", async () => {
+    const userId = await garminRunner();
+    const stub = garminStub({});
+    const { deps } = importDeps(userId, stub);
+    const press = { activityId: "31", idempotencyKey: newUlid() };
+    const first = startedId(await importGarminActivity(deps(), userId, press));
+    await primaryCoreDb()
+      .update(imports)
+      .set({ garminActivityId: sql`NULL` })
+      .where(eq(imports.id, first));
+
+    const again = await importGarminActivity(deps(), userId, press);
+
+    expect(again).toEqual({ status: "started", importId: first });
+    expect(stub.downloads).toHaveLength(1);
+  });
+
+  it("refuses a late copy of a press after its run's Delete, and fetches nothing", async () => {
+    const userId = await garminRunner();
+    const stub = garminStub({});
+    const { deps } = importDeps(userId, stub);
+    const press = { activityId: "32", idempotencyKey: newUlid() };
+    const first = startedId(await importGarminActivity(deps(), userId, press));
+    await runDeleted(userId, first);
+
+    await expect(
+      importGarminActivity(deps(), userId, press),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(stub.downloads).toHaveLength(1);
+    expect(
+      await primaryCoreDb()
+        .select({ id: imports.id })
+        .from(imports)
+        .where(eq(imports.userId, userId)),
+    ).toStrictEqual([]);
+  });
+
+  it("keeps the key of a press the activity answered, so a late copy of it after the run's Delete is refused", async () => {
+    const userId = await garminRunner();
+    const stub = garminStub({});
+    const { deps } = importDeps(userId, stub);
+    const first = startedId(
+      await importGarminActivity(deps(), userId, {
+        activityId: "33",
+        idempotencyKey: newUlid(),
+      }),
+    );
+    const other = { activityId: "33", idempotencyKey: newUlid() };
+    expect(await importGarminActivity(deps(), userId, other)).toEqual({
+      status: "started",
+      importId: first,
+    });
+    await runDeleted(userId, first);
+
+    await expect(
+      importGarminActivity(deps(), userId, other),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(stub.downloads).toHaveLength(1);
+  });
+
+  it("keeps both keys of a race, naming the import that won it", async () => {
+    const userId = await garminRunner();
+    const stub = garminStub({});
+    const { deps } = importDeps(userId, stub);
+    const keys = [newUlid(), newUlid()];
+
+    const [one] = await Promise.all(
+      keys.map((idempotencyKey) =>
+        importGarminActivity(deps(), userId, {
+          activityId: "34",
+          idempotencyKey,
+        }),
+      ),
+    );
+
+    const winner = startedId(one);
+    const kept = await keyRowsOf(userId);
+    expect(new Set(kept.map((row) => row.key))).toStrictEqual(new Set(keys));
+    expect(kept.map((row) => row.targetId)).toStrictEqual([winner, winner]);
   });
 });

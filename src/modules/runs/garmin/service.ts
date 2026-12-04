@@ -7,13 +7,14 @@
  * waiting, a failure says so and they tap again (law 8c's "neither"), and
  * nothing is written until the file is in hand.
  */
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { imports } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import type { PrimaryCoreDb } from "../../../env";
 import type { CoreDb } from "../core-db";
-import { startImport } from "../imports";
+import { keyRow } from "../../ops/create-keys";
+import { repeatOf, startImport } from "../imports";
 import type { ImportsQueueProducer, ReportException } from "../imports";
 import { createGarminApi, GarminUnavailable } from "./api";
 import type { GarminActivity } from "./api";
@@ -122,12 +123,16 @@ export type GarminImport =
   { status: "started"; importId: string } | { status: "unreachable" };
 
 /**
- * Imports one activity. One that is already here, or on its way, returns
- * its own import and fetches nothing: picked twice, or tapped twice, it
- * imports once. Two taps that race both download, and the UNIQUE index on
+ * Imports one activity. A repeat of a press answers the import its key
+ * started, and is refused once that import went with its run (design
+ * 325). One that is already here, or on its way, returns its own import
+ * and fetches nothing: picked twice, or tapped twice, it imports once.
+ * Two taps that race both download, and the UNIQUE index on
  * `(user_id, garmin_activity_id)` lets one insert win; the loser's file
  * goes with its failed insert (`startImport`), and it answers with the
- * winner's import.
+ * winner's import. A press the activity answers keeps its key naming
+ * that import, so a late copy of it after the run's Delete is refused
+ * rather than importing the activity again.
  */
 export async function importGarminActivity(
   deps: GarminImportDeps,
@@ -135,8 +140,12 @@ export async function importGarminActivity(
   input: { activityId: string; idempotencyKey: string },
 ): Promise<GarminImport | undefined> {
   if (deps.config === undefined) return undefined;
+  const repeat = await repeatOf(deps.db, { userId, ...input });
+  if (repeat !== undefined) return { status: "started", importId: repeat };
   const existing = await importOf(deps.db, userId, input.activityId);
-  if (existing !== undefined) return { status: "started", importId: existing };
+  if (existing !== undefined) {
+    return answeredBy(deps.db, { userId, ...input }, existing);
+  }
 
   let bytes: ArrayBuffer;
   try {
@@ -164,6 +173,25 @@ export async function importGarminActivity(
   } catch (error) {
     const winner = await importOf(deps.db, userId, input.activityId);
     if (winner === undefined) throw error;
-    return { status: "started", importId: winner };
+    return answeredBy(deps.db, { userId, ...input }, winner);
   }
+}
+
+/**
+ * A press the activity's own import answers: its key is kept naming that
+ * import (law 8b, design 325), as if it had started it.
+ */
+async function answeredBy(
+  db: PrimaryCoreDb,
+  press: Readonly<{ userId: string; idempotencyKey: string }>,
+  importId: string,
+): Promise<GarminImport> {
+  await keyRow(db, {
+    userId: press.userId,
+    kind: "run_import",
+    key: press.idempotencyKey,
+    targetId: importId,
+    while: sql`1`,
+  });
+  return { status: "started", importId };
 }
