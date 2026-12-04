@@ -17,8 +17,11 @@ import type { BandRun } from "../band-runs";
 import { BackToRun } from "../../attach/components/BackToRun";
 import { BandRunsCard } from "./BandRunsCard";
 import { ThisRunCard } from "../../attach/components/ThisRunCard";
-import { bandForms, distanceNumber } from "../../../../lib/contracts/measures";
-import { formatTemp } from "../../../../lib/contracts/temperature";
+import {
+  bandForms,
+  distanceNumber,
+  measuredLine,
+} from "../../../../lib/contracts/measures";
 import {
   AUDIENCE_HINTS,
   AUDIENCE_LABELS,
@@ -32,6 +35,7 @@ import {
   GarminAttribution,
   LOG_FLOW,
   Mono,
+  MONO_CLASS,
   PhoneBell,
   PICKED_AUDIENCES,
   PUBLIC_PREVIEW_LINE,
@@ -213,23 +217,7 @@ function RunHeader({
   units: Units;
   clockZone: string | undefined;
 }>): JSX.Element {
-  // On the run's clock (`clockOf`), as the runs list reads it; marked UTC
-  // only when neither the run nor the runner has a zone (P2a-02).
-  const when = `${dayLabel(entry.startedAt, clockZone)} · ${viewerClockLabel(entry.startedAt, { homeZone: clockZone })}`;
-  const distance = distanceNumber(entry.distanceM, units.distance);
-  // With conditions the board drops the unit to fit the temperature
-  // (`6.2 AT 41°`); a reader still needs it, so it is said, not drawn.
-  // `normal-case`, so the headline's capitals do not spell it out.
-  const headline =
-    entry.conditions === undefined ? (
-      `${distance} ${units.distance}`
-    ) : (
-      <>
-        {distance}
-        <span className="sr-only normal-case">{` ${units.distance}`}</span>
-        {` at ${formatTemp(entry.conditions.tempC, units.temp)}`}
-      </>
-    );
+  const { when, headline } = headerLines(entry, units, clockZone);
   return (
     <header
       data-slot="header"
@@ -242,11 +230,17 @@ function RunHeader({
         <BackToRun runId={entry.runId} />
         <PhoneBell />
       </div>
-      <Mono step="xs" className="text-muted wide:hidden">
-        {when}
-      </Mono>
-      <p className="m-0 font-display text-display uppercase wide:hidden">
-        {headline}
+      <span
+        data-part="when"
+        className={`${MONO_CLASS.xs} text-muted wide:hidden`}
+      >
+        <Spoken {...when} />
+      </span>
+      <p
+        data-part="headline"
+        className="m-0 font-display text-display uppercase wide:hidden"
+      >
+        <Spoken {...headline} />
       </p>
       <h1
         id={QUESTION_ID}
@@ -257,9 +251,15 @@ function RunHeader({
       {/* The run came through Garmin's API: its credit is the first line
           under the title (G1; D2-12), once on the screen. */}
       <GarminAttribution deviceName={entry.deviceName} />
-      <Mono step="xs" className="hidden text-dialed-text wide:block">
-        {when} · {headline}
-      </Mono>
+      <span
+        data-part="desk-line"
+        className={`${MONO_CLASS.xs} hidden text-dialed-text wide:block`}
+      >
+        <Spoken
+          shown={`${when.shown} · ${headline.shown}`}
+          said={`${when.said}, ${headline.said}`}
+        />
+      </span>
       {/* The headline is the provider's reading at every width, and below
           the desk the rail that also credits it is not drawn (D-144). */}
       {isProvidersReading(entry.conditions) ? (
@@ -267,6 +267,46 @@ function RunHeader({
       ) : undefined}
     </header>
   );
+}
+
+/**
+ * The header's two lines, each drawn and said (round 52 #158): when the
+ * run started, on the run's clock (`clockOf`) as the runs list reads it,
+ * marked UTC only when neither the run nor the runner has a zone
+ * (P2a-02); and how far, at what.
+ *
+ * The date's "·" is drawn and not said (#1126): a reader hears "Sat Aug
+ * 29, 6:04 AM". With conditions the board drops the unit to fit the
+ * temperature (`6.2 AT 41°`); a reader still needs it, and in words
+ * (#1124): "6.2 miles at 41 degrees", never "6.2 m i".
+ */
+function headerLines(
+  entry: Entry,
+  units: Units,
+  clockZone: string | undefined,
+): {
+  when: { shown: string; said: string };
+  headline: { shown: string; said: string };
+} {
+  const day = dayLabel(entry.startedAt, clockZone);
+  const time = viewerClockLabel(entry.startedAt, { homeZone: clockZone });
+  const when = { shown: `${day} · ${time}`, said: `${day}, ${time}` };
+  const far = measuredLine(
+    [[{ kind: "distance", distanceM: entry.distanceM, spaced: true }]],
+    units,
+  );
+  if (entry.conditions === undefined) return { when, headline: far };
+  const at = measuredLine(
+    [[{ kind: "temp", tempC: entry.conditions.tempC }]],
+    units,
+  );
+  return {
+    when,
+    headline: {
+      shown: `${distanceNumber(entry.distanceM, units.distance)} at ${at.shown}`,
+      said: `${far.said} at ${at.said.charAt(0).toLowerCase()}${at.said.slice(1)}`,
+    },
+  };
 }
 
 /**

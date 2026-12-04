@@ -347,7 +347,10 @@ function PickerRow({
           className={`target inline-flex items-center ${MONO_CLASS.sm} text-muted no-underline`}
         >
           <Bracketed>Imported</Bracketed>
-          <span aria-hidden="true"> ›</span>
+          {/* A no-break space: in this flex link the chevron's span is a
+              flex item, which drops a leading ordinary space (#1135
+              RUNS-08), and Garmin Rulings 79 draws "[IMPORTED] ›". */}
+          <span aria-hidden="true">{"\u{00A0}›"}</span>
         </Link>
       )}
     </li>

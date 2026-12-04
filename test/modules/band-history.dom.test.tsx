@@ -55,9 +55,11 @@ describe("BandHistory", () => {
     expect(drawnText(line)).toBe(
       "Five states. Your history in this band: [41–50°] · 4 cold · 7 dialed · 2 warm",
     );
-    // Round 53 · 162.3: the band is said as a range, its brackets not at all.
+    // Round 53 · 162.3: the band is said as a range, its brackets not at
+    // all. "Five states." is drawn only (#1128, the owner's call,
+    // 2026-12-03): heard after the five radios it added nothing.
     expect(saidText(line)).toBe(
-      "Five states. Your history in this band: 41 to 50 degrees · 4 cold · 7 dialed · 2 warm",
+      "Your history in this band: 41 to 50 degrees · 4 cold · 7 dialed · 2 warm",
     );
   });
 
@@ -120,9 +122,11 @@ describe("BandHistory", () => {
       />,
     );
 
-    expect(container).toHaveTextContent(
-      "Five states. No runs in this band yet.",
-    );
+    const line = container.querySelector("p");
+    expect(drawnText(line)).toBe("Five states. No runs in this band yet.");
+    // Said, it names the band (#1128, the owner's words, 2026-12-03):
+    // "this band" named none.
+    expect(saidText(line)).toBe("No runs in 41 to 50 degrees yet.");
     expect(container.querySelector(".font-mono")).toBeNull();
   });
 

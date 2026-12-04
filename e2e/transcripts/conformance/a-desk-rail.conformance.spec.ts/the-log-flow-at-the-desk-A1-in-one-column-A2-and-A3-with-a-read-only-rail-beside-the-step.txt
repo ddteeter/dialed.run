@@ -5,11 +5,9 @@ link, Back
 link, Notifications, # new
 #
 end of link, Notifications, # new
-:day :month # · #:#
+:day :month #, #:#
 paragraph
-#.#
-mi
-at #°
+#.# miles at # degrees
 end of paragraph
 heading, Did it work?, level 1
 link, Weather data provided by Visual Crossing
@@ -27,8 +25,7 @@ radio, Way warm, not checked, position 5, set size 5
 Way warm
 end of radiogroup, Did it work?
 paragraph
-Five states.
-No runs in this band yet.
+No runs in # to # degrees yet.
 end of paragraph
 heading, Anything specific? · optional, level 2
 Anything specific? · optional

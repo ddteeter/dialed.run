@@ -415,7 +415,7 @@ describe("measuredLine", () => {
         miles,
       ),
     ).toStrictEqual({
-      shown: "38–46° · 40° · -5–0°",
+      shown: "38–46° · 40° · −5–0°",
       said: "38 to 46 degrees, 40 degrees, minus 5 to 0 degrees",
     });
   });
@@ -446,7 +446,7 @@ describe("measuredLine", () => {
     ).toStrictEqual({ shown: "Set · 41–50°", said: "Set, 41 to 50 degrees" });
     expect(
       measuredLine([[{ kind: "band", floorC: -5 }]], metric),
-    ).toStrictEqual({ shown: "-5–0°", said: "Minus 5 to 0 degrees" });
+    ).toStrictEqual({ shown: "−5–0°", said: "Minus 5 to 0 degrees" });
   });
 
   it("says one degree and one mile an hour in the singular, and minus for a hyphen", () => {
@@ -462,7 +462,7 @@ describe("measuredLine", () => {
         metric,
       ),
     ).toStrictEqual({
-      shown: "1° · -1° · -4° · 2km/h · 0km/h",
+      shown: "1° · −1° · −4° · 2km/h · 0km/h",
       said: "1 degree, minus 1 degree, minus 4 degrees, wind 2 kilometres per hour, wind 0 kilometres per hour",
     });
     expect(measuredLine([[{ kind: "wind", windKph: 1.6 }]], miles).said).toBe(
@@ -496,7 +496,7 @@ describe("bandForms", () => {
       said: "41 to 50 degrees",
     });
     expect(bandForms(-5, "c")).toStrictEqual({
-      shown: "-5–0°",
+      shown: "−5–0°",
       said: "minus 5 to 0 degrees",
     });
   });
@@ -512,7 +512,7 @@ describe("worksAtForms", () => {
 
   it("says an open high end as and up, and an open low end as under", () => {
     expect(worksAtForms({ lowC: -2 }, "c")).toStrictEqual({
-      shown: "-2°+",
+      shown: "−2°+",
       said: "minus 2 degrees and up",
     });
     expect(worksAtForms({ highC: 1 }, "c")).toStrictEqual({
@@ -536,7 +536,7 @@ describe("openSpanInUnit", () => {
 
   it("draws an upper end alone as under its value", () => {
     expect(openSpanInUnit({ high: -1 }, "c")).toStrictEqual({
-      shown: "under -1°C",
+      shown: "under −1°C",
       said: "under minus 1 degree Celsius",
     });
   });
@@ -549,7 +549,7 @@ describe("spanInUnit", () => {
       said: "18 to 72 degrees Fahrenheit",
     });
     expect(spanInUnit(-8, 1, "c")).toStrictEqual({
-      shown: "-8–1°C",
+      shown: "−8–1°C",
       said: "minus 8 to 1 degree Celsius",
     });
   });

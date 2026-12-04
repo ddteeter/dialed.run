@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SetConditionsSheet } from "../../src/modules/runs/components/SetConditionsSheet";
 import type { ConditionsActions } from "../../src/modules/runs/components/SetConditionsSheet";
-import { INK_PILL, SECONDARY_PILL } from "../../src/ui";
+import { INK_PILL, MONO_CLASS, SECONDARY_PILL } from "../../src/ui";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "./spoken-text";
 
@@ -69,6 +69,23 @@ describe("SetConditionsSheet: the first step's pair (R54·167.1)", () => {
 });
 
 describe("SetConditionsSheet: the picks", () => {
+  it("draws each band in mono, its minus a U+2212 (Round 26 R2b; #1135 RUNS-04)", async () => {
+    const user = userEvent.setup();
+    render(sheet());
+    const picks = await openPicks(user);
+
+    const coldest = within(picks).getByRole("radio", {
+      name: "minus 4 to 5 degrees",
+    });
+    const words = coldest.closest("label")?.querySelector("[aria-hidden]");
+    expect(words).toHaveTextContent("\u{2212}4–5°");
+    // The measured value in Plex Mono at the mixed-case step, as every
+    // other band on the app is drawn; the sky's words stay the sans.
+    expect(words?.parentElement).toHaveClass(...MONO_CLASS.md.split(" "));
+    const dry = within(picks).getByRole("radio", { name: "Dry" });
+    expect(dry.closest("label")?.querySelector(".font-mono")).toBeNull();
+  });
+
   it("names the pick on the button only once both halves are picked", async () => {
     const user = userEvent.setup();
     render(sheet());

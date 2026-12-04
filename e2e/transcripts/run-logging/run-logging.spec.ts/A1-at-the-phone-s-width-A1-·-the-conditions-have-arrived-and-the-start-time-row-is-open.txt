@@ -5,11 +5,9 @@ link, Notifications, # new
 status
 Parsed morning_run.gpx. Weather found.
 end of status
-status
-Parsed · morning_run.gpx
 button, Replace, Parsed · morning_run.gpx
 paragraph
-#.# mi, # minutes
+#.# miles, # minutes
 end of paragraph
 paragraph
 # minutes # seconds per mile
@@ -29,7 +27,7 @@ paragraph
 end of paragraph
 Feels like # degrees, # percent humidity, wind # miles per hour, overcast
 paragraph
-Never typed by hand. Wrong time? Change it on the run card and we’ll get the weather for it.
+Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.
 end of paragraph
 link, Weather data provided by Visual Crossing
 link, What did you wear?

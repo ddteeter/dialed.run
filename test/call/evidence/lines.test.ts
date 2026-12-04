@@ -82,7 +82,7 @@ describe("factLine, one per kind and unit", () => {
         "c",
       ),
     ).toEqual({
-      shown: "NOT ENOUGH [3 TIMES] · [-5–0°]",
+      shown: "NOT ENOUGH [3 TIMES] · [−5–0°]",
       said: "Not enough 3 times, minus 5 to 0 degrees",
     });
     expect(

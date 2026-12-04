@@ -59,7 +59,7 @@ import { actionForKey, rowAfterMove, verdictKeys } from "../backlog-keys";
  * step with `uppercase`, and the accessible name stays in normal case). Its *colour* is not DS2's to choose — see `ui/verdictHue`, which A3
  * reads too, so the two mirrored surfaces cannot drift apart (round 19).
  */
-const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-max desk:px-2`;
+const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
 const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
 
 /**
@@ -226,8 +226,13 @@ function OutfitCell({
         </span>
       ) : (
         <>
-          <span className="min-w-0 truncate text-small text-quiet">
-            Same as {proseDayLabel(suggestion.wornAt)}?
+          {/* Whole, wrapping if it must, never cut before its date: the
+              date is what says which kit Use takes (#1135 RUNS-01). */}
+          <span className="text-small text-quiet">
+            Same as{" "}
+            <span className="whitespace-nowrap">
+              {proseDayLabel(suggestion.wornAt)}?
+            </span>
           </span>
           <button
             type="button"
@@ -298,10 +303,12 @@ function VerdictSlotButton({
       // decides.
       className={`target ${slotClass(slot.value, isChosen)}`}
     >
-      {/* At the desk every segment holds the widest word unseen, so the
+      {/* At the desk every segment holds the longest word unseen, so the
           five are one width, as 236a draws them (R2-RUNS-05): the table
           gives this column its least width, which would otherwise be each
-          word's own. The widest word is hidden, so the name is heard once. */}
+          word's own. A word, not a label, so "A BIT / COLD" wraps and the
+          column narrows (#1135 RUNS-01). Hidden, so the name is heard
+          once. */}
       <span className="inline-grid">
         <span className="col-start-1 row-start-1">{slot.label}</span>
         <span
@@ -316,10 +323,10 @@ function VerdictSlotButton({
 }
 
 /**
-The longest verdict word: mono, so the most letters is the widest.
+The longest single word of any verdict: mono, so the most letters is the widest.
 */
 const WIDEST_VERDICT = verdictKeys
-  .map((slot) => slot.label)
+  .flatMap((slot) => slot.label.split(" "))
   .toSorted((a, b) => b.length - a.length)[0];
 
 /**
@@ -628,22 +635,33 @@ interface BacklogSelection {
 /**
  * The five verdict segments: five on a card's row, and equal columns at
  * the desk too, as 236a draws them (R2-RUNS-05). At the desk the tracks
- * are `1fr`, whose floor is each button's `min-width`, and a button there
- * is `min-w-max` (`SLOT_BASE`) holding the widest word unseen, so all five
- * floor at that word: the table gives this column its least width, beside
- * the outfit cell that takes the rest. `minmax(0,1fr)` let the table
- * squeeze them under the target, and each word's own floor left them
- * unequal.
+ * are `1fr`, whose floor is each button's `min-width`: `min-w-min`
+ * (`SLOT_BASE`), its least width, since `target`'s 44px min-width would
+ * otherwise replace the grid's own min-content floor. A button there
+ * holds the longest single word unseen, so all five floor at that word
+ * and their labels wrap onto two lines: the table gives this column its
+ * least width, beside the outfit cell that takes the rest. Holding the
+ * longest *label* on one line (`min-w-max`) took the row and cut the
+ * outfit's suggestion before its date (#1135 RUNS-01). `minmax(0,1fr)`
+ * let the table squeeze them under the target, and each word's own floor
+ * left them unequal.
  */
 const VERDICT_SEGMENTS_CLASS =
   "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
 
 /**
- * A cell: a block on a card, a table cell at the desk, where it holds one
- * line — dates and numbers never break (Round 55 · 236).
+ * A cell of words that wrap: the verdict segments (A BIT / COLD) and the
+ * outfit (#1135 RUNS-01). The date inside the outfit's suggestion holds
+ * its own line.
  */
-const CELL =
-  "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle desk:whitespace-nowrap";
+const WORDS_CELL =
+  "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle";
+
+/**
+ * Any other cell: a block on a card, a table cell at the desk, where it
+ * holds one line — dates and numbers never break (Round 55 · 236).
+ */
+const CELL = `${WORDS_CELL} desk:whitespace-nowrap`;
 
 /**
  * The conditions' own cell: the desk's column. On a card the run cell
@@ -671,11 +689,11 @@ const RUN_SPACER = "invisible whitespace-pre desk:hidden";
 const RUN_DOT = "absolute right-full whitespace-pre text-dialed-text";
 
 /**
- * The outfit cell takes what the others leave and truncates in it: at
- * the desk a zero max width with the full width is what lets a table cell
+ * The outfit cell takes what the others leave and wraps in it: at the
+ * desk a zero max width with the full width is what lets a table cell
  * shrink below its content.
  */
-const OUTFIT_CELL = `${CELL} desk:w-full desk:max-w-0`;
+const OUTFIT_CELL = `${WORDS_CELL} desk:w-full desk:max-w-0`;
 
 /**
  * The table, its keys, and the count beneath it — everything DS2 draws
@@ -754,7 +772,7 @@ function BacklogTable({
                     <td className={CELL}>
                       <span
                         id={dayId}
-                        className="text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-normal desk:uppercase"
+                        className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}
                       >
                         {day}
                       </span>
@@ -817,7 +835,7 @@ function BacklogTable({
                         }}
                       />
                     </td>
-                    <td className={CELL}>
+                    <td className={WORDS_CELL}>
                       {/* `aria-pressed`, not a `radiogroup`, and for a
                         sharper reason than A3's: the arrow keys here move
                         between *rows*, so a group promising arrow-key
@@ -896,7 +914,9 @@ function BacklogTable({
                 <span aria-hidden="true">{keys}</span>
               </Mono>
               <span aria-hidden="true">{does}</span>
-              <span className="sr-only">{said}</span>
+              {said === undefined ? undefined : (
+                <span className="sr-only">{said}</span>
+              )}
             </span>
           ))}
         </span>
@@ -960,8 +980,15 @@ function ShowMore({
  */
 const ROW_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
+/**
+ * The picked row: the tint, and over it the Accessibility Contract's
+ * focus ring, 2px in the text colour, inset (Round 62 · 353.1). The tint
+ * alone was about 1.05:1 in dark, so a keyboard runner could not see
+ * which run "3" would judge. When the row also has focus, `ui/a11y.css`'s
+ * ring takes the outline, outside it.
+ */
 const ROW_PICKED_CLASS =
-  "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0";
+  "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0 desk:outline-2 desk:-outline-offset-2 desk:outline-ink";
 /**
  * The failure mark is **border weight, not hue** — the Form Contract's own
  * rule, one layer out from a field: "pink is action, never failure", and a
@@ -970,6 +997,15 @@ const ROW_PICKED_CLASS =
  */
 const ROW_FAILED_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border-2 border-ink bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
+
+/**
+ * A row's day: a body line on a card, the mono date column at the desk,
+ * where the picked row's is set at 600 (Round 62 · 353.1).
+ */
+const DAY_CLASS =
+  "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-normal desk:uppercase";
+const DAY_PICKED_CLASS =
+  "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-semibold desk:uppercase";
 
 function rowClass(isPicked: boolean, hasFailed: boolean): string {
   if (hasFailed) return ROW_FAILED_CLASS;
@@ -994,11 +1030,19 @@ function without<TValue>(
  * 16). It is also where skip lives: skip is a key, not a slot, so there
  * is no sixth button offering to do nothing.
  */
-const LEGEND: readonly { keys: string; does: string; said: string }[] = [
+const LEGEND: readonly {
+  keys: string;
+  does: string;
+  /**
+  Nothing for an entry another one already says: ↓ is one of the arrows.
+  */
+  said: string | undefined;
+}[] = [
+  // The owner's words (#1128, 2026-12-03).
   {
     keys: "↑↓",
     does: "row",
-    said: "Up and down arrows: move between rows.",
+    said: "Up and down arrows: move between rows. A run you move past waits for later.",
   },
   {
     keys: "1–5",
@@ -1006,8 +1050,12 @@ const LEGEND: readonly { keys: string; does: string; said: string }[] = [
     said: "1 to 5: way cold to way warm.",
   },
   { keys: "↵", does: "save & next", said: "Enter: save and go to the next." },
-  { keys: "↓", does: "skip", said: "Down arrow: skip." },
-  { keys: "Tab", does: "outfit", said: "Tab: outfit." },
+  { keys: "↓", does: "skip", said: undefined },
+  {
+    keys: "Tab",
+    does: "outfit",
+    said: "Tab: to the row's outfit, Use and Pick.",
+  },
 ];
 
 /**

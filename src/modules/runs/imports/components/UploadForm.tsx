@@ -27,8 +27,14 @@ import { checkUpload, parseFailureSentence } from "../../upload-limits";
 import { GarminImport } from "../../garmin/components/GarminImport";
 import type { GarminImportActions } from "../../garmin/components/GarminImport";
 import { weatherSaid } from "../../components/ConditionsBlock";
-import { DuplicateCard, focusIfLost, ParsedCard } from "./ParsedCard";
-import type { Retime } from "./ParsedCard";
+import {
+  ALREADY_LOGGED,
+  DuplicateCard,
+  focusIfLost,
+  ParsedCard,
+  parsedSentence,
+} from "./ParsedCard";
+import type { Region, Retime } from "./ParsedCard";
 
 /**
  * The server functions, handed in rather than imported.
@@ -323,7 +329,7 @@ function UploadFlow({
               setWatching(undefined);
               setHasLeft(true);
             },
-            say: setSaid,
+            region: { told: said, say: setSaid },
           }}
         />
       </>
@@ -384,9 +390,10 @@ interface WatchActions {
   onResend: () => void;
   onReplace: () => void;
   /**
-  Tell a screen reader, through the step's one status region.
+  The step's one status region: what it says now, and the way to tell a
+  screen reader more.
   */
-  say: (sentence: string) => void;
+  region: Region;
 }
 
 /**
@@ -421,10 +428,10 @@ function heardOf(
   }
   const { run } = data;
   if (run !== undefined && data.status === "done") {
-    return { file: `Parsed ${names.strip}.`, weather: weatherSaid(run) };
+    return { file: parsedSentence(names.strip), weather: weatherSaid(run) };
   }
   if (run !== undefined && data.status === "duplicate") {
-    return { file: "Already logged.", weather: undefined };
+    return { file: `${ALREADY_LOGGED}.`, weather: undefined };
   }
   return {
     file:
@@ -487,7 +494,7 @@ function ImportWatch({
   const { importId, label } = watched;
   const strip = watched.strip ?? label;
   const { getOutcome, retime, units } = config;
-  const { onFiles, onResend, onReplace, say } = actions;
+  const { onFiles, onResend, onReplace, region } = actions;
   const outcome = useQuery({
     // The import alone: the client is this form's own, so nothing else
     // shares its keys — and a new import must never be served the last
@@ -512,7 +519,7 @@ function ImportWatch({
     said: watched.said ?? label,
     strip,
   });
-  useTell(heard.file, heard.weather, say);
+  useTell(heard.file, heard.weather, region.say);
 
   if (data?.run !== undefined && data.status === "done") {
     return (
@@ -521,6 +528,7 @@ function ImportWatch({
         run={data.run}
         units={units}
         retime={retime}
+        region={region}
         onRetimed={() => {
           void outcome.refetch();
         }}

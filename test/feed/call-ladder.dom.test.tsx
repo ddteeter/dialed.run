@@ -10,6 +10,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { CALL_VERDICT_THRESHOLD } from "../../src/lib/contracts";
+import { bandLabel } from "../../src/lib/contracts/temperature";
 import type { CoverageBand } from "../../src/modules/feed/consensus";
 import {
   CallLadder,
@@ -33,7 +34,7 @@ function band(
 ): CoverageBand {
   return {
     bandFloorC,
-    label: `${String(bandFloorC)}–${String(bandFloorC + 5)}°`,
+    label: bandLabel(bandFloorC, "c"),
     said: `${String(bandFloorC)} to ${String(bandFloorC + 5)} degrees`,
     cold: 0,
     dialed: 0,
@@ -203,7 +204,7 @@ describe("partway (round 26 #15: 4 OF 15)", () => {
     // The ask, on ink, with its hi-viz eyebrow.
     const ask = screen.getByText("Log this next").closest("section");
     expect(ask).toHaveAttribute("data-ground", "ink");
-    expect(drawnText(ask)).toContain("[-5–0°]");
+    expect(drawnText(ask)).toContain("[−5–0°]");
     // Round 53 · 162.3: said in the band's own words.
     expect(saidText(ask)).toBe("Log this next-5 to 0 degrees");
     expect(screen.getByText("Log this next")).toHaveClass("text-hiviz-text");

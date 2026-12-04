@@ -9,9 +9,8 @@ Already logged.
 end of status
 MORNING_RUN_#.GPX
 button, Replace, MORNING_RUN_#.GPX
-Already logged
 paragraph
-#.# mi, # minutes # seconds
+#.# miles, # minutes # seconds
 end of paragraph
 paragraph
 :day :month #

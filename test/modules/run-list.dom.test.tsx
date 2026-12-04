@@ -404,7 +404,12 @@ describe("R: the marks", () => {
         "font-semibold",
         hue,
       );
-      expect(within(marks).getByText("Kit")).toHaveClass("text-label");
+      // Drawn KIT, said "Kit logged" (#1128, the owner's words,
+      // 2026-12-03): the bare word meant little heard alone.
+      const kit = within(marks).getByText("Kit");
+      expect(kit).toHaveAttribute("aria-hidden", "true");
+      expect(kit.parentElement).toHaveClass("text-mono-xs", "text-label");
+      expect(within(marks).getByText("Kit logged")).toHaveClass("sr-only");
     },
   );
 
@@ -444,10 +449,14 @@ describe("R: the one line, and badges only for exceptions", () => {
     const reading = within(row).getByText("41°F damp · 6.2 mi");
     const line = reading.parentElement;
     expect(line).toHaveClass("text-mono-sm", "truncate", "text-dialed-text");
-    // Round 52 #158: drawn for the eye, said in words.
+    // Round 52 #158: drawn for the eye, said in words. The distance is
+    // drawn and not said (#1128): the row's link name already says it.
     expect(reading).toHaveAttribute("aria-hidden", "true");
     expect(reading.nextElementSibling).toHaveTextContent(
-      "41 degrees Fahrenheit, damp, 6.2 miles",
+      /^41 degrees Fahrenheit, damp$/u,
+    );
+    expect(within(row).getByRole("link")).toHaveAccessibleName(
+      "Sat Aug 29, 6.2 miles",
     );
     expect(row.querySelectorAll(".rounded-pill")).toHaveLength(0);
     expect(within(row).queryByRole("button")).toBeNull();
@@ -482,9 +491,12 @@ describe("R: the one line, and badges only for exceptions", () => {
     );
 
     const row = onlyRow();
-    expect(within(row).getByText("6.2 mi").parentElement).toHaveClass(
-      "text-label",
-    );
+    const distance = within(row).getByText("6.2 mi");
+    expect(distance.parentElement).toHaveClass("text-label");
+    // The line is the distance alone, which the link already says, so
+    // nothing of it is heard (#1128).
+    expect(distance).toHaveAttribute("aria-hidden", "true");
+    expect(distance.parentElement?.querySelector(".sr-only")).toBeNull();
     // Round 26, item 2: the range and the sky, never the stored middle.
     const badge = within(row).getByText("Set · 50–59° · Rain");
     expect(badge).toHaveAttribute("aria-hidden", "true");
@@ -540,7 +552,12 @@ describe("R: the one line, and badges only for exceptions", () => {
     const line = words.closest(".font-mono");
     expect(line).toHaveClass("flex", "items-center", "text-label");
     expect(line).toHaveTextContent("[Fetching weather]·6.2 mi");
-    expect(within(row).getByText("6.2 miles")).toHaveClass("sr-only");
+    // Drawn only: the link says the distance (#1128).
+    expect(within(row).getByText("6.2 mi")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(row).queryByText("6.2 miles")).toBeNull();
     expect(row.querySelectorAll(".rounded-pill")).toHaveLength(0);
   });
 

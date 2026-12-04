@@ -152,14 +152,17 @@ function FilterChip({
  * cropped to fill it as the closet's tile crops it, or — with no photo —
  * the hatch that means "no photo" with the piece's type word in it.
  * Pressed is a 2px pink ring outside a 2px `--ground` gap, never an ink
- * fill. Decorative: the name under it is the button's name.
+ * fill. Decorative: the name under it is the button's name. The word is
+ * centred and inset by SPACE[2], so a type word longer than the board's
+ * samples ("L/S crew", "sports bra") neither touches the edges nor wraps
+ * flush left (#1135 RUNS-06).
  */
 const TILE_WELL_CLASS = {
   hatch: {
     pressed:
-      "photo-hatch flex size-18 items-center justify-center rounded-field font-display text-small uppercase text-muted ring-2 ring-action ring-offset-2 ring-offset-ground",
+      "photo-hatch flex size-18 items-center justify-center rounded-field px-2 text-center font-display text-small uppercase text-muted ring-2 ring-action ring-offset-2 ring-offset-ground",
     resting:
-      "photo-hatch flex size-18 items-center justify-center rounded-field font-display text-small uppercase text-muted",
+      "photo-hatch flex size-18 items-center justify-center rounded-field px-2 text-center font-display text-small uppercase text-muted",
   },
   photo: {
     pressed:
@@ -429,9 +432,14 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Mono step="xs" className="text-muted">
-          {props.countLine}
-        </Mono>
+        {/* A heading under "From the closet", so a reader moves from one
+            category to the next by heading rather than through every
+            tile (#1127, the owner's call: no visual change). */}
+        <h3 className="m-0 font-normal">
+          <Mono step="xs" className="text-muted">
+            {props.countLine}
+          </Mono>
+        </h3>
         <button
           type="button"
           aria-haspopup={props.opens}

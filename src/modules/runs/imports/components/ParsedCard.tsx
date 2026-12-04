@@ -1,12 +1,11 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import {
-  distanceNumber,
   formatDuration,
   measuredLine,
   paceForms,
@@ -17,10 +16,10 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   describedByFor,
+  Drawn,
   focusOnMount,
   FormFailureBand,
   FormField,
-  FormStatus,
   GarminAttribution,
   INK_PILL,
   Mono,
@@ -43,6 +42,16 @@ import { ConditionsRow } from "../../components/ConditionsBlock";
 export type Retime = (input: {
   data: { runId: string; startedAt: number };
 }) => Promise<"moved" | "no-weather" | "refused">;
+
+/**
+ * A1's one status region, as a card sees it: what it says now, so a card
+ * can leave unheard the words the region is saying (#1123), and the way
+ * to say a sentence of the card's own.
+ */
+export interface Region {
+  told: string;
+  say: (sentence: string) => void;
+}
 
 /**
  * The time correction's one field. The sentence is the schema's, as the
@@ -91,31 +100,64 @@ export function focusIfLost(line: HTMLElement | null | undefined): void {
 }
 
 /**
+ * What A1's one status region says when a file has become a run: the
+ * strip's own words, so the strip knows when the region is saying it.
+ */
+export function parsedSentence(strip: string): string {
+  return `Parsed ${strip}.`;
+}
+
+/**
+The receipt's kicker, which the region says as a sentence.
+*/
+export const ALREADY_LOGGED = "Already logged";
+
+/**
  * The card's header strip: the file, and REPLACE — *"the only way back"*
  * to the drop zone (round 20). Replace's name is the word it shows, and
  * the strip's own line, which names the file, is its description (D-187).
+ *
+ * **Drawn only while the region says it** (#1123, the owner's rule,
+ * 2026-12-03): "Parsed · file" is the step's status sentence drawn, so
+ * while the region holds that sentence its words are `ui`'s `Drawn`,
+ * hidden, and they are heard again once the region says something else.
+ * A description is read from hidden words, so Replace keeps it either way.
  */
 function FileStrip({
   label,
   onReplace,
+  isHeard,
+  takesFocus,
 }: Readonly<{
   label: string;
   onReplace: () => void;
+  /**
+  Whether the step's status region is saying this line right now.
+  */
+  isHeard: boolean;
+  /**
+  Whether focus lands here when the card takes the well's place.
+  */
+  takesFocus: boolean;
 }>): JSX.Element {
   const lineId = useId();
   return (
     <div className="flex items-center justify-between gap-3 bg-notice inset-ring-1 inset-ring-notice-rule px-4 py-2">
       {/* `--quiet`: the strip is tinted, and `--label` is 4.0:1 on the tint. */}
       <span
-        id={lineId}
-        ref={focusIfLost}
-        tabIndex={-1}
+        ref={takesFocus ? focusIfLost : undefined}
+        tabIndex={takesFocus ? -1 : undefined}
         data-part="file-line"
         className="min-w-0 truncate"
       >
-        <Mono step="xs" className="text-quiet">
-          {label}
-        </Mono>
+        {/* Replace names the words themselves: a description is read from
+            a node it points at even while that node is hidden, never from
+            a hidden node inside one. */}
+        <Drawn isHeard={isHeard}>
+          <Mono id={lineId} step="xs" className="text-quiet">
+            {label}
+          </Mono>
+        </Drawn>
       </span>
       <button
         type="button"
@@ -164,18 +206,34 @@ function TimeButton({
 }
 
 /**
-The run in one line: "6.2 mi · 51:38", its time said in words.
-*/
+ * The run in one line: "6.2 mi · 51:38", said "6.2 miles, 51 minutes 38
+ * seconds" (#1124: "mi" was read as letters). On the parsed card focus
+ * lands here, the card's first words heard while the strip's are the
+ * region's.
+ */
 function Headline({
   run,
   units,
-}: Readonly<{ run: RunSummary; units: Units }>): JSX.Element {
-  const distance = `${distanceNumber(run.distanceM, units.distance)} ${units.distance}`;
+  takesFocus,
+}: Readonly<{
+  run: RunSummary;
+  units: Units;
+  takesFocus: boolean;
+}>): JSX.Element {
+  const distance = measuredLine(
+    [[{ kind: "distance", distanceM: run.distanceM, spaced: true }]],
+    units,
+  );
   return (
-    <p className="m-0 font-display text-title uppercase">
+    <p
+      ref={takesFocus ? focusIfLost : undefined}
+      tabIndex={takesFocus ? -1 : undefined}
+      data-part="headline"
+      className="m-0 font-display text-title uppercase"
+    >
       <Spoken
-        shown={`${distance} · ${formatDuration(run.durationS)}`}
-        said={`${distance}, ${spokenDuration(run.durationS)}`}
+        shown={`${distance.shown} · ${formatDuration(run.durationS)}`}
+        said={`${distance.said}, ${spokenDuration(run.durationS)}`}
       />
     </p>
   );
@@ -190,21 +248,34 @@ function paceCell(run: RunSummary, units: Units): ReactNode {
 }
 
 /**
-The mono facts line, cells split by a hairline bar as the board draws them.
-*/
+ * The mono facts line, cells split by a hairline bar as the board draws
+ * them.
+ *
+ * **The break is the separator** (R59·320, as DS2's card does it; #1135
+ * RUNS-05). Each bar stands just left of its own cell, outside it, in the
+ * gap, and the line clips what falls past its start: a cell that wraps
+ * opens its new line with no "|". The clip is horizontal only, so the
+ * time's 44 target and its focus ring keep their height, and the line is
+ * pulled back by SPACE[1] and padded by it again, so a ring at a line's
+ * start is not cut.
+ */
 function Facts({ children }: Readonly<{ children: ReactNode[] }>): JSX.Element {
   return (
     <p
-      className={`m-0 flex flex-wrap items-center gap-x-2 ${MONO_CLASS.sm} text-label`}
+      className={`m-0 -ml-1 flex flex-wrap items-center gap-x-6 overflow-x-clip pl-1 ${MONO_CLASS.sm} text-label`}
     >
       {/* A cell with nothing in it — a run with no distance has no pace —
           is no cell, so no rule stands before the first one drawn. */}
       {children
         .filter((cell) => cell !== undefined)
         .map((cell, index) => (
-          <span key={String(index)} className="flex items-center gap-2">
+          <span key={String(index)} className="relative flex items-center">
             {index === 0 ? undefined : (
-              <span aria-hidden="true" className="text-hairline-2">
+              <span
+                aria-hidden="true"
+                data-part="fact-rule"
+                className="absolute right-full mr-2 text-hairline-2"
+              >
                 |
               </span>
             )}
@@ -353,14 +424,19 @@ function useRetimeForm({
   run,
   zone,
   retime,
-  onMoved,
-  onNoWeather,
+  on,
 }: Readonly<{
   run: RunSummary;
   zone: string | undefined;
   retime: Retime;
-  onMoved: (startedAt: number) => void;
-  onNoWeather: (time: string) => void;
+  on: {
+    moved: (startedAt: number) => void;
+    noWeather: (time: string) => void;
+    /**
+    The step's one status region (design 112: one per screen; #1123).
+    */
+    say: (sentence: string) => void;
+  };
 }>) {
   const form = useFormSubmit({
     carry: "run",
@@ -382,15 +458,30 @@ function useRetimeForm({
       const asked = runClockLabel(startedAt, zone);
       if (outcome === "moved") {
         form.announce(`Start time changed to ${asked}.`);
-        onMoved(startedAt);
+        on.moved(startedAt);
         return;
       }
       form.announce(
         `Still ${runClockLabel(run.startedAt, zone)}. Couldn't get weather for ${asked}. Try again?`,
       );
-      onNoWeather(asked);
+      on.noWeather(asked);
     },
   });
+  // Said by the step's region, not a second one of the card's own: A1
+  // mounts one region, outside everything it swaps (`UploadForm`'s `Told`).
+  // Every change of the form's status goes there, an empty one too, or a
+  // failure the form clears on the next input (R-179) would stay behind,
+  // heard as current. A change, never the status it starts with: the card
+  // can mount after the step has said "Parsed …" (in the browser it does),
+  // and passing on its empty start would wipe that.
+  const { status } = form;
+  const { say } = on;
+  const relayed = useRef(status);
+  useEffect(() => {
+    if (status === relayed.current) return;
+    relayed.current = status;
+    say(status);
+  }, [status, say]);
   return form;
 }
 
@@ -419,6 +510,7 @@ export function ParsedCard({
   run,
   units,
   retime,
+  region,
   onRetimed,
   onReplace,
 }: Readonly<{
@@ -426,6 +518,10 @@ export function ParsedCard({
   run: RunSummary;
   units: Units;
   retime: Retime;
+  /**
+  The step's one status region: what it says now, and the way to say more.
+  */
+  region: Region;
   /**
   After the start moved: the caller asks for the run again.
   */
@@ -444,27 +540,34 @@ export function ParsedCard({
     run,
     zone,
     retime,
-    onMoved: (startedAt) => {
-      setMovedTo(startedAt);
-      setNoWeatherFor(undefined);
-      setIsRetiming(false);
-      onRetimed();
+    on: {
+      moved: (startedAt) => {
+        setMovedTo(startedAt);
+        setNoWeatherFor(undefined);
+        setIsRetiming(false);
+        onRetimed();
+      },
+      noWeather: setNoWeatherFor,
+      say: region.say,
     },
-    onNoWeather: setNoWeatherFor,
   });
   const clock = runClockLabel(movedTo ?? run.startedAt, zone);
 
   return (
     <div className="flex flex-col gap-3">
-      <FormStatus>{form.status}</FormStatus>
       <div
         data-slot="parsed-card"
         data-state="parsed"
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
-        <FileStrip label={`Parsed · ${filename}`} onReplace={onReplace} />
+        <FileStrip
+          label={`Parsed · ${filename}`}
+          onReplace={onReplace}
+          isHeard={region.told.startsWith(parsedSentence(filename))}
+          takesFocus={false}
+        />
         <div className="flex flex-col gap-2 p-4">
-          <Headline run={run} units={units} />
+          <Headline run={run} units={units} takesFocus />
           <GarminAttribution deviceName={run.deviceName} />
           <Facts>
             {[
@@ -595,9 +698,11 @@ function RunConditions({
       run={run}
       units={units}
       note={
+        // The control by its name, not a place (#1128, the owner's words,
+        // 2026-12-03).
         <p className="m-0 text-small text-quiet">
-          Never typed by hand. Wrong time? Change it on the run card and
-          we&rsquo;ll get the weather for it.
+          Never typed by hand. Wrong time? Press Change beside the start time
+          and we&rsquo;ll get the weather for it.
         </p>
       }
     />
@@ -670,12 +775,22 @@ export function DuplicateCard({
         data-state="duplicate"
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
-        <FileStrip label={filename} onReplace={onReplace} />
+        <FileStrip
+          label={filename}
+          onReplace={onReplace}
+          isHeard={false}
+          takesFocus
+        />
         <div className="flex flex-col gap-2 p-4">
-          <Mono step="xs" className="text-muted">
-            Already logged
-          </Mono>
-          <Headline run={run} units={units} />
+          {/* Drawn only while the region says it (#1123), which is the
+              whole time a receipt is up: a duplicate's news is "Already
+              logged.", and nothing on the receipt says anything else. */}
+          <Drawn isHeard>
+            <Mono step="xs" className="text-muted">
+              {ALREADY_LOGGED}
+            </Mono>
+          </Drawn>
+          <Headline run={run} units={units} takesFocus={false} />
           <Facts>{facts}</Facts>
           {hasProvidersReading(run) ? <WeatherAttribution /> : undefined}
           <p className="m-0 text-body">

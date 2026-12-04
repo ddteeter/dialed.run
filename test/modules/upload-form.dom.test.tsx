@@ -29,6 +29,7 @@ import type {
 } from "../../src/modules/runs/imports/imports";
 import { UploadForm } from "../../src/modules/runs/imports/components/UploadForm";
 import type { GarminImportActions } from "../../src/modules/runs/garmin/components/GarminImport";
+import { ParsedCard } from "../../src/modules/runs/imports/components/ParsedCard";
 import type { Retime } from "../../src/modules/runs/imports/components/ParsedCard";
 import {
   NO_TRACK_MESSAGE,
@@ -138,15 +139,6 @@ function told(): HTMLElement {
   const [first] = screen.getAllByRole("status");
   if (first === undefined) throw new Error("no status region");
   return first;
-}
-
-/**
-The retime form's own region, inside the parsed card's grid.
-*/
-function cardStatus(): HTMLElement {
-  const grid = parsedCard().parentElement;
-  if (grid === null) throw new Error("no card grid");
-  return within(grid).getByRole("status");
 }
 
 type Upload = (input: { data: FormData }) => Promise<FileUpload>;
@@ -1083,7 +1075,7 @@ describe("A1: the parsed card", () => {
     expect(conditions).toHaveTextContent("Conditions · auto-attached");
     expect(conditions).toHaveTextContent("41°F");
     expect(conditions).toHaveTextContent(
-      "Never typed by hand. Wrong time? Change it on the run card and we’ll get the weather for it.",
+      "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.",
     );
     expect(conditions?.querySelector("input")).toBeNull();
 
@@ -1219,7 +1211,7 @@ describe("A1: the parsed card", () => {
       "underline",
     );
     expect(screen.queryByLabelText("Start time")).toBeNull();
-    expect(cardStatus()).toHaveTextContent("Start time changed to 7:34 AM.");
+    expect(told()).toHaveTextContent("Start time changed to 7:34 AM.");
     // The run is asked for again, so the block fills in for the new hour.
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
   });
@@ -1304,7 +1296,7 @@ describe("A1: the parsed card", () => {
     expect(band).toHaveTextContent(
       "Couldn't get weather for 7:34 AM. Try again?",
     );
-    expect(cardStatus()).toHaveTextContent(
+    expect(told()).toHaveTextContent(
       "Still 6:04 AM. Couldn't get weather for 7:34 AM. Try again?",
     );
     // The time did not move: the server put it back.
@@ -1365,6 +1357,52 @@ describe("A1: the parsed card", () => {
 
     expect(await screen.findByText("Nothing saved")).toBeVisible();
     expect(screen.getByLabelText("Start time")).toBeVisible();
+  });
+
+  it("says nothing to the step's region when it mounts, so the parse sentence stands", async () => {
+    // In the browser the card can mount after the step has said "Parsed
+    // …" (e2e transcript, R-130): a mount that passed its form's empty
+    // status on would wipe that sentence and leave the region silent.
+    const say = vi.fn<(sentence: string) => void>();
+    await renderWithRouter(
+      <ParsedCard
+        filename="run.gpx"
+        run={runSummary()}
+        units={{ temp: "f", distance: "mi" }}
+        retime={() => Promise.resolve("moved")}
+        region={{ told: "Parsed run.gpx. Weather found.", say }}
+        onRetimed={vi.fn()}
+        onReplace={vi.fn()}
+      />,
+    );
+    await screen.findByText("Parsed · run.gpx");
+
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it("clears a failed correction from the step's region once the runner edits the time (R-179)", async () => {
+    // The card says its sentences through the step's one region (#1123),
+    // so the region follows the form's status both ways: a failure that
+    // the form clears on the first input must not stay behind as stale.
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("refused"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await screen.findByText("Nothing saved");
+    await waitFor(() => {
+      expect(told()).not.toHaveTextContent(/^$/u);
+    });
+    expect(told()).not.toHaveTextContent(/^Parsed /u);
+
+    await user.type(screen.getByLabelText("Start time"), "7");
+
+    await waitFor(() => {
+      expect(told()).toHaveTextContent(/^$/u);
+    });
   });
 
   it("keeps the page where it is when the time is sent", async () => {
@@ -1488,7 +1526,7 @@ describe("A1: the parsed card", () => {
     await user.click(
       await screen.findByRole("button", { name: "6:04 AM Change" }),
     );
-    const status = cardStatus();
+    const status = told();
     const said: string[] = [];
     const observer = new MutationObserver(() => {
       said.push(status.textContent);
@@ -1595,6 +1633,19 @@ describe("A1: the parsed card", () => {
       "uppercase",
       "text-label",
     );
+    // The break is the separator (R59·320; #1135 RUNS-05): each bar stands
+    // just left of its own cell, outside it, and the line clips what falls
+    // past its start, so a cell that wraps to a new line opens with no "|".
+    const line = pace.closest("p");
+    expect(line).toHaveClass("flex-wrap", "gap-x-6", "overflow-x-clip");
+    const bars = [...(line?.querySelectorAll("[data-part='fact-rule']") ?? [])];
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar).toHaveTextContent(/^\|$/u);
+      expect(bar).toHaveAttribute("aria-hidden", "true");
+      expect(bar).toHaveClass("absolute", "right-full", "mr-2");
+      expect(bar.parentElement).toHaveClass("relative");
+    }
   });
 });
 
@@ -1719,6 +1770,9 @@ describe("A1: the units are the runner's", () => {
     await user.upload(dropInput(), gpx());
 
     expect(await screen.findByText("10.0 km · 51:38")).toBeVisible();
+    expect(
+      screen.getByText("10.0 kilometres, 51 minutes 38 seconds"),
+    ).toHaveClass("sr-only");
     expect(screen.getByText("5:10 /km")).toBeVisible();
     expect(
       document.querySelector("[data-slot='conditions']"),
@@ -1764,6 +1818,62 @@ function hearing(): { said: string[]; stop: () => void } {
     },
   };
 }
+
+/**
+`Drawn`'s span in the strip: the file line's words.
+*/
+function drawnFileLine(): Element | null {
+  return document.querySelector("[data-part='file-line'] > span");
+}
+
+describe("A1 says each sentence once: drawn copies are unheard while the region says them (#1123)", () => {
+  it("draws the strip's file line only while the region says it was parsed", async () => {
+    const user = setupUser();
+    await renderWithRouter(form({ getOutcome: parsed() }));
+    await user.upload(dropInput(), gpx());
+    await screen.findByText("Conditions · auto-attached");
+
+    expect(told()).toHaveTextContent(/^Parsed run\.gpx\. Weather found\.$/u);
+    // Through `ui`'s `Drawn`: the line keeps its id and focus, and its
+    // words are the drawn copy.
+    const line = document.querySelector("[data-part='file-line']");
+    expect(line).not.toHaveAttribute("aria-hidden");
+    expect(drawnFileLine()).toHaveAttribute("aria-hidden", "true");
+    expect(drawnFileLine()).toHaveTextContent("Parsed · run.gpx");
+    // Still Replace's description: a description is read from hidden words.
+    expect(
+      screen.getByRole("button", { name: "Replace" }),
+    ).toHaveAccessibleDescription("Parsed · run.gpx");
+    // One region on the step: the card mounts none of its own.
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+
+    // Once the region says something else, the line is heard again.
+    await user.click(screen.getByRole("button", { name: "6:04 AM Change" }));
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await screen.findByText("Start time changed to 6:04 AM.");
+    expect(told()).toHaveTextContent(/^Start time changed to 6:04 AM\.$/u);
+    expect(drawnFileLine()).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("draws a receipt's Already logged only while the region says it", async () => {
+    const user = setupUser();
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run: runSummary() })),
+      }),
+    );
+    await user.upload(dropInput(), gpx());
+
+    const kicker = await screen.findByText("Already logged");
+    await waitFor(() => {
+      expect(told()).toHaveTextContent(/^Already logged\.$/u);
+    });
+    expect(kicker.parentElement).toHaveAttribute("aria-hidden", "true");
+    // The file's own line is not the region's sentence, so it is heard.
+    expect(drawnFileLine()).not.toHaveAttribute("aria-hidden");
+  });
+});
 
 describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
   it("starts silent, and takes no focus on arrival", async () => {
@@ -2022,17 +2132,21 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
     expect(document.activeElement).toBe(dropInput());
   });
 
-  it("moves focus to the card's file line when the card takes the well's place", async () => {
+  it("moves focus to the card's run when the card takes the well's place", async () => {
+    // The strip's line is drawn only while the region says it (#1123), so
+    // focus lands on the first words heard: the run itself.
     const user = setupUser();
     await renderWithRouter(form({ getOutcome: parsed() }));
 
     await user.upload(dropInput(), gpx());
     await screen.findByText("Parsed · run.gpx");
 
+    const headline = parsedCard().querySelector("[data-part='headline']");
+    expect(headline).toHaveTextContent(/^6\.2 mi · 51:38/u);
+    expect(headline).toHaveAttribute("tabindex", "-1");
+    expect(document.activeElement).toBe(headline);
     const line = document.querySelector("[data-part='file-line']");
-    expect(line).toHaveTextContent(/^Parsed · run\.gpx$/u);
-    expect(line).toHaveAttribute("tabindex", "-1");
-    expect(document.activeElement).toBe(line);
+    expect(line).not.toHaveAttribute("tabindex");
   });
 
   it("moves focus to the receipt's file line for a run already logged", async () => {
@@ -2049,6 +2163,12 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
 
     expect(document.activeElement).toHaveTextContent(/^run\.gpx$/u);
     expect(document.activeElement).toHaveAttribute("data-part", "file-line");
+    // Focusable by script only, never a stop in the Tab order.
+    expect(document.activeElement).toHaveAttribute("tabindex", "-1");
+    // One place takes focus: the receipt's headline is not a second one.
+    const headline = parsedCard().querySelector("[data-part='headline']");
+    expect(headline).toHaveTextContent(/^6\.2 mi · 51:38/u);
+    expect(headline).not.toHaveAttribute("tabindex");
   });
 
   it("leaves focus where the runner put it, when it was not lost", async () => {
@@ -2119,7 +2239,11 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
     expect(replace).toHaveTextContent(/^Replace$/u);
     const line = document.querySelector("[data-part='file-line']");
     expect(line).toHaveTextContent(/^Parsed · MORNING_RUN\.GPX$/u);
-    expect(replace).toHaveAttribute("aria-describedby", line?.id);
+    // The words themselves, inside `Drawn`: a description is read from a
+    // node it names even while hidden, never from a hidden node inside one.
+    const words = drawnFileLine()?.firstElementChild;
+    expect(words?.id).toBeTruthy();
+    expect(replace).toHaveAttribute("aria-describedby", words?.id);
     expect(replace).toHaveAccessibleDescription("Parsed · MORNING_RUN.GPX");
   });
 
@@ -2144,7 +2268,8 @@ describe("A1: the card's time and pace are said in words (a11y audit)", () => {
     const card = await screen.findByText("6.2 mi · 51:38");
 
     expect(card).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("6.2 mi, 51 minutes 38 seconds")).toHaveClass(
+    // "mi" said as the word (#1124): a reader said the letters.
+    expect(screen.getByText("6.2 miles, 51 minutes 38 seconds")).toHaveClass(
       "sr-only",
     );
     expect(screen.getByText("8:20 /mi")).toHaveAttribute("aria-hidden", "true");

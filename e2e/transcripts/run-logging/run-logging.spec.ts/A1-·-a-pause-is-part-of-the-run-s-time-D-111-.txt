@@ -28,11 +28,9 @@ heading, Add a run, level 1
 status
 Parsed paused_at_the_light.tcx. Fetching weather.
 end of status
-status
-Parsed · paused_at_the_light.tcx
 button, Replace, Parsed · paused_at_the_light.tcx
 paragraph
-#.# mi, # minutes
+#.# miles, # minutes
 end of paragraph
 paragraph
 # minutes # seconds per mile

@@ -36,8 +36,8 @@ describe("callReading", () => {
       forecast({ tempC: -3, feelsLikeC: -8, precipMm: 0 }),
       { temp: "c", distance: "km" },
     );
-    expect(reading?.feels.shown).toBe("Feels -8° dry");
-    expect(reading?.air.shown).toBe("Air -3°");
+    expect(reading?.feels.shown).toBe("Feels −8° dry");
+    expect(reading?.air.shown).toBe("Air −3°");
     expect(reading?.air.said).toBe("Air, minus 3 degrees");
     expect(
       callReading(forecast({ precipMm: 4 }), { temp: "f", distance: "mi" })
