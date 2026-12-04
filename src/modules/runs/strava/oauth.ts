@@ -28,20 +28,25 @@
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { stravaConnections, stravaRevocations } from "../../../db/schema-core";
 import type { CoreDb } from "../core-db";
 import { newUlid } from "../../../lib/ids";
 import { stravaOriginSchema } from "../../../lib/strava-origin";
 import type { StravaOrigin } from "../../../lib/strava-origin";
-import { gaveUpClearPrefix } from "../../ops/gave-up";
 import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
-import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { runGuarded } from "../../../lib/sql/batch-guard";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { StravaApiError } from "./api";
 import type { StravaApi, StravaConfig } from "./api";
-import { disconnectedEmail, revocationOf, type Owe } from "./deauthorize";
-import { reminderSubjectPrefix, type RevokeJob } from "../queue-messages";
+import {
+  disconnectedEmail,
+  disconnectionWrites,
+  revocationOf,
+  type Owe,
+} from "./deauthorize";
+import type { RevokeJob } from "../queue-messages";
 import { nowSeconds } from "../../../lib/now";
 import { isWithinRateLimit } from "../../ops/limits";
 
@@ -490,22 +495,17 @@ async function disconnect(
       ? mine
       : sql`${mine} and ${stravaConnections.connectedAt} is ${shown.connectedAt}`;
   const removed = await runGuarded(db, [
-    // Revokes the row the delete below removes, read when the batch runs,
-    // whatever was read above.
-    revocationOf(db, revocationId, nowSeconds(), theirs),
     // A miss writes nothing: no revoke, and no email for a grant that
     // stands.
-    ...guarded(
+    ...disconnectionWrites(
       db,
-      db.delete(stravaConnections).where(theirs),
+      {
+        athleteId: connection.athleteId,
+        revocationId,
+        at: nowSeconds(),
+        which: theirs,
+      },
       "strava-connection-shown",
-    ),
-    // The athlete's dead-lettered reminders on the Desk hold their Strava
-    // ids (R-142); a runner who disconnects, or leaves, takes them along.
-    gaveUpClearPrefix(
-      db,
-      "reminder",
-      reminderSubjectPrefix(connection.athleteId),
     ),
     ...told(),
   ]);
@@ -516,9 +516,20 @@ async function disconnect(
     if ((await getStravaConnection(db, userId)) === undefined) return;
     throw changedSinceLoaded();
   }
+  await dispatchRevocation(queue, revocationId, captureException);
+}
 
-  // Fast path. If it fails the row stays, and the daily digest re-dispatches
-  // it — so this is an optimisation, not the guarantee.
+/**
+ * The revoke's fast path, after the batch that wrote its row. If it fails
+ * the row stays, and the daily digest re-dispatches it
+ * (`redispatchStrandedRevocations`), so this is an optimisation, not the
+ * guarantee. No queue is a configuration, not a failure.
+ */
+async function dispatchRevocation(
+  queue: RevokeQueueProducer | undefined,
+  revocationId: string,
+  captureException: (error: unknown, context: Record<string, string>) => void,
+): Promise<void> {
   if (queue === undefined) return;
   try {
     await queue.send({ type: "strava_revoke", revocationId });
@@ -528,4 +539,43 @@ async function disconnect(
       revocationId,
     });
   }
+}
+
+/**
+ * Disconnecting a runner's Strava as part of another write (#1497): an
+ * age closure revokes the grant in its own batch. `writes`, on the
+ * primary this read was on, go in that batch, unheld, so a connection gone since this read revokes nothing
+ * and refuses nothing; `afterwards` is the revoke's fast path, for once
+ * the batch has landed. A runner with no connection gets no writes and
+ * no `afterwards`.
+ */
+export interface StravaDisconnection {
+  readonly writes: () => BatchItem<"sqlite">[];
+  readonly afterwards?: (
+    queue: RevokeQueueProducer | undefined,
+    captureException: (error: unknown, context: Record<string, string>) => void,
+  ) => Promise<void>;
+}
+
+export async function stravaDisconnectionOf(
+  db: PrimaryCoreDb,
+  userId: string,
+  at = nowSeconds(),
+): Promise<StravaDisconnection> {
+  const connection = await getStravaConnection(db, userId);
+  if (connection === undefined) {
+    return { writes: () => [] };
+  }
+  const revocationId = newUlid();
+  return {
+    writes: () =>
+      disconnectionWrites(db, {
+        athleteId: connection.athleteId,
+        revocationId,
+        at,
+        which: eq(stravaConnections.userId, userId),
+      }),
+    afterwards: (queue, captureException) =>
+      dispatchRevocation(queue, revocationId, captureException),
+  };
 }
