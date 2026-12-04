@@ -10,6 +10,7 @@ import {
   TextField,
   useFormSubmit,
   DeskForm,
+  RECORD_BAR,
   RECORD_PANEL,
   RecordHead,
 } from "../../../../ui";
@@ -159,33 +160,37 @@ function QuarantineRow({
         <FormStatus>{form.status}</FormStatus>
       )}
       {isGone || held.ncmecReportedAt !== null ? undefined : (
-        <DeskForm
-          form={form}
-          // A hairline above the card's form, as above a queue card's bar.
-          className="flex flex-col gap-4 border-t border-hairline pt-3"
-          onSubmit={() => {
-            void form.submit({
-              recordId: held.id,
-              reportId,
-              seenReportedAt: held.ncmecReportedAt,
-              seenReportId: held.ncmecReportId,
-            });
-          }}
-          submit={{
-            label: "Record the NCMEC report",
-            pendingLabel: "Recording",
-          }}
-        >
-          <TextField
-            name="reportId"
-            label="CyberTipline report number"
-            hint="Optional. Record it once the report is filed; it is then kept a year from now."
-            value={reportId}
-            onChange={setReportId}
-            field={form.field}
-            error={form.fieldErrors.reportId}
-          />
-        </DeskForm>
+        // A hairline above the card's form, as above a queue card's bar:
+        // on a wrapper, since the form keeps to the column and its own
+        // rule stopped there (#1137 DESK-02).
+        <div data-part="record-bar" className={RECORD_BAR}>
+          <DeskForm
+            form={form}
+            className="flex flex-col gap-4"
+            onSubmit={() => {
+              void form.submit({
+                recordId: held.id,
+                reportId,
+                seenReportedAt: held.ncmecReportedAt,
+                seenReportId: held.ncmecReportId,
+              });
+            }}
+            submit={{
+              label: "Record the NCMEC report",
+              pendingLabel: "Recording",
+            }}
+          >
+            <TextField
+              name="reportId"
+              label="CyberTipline report number"
+              hint="Optional. Record it once the report is filed; it is then kept a year from now."
+              value={reportId}
+              onChange={setReportId}
+              field={form.field}
+              error={form.fieldErrors.reportId}
+            />
+          </DeskForm>
+        </div>
       )}
     </li>
   );

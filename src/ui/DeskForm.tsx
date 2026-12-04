@@ -157,9 +157,11 @@ export const RECORD_PANEL =
   "flex flex-col gap-3 rounded-card border border-hairline bg-panel p-4";
 
 /**
-The rule above a record's bar, as the queue's card draws one.
-*/
-export const RECORD_BAR = "border-t border-hairline pt-3";
+ * The rule above a record's bar, as the queue's card draws one: edge to
+ * edge across the card, out through the panel's 16 (R55·199, #1137
+ * DESK-02), and its content back in on the panel's line.
+ */
+export const RECORD_BAR = "-mx-4 border-t border-hairline px-4 pt-3";
 
 /**
 What a record's head names: its kind, id, owner (if any) and what holds it.

@@ -169,7 +169,14 @@ describe("CopyrightHolds", () => {
     // The owner is named in the head, so the line says their strikes.
     expect(part("owner")?.textContent).toBe("Strikes 2");
     // A hairline above the bar.
-    expect(part("hold-bar")).toHaveClass("border-t", "border-hairline", "pt-3");
+    // A hairline above the bar, edge to edge across the card (#1137).
+    expect(part("hold-bar")).toHaveClass(
+      "-mx-4",
+      "border-t",
+      "border-hairline",
+      "px-4",
+      "pt-3",
+    );
     expect(part("notice")?.textContent).toBe(
       "it uses someone else's work — Acme, ref 7",
     );
@@ -376,6 +383,11 @@ describe("CopyrightHolds", () => {
       // The confirm replaces the pair; nothing is sent until it is answered.
       const confirm = screen.getByRole("alertdialog", { name: question });
       expect(confirm).toHaveTextContent(question);
+      // Inside the hold's ruled bar, so no second rule of its own (#1137).
+      expect(
+        confirm.parentElement?.closest("[data-part='hold-bar']"),
+      ).not.toBeNull();
+      expect(confirm).not.toHaveClass("border-t");
       expect(screen.queryByRole("button", { name: label })).toBeNull();
       expect(act).not.toHaveBeenCalled();
 

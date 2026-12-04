@@ -401,7 +401,9 @@ function CaseOver({
       role="alertdialog"
       aria-label={end.confirm}
       data-part="case-over-confirm"
-      className="flex flex-col gap-3 border-t border-hairline pt-3"
+      // No rule of its own: it asks inside the hold's bar, which already
+      // draws one, so two ran parallel (#1137 DESK-02).
+      className="flex flex-col gap-3"
     >
       <p className="m-0 text-body text-ink">{end.confirm}</p>
       <HoldAction
