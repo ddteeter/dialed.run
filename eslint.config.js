@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 
 import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
+import { r2DeleteKeys } from "./eslint/r2-delete-keys.ts";
 import { tableWrites } from "./eslint/table-writes.ts";
 
 /**
@@ -512,6 +513,7 @@ export default tseslint.config(
      * The owner map is `eslint/table-owners.ts`; the rule reads each
      * write's table from its type, follows helpers to their callers, and
      * checks an update's columns where the map lists a column group.
+     * And a list of R2 keys is deleted through `deleteKeys` (#1525).
      */
     files: ["src/**/*.ts", "src/**/*.tsx"],
     plugins: {
@@ -520,6 +522,7 @@ export default tseslint.config(
           "table-writes": tableWrites,
           "batch-guarded": batchGuarded,
           "batch-primary-reads": batchPrimaryReads,
+          "r2-delete-keys": r2DeleteKeys,
         },
       },
     },
@@ -527,6 +530,7 @@ export default tseslint.config(
       "dialed/table-writes": "error",
       "dialed/batch-guarded": "error",
       "dialed/batch-primary-reads": "error",
+      "dialed/r2-delete-keys": "error",
     },
   },
   {
