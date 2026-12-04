@@ -21,6 +21,7 @@ import {
   Sheet,
   SubmitButton,
   useFormSubmit,
+  useIdempotencyKey,
 } from "../../../../ui";
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { DeletionResult } from "../deletion";
@@ -33,7 +34,7 @@ import type { DeletionResult } from "../deletion";
 interface DeleteAccountSeams {
   hasPassword: boolean;
   request: (input: {
-    data: { currentPassword?: string | undefined };
+    data: { currentPassword?: string | undefined; idempotencyKey: string };
   }) => Promise<DeletionResult>;
   /**
   "Continue with Google", for an account with no password (route-wired).
@@ -176,6 +177,9 @@ function DeleteSheet({
   }
 >): JSX.Element {
   const [currentPassword, setCurrentPassword] = useState("");
+  // The press's key (law 8b, #1409): minted as the sheet opens and resent
+  // by every retry of it, so a late copy after Keep schedules nothing.
+  const { idempotencyKey } = useIdempotencyKey();
   const [keep, setKeep] = useState<HTMLButtonElement | undefined>();
   const [confirm, setConfirm] = useState<HTMLButtonElement | undefined>();
   // On the home zone, as every other place that names this day does
@@ -188,7 +192,7 @@ function DeleteSheet({
     // only of one that has one.
     schema: hasPassword ? accountDeletionSchema : accountDeletionInput,
     action: async (values) => {
-      const result = await request({ data: values });
+      const result = await request({ data: { ...values, idempotencyKey } });
       if (result.status === "wrong-password") {
         throw new Refused("currentPassword", CURRENT_PASSWORD_WRONG);
       }

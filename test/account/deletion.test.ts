@@ -1,5 +1,5 @@
 import { eq, like } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { account, session } from "../../src/db/schema-auth";
 import {
@@ -27,6 +27,9 @@ import { purgePublicPagesFor } from "../../src/modules/ops/public-web";
 import { captureException } from "../../src/modules/ops/sentry";
 import { settleOwedEmail } from "../../src/modules/ops/owed-email";
 import { purgeSpy } from "../purge-spy";
+import { beforeNextWriteBatch } from "../before-write-batch";
+import { keyRowsOf } from "../feed/helpers";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { core, fakeMail, owedTo, seedUser } from "../email/helpers";
 
 /**
@@ -168,6 +171,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: "hunter22",
           checkPassword,
           signedInAt: NOW - 86_400,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -230,6 +234,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: "not-it",
           checkPassword,
           signedInAt: NOW,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -258,6 +263,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: "hunter22",
           checkPassword: checks({ status: "limited", until: NOW + 900 }),
           signedInAt: NOW,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -281,6 +287,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: undefined,
           checkPassword,
           signedInAt: NOW,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -305,6 +312,7 @@ describe("requestAccountDeletion", () => {
             currentPassword: undefined,
             checkPassword,
             signedInAt,
+            idempotencyKey: newUlid(),
           },
           fx.effects,
           NOW,
@@ -334,6 +342,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: "hunter22",
           checkPassword,
           signedInAt: NOW - FRESH_SIGN_IN_S - 1,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -361,11 +370,21 @@ describe("requestAccountDeletion", () => {
     };
 
     const first = effectsFor(mail);
-    await requestAccountDeletion(db, request, first.effects, NOW);
+    await requestAccountDeletion(
+      db,
+      { ...request, idempotencyKey: newUlid() },
+      first.effects,
+      NOW,
+    );
     await first.settled();
     const second = effectsFor(mail);
     expect(
-      await requestAccountDeletion(db, request, second.effects, NOW + 86_400),
+      await requestAccountDeletion(
+        db,
+        { ...request, idempotencyKey: newUlid() },
+        second.effects,
+        NOW + 86_400,
+      ),
     ).toStrictEqual({ status: "scheduled", purgeAfter });
     await second.settled();
 
@@ -404,7 +423,9 @@ describe("requestAccountDeletion", () => {
         .where(like(outbox.dedupeKey, `deletion_scheduled:${userId}:%`));
     const ask = async (at: number) => {
       const fx = effectsFor(mail);
-      const result = await requestAccountDeletion(db, request, fx.effects, at);
+      // Each ask is its own press, after the last was kept.
+      const press = { ...request, idempotencyKey: newUlid() };
+      const result = await requestAccountDeletion(db, press, fx.effects, at);
       const owed = await owedNow();
       await fx.settled();
       expect(await keepAsShown(userId)).toBe("kept");
@@ -449,6 +470,7 @@ describe("requestAccountDeletion", () => {
         currentPassword: "hunter22",
         checkPassword: checks({ status: "own" }),
         signedInAt: NOW,
+        idempotencyKey: newUlid(),
       },
       fx.effects,
       NOW,
@@ -487,6 +509,7 @@ describe("requestAccountDeletion", () => {
           currentPassword: "hunter22",
           checkPassword: checks({ status: "own" }),
           signedInAt: NOW,
+          idempotencyKey: newUlid(),
         },
         fx.effects,
         NOW,
@@ -742,6 +765,143 @@ describe("deletionEffectsFromEnv", () => {
 /**
 Keep pressed on the page as it reads now: held to the deletion pending.
 */
+/**
+A runner with a password, and a deletion press of theirs with its key.
+*/
+async function asked(userId: string) {
+  await withPassword(userId);
+  return {
+    userId,
+    currentPassword: "hunter22",
+    checkPassword: checks({ status: "own" }),
+    signedInAt: NOW,
+    idempotencyKey: newUlid(),
+  };
+}
+
+describe("a deletion press, keyed (#1409, design 325)", () => {
+  // `beforeNextWriteBatch` spies on the binding; each test starts clean.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps its key in a row of its own, of kind deletion, naming the day it ends", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const fx = effectsFor(fakeMail());
+
+    await requestAccountDeletion(db, press, fx.effects, NOW);
+    await fx.settled();
+
+    expect(await keyRowsOf(userId)).toStrictEqual([
+      {
+        kind: "deletion",
+        key: press.idempotencyKey,
+        targetId: String(NOW + DELETION_GRACE_S),
+      },
+    ]);
+  });
+
+  it("answers a repeat with the day its key kept, and owes no second email", async () => {
+    const mail = fakeMail();
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const first = effectsFor(mail);
+    await requestAccountDeletion(db, press, first.effects, NOW);
+    await first.settled();
+    const again = effectsFor(mail);
+
+    expect(
+      await requestAccountDeletion(db, press, again.effects, NOW + 60),
+    ).toStrictEqual({
+      status: "scheduled",
+      purgeAfter: NOW + DELETION_GRACE_S,
+    });
+
+    await again.settled();
+    expect(again.keepAlive).not.toHaveBeenCalled();
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it("refuses a late copy after Keep, and schedules nothing", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const fx = effectsFor(fakeMail());
+    await requestAccountDeletion(db, press, fx.effects, NOW);
+    await fx.settled();
+    expect(await keepAsShown(userId)).toBe("kept");
+
+    const late = effectsFor(fakeMail());
+
+    await expect(
+      requestAccountDeletion(db, press, late.effects, NOW),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(await claimOf(userId)).toStrictEqual([]);
+  });
+
+  it("refuses a late copy after Keep and a new request, leaving the new one's day", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const fx = effectsFor(fakeMail());
+    await requestAccountDeletion(db, press, fx.effects, NOW);
+    await fx.settled();
+    expect(await keepAsShown(userId)).toBe("kept");
+    const later = { ...press, idempotencyKey: newUlid() };
+    const next = effectsFor(fakeMail());
+    await requestAccountDeletion(db, later, next.effects, NOW + 86_400);
+    await next.settled();
+
+    const late = effectsFor(fakeMail());
+
+    await expect(
+      requestAccountDeletion(db, press, late.effects, NOW + 86_400),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    const claims = await claimOf(userId);
+    expect(claims.map((claim) => claim.purgeAfter)).toStrictEqual([
+      NOW + 86_400 + DELETION_GRACE_S,
+    ]);
+  });
+
+  it("checks the password again before it answers a repeat", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const fx = effectsFor(fakeMail());
+    await requestAccountDeletion(db, press, fx.effects, NOW);
+    await fx.settled();
+
+    const wrong = { ...press, checkPassword: checks({ status: "wrong" }) };
+    const again = effectsFor(fakeMail());
+
+    expect(
+      await requestAccountDeletion(db, wrong, again.effects, NOW),
+    ).toStrictEqual({ status: "wrong-password" });
+  });
+
+  it("answers the day a copy of the same press asked for while it was on its way", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const twin = effectsFor(fakeMail());
+    const window = beforeNextWriteBatch(async () => {
+      await requestAccountDeletion(db, press, twin.effects, NOW);
+    });
+    const fx = effectsFor(fakeMail());
+
+    expect(
+      await requestAccountDeletion(db, press, fx.effects, NOW + 60),
+    ).toStrictEqual({
+      status: "scheduled",
+      purgeAfter: NOW + DELETION_GRACE_S,
+    });
+
+    expect(window.fired()).toBe(true);
+    await twin.settled();
+    expect(fx.keepAlive).not.toHaveBeenCalled();
+    expect(await claimOf(userId)).toHaveLength(1);
+  });
+});
+
 async function keepAsShown(userId: string) {
   const pending = await pendingDeletionOf(db, userId);
   return keepAccount(db, userId, pending?.purgeAfter ?? 0);

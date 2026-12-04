@@ -335,6 +335,7 @@ describe("every other retraction deletes the public copy", () => {
             currentPassword: undefined,
             checkPassword: vi.fn(),
             signedInAt: nowSeconds(),
+            idempotencyKey: newUlid(),
           },
           {
             keepAlive: quiet,

@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import {
+  accountDeletionInput,
   changeEmailSchema,
   requestAccessSchema,
   themeChoiceSchema,
@@ -85,6 +86,15 @@ export const requestAccessInput = requestAccessSchema.extend({
  * later request's.
  */
 export const changeEmailPress = changeEmailSchema.extend(idempotentPress.shape);
+
+/**
+ * ACC-9's Delete my account as the server takes it: the sheet's field and
+ * the press's key (law 8b, #1409), so a late copy after Keep schedules
+ * nothing.
+ */
+export const accountDeletionPress = accountDeletionInput.extend(
+  idempotentPress.shape,
+);
 
 /**
 One request or one code, by id — D7's row actions.

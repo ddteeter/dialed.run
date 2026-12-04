@@ -10,6 +10,7 @@ import {
   newInviteSchema,
   requestAccessInput,
   resendInput,
+  accountDeletionPress,
   changeEmailPress,
   claimUsernamePress,
   codeRevisionInput,
@@ -269,6 +270,35 @@ describe("keepMyAccountInput (#1408)", () => {
     for (const purgeAfter of [undefined, -1, 1.5]) {
       expect(keepMyAccountInput.safeParse({ purgeAfter }).success).toBe(false);
     }
+  });
+});
+
+describe("accountDeletionPress (#1409)", () => {
+  it("takes the sheet's password and the press's key", () => {
+    expect(
+      accountDeletionPress.parse({
+        currentPassword: "typed-one",
+        idempotencyKey: "press-1",
+      }),
+    ).toStrictEqual({
+      currentPassword: "typed-one",
+      idempotencyKey: "press-1",
+    });
+  });
+
+  it("takes a key alone, for an account with no password", () => {
+    expect(
+      accountDeletionPress.parse({ idempotencyKey: "press-1" }),
+    ).toStrictEqual({ idempotencyKey: "press-1" });
+  });
+
+  it("refuses a press that carries no key", () => {
+    expect(
+      accountDeletionPress.safeParse({ currentPassword: "typed-one" }).success,
+    ).toBe(false);
+    expect(accountDeletionPress.safeParse({ idempotencyKey: "" }).success).toBe(
+      false,
+    );
   });
 });
 
