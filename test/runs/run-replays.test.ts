@@ -1,7 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { idempotencyKeys, imports, runs } from "../../src/db/schema-core";
+import {
+  idempotencyKeys,
+  imports,
+  rateLimits,
+  runs,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -49,6 +54,19 @@ const draft = {
   indoor: true,
 } as const;
 
+async function manualRunsCounted(userId: string): Promise<number | undefined> {
+  const [row] = await db()
+    .select({ count: rateLimits.count })
+    .from(rateLimits)
+    .where(
+      and(
+        eq(rateLimits.kind, "manual-run-runner"),
+        eq(rateLimits.subject, userId),
+      ),
+    );
+  return row?.count;
+}
+
 async function runsOf(userId: string) {
   return db().select({ id: runs.id }).from(runs).where(eq(runs.userId, userId));
 }
@@ -87,6 +105,19 @@ describe("a run logged by hand, keyed", () => {
     ).rejects.toStrictEqual(changedSinceLoaded());
 
     expect(await runsOf(userId)).toStrictEqual([]);
+  });
+
+  it("counts a late copy after the run's Delete against nothing, since its key's row answers it first", async () => {
+    const userId = await runner();
+    const key = newUlid();
+    const made = await createManualRun(db(), userId, draft, key);
+    await deleteRun(db(), userId, made.id, quiet, purgeNothing);
+
+    await expect(
+      createManualRun(db(), userId, draft, key),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+
+    expect(await manualRunsCounted(userId)).toBe(1);
   });
 
   it("refuses a late copy of a run made before the deploy, its key only on its row, after its Delete", async () => {

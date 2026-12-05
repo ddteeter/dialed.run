@@ -160,10 +160,9 @@ async function repeatedRequest(
   keptDate: string | undefined,
 ): Promise<DeletionResult> {
   const pending = await pendingDeletionOf(db, userId);
-  const purgeAfter = pending?.purgeAfter;
-  if (purgeAfter === undefined || String(purgeAfter) !== keptDate) {
-    throw changedSinceLoaded();
-  }
+  // The key names the date as text; no key reads as NaN, which no date is.
+  const purgeAfter = Number(keptDate);
+  if (pending?.purgeAfter !== purgeAfter) throw changedSinceLoaded();
   return { status: "scheduled", purgeAfter };
 }
 

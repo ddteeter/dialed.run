@@ -12,6 +12,7 @@ import {
   importGarminActivity,
 } from "../../src/modules/runs/garmin/service";
 import type { ImportJob } from "../../src/modules/runs/queue-messages";
+import { ImportUploadError } from "../../src/modules/runs/upload-limits";
 import { oweInCore } from "../../src/modules/ops/outbox";
 import { oweImportFileDeleteInCore } from "../queue-fakes";
 import {
@@ -415,13 +416,15 @@ describe("importGarminActivity", () => {
     const userId = newUlid();
     const stub = garminStub({ fit: new ArrayBuffer(0) });
     const { deps } = importDeps(userId, stub);
-    // An empty file is refused by the upload rule itself, not a race.
+    // An empty file is refused by the upload rule itself, not a race: the
+    // refusal itself comes back, and no import answers the press's key.
     await expect(
       importGarminActivity(deps(), userId, {
         activityId: "10",
         idempotencyKey: newUlid(),
       }),
-    ).rejects.toThrow();
+    ).rejects.toBeInstanceOf(ImportUploadError);
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
   });
 });
 

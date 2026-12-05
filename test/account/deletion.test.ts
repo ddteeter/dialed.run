@@ -9,7 +9,7 @@ import {
   stravaRevocations,
   userProfiles,
 } from "../../src/db/schema-core";
-import { waitUntil } from "../../src/env";
+import { env, waitUntil } from "../../src/env";
 import { DELETION_GRACE_S } from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
@@ -810,6 +810,7 @@ describe("a deletion press, keyed (#1409, design 325)", () => {
     await requestAccountDeletion(db, press, first.effects, NOW);
     await first.settled();
     const again = effectsFor(mail);
+    const batch = vi.spyOn(env.DIALED_CORE, "batch");
 
     expect(
       await requestAccountDeletion(db, press, again.effects, NOW + 60),
@@ -819,6 +820,8 @@ describe("a deletion press, keyed (#1409, design 325)", () => {
     });
 
     await again.settled();
+    // Its key's row answers it before the request's batch is sent at all.
+    expect(batch).not.toHaveBeenCalled();
     expect(again.keepAlive).not.toHaveBeenCalled();
     expect(mail.sent).toHaveLength(1);
   });
