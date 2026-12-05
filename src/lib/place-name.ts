@@ -47,6 +47,7 @@ const US_STATES: Readonly<Record<string, string>> = {
   maine: "ME",
   maryland: "MD",
   massachusetts: "MA",
+  // measures-door -- Michigan's state code, not a distance unit
   michigan: "MI",
   minnesota: "MN",
   mississippi: "MS",

@@ -79,7 +79,8 @@ to read.
 **No general check:** a filter that is too narrow (#1262), a race between two
 operators (#1205), unwritten catalogue rules (#380, #881, #1211, #1263),
 Unicode folds (#375, #407), browser or password-manager behaviour (#1253,
-#1260), wording and a11y judgment (#1113, #1117–#1128, #1315), unreproduced
+#1260), wording and a11y judgment (#1113, #1117–#1128, #1315; #1124's measure
+rows now have `dialed/measures-door`, design 339), unreproduced
 flakes (#552, #597, #826), a time anchored to the wrong event (#1220, #1218
 D13), a two-system step with no record that its second half landed (#1359), a
 float tolerance on ratios (the Call stack, fixed). Config that lives only in

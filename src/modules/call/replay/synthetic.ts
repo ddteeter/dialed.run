@@ -199,6 +199,7 @@ export interface Persona {
 const SPECS: readonly PersonaSpec[] = [
   {
     name: "runs-cold",
+    // measures-door -- a replay persona's description, in stored degrees
     truth: "dialed in the kit for a feel 4.4° colder than the forecast",
     runs: 60,
     needOffsetC: -2 * THERMAL_LEVEL_C,
@@ -207,6 +208,7 @@ const SPECS: readonly PersonaSpec[] = [
   },
   {
     name: "runs-warm",
+    // measures-door -- a replay persona's description, in stored degrees
     truth: "dialed in the kit for a feel 4.4° warmer than the forecast",
     runs: 60,
     needOffsetC: 2 * THERMAL_LEVEL_C,
@@ -222,6 +224,7 @@ const SPECS: readonly PersonaSpec[] = [
   },
   {
     name: "one-band",
+    // measures-door -- a replay persona's description, in stored degrees
     truth: "every verdict in the 10° band (O6)",
     runs: 40,
     needOffsetC: 0,
@@ -237,6 +240,7 @@ const SPECS: readonly PersonaSpec[] = [
   },
   {
     name: "flagged",
+    // measures-door -- a replay persona's description, in stored degrees
     truth:
       "the long sleeve is flagged too much, and the run a bit warm, above 10°",
     runs: 40,

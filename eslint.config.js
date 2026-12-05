@@ -9,6 +9,7 @@ import tseslint from "typescript-eslint";
 import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
 import { inListBounded } from "./eslint/in-list-bounded.ts";
+import { measuresDoor } from "./eslint/measures-door.ts";
 import { r2DeleteKeys } from "./eslint/r2-delete-keys.ts";
 import { tableWrites } from "./eslint/table-writes.ts";
 
@@ -571,9 +572,10 @@ export default tseslint.config(
      * The owner map is `eslint/table-owners.ts`; the rule reads each
      * write's table from its type, follows helpers to their callers, and
      * checks an update's columns where the map lists a column group.
-     * And a list of R2 keys is deleted through `deleteKeys` (#1525), and
-     * an IN list read at run time is chunked, a subquery, or states what
-     * caps it (#1584).
+     * And a list of R2 keys is deleted through `deleteKeys` (#1525), an
+     * IN list read at run time is chunked, a subquery, or states what caps
+     * it (#1584), and a measure's text comes from the measures door
+     * (design 339).
      */
     files: ["src/**/*.ts", "src/**/*.tsx"],
     plugins: {
@@ -584,6 +586,7 @@ export default tseslint.config(
           "batch-primary-reads": batchPrimaryReads,
           "r2-delete-keys": r2DeleteKeys,
           "in-list-bounded": inListBounded,
+          "measures-door": measuresDoor,
         },
       },
     },
@@ -593,6 +596,7 @@ export default tseslint.config(
       "dialed/batch-primary-reads": "error",
       "dialed/r2-delete-keys": "error",
       "dialed/in-list-bounded": "error",
+      "dialed/measures-door": "error",
     },
   },
   {

@@ -4,7 +4,9 @@
  *
  *     // <marker> -- <reason, MIN_REASON characters or more>
  *
- * carried on over more `//` lines if it is long. A marker the rule never
+ * carried on over more `//` lines if it is long. Among JSX children,
+ * where a `//` line would be text, it is a comment child instead:
+ * `{/* <marker> -- <reason> *\/}`. A marker the rule never
  * leaned on is reported, so a reason cannot outlive its site.
  */
 import type { Rule } from "eslint";
@@ -37,13 +39,14 @@ function linesOf(sourceFile: ts.SourceFile): readonly string[] {
 /**
  * What a line says if it is a `//` comment and nothing else, or the `?`
  * or `:` of a conditional and then one, where prettier puts the comment
- * on a branch: `? // batch-unguarded -- …`.
+ * on a branch: `? // batch-unguarded -- …`. Or a JSX comment child alone
+ * on its line: `{/* measures-door -- … *\/}`.
  */
 function commentOn(line: string | undefined): string | undefined {
-  const trimmed = line?.trim().replace(/^[?:]\s*/u, "");
-  return trimmed?.startsWith("//") === true
+  const trimmed = line?.trim().replace(/^[?:]\s*/u, "") ?? "";
+  return trimmed.startsWith("//")
     ? trimmed.slice(2).trim()
-    : undefined;
+    : /^\{\/\*(.*)\*\/\}$/u.exec(trimmed)?.[1]?.trim();
 }
 
 /**
