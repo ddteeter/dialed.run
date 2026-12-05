@@ -233,6 +233,7 @@ async function screenOne(
     {
       scope: photo.scope,
       photoId: photo.photoId,
+      photoKey: photo.photoKey,
       bytes,
       contentType: contentTypeOf(object),
     },

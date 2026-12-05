@@ -322,6 +322,7 @@ export async function uploadItemPhoto(
     {
       scope: "garment",
       photoId: itemId,
+      photoKey: keyPrefix,
       bytes: original,
       contentType: "image/jpeg",
     },

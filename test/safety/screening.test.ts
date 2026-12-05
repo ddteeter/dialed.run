@@ -544,6 +544,8 @@ describe("a garment row with nothing to screen", () => {
           scope: "garment",
           photoId: "g-1",
           objectKey: "garments/u/g/original.jpg",
+          // And the version, which its verdict is held to.
+          photoKey: "garments/u/g",
         },
       ],
     );

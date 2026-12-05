@@ -9,7 +9,12 @@ import {
   vi,
 } from "vitest";
 
-import { entryPhotos, wardrobeItems } from "../../src/db/schema-core";
+import {
+  entryPhotos,
+  photoScreenings,
+  reviewQueue,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
@@ -362,9 +367,17 @@ describe("when a photo cannot be screened", () => {
  * mistake the sweep itself made — `photo_key` on a garment names a
  * version prefix, and the prefix is no object.
  */
-async function pendingGarment(): Promise<{ itemId: string }> {
+async function pendingGarment(): Promise<{ userId: string; itemId: string }> {
   const userId = await makeUser();
   const itemId = await makeItem({ userId });
+  await replacePhoto(userId, itemId);
+  return { userId, itemId };
+}
+
+/**
+A new version of the garment's photo, left `pending` by a classifier that is down.
+*/
+async function replacePhoto(userId: string, itemId: string): Promise<void> {
   await uploadItemPhoto(
     core(),
     userId,
@@ -373,7 +386,34 @@ async function pendingGarment(): Promise<{ itemId: string }> {
     "image/jpeg",
     unavailable,
   );
-  return { itemId };
+}
+
+/**
+ * A classifier that answers `verdict` only after the runner has replaced
+ * the photo it was asked about, and `then` has run: a sweep's verdict
+ * landing on a garment that holds another version now.
+ */
+function answersAfterAReplace(
+  garment: { userId: string; itemId: string },
+  verdict: Classify,
+  then: () => Promise<void> = () => Promise.resolve(),
+): Classify {
+  return async (params) => {
+    await replacePhoto(garment.userId, garment.itemId);
+    await then();
+    return verdict(params);
+  };
+}
+
+async function screeningsOf(itemId: string): Promise<number> {
+  return core().$count(photoScreenings, eq(photoScreenings.photoId, itemId));
+}
+
+async function reviewsOf(itemId: string) {
+  return core()
+    .select({ source: reviewQueue.source, status: reviewQueue.status })
+    .from(reviewQueue)
+    .where(eq(reviewQueue.subjectId, itemId));
 }
 
 /**
@@ -435,6 +475,62 @@ describe("a garment photo in the sweep", () => {
     const report = await retryPendingScreenings(explicit, []);
     expect(report).toMatchObject({ considered: 1, flagged: 1 });
     expect(await visibilityOf(itemId)).toBe("hidden_pending_review");
+  });
+
+  it("leaves a replaced photo pending when a pass for the one before lands late", async () => {
+    const garment = await pendingGarment();
+    // The new version has waited a day: its own stuck row is open.
+    const stuckRow = async () => {
+      await core().insert(reviewQueue).values({
+        id: newUlid(),
+        subjectType: "garment",
+        subjectId: garment.itemId,
+        source: "unscreened",
+        status: "pending",
+        createdAt: nowSeconds(),
+      });
+    };
+
+    await retryPendingScreenings(
+      answersAfterAReplace(garment, clean, stuckRow),
+      [],
+    );
+
+    expect(await visibilityOf(garment.itemId)).toBe("pending");
+    expect(await screeningsOf(garment.itemId)).toBe(0);
+    expect(await reviewsOf(garment.itemId)).toEqual([
+      { source: "unscreened", status: "pending" },
+    ]);
+  });
+
+  it("neither hides nor queues a replaced photo when a flag for the one before lands late", async () => {
+    const garment = await pendingGarment();
+
+    await retryPendingScreenings(answersAfterAReplace(garment, explicit), []);
+
+    expect(await visibilityOf(garment.itemId)).toBe("pending");
+    expect(await screeningsOf(garment.itemId)).toBe(0);
+    expect(await reviewsOf(garment.itemId)).toEqual([]);
+  });
+
+  it("still settles a stuck row when the version it passes is the one the garment holds", async () => {
+    const { itemId } = await pendingGarment();
+    await core().insert(reviewQueue).values({
+      id: newUlid(),
+      subjectType: "garment",
+      subjectId: itemId,
+      source: "unscreened",
+      status: "pending",
+      createdAt: nowSeconds(),
+    });
+
+    await retryPendingScreenings(clean, []);
+
+    expect(await visibilityOf(itemId)).toBe("pass");
+    expect(await screeningsOf(itemId)).toBe(1);
+    expect(await reviewsOf(itemId)).toEqual([
+      { source: "unscreened", status: "approved" },
+    ]);
   });
 
   it("defers one whose original is missing, and says so", async () => {

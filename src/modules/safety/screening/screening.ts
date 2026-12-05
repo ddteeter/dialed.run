@@ -78,6 +78,12 @@ export interface PhotoToScreen {
   `entry_photos.id`, or `wardrobe_items.id` for a garment photo.
   */
   photoId: string;
+  /**
+   * A garment's `photo_key`, the version `bytes` are of. A garment keeps
+   * its id when its runner replaces the photo, so the verdict is held to
+   * this version: one that lands after a replace writes nothing.
+   */
+  photoKey?: string | undefined;
   bytes: Uint8Array;
   contentType: string;
 }
@@ -235,7 +241,7 @@ async function screenAndRecord(
     // request hid while the classifier answered stays as they left it (C6), and
     // one deleted since has no row; the screening, the Review row and the
     // notice beside it each hold to the photo for themselves (design 278)
-    visibilityWrite(photo.scope, photo.photoId, decision),
+    visibilityWrite(photo, decision),
     ...queueWritesFor(photo, decision),
     ...told,
   ]);
@@ -290,7 +296,9 @@ function screeningInsert(
     ),
     createdAt: sql<number>`${now}`.as(into.createdAt.name),
   };
-  const { table, where } = photoRow(photo.scope, photo.photoId);
+  const { table, where } = photoRow(photo.scope, photo.photoId, {
+    photoKey: photo.photoKey,
+  });
   return db()
     .insert(photoScreenings)
     .select(db().select(row).from(table).where(where));
@@ -298,15 +306,19 @@ function screeningInsert(
 
 /**
  * A photo's own row, as the table that holds it and the condition that
- * picks it out: an entry photo's row, or a garment that still has a photo.
- * With `whilePending`, only while that row still waits on its screening.
+ * picks it out: an entry photo's row, or a garment that still has a photo
+ * — with `photoKey`, still that version of it. With `whilePending`, only
+ * while that row still waits on its screening.
  * The one place both conditions are written, for every statement held to
  * the photo still being there (designs 157, 278).
  */
 function photoRow(
   scope: PhotoScope,
   photoId: string,
-  { whilePending = false } = {},
+  {
+    whilePending = false,
+    photoKey,
+  }: { whilePending?: boolean; photoKey?: string | undefined } = {},
 ): {
   table: typeof entryPhotos | typeof wardrobeItems;
   where: SQL | undefined;
@@ -324,7 +336,9 @@ function photoRow(
     table: wardrobeItems,
     where: and(
       eq(wardrobeItems.id, photoId),
-      isNotNull(wardrobeItems.photoKey),
+      photoKey === undefined
+        ? isNotNull(wardrobeItems.photoKey)
+        : eq(wardrobeItems.photoKey, photoKey),
       whilePending ? eq(wardrobeItems.visibility, "pending") : undefined,
     ),
   };
@@ -337,10 +351,17 @@ function photoRow(
  * gets no Review row and no notice.
  */
 export function photoStillThere(
-  photo: Readonly<{ scope: PhotoScope; photoId: string }>,
+  photo: Readonly<{
+    scope: PhotoScope;
+    photoId: string;
+    photoKey?: string | undefined;
+  }>,
   options?: { whilePending?: boolean },
 ): SQL {
-  const { table, where } = photoRow(photo.scope, photo.photoId, options);
+  const { table, where } = photoRow(photo.scope, photo.photoId, {
+    ...options,
+    photoKey: photo.photoKey,
+  });
   return exists(
     db()
       .select({ one: sql`1` })
@@ -419,7 +440,7 @@ function queueWritesFor(photo: PhotoToScreen, decision: ScreenDecision) {
       settleOpenReviews(
         db(),
         queueSubjectOf[photo.scope],
-        [photo.photoId],
+        stillScreened(photo),
         "screening",
         { as: "approved", onlyFrom: stuckSources },
       ),
@@ -436,6 +457,18 @@ function queueWritesFor(photo: PhotoToScreen, decision: ScreenDecision) {
       { onlyIf: photoStillThere(photo) },
     ),
   ];
+}
+
+/**
+ * The photo's id while it is still the photo screened: for a garment,
+ * while it holds the version the bytes are of. What a pass settles, so a
+ * late one leaves alone the stuck row of a photo it never saw.
+ */
+function stillScreened(photo: PhotoToScreen) {
+  const { table, where } = photoRow(photo.scope, photo.photoId, {
+    photoKey: photo.photoKey,
+  });
+  return db().select({ id: table.id }).from(table).where(where);
 }
 
 /**
@@ -463,18 +496,14 @@ const outcomeOf: Record<ScreenDecision, ScreenOutcome> = {
  * look", and a separate `flagged` value would be a second name for it that
  * some query would eventually forget to check.
  */
-function visibilityWrite(
-  scope: PhotoScope,
-  photoId: string,
-  decision: ScreenDecision,
-) {
+function visibilityWrite(photo: PhotoToScreen, decision: ScreenDecision) {
   // `review` publishes. That is the band's whole point: the runner is not
   // charged for our uncertainty, and the reviewer looks at a photo that is
   // already live rather than at one being held for them.
   const status = decision === "flag" ? "hidden_pending_review" : "pass";
-  return scope === "entry"
-    ? entryVisibilityWrite(photoId, status)
-    : garmentVisibilityWrite(photoId, status);
+  return photo.scope === "entry"
+    ? entryVisibilityWrite(photo.photoId, status)
+    : garmentVisibilityWrite(photo, status);
 }
 
 /**
@@ -505,27 +534,33 @@ function updateWhilePending<TTable extends SQLiteTable>(
   values: SQLiteUpdateSetSource<TTable>,
   [idColumn, statusColumn]: [SQLiteColumn, SQLiteColumn],
   photoId: string,
+  andAlso?: SQL,
 ) {
   return db()
     .update(table)
     .set(values)
-    .where(and(eq(idColumn, photoId), eq(statusColumn, "pending")));
+    .where(and(eq(idColumn, photoId), eq(statusColumn, "pending"), andAlso));
 }
 
 /**
  * Over `pending` only, as for an entry photo (design 157): a garment photo
  * held as a copy of a removed image (D-147) waits for a person, and a
- * verdict landing late must not clear it.
+ * verdict landing late must not clear it. And only while the garment
+ * holds the version screened: a verdict on the photo a runner replaced
+ * says nothing of the new one, which waits for its own.
  */
 function garmentVisibilityWrite(
-  photoId: string,
+  photo: PhotoToScreen,
   status: "hidden_pending_review" | "pass",
 ) {
   return updateWhilePending(
     wardrobeItems,
     { visibility: status },
     [wardrobeItems.id, wardrobeItems.visibility],
-    photoId,
+    photo.photoId,
+    photo.photoKey === undefined
+      ? undefined
+      : eq(wardrobeItems.photoKey, photo.photoKey),
   );
 }
 
@@ -538,6 +573,10 @@ export interface PendingPhoto {
    * the prefix of a version (`garmentOriginalKey`).
    */
   objectKey: string;
+  /**
+  A garment's `photo_key` as read: the version `objectKey` is of.
+  */
+  photoKey?: string;
   /**
    * When it was uploaded, in unix seconds, read from the ULID the upload
    * minted (D-157): an entry photo's id, a garment photo's version. No
@@ -625,6 +664,7 @@ export function pendingGarmentFrom(row: {
           // The original the runner sent, as the upload screens it: the
           // row names a version, and a version is a prefix, not an object.
           objectKey: garmentOriginalKey(row.photoKey),
+          photoKey: row.photoKey,
           // A replaced photo is a new version, so its day starts again.
           uploadedAt: ulidSeconds(garmentVersionId(row.photoKey)),
         },
