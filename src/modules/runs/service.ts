@@ -19,9 +19,9 @@ import type { PrimaryCoreDb } from "../../env";
 import { outfitEntries, runs, userProfiles } from "../../db/schema-core";
 import { roundCoordinate } from "../../lib/coords";
 import { ControlRefusal } from "../../lib/control-refusal";
-import { calendarDay } from "../../lib/dates";
+import { calendarDay, runZoneOf } from "../../lib/dates";
 import { readInChunks } from "../../lib/chunked";
-import type { ManualSky, RunDraft } from "../../lib/contracts";
+import type { Conditions, ManualSky, RunDraft } from "../../lib/contracts";
 import { newUlid, ulidSchema } from "../../lib/ids";
 import type { Ulid } from "../../lib/ids";
 import type { CoreDb } from "./core-db";
@@ -328,14 +328,13 @@ export async function countRuns(db: CoreDb, userId: string): Promise<number> {
  * the zone the run's date is written in. Manual conditions included — a
  * runner who set a band sees it — and marked, so they read "SET BY YOU".
  */
-export interface RunConditions {
+export interface RunConditions extends Required<Pick<Conditions, "timeZone">> {
   tempC: number;
   feelsLikeC: number;
   humidity: number;
   windKph: number;
   precipMm: number;
   condition: string;
-  timeZone: string | undefined;
   isSetByYou: boolean;
   /**
    * The sky the runner picked in R2b, when they set the conditions and
@@ -433,7 +432,7 @@ function summaryOf(
     entryId: entry?.id,
     hasVerdict: entry?.verdict != undefined,
     verdict: entry?.verdict ?? undefined,
-    clockZone: conditions?.timeZone ?? homeZone,
+    clockZone: runZoneOf(conditions?.timeZone, homeZone),
   };
 }
 
@@ -633,7 +632,7 @@ async function cutMonthOf(
     before.filter((run) =>
       isInMonth({
         startedAt: run.startedAt,
-        clockZone: conditions.get(run.id)?.timeZone ?? home.homeZone,
+        clockZone: runZoneOf(conditions.get(run.id)?.timeZone, home.homeZone),
       }),
     ).length;
   return { month, count };

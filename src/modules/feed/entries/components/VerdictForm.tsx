@@ -11,7 +11,7 @@ import type {
   VerdictValue,
   WritableAudience,
 } from "../../../../lib/contracts";
-import { dayLabel, viewerClockLabel } from "../../../../lib/dates";
+import { dayLabel, runZoneOf, viewerClockLabel } from "../../../../lib/dates";
 import { runsLabel } from "../../../../lib/runs-label";
 import type { BandRun } from "../band-runs";
 import { BackToRun } from "../../attach/components/BackToRun";
@@ -319,7 +319,7 @@ function clockOf(
   entry: Entry,
   homeZone: string | undefined,
 ): string | undefined {
-  return entry.conditions?.timeZone ?? homeZone;
+  return runZoneOf(entry.conditions?.timeZone, homeZone);
 }
 
 /**

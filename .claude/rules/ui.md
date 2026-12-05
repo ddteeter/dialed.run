@@ -133,6 +133,26 @@ measure on a page (the export's column notes, Michigan's "MI") says why on
 the line before: `// measures-door -- <reason, 20+ characters>`, or
 `{/* measures-door -- … */}` in JSX.
 
+## A run's day comes through one door
+
+A run is dated where it was run: its observation's zone, else its
+runner's saved zone, else UTC (R-96; #925). `runZoneOf` and `runDayOf`
+in `src/lib/dates.ts` hold that rule, and `dialed/run-zone` (design 338)
+holds every screen to them:
+
+- The observed zone (the `timeZone` of `Conditions` or the weather
+  reading, and of any type that takes it from them) is read only as a
+  door's observed-zone argument, or copied into another such `timeZone`.
+  Not `conditions?.timeZone ?? homeZone`: that is the door, copied.
+- The device's zone is asked only in `lib/dates`: no `Intl.DateTimeFormat`
+  or `Date#toLocale…String` without a `timeZone`, and no
+  `deviceTimeZone()`, anywhere else.
+- The door's runner zone is never `undefined` or `null`: hand it the
+  runner's saved zone (`viewerZone(db, userId).homeZone` for their own runs).
+
+A time that is not a run's opts out on the line before its statement:
+`// run-zone -- <whose time this is, 20+ characters>`.
+
 ## Components and mutation testing
 
 A component never imports a server function (root CLAUDE.md); it takes one as
