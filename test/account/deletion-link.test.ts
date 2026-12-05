@@ -30,6 +30,7 @@ import {
 } from "../../src/modules/account/data/deletion-link";
 import { issueEmailLink } from "../../src/modules/account/verification/email-links";
 import { env } from "../../src/env";
+import { inDeviceZone } from "../../src/modules/notifications";
 import { beforeNextWrite } from "../before-write-batch";
 import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
 
@@ -218,6 +219,17 @@ describe("sendDeletionLink (round 64 #372)", () => {
     const mail = fakeMail();
     await sendDeletionLink(db, pressFor(userId), mail, at);
     expect(mail.sent[0]?.text).toContain("until Thu, Jan 7.");
+  });
+
+  it("never names the day on the operator's device zone (#1110)", async () => {
+    // The Desk presses send, so the request's zone cookie is the operator's.
+    const { userId } = await closedRunner();
+    const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_LINK_TTL_S;
+    const mail = fakeMail();
+    await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+      sendDeletionLink(db, pressFor(userId), mail, at),
+    );
+    expect(mail.sent[0]?.text).toContain("until Fri, Jan 8.");
   });
 
   it("says the account without a handle for a runner who has none", async () => {
@@ -554,6 +566,18 @@ describe("readDeletionLanding (opening the link spends nothing)", () => {
     expect(await usedAtOfLink()).toBeUndefined();
   });
 
+  it("says its day on the device's zone for a runner with no place (#1110)", async () => {
+    // The runner opens the link from their email, on their own device.
+    const { userId } = await closedRunner();
+    const token = await sentToken(userId);
+    const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_GRACE_S;
+    expect(
+      await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+        readDeletionLanding(db, token, at),
+      ),
+    ).toMatchObject({ day: "Thu, Jan 7" });
+  });
+
   it("says its day on the runner's home zone (owner, 2026-11-27)", async () => {
     const { userId } = await closedRunner({ timeZone: "Pacific/Honolulu" });
     const token = await sentToken(userId);
@@ -852,6 +876,17 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
         closedUnder18At: NOW,
       },
     ]);
+  });
+
+  it("never names the day on the operator's device zone (#1110)", async () => {
+    const { userId } = await closedRunner();
+    const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_GRACE_S;
+    const closure = await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+      ageClosure(db, userId, true, at),
+    );
+    expect(closure.email?.payload.email.template).toMatchObject({
+      day: "Fri, Jan 8",
+    });
   });
 
   it("names no handle for a runner who has none", async () => {

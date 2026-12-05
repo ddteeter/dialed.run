@@ -20,5 +20,8 @@ export {
 export type { BellState } from "./bell-state";
 // The follow rows naming a runner, for the writes that take a handle away.
 export { followRowsNaming, followRowsOpeningWith } from "./follow-rows";
-// The viewer's own clock, for account and this module (design 173).
-export { viewerZone } from "./viewer-zone";
+// The viewer's own clock, for account and this module (design 173), and
+// the place's alone, for a time the Desk writes about a runner (#1110).
+export { homeZoneOnly, viewerZone } from "./viewer-zone";
+// The request's device zone, which the Worker entry scopes (#1110).
+export { inDeviceZone } from "./device-zone";

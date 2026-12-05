@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 
 import { THEME_HEAD_SCRIPT } from "../lib/browser/theme";
+import { ZONE_HEAD_SCRIPT } from "../lib/browser/time-zone";
 import { ZOD_JITLESS_SCRIPT } from "../lib/browser/zod-jitless";
 import { signedInOffTheOpenWeb } from "../lib/open-web";
 import { confirmEmailOnRefusal } from "../modules/account/verification/components/ConfirmEmailSheet";
@@ -113,9 +114,12 @@ export const Route = createRootRoute({
     // is not a CSP report on every page view (OPS-8, lib/browser/zod-jitless).
     // The device's theme on the root before anything paints (design 185,
     // lib/browser/theme): "cached on the device so the first paint is right".
+    // The device's zone into a cookie, for the server to read a runner's
+    // own times on until they set a place (#1110, lib/browser/time-zone).
     scripts: [
       { children: ZOD_JITLESS_SCRIPT },
       { children: THEME_HEAD_SCRIPT },
+      { children: ZONE_HEAD_SCRIPT },
     ],
   }),
   // O0 before anything else, on every navigation (round 26 #7): the one

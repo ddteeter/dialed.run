@@ -3,11 +3,17 @@ import { describe, expect, it } from "vitest";
 import { userProfiles } from "../../src/db/schema-core";
 import { coreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
-import { viewerZone } from "../../src/modules/notifications";
+import {
+  homeZoneOnly,
+  inDeviceZone,
+  viewerZone,
+} from "../../src/modules/notifications";
+import { requestDeviceZone } from "../../src/modules/notifications/device-zone";
 
 /**
- * A viewer's clock is their home place's zone and nothing else (R-96 (3),
- * design 173): no run fallback, no browser.
+ * A viewer's clock is their home place's zone, else the zone their device
+ * wrote into its cookie (#1110), else none (R-96 (3), design 173): never a
+ * run's. The Desk's reads take the place alone.
  */
 async function profileWith(timeZone?: string): Promise<string> {
   const userId = newUlid();
@@ -54,3 +60,82 @@ describe("viewerZone", () => {
     });
   });
 });
+
+describe("viewerZone: the device's zone where there is no place (#1110)", () => {
+  const COOKIE = "theme=dark; dialed_tz=America%2FDenver; d1b=x";
+
+  it("reads the request's device zone when the place is still owed", async () => {
+    const userId = await profileWith();
+    expect(
+      await inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
+    ).toStrictEqual({ homeZone: "America/Denver" });
+  });
+
+  it("reads the device zone for a runner with no profile row yet", async () => {
+    const userId = newUlid();
+    expect(
+      await inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
+    ).toStrictEqual({ homeZone: "America/Denver" });
+  });
+
+  it("keeps the place's zone over the device's", async () => {
+    const userId = await profileWith("Asia/Tokyo");
+    expect(
+      await inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
+    ).toStrictEqual({ homeZone: "Asia/Tokyo" });
+  });
+
+  it("is owed in a request whose browser wrote no zone", async () => {
+    const userId = await profileWith();
+    expect(
+      await inDeviceZone("theme=dark", () => viewerZone(coreDb(), userId)),
+    ).toStrictEqual({ homeZone: undefined });
+    expect(
+      await inDeviceZone(new Headers().get("cookie"), () =>
+        viewerZone(coreDb(), userId),
+      ),
+    ).toStrictEqual({ homeZone: undefined });
+  });
+
+  it("is owed outside a request: a cron or a queue has no device", async () => {
+    const userId = await profileWith();
+    expect(requestDeviceZone()).toBeUndefined();
+    expect(await viewerZone(coreDb(), userId)).toStrictEqual({
+      homeZone: undefined,
+    });
+  });
+
+  it("holds each request's zone apart while both are in flight", async () => {
+    const userId = await profileWith();
+    const [denver, tokyo] = await Promise.all([
+      inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
+      inDeviceZone("dialed_tz=Asia%2FTokyo", () =>
+        viewerZone(coreDb(), userId),
+      ),
+    ]);
+    expect(denver).toStrictEqual({ homeZone: "America/Denver" });
+    expect(tokyo).toStrictEqual({ homeZone: "Asia/Tokyo" });
+  });
+});
+
+describe("homeZoneOnly: the place alone, for what the Desk sends", () => {
+  it("never reads the device of whoever made the request", async () => {
+    const userId = await profileWith();
+    expect(
+      await inDeviceZone(COOKIE_OF_AN_OPERATOR, () =>
+        homeZoneOnly(coreDb(), userId),
+      ),
+    ).toStrictEqual({ homeZone: undefined });
+  });
+
+  it("is the place's zone where there is one", async () => {
+    const userId = await profileWith("Europe/Berlin");
+    expect(
+      await inDeviceZone(COOKIE_OF_AN_OPERATOR, () =>
+        homeZoneOnly(coreDb(), userId),
+      ),
+    ).toStrictEqual({ homeZone: "Europe/Berlin" });
+  });
+});
+
+const COOKIE_OF_AN_OPERATOR = "dialed_tz=Pacific%2FAuckland";
