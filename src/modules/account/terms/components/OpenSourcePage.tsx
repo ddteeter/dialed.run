@@ -129,7 +129,7 @@ export function OpenSourcePage({
         {licences.map((group) => groupSection(group))}
         {shownNotices.length === 0 ? undefined : (
           <ReadingSection id={NOTICES_ID} heading={notices.title}>
-            <ul className="m-0 flex list-none flex-col gap-4 p-0">
+            <ul role="list" className="m-0 flex list-none flex-col gap-4 p-0">
               {shownNotices.map((notice) => (
                 <NoticeRow key={notice.id} notice={notice} />
               ))}
@@ -306,7 +306,7 @@ function GroupSection({
       {/* R61·331: no "Projects" heading of its own. The group's h2 says
           it ("Projects under the MIT License"), so each link is named by
           its package under a heading that says what it is (R59·318). */}
-      <ul className="m-0 flex list-none flex-col p-0 text-body">
+      <ul role="list" className="m-0 flex list-none flex-col p-0 text-body">
         {rows.map((piece, index) => (
           <PieceRow
             key={`${piece.name}@${String(piece.version)}`}

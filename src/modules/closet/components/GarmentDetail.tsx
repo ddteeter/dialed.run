@@ -450,7 +450,7 @@ function PairsWith({
       <h2 className="m-0 text-muted">
         <Mono step="xs">Pairs with · when dialed</Mono>
       </h2>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-wrap gap-2 p-0">
         {detail.pairedItems.map((pair) => (
           <li
             key={pair.item.id}

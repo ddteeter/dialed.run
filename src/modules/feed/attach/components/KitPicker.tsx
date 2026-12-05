@@ -793,7 +793,7 @@ function PickBody({
           Matches conditions
         </FilterChip>
       )}
-      <ul className={PICK_LIST_CLASS[layout]}>
+      <ul role="list" className={PICK_LIST_CLASS[layout]}>
         {found.map((item) => (
           <li key={item.id}>
             {/* R54·166.3: A2b's picks are checkboxes, drawn from the shared

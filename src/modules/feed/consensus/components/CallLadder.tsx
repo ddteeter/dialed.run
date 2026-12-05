@@ -213,7 +213,7 @@ function Coverage({ ladder }: Readonly<{ ladder: Ladder }>): JSX.Element {
           ))}
         </div>
       </div>
-      <ul className="sr-only">
+      <ul role="list" className="sr-only">
         {ladder.bands.map(({ band, coverage }) => (
           <li key={band.bandFloorC}>
             {`${band.said}, ${coverage}, ${counted(verdictsIn(band), "verdict", "verdicts")}`}
@@ -257,7 +257,7 @@ function CoverageLegend({
     }))
     .filter(({ count }) => count > 0);
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
+    <ul role="list" className="m-0 flex list-none flex-wrap gap-4 p-0">
       {present.map(({ level, count }) => (
         <li key={level} className="flex items-center gap-1.5">
           <CoverageMark level={level} size="key" />

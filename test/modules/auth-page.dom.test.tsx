@@ -635,6 +635,18 @@ describe("Au6 · a refusal Google's round trip brought back", () => {
 });
 
 /**
+ * #1547 (D-221): the region says the closed notice's kicker, so the notice
+ * draws it for the eye only. Nothing else in it says "Account closed".
+ */
+function expectKickerHeardOnce(): void {
+  const kickers = [
+    ...document.querySelectorAll("[data-part='account-closed'] *"),
+  ].filter((element) => element.textContent === "Account closed");
+  expect(kickers).toHaveLength(1);
+  expect(kickers[0]?.closest("[aria-hidden='true']")).not.toBeNull();
+}
+
+/**
  * Design-deltas item 23 (round 27, "Au1 account closed Google"): *"D4's
  * band on Au1, over the empty form, no case line. Same for a password
  * log-in."* Shown only once the password checks out, so it does confirm
@@ -672,6 +684,7 @@ describe("item 23 · a closed account", () => {
     );
     expect(document.body).not.toHaveTextContent("spam");
     expect(screen.getByRole("status").textContent).toBe(CLOSED_STATUS);
+    expectKickerHeardOnce();
     expect(onSignedIn).not.toHaveBeenCalled();
   });
 
@@ -708,6 +721,7 @@ describe("item 23 · a closed account", () => {
     expect(part("control-failure")).toBeNull();
     expect(screen.queryByText(AUTH_COPY.google)).toBeNull();
     expect(screen.getByRole("status").textContent).toBe(CLOSED_STATUS);
+    expectKickerHeardOnce();
   });
 
   it("clears when the password form is submitted, so a wrong password shows Au3 alone", async () => {

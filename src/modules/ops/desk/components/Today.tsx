@@ -393,7 +393,10 @@ function GaveUp({
       ) : (
         // The list carries its own closing rule, full width, whether or not
         // Show all follows it (N3-14).
-        <ul className="m-0 flex list-none flex-col border-b border-hairline p-0">
+        <ul
+          role="list"
+          className="m-0 flex list-none flex-col border-b border-hairline p-0"
+        >
           {shown.map((job) => (
             <JobRow
               key={job.id}
@@ -561,6 +564,7 @@ export function Today({
           {longDayLabel(asOf)}
         </h1>
         <ul
+          role="list"
           aria-label="Today"
           className="m-0 grid list-none grid-cols-2 gap-3 p-0"
         >

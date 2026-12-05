@@ -66,7 +66,7 @@ export function BandRunsCard({
       {runs.length === 0 ? (
         <p className="m-0 text-small text-muted">No runs in this band yet.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
+        <ul role="list" className="m-0 flex list-none flex-col p-0">
           {runs.map((run) => (
             <BandRunRow key={run.id} run={run} units={units} />
           ))}
@@ -99,6 +99,7 @@ function BandRunRow({
           outlined pills broke a long name mid-word into a lozenge. */}
       {run.pieces.length === 0 ? undefined : (
         <ul
+          role="list"
           data-part="band-run-pieces"
           className="m-0 flex list-none flex-col p-0"
         >

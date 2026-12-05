@@ -235,7 +235,11 @@ function PickerBody({
 }>): JSX.Element {
   if (picker === undefined) {
     return (
-      <ul aria-busy="true" className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul
+        role="list"
+        aria-busy="true"
+        className="m-0 flex list-none flex-col gap-2 p-0"
+      >
         {[1, 2, 3].map((row) => (
           <li key={row} data-part="garmin-loading">
             <Skeleton className="h-11 w-full" />
@@ -273,7 +277,7 @@ function PickerBody({
           />
         )}
       </div>
-      <ul className="m-0 flex list-none flex-col p-0">
+      <ul role="list" className="m-0 flex list-none flex-col p-0">
         {picker.rows.map((row) => (
           <PickerRow
             key={row.activityId}

@@ -410,7 +410,10 @@ function PieceList<Piece extends { readonly name: string }>({
   row: (piece: Piece) => ReactNode;
 }>): JSX.Element {
   return (
-    <ul className="m-0 flex list-none flex-col border-t border-hairline p-0">
+    <ul
+      role="list"
+      className="m-0 flex list-none flex-col border-t border-hairline p-0"
+    >
       {pieces.map((piece, index) => (
         <li key={`${String(index)}:${piece.name}`} className={itemClassName}>
           {row(piece)}

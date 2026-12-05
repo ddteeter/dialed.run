@@ -267,7 +267,7 @@ function WideTable({
   rows,
 }: Readonly<{ head: Cells; rows: readonly Cells[] }>): JSX.Element {
   return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+    <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
       {rows.map((row, rowIndex) => (
         <li
           key={rowIndex}

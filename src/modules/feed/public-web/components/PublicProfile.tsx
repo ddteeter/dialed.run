@@ -137,7 +137,7 @@ function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
       {profile.kits.length === 0 ? (
         <p className="m-0 text-body text-quiet">No public kits yet.</p>
       ) : (
-        <ul className={KIT_LIST_CLASS}>
+        <ul role="list" className={KIT_LIST_CLASS}>
           {profile.kits.map((row) => (
             <KitRow key={row.entryId} row={row} />
           ))}

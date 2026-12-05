@@ -181,7 +181,7 @@ export function RunnerSearch({
       {/* Only with something in it: an empty list is announced as "list,
           0 items" to a reader for whom nothing has happened yet. */}
       {results.length === 0 ? undefined : (
-        <ul className="m-0 flex list-none flex-col p-0">
+        <ul role="list" className="m-0 flex list-none flex-col p-0">
           {results.map((result) => (
             <ResultRow
               key={result.userId}

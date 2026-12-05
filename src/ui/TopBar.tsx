@@ -152,7 +152,10 @@ export function TopBar({
         </Link>
 
         <nav aria-label="Main" className="flex">
-          <ul className="m-0 flex list-none items-stretch gap-1 p-0">
+          <ul
+            role="list"
+            className="m-0 flex list-none items-stretch gap-1 p-0"
+          >
             {TABS.map((tab, index) =>
               "launcher" in tab ? undefined : (
                 <TabItem

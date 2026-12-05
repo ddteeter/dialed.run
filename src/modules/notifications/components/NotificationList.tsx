@@ -90,6 +90,7 @@ export function NotificationList({
           <Quiet />
         ) : (
           <ul
+            role="list"
             data-part="notification-list"
             className={`flex list-none flex-col divide-y divide-hairline p-0 ${PANEL_CLASS}`}
           >

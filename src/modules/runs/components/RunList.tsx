@@ -87,7 +87,7 @@ export function RunList({
                 )}
               </Mono>
             </h2>
-            <ul className="m-0 flex list-none flex-col p-0">
+            <ul role="list" className="m-0 flex list-none flex-col p-0">
               {inMonth.map((run) => (
                 <RunRow
                   key={run.id}

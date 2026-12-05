@@ -181,7 +181,7 @@ function FilterGroup({
   return (
     <section className="flex flex-col gap-2">
       <GroupHeading>{title}</GroupHeading>
-      <ul className={GROUP_CLASS[variant]}>
+      <ul role="list" className={GROUP_CLASS[variant]}>
         {/* A group's options are a fixed list in a fixed order, so where
             one sits is what it is. */}
         {options.map((option, index) => (
@@ -363,7 +363,10 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
           holds the chips' absolute sr-only words inside the scroll, or
           they widen the page at 320 (WCAG 1.4.10). */}
       <div data-part="chip-row" className="flex items-center gap-3">
-        <ul className="relative m-0 flex min-w-0 flex-1 list-none gap-2 overflow-x-auto p-0 wide:flex-wrap wide:overflow-visible">
+        <ul
+          role="list"
+          className="relative m-0 flex min-w-0 flex-1 list-none gap-2 overflow-x-auto p-0 wide:flex-wrap wide:overflow-visible"
+        >
           {CHIP_ORDER.map((key) => (
             <li key={key}>
               <button

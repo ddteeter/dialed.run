@@ -740,7 +740,7 @@ export function FormErrorSummary({
     >
       <Mono step="xs">Nothing saved</Mono>
       <span className="text-body">{rows.length} fields need a fix.</span>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map((row) => (
           <li key={row.name}>
             <button

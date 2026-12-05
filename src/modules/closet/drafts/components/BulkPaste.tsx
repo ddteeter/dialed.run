@@ -211,7 +211,10 @@ function DraftsList({
         </h2>
         <Mono step="xs">{countLine(rows)}</Mono>
       </div>
-      <ul className="m-0 flex list-none flex-col gap-px border border-hairline bg-hairline p-0">
+      <ul
+        role="list"
+        className="m-0 flex list-none flex-col gap-px border border-hairline bg-hairline p-0"
+      >
         {rows.map((row) => (
           <li key={row.id} className="bg-panel">
             <DraftLine row={row} />

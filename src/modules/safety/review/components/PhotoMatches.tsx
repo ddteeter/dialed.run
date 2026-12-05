@@ -231,7 +231,10 @@ function Matches({
     // Tiles on fixed 128 columns, as 198's other-photos grid sets its
     // own: a caption no longer sizes its tile, so columns line up
     // (R2-DESK-11), and the captions cut at the tile's edge.
-    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,--spacing(32))] gap-3 p-0">
+    <ul
+      role="list"
+      className="m-0 grid list-none grid-cols-[repeat(auto-fill,--spacing(32))] gap-3 p-0"
+    >
       {removed.map((image) => (
         <RemovedTile key={image.keptId} image={image} />
       ))}

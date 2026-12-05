@@ -100,7 +100,10 @@ function ReporterList({
   reporters,
 }: Readonly<{ reporters: readonly Reporter[] }>): JSX.Element {
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-micro">
+    <ul
+      role="list"
+      className="m-0 flex list-none flex-col gap-1 p-0 text-micro"
+    >
       {reporters.map((reporter, index) => (
         <li key={index} className="wrap-anywhere">
           {reporter.handle === null

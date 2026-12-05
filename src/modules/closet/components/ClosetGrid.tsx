@@ -348,6 +348,7 @@ function Tiles({
   const isRowFull = useIsRowFull(listRef, items.length);
   return (
     <ul
+      role="list"
       ref={listRef}
       data-part="grid"
       // DS3's reflow rule for a grid of garments, verbatim: "grids of runs

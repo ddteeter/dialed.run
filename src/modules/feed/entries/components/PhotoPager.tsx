@@ -119,7 +119,7 @@ export function PhotoPager({
         }}
         className="snap-x snap-mandatory overflow-x-auto"
       >
-        <ul className="m-0 flex list-none gap-2 p-0">
+        <ul role="list" className="m-0 flex list-none gap-2 p-0">
           {photoKeys.map((key, page) => (
             <li
               key={key}

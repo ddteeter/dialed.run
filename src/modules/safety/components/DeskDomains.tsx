@@ -279,6 +279,7 @@ export function DeskDomains({
         </Mono>
       </h2>
       <ul
+        role="list"
         aria-labelledby="desk-denied"
         className="m-0 flex list-none flex-col p-0"
       >

@@ -800,7 +800,7 @@ function MostLikely({
       </Mono>
       {/* The pieces as outlined mono pills, and Change as the outlined
           pill beside That's it (Round 55 · 240). */}
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-wrap gap-2 p-0">
         {shown.map((itemId) => (
           <li
             key={itemId}

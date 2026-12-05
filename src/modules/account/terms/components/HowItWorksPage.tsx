@@ -77,6 +77,7 @@ function Loop(): JSX.Element {
   return (
     <>
       <ol
+        role="list"
         data-part="loop"
         className="m-0 flex list-none flex-col border-t border-ink p-0"
       >

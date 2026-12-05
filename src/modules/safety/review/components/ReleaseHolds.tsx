@@ -53,6 +53,7 @@ export function ReleaseHolds({
       titleRef={landing.titleRef}
     >
       <ul
+        role="list"
         ref={landing.listRef}
         className="m-0 flex list-none flex-col gap-2 p-0"
       >

@@ -84,7 +84,10 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
         <h2 className="text-quiet">
           <Mono step="xs">What blocking does</Mono>
         </h2>
-        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-body">
+        <ul
+          role="list"
+          className="m-0 flex list-none flex-col gap-2 p-0 text-body"
+        >
           <Effect tag="blocked">
             They can&apos;t see your entries, your closet, or find you in search
           </Effect>

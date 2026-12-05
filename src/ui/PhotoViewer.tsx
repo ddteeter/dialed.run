@@ -94,7 +94,7 @@ export function PhotoViewer({
           onScroll={pager.onScroll}
           className="flex min-h-0 w-full snap-x snap-mandatory overflow-x-auto"
         >
-          <ul className="m-0 flex w-full list-none p-0">
+          <ul role="list" className="m-0 flex w-full list-none p-0">
             {photos.map((photo, index) => (
               <li
                 key={photo.src}

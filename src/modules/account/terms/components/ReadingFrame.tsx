@@ -157,7 +157,10 @@ export function ReadingFrame({
           <h2 className="m-0 text-muted">
             <Mono step="xs">Contents</Mono>
           </h2>
-          <ol className="m-0 mt-2 flex list-none flex-col gap-3 p-0 text-body">
+          <ol
+            role="list"
+            className="m-0 mt-2 flex list-none flex-col gap-3 p-0 text-body"
+          >
             {contents.map((entry) => (
               <li
                 key={entry.id}
