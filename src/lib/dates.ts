@@ -333,8 +333,10 @@ export function deviceTimeZone(): string | undefined {
  *
  * A signed-in viewer is `{ homeZone }`: the zone of their home place
  * (`user_profiles.time_zone`, design 142), looked up from the place and
- * never typed, or `undefined` while that lookup is still owed. Never a run's
- * zone, never a cookie, never the browser.
+ * never typed; else, on their own screens, the zone their device wrote into
+ * its cookie (#1110, the owner, 2026-12-05: `modules/notifications`'s
+ * `viewerZone`); else `undefined`, read as UTC and marked. Never a run's
+ * zone. Read on the server, so the first paint and the client agree.
  *
  * `undefined` — no viewer — is a signed-out visitor (Au4's resend, Au5's
  * request, `/takedown`), who has no home place. Their clock is the

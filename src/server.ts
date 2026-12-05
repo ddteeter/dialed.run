@@ -31,6 +31,7 @@ import {
   timingDeps,
 } from "./modules/ops/speed";
 import { d1RequestDepsFromEnv, respondInD1Scope } from "./modules/auth";
+import { inDeviceZone } from "./modules/notifications";
 import { requestContext } from "./lib/csp-nonce";
 import { routeTree } from "./routeTree.gen";
 
@@ -73,6 +74,9 @@ export default {
       // to VITALS. The same name labels the request's D1 query count, on
       // a dev server that counts them (design 182).
       //
+      // #1110: the device's zone cookie scopes the request too, so a
+      // runner with no place reads their own times on their device's clock.
+      //
       // SA-L05: a body is bounded before anything reads it (body-cap.ts).
       const url = new URL(request.url);
       const context = requestContext(url.pathname);
@@ -94,7 +98,10 @@ export default {
         () =>
           respondInD1Scope(
             bounded,
-            () => startFetch(bounded, { context }),
+            () =>
+              inDeviceZone(bounded.headers.get("cookie"), () =>
+                startFetch(bounded, { context }),
+              ),
             d1RequestDepsFromEnv(timing.name),
           ),
         timing,
