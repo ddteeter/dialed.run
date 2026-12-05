@@ -23,10 +23,12 @@ import ts from "typescript";
 
 import { tableOwners, type OwnersEntry } from "./table-owners.ts";
 import {
+  bodyReader,
   declarationOf,
   isFunctionLike,
   isNamedHelper,
   tableReader,
+  typeAtPath,
   typedListener,
   unwrap,
   type FunctionLike,
@@ -117,20 +119,9 @@ function rootOf(located: Located) {
 
 function createChecks(checker: ts.TypeChecker) {
   const tables = tableReader(checker);
-  const helperCache = new WeakMap<ts.Node, readonly HelperWrite[]>();
-  const inProgress = new WeakSet<ts.Node>();
 
   function typeAt(located: Located): ts.Type | undefined {
-    let type: ts.Type = checker.getTypeAtLocation(located.expression);
-    for (const name of located.path) {
-      const property = checker.getPropertyOfType(
-        checker.getApparentType(type),
-        name,
-      );
-      if (property === undefined) return undefined;
-      type = checker.getTypeOfSymbolAtLocation(property, located.expression);
-    }
-    return type;
+    return typeAtPath(checker, located.expression, located.path);
   }
 
   /**
@@ -266,21 +257,9 @@ function createChecks(checker: ts.TypeChecker) {
   /**
   What `fn` writes with its parameters, through any helpers it calls.
   */
-  function helperWrites(fn: FunctionLike): readonly HelperWrite[] {
-    const cached = helperCache.get(fn);
-    if (cached !== undefined) return cached;
-    if (inProgress.has(fn) || fn.body === undefined) return [];
-    inProgress.add(fn);
-    const writes: HelperWrite[] = [];
-    const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node)) writes.push(...writesOfCall(node, fn));
-      ts.forEachChild(node, visit);
-    };
-    visit(fn.body);
-    inProgress.delete(fn);
-    helperCache.set(fn, writes);
-    return writes;
-  }
+  const helperWrites = bodyReader<HelperWrite>((node, fn) =>
+    ts.isCallExpression(node) ? writesOfCall(node, fn) : [],
+  );
 
   /**
   The columns a site's update sets, when they can be read at the call.

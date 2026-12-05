@@ -83,6 +83,27 @@ export function typedListener(
   };
 }
 
+/**
+A rule whose every file is one `check` of the program typed linting built.
+*/
+export function typedRule(
+  meta: Rule.RuleMetaData,
+  check: (
+    context: Rule.RuleContext,
+    program: ts.Program,
+    sourceFile: ts.SourceFile,
+    report: Report,
+  ) => void,
+): Rule.RuleModule {
+  return {
+    meta,
+    create: (context) =>
+      typedListener(context, (program, sourceFile, report) => {
+        check(context, program, sourceFile, report);
+      }),
+  };
+}
+
 export function unwrap(expression: ts.Expression): ts.Expression {
   let current = expression;
   while (
@@ -120,6 +141,55 @@ export function isNamedHelper(fn: FunctionLike): boolean {
   if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return true;
   const isExpression = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn);
   return isExpression && ts.isVariableDeclaration(fn.parent);
+}
+
+/**
+ * The type of `path`'s properties in turn, from an expression's own type,
+ * or undefined when one of them is not there. An optional property is read
+ * past its `undefined`.
+ */
+export function typeAtPath(
+  checker: ts.TypeChecker,
+  expression: ts.Expression,
+  path: readonly string[],
+): ts.Type | undefined {
+  let type: ts.Type = checker.getTypeAtLocation(expression);
+  for (const name of path) {
+    const property = checker.getPropertyOfType(
+      checker.getApparentType(checker.getNonNullableType(type)),
+      name,
+    );
+    if (property === undefined) return undefined;
+    type = checker.getTypeOfSymbolAtLocation(property, expression);
+  }
+  return type;
+}
+
+/**
+ * What a function's body yields node by node, `read` asked of each node,
+ * cached per function. A function already being read (through a cycle of
+ * calls) or with no body yields nothing.
+ */
+export function bodyReader<T>(
+  read: (node: ts.Node, fn: FunctionLike) => readonly T[],
+): (fn: FunctionLike) => readonly T[] {
+  const cache = new WeakMap<ts.Node, readonly T[]>();
+  const inProgress = new WeakSet<ts.Node>();
+  return (fn) => {
+    const cached = cache.get(fn);
+    if (cached !== undefined) return cached;
+    if (inProgress.has(fn) || fn.body === undefined) return [];
+    inProgress.add(fn);
+    const found: T[] = [];
+    const visit = (node: ts.Node): void => {
+      found.push(...read(node, fn));
+      ts.forEachChild(node, visit);
+    };
+    visit(fn.body);
+    inProgress.delete(fn);
+    cache.set(fn, found);
+    return found;
+  };
 }
 
 /**

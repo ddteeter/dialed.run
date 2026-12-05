@@ -88,6 +88,7 @@ export async function searchRunners(
   if (!canStartAHandle(typed)) return [];
   const database = coreDb();
   const rows = await searchStatement(database, viewerId, typed);
+  // in-list-bounded -- searchStatement reads at most RESULT_LIMIT runners
   const found = rows.map((row) => row.userId);
   const followedAmongFound = and(
     eq(follows.followerId, viewerId),

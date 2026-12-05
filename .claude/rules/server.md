@@ -80,6 +80,20 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   handle is the primary already, so there only the type changes. It does
   not stop two requests that both read the primary and both batch: only
   a condition in the SQL does.
+- **An IN list read at run time is chunked, a subquery, or says what caps
+  it** (`dialed/in-list-bounded`, #1584). D1 refuses a statement with
+  more than 100 bound parameters, and `inArray` binds one per item, so a
+  list read from rows passes every test and fails for the runner with the
+  most history. The rule passes a subquery, a list fixed before any row is
+  read (written out, a tuple, a module constant, a closed set of literals),
+  a chunk from `readInChunks` or `chunked(x, n)`, rows under `.limit(K)` or
+  `.slice(0, K)` with K at most `IN_LIST_CHUNK`, what is mapped, filtered
+  or de-duplicated from those, and a named function's parameter, which it
+  checks at each call. Two runtime lists in one `where` share the hundred.
+  What caps a list the rule cannot read (a schema's `.max`, a limit inside
+  another helper) goes on the line before the `inArray`, the list's
+  declaration, or the call that hands it over:
+  `// in-list-bounded -- <reason>`, in 20 characters or more.
 - **A drizzle builder is lazy.** `db.insert(t).values(v)` assembles SQL and
   sends nothing until it is `await`ed or passed to `batch()`. A bare builder
   statement is now a lint error (`no-floating-promises` with

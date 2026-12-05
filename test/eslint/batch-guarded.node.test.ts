@@ -10,7 +10,7 @@
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { MIN_REASON } from "../../eslint/batch-guarded";
+import { MIN_REASON } from "../../eslint/opt-out";
 
 const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => ruleId === "dialed/batch-guarded",

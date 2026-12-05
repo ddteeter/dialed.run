@@ -540,6 +540,7 @@ export async function deletionLinksOf(
     .from(emailVerifications)
     .where(
       and(
+        // in-list-bounded -- one chunk of a Desk page's ids: deskRunners hands this to readInChunks
         inArray(emailVerifications.userId, [...userIds]),
         eq(emailVerifications.purpose, "delete"),
       ),

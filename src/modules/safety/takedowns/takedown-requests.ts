@@ -53,7 +53,7 @@ import type { PurgeTags } from "../../../lib/cache-tags";
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
-import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
 import { operatorEmailMessage } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
@@ -1464,11 +1464,15 @@ export async function blockAndDeclineAll(
     ...giveBacks,
   ]);
   const ids = declined.map((row) => row.id);
-  const landed = await db
-    .select({ id: takedownRequests.id })
-    .from(takedownRequests)
-    .where(and(inArray(takedownRequests.id, ids), declinedHere));
-  const declinedIds = ids.filter((id) => landed.some((row) => row.id === id));
+  const landed = await readInChunks(ids, (chunk) =>
+    columnWhere(
+      db,
+      takedownRequests,
+      takedownRequests.id,
+      and(inArray(takedownRequests.id, chunk), declinedHere),
+    ),
+  );
+  const declinedIds = ids.filter((id) => landed.includes(id));
   if (!declinedIds.includes(request.id)) return { status: "decided" };
   return {
     status: "blocked",

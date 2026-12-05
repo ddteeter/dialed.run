@@ -174,6 +174,7 @@ export function matchingEntriesStatement(
 ) {
   const copy = runConditions;
   const precipitation = precipClassOf(viewer.precipMm);
+  // in-list-bounded -- the whole degrees one band spans: 2 x BAND_HALF_WIDTH_C + 1
   const buckets = bandBuckets(viewer.feelsLikeC);
   const distance = sql`abs(${copy.judgedFeelsLikeC} - ${viewer.feelsLikeC})`;
   return database

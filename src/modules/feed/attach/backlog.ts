@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 
 import { outfitEntries, outfitEntryItems, runs } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
@@ -16,7 +16,7 @@ import type {
   BacklogOwnKit,
   BacklogSuggestion,
 } from "../../../lib/contracts";
-import { forIds } from "../../../lib/for-ids";
+import { readInChunks } from "../../../lib/chunked";
 import { runsAwaitingVerdict } from "../../runs";
 
 /**
@@ -102,10 +102,13 @@ async function ownHistory(userId: string): Promise<
  * The kits behind a set of suggested entries, and the kits already on a set
  * of runs, as ids and as names — keyed by entry either way.
  *
- * Two reads for the whole table rather than two per row: the entries are
- * asked for together and the garments they name are asked for together
- * after that. The runs' own kits are found by run rather than by entry, so
- * a run with no entry needs no filtering out: it simply joins nothing.
+ * Reads for the whole table rather than per row: the entries are asked for
+ * together, `IN_LIST_CHUNK` at a time, and the garments they name are asked
+ * for together after that. The runs' own kits are found by run rather than
+ * by entry, so a run with no entry needs no filtering out: it simply joins
+ * nothing. Each list is read on its own, never both in one statement: each
+ * holds up to `BACKLOG_LIMIT`, and two of those together are D1's whole
+ * hundred parameters (#491).
  */
 interface Kit {
   itemIds: string[];
@@ -117,7 +120,7 @@ async function kitsFor(ask: {
   runIds: readonly string[];
 }): Promise<Map<string, Kit>> {
   const database = coreDb();
-  const rows = await forIds([...ask.entryIds, ...ask.runIds], () =>
+  const kitRows = (where: SQL) =>
     database
       .select({
         entryId: outfitEntryItems.entryId,
@@ -125,13 +128,22 @@ async function kitsFor(ask: {
       })
       .from(outfitEntryItems)
       .innerJoin(outfitEntries, eq(outfitEntries.id, outfitEntryItems.entryId))
-      .where(
-        or(
-          inArray(outfitEntryItems.entryId, [...ask.entryIds]),
-          inArray(outfitEntries.runId, [...ask.runIds]),
-        ),
-      ),
-  );
+      .where(where);
+  const [suggested, onRuns] = await Promise.all([
+    readInChunks(ask.entryIds, (chunk) =>
+      kitRows(inArray(outfitEntryItems.entryId, chunk)),
+    ),
+    readInChunks(ask.runIds, (chunk) =>
+      kitRows(inArray(outfitEntries.runId, chunk)),
+    ),
+  ]);
+  // A suggested entry on a run still awaiting its verdict is named by both
+  // lists; its pieces are kept once, from the first read.
+  const named = new Set(ask.entryIds);
+  const rows = [
+    ...suggested,
+    ...onRuns.filter((row) => !named.has(row.entryId)),
+  ];
   const names = await garmentNamesByIds(
     database,
     rows.map((row) => row.itemId),
@@ -274,21 +286,18 @@ async function ownEntriesOf(
   runIds: readonly string[],
 ): Promise<Map<string, OwnEntry>> {
   const database = coreDb();
-  const rows = await forIds([...runIds], () =>
-    database
-      .select({
-        runId: outfitEntries.runId,
-        entryId: outfitEntries.id,
-        revision: outfitEntries.revision,
-      })
+  const columns = {
+    runId: outfitEntries.runId,
+    entryId: outfitEntries.id,
+    revision: outfitEntries.revision,
+  };
+  const rows = await readInChunks(runIds, (chunk) => {
+    const unjudged = isNull(outfitEntries.verdict);
+    return database
+      .select(columns)
       .from(outfitEntries)
-      .where(
-        and(
-          inArray(outfitEntries.runId, [...runIds]),
-          isNull(outfitEntries.verdict),
-        ),
-      ),
-  );
+      .where(and(inArray(outfitEntries.runId, chunk), unjudged));
+  });
   return new Map(
     rows.map((row) => [
       row.runId,

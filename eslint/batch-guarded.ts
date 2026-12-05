@@ -41,22 +41,18 @@
 import type { Rule } from "eslint";
 import ts from "typescript";
 
+import { optOutAbove, reportMarkers } from "./opt-out.ts";
 import { tableKeys, type TableKeys } from "./table-keys.ts";
 import {
   declarationOf,
   enclosingFunction,
   isNamedHelper,
   tableReader,
-  typedListener,
+  typedRule,
   unwrap,
   type FunctionLike,
   type Report,
 } from "./typed.ts";
-
-/**
-The shortest reason an opt-out may give, as `fallow-ignore`'s is.
-*/
-export const MIN_REASON = 20;
 
 const MARKER = "batch-unguarded";
 
@@ -534,7 +530,7 @@ function createChecks(program: ts.Program) {
     const isReturned = outcomes(found.outer).some(
       (position) => position.kind === "returned" && position.fn === fn,
     );
-    return isReturned && optOutAbove(found.outer) === undefined;
+    return isReturned && optOutAbove(MARKER, found.outer) === undefined;
   }
 
   /**
@@ -616,70 +612,6 @@ interface Site extends Found {
   readonly shouldSettle: boolean;
 }
 
-/**
-An opt-out: the line its marker is on, from 0, and the reason it gives.
-*/
-interface OptOut {
-  readonly line: number;
-  readonly reason: string;
-}
-
-const linesCache = new WeakMap<ts.SourceFile, readonly string[]>();
-
-function linesOf(sourceFile: ts.SourceFile): readonly string[] {
-  const cached = linesCache.get(sourceFile);
-  if (cached !== undefined) return cached;
-  const lines = sourceFile.text.split("\n");
-  linesCache.set(sourceFile, lines);
-  return lines;
-}
-
-/**
- * What a line says if it is a `//` comment and nothing else, or the `?`
- * or `:` of a conditional and then one, where prettier puts the comment
- * on a branch: `? // batch-unguarded -- …`.
- */
-function commentOn(line: string | undefined): string | undefined {
-  const trimmed = line?.trim().replace(/^[?:]\s*/u, "");
-  return trimmed?.startsWith("//") === true
-    ? trimmed.slice(2).trim()
-    : undefined;
-}
-
-/**
- * The opt-out on the lines before a builder: the marker, then any `//`
- * lines that carry its reason on, with nothing else between them and the
- * builder.
- */
-function optOutAbove(node: ts.Node): OptOut | undefined {
-  const sourceFile = node.getSourceFile();
-  const lines = linesOf(sourceFile);
-  const start = node.getStart(sourceFile);
-  const { line } = sourceFile.getLineAndCharacterOfPosition(start);
-  const reason: string[] = [];
-  for (let index = line - 1; index >= 0; index -= 1) {
-    const text = commentOn(lines[index]);
-    if (text === undefined) return undefined;
-    if (text.startsWith(MARKER)) {
-      reason.unshift(text.slice(MARKER.length).replace(/^\s*--/u, ""));
-      return { line: index, reason: reason.join(" ").trim() };
-    }
-    reason.unshift(text);
-  }
-  return undefined;
-}
-
-/**
-Every line of a file that starts an opt-out.
-*/
-function markerLines(sourceFile: ts.SourceFile): readonly number[] {
-  const marked: number[] = [];
-  for (const [index, line] of linesOf(sourceFile).entries()) {
-    if (commentOn(line)?.startsWith(MARKER) === true) marked.push(index);
-  }
-  return marked;
-}
-
 const meta: Rule.RuleMetaData = {
   type: "problem",
   docs: {
@@ -708,29 +640,14 @@ function checkFile(
   report: Report,
 ): void {
   const checks = createChecks(program);
-  const used = new Set<number>();
-  const reportLine = (line: number, messageId: string): void => {
-    const start = sourceFile.getPositionOfLineAndCharacter(line, 0);
-    const length = linesOf(sourceFile)[line]?.length ?? 0;
-    context.report({
-      loc: {
-        start: context.sourceCode.getLocFromIndex(start),
-        end: context.sourceCode.getLocFromIndex(start + length),
-      },
-      messageId,
-      data: { min: String(MIN_REASON) },
-    });
-  };
+  const used = new Map<number, string>();
   const settle = (site: Site): void => {
-    const optOut = optOutAbove(site.outer);
+    const optOut = optOutAbove(MARKER, site.outer);
     if (optOut === undefined) {
       if (site.shouldSettle) report(site.outer, "unguarded", { ...site.write });
       return;
     }
-    used.add(optOut.line);
-    if (optOut.reason.length < MIN_REASON) {
-      reportLine(optOut.line, "shortReason");
-    }
+    used.set(optOut.line, optOut.reason);
   };
   const visit = (current: ts.Node): void => {
     if (ts.isCallExpression(current)) {
@@ -741,15 +658,7 @@ function checkFile(
     ts.forEachChild(current, visit);
   };
   visit(sourceFile);
-  for (const line of markerLines(sourceFile)) {
-    if (!used.has(line)) reportLine(line, "unused");
-  }
+  reportMarkers(context, sourceFile, MARKER, used);
 }
 
-export const batchGuarded: Rule.RuleModule = {
-  meta,
-  create: (context) =>
-    typedListener(context, (program, sourceFile, report) => {
-      checkFile(context, program, sourceFile, report);
-    }),
-};
+export const batchGuarded = typedRule(meta, checkFile);

@@ -274,6 +274,36 @@ describe("what the outfit cell is offered", () => {
   });
 });
 
+describe("the kits' reads, one list at a time (#491)", () => {
+  it("keeps once the pieces of a suggested kit that is also a row's own", async () => {
+    // A kit with no verdict yet is a row of its own, and it is also the
+    // nearest kit to the bare run after it, so both of `kitsFor`'s lists
+    // name its entry: by run, and as a suggestion.
+    const userId = await makeUser();
+    const halfZip = await makeItem({ userId, name: "Janji half-zip" });
+    const tee = await makeItem({ userId, name: "Tracksmith tee" });
+    const kitted = await runAt(userId, NOW - 2 * DAY, 4);
+    await makeEntry({
+      userId,
+      runId: kitted,
+      itemIds: [halfZip, tee],
+      createdAt: NOW - 2 * DAY,
+    });
+    const bare = await runAt(userId, NOW - DAY, 3);
+
+    const { rows } = await verdictBacklog(userId);
+
+    // In the order the items' key reads them.
+    const pieces = [halfZip, tee].toSorted((a, b) => a.localeCompare(b));
+    expect(
+      rows.map((row) => [row.runId, row.kit?.itemIds, row.suggestion?.itemIds]),
+    ).toStrictEqual([
+      [kitted, pieces, undefined],
+      [bare, undefined, pieces],
+    ]);
+  });
+});
+
 describe("a run that already has a kit", () => {
   it("carries the kit it has, with its names, and is offered no other", async () => {
     // A kit with no verdict is in the backlog (the owner's ruling), and

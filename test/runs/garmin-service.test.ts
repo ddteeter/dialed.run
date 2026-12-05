@@ -8,6 +8,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { handleImportsBatch } from "../../src/modules/runs";
 import type { GarminConfig } from "../../src/modules/runs/garmin/config";
 import {
+  GARMIN_PICKER_SIZE,
   garminPicker,
   importGarminActivity,
 } from "../../src/modules/runs/garmin/service";
@@ -221,6 +222,32 @@ describe("garminPicker", () => {
       ["102", undefined],
       ["103", undefined],
     ]);
+  });
+
+  it("shows the runs it asked for when Garmin answers with more", async () => {
+    // Past D1's hundred parameters, had every id gone into the IN list.
+    const activities = Array.from({ length: 150 }, (_, index) =>
+      summary(1000 + index, (index % 28) + 1),
+    );
+    const userId = newUlid();
+    const picker = await garminPicker(
+      {
+        db: primaryCoreDb(),
+        config: configFor(userId),
+        report: reports().report,
+        fetchImpl: garminStub({ activities }).fetchImpl,
+      },
+      userId,
+    );
+    expect(
+      picker?.status === "ready"
+        ? picker.rows.map((row) => row.activityId)
+        : [],
+    ).toStrictEqual(
+      activities
+        .slice(0, GARMIN_PICKER_SIZE)
+        .map((activity) => String(activity.activityId)),
+    );
   });
 
   it("lists nothing when Garmin has no runs", async () => {
