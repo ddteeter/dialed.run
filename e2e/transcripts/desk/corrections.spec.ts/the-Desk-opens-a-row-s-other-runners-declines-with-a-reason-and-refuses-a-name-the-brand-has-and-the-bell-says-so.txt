@@ -32,11 +32,11 @@ end of button, Mark all read
 status
 list
 listitem, level 1, position 1, set size 1
-link, Unread We kept the name on Rain Shell # as it is. :day :month #, #:# UTC
+link, Unread We kept the name on Rain Shell # as it is. :day :month #, #:#
 Unread
 We kept the name on Rain Shell # as it is.
-:day :month #, #:# UTC
-end of link, Unread We kept the name on Rain Shell # as it is. :day :month #, #:# UTC
+:day :month #, #:#
+end of link, Unread We kept the name on Rain Shell # as it is. :day :month #, #:#
 end of listitem, level 1, position 1, set size 1
 end of list
 end of main
