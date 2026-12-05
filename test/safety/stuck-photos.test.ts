@@ -6,7 +6,15 @@
 import { shownRowOf } from "./helpers";
 import { and, eq, sql } from "drizzle-orm";
 import { ulid } from "ulidx";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   entryPhotos,
@@ -41,6 +49,7 @@ import {
   isStuck,
   STUCK_AFTER_SECONDS,
 } from "../../src/modules/safety/screening/stuck";
+import type { Report } from "../../src/modules/safety/screening/screening";
 
 import { beforeNextWriteBatch } from "../before-write-batch";
 import {
@@ -185,6 +194,31 @@ describe("a photo still pending a day after upload", () => {
         resolvedAt: undefined,
       },
     ]);
+    expect(anomalies).toEqual([
+      `1 of 1 photos still pending after a screening sweep: photo ${photoId}`,
+      `1 photo still pending a day after upload went to the Desk: photo ${photoId}`,
+    ]);
+  });
+
+  it("goes to the Desk as unscreened when its storage read fails every firing (#1190)", async () => {
+    const now = nowSeconds();
+    const photoId = await entryPhoto(now, DAY + 60);
+    const failure = new Error("storage is down");
+    const reads = vi.spyOn(env.MEDIA, "get").mockRejectedValue(failure);
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const report = vi.fn<Report>();
+    const anomalies: string[] = [];
+
+    const tally = await retryPendingScreenings(clean, anomalies, now, report);
+
+    expect(tally).toMatchObject({ considered: 1, deferred: 1, escalated: 1 });
+    const rows = await queueRows();
+    expect(
+      rows.map(({ subjectId, source }) => ({ subjectId, source })),
+    ).toEqual([{ subjectId: photoId, source: "unscreened" }]);
+    expect(report).toHaveBeenCalledTimes(1);
     expect(anomalies).toEqual([
       `1 of 1 photos still pending after a screening sweep: photo ${photoId}`,
       `1 photo still pending a day after upload went to the Desk: photo ${photoId}`,

@@ -1,5 +1,13 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { entryPhotos, wardrobeItems } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
@@ -10,6 +18,7 @@ import {
   type Classify,
 } from "../../src/modules/safety/screening";
 import { contentTypeOf } from "../../src/modules/safety/screening/retry";
+import type { Report } from "../../src/modules/safety/screening/screening";
 import {
   imageCategories,
   type CategoryScores,
@@ -237,6 +246,9 @@ describe("when there is no key configured", () => {
 
 describe("when a photo cannot be screened", () => {
   beforeEach(resetSafetyTables);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("survives a classifier outage and reports the backlog", async () => {
     const photoId = await pendingPhoto();
@@ -261,6 +273,70 @@ describe("when a photo cannot be screened", () => {
     // classified.
     expect(report).toMatchObject({ considered: 1, deferred: 1 });
     expect(await statusOf(photoId)).toBe("pending");
+  });
+
+  it("screens the others when storage fails for one, and reports it (#1190)", async () => {
+    const photos = [await pendingPhoto(), await pendingPhoto()];
+    const failure = new Error("storage is down");
+    // The first read fails, whichever photo the random order puts first.
+    vi.spyOn(env.MEDIA, "get").mockRejectedValueOnce(failure);
+    const report = vi.fn<Report>();
+    const anomalies: string[] = [];
+
+    const tally = await retryPendingScreenings(
+      clean,
+      anomalies,
+      nowSeconds(),
+      report,
+    );
+
+    expect(tally).toMatchObject({ considered: 2, passed: 1, deferred: 1 });
+    const statuses = await Promise.all(
+      photos.map((photoId) => statusOf(photoId)),
+    );
+    expect(statuses.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      "pass",
+      "pending",
+    ]);
+    const stillPending = photos[statuses.indexOf("pending")];
+    expect(report.mock.calls).toEqual([
+      [
+        failure,
+        { surface: "photo-screening", scope: "entry", photoId: stillPending },
+      ],
+    ]);
+    expect(anomalies).toEqual([
+      `1 of 2 photos still pending after a screening sweep: photo ${String(stillPending)}`,
+    ]);
+  });
+
+  it("defers every photo whose verdict cannot be written, and goes on to the next (#1190)", async () => {
+    const photos = [await pendingPhoto(), await pendingPhoto()];
+    await core().run(
+      sql`CREATE TRIGGER refuse_screenings BEFORE INSERT ON photo_screenings BEGIN SELECT RAISE(ABORT, 'screening refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_screenings`);
+    });
+    const report = vi.fn<Report>();
+
+    const tally = await retryPendingScreenings(clean, [], nowSeconds(), report);
+
+    expect(tally).toMatchObject({ considered: 2, passed: 0, deferred: 2 });
+    expect(
+      await Promise.all(photos.map((photoId) => statusOf(photoId))),
+    ).toEqual(["pending", "pending"]);
+    const reported = report.mock.calls.map(([, context]) => context);
+    expect(reported).toHaveLength(2);
+    expect(reported).toEqual(
+      expect.arrayContaining(
+        photos.map((photoId) => ({
+          surface: "photo-screening",
+          scope: "entry",
+          photoId,
+        })),
+      ),
+    );
   });
 
   it("screens the others even when one of them cannot be", async () => {

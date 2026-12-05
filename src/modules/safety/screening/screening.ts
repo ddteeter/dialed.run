@@ -50,6 +50,7 @@ import {
   type CategoryScores,
   type ScreenDecision,
 } from "./classifier/moderation";
+import { captureException } from "../../ops/sentry";
 import { ceilingReading } from "../limits";
 import { screeningNotice } from "../notices";
 import { enqueueForReview, settleOpenReviews, stuckSources } from "../review";
@@ -98,24 +99,69 @@ export type Classify = (params: {
 export type ScreenOutcome =
   "pass" | "review" | "flagged" | "held_back" | "deferred";
 
-/**
- * Screens one photo and records the verdict.
- *
- * Returns `deferred` when there is no classifier, or when it could not
- * answer — the row stays
- * `pending`, the owner keeps seeing their photo, and the cron will try
- * again. **This never throws for a classifier failure**, because the
- * caller is a photo upload and the runner's save must not fail for a
- * reason that has nothing to do with them (law 5).
- */
 function configuredHolds(): CategoryScores | undefined {
   return photoThresholds(moderationThresholds());
 }
 
+/**
+Sentry's `captureException`, or a test's stand-in.
+*/
+export type Report = typeof captureException;
+
+/**
+ * One photo's `attempt`, or `deferred` when it throws (#1190): a storage
+ * read or a database write that fails leaves the photo `pending`, which
+ * is the marker the hourly sweep reads, and is reported with the photo's
+ * scope and id (law 7: never its key or its bytes). Nothing is left half
+ * written, since the verdict is one batch and a held-back flag one insert.
+ */
+export async function deferOnFailure<T>(
+  photo: Readonly<{ scope: PhotoScope; photoId: string }>,
+  attempt: () => Promise<T>,
+  report: Report,
+): Promise<T | "deferred"> {
+  try {
+    return await attempt();
+  } catch (error: unknown) {
+    report(error, {
+      surface: "photo-screening",
+      scope: photo.scope,
+      photoId: photo.photoId,
+    });
+    return "deferred";
+  }
+}
+
+/**
+ * Screens one photo and records the verdict.
+ *
+ * Returns `deferred` when there is no classifier, or when it could not
+ * answer — the row stays `pending`, the owner keeps seeing their photo,
+ * and the cron will try again. **This never throws** (law 5): the callers
+ * are the uploads, whose photo is already saved, and a runner's save must
+ * not fail for a reason that has nothing to do with them. A failure that
+ * is not the classifier's is reported (`deferOnFailure`).
+ */
 export async function screenPhoto(
   photo: PhotoToScreen,
   classify: Classify | undefined,
   holdsOf: () => CategoryScores | undefined = configuredHolds,
+  report: Report = captureException,
+): Promise<ScreenOutcome> {
+  return deferOnFailure(
+    photo,
+    () => screenAndRecord(photo, classify, holdsOf),
+    report,
+  );
+}
+
+/**
+`screenPhoto`'s work, which may throw on a database write.
+*/
+async function screenAndRecord(
+  photo: PhotoToScreen,
+  classify: Classify | undefined,
+  holdsOf: () => CategoryScores | undefined,
 ): Promise<ScreenOutcome> {
   // **No classifier is a state, not a stand-in.** Both upload paths used
   // to pass a fake that rejected with a message nothing read — two copies
@@ -135,7 +181,7 @@ export async function screenPhoto(
   // distinguish — skipping it called `undefined(…)` in the same try and
   // produced the same `deferred`. A classifier that throws synchronously
   // rather than rejecting is a bug in this repo, not an upstream outage,
-  // and now surfaces as one.
+  // and surfaces as one: in Sentry, through `screenPhoto`'s report.
   const answer = classify({
     bytes: photo.bytes,
     contentType: photo.contentType,

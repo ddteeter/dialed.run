@@ -135,8 +135,8 @@ export async function uploadItemPhoto(
   */
   classify?: Classify,
   /**
-  Where a failed cleanup of the replaced photo is reported. Injectable for
-  the same reason as `classify`.
+  Where a failed cleanup of the replaced photo, or a failed screening, is
+  reported. Injectable for the same reason as `classify`.
   */
   report: typeof captureException = captureException,
   /**
@@ -312,11 +312,12 @@ export async function uploadItemPhoto(
   // A held photo waits for a person, not the classifier.
   if (isCopyOfRemoved) return { photoKey: keyPrefix };
 
-  // Same shape as the entry path: bounded, never throws, and a failure
-  // leaves the row `pending` for the screening-retry cron. The ORIGINAL
-  // bytes are classified rather than a derived size — a resize is our
-  // artefact, and screening something the runner never uploaded would
-  // make a verdict hard to explain.
+  // Same shape as the entry path: bounded, never throws, and a failure,
+  // the classifier's or a database write's (#1190), leaves the row
+  // `pending` for the screening-retry cron, so the saved photo is answered
+  // as saved. The ORIGINAL bytes are classified rather than a derived
+  // size — a resize is our artefact, and screening something the runner
+  // never uploaded would make a verdict hard to explain.
   await screenPhoto(
     {
       scope: "garment",
@@ -325,6 +326,8 @@ export async function uploadItemPhoto(
       contentType: "image/jpeg",
     },
     classify ?? classifierFromEnv(),
+    undefined,
+    report,
   );
 
   return { photoKey: keyPrefix };

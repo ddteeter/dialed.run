@@ -1,5 +1,13 @@
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   entryPhotos,
@@ -27,6 +35,7 @@ import {
 import {
   pendingEntryPhotos,
   pendingGarmentPhotos,
+  type Report,
 } from "../../src/modules/safety/screening/screening";
 
 import {
@@ -238,7 +247,55 @@ describe("uploading an entry photo", () => {
     const pending = await pendingEntryPhotos();
     expect(pending.map((photo) => photo.objectKey)).toContain(key);
   });
+
+  it("still saves the photo when its verdict cannot be written (#1190)", async () => {
+    const entryId = await anEntry();
+    const userId = await userOf(entryId);
+    await refuseScreenings();
+    // The report goes to Sentry, which with no DSN is a console line.
+    const logged = vi.spyOn(console, "error").mockImplementation(nothing);
+    onTestFinished(() => {
+      logged.mockRestore();
+    });
+
+    const key = await uploadPhoto(
+      {
+        idempotencyKey: newUlid(),
+        userId,
+        entryId,
+        contentType: "image/jpeg",
+        bytes: PHOTO_BYTES,
+      },
+      { classify: clean },
+    );
+
+    expect(key).toContain(entryId);
+    const pending = await pendingEntryPhotos();
+    expect(pending.map((photo) => photo.objectKey)).toEqual([key]);
+  });
 });
+
+/**
+A console stand-in that says nothing.
+*/
+function nothing(): void {
+  /*
+   * The point is to do nothing.
+   */
+}
+
+/**
+ * Every screening's batch refused, until the test ends: a database write
+ * that fails after the photo is saved (#1190).
+ */
+async function refuseScreenings(): Promise<void> {
+  await core().run(
+    sql`CREATE TRIGGER refuse_screenings BEFORE INSERT ON photo_screenings BEGIN SELECT RAISE(ABORT, 'screening refused'); END`,
+  );
+  onTestFinished(async () => {
+    await core().run(sql`DROP TRIGGER IF EXISTS refuse_screenings`);
+  });
+}
 
 describe("uploading a garment photo", () => {
   beforeEach(resetSafetyTables);
@@ -292,6 +349,36 @@ describe("uploading a garment photo", () => {
     expect(row?.visibility).toBe("pending");
     const pending = await pendingGarmentPhotos();
     expect(pending.map((photo) => photo.photoId)).toContain(itemId);
+  });
+
+  it("answers the saved photo when its verdict cannot be written, and reports it (#1190)", async () => {
+    const userId = await makeUser();
+    const itemId = await makeItem({ userId });
+    await refuseScreenings();
+    const report = vi.fn<Report>();
+
+    const result = await uploadItemPhoto(
+      core(),
+      userId,
+      itemId,
+      PNG_PIXEL,
+      "image/png",
+      clean,
+      report,
+    );
+
+    expect(result.photoKey).toContain(itemId);
+    const [row] = await core()
+      .select({
+        photoKey: wardrobeItems.photoKey,
+        visibility: wardrobeItems.visibility,
+      })
+      .from(wardrobeItems)
+      .where(eq(wardrobeItems.id, itemId));
+    expect(row).toEqual({ photoKey: result.photoKey, visibility: "pending" });
+    expect(report.mock.calls.map(([, context]) => context)).toEqual([
+      { surface: "photo-screening", scope: "garment", photoId: itemId },
+    ]);
   });
 
   it("leaves a garment with no photo alone", async () => {
