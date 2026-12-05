@@ -83,7 +83,10 @@ export async function garminPicker(
     return { status: "unreachable" };
   }
 
-  const ids = recent.map((activity) => activity.activityId);
+  // Asked for GARMIN_PICKER_SIZE, and nothing holds the reply to it: the
+  // picker shows that many, and asks D1 about that many.
+  const shown = recent.slice(0, GARMIN_PICKER_SIZE);
+  const ids = shown.map((activity) => activity.activityId);
   // An empty list is `false` to drizzle's `inArray`, so it reads no row.
   const imported = await deps.db
     .select({ activityId: imports.garminActivityId, runId: imports.runId })
@@ -98,7 +101,7 @@ export async function garminPicker(
   const runOf = new Map(imported.map((row) => [row.activityId, row.runId]));
   return {
     status: "ready",
-    rows: recent.map((activity) => ({
+    rows: shown.map((activity) => ({
       ...activity,
       runId: runOf.get(activity.activityId) ?? undefined,
     })),
