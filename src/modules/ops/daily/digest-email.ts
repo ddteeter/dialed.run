@@ -99,6 +99,7 @@ async function confirmedOf(
     db,
     user,
     user.id,
+    // in-list-bounded -- the operators named in ADMIN_USER_IDS, a handful by hand
     and(inArray(user.id, [...userIds]), eq(user.emailVerified, true)),
   );
   return new Set(ids);

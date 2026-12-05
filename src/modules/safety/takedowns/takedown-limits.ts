@@ -68,7 +68,10 @@ export interface RequesterKeys {
   readonly ipKey: string | undefined;
 }
 
-function keysOf(keys: RequesterKeys): string[] {
+/**
+One key or two, and its type says so, so an IN list of them is fixed.
+*/
+function keysOf(keys: RequesterKeys): [string] | [string, string] {
   return keys.ipKey === undefined
     ? [keys.requesterKey]
     : [keys.requesterKey, keys.ipKey];

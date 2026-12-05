@@ -132,6 +132,7 @@ async function requireUsableItems(
       retired: wardrobeItems.retired,
     })
     .from(wardrobeItems)
+    // in-list-bounded -- a kit's pieces as its input names them, at most MAX_KIT_ITEMS
     .where(inArray(wardrobeItems.id, [...itemIds]));
   const ownedIds = new Set(
     owned.filter((row) => row.userId === userId).map((row) => row.id),
@@ -352,6 +353,7 @@ export function kitRowsOf(
       flag: sql<null>`null`.as(outfitEntryItems.flag.name),
     })
     .from(wardrobeItems)
+    // in-list-bounded -- a kit's pieces as its input names them, at most MAX_KIT_ITEMS
     .where(and(inArray(wardrobeItems.id, itemIds), heldTo));
   // batch-unguarded -- it writes no row for a garment gone since the read,
   // for a bare kit, or past its caller's `heldTo`, and the kit stands
@@ -1006,6 +1008,7 @@ export async function getEntryDetail(
     .select({ itemId: outfitEntryItems.itemId, flag: outfitEntryItems.flag })
     .from(outfitEntryItems)
     .where(eq(outfitEntryItems.entryId, entryId));
+  // in-list-bounded -- the pieces on one kit, at most MAX_KIT_ITEMS (feed/inputs.ts)
   const itemIds = entryItemRows.map((row) => row.itemId);
   const garments = await forIds(itemIds, () =>
     database

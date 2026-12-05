@@ -296,6 +296,7 @@ export interface DeskToday {
  * what the line asks of them.
  */
 async function unconfirmedOperators(): Promise<readonly SkippedOperator[]> {
+  // in-list-bounded -- the operators named in ADMIN_USER_IDS, a handful by hand
   const operatorIds = [...adminUserIds()];
   const unconfirmed = and(
     inArray(user.id, operatorIds),

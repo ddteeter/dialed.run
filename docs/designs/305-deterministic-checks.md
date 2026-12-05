@@ -69,7 +69,8 @@ own when picked up:
   (#1355).
 
 Already covered, so not rebuilt: `strict-r2.ts` + `deleteKeys` (#1245),
-`d1-statement-limits` + `readInChunks` (#491), the bundle budget (#854),
+`dialed/in-list-bounded` + `readInChunks` (#1584;
+`d1-statement-limits` pins only the emulator's cap), the bundle budget (#854),
 `harness-timeouts` for hooks (#579), `diagram-sources` for `.c4` paths, and
 the Call's cohort floor: a test pins its copy to `MIN_RUNNERS` on the
 unmerged Call stack, and #1365 moves the constant to `lib/contracts` for both

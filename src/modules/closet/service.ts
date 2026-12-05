@@ -1063,6 +1063,7 @@ export async function getItemDetailWithPairs(
   itemId: string,
 ): Promise<ItemDetail & { pairedItems: PairedItem[] }> {
   const detail = await getItemDetail(db, userId, itemId);
+  // in-list-bounded -- at most PAIRS_WITH_LIMIT pairs, which topPairs cuts the list to
   const pairs = detail.performance?.pairsWith ?? [];
   const rows = await getItemsByIds(
     db,

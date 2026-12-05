@@ -207,6 +207,7 @@ function removedRows(
   entryId: string,
   itemIds: string[],
 ) {
+  // in-list-bounded -- the pieces taken off one kit, at most MAX_KIT_ITEMS (feed/inputs.ts)
   const taken = inArray(outfitEntryItems.itemId, itemIds);
   return database
     .delete(outfitEntryItems)
@@ -224,6 +225,7 @@ async function requireJoinable(
   userId: string,
   itemIds: readonly string[],
 ): Promise<void> {
+  // in-list-bounded -- the pieces a kit gains, at most MAX_KIT_ITEMS (feed/inputs.ts)
   const ownedIds = inArray(wardrobeItems.id, [...itemIds]);
   const rows = await database
     .select({ id: wardrobeItems.id })

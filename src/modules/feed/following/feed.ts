@@ -409,6 +409,7 @@ export async function followingFeed(
     followingFeedStatement(database, viewerId, cursor, limit + 1),
     followingCount(viewerId),
   ]);
+  // in-list-bounded -- one page of the feed: `limit` is PAGE_SIZE unless a test says otherwise
   const page = rows.slice(0, limit);
   const items = await hydrateEntries(database, page, viewerId, report);
   const last = page.at(-1);

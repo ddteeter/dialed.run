@@ -124,6 +124,7 @@ export function owned(
     .where(
       and(
         eq(table.userId, userId),
+        // in-list-bounded -- one id from retractOne, or the entries on that one run; the purge passes "all"
         scope === "all" ? undefined : inArray(table.id, [...scope]),
         also,
       ),

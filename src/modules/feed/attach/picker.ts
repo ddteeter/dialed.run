@@ -70,7 +70,8 @@ export async function pickerGroups(
   const inCloset =
     onKit === undefined
       ? live
-      : or(live, inArray(wardrobeItems.id, [...onKit]));
+      : // in-list-bounded -- the pieces on one kit, at most MAX_KIT_ITEMS (feed/inputs.ts)
+        or(live, inArray(wardrobeItems.id, [...onKit]));
   const items = await database
     .select()
     .from(wardrobeItems)

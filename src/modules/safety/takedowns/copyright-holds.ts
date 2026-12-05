@@ -920,6 +920,7 @@ function claimedPurges(
       eq(moderationActions.id, copyrightHolds.moderationActionId),
     )
     .where(
+      // in-list-bounded -- the holds one claim took: one, or a page of COPYRIGHT_PURGE_PAGE
       inArray(
         copyrightHolds.id,
         claimed.map((hold) => hold.id),
