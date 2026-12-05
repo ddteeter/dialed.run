@@ -102,6 +102,7 @@ export function ListSection<TItem>({
     <div className="flex flex-col gap-2">
       {heading}
       <ul
+        role="list"
         className={`m-0 flex list-none flex-col p-0 ${listGap(hasCards, isRuled)}`}
       >
         {items.map((item) => children(item))}

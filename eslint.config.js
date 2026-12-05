@@ -230,9 +230,28 @@ const pillRestrictions = [
 ];
 
 /**
+ * A list drawn without markers keeps `role="list"` (D-225; owner,
+ * 2026-12-05, #1544): Safari drops the list role from a list styled
+ * `list-style: none`, and VoiceOver then reads its items as plain text.
+ * Tailwind's preflight strips the markers from every `ol` and `ul`, so a
+ * list has none unless its own class names `list-disc` or `list-decimal`.
+ * Keyed on the element, not on `list-none`, which a list may take from a
+ * constant or a prop, or leave to the preflight (the Call ladder's
+ * `sr-only` list).
+ */
+const listRestrictions = [
+  {
+    selector: String.raw`JSXOpeningElement[name.name=/^(ol|ul)$/]:not(:has(> JSXAttribute[name.name="role"][value.value="list"])):not(:has(> JSXAttribute[name.name="className"][value.value=/(^|\s)list-(disc|decimal)(\s|$)/]))`,
+    message:
+      'Give a list drawn without markers role="list": Safari drops its list role (D-225). Only a list whose own class names list-disc or list-decimal goes without.',
+  },
+];
+
+/**
  * The groups, by name, for `primitiveExemptions`.
  */
 const primitiveGroups = {
+  lists: listRestrictions,
   brackets: bracketRestrictions,
   mono: monoRestrictions,
   pills: pillRestrictions,
@@ -637,6 +656,12 @@ export default tseslint.config(
           roles: ["tabpanel", "region"],
           allowExpressionValues: true,
         },
+      ],
+      // A list drawn without markers says `role="list"`, which the rule
+      // calls redundant: Safari drops the implicit role (D-225, #1544).
+      "jsx-a11y-x/no-redundant-roles": [
+        "error",
+        { ol: ["list"], ul: ["list"] },
       ],
     },
   },

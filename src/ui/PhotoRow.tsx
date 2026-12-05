@@ -66,6 +66,7 @@ export function PhotoRow({
         {`${kicker} · ${String(photos.length)} of ${String(max)}`}
       </Mono>
       <ul
+        role="list"
         data-part="photo-row"
         className="m-0 flex list-none flex-wrap gap-2 p-0"
       >

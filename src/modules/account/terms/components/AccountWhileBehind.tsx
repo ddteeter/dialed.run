@@ -67,7 +67,11 @@ export function AccountWhileBehind({
 }>): JSX.Element {
   return (
     <div data-part="account-while-behind" className="flex flex-col gap-6">
-      <ul data-part="read-only" className="m-0 flex list-none flex-col p-0">
+      <ul
+        role="list"
+        data-part="read-only"
+        className="m-0 flex list-none flex-col p-0"
+      >
         <ReadOnlyRow label="Email" value={account.email} />
         <ReadOnlyRow
           label="Username"

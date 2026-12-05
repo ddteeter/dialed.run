@@ -952,7 +952,7 @@ function VerdictRail({
     <>
       <ThisRunCard run={{ ...entry, clockZone }} units={units} />
       <RailCard title="The kit you’re judging">
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        <ul role="list" className="m-0 flex list-none flex-col gap-1 p-0">
           {entry.items.map((item) => (
             <li
               key={item.itemId}

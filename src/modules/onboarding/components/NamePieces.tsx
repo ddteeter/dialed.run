@@ -88,7 +88,7 @@ export function NamePieces({
         Name those. A category can&rsquo;t remember &mdash; a product can.
       </p>
 
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((item, index) => (
           <li key={item.itemId}>
             <PieceRow

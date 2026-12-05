@@ -555,7 +555,7 @@ function Matched({
             <h3 className="m-0 text-muted">
               <Mono step="xs">What they wore</Mono>
             </h3>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
               {bars.map(({ row, share }) => {
                 return (
                   <li

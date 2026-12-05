@@ -290,7 +290,10 @@ export function DeskShell({
           // 1280) whatever the footer holds.
           className="sticky top-0 z-10 overflow-x-auto border-y border-hairline bg-ground px-2 wide:static wide:flex wide:w-rail wide:shrink-0 wide:flex-col wide:justify-between wide:overflow-visible wide:border-y-0 wide:border-r wide:px-0 wide:py-4"
         >
-          <ul className="m-0 flex list-none gap-1 p-0 whitespace-nowrap wide:flex-col wide:gap-0">
+          <ul
+            role="list"
+            className="m-0 flex list-none gap-1 p-0 whitespace-nowrap wide:flex-col wide:gap-0"
+          >
             {DESK_PAGES.map((page) => (
               <RailEntry
                 key={page}

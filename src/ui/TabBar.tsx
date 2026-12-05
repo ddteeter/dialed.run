@@ -133,7 +133,7 @@ export function TabBar({
           03 wants it ("pad the target, not the glyph"). The bar was 16 + 15
           + 16 = 47px tall with a 15px hit area inside it; it is 44px tall
           and all of it is the target. */}
-      <ul className="relative m-0 grid list-none grid-cols-5 p-0">
+      <ul role="list" className="relative m-0 grid list-none grid-cols-5 p-0">
         {TABS.map((tab, index) =>
           // `in`, not `tab.launcher`: `as const satisfies` keeps each entry
           // at its literal type, and only one of them has the field at all.

@@ -209,7 +209,7 @@ function RequestsSection({
           {`Requests · ${String(waiting)} waiting · oldest first`}
         </Mono>
       </h2>
-      <ul className="m-0 flex list-none flex-col p-0">
+      <ul role="list" className="m-0 flex list-none flex-col p-0">
         {requests.map((request) => (
           <RequestRow
             key={request.id}

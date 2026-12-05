@@ -184,7 +184,10 @@ export function DeleteWithRuns({
           <Mono step="xs" className="col-span-2 text-muted">
             If you delete it
           </Mono>
-          <ul className="col-span-2 m-0 grid list-none grid-cols-subgrid gap-y-2 p-0">
+          <ul
+            role="list"
+            className="col-span-2 m-0 grid list-none grid-cols-subgrid gap-y-2 p-0"
+          >
             {costRows(runCount, bandCount).map((row) => (
               <li
                 key={row.text}
@@ -197,7 +200,9 @@ export function DeleteWithRuns({
               </li>
             ))}
           </ul>
-          <p className="col-start-2 m-0 text-small">This can&apos;t be undone.</p>
+          <p className="col-start-2 m-0 text-small">
+            This can&apos;t be undone.
+          </p>
         </div>
         {/* Each action with its own band directly under it, so a failure
             is shown against the action that failed. */}

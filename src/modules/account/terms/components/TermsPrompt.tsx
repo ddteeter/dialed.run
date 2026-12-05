@@ -221,7 +221,7 @@ function WhatChanged({
       <Mono step="xs" className="text-muted">
         What changed
       </Mono>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-1 p-0">
         {lines.map((line) => (
           <li key={line} className="flex gap-2 text-body">
             <span aria-hidden="true">·</span>

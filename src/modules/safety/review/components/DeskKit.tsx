@@ -163,7 +163,9 @@ function KitList({
   return items.length === 0 ? (
     <span className="text-micro text-quiet">{empty}</span>
   ) : (
-    <ul className={className}>{items}</ul>
+    <ul role="list" className={className}>
+      {items}
+    </ul>
   );
 }
 

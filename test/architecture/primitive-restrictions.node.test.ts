@@ -9,6 +9,7 @@
  * In the `node` project because ESLint reads the config from disk.
  */
 import { ESLint, Linter } from "eslint";
+import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -201,5 +202,141 @@ describe("the pill selectors", () => {
     expect(
       await messagesIn("src/modules/auth/components/google-button.tsx", code),
     ).toStrictEqual([]);
+  });
+});
+
+const LIST = /Give a list drawn without markers role="list"/u;
+
+describe("the list selector (D-225, #1544)", () => {
+  it.each([
+    [
+      "a list-none list",
+      'const a = <ul className="m-0 list-none p-0"><li /></ul>;',
+    ],
+    ["an ordered one", 'const a = <ol className="list-none"><li /></ol>;'],
+    [
+      "a class from a constant",
+      "const a = <ul className={KIT[variant]}><li /></ul>;",
+    ],
+    [
+      "a class from a prop",
+      "const a = <ul className={className}>{items}</ul>;",
+    ],
+    [
+      "a list the preflight alone strips",
+      'const a = <ul className="sr-only"><li /></ul>;',
+    ],
+    ["a bare list", "const a = <ol><li /></ol>;"],
+    [
+      "an attribute on its own line",
+      'const a = (\n  <ol\n    data-part="steps"\n    className="m-0 list-none"\n  >\n    <li />\n  </ol>\n);',
+    ],
+    [
+      "the role on an item, not the list",
+      'const a = <ul className="list-none"><li role="list" /></ul>;',
+    ],
+    ["another role", 'const a = <ul role="menu"><li /></ul>;'],
+  ])("say no to %s", async (_kind, code) => {
+    expect(await messagesIn(FEED, code)).toStrictEqual([
+      expect.stringMatching(LIST),
+    ]);
+  });
+
+  it.each([
+    [
+      "the role",
+      'const a = <ul role="list" className="m-0 list-none p-0"><li /></ul>;',
+    ],
+    [
+      "the role beside a constant",
+      'const a = <ol role="list" className={STEPS}><li /></ol>;',
+    ],
+    [
+      "bullets",
+      'const a = <ul className="m-0 flex list-disc flex-col pl-6"><li /></ul>;',
+    ],
+    ["numbers", 'const a = <ol className="list-decimal pl-6"><li /></ol>;'],
+    [
+      "a marker class inside a longer name",
+      'const a = <ul role="list" className="list-disclosure"><li /></ul>;',
+    ],
+    [
+      "a summary's list-none",
+      'const a = <summary className="list-none">More</summary>;',
+    ],
+    ["another element", 'const a = <div className="list-none" />;'],
+  ])("leave %s alone", async (_kind, code) => {
+    expect(await messagesIn(FEED, code)).toStrictEqual([]);
+  });
+
+  it("does not read a marker into a longer class name", async () => {
+    expect(
+      await messagesIn(
+        FEED,
+        'const a = <ul className="list-disclosure"><li /></ul>;',
+      ),
+    ).toStrictEqual([expect.stringMatching(LIST)]);
+  });
+
+  it("reaches the auth module, src/ui and the files exempt from other groups", async () => {
+    const code = 'const a = <ul className="list-none"><li /></ul>;';
+    for (const path of [AUTH, "src/ui/Sheet.tsx", "src/ui/form.tsx"]) {
+      expect(await messagesIn(path, code)).toStrictEqual([
+        expect.stringMatching(LIST),
+      ]);
+    }
+  });
+});
+
+const allowedRoles = z.record(z.string(), z.array(z.string()));
+
+const redundantRolesEntry = z.tuple([z.literal(2), allowedRoles]);
+
+const redundantRolesSchema = z.object({
+  rules: z.object({ "jsx-a11y-x/no-redundant-roles": redundantRolesEntry }),
+});
+
+/**
+ * The messages `code` draws from `no-redundant-roles` as the config sets
+ * it for the app's components.
+ */
+async function redundantRoleMessages(code: string): Promise<string[]> {
+  const config: unknown = await eslint.calculateConfigForFile(FEED);
+  const rule =
+    redundantRolesSchema.parse(config).rules["jsx-a11y-x/no-redundant-roles"];
+  return new Linter()
+    .verify(
+      code,
+      {
+        files: ["**/*.tsx"],
+        plugins: { "jsx-a11y-x": jsxA11y },
+        languageOptions: {
+          parser: tseslint.parser,
+          parserOptions: { ecmaFeatures: { jsx: true } },
+        },
+        rules: { "jsx-a11y-x/no-redundant-roles": rule },
+      },
+      { filename: "probe.tsx" },
+    )
+    .map((message) => message.message);
+}
+
+describe("the redundant-role rule (D-225)", () => {
+  it.each([
+    ["ul", '<ul role="list"><li /></ul>'],
+    ["ol", '<ol role="list"><li /></ol>'],
+  ])("lets %s say role=list", async (_tag, element) => {
+    expect(await redundantRoleMessages(`const a = ${element};`)).toStrictEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ["an item's listitem", '<li role="listitem" />'],
+    ["a button's button", '<button role="button" />'],
+  ])("still refuses %s", async (_kind, element) => {
+    expect(await redundantRoleMessages(`const a = ${element};`)).toHaveLength(
+      1,
+    );
   });
 });

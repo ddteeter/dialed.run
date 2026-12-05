@@ -148,7 +148,7 @@ export function WhyNots({
           Accessibility Contract's rule 03 puts 8px between adjacent hit
           areas, as the feed's tabs do. Round 62's board draws the rows
           flush (the owner, 2026-11-27). */}
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((row) => (
           <WhyNotItem
             key={row.pieceId}

@@ -326,6 +326,7 @@ function Tags({ tags }: Readonly<{ tags: readonly EntryTag[] }>) {
   if (tags.length === 0) return;
   return (
     <ul
+      role="list"
       data-part="tags"
       aria-label="Tags"
       className="m-0 flex list-none flex-wrap gap-2 p-0"
@@ -371,7 +372,10 @@ function Kit({
       <h2 className="m-0 text-muted">
         <Mono step="xs">Kit</Mono>
       </h2>
-      <ul className={isYoursNext ? KIT_LIST_CLASS.open : KIT_LIST_CLASS.closed}>
+      <ul
+        role="list"
+        className={isYoursNext ? KIT_LIST_CLASS.open : KIT_LIST_CLASS.closed}
+      >
         {items.map((item) => (
           <li
             key={item.itemId}

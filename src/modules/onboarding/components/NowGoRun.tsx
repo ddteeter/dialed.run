@@ -85,7 +85,10 @@ export function NowGoRun({
             <Mono step="xs">What happens as you log</Mono>
           </h2>
           {/* Split by hairlines, as the board draws the promises. */}
-          <ol className="m-0 flex list-none flex-col border-t border-hairline p-0">
+          <ol
+            role="list"
+            className="m-0 flex list-none flex-col border-t border-hairline p-0"
+          >
             {PROMISES.map((promise, index) => (
               <li
                 key={promise}

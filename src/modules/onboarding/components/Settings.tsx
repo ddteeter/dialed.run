@@ -195,7 +195,9 @@ function SettingsGroup({
 }: Readonly<{ title: string; children: ReactNode }>): JSX.Element {
   return (
     <GroupSection title={title} className="flex flex-col gap-1">
-      <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
+      <ul role="list" className="m-0 flex list-none flex-col p-0">
+        {children}
+      </ul>
     </GroupSection>
   );
 }
@@ -362,7 +364,7 @@ export function SettingsIndex(
       </SettingsGroup>
       {/* R55·182.2: Sign out is the index's last row, alone in its
           group, with a rule above it as below. */}
-      <ul className="m-0 list-none border-t border-hairline p-0">
+      <ul role="list" className="m-0 list-none border-t border-hairline p-0">
         <li>{signOut}</li>
       </ul>
     </div>

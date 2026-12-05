@@ -18,7 +18,7 @@ export function KitPieces({
   pieces,
 }: Readonly<{ pieces: readonly B2Piece[] }>): JSX.Element | undefined {
   return pieces.length === 0 ? undefined : (
-    <ul data-part="kit" className="m-0 flex list-none flex-col p-0">
+    <ul role="list" data-part="kit" className="m-0 flex list-none flex-col p-0">
       {pieces.map((piece) => (
         <li
           key={piece.pieceId}

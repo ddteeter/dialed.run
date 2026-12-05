@@ -60,7 +60,7 @@ function LeftOver({
   return leftOverGroups(outcome).map((group) => (
     <div key={group.key} data-part={group.key} className="flex flex-col gap-1">
       {group.heading}
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-1 p-0">
         {group.lines.map((line) => (
           <li key={line} className="truncate text-quiet">
             <Mono step="md">{line}</Mono>

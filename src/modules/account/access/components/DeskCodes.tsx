@@ -458,7 +458,7 @@ function CodePane({ code }: Readonly<{ code: DeskCode }>): JSX.Element {
           {`${usedLine(code.usedBy.length)} · ${usesLine(code)}`}
         </Mono>
       </div>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
         {code.usedBy.map((who) => (
           <li key={who} className="wrap-anywhere">
             <RunnerLink who={who} />
@@ -746,7 +746,7 @@ function CodesSection({
               }
         }
       >
-        <ul className={CODE_LIST}>
+        <ul role="list" className={CODE_LIST}>
           <CodesHeader />
           {orderedCodes(codes, holding).map((code) => (
             <CodeRow

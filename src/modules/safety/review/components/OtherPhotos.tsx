@@ -55,7 +55,10 @@ export function OtherPhotos({
           No other photos from this runner.
         </span>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-3 gap-x-3 gap-y-2 p-0 desk:grid-cols-[repeat(6,--spacing(24))]">
+        <ul
+          role="list"
+          className="m-0 grid list-none grid-cols-3 gap-x-3 gap-y-2 p-0 desk:grid-cols-[repeat(6,--spacing(24))]"
+        >
           {photos.map((photo) => (
             <li key={photo.id} className="flex min-w-0 flex-col gap-1">
               <Thumbnail photo={photo} />

@@ -50,7 +50,10 @@ export function DeskDuplicates({
             : `No near-misses in the first ${counted(report.cutAt, "product", "products")}.`}
         </p>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3 p-0">
+        <ul
+          role="list"
+          className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3 p-0"
+        >
           {report.groups.map((group) => (
             <GroupCard key={group.key} group={group} />
           ))}
@@ -106,7 +109,7 @@ function GroupCard({ group }: Readonly<{ group: DuplicateGroup }>) {
           {counted(group.pieces, "piece", "pieces")}
         </Bracketed>
       </h2>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-1 p-0">
         {group.products.map((variant, index) => (
           <VariantRow
             key={variant.id}

@@ -91,7 +91,7 @@ export function DeskCorrections({
           </Mono>
         </p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
           {queue.groups.map((group) => (
             <CorrectionRow
               key={`${group.productId}:${group.field}:${group.value}`}
@@ -188,7 +188,7 @@ function Filers({
   const shown = isOpen ? filers : filers.slice(0, 1);
   return (
     <div className="flex flex-col gap-1">
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul role="list" className="m-0 flex list-none flex-col gap-1 p-0">
         {shown.map((filer, index) => (
           <FilerLine key={index} filer={filer} />
         ))}

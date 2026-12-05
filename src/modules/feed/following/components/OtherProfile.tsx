@@ -98,7 +98,10 @@ export function OtherProfile({
         <div data-part="entries" className="flex flex-col gap-3">
           {/* R55·210: G's row, conditions, verdict and distance together,
               ruled from a hairline above the first. */}
-          <ul className="m-0 flex list-none flex-col border-t border-hairline p-0">
+          <ul
+            role="list"
+            className="m-0 flex list-none flex-col border-t border-hairline p-0"
+          >
             {profile.recentPublicEntries.map((entry) => (
               <RunRow key={entry.entryId} run={entry} units={profile.units} />
             ))}
