@@ -26,9 +26,6 @@ import type { BellState } from "../../../notifications";
  */
 
 /**
-One line of the contents: a section's id and its name, and a count if it has one.
-*/
-/**
  * A tally's count as it is heard: "57 packages" (owner, 2026-12-03,
  * #1124). Drawn as the bare number, it was read "MIT, 57" after the link.
  */
@@ -36,6 +33,9 @@ export function packagesSaid(count: number): string {
   return counted(count, "package", "packages");
 }
 
+/**
+One line of the contents: a section's id and its name, and a count if it has one.
+*/
 export interface ContentsEntry {
   readonly id: string;
   readonly title: string;

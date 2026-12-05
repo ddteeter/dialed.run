@@ -227,6 +227,16 @@ describe("OpenSourcePage", () => {
     expect(
       screen.getByText(/Here are all 1 piece, grouped by licence/u),
     ).toBeVisible();
+    // And its tallies are heard in the singular too: "1 package" in the
+    // contents and under the heading (#1124).
+    const contents = screen.getByRole("navigation", { name: "Contents" });
+    expect(
+      contents.querySelector(":scope .text-mono-md .sr-only")?.textContent,
+    ).toBe("1 package");
+    expect(
+      within(section("SIL Open Font License 1.1")).getByText("1 · Type")
+        .nextElementSibling,
+    ).toHaveTextContent(/^1 package$/u);
   });
 
   it("lists every group with its count in the contents, then the notices", async () => {
