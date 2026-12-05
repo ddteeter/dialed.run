@@ -246,6 +246,29 @@ describe("the rendered cards", () => {
     },
   );
 
+  it("draws a runner's words as outlines, so none of their text is in the SVG", async () => {
+    // A product name is anyone's text, and a handle, day and stats are
+    // carried as text too. Each reaches satori as a text child, and satori
+    // draws text with the card's own fonts as paths: the words never
+    // become text, an attribute or an element in what it writes.
+    const words = `Q"x' <g id="z">&amp; </g>`;
+    const response = await renderCardSvg(
+      <EntryCard
+        entry={{
+          ...ENTRY,
+          handle: words,
+          day: words,
+          stats: words,
+          conditions: { feelsLike: words, sky: words },
+          kit: [words],
+        }}
+      />,
+    );
+    const svg = await response.text();
+    expect(svg).toMatch(/^<svg /u);
+    expect(svg).not.toMatch(/<text|<g id="z"|&amp;amp;|Q"x/u);
+  });
+
   it("serves a 1200×630 PNG by default, which every social preview accepts", async () => {
     const response = await renderCard(<DefaultCard />);
 
