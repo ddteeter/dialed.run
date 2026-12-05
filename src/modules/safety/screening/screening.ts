@@ -109,17 +109,20 @@ Sentry's `captureException`, or a test's stand-in.
 export type Report = typeof captureException;
 
 /**
- * One photo's `attempt`, or `deferred` when it throws (#1190): a storage
+ * One photo's `attempt`, or `failed` when it throws (#1190): a storage
  * read or a database write that fails leaves the photo `pending`, which
  * is the marker the hourly sweep reads, and is reported with the photo's
  * scope and id (law 7: never its key or its bytes). Nothing is left half
  * written, since the verdict is one batch and a held-back flag one insert.
+ * `failed` is the caller's word for it: an upload's `deferred`, or the
+ * sweep's own, which says nothing about whether the file is there.
  */
-export async function deferOnFailure<T>(
+export async function deferOnFailure<T, const F>(
   photo: Readonly<{ scope: PhotoScope; photoId: string }>,
   attempt: () => Promise<T>,
   report: Report,
-): Promise<T | "deferred"> {
+  failed: F,
+): Promise<T | F> {
   try {
     return await attempt();
   } catch (error: unknown) {
@@ -128,7 +131,7 @@ export async function deferOnFailure<T>(
       scope: photo.scope,
       photoId: photo.photoId,
     });
-    return "deferred";
+    return failed;
   }
 }
 
@@ -152,6 +155,7 @@ export async function screenPhoto(
     photo,
     () => screenAndRecord(photo, classify, holdsOf),
     report,
+    "deferred",
   );
 }
 

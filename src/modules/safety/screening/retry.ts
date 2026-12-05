@@ -60,7 +60,10 @@ export interface RetryReport {
  * sweep that dies on the third of fifty photos has done less work than one
  * that records three failures and screens the other forty-seven: a photo
  * whose storage read or database write fails is reported, counted
- * `deferred`, and still goes to the Desk once it is a day old (#1190).
+ * `deferred` and named in the digest (#1190). It is not sent to the Desk
+ * by that firing: a read that threw says nothing about whether the file
+ * is there, and a Review row has to say which it is. The first firing
+ * that reads it sends it, as missing or as unscreened.
  * What can still throw is a read before the loop or the escalation after
  * it, each one statement for the whole pass; the firing's check-in then
  * closes as an error, and its other steps still run.
@@ -94,7 +97,10 @@ export async function retryPendingScreenings(
     );
   }
 
-  const unfinished: (StuckPhoto & { uploadedAt: number | undefined })[] = [];
+  const unfinished: (StuckPhoto & {
+    uploadedAt: number | undefined;
+    failed: boolean;
+  })[] = [];
   for (const photo of pending) {
     // Each photo's own catch, for its storage read: one that throws costs
     // nobody else this firing, nor the escalation below. `screenPhoto`
@@ -103,6 +109,7 @@ export async function retryPendingScreenings(
       photo,
       () => screenOne(photo, classify, report),
       report,
+      "failed",
     );
     // Counted through a lookup rather than an if/else-if/else. The `else`
     // swallowed every outcome that was not one of the first two, so the
@@ -116,6 +123,7 @@ export async function retryPendingScreenings(
         photoId: photo.photoId,
         missing,
         uploadedAt: photo.uploadedAt,
+        failed: outcome === "failed",
       });
     }
   }
@@ -129,7 +137,9 @@ export async function retryPendingScreenings(
   }
 
   const escalated = await escalateStuck(
-    unfinished.filter((photo) => isStuck(photo.uploadedAt, now)),
+    unfinished.filter(
+      (photo) => !photo.failed && isStuck(photo.uploadedAt, now),
+    ),
     now,
   );
   tally.escalated = escalated.length;
@@ -156,10 +166,11 @@ function namesOf(photos: readonly StuckPhoto[]): string {
 }
 
 /**
- * What one attempt came to: a screening outcome, or `missing` when storage
- * had no object to screen — the one that never heals by retrying.
+ * What one attempt came to: a screening outcome, `missing` when storage
+ * had no object to screen — the one that never heals by retrying — or
+ * `failed` when the attempt threw, and nothing is known of the file.
  */
-type Attempt = ScreenOutcome | "missing";
+type Attempt = ScreenOutcome | "missing" | "failed";
 
 /**
 Which tally each outcome lands in.
@@ -175,6 +186,7 @@ const countedAs = {
   held_back: "heldBack",
   deferred: "deferred",
   missing: "deferred",
+  failed: "deferred",
 } as const satisfies Record<Attempt, keyof RetryReport>;
 
 /**
@@ -189,6 +201,8 @@ const missingWhen: Record<Attempt, boolean | undefined> = {
   held_back: false,
   deferred: false,
   missing: true,
+  // Not known: `escalateStuck` is not asked about it this firing.
+  failed: false,
 };
 
 /**

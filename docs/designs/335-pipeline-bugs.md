@@ -14,7 +14,7 @@ Four background paths miss what their stories promise. They were found by the di
 - **#1190: the first fix: catch each photo.** The other fix would weaken the story, and law 5 and the sweep's own doc comment ask for this one.
   - `deferOnFailure(photo, attempt, report)` in `screening.ts` runs one photo's screening. If it throws, it reports the photo's scope and id to Sentry (law 7: ids only) and answers `deferred`.
   - `screenPhoto` runs inside it, so it now never throws, which the comments in both uploads already claim. Both uploads keep their call unchanged and return the saved photo.
-  - The sweep runs each `screenOne` (the R2 read and the screening) inside it. A photo that throws is counted `deferred`, is named in the "still pending" line, and still reaches `escalateStuck`. A photo that fails every hour therefore reaches the Desk after a day.
+  - The sweep runs each `screenOne` (the R2 read and the screening) inside it. A photo that throws is counted `deferred`, is named in the "still pending" line, and is reported. That firing does not send it to `escalateStuck`: a read that threw says nothing about whether the file is there, and a Review row must say `missing_file` or `unscreened`, since only `missing_file` offers Clear photo. The first firing that reads it sends it with the right source. A photo whose read throws every hour stays out of Review, and Sentry has it, by id, each hour (second-model review).
   - Nothing is half-written. The verdict is one batch, and a `held_back` is one insert.
 - **#1198: re-raise the notice.** `failImportWrites` uses `notificationRaise` in place of `notificationInsert`. A second failure raises the import's row unread again, with the new sentence and the new time. The `import-failure` guard still decides whether anything lands: a redelivery of the same failure misses the guard, `runGuarded` rolls the batch back, and nothing is raised. The Retry deletes nothing, so `eslint/table-owners.ts` is unchanged.
 - **#1199: join only the import that made the run.** `retryPendingWeather` adds `imports.status = 'done'` to its left join. Only one import is `done` for a given run. A `duplicate` import, including one that matched a run typed by hand, adds no row and no creation time.
@@ -39,7 +39,7 @@ Four background paths miss what their stories promise. They were found by the di
 
 ## Test plan (all vitest `worker`; no e2e: nothing on screen changes)
 
-- `test/safety/retry.test.ts`: R2 rejects one photo of two; the sweep screens the other, counts one `deferred`, names it, and reports it. A failing photo a day old still goes to the Desk. A rejected verdict batch (a trigger refuses `photo_screenings`) is deferred.
+- `test/safety/retry.test.ts`: R2 rejects one photo of two; the sweep screens the other, counts one `deferred`, names it, and reports it. A day-old photo whose read throws is not sent to the Desk by that firing, and goes as `missing_file` once a read finds no file (`test/safety/stuck-photos.test.ts`). A rejected verdict batch (a trigger refuses `photo_screenings`) is deferred.
 - `test/feed/photos.test.ts`, `test/closet` photo tests: a refused verdict batch still answers the saved photo, `pending`, and reports.
 - `test/runs/consumer.test.ts` + `writes.test.ts`: fail, read, Retry, fail again. The notice is unread, with the second sentence and a later time. A redelivered failure raises nothing.
 - `test/weather/retry.test.ts`: a pending run with a duplicate import is attached once and gets one Gave-up row with the window's tries. The window dates from the `done` import.

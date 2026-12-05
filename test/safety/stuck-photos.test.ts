@@ -200,11 +200,12 @@ describe("a photo still pending a day after upload", () => {
     ]);
   });
 
-  it("goes to the Desk as unscreened when its storage read fails every firing (#1190)", async () => {
+  it("is not sent to the Desk by a firing whose storage read throws, and goes as missing once a read finds no file (#1190)", async () => {
     const now = nowSeconds();
-    const photoId = await entryPhoto(now, DAY + 60);
-    const failure = new Error("storage is down");
-    const reads = vi.spyOn(env.MEDIA, "get").mockRejectedValue(failure);
+    const photoId = await entryPhoto(now, DAY + 60, false);
+    const reads = vi
+      .spyOn(env.MEDIA, "get")
+      .mockRejectedValueOnce(new Error("storage is down"));
     onTestFinished(() => {
       reads.mockRestore();
     });
@@ -213,16 +214,21 @@ describe("a photo still pending a day after upload", () => {
 
     const tally = await retryPendingScreenings(clean, anomalies, now, report);
 
-    expect(tally).toMatchObject({ considered: 1, deferred: 1, escalated: 1 });
-    const rows = await queueRows();
-    expect(
-      rows.map(({ subjectId, source }) => ({ subjectId, source })),
-    ).toEqual([{ subjectId: photoId, source: "unscreened" }]);
+    expect(tally).toMatchObject({ considered: 1, deferred: 1, escalated: 0 });
+    expect(await queueRows()).toEqual([]);
     expect(report).toHaveBeenCalledTimes(1);
     expect(anomalies).toEqual([
       `1 of 1 photos still pending after a screening sweep: photo ${photoId}`,
-      `1 photo still pending a day after upload went to the Desk: photo ${photoId}`,
     ]);
+
+    const next = await retryPendingScreenings(clean, [], now + 60 * 60, report);
+
+    expect(next).toMatchObject({ deferred: 1, escalated: 1 });
+    const rows = await queueRows();
+    expect(
+      rows.map(({ subjectId, source }) => ({ subjectId, source })),
+    ).toEqual([{ subjectId: photoId, source: "missing_file" }]);
+    expect(report).toHaveBeenCalledTimes(1);
   });
 
   it("goes as the classifier's when it flagged and the breaker held it back (design 164)", async () => {
