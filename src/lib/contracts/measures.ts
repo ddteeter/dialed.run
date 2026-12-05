@@ -446,8 +446,11 @@ export function degrees(value: number): string {
  */
 export function thermalOffsetSaid(level: number, unit: TempUnit): string {
   const offset = thermalOffset(level, unit);
-  if (offset === 0) return "no offset";
-  return offset > 0 ? `plus ${degrees(offset)}` : degrees(offset);
+  // `degrees` already says a minus; zero and a plus are the two it
+  // cannot say. Asked in this order, no comparison has a value that
+  // falls through to the same answer (a `> 0` after `=== 0` did).
+  if (offset < 0) return degrees(offset);
+  return offset === 0 ? "no offset" : `plus ${degrees(offset)}`;
 }
 
 /**

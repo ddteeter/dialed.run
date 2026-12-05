@@ -2501,6 +2501,10 @@ describe("ChoiceList", () => {
     );
     expect(radioNamed("Runs hot")).not.toHaveAttribute("aria-describedby");
     expect(radioNamed("About average")).not.toHaveAttribute("aria-describedby");
+    // With no hint the group names no hint: an id that is drawn nowhere.
+    expect(
+      screen.getByRole("group", { name: "Do you run warm or cold?" }),
+    ).not.toHaveAttribute("aria-describedby");
     unmount();
 
     // The group's hint is the group's (#1128), so an option says only
