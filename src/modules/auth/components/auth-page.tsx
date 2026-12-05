@@ -281,7 +281,8 @@ export function SignUpClosedHere({
  * Item 23's notice as the status region says it: the kicker alone. The
  * band above the form carries the sentence and both appeal lines, and a
  * screen reader in browse mode reads the band; the region saying them all
- * again had them heard twice.
+ * again had them heard twice. The band draws its kicker for the eye only
+ * (`AccountClosed`, #1547), so the kicker is heard once too, from here.
  */
 const CLOSED_SAID = `${ACCOUNT_CLOSED_COPY.kicker}.`;
 

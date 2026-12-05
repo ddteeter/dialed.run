@@ -18,6 +18,7 @@ export function NoticeBand({
   message,
   detail,
   more,
+  isKickerHeard = false,
 }: Readonly<{
   kicker: string;
   message: string;
@@ -26,13 +27,21 @@ export function NoticeBand({
   A second quiet line under `detail`, when there is one more thing to say.
   */
   more?: ReactNode;
+  /**
+   * Whether the screen's status region is saying the kicker now (#1123,
+   * D-221): drawn, and hidden from a reader's way through the page, so it
+   * is heard once.
+   */
+  isKickerHeard?: boolean | undefined;
 }>): JSX.Element {
   return (
     <div
       data-part="notice-band"
       className="flex flex-col items-start gap-2 border border-ink p-4"
     >
-      <Mono step="xs">{kicker}</Mono>
+      <Mono step="xs" isUnheard={isKickerHeard}>
+        {kicker}
+      </Mono>
       <span className="text-body">{message}</span>
       {detail === undefined ? undefined : (
         <span className="text-small text-quiet">{detail}</span>

@@ -39,6 +39,23 @@ describe("D4 · the notice, on Au1 (item 23)", () => {
     expect(appeal).toHaveClass("text-quiet");
   });
 
+  it("draws the kicker for the eye only, since the page's region says it (#1547)", () => {
+    render(<AccountClosed />);
+    expect(screen.getByText("Account closed")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    for (const line of [
+      "This account was closed for breaking the community rules.",
+      "Think we got it wrong? Reply to the email we sent you.",
+    ]) {
+      expect(screen.getByText(line)).not.toHaveAttribute("aria-hidden");
+    }
+    expect(screen.getByRole("link").parentElement).not.toHaveAttribute(
+      "aria-hidden",
+    );
+  });
+
   it("links the appeal address to an email to it (round 38 #62a)", () => {
     render(<AccountClosed />);
     const link = screen.getByRole("link", { name: "desk@dialed.run" });

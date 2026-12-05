@@ -37,12 +37,19 @@ const [BEFORE_ADDRESS, AFTER_ADDRESS] =
  * (2026-10-12), for a runner who no longer has that email. The address is
  * a `mailto:` link (round 38 #62a). The status region says only the
  * kicker, "Account closed.", so browse mode does not read the band twice.
+ *
+ * **The kicker is heard once** (#1547, D-221): the region's "Account
+ * closed." is the kicker's own words, so the drawn kicker is hidden from a
+ * reader. Always, as Google's band is: the sign-in pages draw this notice
+ * only while the ban gate's refusal stands, and their region says
+ * `CLOSED_SAID` for exactly as long (`auth-page.tsx`, `isClosed`).
  */
 export function AccountClosed(): JSX.Element {
   return (
     <div data-part="account-closed">
       <NoticeBand
         kicker={ACCOUNT_CLOSED_COPY.kicker}
+        isKickerHeard
         message={ACCOUNT_CLOSED_COPY.message}
         detail={ACCOUNT_CLOSED_COPY.detail}
         more={

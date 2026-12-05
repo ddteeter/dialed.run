@@ -32,6 +32,13 @@ describe("PhotoBeingChecked (R-69)", () => {
     );
     expect(band().children).toHaveLength(2);
   });
+
+  it("keeps its kicker heard: no region says it (#1123)", () => {
+    render(<PhotoBeingChecked />);
+    expect(screen.getByText("Being checked")).not.toHaveAttribute(
+      "aria-hidden",
+    );
+  });
 });
 
 describe("ContentRemoved (SAF-8)", () => {
