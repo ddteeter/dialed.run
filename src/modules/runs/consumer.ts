@@ -33,7 +33,7 @@ import { nowSeconds } from "../../lib/now";
 import { firstRowWhere, hasRowWhere } from "../../lib/sql/keyed-read";
 import { consumeEach } from "../../lib/sql/queue-batch";
 import type { CoreDb } from "./core-db";
-import { notificationInsert } from "../notifications";
+import { notificationInsert, notificationRaise } from "../notifications";
 import {
   PARSE_FAILURE_MESSAGE,
   RunParseError,
@@ -251,7 +251,11 @@ function failImportWrites(
         .where(stillOurs),
       "import-failure",
     ),
-    notificationInsert(db, {
+    // Raised, not inserted (#1198): a Desk Retry that fails again tells
+    // its runner again, unread, with this failure's sentence. The guard
+    // above decides whether any of this lands, so a redelivered failure
+    // raises nothing.
+    notificationRaise(db, {
       userId: importRow.userId,
       kind: "import_failed",
       subjectId: importRow.id,
