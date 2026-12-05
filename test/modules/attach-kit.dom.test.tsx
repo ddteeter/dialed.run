@@ -176,6 +176,7 @@ function candidate(
 }
 
 interface Overrides {
+  runId?: string;
   context?: AttachContext;
   contextFor?: () => Promise<AttachContext | undefined>;
   prefillFor?: () => Promise<PrefillCandidate | undefined>;
@@ -229,7 +230,7 @@ function attach(overrides: Overrides = {}) {
   return (
     <AttachKit
       units={overrides.units ?? { temp: "f", distance: "mi" }}
-      runId="01RUN"
+      runId={overrides.runId ?? "01RUN"}
       context={overrides.context ?? context()}
       run={{ ...RUN, ...overrides.run }}
       pushed={overrides.pushed}
@@ -2773,6 +2774,56 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
     ).toBeVisible();
   });
 
+  it("asks no sooner after a failed ask: the next ask is the retry (law 3)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi
+      .fn<() => Promise<AttachContext | undefined>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(context());
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(region("most-likely")).not.toHaveAttribute(
+        "data-state",
+        "weather-pending",
+      );
+    });
+  });
+
+  it("asks afresh for another run: one run's weather is not the next's", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(<SwitchingRuns contextFor={contextFor} />);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await waitFor(() => {
+      expect(region("most-likely")).not.toHaveAttribute(
+        "data-state",
+        "weather-pending",
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Next run" }));
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenLastCalledWith({ data: { runId: "02RUN" } });
+  });
+
   it("does not ask while the weather is in already", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const contextFor = vi.fn(() => Promise.resolve(context()));
@@ -2783,6 +2834,35 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
     expect(contextFor).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A2 for one run whose weather is on its way, then for the next (#1107):
+ * the route keeps the screen mounted across runs.
+ */
+function SwitchingRuns({
+  contextFor,
+}: Readonly<{
+  contextFor: () => Promise<AttachContext | undefined>;
+}>): JSX.Element {
+  const [runId, setRunId] = useState("01RUN");
+  return (
+    <>
+      {attach({
+        runId,
+        context: context({ conditions: undefined, isWeatherPending: true }),
+        contextFor,
+      })}
+      <button
+        type="button"
+        onClick={() => {
+          setRunId("02RUN");
+        }}
+      >
+        Next run
+      </button>
+    </>
+  );
+}
 
 /**
  * A2 over an empty closet whose sheet's save adds Houdini (#1106).
@@ -2883,6 +2963,31 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
       "aria-pressed",
       "false",
     );
+  });
+
+  it("closes its sheet on a save, before the closet is read again", async () => {
+    const user = userEvent.setup();
+    const renderAddPiece = vi.fn<RenderAddPiece>((sheet) =>
+      sheet.open ? (
+        <button
+          type="button"
+          onClick={() => {
+            sheet.onAdded(HOUDINI);
+          }}
+        >
+          Add to closet
+        </button>
+      ) : undefined,
+    );
+    await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    expect(screen.queryByRole("button", { name: "Add to closet" })).toBeNull();
   });
 
   it("draws the picker, not the chip, once the closet has a piece", async () => {

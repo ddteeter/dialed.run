@@ -402,10 +402,12 @@ export interface RunSummary {
   deviceName: string | undefined;
   /**
    * The clock the run's start reads on, on every screen (P2a-02): the run's
-   * own zone, from its observation (R-96), else its runner's home zone,
-   * else none, which a screen prints as UTC and says so. Never the device:
-   * the list and run detail render on the server, and the parsed card and
-   * the duplicate receipt said one time while they said another.
+   * own zone, from its observation (R-96), else its runner's own clock
+   * (their place's zone, else their device's, #1110), else none, which a
+   * screen prints as UTC and says so. The device's zone is the one its
+   * cookie brought the server, never the browser's own at render: the
+   * list and run detail render on the server, and the parsed card and the
+   * duplicate receipt once said one time while they said another.
    */
   clockZone: string | undefined;
 }

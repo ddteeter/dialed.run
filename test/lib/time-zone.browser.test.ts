@@ -29,10 +29,11 @@ it("writes the device's zone where the server reads it", () => {
   );
 });
 
-it("writes it encoded, so a zone's slash survives the header", () => {
+it("writes the zone as it is, slash and all, never escaped", () => {
   runAsTheHeadDoes();
 
-  expect(document.cookie).toMatch(/(?:^|; )dialed_tz=[^;/]+(?:;|$)/u);
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  expect(document.cookie.split("; ")).toContain(`dialed_tz=${zone}`);
 });
 
 it("keeps a year, on every path, and not Secure on plain http", () => {

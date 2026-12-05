@@ -27,9 +27,10 @@ export const ZONE_COOKIE_MAX_AGE_S = 31_536_000;
 
 /**
  * The device's zone from a `Cookie` header, or none. A trust boundary: the
- * value is the browser's to write, so it is kept only if `Intl` accepts it
- * and it decodes. A zone `Intl` refuses would throw at render, on every
- * screen that shows a time.
+ * value is the browser's to write, so it is kept only if `Intl` accepts it.
+ * A zone `Intl` refuses would throw at render, on every screen that shows
+ * a time. The value is the zone as written, never escaped: an IANA name is
+ * letters, digits, `/`, `_`, `+` and `-`, which a cookie value carries.
  */
 export function zoneFromCookieHeader(
   cookieHeader: string | null,
@@ -40,11 +41,6 @@ export function zoneFromCookieHeader(
     .map((part) => part.trim())
     .find((part) => part.startsWith(prefix));
   if (pair === undefined) return undefined;
-  try {
-    const zone = decodeURIComponent(pair.slice(prefix.length));
-    return isTimeZone(zone) ? zone : undefined;
-  } catch {
-    // A malformed escape: nothing the head script would write.
-    return undefined;
-  }
+  const zone = pair.slice(prefix.length);
+  return isTimeZone(zone) ? zone : undefined;
 }

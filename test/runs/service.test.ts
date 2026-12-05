@@ -560,6 +560,15 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       startedAt: START + 30,
       weatherStatus: "pending",
     });
+    // Half a place is no place: either half missing.
+    const noLongitude = await aRun(userId, {
+      startedAt: START + 40,
+      lng: NOWHERE,
+    });
+    const noLatitude = await aRun(userId, {
+      startedAt: START + 50,
+      lat: NOWHERE,
+    });
 
     const listed = await listRunSummaries(primaryCoreDb(), userId);
     const byId = new Map(listed.map((run) => [run.id, run]));
@@ -569,6 +578,8 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     expect(byId.get(pending)?.canSetConditions).toBe(false);
     expect(byId.get(failed)?.hasPlace).toBe(true);
     expect(byId.get(nowhere)?.hasPlace).toBe(false);
+    expect(byId.get(noLongitude)?.hasPlace).toBe(false);
+    expect(byId.get(noLatitude)?.hasPlace).toBe(false);
   });
 
   it("lists only the runner's own runs, and at most fifty, newest first", async () => {

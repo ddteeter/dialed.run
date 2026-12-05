@@ -16,14 +16,23 @@ export const WEATHER_POLL_MS = 10_000;
 export const WEATHER_WAIT_MS = 180_000;
 
 /**
- * The next ask's delay, or `false` for none: nothing to wait for, or the
- * wait is over. `context` is undefined once the run has gone.
+ * What the last ask brought back: the run's context, or undefined once the
+ * run has gone.
+ */
+interface Asked {
+  readonly context: AttachContext | undefined;
+}
+
+/**
+ * The next ask's delay, or `false` for none: the wait is over, the run has
+ * gone, or its weather is in. Before anything has come back (`asked`
+ * undefined) there is still something to wait for.
  */
 export function weatherPollMs(
-  context: AttachContext | undefined,
+  asked: Asked | undefined,
   waitedMs: number,
 ): number | false {
-  return context?.isWeatherPending === true && waitedMs < WEATHER_WAIT_MS
-    ? WEATHER_POLL_MS
-    : false;
+  const isWaiting =
+    asked === undefined || asked.context?.isWeatherPending === true;
+  return isWaiting && waitedMs < WEATHER_WAIT_MS ? WEATHER_POLL_MS : false;
 }
