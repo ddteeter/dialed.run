@@ -10,6 +10,7 @@ import { ulidSchema } from "../../src/lib/ids";
 import { DENIED_LINK } from "../../src/modules/closet/link-copy";
 import { SECONDARY_PILL } from "../../src/ui";
 import type { LinkRead } from "../../src/modules/enrichment/link-reads";
+import { withBell } from "../modules/feed-fixtures";
 
 /**
  * The closet's add, link first (Design 390.1): the first step's paste and
@@ -356,4 +357,89 @@ describe("F's selects after Add by hand, as a screen reader gets them", () => {
       ).toStrictEqual([chosen]);
     },
   );
+});
+
+/**
+ * F with or without its sheet framing (#1106), with a bell and a closet
+ * that a page would draw.
+ */
+function renderInSheet(isInSheet: boolean) {
+  render(
+    withBell(
+      <AddPiece
+        read={vi.fn<Read>()}
+        poll={vi.fn<Poll>()}
+        zone={{ homeZone: "America/Chicago" }}
+        form={{
+          heading: "Add a piece",
+          isInSheet,
+          back: <a href="#closet">Closet</a>,
+          tempUnit: "c",
+          save: () => Promise.resolve({ id: "01ITEM" }),
+          onSaved: () => Promise.resolve(),
+          submitLabel: "Add to closet",
+          pendingLabel: "Adding",
+          successMessage: "Added to your closet.",
+          // A closet beside F, which a sheet still leaves out.
+          rail: { nearby: {}, reread: () => Promise.resolve({}) },
+          photo: {
+            upload: () => Promise.resolve({ ok: true }),
+            remove: () => Promise.resolve(),
+          },
+        }}
+      />,
+    ),
+  );
+}
+
+function sheetPrimary(): Element | null {
+  return document.querySelector("[data-part='primary']");
+}
+
+describe("in a sheet, over A2 with an empty closet (#1106)", () => {
+  it("draws no heading, back link or bell at the paste: the sheet's title and ✕ are those", () => {
+    renderInSheet(true);
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Closet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
+    expect(sheetPrimary()).toHaveClass("flex", "flex-col", "gap-6");
+    expect(sheetPrimary()).not.toHaveClass("mx-auto", "px-4", "py-8");
+    expect(pasteBox()).toBeVisible();
+  });
+
+  it("opens F the same way, with no rail beside it", async () => {
+    const user = userEvent.setup();
+    renderInSheet(true);
+
+    await user.click(screen.getByRole("button", { name: "Add by hand" }));
+
+    expect(await screen.findByLabelText("Brand")).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Closet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
+    expect(document.querySelector("[data-part='rail']")).toBeNull();
+    expect(sheetPrimary()).toHaveClass("flex", "flex-col", "gap-6");
+    expect(sheetPrimary()).not.toHaveClass("mx-auto");
+  });
+
+  it("is the page, with all of those, outside a sheet", async () => {
+    const user = userEvent.setup();
+    renderInSheet(false);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add a piece" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Closet" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeVisible();
+    expect(sheetPrimary()).toHaveClass("mx-auto", "px-4", "py-8");
+
+    await user.click(screen.getByRole("button", { name: "Add by hand" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Add a piece" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeVisible();
+    expect(document.querySelector("[data-part='rail']")).not.toBeNull();
+  });
 });

@@ -42,6 +42,8 @@ import type { AttachContext } from "../attach-context";
 import { weatherPollMs } from "../weather-wait";
 import type { BandRun } from "../../entries/band-runs";
 import { BackToRun } from "./BackToRun";
+import { EmptyCloset } from "./EmptyCloset";
+import type { RenderAddPiece } from "./EmptyCloset";
 import { BandRunsCard } from "../../entries/components/BandRunsCard";
 import { photosNotSent } from "../../attach-rules";
 import type { UiGroup } from "../../groups";
@@ -208,6 +210,11 @@ interface AttachKitProps {
    * photo is kept as it is.
    */
   renderPhotoStep?: PhotoStep | undefined;
+  /**
+   * F in a sheet, for a runner whose closet is empty (Round 22 Coverage,
+   * #1106): the route's, because this module may not reach the closet's.
+   */
+  renderAddPiece: RenderAddPiece;
 }
 
 /**
@@ -264,9 +271,13 @@ function useLandingContext(
     refetchInterval: (query) =>
       weatherPollMs(query.state.data?.context, (nowSeconds() - since) * 1000),
   });
-  // The loader's context, unless it was waiting: then what the asking
-  // brought, and the one it had for a run gone since.
-  return initial.isWeatherPending ? (data.context ?? initial) : initial;
+  // The loader's context, unless it was waiting and the asking has
+  // brought the weather in. While it has not, the loader's is the newer:
+  // a piece added from the empty closet reloads it (#1106).
+  const landed = data.context;
+  return landed?.isWeatherPending === false && initial.isWeatherPending
+    ? landed
+    : initial;
 }
 
 /**
@@ -548,14 +559,21 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               }}
             />
 
-            <KitChooser
-              context={context}
-              units={units}
-              isOr={suggestion !== "none"}
-              picks={{ selected, onToggle: toggle, error: kit.error }}
-              onStatus={setSaid}
-              onPush={props.onPush}
-            />
+            {context.groups.length === 0 ? (
+              <EmptyCloset
+                renderAddPiece={props.renderAddPiece}
+                onAdded={toggle}
+              />
+            ) : (
+              <KitChooser
+                context={context}
+                units={units}
+                isOr={suggestion !== "none"}
+                picks={{ selected, onToggle: toggle, error: kit.error }}
+                onStatus={setSaid}
+                onPush={props.onPush}
+              />
+            )}
 
             {/* Design 252 (#668): up to the cap, each sent in order, the
                 kicker counting against it. Design 253 (#669): no dashed

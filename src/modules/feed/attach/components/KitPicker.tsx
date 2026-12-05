@@ -469,7 +469,7 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
  * The chip's two looks: the outline every chip wears, and pressed — chalk,
  * the ground's ink filled — while it holds picks (Round 65 · 377).
  */
-const CATEGORY_CHIP_CLASS = {
+export const CATEGORY_CHIP_CLASS = {
   resting:
     "flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet",
   picked:
