@@ -109,11 +109,11 @@ export function NotificationList({
 
 /**
  * The list's one surface (184b): `--panel` with a hairline above and
- * below, edge to edge across the phone's 24 gutter; at desk a hairline
+ * below, edge to edge across the phone's 20 gutter; at desk a hairline
  * edge all round and RADIUS.card.
  */
 const PANEL_CLASS =
-  "m-0 -mx-6 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
+  "m-0 -mx-5 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
 
 const COUNT_CLASS = `${MONO_CLASS.xs} text-muted`;
 

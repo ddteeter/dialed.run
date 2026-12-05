@@ -208,10 +208,10 @@ describe("NowGoRun", () => {
 
     const heading = screen.getByRole("heading", { name: "Now go run." });
     const band = heading.parentElement;
-    expect(band).toHaveClass("bg-failure", "px-6", "wide:px-5", "pb-6", "pt-4");
+    expect(band).toHaveClass("bg-failure", "px-5", "wide:px-5", "pb-6", "pt-4");
     // Full-bleed below 720, flush under the bar; in the column from 720,
     // where the step's width changes (#630 F-09, #703 R2-ONB-03).
-    expect(band).toHaveClass("-mx-6", "-mt-8", "wide:mx-0", "wide:mt-0");
+    expect(band).toHaveClass("-mx-5", "-mt-8", "wide:mx-0", "wide:mt-0");
     expect(band?.className).not.toMatch(/desk:/u);
     // Text on an accent is accent ink, on both themes (T2 rule 02): the
     // band's words and its bar, which `--ink` would turn to chalk on dark.

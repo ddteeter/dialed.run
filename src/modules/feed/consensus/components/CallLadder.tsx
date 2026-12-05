@@ -55,7 +55,7 @@ export function CallLadder({
           kicker already says THE CALL, and once is enough. */}
       <header
         data-ground="ink-until-wide"
-        className="-mx-6 -mt-8 flex items-start justify-between gap-3 bg-ground px-6 pb-6 pt-8 text-ink wide:mx-0 wide:mt-0 wide:p-0"
+        className="-mx-5 -mt-8 flex items-start justify-between gap-3 bg-ground px-5 pb-6 pt-8 text-ink wide:mx-0 wide:mt-0 wide:p-0"
       >
         <h1 className="m-0 font-display text-display wide:text-title">
           Learning your body.
