@@ -1060,6 +1060,23 @@ describe("what a row tells the reviewer", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["reports", "From reports."],
+    ["classifier", "From the classifier."],
+    ["fingerprint", "Held on upload."],
+    ["unscreened", "Not screened in a day."],
+    ["missing_file", "File missing."],
+  ] as const)(
+    "says a %s row's source as a phrase of its own (#1128)",
+    (source, said) => {
+      renderQueue([row({ subjectType: "photo", subjectId: "p-1", source })]);
+      const head = document.querySelector("[data-part='row-head']");
+      expect(head?.nextElementSibling?.textContent).toBe(
+        `photo · p-1. ${said}`,
+      );
+    },
+  );
+
   it("wraps the head below desk: kind and id, then the owner and the tag, each whole (R58·274)", () => {
     renderQueue([
       row({

@@ -147,6 +147,15 @@ describe("Gave up, on Today", () => {
     expect(count).toHaveClass("text-hiviz-text");
   });
 
+  it("says the count alone when no job's age is known, drawn and heard once", async () => {
+    await renderToday([job()], { today: desk(1) });
+
+    const count = within(section()).getByText(bracketed("1 job"));
+    // Nothing to put in words, so no hidden copy and no said one.
+    expect(count.parentElement).not.toHaveAttribute("aria-hidden");
+    expect(within(section()).queryByText(/^1 job, oldest/u)).toBeNull();
+  });
+
   it("draws the count's brackets without saying them (D-150, PR#286-1)", async () => {
     await renderToday([job()]);
 

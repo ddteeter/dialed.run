@@ -1076,6 +1076,28 @@ describe("the state a submit leaves behind", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("0 fields");
   });
 
+  it("treats issues that name no field as a form failure on a form with no labels too", async () => {
+    // A form that passes no `labels` keeps every issue it is given
+    // (#1463), so only the empty path's own check keeps "Nowhere." from
+    // being a field error named "".
+    const user = userEvent.setup();
+    render(
+      <Harness
+        withLabels={false}
+        action={() =>
+          rejectWith({ issues: [{ path: [], message: "Nowhere." }] })
+        }
+      />,
+    );
+    await fillValid(user);
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /try again/i }),
+    ).toBeVisible();
+    expect(screen.getByRole("status")).not.toHaveTextContent(/fields? needs?/u);
+  });
+
   it("clears the band when a later attempt succeeds", async () => {
     // `setFailure(undefined)` on entry to a submit. Without it the band
     // from the dropped connection is still on screen after the retry that
