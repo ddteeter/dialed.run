@@ -218,8 +218,12 @@ const noPush = () => {
   // A2 is the page in these tests unless one says otherwise.
 };
 
-// F's slot, for the tests whose closet is not empty.
-const noAdd: RenderAddPiece = () => <p>F</p>;
+/**
+ * F's slot, for the tests whose closet is not empty: it draws nothing.
+ */
+function noAdd(): ReactElement | undefined {
+  return undefined;
+}
 
 function attach(overrides: Overrides = {}) {
   return (
@@ -2787,17 +2791,18 @@ function GrowingCloset(): JSX.Element {
   const [grown, setGrown] = useState(context({ groups: [] }));
   return attach({
     context: grown,
-    renderAddPiece: (onAdded) => (
-      <button
-        type="button"
-        onClick={() => {
-          setGrown(context());
-          onAdded(HOUDINI);
-        }}
-      >
-        Add to closet
-      </button>
-    ),
+    renderAddPiece: (sheet) =>
+      sheet.open ? (
+        <button
+          type="button"
+          onClick={() => {
+            setGrown(context());
+            sheet.onAdded(HOUDINI);
+          }}
+        >
+          Add to closet
+        </button>
+      ) : undefined,
   });
 }
 
@@ -2831,21 +2836,30 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens F in a sheet named for it, made fresh each time it opens", async () => {
+  it("opens the route's sheet on the chip, and closes it when asked", async () => {
     const user = userEvent.setup();
-    const renderAddPiece = vi.fn<RenderAddPiece>(() => <p>F, the paste</p>);
+    const renderAddPiece = vi.fn<RenderAddPiece>((sheet) =>
+      sheet.open ? (
+        <button type="button" onClick={sheet.onClose}>
+          Close F
+        </button>
+      ) : undefined,
+    );
     await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
-    expect(renderAddPiece).not.toHaveBeenCalled();
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
 
     await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true }),
+    );
 
-    const sheet = await screen.findByRole("dialog", { name: "Add a piece" });
-    expect(within(sheet).getByText("F, the paste")).toBeVisible();
-
-    await user.click(within(sheet).getByRole("button", { name: "Close" }));
-    await waitFor(() => {
-      expect(screen.queryByText("F, the paste")).toBeNull();
-    });
+    await user.click(screen.getByRole("button", { name: "Close F" }));
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    expect(screen.queryByRole("button", { name: "Close F" })).toBeNull();
   });
 
   it("closes on a save, reads the closet again, and picks the new piece", async () => {
@@ -2854,14 +2868,12 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
     const invalidate = vi.spyOn(router, "invalidate");
 
     await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
-    await user.click(
-      within(
-        await screen.findByRole("dialog", { name: "Add a piece" }),
-      ).getByRole("button", { name: "Add to closet" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Add to closet" }),
+      ).toBeNull();
     });
     expect(invalidate).toHaveBeenCalled();
     expect(
