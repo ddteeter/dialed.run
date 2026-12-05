@@ -17,8 +17,8 @@ Nothing a runner sees changes.
 `docs/dependencies.md` §Overrides, which `test/architecture/overrides.node.test.ts`
 reads and holds to the lockfile):
 
-| override                                              | holds it back                                                         |
-| ----------------------------------------------------- | --------------------------------------------------------------------- |
+| override                                              | holds it back                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
 | `miniflare` › `undici`, `miniflare` › `sharp`         | the alpha miniflare under `@cloudflare/vitest-pool-workers` (#502)     |
 | `ws`                                                  | `@cloudflare/vite-plugin` and both miniflare builds pin exact versions |
 | `minimatch`                                           | `@stryker-mutator/core`, two ESLint plugins (10.x ranges)              |
@@ -36,6 +36,8 @@ version forced is at least seven days old (the Dependabot cooldown).
   `scripts/module-shape.ts` use it where they checked first.
 - `playwright.config.ts` reads `.git` once and treats EISDIR as "a plain
   checkout", instead of a `stat` then a read.
+- `test/ops/og.test.tsx` gains a test that runner text reaches a share
+  card only as drawn glyphs.
 - `e2e/support/speech.ts` writes a hosted render to a sibling and renames
   it into the cache, so a stopped run never leaves a torn file for the
   cache to serve.
@@ -62,6 +64,9 @@ version forced is at least seven days old (the Dependabot cooldown).
   only the render, and a leftover partial is replaced.
 - `test/scripts/dependabot-classify.test.ts`: `stepOutputs` with no
   reasons, two reasons, and a reason with `\n`, `\r\n` and `\r` in it.
+- `test/ops/og.test.tsx` (worker): a share card with markup characters in
+  every runner-supplied field renders an SVG with no text element and none
+  of those characters (each goes in as a text child, drawn as outlines).
 - `playwright.config.ts`: by hand, the port from a worktree's `.git` file,
   a plain `.git` folder and no `.git` at all.
 
