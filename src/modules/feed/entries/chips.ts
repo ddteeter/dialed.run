@@ -1,4 +1,10 @@
-import { entryTags } from "../../../lib/contracts";
+import {
+  entryTags,
+  garmentCategorySchema,
+  layerSchema,
+  uiGroupSetsWarmth,
+} from "../../../lib/contracts";
+import { uiGroupFor } from "../groups";
 import type { GarmentRecord } from "./band-signals";
 
 /**
@@ -31,6 +37,14 @@ import type { GarmentRecord } from "./band-signals";
  * 4. **Before a verdict is chosen there are no garment chips** — their
  *    direction is set by the verdict, so there is nothing to set it by.
  *    Tags still fill to five.
+ *
+ * And one rule a later round added: **only a piece that sets warmth is
+ * suggested** (Round 62 · 352): tops, bottoms, outer and hands/head, never
+ * shoes or socks/extras, read from `uiGroupSetsWarmth`. The ruling names
+ * warm and cold verdicts. A dialed verdict's one chip takes the same filter
+ * — GUESS, Design 404 (#1567): a flag on shoes is a warmth claim whichever
+ * way the verdict went. A chip the runner chose in A3b stays, whatever it
+ * is on.
  */
 
 export type Flag = "too_much" | "not_enough";
@@ -79,6 +93,24 @@ const MIN_RUNS_FOR_A_RECORD = 2;
 interface KitGarment {
   itemId: string;
   name: string;
+  /**
+   * The piece's category and layer, as the entry carries them: they say
+   * which closet group it is in, and so whether it sets warmth.
+   */
+  category: string;
+  layer: string | undefined;
+}
+
+/**
+ * Whether a piece is one a warm or cold flag can be about (Round 62 ·
+ * 352). A category the contract does not know is not: nothing says what
+ * it is.
+ */
+function doesSetWarmth(garment: KitGarment): boolean {
+  const category = garmentCategorySchema.safeParse(garment.category).data;
+  if (category === undefined) return false;
+  const layer = layerSchema.safeParse(garment.layer).data;
+  return uiGroupSetsWarmth[uiGroupFor(category, layer)];
 }
 
 interface Garment extends KitGarment {
@@ -141,7 +173,10 @@ function suggestedFlags(
   records: Readonly<Record<string, GarmentRecord>>,
 ): Chip[] {
   if (verdict === undefined) return [];
-  const weakest = byWeakness(candidates, records);
+  const weakest = byWeakness(
+    candidates.filter((garment) => doesSetWarmth(garment)),
+    records,
+  );
   const direction = DIRECTION_OF[verdict];
   // Uncapped here: the caller caps the whole garment block, chosen chips
   // included, and a second cap would be one no input could tell apart.

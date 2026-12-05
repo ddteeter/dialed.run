@@ -739,6 +739,21 @@ export const uiGroupLabels: Record<UiGroup, string> = {
 };
 
 /**
+ * Whether a group's pieces set how warm a kit is (Round 62 · 352): tops,
+ * bottoms, outer and hands/head do; shoes and socks/extras do not, so A3
+ * never suggests a warm or cold flag on them. A table over every group,
+ * so a new group cannot be added without deciding.
+ */
+export const uiGroupSetsWarmth: Readonly<Record<UiGroup, boolean>> = {
+  tops: true,
+  bottoms: true,
+  outer: true,
+  hands_head: true,
+  shoes: false,
+  socks_extras: false,
+};
+
+/**
  * Which group an item falls in. A product judgement keyed by category, not
  * a restatement of the garment schema — headwear, neckwear and gloves
  * share a group because that is how the screen is laid out, and nothing in

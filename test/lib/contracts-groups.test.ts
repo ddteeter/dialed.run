@@ -8,6 +8,7 @@ import {
   productDraftSchema,
   uiGroupFor,
   uiGroupLabels,
+  uiGroupSetsWarmth,
   uiGroups,
 } from "../../src/lib/contracts";
 
@@ -58,6 +59,17 @@ describe("uiGroupLabels", () => {
     const labels = uiGroups.map((group) => uiGroupLabels[group]);
     for (const label of labels) expect(label.length).toBeGreaterThan(0);
     expect(new Set(labels).size).toBe(uiGroups.length);
+  });
+});
+
+describe("uiGroupSetsWarmth", () => {
+  it("is the four groups Round 62 · 352 names, never shoes or socks/extras", () => {
+    expect(uiGroups.filter((group) => uiGroupSetsWarmth[group])).toStrictEqual([
+      "tops",
+      "bottoms",
+      "outer",
+      "hands_head",
+    ]);
   });
 });
 
