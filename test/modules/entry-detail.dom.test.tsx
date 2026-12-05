@@ -304,9 +304,14 @@ describe("EntryDetail: the run strip", () => {
 
   it("carries the badge when there is a verdict, and loses it when there is none", async () => {
     await renderFeedScreen(detail({ overrides: { verdict: -1 } }));
-    expect(
-      part("run-strip")?.querySelector('[data-part="verdict-badge"]'),
-    ).toHaveTextContent("A bit cold");
+    const badge = part("run-strip")?.querySelector(
+      '[data-part="verdict-badge"]',
+    );
+    expect(badge).toHaveTextContent("A bit cold");
+    // The T2 chip, cold pink, as /kit draws it: no outlined pill
+    // (Round 62 · 361.5).
+    expect(badge).toHaveClass("bg-action", "text-accent-ink");
+    expect(badge).not.toHaveClass("border-ink");
   });
 
   it("has no badge on an entry nobody judged", async () => {
@@ -464,6 +469,13 @@ describe("EntryDetail: the photos", () => {
     ]);
     expect(screen.getByText("1 / 2")).toHaveClass("font-mono");
     expect(screen.getByText("2 / 2")).toBeVisible();
+    // Each photo is a list item, so a reader already hears "1 of 2": the
+    // counter is drawn only (#1124).
+    const counters = document.querySelectorAll('[data-part="photo-counter"]');
+    expect(counters).toHaveLength(2);
+    for (const counter of counters) {
+      expect(counter).toHaveAttribute("aria-hidden", "true");
+    }
   });
 
   it("gives a lone photo no counter (round 35 #53c)", async () => {
@@ -521,7 +533,12 @@ describe("EntryDetail: the note, the kit and the tags", () => {
       "Patagonia Houdini",
       "L/S crew[Generic]",
     ]);
-    expect(screen.getByText("Kit")).toHaveClass("font-mono");
+    // A heading, drawn as the mono label it was, so moving by heading
+    // reaches the kit: D had only its h1 (#1127).
+    const kit = screen.getByRole("heading", { level: 2, name: "Kit" });
+    expect(kit).toHaveClass("m-0", "text-muted");
+    expect(kit.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
+    expect(kit.parentElement).toBe(part("kit"));
   });
 
   it("links a piece to its shop with the site beside it, as /kit does (round 43 #96)", async () => {

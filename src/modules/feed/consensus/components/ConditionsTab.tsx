@@ -31,6 +31,7 @@ import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
 interface Coords {
@@ -145,7 +146,7 @@ export function ConditionsTab({
         state={state}
         units={units}
         place={placeName ?? home.cityLabel}
-        city={{ lookUpCity, saveCity, announce: setStatus }}
+        city={{ lookUpCity, saveCity, announce: setStatus, saying: status }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
           setPlaceName(city.cityLabel);
@@ -180,6 +181,10 @@ interface CityActions {
   lookUpCity: LookUpCity;
   saveCity: SaveCity;
   announce: (status: string) => void;
+  /**
+  What the screen's region is saying now (#1123: drawn copy it says is hidden).
+  */
+  saying: string;
 }
 
 function StateBlock({
@@ -304,13 +309,18 @@ export function SameConditionsEyebrow({
   );
   return (
     <Mono step="xs">
+      {/* Each "·" bound to the words after it, and the window one phrase
+          (FEED-02, R55·204): a phone never breaks "3" from "days". */}
       <span aria-hidden="true">
-        Same conditions · Feels{" "}
+        Same conditions{BOUND_SEPARATOR}Feels{" "}
         <Bracketed step="xs">
           {formatTempRange(band.minC, band.maxC, units.temp)}
-        </Bracketed>{" "}
-        · {PRECIP_WORD[band.precip]}
-        {windowDays === undefined ? undefined : ` · ${String(windowDays)} days`}
+        </Bracketed>
+        {BOUND_SEPARATOR}
+        {PRECIP_WORD[band.precip]}
+        {windowDays === undefined
+          ? undefined
+          : `${BOUND_SEPARATOR}${String(windowDays)}\u{A0}days`}
       </span>
       <span className="sr-only normal-case">{said}</span>
     </Mono>
@@ -321,6 +331,7 @@ function CityForm({
   lookUpCity,
   saveCity,
   announce,
+  saying,
   onSaved,
 }: Readonly<CityActions & { onSaved: (city: Place) => Promise<void> }>) {
   const [typed, setTyped] = useState("");
@@ -363,6 +374,7 @@ function CityForm({
         }}
         using={save.pending}
         announce={announce}
+        saying={saying}
         footnote={
           // R55·216: a promise before Use this, and no line under "not
           // found" (the finder holds it back then). No "after" line
@@ -538,7 +550,11 @@ function Matched({
       <div className="flex flex-col gap-3 py-5">
         {result.groups.length === 0 ? undefined : (
           <>
-            <Eyebrow>What they wore</Eyebrow>
+            {/* Under "N runners logged this", and what moving by heading
+                should reach (#1127): drawn as the eyebrow it was. */}
+            <h3 className="m-0 text-muted">
+              <Mono step="xs">What they wore</Mono>
+            </h3>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {bars.map(({ row, share }) => {
                 return (

@@ -41,13 +41,17 @@ export interface FollowToggle {
  * row's full width — never squeezed beside a pill.
  */
 export function useFollowToggle({
-  userId,
+  runner,
   isFollowing: initiallyFollowing,
   follow,
   unfollow,
   onStatus,
 }: Readonly<{
-  userId: string;
+  /**
+   * Whom the pill follows, and the name the success sentence says: the
+   * handle as `handleText` draws it, "@ravi_k".
+   */
+  runner: Readonly<{ userId: string; name: string }>;
   isFollowing: boolean;
   follow: FollowAction;
   unfollow: FollowAction;
@@ -59,10 +63,15 @@ export function useFollowToggle({
     // endpoints, and crossing them would leave the label saying the
     // opposite of the truth.
     action: async () => {
-      await (isFollowing ? unfollow : follow)({ data: { userId } });
+      await (isFollowing ? unfollow : follow)({
+        data: { userId: runner.userId },
+      });
       setIsFollowing(!isFollowing);
     },
     kicker: isFollowing ? "Still following" : "Not following",
+    // "Following" is the in-flight word and also the result, so the pill
+    // alone never says it worked (#1125, owner 2026-12-03).
+    succeeded: `${isFollowing ? "Unfollowed" : "Following"} ${runner.name}.`,
     confirmTrigger: "follow",
   });
   const { status } = control;

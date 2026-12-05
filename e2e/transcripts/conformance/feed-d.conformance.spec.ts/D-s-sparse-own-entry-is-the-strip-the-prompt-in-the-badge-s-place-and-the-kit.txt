@@ -15,7 +15,9 @@ link, You didn’t log a verdict for this run. Add one? Did it work?
 You didn’t log a verdict for this run. Add one?
 Did it work?
 end of link, You didn’t log a verdict for this run. Add one? Did it work?
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 list
 listitem, level 1, position 1, set size 1
 Long sleeve

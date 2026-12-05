@@ -24,7 +24,14 @@ import type { PublicKit } from "./public-kit-shape";
 export type PublicKitRow = Pick<
   PublicKit,
   "entryId" | "day" | "conditions" | "verdict" | "distance"
-> & { readonly photo?: string };
+> & {
+  readonly photo?: string;
+  /**
+  An indoor run with no conditions: the row says INDOOR where they would
+  sit, as G, H and D do (Round 62 · 361.4). Absent otherwise.
+  */
+  readonly indoor?: true;
+};
 
 export interface PublicProfile {
   /**

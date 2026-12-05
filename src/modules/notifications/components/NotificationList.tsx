@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { viewerDayTimeLabel } from "../../../lib/dates";
@@ -10,6 +11,7 @@ import {
   Icon,
   inFlight,
   Mono,
+  MONO_CLASS,
   PendingLabel,
   PhoneBell,
   useControlAction,
@@ -113,24 +115,46 @@ export function NotificationList({
 const PANEL_CLASS =
   "m-0 -mx-6 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
 
+const COUNT_CLASS = `${MONO_CLASS.xs} text-muted`;
+
 /**
  * 184a's row: the count at the left, Mark all read at the right while it
  * would clear something. An unread verdict reminder whose run still owes
  * one is not markable (the server leaves it unread), so it counts but is
  * offered no button that could only do nothing (PR #102 review).
+ *
+ * **Success is said, and focus stays on the screen** (#1120): the button
+ * leaves once nothing is markable, so focus would fall to the page and a
+ * reader would hear nothing. The region says "All marked read." (owner,
+ * 2026-12-03), and focus goes to the count line, which stays and reads
+ * ALL READ after the reload.
  */
 function MarkAllRow({
   notifications,
   markAllRead,
 }: Readonly<Omit<NotificationListProps, "viewer">>): JSX.Element {
   const navigate = useNavigate();
+  const [marked, setMarked] = useState(0);
+  // A new ref for each success, so React hands it the line again and it
+  // takes focus once per success, never on the first draw. Null is the
+  // line leaving (React calls the ref again then).
+  const focusOnceMarked = useCallback(
+    (line: HTMLSpanElement | null) => {
+      if (line !== null && marked > 0) line.focus();
+    },
+    [marked],
+  );
   const marking = useControlAction({
     action: (through: { createdAt: number; id: string }) =>
       markAllRead({ data: { through } }),
     kicker: "Nothing marked",
+    succeeded: "All marked read.",
     // Back to the same screen, so the loader re-runs and the rows come
     // back as the server now has them rather than as this guesses.
-    onSuccess: () => navigate({ to: "/notifications" }),
+    onSuccess: async () => {
+      await navigate({ to: "/notifications" });
+      setMarked((times) => times + 1);
+    },
   });
   const unread = notifications.filter(
     (notification) => !notification.read,
@@ -145,9 +169,16 @@ function MarkAllRow({
         data-part="mark-all-row"
         className="flex min-h-target items-center justify-between gap-4"
       >
-        <Mono step="xs" className="text-muted">
+        {/* MONO.xs as `Mono` draws it, on a span that can hold focus:
+            `Mono` takes no ref. */}
+        <span
+          ref={focusOnceMarked}
+          tabIndex={-1}
+          data-part="unread-count"
+          className={COUNT_CLASS}
+        >
           {unread === 0 ? "All read" : `${String(unread)} unread`}
-        </Mono>
+        </span>
         {newestMarkable === undefined ? undefined : (
           <button
             type="button"

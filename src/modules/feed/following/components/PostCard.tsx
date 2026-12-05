@@ -8,6 +8,7 @@ import {
   SlowLabel,
   useTappedSlow,
   WeatherAttribution,
+  VerdictChip,
 } from "../../../../ui";
 import type { FeedItem } from "../feed";
 import { BOUND_SEPARATOR, postedLabel } from "../../posted";
@@ -21,7 +22,6 @@ import { PhotoCounter, PhotoSlot } from "../../entries/components/PhotoSlot";
 import { UsefulButton } from "../../entries/components/UsefulButton";
 import type { SetUsefulFn } from "../../entries/components/useful-reaction";
 import { SpokenDistance } from "./SpokenDistance";
-import { VerdictBadge } from "../../entries/components/VerdictBadge";
 import { runZoneOf } from "../../../../lib/dates";
 
 /**
@@ -136,7 +136,7 @@ export function PostCard(props: Readonly<PostCardProps>) {
             </span>
             <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
               {item.underReview ? <UnderReview /> : undefined}
-              <VerdictBadge verdict={item.verdict} />
+              <VerdictChip verdict={item.verdict} part="verdict-badge" />
             </span>
           </div>
           {photo === undefined ? undefined : (

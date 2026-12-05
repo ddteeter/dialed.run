@@ -2,19 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
-import { verdictLabel, type VerdictValue } from "../../../../lib/contracts";
 import {
   MARKETING_INVITE_URL,
   MARKETING_ORIGIN,
 } from "../../../../lib/marketing";
-import {
-  ACTION_PILL,
-  Icon,
-  INK_PILL_INLINE,
-  Mono,
-  Page,
-  verdictHue,
-} from "../../../../ui";
+import { ACTION_PILL, Icon, INK_PILL_INLINE, Mono, Page } from "../../../../ui";
 import { SignedOutFrame } from "../../../../ui/SignedOutFrame";
 
 /**
@@ -128,12 +120,13 @@ const MEASURE = {
 
 /**
  * One content edge (R57·263): gutters belong to the page, never a column.
- * Below 720 each part keeps the phone's 24; from 720 the column is 620 of
- * content, as `Page`'s column is, and at the desk the split's own 24 is
- * the page's gutter, so the rail ends on the same edge the list starts on
- * the other side of, not 24 past it.
+ * Below 720 each part keeps the bar's and the footer's 20, so the body
+ * starts on their edge (FEED-01, R2-FEED-07's phone half); from 720 the
+ * column is 620 of content, as `Page`'s column is, and at the desk the
+ * split's own 24 is the page's gutter, so the rail ends on the same edge
+ * the list starts on the other side of, not 24 past it.
  */
-const PART_GUTTER = "px-6 wide:px-0";
+const PART_GUTTER = "px-5 wide:px-0";
 
 /**
  * A public page's own address and what its foot's Report link says, from
@@ -428,23 +421,6 @@ function PieceList<Piece extends { readonly name: string }>({
 }
 
 /**
- * A verdict as a chip in its T2 hue, or nothing for a kit with none.
- */
-export function VerdictChip({
-  verdict,
-}: Readonly<{ verdict: VerdictValue | undefined }>) {
-  if (verdict === undefined) return;
-  return (
-    <span
-      data-part="verdict-chip"
-      className={`rounded-pill border px-2 py-1 ${verdictHue(verdict)}`}
-    >
-      <Mono step="xs">{verdictLabel(verdict)}</Mono>
-    </span>
-  );
-}
-
-/**
  * The pitch (round 41 #86c), for the signed out only: the default card's
  * line, what the app does, and the two ways in. Sign-up is by invite, so
  * the primary asks for access on the marketing site, in the words every
@@ -507,8 +483,10 @@ export function NotPublicPage({
       heading={{
         text: "Nothing to see at this link",
         className: "m-0 font-display text-display uppercase",
+        // Drawn for the eye: a reader's main opens on the heading, not
+        // on "404" (#1126).
         kicker: (
-          <Mono step="xs" className="text-muted">
+          <Mono step="xs" className="text-muted" isUnheard>
             404
           </Mono>
         ),

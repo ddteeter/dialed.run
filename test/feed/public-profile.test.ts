@@ -89,6 +89,7 @@ async function kit(
     verdict?: number;
     itemIds?: string[];
     startedAt?: number;
+    indoor?: boolean;
   },
 ): Promise<{ entryId: string; runId: string }> {
   const runId = await makeRun({
@@ -99,7 +100,7 @@ async function kit(
   });
   await core()
     .update(runs)
-    .set({ distanceM: params.distanceM })
+    .set({ distanceM: params.distanceM, indoor: params.indoor ?? false })
     .where(eq(runs.id, runId));
   const entryId = await makeEntry({
     userId: runner,
@@ -194,10 +195,12 @@ async function fullyPopulated(
     verdict: 0,
     itemIds: [pegasus, layer],
   });
+  // Indoor with no observation: the row says so (Round 62 · 361.4).
   const second = await kit(runner, {
     audience: "world",
     minutesAgo: 2,
     distanceM: 5000,
+    indoor: true,
   });
   const third = await kit(runner, {
     audience: "world",
@@ -217,6 +220,8 @@ async function fullyPopulated(
     verdict: -1,
     startedAt: STARTED,
     itemIds: [tight],
+    // Marked indoor, but observed: the conditions win, as on G's row.
+    indoor: true,
   });
   // Newer than every public kit, so a leak would lead the list.
   const shared = await kit(runner, {
@@ -316,6 +321,7 @@ describe("publicProfileRead: a public profile", () => {
         {
           entryId: publicKits[1],
           day: "Thu Oct 16",
+          indoor: true,
           distance: { value: "3.1", unit: "mi" },
         },
         {
@@ -423,6 +429,7 @@ describe("publicProfileRead: a public profile", () => {
       entryId: withPhotos,
       photo: `${PUBLIC_PHOTOS_ORIGIN}/first`,
       day: "Thu Oct 16",
+      indoor: true,
       distance: { value: "3.1", unit: "mi" },
     });
   });

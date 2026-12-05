@@ -19,7 +19,7 @@ link, You
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners
+link, Find a runner
 link, Notifications
 button, Log a run
 end of banner
@@ -29,7 +29,7 @@ link, Back to feed
 heading, Your run, level 1
 Hidden while we check
 Other runners can't see this while we look at it.
-You can still edit or delete it.
+You can still delete it.
 Seen by
 Shared
 group, Photos
@@ -37,15 +37,9 @@ button, Next photo
 region, Photos, #
 list
 listitem, level 1, position 1, set size 2
-#
-/
-#
 button, Delete photo #
 end of listitem, level 1, position 1, set size 2
 listitem, level 1, position 2, set size 2
-#
-/
-#
 button, Delete photo #
 end of listitem, level 1, position 2, set size 2
 end of list
@@ -55,7 +49,9 @@ end of group, Photos
 #.# miles
 # minutes # seconds per mile
 Dialed
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 list
 listitem, level 1, position 1, set size 1
 Long sleeve

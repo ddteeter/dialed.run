@@ -134,7 +134,7 @@ export function Feed(props: Readonly<FeedProps>) {
           to="/feed/search"
           className="target inline-flex items-center text-body font-semibold text-cold-text"
         >
-          Find runners
+          Find a runner
         </Link>
         <PhoneBell />
       </div>

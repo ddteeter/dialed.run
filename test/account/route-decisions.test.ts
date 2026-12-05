@@ -11,6 +11,7 @@ import { proseDayLabel } from "../../src/lib/dates";
 import { MAX_RUN_START } from "../../src/lib/contracts";
 import { takenMessage } from "../../src/modules/account/handles/handle-copy";
 import {
+  ACCOUNT_SECTION_BACKS,
   ACCOUNT_SECTION_TITLES,
   accessConfirmSearch,
   accountSectionOrNotFound,
@@ -664,6 +665,14 @@ describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
       email: "Email",
       password: "Password",
       notifications: "Notifications",
+    });
+    // Round 62 · 361.2: Account's own pages go back to it; Account and
+    // Notifications are Settings' rows, and go back there.
+    expect(ACCOUNT_SECTION_BACKS).toStrictEqual({
+      "sign-in": "settings",
+      email: "account",
+      password: "account",
+      notifications: "settings",
     });
     let thrown: unknown;
     try {

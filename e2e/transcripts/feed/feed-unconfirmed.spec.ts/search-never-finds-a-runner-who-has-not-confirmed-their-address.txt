@@ -19,7 +19,7 @@ link, You
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners, current page
+link, Find a runner, current page
 link, Notifications
 button, Log a run
 end of banner
@@ -30,8 +30,6 @@ end of status
 heading, Find a runner, level 1
 searchbox, Search by name, wait_#
 paragraph
-No runner called @wait_#.
-end of paragraph
 end of main
 status
 end of document

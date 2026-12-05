@@ -188,7 +188,7 @@ describe("TopBar", () => {
     // with states nobody drew". The glyph is decorative and the link
     // carries the name, so a reader hears the destination rather than
     // "graphic".
-    const search = screen.getByRole("link", { name: "Search runners" });
+    const search = screen.getByRole("link", { name: "Find a runner" });
     expect(search).toHaveAttribute("href", "/feed/search");
     expect(document.querySelector("[data-slot='top-bar'] svg")).toHaveAttribute(
       "aria-hidden",

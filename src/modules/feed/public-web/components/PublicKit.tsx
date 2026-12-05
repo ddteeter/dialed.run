@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
+import { Mono, Spoken, VerdictChip, WeatherAttribution } from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import type { PublicKit, PublicPiece } from "../public-kit-shape";
 
@@ -10,7 +10,6 @@ import {
   PieceSection,
   RunnerFrame,
   type OpenWebPageProps,
-  VerdictChip,
 } from "./PublicFrame";
 
 /**
@@ -196,14 +195,15 @@ function Pieces({ pieces }: Readonly<{ pieces: readonly PublicPiece[] }>) {
       title="The kit"
       level={2}
       pieces={pieces}
-      // R55·219, R41: ruled top and bottom (PieceSection), names in 600.
-      itemClassName="flex min-h-target items-center justify-between gap-3 border-b border-hairline py-2 text-body font-semibold"
+      // R55·219, R41: ruled top and bottom (PieceSection), names in 600:
+      // the name's own, so the type word keeps MONO.xs's (FEED-05).
+      itemClassName="flex min-h-target items-center justify-between gap-3 border-b border-hairline py-2 text-body"
       row={(piece) => (
         <>
           {piece.url === undefined ? (
-            <span className="min-w-0 text-ink">{piece.name}</span>
+            <span className="min-w-0 font-semibold text-ink">{piece.name}</span>
           ) : (
-            <span className="min-w-0">
+            <span className="min-w-0 font-semibold">
               <ProductLink url={piece.url} label={piece.name} />
             </span>
           )}

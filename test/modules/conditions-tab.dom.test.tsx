@@ -264,6 +264,16 @@ describe("ConditionsTab: location denied", () => {
     await screen.findByRole("button", { name: "Use this" });
     expect(lookUpCity).toHaveBeenCalledWith({ data: { label: "Portland" } });
     expect(saveCity).not.toHaveBeenCalled();
+    // The tab's one region says "Weather for …", so the drawn copy is
+    // hidden from a reader while it does: heard once (#1123).
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Weather for Portland, OR, United States\.$/u,
+    );
+    expect(
+      screen
+        .getByText("Portland, OR, United States", { selector: "strong" })
+        .closest("[aria-hidden]"),
+    ).toHaveAttribute("aria-hidden", "true");
 
     // Found but not yet used: still a promise (R55·216).
     expect(document.querySelector('[data-part="city-note"]')).toHaveTextContent(
@@ -597,6 +607,11 @@ describe("ConditionsTab: matched", () => {
     expect(block()).toHaveTextContent(
       "Same conditions · Feels [41–46°] · damp · 3 days",
     );
+    // FEED-02: each "·" is bound to the words after it and "3 days" is
+    // one phrase, so a phone never breaks "3" from "days" (R55·204).
+    expect(block().querySelector(":scope [aria-hidden]")?.textContent).toBe(
+      "Same conditions\u{A0}· Feels [41–46°]\u{A0}· damp\u{A0}· 3\u{A0}days",
+    );
     expect(
       screen.getByText(
         "Same conditions, feels like 41 to 46 degrees, damp, 3 days",
@@ -661,7 +676,15 @@ describe("ConditionsTab: matched", () => {
     expect(screen.getByText("5/6").parentElement).toHaveClass("font-mono");
     expect(screen.getByText("5 of 6 runners")).toHaveClass("sr-only");
     expect(screen.getByText("Most")).toHaveClass("font-mono");
-    expect(screen.getByText("What they wore")).toBeVisible();
+    // A heading under "N runners logged this", drawn as the mono eyebrow it
+    // was, so moving by heading reaches the kit rows (#1127).
+    const wore = screen.getByRole("heading", {
+      level: 3,
+      name: "What they wore",
+    });
+    expect(wore).toBeVisible();
+    expect(wore).toHaveClass("m-0", "text-muted");
+    expect(wore.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
   });
 
   it("reads each bar as a share of the runners: All beside others, a tie as two Mosts, a lone minority as Some (round 35 #54)", async () => {

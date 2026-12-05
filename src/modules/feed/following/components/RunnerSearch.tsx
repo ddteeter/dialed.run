@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import {
   COLUMN,
   classifyFailure,
+  Drawn,
   FailureBand,
   FormStatus,
   Mono,
@@ -15,7 +16,7 @@ import { counted } from "../../../../lib/counted";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
-import { Handle } from "./Handle";
+import { Handle, handleText } from "./Handle";
 import { FollowBand, FollowPill, useFollowToggle } from "./Follow";
 import type { FollowAction } from "./Follow";
 
@@ -41,6 +42,24 @@ const SEARCHING = "Searching";
 
 function noRunnerCalled(prefix: string): string {
   return `No runner called @${prefix}.`;
+}
+
+/**
+ * The drawn "No runner called @x.", hidden from a reader while the region
+ * is saying it, so it is heard once (#1123, the owner's rule of
+ * 2026-12-03). The region moves on to "Searching" while this still shows,
+ * and the paragraph is heard again then.
+ */
+function NoRunnerCalled({
+  prefix,
+  region,
+}: Readonly<{ prefix: string; region: string }>) {
+  const sentence = noRunnerCalled(prefix);
+  return (
+    <p className="m-0 text-body text-quiet">
+      <Drawn isHeard={region === sentence}>{sentence}</Drawn>
+    </p>
+  );
 }
 
 /**
@@ -109,9 +128,10 @@ export function RunnerSearch({
     setPending(false);
   }
 
+  const region = status === "" ? said : status;
   return (
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>
-      <FormStatus>{status === "" ? said : status}</FormStatus>
+      <FormStatus>{region}</FormStatus>
       {/* A 44px row, centred as Feed's title row is: the two titles sit
           on one line, so the way in and back does not jump (P2b-12). */}
       <div className="flex min-h-11 items-center justify-between gap-3">
@@ -155,9 +175,9 @@ export function RunnerSearch({
           }}
         />
       )}
-      {searched !== undefined && results.length === 0 ? (
-        <p className="m-0 text-body text-quiet">{noRunnerCalled(searched)}</p>
-      ) : undefined}
+      {searched === undefined || results.length > 0 ? undefined : (
+        <NoRunnerCalled prefix={searched} region={region} />
+      )}
       {/* Only with something in it: an empty list is announced as "list,
           0 items" to a reader for whom nothing has happened yet. */}
       {results.length === 0 ? undefined : (
@@ -209,7 +229,7 @@ function ResultRow({
   onStatus: (status: string) => void;
 }>) {
   const toggle = useFollowToggle({
-    userId: result.userId,
+    runner: { userId: result.userId, name: handleText(result.username) },
     isFollowing: result.following,
     follow,
     unfollow,

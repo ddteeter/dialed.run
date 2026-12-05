@@ -6,14 +6,16 @@ heading, Your run, level 1
 link, Notifications
 Hidden while we check
 Other runners can't see this while we look at it.
-You can still edit or delete it.
+You can still delete it.
 Seen by
 Shared
 :day :month # · #:#
 #.# miles
 # minutes # seconds per mile
 Dialed
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 list
 listitem, level 1, position 1, set size 1
 Long sleeve

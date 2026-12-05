@@ -33,6 +33,13 @@ import {
  *   status region (Accessibility Contract rule 08) — the caller renders it
  *   in its `FormStatus`, so a screen with two controls still has one
  *   region. Focus stays on the control.
+ * - **Success is said when the screen would not show it** (#1120,
+ *   #1125): a control that leaves on success (Mark all read) or whose
+ *   in-flight word is also its result (Follow's "Following") passes
+ *   `succeeded`, a sentence for the region and never drawn. It is set
+ *   before `onSuccess` runs, so the caller's focus move comes after it:
+ *   announce, then move (`FormStatus`). Most controls show their result
+ *   and pass none.
  *
  * The re-entry guard is a ref, not state: two presses inside one render
  * would both read `pending` as false.
@@ -68,6 +75,7 @@ export function useControlAction<TArgs extends unknown[]>({
   action,
   kicker,
   onSuccess,
+  succeeded = "",
   confirmTrigger,
   isSave = false,
 }: {
@@ -77,6 +85,10 @@ export function useControlAction<TArgs extends unknown[]>({
   */
   kicker: string;
   onSuccess?: ((...args: TArgs) => void | Promise<void>) | undefined;
+  /**
+  The sentence the region says when the action works: "All marked read."
+  */
+  succeeded?: string | undefined;
   /**
    * Which control this is, should the server refuse it for want of a
    * confirmed address (design 133): the sentence "Confirm your email
@@ -107,6 +119,7 @@ export function useControlAction<TArgs extends unknown[]>({
     setStatus("");
     try {
       await action(...args);
+      setStatus(succeeded);
       await onSuccess?.(...args);
     } catch (error: unknown) {
       // Behind on the terms (D-96), or not confirmed yet (D-113): the

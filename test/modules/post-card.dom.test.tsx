@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { PostCard } from "../../src/modules/feed/following/components/PostCard";
-import { VerdictBadge } from "../../src/modules/feed/entries/components/VerdictBadge";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
 import type { FeedItem } from "../../src/modules/feed/following/feed";
 import { pointConditions } from "../feed/conditions-fixture";
@@ -150,9 +149,11 @@ describe("PostCard: order and absence", () => {
       "/feed/photo/user/01/a.jpg",
     );
     // It carries only the counter, in mono, saying how many D has.
-    const counter = within(post).getByText("1 / 2");
+    const counter = within(post).getByText("1 / 2").parentElement;
     expect(counter).toHaveClass("text-mono-xs");
-    expect(counter.parentElement).toHaveClass(
+    // The card shows one photo of two, and says so (#1124).
+    expect(within(post).getByText("Photo 1 of 2")).toHaveClass("sr-only");
+    expect(counter?.parentElement).toHaveClass(
       "absolute",
       "right-3",
       "bottom-3",
@@ -221,29 +222,6 @@ describe("PostCard: the author row", () => {
     expect(post.querySelector('[data-part="author"]')?.textContent).toContain(
       "Yesterday\u{A0}· 5:00 AM",
     );
-  });
-});
-
-describe("VerdictBadge", () => {
-  it("fills dialed with the teal surface, as A3 does", async () => {
-    await renderFeedScreen(<VerdictBadge verdict={0} />);
-    const badge = screen.getByText("Dialed").parentElement;
-    expect(badge).toHaveAttribute("data-part", "verdict-badge");
-    expect(badge).toHaveClass("bg-teal");
-    expect(badge).not.toHaveClass("border-ink");
-    expect(screen.getByText("Dialed")).toHaveClass("font-mono");
-  });
-
-  it("draws an off verdict as an ink hairline, unfilled", async () => {
-    await renderFeedScreen(<VerdictBadge verdict={1} />);
-    const badge = screen.getByText("A bit warm").parentElement;
-    expect(badge).toHaveClass("border", "border-ink");
-    expect(badge).not.toHaveClass("bg-teal");
-  });
-
-  it("draws nothing for a verdict off the scale", async () => {
-    const { container } = await renderFeedScreen(<VerdictBadge verdict={7} />);
-    expect(container.querySelector('[data-part="verdict-badge"]')).toBeNull();
   });
 });
 
@@ -574,6 +552,8 @@ describe("PostCard: the byline and Useful (R55·204–205)", () => {
     const avatar = author?.querySelector('[aria-hidden="true"]');
     expect(avatar?.parentElement).toHaveClass("-my-2", "shrink-0");
     const badge = post.querySelector('[data-part="verdict-badge"]');
+    // Dialed, the T2 chip: teal-filled (Round 62 · 361.5).
+    expect(badge).toHaveClass("bg-teal", "border-teal");
     const end = badge?.parentElement;
     expect(end).toContainElement(
       post.querySelector('[data-part="review-tag"]'),

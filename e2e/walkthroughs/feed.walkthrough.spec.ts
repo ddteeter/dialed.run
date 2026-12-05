@@ -48,9 +48,12 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
     await expect(
       page.getByText("Nobody you follow has posted yet."),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Find a runner" }),
-    ).toBeVisible();
+    // The empty state's own way in: the desk bar's glyph and the title
+    // row's link have the same name (#1128).
+    const findARunner = page
+      .locator('[data-part="feed"][data-state="empty"]')
+      .getByRole("link", { name: "Find a runner" });
+    await expect(findARunner).toBeVisible();
     await scene(page, "Following · nobody yet", {
       say: "A new runner follows nobody yet, so it says so, and offers one way in.",
     });
@@ -58,7 +61,7 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
     await scene(page, "Find a runner · search by handle", {
       say: "I'll tap Find a runner, and search for a friend I run with, by their handle.",
     });
-    await page.getByRole("link", { name: "Find a runner" }).click();
+    await findARunner.click();
     await hydrated(page);
     await typeSlowly(page.getByPlaceholder("Search by name"), handle);
     const row = page.getByRole("listitem").filter({ hasText: handle });

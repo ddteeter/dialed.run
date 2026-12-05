@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { cityLookupInput, cityNotFound } from "../lib/contracts/city-lookup";
 import type { CityLookup, FoundPlace } from "../lib/contracts/city-lookup";
 import { chipPlaceName } from "../lib/place-name";
+import { Drawn } from "./heard-once";
 import { FailureBand, PendingLabel, TextField, inFlight } from "./form";
 import type { FieldProps } from "./use-form-submit";
 
@@ -23,6 +24,18 @@ const LOOKUP_FAILED = {
   kicker: "Not found yet",
   message: "Couldn't look that up.",
 };
+
+/**
+What the status region says when the lookup fails: the band's words.
+*/
+const LOOKUP_FAILED_SAID = `${LOOKUP_FAILED.kicker}. ${LOOKUP_FAILED.message}`;
+
+/**
+What the status region says when Find finds a place.
+*/
+function weatherFor(place: string): string {
+  return `Weather for ${place}.`;
+}
 
 type LookUp = (input: { data: { label: string } }) => Promise<CityLookup>;
 
@@ -59,6 +72,7 @@ export function CityFinder({
   onUse,
   using = false,
   announce,
+  saying,
   footnote,
 }: Readonly<{
   name: string;
@@ -89,12 +103,17 @@ export function CityFinder({
   The screen's one status region (Accessibility Contract rule 08).
   */
   announce: (status: string) => void;
+  /**
+   * What that region is saying now, where the caller keeps it: a drawn
+   * sentence it is saying is hidden from a reader, so it is heard once
+   * (#1123, the owner's rule of 2026-12-03). Without it nothing is hidden.
+   */
+  saying?: string | undefined;
 }>): JSX.Element {
   const [isFinding, setIsFinding] = useState(false);
   const [found, setFound] = useState<FoundPlace>();
   const [message, setMessage] = useState<string>();
   const [hasFailed, setHasFailed] = useState(false);
-  const resolvedId = useId();
 
   /**
   A field message, said in the status region too — it is the answer.
@@ -109,7 +128,7 @@ export function CityFinder({
   */
   function fail(): void {
     setHasFailed(true);
-    announce(`${LOOKUP_FAILED.kicker}. ${LOOKUP_FAILED.message}`);
+    announce(LOOKUP_FAILED_SAID);
   }
 
   async function find(): Promise<void> {
@@ -137,7 +156,7 @@ export function CityFinder({
     setIsFinding(false);
     if (answer.kind === "found") {
       setFound(answer);
-      announce(`Weather for ${chipPlaceName(answer.address)}.`);
+      announce(weatherFor(chipPlaceName(answer.address)));
     } else if (answer.kind === "not-found") {
       say(cityNotFound(parsed.data.label));
     } else {
@@ -185,6 +204,10 @@ export function CityFinder({
           onChange={onChange}
           field={own}
           error={shown}
+          // Heard in the region (`say`), so drawn for the eye only while it
+          // is said there (#1123). A surrounding form's message is never
+          // this finder's to hide.
+          isErrorHeard={isSaid(message, saying)}
           hint={CITY_HINT}
           autoComplete="address-level2"
           action={
@@ -213,7 +236,7 @@ export function CityFinder({
           found={found}
           using={using}
           onUse={onUse}
-          resolvedId={resolvedId}
+          saying={saying}
         />
       )}
       {hasFailed ? (
@@ -223,6 +246,9 @@ export function CityFinder({
           onRetry={() => {
             void find();
           }}
+          // Said in the region, so drawn for the eye only while it is
+          // (#1123); Try again stays a reader's.
+          isHeard={saying === LOOKUP_FAILED_SAID}
         />
       ) : undefined}
       {unlessAnswered(message, hasFailed, footnote)}
@@ -239,20 +265,29 @@ function ResolvedCard({
   found,
   using,
   onUse,
-  resolvedId,
+  saying,
 }: Readonly<{
   found: FoundPlace;
   using: boolean;
   onUse: (place: FoundPlace) => void;
-  resolvedId: string;
+  saying: string | undefined;
 }>): JSX.Element {
+  const resolvedId = useId();
+  const place = chipPlaceName(found.address);
   return (
     <div
       data-part="resolved"
       className="flex flex-col gap-3 rounded-card border border-hairline bg-ground p-4"
     >
-      <p id={resolvedId} className="m-0 text-body">
-        Weather for <strong>{chipPlaceName(found.address)}</strong>
+      <p className="m-0 text-body">
+        {/* The id is inside the hidden part: a description reads the node
+            it points at even when that node is hidden, but skips a hidden
+            node inside it. */}
+        <Drawn isHeard={saying === weatherFor(place)}>
+          <span id={resolvedId}>
+            Weather for <strong>{place}</strong>
+          </span>
+        </Drawn>
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -279,6 +314,17 @@ function ResolvedCard({
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the status region is saying this field message now: only a
+ * message the finder holds counts, never a surrounding form's.
+ */
+function isSaid(
+  message: string | undefined,
+  saying: string | undefined,
+): boolean {
+  return message !== undefined && saying === message;
 }
 
 /**

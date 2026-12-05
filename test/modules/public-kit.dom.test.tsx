@@ -293,8 +293,12 @@ describe("the public kit, signed out", () => {
       "border-b",
       "border-hairline",
       "py-2",
-      "font-semibold",
     );
+    // FEED-05: 600 is the name's; the type word stays MONO.xs's own
+    // weight, as on D's row (R55·212).
+    expect(row).not.toHaveClass("font-semibold");
+    expect(screen.getByText("Old black beanie")).toHaveClass("font-semibold");
+    expect(linked.closest("li > span")).toHaveClass("font-semibold");
     expect(row?.parentElement).toHaveClass("border-t", "border-hairline");
   });
 
@@ -443,7 +447,7 @@ describe("the public kit, signed out", () => {
     expect(foot?.parentElement?.tagName).toBe("MAIN");
     expect(foot?.parentElement?.lastElementChild).toBe(foot);
     expect(foot).toHaveClass(
-      "px-6",
+      "px-5",
       "wide:px-0",
       "pb-8",
       "text-small",
@@ -462,7 +466,7 @@ describe("the public kit, signed out", () => {
         .getAllByRole("link")
         .map((each) => each.textContent),
     ).toStrictEqual([
-      "Privacy",
+      "Privacy policy",
       "Terms",
       "Copyright",
       "Open source",
@@ -555,6 +559,8 @@ describe("not public (round 41 #86f)", () => {
     );
 
     expect(screen.getByText("404")).toHaveClass("text-mono-xs", "text-muted");
+    // Drawn for the eye: main starts with the heading, not "404" (#1126).
+    expect(screen.getByText("404")).toHaveAttribute("aria-hidden", "true");
     expect(
       screen.getByRole("heading", {
         level: 1,

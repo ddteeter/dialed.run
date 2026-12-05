@@ -227,6 +227,16 @@ describe("OpenSourcePage", () => {
     expect(
       screen.getByText(/Here are all 1 piece, grouped by licence/u),
     ).toBeVisible();
+    // And its tallies are heard in the singular too: "1 package" in the
+    // contents and under the heading (#1124).
+    const contents = screen.getByRole("navigation", { name: "Contents" });
+    expect(
+      contents.querySelector(":scope .text-mono-md .sr-only")?.textContent,
+    ).toBe("1 package");
+    expect(
+      within(section("SIL Open Font License 1.1")).getByText("1 · Type")
+        .nextElementSibling,
+    ).toHaveTextContent(/^1 package$/u);
   });
 
   it("lists every group with its count in the contents, then the notices", async () => {
@@ -237,14 +247,20 @@ describe("OpenSourcePage", () => {
       entries.map((entry) => [
         within(entry).getByRole("link").textContent,
         within(entry).getByRole("link").getAttribute("href"),
-        entry.querySelector(".text-mono-md")?.textContent,
+        entry.querySelector(":scope .text-mono-md [aria-hidden]")?.textContent,
+        entry.querySelector(":scope .text-mono-md .sr-only")?.textContent,
       ]),
     ).toEqual([
-      ["SIL Open Font License 1.1", "#sil-open-font-license-11", "2"],
-      ["MIT", "#mit", "5"],
-      ["Apache 2.0", "#apache-20", "3"],
-      ["Third-party notices", "#third-party-notices", undefined],
-      ["Tools we build with", "#tools-we-build-with", "2"],
+      [
+        "SIL Open Font License 1.1",
+        "#sil-open-font-license-11",
+        "2",
+        "2 packages",
+      ],
+      ["MIT", "#mit", "5", "5 packages"],
+      ["Apache 2.0", "#apache-20", "3", "3 packages"],
+      ["Third-party notices", "#third-party-notices", undefined, undefined],
+      ["Tools we build with", "#tools-we-build-with", "2", "2 packages"],
     ]);
   });
 
@@ -270,12 +286,20 @@ describe("OpenSourcePage", () => {
       }),
     );
     const type = section("SIL Open Font License 1.1");
-    expect(within(type).getByText("2 · Type")).toHaveClass("text-mono-sm");
+    // Drawn "2 · TYPE", said "2 packages": the dot is not read, and the
+    // line under the heading says what kind they are (#1124, #1126).
+    const typeCount = within(type).getByText("2 · Type");
+    expect(typeCount).toHaveAttribute("aria-hidden", "true");
+    expect(typeCount.parentElement).toHaveClass("text-mono-sm");
+    expect(typeCount.nextElementSibling).toHaveTextContent(/^2 packages$/u);
+    expect(typeCount.nextElementSibling).toHaveClass("sr-only");
     expect(
       within(type).getByText("The typefaces you read everything in."),
     ).toBeInTheDocument();
     const mit = section("MIT");
-    expect(within(mit).getByText("5")).toHaveClass("text-mono-sm");
+    expect(within(mit).getByText("5").parentElement).toHaveClass(
+      "text-mono-sm",
+    );
     expect(
       within(mit).queryByText("The typefaces you read everything in."),
     ).toBeNull();
@@ -355,6 +379,9 @@ describe("OpenSourcePage", () => {
     const showAll = within(section("MIT")).getByRole("button", {
       name: "Show all 5",
     });
+    // Three of them on the page, each described by its group's heading
+    // (#1125): heard alone, "Show all 5" does not say of what.
+    expect(showAll).toHaveAccessibleDescription(MIT.heading);
     expect(showAll).toHaveClass(
       "target",
       "w-full",
@@ -414,10 +441,10 @@ describe("OpenSourcePage", () => {
   it("credits the tools last, under Tools we build with, after the notices: its line, and each row's licence, with no licence text or copyright", async () => {
     await renderPage();
     const tools = section("Tools we build with");
-    expect(within(tools).getByText("2 · Not shipped")).toHaveClass(
-      "text-mono-sm",
-      "text-muted",
-    );
+    const toolsCount = within(tools).getByText("2 · Not shipped");
+    expect(toolsCount).toHaveAttribute("aria-hidden", "true");
+    expect(toolsCount.parentElement).toHaveClass("text-mono-sm", "text-muted");
+    expect(toolsCount.nextElementSibling).toHaveTextContent(/^2 packages$/u);
     expect(section("Third-party notices").nextElementSibling).toBe(tools);
     expect(
       within(tools).getByText(
@@ -657,7 +684,12 @@ describe("OpenSourcePage", () => {
     const [mit] = within(
       screen.getByRole("navigation", { name: "Contents" }),
     ).getAllByRole("listitem");
-    expect(mit?.querySelector(".text-mono-md")).toHaveTextContent(/^2$/u);
+    expect(
+      mit?.querySelector(":scope .text-mono-md [aria-hidden]"),
+    ).toHaveTextContent(/^2$/u);
+    expect(
+      mit?.querySelector(":scope .text-mono-md .sr-only"),
+    ).toHaveTextContent(/^2 packages$/u);
   });
 
   it("sets a group's count at the end of its heading's line", async () => {
@@ -668,7 +700,7 @@ describe("OpenSourcePage", () => {
     });
     expect(heading).toHaveClass("font-display", "text-title");
     const count = within(section("MIT")).getByText("5");
-    expect(count.parentElement).toBe(heading.parentElement);
+    expect(count.parentElement?.parentElement).toBe(heading.parentElement);
     expect(heading.parentElement).toHaveClass("justify-between");
     // Not a legal text's section: no hairline above it.
     expect(section("MIT")).not.toHaveClass("border-t");

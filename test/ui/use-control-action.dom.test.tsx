@@ -42,10 +42,12 @@ async function signedOut(): Promise<never> {
 function Probe({
   action,
   onSuccess,
+  succeeded,
   onControl,
 }: Readonly<{
   action: (target: string) => Promise<unknown>;
   onSuccess?: (target: string) => void;
+  succeeded?: string;
   /**
   Hands the hook's result out, for calls a button cannot make.
   */
@@ -55,6 +57,7 @@ function Probe({
     action,
     kicker: "Not marked",
     onSuccess,
+    succeeded,
   });
   onControl?.(control);
   return (
@@ -124,6 +127,56 @@ describe("useControlAction", () => {
     });
     expect(band()).toBeNull();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("says its success sentence in the status, and still calls back", async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    render(
+      <Probe
+        action={() => Promise.resolve()}
+        succeeded="All marked read."
+        onSuccess={onSuccess}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Useful" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^All marked read\.$/u,
+      );
+    });
+    expect(onSuccess).toHaveBeenCalledWith("entry-1");
+    expect(band()).toBeNull();
+  });
+
+  it("clears its success sentence when the next attempt starts, and a failure replaces it", async () => {
+    const user = userEvent.setup();
+    const second = Promise.withResolvers<undefined>();
+    const action = vi
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => second.promise);
+    render(<Probe action={action} succeeded="Following @ravi_k." />);
+    const useful = screen.getByRole("button", { name: /Useful|Noting/ });
+
+    await user.click(useful);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Following @ravi_k.",
+      );
+    });
+    await user.click(useful);
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    act(() => {
+      second.reject(new TypeError("Failed to fetch"));
+    });
+    await waitFor(() => {
+      expect(band()).not.toBeNull();
+    });
+    expect(screen.getByRole("status")).not.toHaveTextContent("Following");
   });
 
   it("names what is still true, and why, when the connection drops", async () => {

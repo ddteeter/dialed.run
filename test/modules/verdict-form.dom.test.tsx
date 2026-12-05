@@ -2604,6 +2604,10 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
     expect(
       rows[1]?.querySelector("[data-part='verdict-badge']"),
     ).toHaveTextContent("A bit cold");
+    // Each run's verdict is the T2 chip (Round 62 · 361.5).
+    expect(rows[1]?.querySelector("[data-part='verdict-badge']")).toHaveClass(
+      "bg-action",
+    );
     expect(rows[1]?.querySelector("ul")).toBeNull();
     // Read-only: a row is never a way to take anything.
     expect(card.querySelector("a, button, input")).toBeNull();

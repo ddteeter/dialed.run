@@ -5,7 +5,13 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -326,6 +332,45 @@ describe("NotificationList · Mark all read", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/notifications");
     });
+  });
+
+  it("says it worked, and takes focus to the count line the button leaves behind (#1120)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <NotificationList
+        viewer={OWED}
+        notifications={[notification()]}
+        markAllRead={() => Promise.resolve()}
+      />,
+      "/notifications",
+    );
+
+    const count = document.querySelector<HTMLElement>(
+      '[data-part="unread-count"]',
+    );
+    // Never on the first draw: focus starts where the runner left it.
+    expect(count).not.toHaveFocus();
+
+    await user.click(markAll());
+
+    // Heard, never drawn: the region says it (owner, 2026-12-03).
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^All marked read\.$/u,
+      );
+    });
+    // The button goes once nothing is markable, so focus would fall to the
+    // page: it moves to the line that stays, which reads ALL READ by then.
+    await waitFor(() => {
+      expect(count).toHaveFocus();
+    });
+    expect(count).toHaveAttribute("tabindex", "-1");
+    expect(count).toHaveTextContent("1 unread");
+    // Leaving the screen after a success hands the ref null: nothing to
+    // focus, and nothing thrown.
+    expect(() => {
+      cleanup();
+    }).not.toThrow();
   });
 
   it("breathes [ Marking ] in place, busy but never disabled, and the rows stay put", async () => {

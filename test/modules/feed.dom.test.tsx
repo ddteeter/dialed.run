@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -144,11 +144,15 @@ describe("Feed: the tabs", () => {
   it("offers a way to find runners from the heading", async () => {
     await renderFeedScreen(feed());
 
-    expect(screen.getByRole("heading", { name: "Feed" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Find runners" })).toHaveAttribute(
-      "href",
-      "/feed/search",
-    );
+    const heading = screen.getByRole("heading", { name: "Feed" });
+    expect(heading).toBeVisible();
+    // The search screen's own name, as the desk bar's glyph says it
+    // (owner, 2026-12-03, #1128).
+    const row = heading.parentElement;
+    if (row === null) throw new Error("no title row");
+    expect(
+      within(row).getByRole("link", { name: "Find a runner" }),
+    ).toHaveAttribute("href", "/feed/search");
   });
 });
 
@@ -446,7 +450,12 @@ describe("Feed: Following, empty", () => {
     expect(empty).not.toBeNull();
     expect(screen.getByText("Nobody yet")).toBeVisible();
     expect(screen.getByText("Nobody you follow has posted yet.")).toBeVisible();
-    const find = screen.getByRole("link", { name: "Find a runner" });
+    // The title row's link has the same name and place (#1128): this is
+    // the empty state's own.
+    if (!(empty instanceof HTMLElement)) throw new TypeError("no empty state");
+    const find = within(empty).getByRole("link", {
+      name: "Find a runner",
+    });
     expect(find).toHaveAttribute("href", "/feed/search");
     expect(find).toHaveAttribute("data-part", "primary-action");
     expect(find).toHaveClass(
@@ -883,7 +892,7 @@ describe("lineOrNothing", () => {
 });
 
 describe("Feed: the phone's bell (Design 169.1)", () => {
-  it("ends the title row, after Find runners", async () => {
+  it("ends the title row, after Find a runner", async () => {
     await renderFeedScreen(withBell(feed()));
     expectBellEnding(screen.getByRole("heading", { name: "Feed" }));
   });

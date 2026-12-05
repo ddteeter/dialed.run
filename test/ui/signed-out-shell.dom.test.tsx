@@ -181,7 +181,7 @@ describe("SignedOutFrame (Round 55 · 176)", () => {
     expect(
       links.map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["Privacy", "/privacy"],
+      ["Privacy policy", "/privacy"],
       ["Terms", "/terms"],
       ["Copyright", "/copyright"],
       ["Open source", "/open-source"],

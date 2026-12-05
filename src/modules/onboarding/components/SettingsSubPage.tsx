@@ -39,8 +39,14 @@ import { TotalsSwitch } from "./TotalsSwitch";
  * #4a, "‹ Terms").
  */
 const BACKS = {
-  settings: { to: "/onboarding/settings", label: "Settings" },
-  terms: { to: "/account/terms", label: "Terms" },
+  settings: { link: { to: "/onboarding/settings" }, label: "Settings" },
+  terms: { link: { to: "/account/terms" }, label: "Terms" },
+  // Account's own pages (email, password, username) go back to it, not
+  // past it to Settings (Round 62 · 361.2).
+  account: {
+    link: { to: "/account/$section", params: { section: "sign-in" } },
+    label: "Account",
+  },
 } as const;
 
 type Back = keyof typeof BACKS;
@@ -55,7 +61,7 @@ export function SettingsBack({
   const back = BACKS[to];
   return (
     <Link
-      to={back.to}
+      {...back.link}
       className="target inline-flex items-center gap-2 self-start text-ink no-underline"
     >
       <Icon name="back" size={20} />

@@ -6,9 +6,8 @@ import {
   formatTemp,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
-import { Mono, RailCard, Spoken } from "../../../../ui";
+import { Mono, RailCard, Spoken, VerdictChip } from "../../../../ui";
 import type { BandRun } from "../band-runs";
-import { VerdictBadge } from "./VerdictBadge";
 
 /**
  * The band history card on A2's and A3's desk rails (round 25): the
@@ -92,7 +91,7 @@ function BandRunRow({
           {`${formatTemp(run.conditions.tempC, units.temp)} ${precipClassOf(run.conditions.precipMm)}`}
         </Mono>
         <span className="ml-auto">
-          <VerdictBadge verdict={run.verdict} />
+          <VerdictChip verdict={run.verdict} part="verdict-badge" />
         </span>
       </span>
       {/* A ruled list, TYPE.small, a hairline between, each name wrapping

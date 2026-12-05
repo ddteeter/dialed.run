@@ -21,6 +21,7 @@ import {
   resendConfirmationFn,
 } from "../../modules/account/functions";
 import {
+  ACCOUNT_SECTION_BACKS,
   ACCOUNT_SECTION_TITLES,
   DELETE_REAUTH_RETURN,
   accountSectionOrNotFound,
@@ -205,6 +206,7 @@ function AccountSectionRoute() {
           section={section}
           titles={ACCOUNT_SECTION_TITLES}
           pages={pages}
+          back={ACCOUNT_SECTION_BACKS[section]}
         />
       </BelledLayout>
     </AccountUnlessBehindOnTerms>

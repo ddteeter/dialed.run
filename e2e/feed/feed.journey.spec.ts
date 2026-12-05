@@ -199,7 +199,12 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
 
     // Find the other runner — a row with a Follow pill inline — and open
     // their profile (H).
-    await page.getByRole("link", { name: "Find a runner" }).click();
+    // The empty state's own: the bar's glyph and the title row's link have
+    // the same name (#1128).
+    await page
+      .locator('[data-part="feed"][data-state="empty"]')
+      .getByRole("link", { name: "Find a runner" })
+      .click();
     await scene(page, "Search · name and a Follow pill, no city");
     await page.getByPlaceholder("Search by name").fill(otherUsername);
     const row = page.getByRole("listitem").filter({ hasText: otherUsername });

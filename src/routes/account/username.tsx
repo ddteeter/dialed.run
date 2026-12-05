@@ -30,7 +30,8 @@ function UsernamePage() {
 
   return (
     <BelledLayout {...bell}>
-      <SettingsSubPage title="Username">
+      {/* A row on Account, so back goes there (Round 62 · 361.2). */}
+      <SettingsSubPage title="Username" back="account">
         <HandleForm
           carry="settings"
           initial={username}

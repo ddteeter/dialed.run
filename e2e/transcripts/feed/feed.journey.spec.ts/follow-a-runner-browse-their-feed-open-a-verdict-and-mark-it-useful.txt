@@ -19,7 +19,7 @@ link, You, current page
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners
+link, Find a runner
 link, Notifications, # new
 #
 end of link, Notifications, # new
@@ -32,7 +32,9 @@ end of heading, @feed_#, level 1
 Portland, OR, United States
 link, Settings
 paragraph
-# Run · # Following · # Followers
+# Run
+# Following
+# Followers
 end of paragraph
 heading, Next, level 2
 Next

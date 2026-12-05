@@ -178,7 +178,9 @@ export function TopBar({ bell }: Readonly<{ bell?: ReactNode }>): JSX.Element {
               panel. */}
           <Link
             to="/feed/search"
-            aria-label="Search runners"
+            // The screen's own name, as Feed's link says it: one place,
+            // one name (owner, 2026-12-03, #1128).
+            aria-label="Find a runner"
             className="target inline-flex items-center justify-center no-underline"
           >
             <Icon name="search" size={20} />

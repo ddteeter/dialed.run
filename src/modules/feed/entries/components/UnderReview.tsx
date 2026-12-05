@@ -40,9 +40,12 @@ export function UnderReview(): JSX.Element {
  * apart from its kicker losing the fill): at the top of the author's own
  * entry, with no retry because there is nothing to retry. It never says
  * who reported it, why, or how long it takes.
+ *
+ * It promises only what D offers: Delete, at its foot. D has no edit
+ * until #405 lands, which puts "edit" back (owner, 2026-12-03, #1119).
  */
 export const HIDDEN_WHILE_WE_CHECK = {
   kicker: "Hidden while we check",
   message: "Other runners can't see this while we look at it.",
-  detail: "You can still edit or delete it.",
+  detail: "You can still delete it.",
 } as const;
