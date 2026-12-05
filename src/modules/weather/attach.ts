@@ -458,7 +458,13 @@ export async function retryPendingWeather(
       importCreatedAt: imports.createdAt,
     })
     .from(runs)
-    .leftJoin(imports, eq(imports.runId, runs.id))
+    // Only the import that made the run (#1199): a duplicate upload points
+    // at the run it matched as well, and joined it would make the run two
+    // rows of the pass, tried twice and dated by the later upload.
+    .leftJoin(
+      imports,
+      and(eq(imports.runId, runs.id), eq(imports.status, "done")),
+    )
     .where(eq(runs.weatherStatus, "pending"))
     .orderBy(placeInRunnersQueue, asc(runs.startedAt), asc(runs.id))
     .limit(RETRY_BATCH_SIZE);

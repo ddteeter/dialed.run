@@ -735,6 +735,39 @@ describe("the cron waits for a run's hours to settle (D-156)", () => {
     await insertImportFor(atTheLimit, arrived);
     expect(await passCount("failed")).toBe(1);
   });
+
+  it("reads a run once, by the import that made it, when a duplicate points at it too (#1199)", async () => {
+    mockFetchJson({ unexpected: "shape" });
+    silenceWarn();
+    const arrived = S + 100 * HOUR;
+    await clearPendingRuns();
+    pinNow(arrived + 5 * HOUR + 30 * 60);
+    const runId = await insertPendingRun({ lat: 73.9, lng: 33.9 });
+    await insertImportFor(runId, arrived);
+    // The same file uploaded again, matched to this run, and itself past
+    // five hours: read as a row of its own, it was tried and listed twice.
+    await insertImportFor(runId, arrived + 30 * 60, "duplicate");
+
+    expect(await retryPendingWeather(nothing)).toStrictEqual({
+      claimed: 1,
+      attached: 0,
+      failed: 1,
+    });
+    expect(await gaveUpRow("weather", runId)).toMatchObject({ tries: 5 });
+  });
+
+  it("dates a typed run's window from its hours, not from a later file it duplicates (#1199)", async () => {
+    mockFetchJson({ unexpected: "shape" });
+    silenceWarn();
+    await clearPendingRuns();
+    // A thirty-minute run on the hour settles at `S + 3h`, so its five
+    // hours are up at `S + 8h`; the file came at `S + 6h`.
+    pinNow(S + 8 * HOUR);
+    const typed = await insertPendingRun({ lat: 74.1, lng: 34.1 });
+    await insertImportFor(typed, S + 6 * HOUR, "duplicate");
+
+    expect(await passCount("failed")).toBe(1);
+  });
 });
 
 /**
@@ -747,14 +780,18 @@ async function passCount(
   return result[count];
 }
 
-async function insertImportFor(runId: Ulid, createdAt: number): Promise<void> {
+async function insertImportFor(
+  runId: Ulid,
+  createdAt: number,
+  status: "done" | "duplicate" = "done",
+): Promise<void> {
   await coreDb()
     .insert(imports)
     .values({
       id: newUlid(),
       userId: newUlid(),
-      r2Key: `imports/${runId}.gpx`,
-      status: "done",
+      r2Key: `imports/${runId}-${String(createdAt)}.gpx`,
+      status,
       runId,
       createdAt,
     });
