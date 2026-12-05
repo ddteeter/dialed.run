@@ -8,10 +8,7 @@ import type {
   Place,
 } from "../../../../lib/contracts/city-lookup";
 import type { ResolvedPlace, Units } from "../../../../lib/contracts";
-import {
-  formatTempRange,
-  measuredLine,
-} from "../../../../lib/contracts/measures";
+import { measuredLine, rangeForms } from "../../../../lib/contracts/measures";
 import { formatTemp, PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
@@ -314,7 +311,7 @@ export function SameConditionsEyebrow({
       <span aria-hidden="true">
         Same conditions{BOUND_SEPARATOR}Feels{" "}
         <Bracketed step="xs">
-          {formatTempRange(band.minC, band.maxC, units.temp)}
+          {rangeForms(band.minC, band.maxC, units.temp).shown}
         </Bracketed>
         {BOUND_SEPARATOR}
         {PRECIP_WORD[band.precip]}

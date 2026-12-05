@@ -64,6 +64,7 @@ function band(
     bandFloorC,
     label: `${String(bandFloorC)}–${String(bandFloorC + 5)}°`,
     said: `${String(bandFloorC)} to ${String(bandFloorC + 5)} degrees`,
+    floor: `${String(bandFloorC)}°`,
     cold: 0,
     dialed: 0,
     warm: 0,

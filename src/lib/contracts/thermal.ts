@@ -1,8 +1,6 @@
 import type { z } from "zod";
 
 import type { garmentSchema, layerSchema, weightSchema } from "./garments";
-import type { TempUnit } from "./profile";
-import { drawnNumber, tempInUnit } from "./temperature";
 
 type Category = z.infer<typeof garmentSchema>["category"];
 type Layer = z.infer<typeof layerSchema>;
@@ -204,28 +202,4 @@ export function estimateTempRange(input: ThermalInput): TempRange | undefined {
     ...(!hasOpenLow && { lowC }),
     ...(!hasOpenHigh && { highC: range.highC }),
   };
-}
-
-/**
- * The band as a user reads it. Open ends render as a direction rather than
- * a number, because "55–79°" claims a light top stops working at 80° and
- * it does not — there is nothing lighter to change into.
- *
- * In the reader's unit, and the unit is required. It used to take none and
- * print the stored Celsius with a bare "°", so a runner on Fahrenheit read
- * every closet range as Celsius (R-94, design 174).
- */
-export function formatTempRange(
-  range: TempRange,
-  unit: TempUnit,
-): string | undefined {
-  const low =
-    range.lowC === undefined ? undefined : tempInUnit(range.lowC, unit);
-  const high =
-    range.highC === undefined ? undefined : tempInUnit(range.highC, unit);
-  if (low !== undefined && high !== undefined)
-    return `${drawnNumber(low)}–${drawnNumber(high)}°`;
-  if (low !== undefined) return `${drawnNumber(low)}°+`;
-  if (high !== undefined) return `under ${drawnNumber(high)}°`;
-  return undefined;
 }

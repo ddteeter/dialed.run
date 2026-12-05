@@ -24,6 +24,7 @@ function band(
     bandFloorC,
     label: `${String(bandFloorC)}°`,
     said: `${String(bandFloorC)} degrees`,
+    floor: `${String(bandFloorC)}°`,
     cold: 0,
     dialed: 0,
     warm: 0,

@@ -115,7 +115,7 @@ describe("A1: Import from Garmin (G3)", () => {
     expect(title).toHaveClass("text-body", "font-semibold");
     expect(title).not.toHaveClass("font-mono", "uppercase");
     expect(
-      within(row).getByText("Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds"),
+      within(row).getByText("Sat Aug 29, 6.2 miles, 51 minutes 38 seconds"),
     ).toHaveClass("sr-only");
     expect(row).toHaveTextContent("Garmin");
     // D-187: named by its visible word, the chevron drawn and not said,
@@ -132,7 +132,7 @@ describe("A1: Import from Garmin (G3)", () => {
     );
     expect(button).toHaveAttribute("aria-describedby", title?.id);
     expect(button).toHaveAccessibleDescription(
-      "Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds",
+      "Sat Aug 29, 6.2 miles, 51 minutes 38 seconds",
     );
   });
 
@@ -162,7 +162,7 @@ describe("A1: Import from Garmin (G3)", () => {
     expect(link.lastElementChild?.textContent).toBe("\u{00A0}›");
     expect(link.lastElementChild).toHaveAttribute("aria-hidden", "true");
     expect(link).toHaveAccessibleDescription(
-      "Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds",
+      "Sat Aug 29, 6.2 miles, 51 minutes 38 seconds",
     );
     // P2a-05: centred in its 44 target, as Import's button is.
     expect(link).toHaveClass("target", "inline-flex", "items-center");
@@ -285,7 +285,7 @@ describe("A1: Import from Garmin (G3)", () => {
     expect(button).toHaveTextContent("Importing");
     expect(button).toHaveAccessibleName("Importing");
     expect(button).toHaveAccessibleDescription(
-      "Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds",
+      "Sat Aug 29, 6.2 miles, 51 minutes 38 seconds",
     );
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toHaveAttribute("aria-disabled", "true");

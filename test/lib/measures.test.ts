@@ -20,7 +20,9 @@ import {
   bandForms,
   worksAtForms,
   openSpanInUnit,
+  rangeForms,
   spanInUnit,
+  tempUnitMark,
   thermalAnswer,
   wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
@@ -88,6 +90,38 @@ describe("distanceUnitSaid", () => {
     expect(distanceUnitSaid("1", "mi")).toBe("mile");
     expect(distanceUnitSaid("1", "km")).toBe("kilometre");
     expect(distanceUnitSaid("0.0", "km")).toBe("kilometres");
+  });
+});
+
+describe("tempUnitMark", () => {
+  it("is the unit's mark, built from its key in one place (#1581)", () => {
+    expect(tempUnitMark("f")).toBe("°F");
+    expect(tempUnitMark("c")).toBe("°C");
+  });
+});
+
+describe("rangeForms", () => {
+  it("draws a range as formatTempRange does and says it as a span (#1581)", () => {
+    expect(rangeForms(2, 14, "f")).toStrictEqual({
+      shown: "36–57°",
+      said: "36 to 57 degrees",
+    });
+    expect(rangeForms(-3, 4, "c")).toStrictEqual({
+      shown: "\u{2212}3–4°",
+      said: "minus 3 to 4 degrees",
+    });
+  });
+
+  it("collapses both halves on the numbers the reader sees", () => {
+    // 4.2°C and 4.4°C are both 40°F, but 4° apart from nothing in Celsius.
+    expect(rangeForms(4.2, 4.4, "f")).toStrictEqual({
+      shown: "40°",
+      said: "40 degrees",
+    });
+    expect(rangeForms(4.2, 4.4, "c")).toStrictEqual({
+      shown: "4°",
+      said: "4 degrees",
+    });
   });
 });
 

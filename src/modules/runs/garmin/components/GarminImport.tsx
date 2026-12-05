@@ -3,11 +3,7 @@ import type { JSX } from "react";
 import { useEffect, useId, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
-import {
-  distanceForms,
-  formatDuration,
-  spokenDuration,
-} from "../../../../lib/contracts/measures";
+import { measuredLine } from "../../../../lib/contracts/measures";
 import { dayLabel } from "../../../../lib/dates";
 import { newUlid } from "../../../../lib/ids";
 import {
@@ -73,7 +69,7 @@ function localZone(): string {
 
 /**
  * A row's date, distance and time: "Sat Aug 29 · 6.2 mi · 51:38" as
- * shown, and "Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds" as said —
+ * shown, and "Sat Aug 29, 6.2 miles, 51 minutes 38 seconds" as said —
  * "51:38" reads as a time of day, and "mi" as "m i" (#1581).
  */
 function rowLabel(
@@ -81,11 +77,14 @@ function rowLabel(
   units: Units,
 ): { shown: string; said: string } {
   const day = dayLabel(row.startedAt, localZone());
-  const distance = distanceForms(row.distanceM, units.distance);
-  return {
-    shown: `${day} · ${distance.shown} · ${formatDuration(row.durationS)}`,
-    said: `${day} · ${distance.said} · ${spokenDuration(row.durationS)}`,
-  };
+  return measuredLine(
+    [
+      [{ kind: "word", word: day }],
+      [{ kind: "distance", distanceM: row.distanceM, spaced: true }],
+      [{ kind: "duration", durationS: row.durationS }],
+    ],
+    units,
+  );
 }
 
 /**

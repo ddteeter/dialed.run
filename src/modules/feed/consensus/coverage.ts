@@ -1,7 +1,8 @@
 import type { VerdictKind } from "../../../ui";
 
-import { bandFloorC } from "../../../lib/contracts/temperature";
-import type { Conditions } from "../../../lib/contracts";
+import { bandForms } from "../../../lib/contracts/measures";
+import { bandFloorC, formatTemp } from "../../../lib/contracts/temperature";
+import type { Conditions, TempUnit } from "../../../lib/contracts";
 import { judgedFeelsLikeC } from "../judged-conditions";
 
 /**
@@ -19,6 +20,10 @@ export interface CoverageBand {
   */
   label: string;
   said: string;
+  /**
+  Its floor alone, "41°", for the Call's coverage axis.
+  */
+  floor: string;
   cold: number;
   dialed: number;
   warm: number;
@@ -27,16 +32,19 @@ export interface CoverageBand {
 export const BAND_STEP_C = 5;
 
 /**
-A band's words from its floor, drawn and said: `bandForms` in the reader's unit.
+A band with nothing counted in it yet, its words in the reader's unit.
 */
-type BandWords = (bandFloor: number) => { shown: string; said: string };
-
-/**
-A band with nothing counted in it yet.
-*/
-function emptyBand(floor: number, labelFor: BandWords): CoverageBand {
-  const { shown, said } = labelFor(floor);
-  return { bandFloorC: floor, label: shown, said, cold: 0, dialed: 0, warm: 0 };
+function emptyBand(floor: number, unit: TempUnit): CoverageBand {
+  const { shown, said } = bandForms(floor, unit);
+  return {
+    bandFloorC: floor,
+    label: shown,
+    said,
+    floor: formatTemp(floor, unit),
+    cold: 0,
+    dialed: 0,
+    warm: 0,
+  };
 }
 
 export interface CoverageTally {
@@ -58,7 +66,7 @@ export interface CoverageTally {
 export function tallyCoverage(
   entries: readonly { runId: string; verdict: number | null }[],
   observations: ReadonlyMap<string, Conditions>,
-  labelFor: BandWords,
+  unit: TempUnit,
 ): CoverageTally {
   const bands = new Map<number, CoverageBand>();
   let range: { min: number; max: number } | undefined;
@@ -70,7 +78,7 @@ export function tallyCoverage(
     if (!observation) continue;
 
     const floor = bandFloorC(judgedFeelsLikeC(observation, verdict));
-    const band = bands.get(floor) ?? emptyBand(floor, labelFor);
+    const band = bands.get(floor) ?? emptyBand(floor, unit);
     if (verdict < 0) band.cold += 1;
     else if (verdict > 0) band.warm += 1;
     else band.dialed += 1;
@@ -105,10 +113,10 @@ export function bandsAscending(tally: CoverageTally): CoverageBand[] {
  */
 export function bandsAscendingWithGaps(
   tally: CoverageTally,
-  labelFor: BandWords,
+  unit: TempUnit,
 ): CoverageBand[] {
   return spanFloors(tally).map(
-    (floor) => tally.bands.get(floor) ?? emptyBand(floor, labelFor),
+    (floor) => tally.bands.get(floor) ?? emptyBand(floor, unit),
   );
 }
 

@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import type { ManualSky, Units } from "../../../lib/contracts";
 import { manualSkies } from "../../../lib/contracts";
-import { bandForms } from "../../../lib/contracts/measures";
+import { bandForms, tempUnitMark } from "../../../lib/contracts/measures";
 import {
   ChoiceList,
   ControlFailureBand,
@@ -234,7 +234,7 @@ function SetConditionsForm({
           as R2b draws it (#1135 RUNS-04). */}
       <ChoiceList
         name="bandFloorC"
-        legend={`How warm · °${units.temp.toUpperCase()}`}
+        legend={`How warm · ${tempUnitMark(units.temp)}`}
         layout="chip-grid"
         options={BAND_OPTIONS}
         optionLabels={bandLabels}

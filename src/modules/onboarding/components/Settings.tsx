@@ -4,12 +4,11 @@ import { useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
+import { audienceWord, thermalScale } from "../../../lib/contracts";
 import {
-  audienceWord,
   thermalOffset,
   thermalOffsetLabel,
-  thermalScale,
-} from "../../../lib/contracts";
+} from "../../../lib/contracts/temperature";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
 import { thermalOffsetSaid } from "../../../lib/contracts/measures";
 import {

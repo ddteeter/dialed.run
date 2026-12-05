@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   THERMAL_LEVEL_C,
   thermalLevelSchema,
-  thermalOffset,
-  thermalOffsetLabel,
   thermalScale,
 } from "../../src/lib/contracts";
+import {
+  thermalOffset,
+  thermalOffsetLabel,
+} from "../../src/lib/contracts/temperature";
 import { thermalOffsetSaid } from "../../src/lib/contracts/measures";
 
 /**

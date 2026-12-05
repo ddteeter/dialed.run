@@ -48,45 +48,6 @@ export const thermalLevelSchema = z
 export const THERMAL_LEVEL_C = 2.2;
 
 /**
- * The offset a thermal level implies, in the unit asked for.
- *
- * **A temperature *difference*, so Fahrenheit is ×9/5 and never +32.** That
- * is the whole reason this is a function and not two call sites: converting
- * a delta with the absolute formula is a classic bug, and it would be an
- * invisible one here — +8° would read as +40°, which is not obviously
- * absurd on a screen that is talking about how warm someone runs.
- *
- * Rounded to whole degrees, which is what the artboard shows: +8°, +4°, 0°,
- * −4°, −8° in Fahrenheit. The precision is not real — 2.2°C per step is
- * itself a round number — and a runner is being told roughly how much more
- * clothing they need, not a measurement.
- */
-export function thermalOffset(level: number, unit: TempUnit): number {
-  const celsius = level * THERMAL_LEVEL_C;
-  return Math.round(unit === "f" ? celsius * 1.8 : celsius);
-}
-
-/**
- * The offset as O1 and settings print it: `+8°`, `0°`, `−8°`.
- *
- * Here rather than in either screen because it was in *both* — O1 draws it
- * beside each answer and settings states the saved one, and the second
- * copy arrived four hours after the first. A formatter for a measured
- * value is exactly the "rival truth" §Derive, don't mirror is about: two
- * copies drift on the sign, the degree symbol, or the minus character, and
- * nothing makes them disagree loudly.
- *
- * **U+2212, not a hyphen.** These render in mono as a measured value, and
- * a hyphen sits at the wrong height and width there. No `+` on zero: `+0°`
- * reads as a direction when the answer is that there is none.
- */
-export function thermalOffsetLabel(level: number, unit: TempUnit): string {
-  const degrees = thermalOffset(level, unit);
-  const sign = degrees > 0 ? "+" : "";
-  return `${sign}${String(degrees).replace("-", "\u{2212}")}°`;
-}
-
-/**
  * The five answers. `words` is how O1 offers each one, and `short` is how
  * Settings' How you run row says it mid-sentence: "Currently {short},
  * {offset} offset" (U1 draws "Currently average"; the other four are the

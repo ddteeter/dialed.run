@@ -10,7 +10,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { CALL_VERDICT_THRESHOLD } from "../../src/lib/contracts";
-import { bandLabel } from "../../src/lib/contracts/temperature";
+import { bandLabel, formatTemp } from "../../src/lib/contracts/temperature";
 import type { CoverageBand } from "../../src/modules/feed/consensus";
 import {
   CallLadder,
@@ -36,6 +36,7 @@ function band(
     bandFloorC,
     label: bandLabel(bandFloorC, "c"),
     said: `${String(bandFloorC)} to ${String(bandFloorC + 5)} degrees`,
+    floor: formatTemp(bandFloorC, "c"),
     cold: 0,
     dialed: 0,
     warm: 0,
