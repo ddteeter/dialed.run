@@ -39,6 +39,7 @@ import {
   FormFailureBand,
   FormField,
   FormStatus,
+  GarmentWords,
   INK_PILL,
   Mono,
   PhoneBell,
@@ -88,7 +89,6 @@ import {
   kindLabel,
   typeOf,
 } from "../type-labels";
-import { GarmentWords } from "./GarmentWords";
 import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
 
 type Category = (typeof garmentCategories)[number];

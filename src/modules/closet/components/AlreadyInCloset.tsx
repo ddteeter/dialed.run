@@ -11,13 +11,12 @@ import {
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { worksAtForms } from "../../../lib/contracts/measures";
-import { Mono, RailCard, Spoken } from "../../../ui";
+import { GarmentWords, Mono, RailCard, Spoken } from "../../../ui";
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
 import type { ClosetItemView } from "../service";
 import { garmentTypePlurals } from "../type-labels";
-import { GarmentWords } from "./GarmentWords";
 
 type Category = (typeof garmentCategories)[number];
 

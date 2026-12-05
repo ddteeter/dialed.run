@@ -1,7 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
-import { Mono, VerdictChip, WeatherAttribution } from "../../../../ui";
+import {
+  GarmentWords,
+  Mono,
+  VerdictChip,
+  WeatherAttribution,
+} from "../../../../ui";
 import type { RotationPiece } from "../../../closet";
 import {
   moreKits,
@@ -277,7 +282,7 @@ function RotationGroup({
             {piece.name}
           </span>
           <Mono step="xs" className="shrink-0 text-muted">
-            {piece.detail}
+            <GarmentWords drawn={piece.detail} />
           </Mono>
         </>
       )}

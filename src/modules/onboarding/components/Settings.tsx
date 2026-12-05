@@ -6,10 +6,12 @@ import type { z } from "zod";
 
 import {
   audienceWord,
+  thermalOffset,
   thermalOffsetLabel,
   thermalScale,
 } from "../../../lib/contracts";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
+import { thermalOffsetSaid } from "../../../lib/contracts/measures";
 import {
   AUDIENCE_LABELS,
   ChoiceList,
@@ -406,10 +408,32 @@ function CalibrationRow({
       value={
         <>
           Currently {answer.short},{" "}
-          <Mono>{thermalOffsetLabel(answer.value, tempUnit)}</Mono> offset
+          <OffsetWords level={answer.value} unit={tempUnit} />
         </>
       }
     />
+  );
+}
+
+/**
+ * The answer's offset as U1 draws it, "+8° offset", said as O1 says it
+ * (owner, 2026-12-03, #1124): "plus 8 degrees offset", and "no offset"
+ * alone for 0°, never "no offset offset".
+ */
+function OffsetWords({
+  level,
+  unit,
+}: Readonly<{ level: number; unit: TempUnit }>): JSX.Element {
+  const said = thermalOffsetSaid(level, unit);
+  return (
+    <>
+      <span aria-hidden="true">
+        <Mono>{thermalOffsetLabel(level, unit)}</Mono> offset
+      </span>
+      <span className="sr-only">
+        {thermalOffset(level, unit) === 0 ? said : `${said} offset`}
+      </span>
+    </>
   );
 }
 

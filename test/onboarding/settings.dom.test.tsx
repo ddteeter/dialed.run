@@ -100,14 +100,14 @@ describe("the index (U1/N)", () => {
   });
 
   it.each([
-    [2, "Currently very cold, +8° offset"],
-    [1, "Currently a little cold, +4° offset"],
-    [0, "Currently average, 0° offset"],
-    [-1, "Currently a little warm, −4° offset"],
-    [-2, "Currently very warm, −8° offset"],
+    [2, "Currently very cold, +8° offset", "plus 8 degrees offset"],
+    [1, "Currently a little cold, +4° offset", "plus 4 degrees offset"],
+    [0, "Currently average, 0° offset", "no offset"],
+    [-1, "Currently a little warm, −4° offset", "minus 4 degrees offset"],
+    [-2, "Currently very warm, −8° offset", "minus 8 degrees offset"],
   ])(
     "says answer %i mid-sentence with its short word (#1134)",
-    async (thermalLevel, value) => {
+    async (thermalLevel, value, said) => {
       await renderWithRouter(
         <SettingsIndex
           isStravaConnected={false}
@@ -121,7 +121,15 @@ describe("the index (U1/N)", () => {
         />,
       );
 
-      expect(row(/^How you run/u)).toHaveTextContent(`How you run${value}`);
+      const answer = row(/^How you run/u);
+      expect(answer).toHaveTextContent(`How you run${value}`);
+      // The offset drawn as it is, and said in words (#1124): "no
+      // offset" for 0°, never "no offset offset".
+      const offset = value.slice(value.indexOf(", ") + 2);
+      expect(answer.querySelector("[aria-hidden='true']")?.textContent).toBe(
+        offset,
+      );
+      expect(answer.querySelector(".sr-only")?.textContent).toBe(said);
     },
   );
 

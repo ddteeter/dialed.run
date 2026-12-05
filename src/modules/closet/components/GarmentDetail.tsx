@@ -19,6 +19,7 @@ import {
   ControlFailureBand,
   FileWell,
   FormStatus,
+  GarmentWords,
   inFlight,
   Mono,
   PendingLabel,
@@ -40,7 +41,6 @@ import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
 import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
-import { GarmentWords } from "./GarmentWords";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";

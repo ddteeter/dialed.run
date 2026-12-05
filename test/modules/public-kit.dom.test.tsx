@@ -281,8 +281,16 @@ describe("the public kit, signed out", () => {
     expect(
       screen.queryByRole("link", { name: "Old black beanie" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("L/S crew")).toHaveClass("text-mono-xs");
+    // Drawn "L/S crew", said "long-sleeve crew" (#1124); a word with
+    // nothing to say differently is the word alone.
+    const crew = screen.getByText("L/S crew");
+    expect(crew).toHaveAttribute("aria-hidden", "true");
+    expect(crew.parentElement).toHaveClass("text-mono-xs");
+    expect(crew.nextElementSibling).toHaveClass("sr-only");
+    expect(crew.nextElementSibling).toHaveTextContent(/^long-sleeve crew$/u);
     expect(screen.getByText("Headwear")).toBeVisible();
+    expect(screen.getByText("Headwear").textContent).toBe("Headwear");
+    expect(screen.getByText("Headwear")).not.toHaveAttribute("aria-hidden");
     // R55·219, R41: ruled top and bottom, names in 600, 44-tall rows.
     const row = screen.getByText("Old black beanie").closest("li");
     expect(row).toHaveClass(

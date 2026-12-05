@@ -190,6 +190,7 @@ export function CalibrateForm({
           error: form.fieldErrors.cityLabel,
           focusField: form.focusField,
           announce: form.announce,
+          saying: form.status,
           clearError: () => {
             form.markField("cityLabel", undefined);
           },
@@ -241,6 +242,11 @@ interface FieldBinding {
   */
   announce: (status: string) => void;
   /**
+  What that region is saying now, so a sentence Find draws is heard once
+  (#1123).
+  */
+  saying: string | undefined;
+  /**
   Takes the form's message off the field, once Find has an answer.
   */
   clearError: () => void;
@@ -272,7 +278,7 @@ function WhereYouRun({
   lookUpCity: LookUpCity;
   formField: FieldBinding;
 }>): JSX.Element {
-  const { field, error, focusField, announce, clearError } = formField;
+  const { field, error, focusField, announce, saying, clearError } = formField;
   const [isLocating, setIsLocating] = useState(false);
   const [isDenied, setIsDenied] = useState(false);
 
@@ -339,6 +345,7 @@ function WhereYouRun({
           });
         }}
         announce={announce}
+        saying={saying}
       />
       <button
         type="button"

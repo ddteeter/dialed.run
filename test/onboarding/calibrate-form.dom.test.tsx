@@ -444,6 +444,40 @@ describe("where you run: Find, then Use this (round 26 #12)", () => {
       );
     });
   });
+
+  it("draws what Find found for the eye while the region says it, so it is heard once (#1123)", async () => {
+    const { user } = renderForm({ lookUpCity: () => Promise.resolve(FOUND) });
+    await user.type(screen.getByLabelText("Where you run"), "Minneapolis");
+    await user.click(screen.getByRole("button", { name: "Find" }));
+
+    const place = await screen.findByText("Minneapolis, MN, United States");
+    expect(place.closest("[aria-hidden]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  });
+
+  it("draws Not found yet for the eye while the region says it, and Try again stays a reader's (#1123)", async () => {
+    const { user } = renderForm({
+      lookUpCity: () => Promise.resolve({ kind: "unavailable" }),
+    });
+    await user.type(screen.getByLabelText("Where you run"), "Minneapolis");
+    await user.click(screen.getByRole("button", { name: "Find" }));
+
+    const kicker = await screen.findByText("Not found yet");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Not found yet. Couldn't look that up.",
+    );
+    expect(kicker.closest("[aria-hidden]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "Try again" })
+        .closest("[aria-hidden]"),
+    ).toBeNull();
+  });
 });
 
 describe("Use my location (round 22, item 19)", () => {

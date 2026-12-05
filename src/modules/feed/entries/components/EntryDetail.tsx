@@ -12,6 +12,7 @@ import {
   COLUMN,
   Bracketed,
   FormStatus,
+  GarmentWords,
   GarminAttribution,
   Mono,
   PhoneBell,
@@ -403,7 +404,7 @@ function Kit({
               )}
               {item.kind === undefined ? undefined : (
                 <Mono step="xs" className="text-muted">
-                  {item.kind}
+                  <GarmentWords drawn={item.kind} />
                 </Mono>
               )}
             </span>

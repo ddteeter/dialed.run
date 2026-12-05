@@ -1,6 +1,12 @@
 import type { JSX } from "react";
 
-import { Mono, Spoken, VerdictChip, WeatherAttribution } from "../../../../ui";
+import {
+  GarmentWords,
+  Mono,
+  Spoken,
+  VerdictChip,
+  WeatherAttribution,
+} from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import type { PublicKit, PublicPiece } from "../public-kit-shape";
 
@@ -208,7 +214,7 @@ function Pieces({ pieces }: Readonly<{ pieces: readonly PublicPiece[] }>) {
             </span>
           )}
           <Mono step="xs" className="shrink-0 text-muted">
-            {piece.kind}
+            <GarmentWords drawn={piece.kind} />
           </Mono>
         </>
       )}

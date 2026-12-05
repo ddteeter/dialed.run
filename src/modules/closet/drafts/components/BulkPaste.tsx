@@ -11,6 +11,7 @@ import type { JSX, ReactNode } from "react";
 import {
   ControlFailureBand,
   FormStatus,
+  GarmentWords,
   HiVizChip,
   Mono,
   PendingLabel,
@@ -37,7 +38,6 @@ import {
   waitingDrafts,
   type DraftTag,
 } from "../view";
-import { GarmentWords } from "../../components/GarmentWords";
 import { PasteBox } from "./PasteBox";
 
 /**

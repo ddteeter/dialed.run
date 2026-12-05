@@ -688,6 +688,19 @@ describe("EntryDetail: the note, the kit and the tags", () => {
     expect(rows[2]?.children[1]).toBeEmptyDOMElement();
   });
 
+  it("draws L/S crew as it is and says long-sleeve crew (#1124)", async () => {
+    await renderFeedScreen(
+      detail({
+        overrides: { items: [item({ itemId: "01A", kind: "L/S crew" })] },
+      }),
+    );
+    const word = within(part("kit") ?? document.body).getByText("L/S crew");
+    expect(word).toHaveAttribute("aria-hidden", "true");
+    expect(word.parentElement).toHaveClass("text-mono-xs", "text-muted");
+    expect(word.nextElementSibling).toHaveClass("sr-only");
+    expect(word.nextElementSibling).toHaveTextContent(/^long-sleeve crew$/u);
+  });
+
   it("reads the tags in A3's words on the track fill, and drops a stored word that is not one", async () => {
     await renderFeedScreen(
       detail({ overrides: { tags: ["hands_cold", "not_a_tag", "chafed"] } }),
