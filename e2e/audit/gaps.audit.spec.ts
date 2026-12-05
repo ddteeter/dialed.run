@@ -830,7 +830,7 @@ test.describe("onboarding with real data", () => {
       });
       await shoot(page, "O1 city chosen");
       await page.unroute(SERVER_FN);
-      await page.getByRole("button", { name: "Start running" }).click();
+      await page.getByRole("button", { name: "Next" }).click();
       await page.waitForURL("**/onboarding/taplist**", { timeout: 15_000 });
     });
     await page.unrouteAll({ behavior: "ignoreErrors" });
