@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #16161A; -webkit-font-smoothing: antialiased; }
+  a { color: #FF2D8A; text-decoration: none; }
+  a:hover { color: #F5FF3D; }
+</style>
+</helmet>
+<div style="font-family: Archivo, Helvetica, sans-serif; background: #16161A; color: #F4F3EF; padding: 48px 40px 88px;">
+  <div style="max-width: 1420px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px;">
+
+    <div style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 28px; border-bottom: 1px solid #2A2A31;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #8B8B93;">
+        <span>Round 67 &nbsp;/&nbsp; 392–397 · 2026-12-01</span>
+        <span style="color: #FF2D8A;">dialed.run</span>
+      </div>
+      <h1 style="font-family: 'Archivo Black', sans-serif; font-size: clamp(34px, 5vw, 62px); line-height: 0.94; letter-spacing: -0.03em; margin: 0; max-width: 1120px; text-transform: uppercase;">Let a dead link go.</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #8B8B93; max-width: 860px; text-wrap: pretty;">Six items, grouped by screen. Boards build on Round 66's 390. The add's title is "Add a piece" on both steps and its save reads "Add to closet" (#1441). Dashed pink marks what changed. Words marked PROPOSED are for the owner.</p>
+    </div>
+
+    <!-- Bulk + P2.5 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">392 · 393 · 394 · Bulk paste and P2.5</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">392 · A DRAFT'S F (NEEDS YOU)</span>
+          <div data-screen-label="392 draft F" style="width: 360px; min-height: 540px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #B9B8AE;">‹ 5 drafts</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: -0.02em;">Add a piece</span>
+            <div style="border: 1px solid #F4F3EF; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D;">COULDN'T READ THE PAGE</span>
+              <span style="font-size: 14px; line-height: 1.45;">Fill in the rest yourself. The link stays on the piece.</span>
+            </div>
+            <sc-for list="{{ draftFields }}" as="f" hint-placeholder-count="3">
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <span style="font-size: 12px; font-weight: 600;">{{ f.k }}</span>
+                <span style="height: 40px; border: 1px solid #3A3A42; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: {{ f.c }}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">{{ f.v }}</span>
+              </div>
+            </sc-for>
+            <span style="height: 48px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Add to closet</span>
+            <span style="align-self: center; height: 44px; padding: 0 16px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #B9B8AE; text-decoration: underline; outline: 1px dashed #FF2D8A; outline-offset: 2px;">Remove draft</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: a quiet text button under the save, on the draft's F only. No confirm: a draft holds only a link. It returns to the list, which announces "Draft removed." and the count updates. Same control on FILLED and [READING] drafts.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">393 · P2.5 · ADD BY HAND OPENED</span>
+          <div data-screen-label="393 p2.5 naming" style="width: 360px; min-height: 540px; background: #F4F3EF; color: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">STEP 2 OF 4</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 28px; line-height: 1.02; letter-spacing: -0.025em;">What do you run in?</span>
+            <div style="min-height: 72px; border: 1px solid #0B0B0E; border-radius: 8px; padding: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8B8B93;">https://</div>
+            <span style="height: 48px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Read links</span>
+            <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid #0B0B0E; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #0F7A6E;">OR NAME THEM</span>
+              <sc-for list="{{ naming }}" as="n" hint-placeholder-count="3">
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-size: 12px; font-weight: 600;">{{ n.k }}</span>
+                  <span style="height: 40px; border: 1px solid #0B0B0E; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #8B8B93;">Brand and model</span>
+                </div>
+              </sc-for>
+            </div>
+            <span style="height: 48px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Next</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: the naming list opens in place, under the paste box, and "Add by hand" leaves. Focus moves to the first name field. F would take the runner out of onboarding.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">394 · P2.5 · NOTHING TO NAME</span>
+          <div data-screen-label="394 p2.5 empty" style="width: 360px; min-height: 540px; background: #F4F3EF; color: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">STEP 2 OF 4</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 28px; line-height: 1.02; letter-spacing: -0.025em;">What do you run in?</span>
+            <span style="font-size: 15px; line-height: 1.5; color: #4E4E44;">Paste the links to the pieces you wear most, one per line.</span>
+            <div style="min-height: 150px; border: 1px solid #0B0B0E; border-radius: 8px; padding: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8B8B93;">https://</div>
+            <span style="height: 48px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Read links</span>
+            <span style="height: 44px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; outline: 1px dashed #FF2D8A; outline-offset: 3px;">Skip</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: P2.5 always shows. With nothing to name, nothing replaces "Add by hand"; Skip takes its slot and becomes Next once a draft exists. Leaving while drafts read is fine (390.5).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 395 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">395 · The link-first add's open details</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">395.1 · 395.5 · CONTINUE, PENDING AND OFFLINE</span>
+          <div data-screen-label="395 continue" style="width: 360px; min-height: 420px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: -0.02em;">Add a piece</span>
+            <div style="border: 1px solid #F4F3EF; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D;">NOT CHANGED</span>
+              <span style="font-size: 14px; line-height: 1.45;">We couldn't reach dialed.run. Your link is still here.</span>
+              <span style="align-self: flex-start; height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #3A3A42; display: flex; align-items: center; font-size: 14px; font-weight: 700;">Try again</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <span style="font-size: 13px; font-weight: 600;">Paste a product link</span>
+              <span style="height: 48px; border: 1px solid #F4F3EF; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #DEDDD6;">harrier.example/merino-half-zip</span>
+            </div>
+            <span style="height: 48px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; font-family: 'IBM Plex Mono', monospace;">[ Continuing ]</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Both frames in one: the button while pending, and the §4a band if the connection drops. The link stays typed; F doesn't open.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">395.3 · 395.4 · 395.6 · F READING (PAPER)</span>
+          <div data-screen-label="395 F" style="width: 360px; min-height: 420px; background: #F4F3EF; color: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: -0.02em;">Add a piece</span>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <span style="font-size: 12px; font-weight: 600;">Product link</span>
+              <div style="height: 40px; border: 1px solid #0B0B0E; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0;">harrier.example/merino-half-zip</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #8A7A00; background: #0B0B0E; padding: 2px 4px; flex: none;"><span style="color: #F5FF3D;">[READING]</span></span></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; justify-content: space-between;"><span style="font-size: 12px; font-weight: 600;">Name</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #0F7A6E;">FROM LINK</span></div>
+              <span style="height: 40px; border: 1px solid #0F7A6E; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px;">Merino half-zip</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; justify-content: space-between;"><span style="font-size: 12px; font-weight: 600;">Type</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #0F7A6E;">FROM LINK</span></div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;"><span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; font-size: 13px; font-weight: 600;">Long sleeve</span><span style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; font-size: 13px; font-weight: 600;">Tee</span><span style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; font-size: 13px; font-weight: 600;">Vest</span></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <span style="font-size: 12px; font-weight: 600;">Fabric</span>
+              <span style="height: 40px; border: 1px solid #8B8B93; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #6A6A62;">Waiting for the page</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed, 3 only: on paper, hi-viz can't be text, so [READING] and the miss kicker sit on an ink chip, as A1's hi-viz words do. On dark they stay hi-viz as built. FROM LINK and the filled edge use text-safe teal. Tag top right, level with the label; chips and switches carry it without "Waiting". The link field has no hint on F.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">395.7 · OUT OF READS</span>
+          <div data-screen-label="395.7 no reads" style="width: 360px; min-height: 420px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: -0.02em;">Add a piece</span>
+            <div style="border: 1px solid #F4F3EF; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D;">NO READS LEFT</span>
+              <span style="font-size: 14px; line-height: 1.45;">You can read this link at 8:00 PM tomorrow, or fill in the rest yourself.</span>
+            </div>
+            <sc-for list="{{ outFields }}" as="f" hint-placeholder-count="3">
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <span style="font-size: 12px; font-weight: 600;">{{ f.k }}</span>
+                <span style="height: 40px; border: 1px solid #3A3A42; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: {{ f.c }}; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">{{ f.v }}</span>
+              </div>
+            </sc-for>
+            <span style="height: 48px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Add to closet</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Drawn as built, in the miss band's slot, owner's words. No read is queued: the piece saves without one. In bulk paste the same state is a row reading NO READS LEFT, held as NEEDS YOU.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 396 397 -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">396 · 397 · The Call and the feed's line</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">396 · C1 CONFIDENT</span>
+          <div data-screen-label="396 confident" style="width: 360px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">THE CALL · 6:30 AM</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; line-height: 1; letter-spacing: -0.02em;">Your Dialed kit</span>
+            <span style="align-self: flex-start; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; border: 1px solid #00E0C6; color: #00E0C6; padding: 4px 8px;">CONFIDENT · 8 OF 9</span>
+            <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+              <span style="font-size: 16px; font-weight: 700;">Feels 36° damp</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #B9B8AE;">AIR 41°</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #8B8B93; text-decoration: underline;">VISUAL CROSSING</span>
+            </div>
+          </div>
+        </div>
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">396 · C1b BORROWED</span>
+          <div data-screen-label="396 borrowed" style="width: 360px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">THE CALL · 6:30 AM</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; line-height: 1; letter-spacing: -0.02em;">What runners wore</span>
+            <div style="background: #F5FF3D; color: #0B0B0E; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.4;">You haven't run in this yet. This is what 18 runners wore.</div>
+            <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+              <span style="font-size: 16px; font-weight: 700;">Feels 36° damp</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #B9B8AE;">AIR 41°</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #8B8B93; text-decoration: underline;">VISUAL CROSSING</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: after the confidence chip, or after the hi-viz field on a borrowed Call; the credit ends the row.</p>
+        </div>
+        <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">397 · E1 COMPACT LINE</span>
+          <div data-screen-label="397 eyebrow" style="width: 380px; background: #F4F3EF; color: #0B0B0E; padding: 16px 20px; display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #0F7A6E;">SAME CONDITIONS · FEELS 32–40° · DAMP</span>
+            <span style="font-size: 15px; line-height: 1.45; font-weight: 600;">18 runners logged feels 36° damp in the last 3 days.</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: the built eyebrow stays. 383's "SAME CONDITIONS" was frame shorthand.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">Rulings · Round 67</span>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="5">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93; padding-top: 12px;">{{ g.h }}</span>
+          <div style="display: flex; flex-direction: column; border: 1px solid #2A2A31;">
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 120px) minmax(0, 1fr); gap: 20px; padding: 14px 16px; border-top: 1px solid #2A2A31; background: #0B0B0E; align-items: baseline;">
+                <span style="font-size: 15px; font-weight: 600;">{{ r.q }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{ r.vc }};">{{ r.v }}</span>
+                <span style="font-size: 14px; line-height: 1.55; color: #DEDDD6; text-wrap: pretty;">{{ r.a }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const C = '#00E0C6', A = '#F5FF3D', D = '#FF2D8A';
+    const R = (q, v, a) => ({ q, v, a, vc: v.startsWith('CONFIRM') || v === 'NOTED' ? C : v.includes('DRAWN') ? D : A });
+    const draftFields = [{ k: 'Product link', v: 'mystery.example/p/8841', c: '#DEDDD6' }, { k: 'Category · type', v: 'Not set', c: '#8B8B93' }, { k: 'Name', v: 'Not set', c: '#8B8B93' }];
+    const outFields = [{ k: 'Product link', v: 'harrier.example/merino-half-zip', c: '#DEDDD6' }, { k: 'Category · type', v: 'Not set', c: '#8B8B93' }, { k: 'Name', v: 'Not set', c: '#8B8B93' }];
+    const naming = [{ k: 'Long sleeve' }, { k: 'Tights' }, { k: 'Gloves' }];
+    const groups = [
+      { h: 'NOTICES', rows: [
+        R('100 open drafts', 'NOTED', `A NEEDS YOU draft holds a slot until added or removed; 392 gives the way out. At 100, "Read N links" is off with "You have 100 drafts. Add or remove some first." (proposed).`),
+        R('Title and save label', 'NOTED · DRAWN', `"Add a piece" on both steps; the save reads "Add to closet" on the link-first and by-hand paths. 390's "Save piece" is superseded.`),
+        R('NO READS LEFT words', 'NOTED · DRAWN', `Drawn as 395.7.`),
+        R('E1 eyebrow', 'NOTED', `Ruled at 397.`),
+      ]},
+      { h: 'BULK PASTE', rows: [
+        R('392 · Discarding a draft', 'CONFIRMED · DRAWN', `"Remove draft", a quiet underlined text button under "Add to closet" on the draft's own F, not on the row. No confirm. Returns to the list; status region says "Draft removed."; the count updates. Same on every draft state.`),
+      ]},
+      { h: 'ONBOARDING P2.5', rows: [
+        R('393 · "Add by hand"', 'CONFIRMED · DRAWN', `Opens the naming list in place under the paste box, with the kicker OR NAME THEM; the button goes and focus moves to the first name field.`),
+        R('394 · Self-skip', 'CONFIRMED · DRAWN', `P2.5 always shows. With nothing to name, "Add by hand" isn't shown and nothing replaces it; Skip holds the secondary slot, reading Next once a draft exists.`),
+      ]},
+      { h: "THE CLOSET'S ADD (F)", rows: [
+        R('395.1 · Pending verb', 'CONFIRMED', `"Continuing", in the breathing brackets.`),
+        R('395.2 · Silent success', 'CONFIRMED', `F's opening is what's heard; the paste step says nothing.`),
+        R('395.3 · Colours', 'CHANGED · DRAWN', `As built on dark. On paper, [READING] and a band's hi-viz kicker sit on an ink chip, since hi-viz fails as text on paper. FROM LINK and filled edge: text-safe teal. Miss band: ink border, no fill.`),
+        R('395.4 · Tag place', 'CONFIRMED', `Top right, level with the label. Chips and switches carry the tag, no "Waiting for the page".`),
+        R('395.5 · Offline Continue', 'CONFIRMED · DRAWN', `§4a band (Not changed, cause, Try again), link kept, F doesn't open. An unreadable page opens F with the miss band.`),
+        R('395.6 · Link hint', 'CONFIRMED', `None on F; by hand keeps "Needs a brand and model".`),
+        R('395.7 · Out of reads', 'DRAWN', `As built, in the miss band's slot: NO READS LEFT; "You can read this link at {time}, or fill in the rest yourself." {time} "8:00 PM" today, "8:00 PM tomorrow" otherwise, runner's clock. Nothing is queued. In bulk paste such a draft reads NO READS LEFT and counts as NEEDS YOU.`),
+      ]},
+      { h: 'THE CALL (C1)', rows: [
+        R('396 · Borrowed reading + credit', 'CONFIRMED · DRAWN', `Confident/probable: after the confidence chip. Borrowed: after the hi-viz field. Row: "Feels 36° damp" · AIR 41° · VISUAL CROSSING (MONO.xs, muted, underlined) last.`),
+      ]},
+      { h: 'THE FOLLOWING FEED (E1)', rows: [
+        R('397 · The eyebrow', 'CONFIRMED', `Keep "SAME CONDITIONS · FEELS [range] · {precip}". 383's frames used shorthand.`),
+      ]},
+    ];
+    return { draftFields, outFields, naming, groups };
+  }
+}
+</script>
+</body>
+</html>
