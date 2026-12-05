@@ -399,10 +399,9 @@ describe("CopyrightHolds", () => {
       });
       expect(part("holds-said")?.textContent).toBe(sentence);
       expect(screen.getByRole("status")).toHaveTextContent(sentence);
-      // #1123: said by the region, so the drawn line is not said again.
-      expect(
-        within(part("holds-said") ?? document.body).getByText(sentence),
-      ).toHaveAttribute("aria-hidden", "true");
+      // #1123: said by the region, so the drawn line is not said again,
+      // and no empty paragraph is left to read.
+      expect(part("holds-said")).toHaveAttribute("aria-hidden", "true");
       // The last hold settled: the list goes, and its answer stays under
       // the section's kicker, not loose on the page (G-22).
       const heading = screen.getByRole("heading", {

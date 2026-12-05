@@ -9,7 +9,6 @@ import { nowSeconds } from "../../../../lib/now";
 import {
   Bracketed,
   CHALK_PILL,
-  Drawn,
   FormStatus,
   ListSection,
   Mono,
@@ -70,11 +69,13 @@ export function CopyrightHolds({
   const [said, setSaid] = useState("");
   if (holds.length === 0) return undefined;
   // Drawn, and heard once (#1123): the region beside it keeps the same
-  // words, so a reader in browse mode does not meet them twice.
+  // words, so a reader in browse mode does not meet them twice. The whole
+  // paragraph is hidden, not a `Drawn` inside it, which left an empty
+  // "paragraph" to read in browse mode.
   const saidLine =
     said === "" ? undefined : (
-      <p data-part="holds-said" className="m-0 text-body">
-        <Drawn isHeard>{said}</Drawn>
+      <p data-part="holds-said" aria-hidden="true" className="m-0 text-body">
+        {said}
       </p>
     );
   return (
