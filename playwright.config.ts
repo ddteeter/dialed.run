@@ -148,7 +148,13 @@ export default defineConfig({
   // a human-managed config file for a suite that currently runs in ~11s, so
   // it waits until the suite is slow enough to pay for it.
   workers: 1,
-  use: { baseURL: `http://localhost:${String(port)}` },
+  use: {
+    baseURL: `http://localhost:${String(port)}`,
+    // The browser's zone reaches the server in its cookie (#1110), and a
+    // time on a UTC clock is marked " UTC". Pinned, so a transcript reads
+    // the same on a laptop as on CI's runners, which are UTC.
+    timezoneId: "UTC",
+  },
   // Plan 161, step 3: the a11y coverage figure and the route check, once
   // the whole run is over (a no-op unless it measured).
   // Design 182, part 2: D1 queries per request, report-only, second.
