@@ -39,43 +39,66 @@ function authOn(baseUrl: string) {
 }
 
 /**
-What one signed-out session read from `address` asks D1, on `baseUrl`.
+What one signed-out session read from `address` asks D1, and its status.
 */
-async function oneRequest(baseUrl: string, address: string) {
-  const auth = authOn(baseUrl);
+async function oneRequest(
+  auth: ReturnType<typeof authOn>,
+  baseUrl: string,
+  address: string,
+) {
   const request = new Request(`${baseUrl}/api/auth/get-session`, {
     headers: { "cf-connecting-ip": address },
   });
-  const outcome = await runInD1Scope(
+  const { status, outcome } = await runInD1Scope(
     undefined,
     async () => {
       const response = await auth.handler(request);
-      expect(response.status).toBe(200);
-      return scopeOutcome();
+      return { status: response.status, outcome: scopeOutcome() };
     },
     { tallyAs: "/api/auth/get-session" },
   );
   return {
+    status,
     statements: outcome.queries?.statements ?? -1,
     roundTrips: outcome.queries?.roundTrips ?? -1,
   };
 }
 
+const HTTPS = "https://dialed.run";
+
 describe("the rate limiter's queries", () => {
   it("are none on an http origin, where it is off", async () => {
-    expect(await oneRequest("http://localhost", "192.0.2.1")).toEqual({
+    const http = "http://localhost";
+    expect(await oneRequest(authOn(http), http, "192.0.2.1")).toEqual({
+      status: 200,
       statements: 0,
       roundTrips: 0,
     });
   });
 
-  it("are AUTH_RATE_LIMIT_QUERIES on an https origin, for an address's first request and its next", async () => {
-    const address = "192.0.2.2";
-    const first = await oneRequest("https://dialed.run", address);
-    const next = await oneRequest("https://dialed.run", address);
-    expect([first, next]).toEqual([
-      AUTH_RATE_LIMIT_QUERIES,
-      AUTH_RATE_LIMIT_QUERIES,
-    ]);
+  it("are AUTH_RATE_LIMIT_QUERIES.allowed on an https origin, for an address's first request and its next", async () => {
+    const auth = authOn(HTTPS);
+    const allowed = { status: 200, ...AUTH_RATE_LIMIT_QUERIES.allowed };
+    expect([
+      await oneRequest(auth, HTTPS, "192.0.2.2"),
+      await oneRequest(auth, HTTPS, "192.0.2.2"),
+    ]).toEqual([allowed, allowed]);
+  });
+
+  it("are AUTH_RATE_LIMIT_QUERIES.refused for a request past the allowance", async () => {
+    const auth = authOn(HTTPS);
+    const address = "192.0.2.3";
+    // The allowance as `create-auth.ts` sets it, for every path Better
+    // Auth's special rules do not name: the session read is one.
+    const allowance = auth.options.rateLimit.max;
+    expect(allowance).toBeGreaterThan(0);
+    for (let index = 0; index < allowance; index += 1) {
+      const { status } = await oneRequest(auth, HTTPS, address);
+      expect(status).toBe(200);
+    }
+    expect(await oneRequest(auth, HTTPS, address)).toEqual({
+      status: 429,
+      ...AUTH_RATE_LIMIT_QUERIES.refused,
+    });
   });
 });

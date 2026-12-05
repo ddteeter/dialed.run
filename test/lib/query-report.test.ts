@@ -395,7 +395,7 @@ describe("queryGateProblems", () => {
 The figure as the limiter measures it today (test/auth/rate-limit-queries.test.ts holds it to the limiter).
 */
 const RATE_LIMIT_LINE =
-  "Not counted here: the rate limiter adds 2 statements (2 round trips) to every `/api/auth/*` request in production.";
+  "Not counted here: the rate limiter adds 2 statements (2 round trips) to every `/api/auth/*` request in production, and 3 statements (3 round trips) to one it refuses.";
 
 describe("renderQueryReport", () => {
   it("renders the table and what moved", () => {

@@ -309,12 +309,23 @@ export function queryGateProblems(diff: BaselineDiff): string[] {
 }
 
 /**
- * Statements the rate limiter adds to every `/api/auth/*` request in
- * production, which e2e cannot count: the limiter runs only on an https
- * origin (#565 part 4). `test/auth/rate-limit-queries.test.ts` measures
- * it against this.
+ * What the rate limiter adds to each `/api/auth/*` request in production,
+ * which e2e cannot count: the limiter runs only on an https origin (#565
+ * part 4). A request it lets through reads its bucket and writes it; one
+ * it refuses reads the bucket again for `Retry-After`.
+ * `test/auth/rate-limit-queries.test.ts` measures both against this.
  */
-export const AUTH_RATE_LIMIT_QUERIES = { statements: 2, roundTrips: 2 };
+export const AUTH_RATE_LIMIT_QUERIES = {
+  allowed: { statements: 2, roundTrips: 2 },
+  refused: { statements: 3, roundTrips: 3 },
+} as const;
+
+function queriesText(queries: {
+  readonly statements: number;
+  readonly roundTrips: number;
+}): string {
+  return `${counted(queries.statements, "statement", "statements")} (${counted(queries.roundTrips, "round trip", "round trips")})`;
+}
 
 /**
  * The step summary's section: the table, then what moved against the
@@ -341,7 +352,7 @@ export function renderQueryReport(
     "",
     ...table,
     "",
-    `Not counted here: the rate limiter adds ${counted(AUTH_RATE_LIMIT_QUERIES.statements, "statement", "statements")} (${counted(AUTH_RATE_LIMIT_QUERIES.roundTrips, "round trip", "round trips")}) to every \`/api/auth/*\` request in production.`,
+    `Not counted here: the rate limiter adds ${queriesText(AUTH_RATE_LIMIT_QUERIES.allowed)} to every \`/api/auth/*\` request in production, and ${queriesText(AUTH_RATE_LIMIT_QUERIES.refused)} to one it refuses.`,
     ...listed(
       "Rose against e2e/query-baseline.json",
       diff.rose.map(

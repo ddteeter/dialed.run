@@ -11,6 +11,14 @@ import { requestCache } from "../../lib/sql/d1-session";
  * (`requestCache`): a session Better Auth refreshes in its first read is
  * read once more, and nothing a request changes is read stale after it.
  *
+ * A session revoked elsewhere while this request runs ("Sign out
+ * everywhere" on another device) still lets the rest of the request
+ * through. That is the race every request already had: a revocation
+ * landing just after a gate's own read is not seen either. A request is
+ * one decision, taken once; the next request reads the session again.
+ * Better Auth's `cookieCache`, which would stretch that to minutes, stays
+ * off (#565).
+ *
  * Apart from `./session`, which builds the instance, so a test can hand in
  * the read.
  */

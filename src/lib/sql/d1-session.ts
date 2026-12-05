@@ -386,6 +386,12 @@ interface Held<T> {
  * that request writes to core, so a write and a read after it never
  * disagree. A write to weather keeps them: nothing held comes from there.
  * Outside a request nothing is held, and every caller reads.
+ *
+ * A write is counted when its statement is prepared. Drizzle prepares a
+ * statement as it runs it, and a batch's as it sends them, so the two are
+ * one moment. A statement prepared now and run after an await (drizzle's
+ * `.prepare()`, or the binding's own) would be counted early; nothing in
+ * the app does that.
  */
 export interface RequestCache<T extends object> {
   /**
