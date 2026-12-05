@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
 import { coreDb } from "../../src/env";
+import { viewerClockDayLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
 import {
   homeZoneOnly,
@@ -15,6 +16,9 @@ import { requestDeviceZone } from "../../src/modules/notifications/device-zone";
  * wrote into its cookie (#1110), else none (R-96 (3), design 173): never a
  * run's. The Desk's reads take the place alone.
  */
+// 2026-01-01T00:00Z.
+const START_OF_2026 = Math.floor(Date.UTC(2026, 0, 1) / 1000);
+
 async function profileWith(timeZone?: string): Promise<string> {
   const userId = newUlid();
   // Left out, the column is NULL: the lookup has not filled it.
@@ -97,6 +101,41 @@ describe("viewerZone: the device's zone where there is no place (#1110)", () => 
     ).toStrictEqual({ homeZone: undefined });
   });
 
+  // The cookie is the browser's to write, so anything may arrive in it.
+  const REFUSED = [
+    "",
+    "!!garbage;;",
+    "Not/AZone",
+    "America%2FChicago",
+    "../../etc/passwd",
+    "x".repeat(4096),
+  ];
+
+  it("falls back to UTC, never throwing, for a cookie Intl refuses", async () => {
+    const userId = await profileWith();
+    for (const value of REFUSED) {
+      const zone = await inDeviceZone(`dialed_tz=${value}`, () =>
+        viewerZone(coreDb(), userId),
+      );
+      expect(zone).toStrictEqual({ homeZone: undefined });
+      // And a time drawn on it reads as the marked UTC fallback.
+      expect(viewerClockDayLabel(START_OF_2026, zone, START_OF_2026)).toMatch(
+        /UTC/u,
+      );
+    }
+  });
+
+  it("keeps the place's zone over a cookie Intl refuses", async () => {
+    const userId = await profileWith("Asia/Tokyo");
+    for (const value of REFUSED) {
+      expect(
+        await inDeviceZone(`dialed_tz=${value}`, () =>
+          viewerZone(coreDb(), userId),
+        ),
+      ).toStrictEqual({ homeZone: "Asia/Tokyo" });
+    }
+  });
+
   it("is owed outside a request: a cron or a queue has no device", async () => {
     const userId = await profileWith();
     expect(requestDeviceZone()).toBeUndefined();
@@ -109,9 +148,7 @@ describe("viewerZone: the device's zone where there is no place (#1110)", () => 
     const userId = await profileWith();
     const [denver, tokyo] = await Promise.all([
       inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
-      inDeviceZone("dialed_tz=Asia/Tokyo", () =>
-        viewerZone(coreDb(), userId),
-      ),
+      inDeviceZone("dialed_tz=Asia/Tokyo", () => viewerZone(coreDb(), userId)),
     ]);
     expect(denver).toStrictEqual({ homeZone: "America/Denver" });
     expect(tokyo).toStrictEqual({ homeZone: "Asia/Tokyo" });
