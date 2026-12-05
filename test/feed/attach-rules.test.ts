@@ -50,7 +50,13 @@ describe("photosNotSent", () => {
 });
 
 function attachContext(entryId: string | undefined): AttachContext {
-  return { distanceM: 5000, conditions: undefined, groups: [], entryId };
+  return {
+    distanceM: 5000,
+    conditions: undefined,
+    groups: [],
+    entryId,
+    isWeatherPending: false,
+  };
 }
 
 describe("orOnToVerdict", () => {

@@ -5,6 +5,8 @@ export {
   PUBLIC_PREVIEW_LINE,
 } from "./audience";
 export { Bracketed } from "./Bracketed";
+// One polling fragment's own TanStack Query client.
+export { ScopedQueries } from "./ScopedQueries";
 export { afterOf, PageLinks } from "./PageLinks";
 export { BracketHeadline } from "./BracketHeadline";
 export { DeskDetail, DeskPaneName } from "./DeskDetail";

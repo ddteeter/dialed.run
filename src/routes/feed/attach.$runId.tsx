@@ -71,6 +71,7 @@ function AttachKitPage() {
         onPushDone={() => {
           void navigate({ search: {} });
         }}
+        contextFor={attachContextQuery}
         prefillFor={prefillForRunQuery}
         bandRunsFor={bandRunsQuery}
         attachKit={attachKitAction}

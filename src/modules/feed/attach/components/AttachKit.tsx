@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -5,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel } from "../../../../lib/dates";
 import { newUlid } from "../../../../lib/ids";
+import { nowSeconds } from "../../../../lib/now";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import {
   maxPhotosPerEntry,
@@ -29,6 +31,7 @@ import {
   PendingLabel,
   PhoneBell,
   PhotoRow,
+  ScopedQueries,
   Spoken,
   useControlAction,
   usePhotoPick,
@@ -36,6 +39,7 @@ import {
 } from "../../../../ui";
 import type { PhotoStep } from "../../../../ui";
 import type { AttachContext } from "../attach-context";
+import { weatherPollMs } from "../weather-wait";
 import type { BandRun } from "../../entries/band-runs";
 import { BackToRun } from "./BackToRun";
 import { BandRunsCard } from "../../entries/components/BandRunsCard";
@@ -175,6 +179,13 @@ interface AttachKitProps {
   Come back from it to A2, with the picks it made.
   */
   onPushDone: () => void;
+  /**
+   * The context again, for a run whose weather is still on its way
+   * (`../weather-wait`): the same read as the loader's.
+   */
+  contextFor: (input: {
+    data: { runId: string };
+  }) => Promise<AttachContext | undefined>;
   prefillFor: (input: {
     data: { runId: string };
   }) => Promise<PrefillCandidate | undefined>;
@@ -205,12 +216,16 @@ The most-likely read, fetched after the route has drawn the screen.
 function useSuggestion(
   prefillFor: AttachKitProps["prefillFor"],
   runId: string,
+  isWeatherPending: boolean,
 ): Suggestion {
   const [suggestion, setSuggestion] = useState<Suggestion>();
 
   // The one read the screen waits on. A failure is no suggestion: the
   // picker is already there, and a suggestion is never the only way on.
+  // Not asked while the weather is on its way: with no conditions it can
+  // only say none. It is asked once they land (Round 62 · 351).
   useEffect(() => {
+    if (isWeatherPending) return;
     async function load(): Promise<void> {
       try {
         setSuggestion((await prefillFor({ data: { runId } })) ?? "none");
@@ -219,9 +234,39 @@ function useSuggestion(
       }
     }
     void load();
-  }, [prefillFor, runId]);
+  }, [prefillFor, runId, isWeatherPending]);
 
   return suggestion;
+}
+
+/**
+ * The run's context, asked for again while its weather is on its way
+ * (Round 62 · 351, `../weather-wait`), so the conditions swap in where
+ * they land. TanStack Query, scoped to this screen, as BulkPaste's: a
+ * route loader cannot serve a read that finishes after the page renders.
+ */
+function useLandingContext(
+  initial: AttachContext,
+  contextFor: AttachKitProps["contextFor"],
+  runId: string,
+): AttachContext {
+  const [since] = useState(nowSeconds);
+  // Wrapped, because a query's data cannot be undefined: a run gone since
+  // is an answer, and it ends the asking.
+  const { data } = useQuery({
+    queryKey: ["attach-context", runId],
+    queryFn: async () => ({ context: await contextFor({ data: { runId } }) }),
+    initialData: { context: initial },
+    enabled: initial.isWeatherPending,
+    staleTime: Infinity,
+    // Law 3: no retries of its own; the next ask is the retry.
+    retry: false,
+    refetchInterval: (query) =>
+      weatherPollMs(query.state.data?.context, (nowSeconds() - since) * 1000),
+  });
+  // The loader's context, unless it was waiting: then what the asking
+  // brought, and the one it had for a run gone since.
+  return initial.isWeatherPending ? (data.context ?? initial) : initial;
 }
 
 /**
@@ -354,9 +399,30 @@ function useReleasedPreviews(photos: readonly HeldPhoto[]): void {
 }
 
 export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
+  return (
+    <ScopedQueries>
+      <LandingWeather {...props} />
+    </ScopedQueries>
+  );
+}
+
+function LandingWeather(props: Readonly<AttachKitProps>): JSX.Element {
+  const context = useLandingContext(
+    props.context,
+    props.contextFor,
+    props.runId,
+  );
+  return <AttachKitScreen {...props} context={context} />;
+}
+
+function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const { runId, units, context, run, attachKit } = props;
   const navigate = useNavigate();
-  const suggestion = useSuggestion(props.prefillFor, runId);
+  const suggestion = useSuggestion(
+    props.prefillFor,
+    runId,
+    context.isWeatherPending,
+  );
   const [isCardOpen, setIsCardOpen] = useState(true);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
@@ -470,6 +536,7 @@ export function AttachKit(props: Readonly<AttachKitProps>): JSX.Element {
 
             <MostLikely
               suggestion={suggestion}
+              isWeatherPending={context.isWeatherPending}
               isOpen={isCardOpen}
               conditions={conditions}
               units={units}
@@ -690,8 +757,33 @@ function useBandRuns(
 }
 
 /**
+ * MOST LIKELY while the run's weather is on its way (Round 62 · 351): the
+ * waiting card's frame, so the line it swaps for when the weather lands
+ * takes the same place (Design 405, #1568, a guess). Busy, as the waiting
+ * card is: the region will change.
+ */
+function WeatherOnItsWay(): JSX.Element {
+  return (
+    <div
+      data-slot="most-likely"
+      data-state="weather-pending"
+      aria-busy="true"
+      className="flex flex-col gap-2 rounded-card border border-hairline p-4"
+    >
+      <Mono step="xs" className="text-muted">
+        Most likely
+      </Mono>
+      <span className="text-body font-semibold">
+        Suggestion comes with the weather · usually under a minute.
+      </span>
+    </div>
+  );
+}
+
+/**
  * The most-likely region, in its three states (round 22, "A2 Waiting" and
- * "A2 No suggestion"), each named on `data-state` for the harness:
+ * "A2 No suggestion"), and a fourth while the weather is on its way
+ * (`WeatherOnItsWay`), each named on `data-state` for the harness:
  *
  * - **waiting** — a hairline card whose line is the breathing brackets:
  *   "[ Checking what you wore at 41° ]".
@@ -700,24 +792,8 @@ function useBandRuns(
  * - **none** — *"One line, no card: an empty card is a promise we're not
  *   keeping."* With no conditions the line says why and the sub-line drops.
  */
-function MostLikely({
-  suggestion,
-  isOpen,
-  conditions,
-  units,
-  names,
-  onAccept,
-  onChange,
-}: Readonly<{
-  suggestion: Suggestion;
-  isOpen: boolean;
-  conditions: AttachContext["conditions"];
-  units: Units;
-  names: ReadonlyMap<string, string>;
-  onAccept: (itemIds: readonly string[]) => void;
-  onChange: (itemIds: readonly string[]) => void;
-}>): JSX.Element | undefined {
-  const fromId = useId();
+function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
+  const { suggestion, isWeatherPending, isOpen, conditions, units } = props;
   // Feels-like, the number the suggestion is matched on (#1256; the
   // owner's words, 2026-11-29): "No usual kit at feels 37° yet."
   const temp =
@@ -728,57 +804,89 @@ function MostLikely({
           units,
         ).shown;
 
-  if (suggestion === undefined) {
-    return (
-      <div
-        data-slot="most-likely"
-        data-state="waiting"
-        aria-busy="true"
-        className="flex flex-col gap-2 rounded-card border border-hairline p-4"
-      >
-        <Mono step="xs" className="text-muted">
-          Most likely
-        </Mono>
-        {/* Left-aligned, with the board's pink brackets (Round 55 · 240). */}
-        <span className="text-body font-semibold [&_.breathe]:text-action">
-          <PendingLabel
-            align="start"
-            label=""
-            pendingLabel={
-              temp === undefined
-                ? "Checking what you wore"
-                : `Checking what you wore at ${temp}`
-            }
-            pending
-          />
-        </span>
-      </div>
-    );
-  }
-
-  if (suggestion === "none") {
-    return (
-      <div
-        data-slot="most-likely"
-        data-state="none"
-        className="flex flex-col gap-1 border-b border-hairline pb-4"
-      >
-        <span className="text-body font-semibold">
-          {temp === undefined
-            ? "No weather on this run, so no suggestion."
-            : `No usual kit at ${temp} yet.`}
-        </span>
-        {temp === undefined ? undefined : (
-          <span className="text-small text-label">
-            Pick what you wore. After a few runs here, we&rsquo;ll suggest it.
-          </span>
-        )}
-      </div>
-    );
-  }
-
+  if (suggestion === undefined && isWeatherPending) return <WeatherOnItsWay />;
+  if (suggestion === undefined) return <WaitingCard temp={temp} />;
+  if (suggestion === "none") return <NoUsualKit temp={temp} />;
   if (!isOpen) return undefined;
+  return <SuggestionCard {...props} suggestion={suggestion} />;
+}
 
+type MostLikelyProps = Readonly<{
+  suggestion: Suggestion;
+  isWeatherPending: boolean;
+  isOpen: boolean;
+  conditions: AttachContext["conditions"];
+  units: Units;
+  names: ReadonlyMap<string, string>;
+  onAccept: (itemIds: readonly string[]) => void;
+  onChange: (itemIds: readonly string[]) => void;
+}>;
+
+function WaitingCard({
+  temp,
+}: Readonly<{ temp: string | undefined }>): JSX.Element {
+  return (
+    <div
+      data-slot="most-likely"
+      data-state="waiting"
+      aria-busy="true"
+      className="flex flex-col gap-2 rounded-card border border-hairline p-4"
+    >
+      <Mono step="xs" className="text-muted">
+        Most likely
+      </Mono>
+      {/* Left-aligned, with the board's pink brackets (Round 55 · 240). */}
+      <span className="text-body font-semibold [&_.breathe]:text-action">
+        <PendingLabel
+          align="start"
+          label=""
+          pendingLabel={
+            temp === undefined
+              ? "Checking what you wore"
+              : `Checking what you wore at ${temp}`
+          }
+          pending
+        />
+      </span>
+    </div>
+  );
+}
+
+function NoUsualKit({
+  temp,
+}: Readonly<{ temp: string | undefined }>): JSX.Element {
+  return (
+    <div
+      data-slot="most-likely"
+      data-state="none"
+      className="flex flex-col gap-1 border-b border-hairline pb-4"
+    >
+      <span className="text-body font-semibold">
+        {temp === undefined
+          ? "No weather on this run, so no suggestion."
+          : `No usual kit at ${temp} yet.`}
+      </span>
+      {temp === undefined ? undefined : (
+        <span className="text-small text-label">
+          Pick what you wore. After a few runs here, we&rsquo;ll suggest it.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SuggestionCard({
+  suggestion,
+  units,
+  names,
+  onAccept,
+  onChange,
+}: Readonly<
+  Omit<MostLikelyProps, "suggestion"> & {
+    suggestion: Exclude<Suggestion, undefined | "none">;
+  }
+>): JSX.Element {
+  const fromId = useId();
   // Only what the card shows: a piece the picker no longer has — retired
   // since, or gone — is not drawn, so it is not sent either. The server
   // refuses a retired one regardless.

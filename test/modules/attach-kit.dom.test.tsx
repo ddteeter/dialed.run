@@ -153,6 +153,7 @@ function context(overrides: Partial<AttachContext> = {}): AttachContext {
     conditions,
     groups: GROUPS,
     entryId: undefined,
+    isWeatherPending: false,
     ...overrides,
   };
 }
@@ -175,6 +176,7 @@ function candidate(
 
 interface Overrides {
   context?: AttachContext;
+  contextFor?: () => Promise<AttachContext | undefined>;
   prefillFor?: () => Promise<PrefillCandidate | undefined>;
   attachKit?: (input: {
     data: { runId: string; itemIds: string[]; idempotencyKey: string };
@@ -224,6 +226,7 @@ function attach(overrides: Overrides = {}) {
       pushed={overrides.pushed}
       onPush={overrides.onPush ?? noPush}
       onPushDone={overrides.onPushDone ?? noPush}
+      contextFor={overrides.contextFor ?? neverSettles}
       prefillFor={overrides.prefillFor ?? (() => Promise.resolve(undefined))}
       bandRunsFor={overrides.bandRunsFor ?? (() => Promise.resolve([]))}
       attachKit={
@@ -656,6 +659,7 @@ describe("AttachKit: most likely", () => {
             pushed={undefined}
             onPush={noPush}
             onPushDone={noPush}
+            contextFor={neverSettles}
             prefillFor={prefillFor}
             bandRunsFor={() => Promise.resolve([])}
             attachKit={() => Promise.resolve({ entryId: "01NEW" })}
@@ -2573,6 +2577,7 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
             onPushDone();
             setPushed(undefined);
           }}
+          contextFor={neverSettles}
           prefillFor={() => Promise.resolve(undefined)}
           bandRunsFor={() => Promise.resolve([])}
           attachKit={() => Promise.resolve({ entryId: "01NEW" })}
@@ -2627,5 +2632,142 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
         .getByRole("button", { name: "Next — did it work?" })
         .closest("[hidden]"),
     ).toBeNull();
+  });
+});
+
+describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
+  const PENDING = { conditions: undefined, isWeatherPending: true };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says the suggestion comes with the weather, in the waiting card's frame", async () => {
+    const prefillFor = vi.fn(() => Promise.resolve(undefined));
+    await renderWithRouter(attach({ context: context(PENDING), prefillFor }));
+
+    const pending = region("most-likely");
+    expect(pending).toHaveAttribute("data-state", "weather-pending");
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(pending).toHaveClass(
+      "flex",
+      "flex-col",
+      "gap-2",
+      "rounded-card",
+      "border",
+      "border-hairline",
+      "p-4",
+    );
+    expect(within(pending).getByText("Most likely")).toHaveClass("text-muted");
+    expect(
+      within(pending).getByText(
+        "Suggestion comes with the weather · usually under a minute.",
+      ),
+    ).toHaveClass("text-body", "font-semibold");
+    // Not asked: with no conditions it could only say none.
+    expect(prefillFor).not.toHaveBeenCalled();
+    expect(screen.queryByText(/No weather on this run/u)).toBeNull();
+    expect(primary()).toBeVisible();
+  });
+
+  it("asks again every ten seconds, and swaps the weather in where it lands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi
+      .fn<() => Promise<AttachContext | undefined>>()
+      .mockResolvedValueOnce(context(PENDING))
+      .mockResolvedValue(context());
+    const prefillFor = vi.fn(() => Promise.resolve(candidate()));
+    await renderWithRouter(
+      attach({ context: context(PENDING), contextFor, prefillFor }),
+    );
+    expect(contextFor).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    expect(prefillFor).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(prefillFor).toHaveBeenCalledWith({ data: { runId: "01RUN" } });
+    });
+    expect(
+      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
+    ).toBeVisible();
+    // And it stops asking: the weather is in.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for the context by the run", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledWith({ data: { runId: "01RUN" } });
+  });
+
+  it("says no weather only once the fetch has given up", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() =>
+      Promise.resolve(context({ conditions: undefined })),
+    );
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+    expect(screen.queryByText(/No weather on this run/u)).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(
+      await screen.findByText("No weather on this run, so no suggestion."),
+    ).toBeVisible();
+  });
+
+  it("stops asking after three minutes, and keeps its line", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context(PENDING)));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(170_000);
+    expect(contextFor).toHaveBeenCalledTimes(17);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(18);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contextFor).toHaveBeenCalledTimes(18);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+  });
+
+  it("keeps the context it has when the run has gone since", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(undefined));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    expect(
+      screen.getByRole("button", { name: "Patagonia Houdini" }),
+    ).toBeVisible();
+  });
+
+  it("does not ask while the weather is in already", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(attach({ contextFor }));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(contextFor).not.toHaveBeenCalled();
   });
 });

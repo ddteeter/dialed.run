@@ -113,6 +113,10 @@ export async function makeRun(params: {
   Default 1800s. Set it longer to span more than one hour bucket.
   */
   durationS?: number;
+  /**
+  Default the column's own, "none".
+  */
+  weatherStatus?: "none" | "pending" | "attached" | "manual" | "failed";
 }): Promise<string> {
   const runId = newUlid();
   await coreDb()
@@ -127,6 +131,9 @@ export async function makeRun(params: {
       lat: params.lat ?? 44.98,
       lng: params.lng ?? -93.27,
       title: "Test run",
+      ...(params.weatherStatus !== undefined && {
+        weatherStatus: params.weatherStatus,
+      }),
     });
   return runId;
 }
