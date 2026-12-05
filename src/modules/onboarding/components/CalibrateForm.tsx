@@ -212,9 +212,10 @@ export function CalibrateForm({
         retryRef={form.retryRef}
       />
       <SubmitButton
-        // O1's step ends the step; the settings sub-page's is a Save like
-        // every other sub-page's.
-        label={start.from === "profile" ? "Save" : "Start running"}
+        // O1 goes on to the next step, so "Next", as the Onboarding board's
+        // O1 draws it (#1113); the settings sub-page's is a Save like every
+        // other sub-page's.
+        label={start.from === "profile" ? "Save" : "Next"}
         pendingLabel="Saving"
         pending={form.pending}
       />
