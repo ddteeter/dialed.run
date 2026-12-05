@@ -45,6 +45,10 @@ import {
   type EmailDeps,
 } from "../../email";
 import { viewerZone } from "../../notifications";
+import {
+  stravaDisconnectionOf,
+  type StravaDisconnection,
+} from "../../runs/strava";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import {
   claimFreshEmailLink,
@@ -381,15 +385,25 @@ function deletionWhileClosed(
 export interface AgeClosure {
   readonly writes: (database: Db) => BatchItem<"sqlite">[];
   readonly email: OutboxMessageOf<"email"> | undefined;
+  /**
+   * The Strava revoke's fast path, once the closure's batch has landed
+   * (#1497). Nothing for another closure, or a runner never connected.
+   */
+  readonly afterwards: StravaDisconnection["afterwards"];
 }
 
 export async function ageClosure(
-  db: Db,
+  db: PrimaryCoreDb,
   userId: string,
   isForAge: boolean,
   now = nowSeconds(),
 ): Promise<AgeClosure> {
-  if (!isForAge) return { writes: () => [], email: undefined };
+  if (!isForAge) {
+    return { writes: () => [], email: undefined, afterwards: undefined };
+  }
+  // Strava is disconnected at once (owner, 2026-12-03): the grant is
+  // revoked in the closure's batch, not at the purge a week on.
+  const strava = await stravaDisconnectionOf(db, userId, now);
   const pending = await pendingDeletionOf(db, userId);
   const purgeAfter = pending?.purgeAfter ?? now + DELETION_GRACE_S;
   const theRowRead = and(
@@ -430,7 +444,9 @@ export async function ageClosure(
               .where(theRowRead),
         "age-deletion",
       ),
+      ...strava.writes(),
     ],
+    afterwards: strava.afterwards,
     email: emailDebt(
       {
         to: { userId },

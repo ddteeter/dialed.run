@@ -126,11 +126,16 @@ function clearOfKind(db: DrizzleD1Database, kind: GaveUpKind, which: SQL) {
  * last character moved one on. Subjects are ASCII (a reminder's is a query
  * string), so moving a character is moving a byte. An empty prefix is
  * refused: it would mean "every row of the kind", which this is not for.
+ *
+ * With `onlyIf`, only while that holds when the statement runs: a
+ * disconnect that is not held to its connection clears the athlete's rows
+ * only while the connection is still theirs (#1497).
  */
 export function gaveUpClearPrefix(
   db: DrizzleD1Database,
   kind: GaveUpKind,
   prefix: string,
+  onlyIf?: SQL,
 ) {
   const last = prefix.codePointAt(prefix.length - 1);
   if (last === undefined) {
@@ -138,7 +143,8 @@ export function gaveUpClearPrefix(
   }
   const after = prefix.slice(0, -1) + String.fromCodePoint(last + 1);
   const startsWith = sql`${gaveUp.subjectId} >= ${prefix} AND ${gaveUp.subjectId} < ${after}`;
-  return clearOfKind(db, kind, startsWith);
+  // `and` drops an `onlyIf` that is not given.
+  return clearOfKind(db, kind, and(startsWith, onlyIf) ?? startsWith);
 }
 
 /**

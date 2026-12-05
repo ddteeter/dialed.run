@@ -16,12 +16,13 @@ Five more loose ends around closing, deleting and reminding.
 
 - **#1497** (owner, 2026-12-03). **Its own PR (PR 3), on a branch from main after 25c's PR B (#1408) merges** (coordinator-25, 2026-12-03), so #1466 ships hours sooner. PR 2 carries the other four.
   - The age closure revokes the Strava grant in the closing batch. It goes through the revocation outbox, `strava_revocations` (law 8c), which the purge and a disconnect use.
-  - `disconnect()`'s three batch statements, in `runs/strava/oauth.ts`, become one exported builder in `runs/strava/deauthorize.ts`, beside `revocationOf`:
+  - The three batch statements of a disconnect become one builder, `disconnectionWrites` in `runs/strava/deauthorize.ts`, beside `revocationOf`:
     1. the revocation row, `INSERT … SELECT` from the connection;
     2. the delete of the connection;
     3. the reminder Gave-up clear.
-  - Both `disconnect()` and `ageClosure`'s `writes` call the builder. It carries the held guard that 25c's PR B (#1408) adds to `disconnect()`, so this commit is based on PR B.
-  - After the batch, `ageClosure` returns an `afterwards` hook, the queue's fast path. `banUserAction`'s settle callback calls it, and if the send fails the daily digest re-dispatches.
+  - `disconnect()` calls it held to the connection the page showed (`strava-connection-shown`, from #1408), and `deauthorizeAthlete` held to the event's grant (`deauthorized-grant`, #1094). The age closure calls it unheld: a connection gone since the read revokes nothing and never refuses the closure.
+  - `stravaDisconnectionOf(db, userId, at)` in `runs/strava/oauth.ts` reads the connection and returns its `writes`, on the primary it read from, and an `afterwards`, the queue's fast path (`dispatchRevocation`, which `disconnect()` shares). A runner with no connection at the read still gets the revocation and the delete (`revocationAndRemoval`), so a first connection made before the batch is revoked too; the daily digest dispatches it. The reminder clear runs only while the connection is still that athlete's (`gaveUpClearPrefix`'s `onlyIf`), since unheld the athlete may be another runner's by then (second-model review).
+  - `ageClosure` takes the primary handle, puts the writes in the closing batch, and returns `afterwards`. `banUserAction`'s settle callback calls it beside `settleOwedEmail`; if the send fails, the daily digest re-dispatches (`redispatchStrandedRevocations`).
   - No "Strava disconnected" email (owner, 2026-12-03): the age-closure email is the one notice.
   - A Reopen within the week leaves Strava disconnected; the runner reconnects.
 - **#1466**

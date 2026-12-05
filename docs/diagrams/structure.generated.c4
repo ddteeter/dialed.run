@@ -172,6 +172,7 @@ model {
   cf.app.account.data -[imports]-> cf.app.ops.publicWeb
   cf.app.account.data -[imports]-> cf.app.ops.sentry
   cf.app.account.data -[imports]-> cf.app.runs
+  cf.app.account.data -[imports]-> cf.app.runs.strava
   cf.app.account.exportBuild -[imports]-> cf.app.account.data
   cf.app.account.exportBuild -[imports]-> cf.app.email
   cf.app.account.exportBuild -[imports]-> cf.app.ops.outbox

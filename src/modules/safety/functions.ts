@@ -325,7 +325,13 @@ export const banUserAction = createServerFn({ method: "POST" })
       ban,
       purgePublicPages,
       (database) => [...age.writes(database), outboxInsert(database, debt)],
-      () => settleOwedEmail(primaryCoreDb(), debt),
+      // An age closure's Strava revoke has its fast path here too (#1497).
+      async () => {
+        await Promise.all([
+          settleOwedEmail(primaryCoreDb(), debt),
+          age.afterwards?.(env.IMPORTS_QUEUE, captureException),
+        ]);
+      },
       bannedAt,
     );
     return { banned: true };

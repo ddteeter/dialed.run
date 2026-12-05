@@ -9,9 +9,11 @@ import {
   notifications,
   outbox,
   reports,
+  stravaConnections,
+  stravaRevocations,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { ageClosure } from "../../src/modules/account/data";
 import {
   ControlRefusal,
@@ -35,6 +37,7 @@ import {
   type ReopenDeletion,
 } from "../../src/modules/safety/runners/bans";
 
+import { ONLY_THEIRS_GONE, seedAthleteGaveUp } from "../gave-up-rows";
 import { noPurge, purgeSpy } from "../purge-spy";
 import { makeUser, NOW, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
@@ -409,7 +412,7 @@ describe("banning", () => {
     await core()
       .insert(accountDeletions)
       .values({ userId, requestedAt: NOW, purgeAfter: NOW + 500 });
-    const age = await ageClosure(core(), userId, true);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
     if (age.email === undefined)
       throw new Error("an age closure owes its email");
     const debt = oweOutbox(age.email);
@@ -875,5 +878,253 @@ describe("closing writes the ban by upsert", () => {
       .from(userProfiles)
       .where(eq(userProfiles.userId, userId));
     expect(rows).toEqual([{ username: "kept_handle", banReason: "Spam." }]);
+  });
+});
+
+function revokeQueue() {
+  const sent: unknown[] = [];
+  return {
+    sent,
+    send: (message: unknown) => {
+      sent.push(message);
+      return Promise.resolve();
+    },
+  };
+}
+
+async function connected(userId: string): Promise<string> {
+  const athleteId = newUlid();
+  await core()
+    .insert(stravaConnections)
+    .values({ userId, athleteId, refreshToken: `refresh-${userId}` });
+  return athleteId;
+}
+
+/**
+A report nothing reads: the test asks only what was sent.
+*/
+function unreported(): void {
+  // Nothing to record.
+}
+
+/**
+ * The Desk's close, as `banUserAction` wires it: the age closure's
+ * writes in the ban's batch, and its fast path in the settle.
+ */
+async function closeForAge(
+  userId: string,
+  queue = revokeQueue(),
+  report: (
+    error: unknown,
+    context: Record<string, string>,
+  ) => void = unreported,
+) {
+  const age = await ageClosure(primaryCoreDb(), userId, true);
+  await banUser(
+    { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+    noPurge,
+    age.writes,
+    async () => {
+      await age.afterwards?.(queue, report);
+    },
+  );
+  return queue;
+}
+
+describe("an age closure disconnects Strava at once (#1497)", () => {
+  beforeEach(async () => {
+    await resetAuthTables();
+    await core().delete(stravaConnections);
+    await core().delete(stravaRevocations);
+    await core().delete(accountDeletions);
+  });
+
+  it("revokes the grant in the closing batch, deletes the connection and dispatches the revoke", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+
+    const queue = await closeForAge(userId);
+
+    expect(await core().select().from(stravaConnections)).toStrictEqual([]);
+    const revoked = await core().select().from(stravaRevocations);
+    expect(revoked).toMatchObject([{ refreshToken: `refresh-${userId}` }]);
+    expect(queue.sent).toStrictEqual([
+      { type: "strava_revoke", revocationId: revoked[0]?.id },
+    ]);
+  });
+
+  it("forgets the athlete's dead-lettered reminders with the grant", async () => {
+    const userId = await signedInUser(1);
+    const left = await seedAthleteGaveUp(await connected(userId));
+
+    await closeForAge(userId);
+
+    expect(await left()).toStrictEqual(ONLY_THEIRS_GONE);
+  });
+
+  it("writes and sends nothing for Strava for a runner who never connected", async () => {
+    const userId = await signedInUser(1);
+
+    const queue = await closeForAge(userId);
+
+    expect(await banStateOf(userId)).toMatchObject({ banned: true });
+    expect(await core().select().from(stravaRevocations)).toStrictEqual([]);
+    expect(queue.sent).toStrictEqual([]);
+  });
+
+  it("still closes when the connection went between its read and the close, revoking nothing", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // Disconnected from Strava's side in between.
+    await core().delete(stravaConnections);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+    );
+
+    expect(await banStateOf(userId)).toMatchObject({ banned: true });
+    expect(await core().select().from(stravaRevocations)).toStrictEqual([]);
+  });
+
+  it("revokes nothing when the close is refused", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    await core()
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW, purgeAfter: NOW + 500 });
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // Keep, between the read and the close.
+    await core().delete(accountDeletions);
+
+    await expectChanged(
+      banUser(
+        { userId, reason: "Under 18", rule: "under_18", bannedBy: "op" },
+        noPurge,
+        age.writes,
+      ),
+    );
+
+    expect(await core().select().from(stravaConnections)).toHaveLength(1);
+    expect(await core().select().from(stravaRevocations)).toStrictEqual([]);
+  });
+
+  it("leaves Strava connected for a closure that is not for age", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    const age = await ageClosure(primaryCoreDb(), userId, false);
+    const queue = revokeQueue();
+
+    await banUser(
+      { userId, reason: "spam", rule: "spam", bannedBy: "op" },
+      noPurge,
+      age.writes,
+      async () => {
+        await age.afterwards?.(queue, unreported);
+      },
+    );
+
+    expect(await core().select().from(stravaConnections)).toHaveLength(1);
+    expect(await core().select().from(stravaRevocations)).toStrictEqual([]);
+    expect(queue.sent).toStrictEqual([]);
+  });
+
+  it("reports a failed dispatch and keeps the revocation for the daily re-dispatch", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    const reports: Record<string, string>[] = [];
+
+    await closeForAge(
+      userId,
+      {
+        sent: [],
+        send: () => Promise.reject(new Error("queue unavailable")),
+      },
+      (_error, context) => {
+        reports.push(context);
+      },
+    );
+
+    const [revoked] = await core().select().from(stravaRevocations);
+    expect(reports).toStrictEqual([
+      { surface: "strava-revoke-dispatch", revocationId: revoked?.id ?? "" },
+    ]);
+  });
+
+  it("dispatches nothing with no queue configured, and still revokes", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+      async () => {
+        await age.afterwards?.(undefined, unreported);
+      },
+    );
+
+    expect(await core().select().from(stravaRevocations)).toHaveLength(1);
+  });
+
+  it("revokes a first connection made between its read and the close (#1497 review)", async () => {
+    const userId = await signedInUser(1);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // The runner's OAuth callback lands in between.
+    await connected(userId);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+    );
+
+    expect(await core().select().from(stravaConnections)).toStrictEqual([]);
+    expect(await core().select().from(stravaRevocations)).toMatchObject([
+      { refreshToken: `refresh-${userId}` },
+    ]);
+  });
+
+  it("leaves the reminders of an athlete another runner linked since its read (#1497 review)", async () => {
+    const userId = await signedInUser(1);
+    const athleteId = await connected(userId);
+    const age = await ageClosure(primaryCoreDb(), userId, true);
+    // Disconnected in between, and the same athlete linked to another
+    // account, whose reminder then dead-lettered.
+    await core().delete(stravaConnections);
+    await core()
+      .insert(stravaConnections)
+      .values({
+        userId: await signedInUser(1),
+        athleteId,
+        refreshToken: "refresh-theirs",
+      });
+    const left = await seedAthleteGaveUp(athleteId);
+
+    await banUser(
+      { userId, reason: "Says 15", rule: "under_18", bannedBy: "op" },
+      noPurge,
+      age.writes,
+    );
+
+    expect(await left()).toStrictEqual({
+      theirs: true,
+      neighbour: true,
+      otherKind: true,
+    });
+    expect(await core().select().from(stravaConnections)).toHaveLength(1);
+  });
+
+  it("leaves Strava disconnected after a Reopen: the runner reconnects", async () => {
+    const userId = await signedInUser(1);
+    await connected(userId);
+    await closeForAge(userId);
+
+    await unbanUser(userId, "op");
+
+    expect(await core().select().from(stravaConnections)).toStrictEqual([]);
   });
 });

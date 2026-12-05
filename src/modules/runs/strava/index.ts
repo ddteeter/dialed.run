@@ -10,7 +10,9 @@ export {
   STRAVA_STATE_COOKIE,
   STRAVA_STATE_COOKIE_CLEAR,
   stravaConnectRedirect,
+  stravaDisconnectionOf,
   stravaStatusOf,
+  type StravaDisconnection,
 } from "./oauth";
 export { pruneStravaIds } from "./prune";
 export {

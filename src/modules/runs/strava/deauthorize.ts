@@ -114,10 +114,14 @@ export async function deauthorizeAthlete(
   // delete misses and nothing else lands, neither the "disconnected"
   // notice nor a revocation of a token Strava may have handed back again.
   await runGuarded(db, [
-    revocationOf(db, newUlid(), nowSeconds(), aboutThisGrant),
-    ...guarded(
+    ...disconnectionWrites(
       db,
-      db.delete(stravaConnections).where(aboutThisGrant),
+      {
+        athleteId,
+        revocationId: newUlid(),
+        at: nowSeconds(),
+        which: aboutThisGrant,
+      },
       "deauthorized-grant",
     ),
     notificationInsert(db, {
@@ -127,10 +131,62 @@ export async function deauthorizeAthlete(
       body: STRAVA_REVOKED_BODY,
     }),
     owe(told),
-    // A dead-lettered reminder's Gave up row holds this athlete's Strava
-    // ids (R-142), and they go with the grant.
-    gaveUpClearPrefix(db, "reminder", reminderSubjectPrefix(athleteId)),
   ]);
+}
+
+/**
+ * A disconnect's writes, for one batch (law 8c): the athlete's
+ * dead-lettered reminders on the Desk, which hold their Strava ids
+ * (R-142) and go with the grant, then `revocationAndRemoval`. The
+ * reminders are cleared only while a connection `which` picks is still
+ * this athlete's when the batch runs: unheld, the connection may have
+ * gone since the read, and the athlete may be another runner's by then
+ * (#1497).
+ */
+export function disconnectionWrites(
+  db: CoreDb,
+  grant: Readonly<{
+    athleteId: string;
+    revocationId: string;
+    at: number;
+    which: SQL;
+  }>,
+  held?: string,
+): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
+  const stillTheirs = sql`exists (select 1 from ${stravaConnections} where ${grant.which} and ${eq(stravaConnections.athleteId, grant.athleteId)})`;
+  return [
+    gaveUpClearPrefix(
+      db,
+      "reminder",
+      reminderSubjectPrefix(grant.athleteId),
+      stillTheirs,
+    ),
+    ...revocationAndRemoval(db, grant, held),
+  ];
+}
+
+/**
+ * The revocation of the grant in each connection row `which` picks
+ * (`revocationOf`), then the delete of those rows, in that order, so what
+ * is revoked is exactly what is deleted.
+ *
+ * `held` names the guard a runner's own press runs under (#1408): a
+ * delete that finds no row misses, and `runGuarded` rolls the batch back.
+ * Unheld, for an age closure (#1497): a connection gone in between is no
+ * grant to revoke, and must not refuse the closure it rides in.
+ */
+export function revocationAndRemoval(
+  db: CoreDb,
+  grant: Readonly<{ revocationId: string; at: number; which: SQL }>,
+  held?: string,
+): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
+  // batch-unguarded -- guarded when held; unheld it rides an age closure,
+  // where no connection left is no grant to revoke
+  const removal = db.delete(stravaConnections).where(grant.which);
+  return [
+    revocationOf(db, grant.revocationId, grant.at, grant.which),
+    ...(held === undefined ? [removal] : guarded(db, removal, held)),
+  ];
 }
 
 /**
