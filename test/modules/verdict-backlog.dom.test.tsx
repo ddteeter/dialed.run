@@ -82,10 +82,12 @@ async function renderTable(
   rows: readonly BacklogRow[],
   saveRow = vi.fn().mockResolvedValue({ entryId: "01NEW", revision: 0 }),
   judgeKit = vi.fn().mockResolvedValue({ entryId: "01JUDGED", revision: 1 }),
+  runnerZone?: string,
 ) {
   const element: ReactElement = (
     <VerdictBacklog
       rows={rows}
+      runnerZone={runnerZone}
       units={defaultUnits}
       saveRow={saveRow}
       judgeKit={judgeKit}
@@ -112,6 +114,7 @@ async function renderTableWatching(
   const element: ReactElement = (
     <VerdictBacklog
       rows={rows}
+      runnerZone={undefined}
       units={defaultUnits}
       saveRow={saveRow}
       judgeKit={vi.fn()}
@@ -553,6 +556,7 @@ function ReadAgain({
       <VerdictBacklog
         rows={rows}
         units={defaultUnits}
+        runnerZone={undefined}
         saveRow={vi.fn()}
         judgeKit={vi.fn()}
       />
@@ -958,19 +962,41 @@ describe("VerdictBacklog: what each state is drawn as", () => {
   it("dates a row where its run happened, not where UTC had reached", async () => {
     // R-96. 03:30 UTC on Thursday 3 September is still Wednesday evening
     // in Chicago. The row, the rail and the table cell all say Wednesday,
-    // because the run's own observation names its zone; the same row
-    // without one is dated in UTC, as every row was before.
+    // because the run's own observation names its zone, which wins over
+    // the runner's saved one (already Thursday in Tokyo).
     const lateEvening = Math.floor(Date.UTC(2026, 8, 3, 3, 30) / 1000);
-    await renderTable([
-      row({
-        startedAt: lateEvening,
-        conditions: { ...conditions, timeZone: "America/Chicago" },
-      }),
-    ]);
+    await renderTable(
+      [
+        row({
+          startedAt: lateEvening,
+          conditions: { ...conditions, timeZone: "America/Chicago" },
+        }),
+      ],
+      undefined,
+      undefined,
+      "Asia/Tokyo",
+    );
 
     expect(screen.getByRole("cell", { name: "Wed Sep 2" })).toBeVisible();
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
     expect(slot(/^Dialed/)).toHaveAccessibleName("Dialed");
+    expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
+  });
+
+  it("dates a row with no zone of its own in its runner's saved zone (#1578)", async () => {
+    // The same late evening, on a run with no observed zone (indoor, a
+    // typed temperature): the runner lives in Chicago, so it is Wednesday,
+    // as the runs list and the run's own page date it.
+    const lateEvening = Math.floor(Date.UTC(2026, 8, 3, 3, 30) / 1000);
+    await renderTable(
+      [row({ startedAt: lateEvening })],
+      undefined,
+      undefined,
+      "America/Chicago",
+    );
+
+    expect(screen.getByText("Wed Sep 2")).toBeVisible();
+    expect(screen.queryByText("Thu Sep 3")).toBeNull();
     expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
   });
 

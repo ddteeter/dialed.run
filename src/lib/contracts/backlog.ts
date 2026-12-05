@@ -63,4 +63,10 @@ export interface BacklogRow {
 
 export interface Backlog {
   rows: readonly BacklogRow[];
+  /**
+   * The runner's saved zone (`user_profiles.time_zone`), which a row whose
+   * run has no observed zone is dated in (`runDayOf`; #925, #1578). One for
+   * the table: every row is the same runner's run.
+   */
+  runnerZone: string | undefined;
 }
