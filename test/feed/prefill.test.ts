@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { userProfiles } from "../../src/db/schema-core";
+import { coreDb } from "../../src/env";
 import { nearestPriorEntry } from "../../src/modules/feed/attach/prefill";
 import type { Conditions } from "../../src/modules/feed/conditions/conditions";
 import {
@@ -149,6 +152,31 @@ describe("nearestPriorEntry", () => {
     expect(suggestion?.entryId).toBe(near);
     expect(suggestion?.entryId).not.toBe(far);
     expect(suggestion?.feelsLikeDeltaC).toBe(1);
+  });
+
+  it("names the kit's run start and the runner's saved zone, for its day (#1578)", async () => {
+    // The card dates the run the kit was worn on, in the run's zone else
+    // the runner's: the entry saved a day later does not move the day.
+    const userId = await makeUser();
+    await coreDb()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const startedAt = NOW - 24 * HOURS;
+    const runId = await makeRun({ userId, lat: 43.33, lng: -93.27, startedAt });
+    await makeObservation({
+      lat: 43.33,
+      lng: -93.27,
+      startedAt,
+      tempC: 6,
+      feelsLikeC: 4,
+    });
+    await makeEntry({ userId, runId, createdAt: NOW, itemIds: [] });
+
+    const suggestion = await nearestPriorEntry(userId, conditions());
+
+    expect(suggestion?.startedAt).toBe(startedAt);
+    expect(suggestion?.runnerZone).toBe("America/Chicago");
   });
 
   it("breaks a tie towards the more recent entry", async () => {

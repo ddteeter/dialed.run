@@ -170,7 +170,8 @@ function candidate(
     // 43°F air.
     conditions: { ...conditions, tempC: 6, feelsLikeC: 4 },
     // 2026-08-14T12:00Z — a Friday in Chicago.
-    createdAt: Math.floor(Date.UTC(2026, 7, 14, 12) / 1000),
+    startedAt: Math.floor(Date.UTC(2026, 7, 14, 12) / 1000),
+    runnerZone: undefined,
     feelsLikeDeltaC: 1.4,
     ...overrides,
   };
@@ -750,6 +751,56 @@ describe("AttachKit: most likely", () => {
       .getAllByRole("listitem")
       .map((li) => li.textContent);
     expect(pieces).toEqual(["Houdini", "Tights"]);
+  });
+
+  it("dates the suggested kit's run where it was run, over the runner's zone", async () => {
+    // 03:30 UTC on Sat Aug 15 is still Friday evening in Chicago, where the
+    // run was observed, and already Saturday in Tokyo, where the runner
+    // lives now.
+    const lateEvening = Math.floor(Date.UTC(2026, 7, 15, 3, 30) / 1000);
+    await renderWithRouter(
+      attach({
+        prefillFor: () =>
+          Promise.resolve(
+            candidate({ startedAt: lateEvening, runnerZone: "Asia/Tokyo" }),
+          ),
+      }),
+    );
+
+    expect(
+      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
+    ).toBeVisible();
+  });
+
+  it("dates a suggested kit's run with no zone of its own in its runner's (#1578)", async () => {
+    // The same evening, with no observed zone: the runner is in Chicago,
+    // so it is Friday, as the runs list dates it, not UTC's Saturday.
+    const lateEvening = Math.floor(Date.UTC(2026, 7, 15, 3, 30) / 1000);
+    const zoneless = {
+      tempC: 6,
+      feelsLikeC: 4,
+      precipMm: conditions.precipMm,
+      condition: conditions.condition,
+      windKph: conditions.windKph,
+      source: conditions.source,
+      span: conditions.span,
+    };
+    await renderWithRouter(
+      attach({
+        prefillFor: () =>
+          Promise.resolve(
+            candidate({
+              conditions: zoneless,
+              startedAt: lateEvening,
+              runnerZone: "America/Chicago",
+            }),
+          ),
+      }),
+    );
+
+    expect(
+      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
+    ).toBeVisible();
   });
 
   it("leaves out a suggested piece the closet no longer has", async () => {
