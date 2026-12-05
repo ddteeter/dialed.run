@@ -49,6 +49,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
+  copyrightHolds,
   entryPhotos,
   entryTags,
   outfitEntries,
@@ -89,7 +90,9 @@ import {
 } from "../../safety/rules";
 import {
   claimPurgeAfterCase,
+  failsWhileHeld,
   isHeldRefusal,
+  LIVE_HOLD,
   purgedWrite,
   restoreDueHolds,
   sweepClaims,
@@ -793,6 +796,11 @@ export async function sweepCopyrightHolds(
  * A subject taken down under a hold, deleted once no live hold keeps it,
  * with the statements a Remove uses and in the take-down's name. The
  * statements match nothing once it is gone, so a repeat deletes nothing.
+ *
+ * Held to no live hold on its kit as the batch runs, the condition the
+ * sweep's list was read on: a hold opened since refuses the batch, nothing
+ * is written, and the subject is listed again once no hold keeps the kit
+ * (#1205's guard, on the sweep's delete).
  */
 async function deleteTakenDown(
   db: PrimaryCoreDb,
@@ -800,12 +808,20 @@ async function deleteTakenDown(
     Pick<Target, "ownerId" | "entryId">,
   report: Report,
 ): Promise<void> {
-  await commit(
-    db,
-    deletions(db, due, due),
-    mediaDebts(due.ownerId, [due.entryId]),
-    report,
+  const heldKit = and(
+    inArray(copyrightHolds.status, LIVE_HOLD),
+    eq(copyrightHolds.entryId, due.entryId),
   );
+  try {
+    await commit(
+      db,
+      [failsWhileHeld(db, heldKit), ...deletions(db, due, due)],
+      mediaDebts(due.ownerId, [due.entryId]),
+      report,
+    );
+  } catch (error: unknown) {
+    if (!isHeldRefusal(error)) throw error;
+  }
 }
 
 /**

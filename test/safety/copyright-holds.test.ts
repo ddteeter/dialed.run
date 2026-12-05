@@ -1,5 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, inArray, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { z } from "zod";
 
@@ -1682,6 +1682,52 @@ describe("held take-downs, in sequence (owner, 2026-11-21)", () => {
 
     expect(await photoRow(photoId)).toBeUndefined();
     expect(await isStored(key)).toBe(false);
+  });
+
+  it("keeps a take-down the sweep listed when a hold opens on its kit before the delete (#1205)", async () => {
+    const { entryId, photoId, key } = await posted();
+    await takeDown("photo", photoId);
+    await takeDown("photo", photoId, "intimate");
+    const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+    // The restore's batch, then the delete's: the kit's hold opens between
+    // the list's read and the delete.
+    const raced = racedAround(
+      {},
+      {
+        before: async () => {
+          await takeDown("entry", entryId);
+        },
+      },
+    );
+
+    await sweepCopyrightHolds(raced, restoreAt, quiet);
+
+    expect(await holdStatus(entryId)).toBe("hidden");
+    expect(await photoRow(photoId)).toBeDefined();
+    expect(await isStored(key)).toBe(true);
+    expect(await mediaDebts()).toBe(0);
+    expect(await takenDown()).toStrictEqual([
+      { subjectType: "photo", subjectId: photoId },
+    ]);
+  });
+
+  it("still fails the sweep on a taken-down delete refused for any other reason", async () => {
+    const { photoId, key } = await posted();
+    await takeDown("photo", photoId);
+    await takeDown("photo", photoId, "intimate");
+    const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+    await core().run(
+      sql`CREATE TRIGGER refuse_photo_delete BEFORE DELETE ON entry_photos BEGIN SELECT RAISE(ABORT, 'photo delete refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_photo_delete`);
+    });
+
+    await expect(sweepCopyrightHolds(core(), restoreAt, quiet)).rejects.toThrow(
+      /photo delete refused/,
+    );
+
+    expect(await isStored(key)).toBe(true);
   });
 
   it("forgets a take-down's row the sweep after its subject's delete", async () => {
