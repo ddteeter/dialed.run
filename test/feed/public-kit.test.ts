@@ -212,7 +212,7 @@ describe("publicKitRead: a public kit", () => {
         isProviders: true,
       },
       verdict: -1,
-      distance: { value: "6.2", unit: "mi" },
+      distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
       time: {
         value: "52:10",
         said: "52 minutes 10 seconds",
@@ -328,7 +328,11 @@ describe("publicKitRead: a public kit", () => {
     const kit = await kitOf(entryId);
 
     expect(kit?.conditions?.feelsLike).toBe("3°");
-    expect(kit?.distance).toStrictEqual({ value: "10.0", unit: "km" });
+    expect(kit?.distance).toStrictEqual({
+      value: "10.0",
+      unit: "km",
+      said: { unit: "kilometres" },
+    });
     expect(kit?.pace).toStrictEqual({
       value: "5:14",
       unit: "/km",
@@ -386,7 +390,11 @@ describe("publicKitRead: a public kit", () => {
     const kit = await kitOf(entryId);
 
     expect(kit).not.toHaveProperty("pace");
-    expect(kit?.distance).toStrictEqual({ value: "0.0", unit: "mi" });
+    expect(kit?.distance).toStrictEqual({
+      value: "0.0",
+      unit: "mi",
+      said: { unit: "miles" },
+    });
     expect(kit === undefined ? undefined : entryCardOf(kit).stats).toBe(
       "0.0 mi · 30:00",
     );

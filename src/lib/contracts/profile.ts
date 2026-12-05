@@ -87,39 +87,48 @@ export function thermalOffsetLabel(level: number, unit: TempUnit): string {
 }
 
 /**
- * The five answers. `label` is how O1 offers each one, and `short` is how
+ * The five answers. `words` is how O1 offers each one, and `short` is how
  * Settings' How you run row says it mid-sentence: "Currently {short},
  * {offset} offset" (U1 draws "Currently average"; the other four are the
  * owner's, 2026-11-28, design 294).
+ *
+ * The warm end names a temperature, so it is stored as one (`atTempC`)
+ * and drawn in the runner's unit by `thermalAnswer` in `measures.ts`:
+ * "at 40°", and "at 4°" for a runner on Celsius (owner, 2026-12-05,
+ * #1581), who read the fixed "40°" as 40°C. 4.4°C is what `formatTemp`
+ * draws back as 40°F. Not `label`, so nothing can draw the words without
+ * the temperature.
  */
 export const thermalScale = [
   {
     value: 2,
     token: "always_freezing",
-    label: "Always freezing",
+    words: "Always freezing",
     short: "very cold",
   },
   {
     value: 1,
     token: "little_cold",
-    label: "Run a little cold",
+    words: "Run a little cold",
     short: "a little cold",
   },
-  { value: 0, token: "average", label: "About average", short: "average" },
+  { value: 0, token: "average", words: "About average", short: "average" },
   {
     value: -1,
     token: "little_warm",
-    label: "Run a little warm",
+    words: "Run a little warm",
     short: "a little warm",
   },
   {
     value: -2,
     token: "sweating_at_40",
-    label: "Sweating in a t-shirt at 40°",
+    words: "Sweating in a t-shirt at",
+    atTempC: 4.4,
     short: "very warm",
   },
 ] as const;
-export type ThermalLevel = (typeof thermalScale)[number]["value"];
+export type ThermalAnswer = (typeof thermalScale)[number];
+export type ThermalLevel = ThermalAnswer["value"];
 
 /**
  * The units a person reads their own data in — display only. The contract

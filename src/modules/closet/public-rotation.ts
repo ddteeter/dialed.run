@@ -18,7 +18,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { wardrobeItems } from "../../db/schema-core";
 import type { DistanceUnit } from "../../lib/contracts";
-import { wholeDistanceNumber } from "../../lib/contracts/measures";
+import { distanceForms } from "../../lib/contracts/measures";
 import { garmentLabel } from "../../lib/garment-label";
 
 import { computeUserPerformance } from "./service";
@@ -26,12 +26,13 @@ import { typeWordOf } from "./type-labels";
 
 /**
  * One piece as the rotation lists it: the closet's name for it, brand and
- * model ("Nike Pegasus 41"), and beside it its mileage when it is a pair of shoes ("412 mi"),
- * else its type ("Tights").
+ * model ("Nike Pegasus 41"), and beside it its type ("Tights"), or when it
+ * is a pair of shoes its mileage, "412 mi" drawn and "412 miles" said
+ * (#1581).
  */
 export interface RotationPiece {
   readonly name: string;
-  readonly detail: string;
+  readonly detail: string | Readonly<{ shown: string; said: string }>;
 }
 
 /**
@@ -81,7 +82,11 @@ export async function publicRotation(
     // (R55·218d, R2-FEED-04); a piece with no brand by its name alone.
     name: garmentLabel({ ...piece, isGeneric: false }),
     detail: isShoes(piece)
-      ? `${wholeDistanceNumber(performance.get(piece.id)?.summary.mileageM ?? 0, unit)} ${unit}`
+      ? distanceForms(
+          performance.get(piece.id)?.summary.mileageM ?? 0,
+          unit,
+          "whole",
+        )
       : typeWordOf(piece.category, piece.type),
   });
   return {

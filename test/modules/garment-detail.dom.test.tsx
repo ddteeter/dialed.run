@@ -681,7 +681,10 @@ describe("GarmentDetail: stats", () => {
         props: { units: { temp: "c", distance: "mi" } },
       }),
     );
-    expect(part("stats").firstElementChild).toHaveTextContent(/^51 mi logged$/);
+    const record = part("stats").firstElementChild;
+    expect(drawnText(record)).toBe("51 mi logged");
+    // "mi" is read "m i" (#1581).
+    expect(saidText(record)).toBe("51 miles logged");
   });
 
   it("leads with the ratio when there are verdicts and no mileage", async () => {
@@ -715,9 +718,10 @@ describe("GarmentDetail: stats", () => {
     );
     // The eye gets the ratio; a screen reader, which says "3/5" as
     // "three slash five", gets the sentence.
-    expect(part("stats").firstElementChild).toHaveTextContent(
-      "1 km logged · 3/5 dialed3 of 5 runs dialed",
-    );
+    const record = part("stats").firstElementChild;
+    expect(drawnText(record)).toBe("1 km logged · 3/5 dialed");
+    // One kilometre, said in the singular (#1581).
+    expect(saidText(record)).toBe("1 kilometre logged · 3 of 5 runs dialed");
     expect(screen.getByText("3/5 dialed")).toHaveAttribute(
       "aria-hidden",
       "true",

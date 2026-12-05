@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import {
-  distanceNumber,
+  distanceForms,
   formatDuration,
   spokenDuration,
 } from "../../../../lib/contracts/measures";
@@ -73,15 +73,19 @@ function localZone(): string {
 
 /**
  * A row's date, distance and time: "Sat Aug 29 · 6.2 mi · 51:38" as
- * shown, and with `spokenDuration` as said — "51:38" reads as a time of
- * day.
+ * shown, and "Sat Aug 29 · 6.2 miles · 51 minutes 38 seconds" as said —
+ * "51:38" reads as a time of day, and "mi" as "m i" (#1581).
  */
 function rowLabel(
   row: GarminPickerRow,
   units: Units,
-  time: (durationS: number) => string = formatDuration,
-): string {
-  return `${dayLabel(row.startedAt, localZone())} · ${distanceNumber(row.distanceM, units.distance)} ${units.distance} · ${time(row.durationS)}`;
+): { shown: string; said: string } {
+  const day = dayLabel(row.startedAt, localZone());
+  const distance = distanceForms(row.distanceM, units.distance);
+  return {
+    shown: `${day} · ${distance.shown} · ${formatDuration(row.durationS)}`,
+    said: `${day} · ${distance.said} · ${spokenDuration(row.durationS)}`,
+  };
 }
 
 /**
@@ -204,10 +208,11 @@ function useImportTap(
     }
     setPendingId(undefined);
     if (result?.status === "started") {
+      const { shown, said } = rowLabel(row, units);
       onImport({
         importId: result.importId,
-        label: `Garmin · ${rowLabel(row, units)}`,
-        said: `Garmin · ${rowLabel(row, units, spokenDuration)}`,
+        label: `Garmin · ${shown}`,
+        said: `Garmin · ${said}`,
         // The card's stats line has the date, distance and time (G9).
         strip: "From Garmin",
         resend: () => {
@@ -306,7 +311,6 @@ function PickerRow({
   onImport: () => void;
 }>): JSX.Element {
   const label = rowLabel(row, units);
-  const said = rowLabel(row, units, spokenDuration);
   // The row's title describes its control (D-187): the name holds only
   // the visible word, its brackets and chevron drawn, not said.
   const titleId = useId();
@@ -323,7 +327,7 @@ function PickerRow({
           data-part="garmin-row-title"
           className="text-body font-semibold"
         >
-          <Spoken shown={label} said={said} />
+          <Spoken {...label} />
         </span>
         <span className="text-small text-quiet">Garmin</span>
       </span>

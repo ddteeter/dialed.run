@@ -677,9 +677,10 @@ describe("ClosetGrid: the tile's photo and record (board C, round 27 #31b)", () 
         listing={listing([unjudged])}
       />,
     );
-    expect(
-      partOf(tileOf(/^Tracksmith Harrier/), "tile-record"),
-    ).toHaveTextContent(/^No verdict yet · 229 km$/);
+    const record = partOf(tileOf(/^Tracksmith Harrier/), "tile-record");
+    expect(drawnText(record)).toBe("No verdict yet · 229 km");
+    // "km" is read letter by letter (#1581).
+    expect(saidText(record)).toBe("No verdict yet · 229 kilometres");
   });
 
   it("leaves the mileage off until there is a first mile", async () => {

@@ -16,6 +16,7 @@ import {
   Sheet,
   SheetFooter,
   SheetReceipt,
+  Spoken,
   SubmitButton,
   TextField,
   useFormSubmit,
@@ -100,6 +101,12 @@ export interface ReportSubject {
   One line naming what is being reported, for the sheet's own heading.
   */
   label: string;
+  /**
+   * `label` as a screen reader should say it, where it holds a measure:
+   * an entry's "6.2mi" is said "6.2 miles" (#1581). Absent, it is said as
+   * drawn.
+   */
+  spokenLabel?: string | undefined;
   /**
    * Whose content it is, for the copy that names them. Absent when the
    * subject has no single author a runner would recognise — a product
@@ -549,7 +556,13 @@ function SubjectLine({
   subject,
 }: Readonly<{ subject: ReportSubject }>): JSX.Element | undefined {
   return subject.type === "profile" ? undefined : (
-    <p className="m-0 text-micro text-quiet">{subject.label}</p>
+    <p className="m-0 text-micro text-quiet">
+      {subject.spokenLabel === undefined ? (
+        subject.label
+      ) : (
+        <Spoken shown={subject.label} said={subject.spokenLabel} />
+      )}
+    </p>
   );
 }
 

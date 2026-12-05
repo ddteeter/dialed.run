@@ -26,11 +26,13 @@ import { outfitEntries, runs, userProfiles } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import {
   verdictScale,
+  type DistanceUnit,
   type Units,
   type VerdictValue,
 } from "../../../lib/contracts";
 import {
   distanceNumber,
+  distanceUnitSaid,
   formatDuration,
   gainNumber,
   measuredLine,
@@ -63,6 +65,7 @@ import { judgedFeelsLikeC } from "../judged-conditions";
 import type {
   PublicKit,
   PublicKitAnswer,
+  PublicDistance,
   PublicPiece,
 } from "./public-kit-shape";
 
@@ -168,6 +171,19 @@ export function conditionsOf(
  * which is what a manual run records; pace is over the same time. Pace is
  * absent with no distance and gain with no altitude.
  */
+/**
+ * A run's distance as the kit's stats and the profile's rows draw it,
+ * "6.2" and "mi", and as a screen reader should say it, "6.2" and
+ * "miles": "mi" is read "m i" (#1581).
+ */
+export function distanceOf(
+  distanceM: number,
+  unit: DistanceUnit,
+): PublicDistance {
+  const value = distanceNumber(distanceM, unit);
+  return { value, unit, said: { unit: distanceUnitSaid(value, unit) } };
+}
+
 function statsOf(
   run: Run,
   units: Units,
@@ -176,10 +192,7 @@ function statsOf(
   const pace = paceNumber(seconds, run.distanceM, units.distance);
   const per = paceUnit(units.distance);
   return {
-    distance: {
-      value: distanceNumber(run.distanceM, units.distance),
-      unit: units.distance,
-    },
+    distance: distanceOf(run.distanceM, units.distance),
     time: {
       value: formatDuration(seconds),
       said: spokenDuration(seconds),

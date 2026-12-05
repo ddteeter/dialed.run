@@ -84,7 +84,7 @@ function EntryDetailPage() {
             subject={{
               type: "entry",
               id: entryId,
-              label: entryReportLabel(
+              ...entryReportLabel(
                 entry,
                 units.distance,
                 runZoneOf(entry.conditions?.timeZone, entry.runnerZone),

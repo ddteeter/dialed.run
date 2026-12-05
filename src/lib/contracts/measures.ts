@@ -11,7 +11,7 @@
  */
 import { counted } from "../counted";
 import { thermalOffset } from "./profile";
-import type { DistanceUnit, TempUnit, Units } from "./profile";
+import type { DistanceUnit, TempUnit, ThermalAnswer, Units } from "./profile";
 import { bandLabel, drawnNumber, formatTemp, tempInUnit } from "./temperature";
 import { formatTempRange as formatWorksAt } from "./thermal";
 import type { TempRange } from "./thermal";
@@ -158,6 +158,38 @@ const UNIT_WORD: Record<DistanceUnit, string> = {
   mi: "mile",
   km: "kilometre",
 };
+
+/**
+ * A distance both ways, with the unit spaced: "6.2 mi" drawn and "6.2
+ * miles" said (#1124's settled word, #1581). A screen reader says "mi" as
+ * "m i" or "Michigan", and "km" letter by letter. `whole` rounds to the
+ * unit for a running total ("412 mi logged", where a tenth is noise), and
+ * there a single one is "1 mile". A tenth stays plural: "1.0 miles".
+ */
+export function distanceForms(
+  distanceM: number,
+  unit: DistanceUnit,
+  precision: "tenth" | "whole" = "tenth",
+): { shown: string; said: string } {
+  const value =
+    precision === "whole"
+      ? wholeDistanceNumber(distanceM, unit)
+      : distanceNumber(distanceM, unit);
+  return {
+    shown: `${value} ${unit}`,
+    said: `${value} ${distanceUnitSaid(value, unit)}`,
+  };
+}
+
+/**
+ * The unit's word after a drawn distance: "miles" after "6.2", "mile"
+ * after "1", for a line that sets the unit apart from its number (the
+ * public kit's stats, round 41 #86c).
+ */
+export function distanceUnitSaid(value: string, unit: DistanceUnit): string {
+  const word = UNIT_WORD[unit];
+  return value === "1" ? word : `${word}s`;
+}
 
 /**
  * The pace alone, "8:25" shown and "8 minutes 25 seconds" said, for the
@@ -364,7 +396,7 @@ function shownPart(part: MeasuredPart, units: Units): string {
     }
     case "distance": {
       return part.spaced === true
-        ? `${distanceNumber(part.distanceM, units.distance)} ${units.distance}`
+        ? distanceForms(part.distanceM, units.distance).shown
         : formatDistance(part.distanceM, units.distance);
     }
     case "duration": {
@@ -404,7 +436,7 @@ function saidPart(part: MeasuredPart, units: Units): string {
       return `wind ${String(speed)} ${word}${speed === 1 ? "" : "s"} per hour`;
     }
     case "distance": {
-      return `${distanceNumber(part.distanceM, units.distance)} ${UNIT_WORD[units.distance]}s`;
+      return distanceForms(part.distanceM, units.distance).said;
     }
     case "duration": {
       return spokenDuration(part.durationS);
@@ -451,6 +483,17 @@ export function thermalOffsetSaid(level: number, unit: TempUnit): string {
   // falls through to the same answer (a `> 0` after `=== 0` did).
   if (offset < 0) return degrees(offset);
   return offset === 0 ? "no offset" : `plus ${degrees(offset)}`;
+}
+
+/**
+ * A calibration answer as O1 offers it, in the runner's unit: "Sweating in
+ * a t-shirt at 40°", or "at 4°" on Celsius (owner, 2026-12-05, #1581). A
+ * single temperature is said as drawn (round 53 · 162.3), so one string.
+ */
+export function thermalAnswer(answer: ThermalAnswer, unit: TempUnit): string {
+  return "atTempC" in answer
+    ? `${answer.words} ${formatTemp(answer.atTempC, unit)}`
+    : answer.words;
 }
 
 /**

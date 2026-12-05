@@ -9,10 +9,7 @@ import type {
 } from "../../../lib/contracts";
 import { coverageOfVerdicts } from "../../../lib/contracts";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import {
-  wholeDistanceNumber,
-  worksAtForms,
-} from "../../../lib/contracts/measures";
+import { distanceForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
   Bracketed,
   COLUMN,
@@ -362,16 +359,22 @@ function RecordLine({
 }>): JSX.Element {
   const verdicts = summary.verdictCount;
   const dialed = String(summary.dialedCount);
+  // "412 mi logged" drawn, "412 miles logged" said (#1581).
   const logged =
     summary.mileageM === 0
       ? undefined
-      : `${wholeDistanceNumber(summary.mileageM, distanceUnit)} ${distanceUnit} logged`;
+      : distanceForms(summary.mileageM, distanceUnit, "whole");
   if (logged === undefined && verdicts === 0) {
     return <>{summary.runCount === 0 ? "No runs yet" : "No verdict yet"}</>;
   }
   return (
     <>
-      {logged}
+      {logged === undefined ? undefined : (
+        <Spoken
+          shown={`${logged.shown} logged`}
+          said={`${logged.said} logged`}
+        />
+      )}
       {/* "3/5" is spoken "three slash five": the eye gets the ratio,
           a screen reader the sentence. */}
       {verdicts > 0 ? (

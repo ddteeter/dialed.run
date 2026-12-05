@@ -2,7 +2,10 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import { thermalOffsetLabel, thermalScale } from "../../../lib/contracts";
-import { thermalOffsetSaid } from "../../../lib/contracts/measures";
+import {
+  thermalAnswer,
+  thermalOffsetSaid,
+} from "../../../lib/contracts/measures";
 import type { CityLookup } from "../../../lib/contracts/city-lookup";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
 import {
@@ -39,9 +42,20 @@ const LABELS = {
  * to about half of people, so it exists once.
  */
 const THERMAL_OPTIONS = thermalScale.map((entry) => String(entry.value));
-const THERMAL_LABELS = Object.fromEntries(
-  thermalScale.map((entry) => [String(entry.value), entry.label]),
-);
+
+/**
+ * The answers' words in whichever unit is selected: the warm end names a
+ * temperature, "at 40°" or "at 4°" (#1581), and moves with the unit as
+ * the offsets beside it do.
+ */
+function answerLabels(unit: TempUnit): Record<string, string> {
+  return Object.fromEntries(
+    thermalScale.map((entry) => [
+      String(entry.value),
+      thermalAnswer(entry, unit),
+    ]),
+  );
+}
 
 /**
  * `+8°` … `−8°`, in whichever unit is currently selected.
@@ -169,7 +183,7 @@ export function CalibrateForm({
         legend="Compared to people you run with, do you run warm or cold?"
         legendStep="question"
         options={THERMAL_OPTIONS}
-        optionLabels={THERMAL_LABELS}
+        optionLabels={answerLabels(tempUnit)}
         optionNotes={offsetLabels(tempUnit)}
         hint="The offset is visible on purpose. You'll see it change as we learn."
         value={thermalLevel}

@@ -81,6 +81,22 @@ describe("R: a run before its kit", () => {
     expect(
       within(strip).getByText("8 minutes 20 seconds per mile"),
     ).toHaveClass("sr-only");
+    // And the distance: "6.2 mi" is read "6.2 m i" (#1581).
+    expect(within(strip).getByText("6.2 mi")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(strip).getByText("6.2 miles")).toHaveClass("sr-only");
+  });
+
+  it("says a runner's kilometres in words", async () => {
+    await renderWithRouter(
+      detail(runSummary(), { units: { temp: "c", distance: "km" } }),
+    );
+
+    const headline = within(region("run-strip")).getByText("10.0 km");
+    expect(headline).toHaveAttribute("aria-hidden", "true");
+    expect(headline.parentElement).toHaveTextContent("10.0 km10.0 kilometres");
   });
 
   it("draws no pace, shown or said, for a run with no distance", async () => {
@@ -89,8 +105,11 @@ describe("R: a run before its kit", () => {
     const strip = region("run-strip");
     expect(within(strip).queryByText(/\/mi/u)).toBeNull();
     expect(within(strip).queryByText(/per mile/u)).toBeNull();
-    // Not even an empty said half for a reader to land on.
-    expect(strip.querySelector(".sr-only")).toBeNull();
+    // Not even an empty said half for a reader to land on: the one said
+    // half is the distance's.
+    expect(
+      [...strip.querySelectorAll(".sr-only")].map((said) => said.textContent),
+    ).toStrictEqual(["0.0 miles"]);
   });
 
   it("names a run entered by hand as the board does, and marks UTC when there is no zone", async () => {
