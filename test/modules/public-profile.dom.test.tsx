@@ -438,6 +438,12 @@ describe("the public profile, signed out", () => {
     expect(pegasus).toHaveClass("text-ink");
     expect(pegasus).not.toHaveClass("line-through");
     expect(rotation.getByText("Tights")).toHaveClass("text-mono-xs");
+    // Drawn "L/S crew", said "long-sleeve crew" (#1124).
+    const crew = rotation.getByText("L/S crew");
+    expect(crew).toHaveAttribute("aria-hidden", "true");
+    expect(crew.parentElement).toHaveClass("text-mono-xs");
+    expect(crew.nextElementSibling).toHaveClass("sr-only");
+    expect(crew.nextElementSibling).toHaveTextContent(/^long-sleeve crew$/u);
     // Retired: the row --quiet, the name alone struck (N2-19); the
     // mileage and type stay readable, as the board draws them.
     const retired = rotation.getByText("Pegasus 40");
