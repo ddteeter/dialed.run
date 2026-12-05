@@ -29,7 +29,11 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { STANDS_IN_FOR_THE_SCREEN } from "./headings";
+import {
+  HEADED_BY_ITS_SHEET,
+  isNotFollowed,
+  STANDS_IN_FOR_THE_SCREEN,
+} from "./headings";
 
 /**
  * Where a name a file uses comes from: a relative module and the name it
@@ -341,7 +345,7 @@ function headingTrees(
   const treeOf = (key: string): string[] => {
     const [path = "", name = ""] = key.split("#", 2);
     const fn = parsed.get(path)?.components.get(name);
-    if (fn === undefined || STANDS_IN_FOR_THE_SCREEN.has(path)) return [];
+    if (fn === undefined || isNotFollowed(path)) return [];
     const known = memo.get(key);
     if (known !== undefined) return known;
     // A component that renders itself, through any path, adds nothing.
@@ -498,6 +502,22 @@ describe("04 · one h1 per component tree (#1364)", () => {
     );
     expect(
       trees.get("src/modules/feed/attach/components/Screen.tsx#Screen"),
+    ).toHaveLength(1);
+  });
+
+  it("does not follow into F laid in a sheet (#1106)", () => {
+    const inSheet = [...HEADED_BY_ITS_SHEET][0] ?? "";
+    const trees = headingTrees(
+      new Map([
+        [inSheet, "export function AddPieceInSheet() { return <h1>F</h1>; }"],
+        [
+          "src/modules/closet/components/Screen.tsx",
+          'import { AddPieceInSheet } from "./AddPieceSheet";\nexport function Screen() { return <><h1>s</h1><AddPieceInSheet /></>; }',
+        ],
+      ]),
+    );
+    expect(
+      trees.get("src/modules/closet/components/Screen.tsx#Screen"),
     ).toHaveLength(1);
   });
 });

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getSession } from "../../modules/auth/functions";
-import { AddPiece } from "../../modules/closet/components/AddPiece";
+import { AddPieceInSheet } from "../../modules/closet/components/AddPieceSheet";
 import {
   createItemFn,
   removePhotoFn,
@@ -95,27 +95,19 @@ function AttachKitPage() {
         uploadPhoto={uploadPhotoAction}
         renderPhotoStep={photoBlurStep}
         // F in a sheet, for an empty closet (Round 22 Coverage, #1106).
-        renderAddPiece={(onAdded) => (
-          <AddPiece
-            read={readProductLinkFn}
-            poll={linkReadQuery}
+        renderAddPiece={(sheet) => (
+          <AddPieceInSheet
+            sheet={sheet}
             zone={zone}
-            form={{
-              heading: "Add a piece",
-              isInSheet: true,
-              tempUnit: units.temp,
+            tempUnit={units.temp}
+            actions={{
+              read: readProductLinkFn,
+              poll: linkReadQuery,
               save: async (garment, idempotencyKey) =>
                 createItemFn({ data: { garment, idempotencyKey } }),
-              onSaved: (created) => {
-                onAdded(created.id);
-                return Promise.resolve();
-              },
               onBrandInput: (prefix) => {
                 void searchBrandsFn({ data: { prefix } });
               },
-              submitLabel: "Add to closet",
-              pendingLabel: "Adding",
-              successMessage: "Added to your closet.",
               photo: {
                 upload: uploadPhotoFn,
                 remove: removePhotoFn,

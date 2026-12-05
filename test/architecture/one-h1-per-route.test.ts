@@ -7,7 +7,7 @@ import {
   repoPath,
   withoutComments,
 } from "./source-text";
-import { STANDS_IN_FOR_THE_SCREEN } from "./headings";
+import { isNotFollowed } from "./headings";
 
 /**
  * Rule 04 · **one `<h1>` per screen**, across all 33 routes.
@@ -125,7 +125,7 @@ function countOf(source: string, pattern: RegExp): number {
  * (`headings.ts` says why).
  */
 function headings(path: string, seen = new Set<string>()): string[] {
-  if (seen.has(path) || STANDS_IN_FOR_THE_SCREEN.has(path)) return [];
+  if (seen.has(path) || isNotFollowed(path)) return [];
   seen.add(path);
   const code = codeOnly(byPath.get(path) ?? "");
   const found: string[] = [
