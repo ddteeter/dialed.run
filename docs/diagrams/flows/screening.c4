@@ -39,12 +39,12 @@ views {
         A copy of an image removed as intimate is written hidden instead, with its Review row and its uploader\'s notice in the same batch. It waits for a person, not the classifier.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts uploadPhoto (screenPhoto, classifierFromEnv); src/modules/safety/screening/screening.ts screenPhoto, configuredHolds
+    // source: src/modules/feed/entries/photos.ts uploadPhoto (screenPhoto, classifierFromEnv); src/modules/safety/screening/screening.ts screenPhoto, configuredHolds, deferOnFailure
     cf.app.feed.photoUpload -> cf.app.safety.screening 'screens it before answering' {
       notes '''
         Inline, so a photo that passes is visible at once rather than appearing and then vanishing for its own author.
 
-        **Degrade, don\'t fail.** Screening never throws for the classifier: with no key, no thresholds, or a slow or dead upstream, the photo stays `pending` and the save goes through.
+        **Degrade, don\'t fail.** Screening never throws: with no key, no thresholds, a slow or dead upstream, or a database write that fails, the photo stays `pending` and the save goes through. A failure that is not the classifier\'s is reported, by the photo\'s id.
       '''
       navigateTo screeningRecovery
     }
@@ -102,7 +102,7 @@ views {
       // source: src/modules/safety/screening/classifier/moderation.ts classifyImage
       cf.app.safety.screening -> openai 'asks the moderation model'
     }
-    catch 'no key or thresholds, the model fails or is slow, or the Worker stops' {
+    catch 'no key or thresholds, the model fails or is slow, a write fails, or the Worker stops' {
       // source: src/modules/dispatch/scheduled.ts runScreeningRetry; src/modules/safety/screening/retry.ts retryPendingScreenings; src/modules/safety/screening/screening.ts pendingEntryPhotos, pendingGarmentPhotos
       cf.app.cronHourly15 -[recovery]-> cf.coreDb 'reads up to 50 pending kit photos and 50 pending garment photos, in random order' {
         notes '''
@@ -111,16 +111,18 @@ views {
           Photos uploaded before the key existed are `pending` too, and the first firing after it is set screens them.
         '''
       }
-      // source: src/modules/safety/screening/retry.ts screenOne, contentTypeOf; src/modules/safety/screening/screening.ts pendingGarmentFrom
+      // source: src/modules/safety/screening/retry.ts screenOne, contentTypeOf; src/modules/safety/screening/screening.ts pendingGarmentFrom, deferOnFailure
       cf.app.cronHourly15 -> cf.mediaBucket 'fetches each photo\'s bytes' {
         notes '''
           A garment\'s original, as the upload screens it. A photo whose object is missing is not guessed at: it stays `pending`, hidden from everyone but its owner.
+
+          **If the read fails:** that photo stays `pending` and is reported by its id, and the sweep goes on to the next.
         '''
       }
-      // source: src/modules/safety/screening/retry.ts retryPendingScreenings, screenOne, countedAs; src/modules/safety/screening/screening.ts screenPhoto
+      // source: src/modules/safety/screening/retry.ts retryPendingScreenings, screenOne, countedAs; src/modules/safety/screening/screening.ts screenPhoto, deferOnFailure
       cf.app.cronHourly15 -[recovery]-> cf.app.safety.screening 'screens each again, with the upload\'s guards' {
         notes '''
-          **Degrade, don\'t fail.** The sweep counts what each photo came to and never throws, so a failure on one does not cost the rest. The digest names the photos still pending, by id.
+          **Degrade, don\'t fail.** Each photo has its own catch: one whose read or verdict write fails is reported, counted as deferred and left `pending`, and the rest are still screened. The digest names the photos still pending, by id, and a photo that fails every hour still reaches the Desk a day on.
         '''
       }
     }

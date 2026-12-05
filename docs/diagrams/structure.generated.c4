@@ -442,6 +442,7 @@ model {
   cf.app.safety.runners -[imports]-> cf.app.runs
   cf.app.safety.runners -[imports]-> cf.app.safety.notices
   cf.app.safety.runners -[imports]-> cf.app.safety.rules
+  cf.app.safety.screening -[imports]-> cf.app.ops.sentry
   cf.app.safety.screening -[imports]-> cf.app.safety.limits
   cf.app.safety.screening -[imports]-> cf.app.safety.notices
   cf.app.safety.screening -[imports]-> cf.app.safety.review
