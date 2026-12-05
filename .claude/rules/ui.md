@@ -33,6 +33,12 @@ Two lint rules hold this (`eslint.config.js`):
   `env(…)`, `var(…)` and grid track templates are allowed. Raw colour is
   `test/architecture/palette-only.test.ts`'s.
 
+**A new dark ground goes in `dark:`.** A selector in `src/ui/tokens.css`
+that applies `ground-ink` is listed in `src/styles.css`'s
+`@custom-variant dark`, or gets a `NOT_THE_PAGE` row with the reason in
+`test/ui/contrast.dom.test.tsx` (design 340). That test fails one with
+neither.
+
 ## Contracts outrank artboards
 
 The bundle in `design/` carries two kinds of thing (owner's call, 2026-09-17):

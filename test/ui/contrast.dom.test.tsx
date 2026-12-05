@@ -252,7 +252,9 @@ describe("the T1 port", () => {
     expect(tokens).toMatch(/\[data-ground="night"\] \{\s*@apply ground-ink;/u);
     // Nor does the hi-viz card, its own ground in both themes (R58·305):
     // paper, with no theme selector in front of it.
-    expect(tokens).toMatch(/\n\[data-ground="paper"\] \{\s*@apply ground-paper;\s*\}/u);
+    expect(tokens).toMatch(
+      /\n\[data-ground="paper"\] \{\s*@apply ground-paper;\s*\}/u,
+    );
   });
 
   it("rules a full-bleed dark block underneath only, on the same panel (#632 R-01)", () => {
@@ -618,5 +620,199 @@ describe("142 · what never sits on the unread tint", () => {
     expect(
       FORBIDDEN_ON_UNREAD.some((role) => row.includes(`text-${role.slice(2)}`)),
     ).toBe(true);
+  });
+});
+
+/**
+ * Every dark ground is in `dark:` (design 340, #1583). `dark:` means the
+ * page is dark (design 185), and `src/styles.css` lists the selectors that
+ * make it so by hand, in its `@custom-variant dark` block. #768: the night
+ * ground was added to `tokens.css` and not to that list, so `dark:` drew
+ * the light half on the Desk. The `@apply` count above was re-pinned in
+ * that PR; a re-pin asks nothing of the variant.
+ *
+ * So: every selector in `tokens.css` that applies `ground-ink` at every
+ * width is in the variant's `:where(…)` list, with its `@media` if it has
+ * one, or is on `NOT_THE_PAGE` with a reason; and the variant names no
+ * selector that does not. A ground dark only below a breakpoint
+ * (`[data-ground="ink-until-wide"]`, `max-wide:ground-ink`) is not read:
+ * `dark:` cannot say "below wide".
+ */
+const styles = read("../../src/styles.css");
+
+const NOT_THE_PAGE_REASONS: Readonly<Record<string, string>> = {
+  '[data-ground="ink"]':
+    "an inverted block on a paper page (T2 rule 04): `dark:` asks about the page (design 185), and nothing drawn inside one has a dark half",
+  ".row-press:active": "a press, not a ground anything is drawn into",
+};
+
+const NOT_THE_PAGE: ReadonlyMap<string, string> = new Map(
+  Object.entries(NOT_THE_PAGE_REASONS),
+);
+
+interface CssRule {
+  readonly media: string;
+  readonly head: string;
+  readonly body: string;
+}
+
+const squeezed = (text: string): string => text.trim().replaceAll(/\s+/gu, " ");
+
+/**
+ * The index just past the brace that closes the one at `open`.
+ */
+function closingBrace(css: string, open: number): number {
+  let depth = 0;
+  for (let at = open; at < css.length; at += 1) {
+    const char = css.charAt(at);
+    if (char === "{") depth += 1;
+    else if (char === "}") depth -= 1;
+    if (depth === 0) return at + 1;
+  }
+  return css.length;
+}
+
+/**
+ * Every block in `css`, each with the `@media` it sits in, if any. An
+ * `@media` block is opened; any other block is one rule.
+ */
+function cssRules(css: string, media = ""): readonly CssRule[] {
+  const rules: CssRule[] = [];
+  let from = 0;
+  let open = css.indexOf("{");
+  while (open !== -1) {
+    const end = closingBrace(css, open);
+    const head = squeezed(css.slice(from, open).split(";").at(-1) ?? "");
+    const body = css.slice(open + 1, end - 1);
+    if (head.startsWith("@media")) {
+      rules.push(...cssRules(body, head.replace(/^@media /u, "")));
+    } else {
+      rules.push({ media, head, body });
+    }
+    from = end;
+    open = css.indexOf("{", from);
+  }
+  return rules;
+}
+
+/**
+ * A selector list split at its top-level commas: `a, :where(b, c)` is two.
+ */
+function selectorsIn(list: string): readonly string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0; at < list.length; at += 1) {
+    const char = list.charAt(at);
+    if (char === "(" || char === "[") depth += 1;
+    else if (char === ")" || char === "]") depth -= 1;
+    else if (char === "," && depth === 0) {
+      parts.push(list.slice(from, at));
+      from = at + 1;
+    }
+  }
+  parts.push(list.slice(from));
+  return parts.map((part) => squeezed(part)).filter((part) => part !== "");
+}
+
+const withMedia = (media: string, selector: string): string =>
+  media === "" ? selector : `@media ${media} ${selector}`;
+
+const withoutCssComments = (css: string): string =>
+  css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
+
+/**
+ * Each selector in `tokens.css` that takes `ground-ink` at every width.
+ */
+function inkAtEveryWidth(): readonly string[] {
+  return cssRules(withoutCssComments(tokens))
+    .filter(
+      (rule) =>
+        !rule.head.startsWith("@") &&
+        squeezed(rule.body).includes("@apply ground-ink;"),
+    )
+    .flatMap((rule) =>
+      selectorsIn(rule.head).map((selector) => withMedia(rule.media, selector)),
+    );
+}
+
+/**
+ * Each selector the `dark` variant's `&:where(… *)` lists name.
+ */
+function darkVariant(stylesCss: string): readonly string[] {
+  const variant = cssRules(withoutCssComments(stylesCss)).find(
+    (rule) => rule.head === "@custom-variant dark",
+  );
+  return cssRules(variant?.body ?? "").flatMap((rule) => {
+    const list = /^&:where\((?<list>.*)\)$/u.exec(rule.head)?.groups?.list;
+    return selectorsIn(list ?? "").map((selector) =>
+      withMedia(rule.media, selector.replace(/ \*$/u, "")),
+    );
+  });
+}
+
+function groundFailures(stylesCss: string): readonly string[] {
+  const grounds = inkAtEveryWidth();
+  const variant = darkVariant(stylesCss);
+  return [
+    ...grounds
+      .filter(
+        (selector) =>
+          !variant.includes(selector) && !NOT_THE_PAGE.has(selector),
+      )
+      .map(
+        (selector) =>
+          `${selector} takes ground-ink, and the dark variant in src/styles.css does not name it`,
+      ),
+    ...variant
+      .filter((selector) => !grounds.includes(selector))
+      .map(
+        (selector) =>
+          `the dark variant names ${selector}, which takes no ground-ink in tokens.css`,
+      ),
+    ...Object.keys(NOT_THE_PAGE_REASONS)
+      .filter(
+        (selector) => !grounds.includes(selector) || variant.includes(selector),
+      )
+      .map(
+        (selector) =>
+          `NOT_THE_PAGE's row for ${selector} names no dark ground outside the variant`,
+      ),
+  ];
+}
+
+describe("340 · every dark ground is in dark:", () => {
+  it("read both files, so the check below is not vacuous", () => {
+    const grounds = inkAtEveryWidth();
+    expect(grounds).toContain(':root[data-theme="dark"]');
+    expect(grounds).toContain(
+      '@media (prefers-color-scheme: dark) :root:not([data-theme="light"])',
+    );
+    expect(grounds).toContain('[data-ground="night"]');
+    expect(grounds).toContain('[data-ground="ink"]');
+    expect(darkVariant(styles)).toContain('[data-ground="night"]');
+  });
+
+  it("names every dark ground in the variant, or says why not", () => {
+    expect(groundFailures(styles)).toEqual([]);
+  });
+
+  it("fails a dark ground the variant leaves out (#768)", () => {
+    const withoutNight = styles.replace(', [data-ground="night"] *', "");
+    expect(withoutNight).not.toBe(styles);
+    expect(groundFailures(withoutNight)).toEqual([
+      '[data-ground="night"] takes ground-ink, and the dark variant in src/styles.css does not name it',
+    ]);
+  });
+
+  it("fails a variant entry, and a NOT_THE_PAGE row, that is no dark ground", () => {
+    const withPaper = styles.replace(
+      '[data-ground="night"] *',
+      '[data-ground="night"] *, [data-ground="paper"] *, [data-ground="ink"] *',
+    );
+    expect(groundFailures(withPaper)).toEqual([
+      'the dark variant names [data-ground="paper"], which takes no ground-ink in tokens.css',
+      'NOT_THE_PAGE\'s row for [data-ground="ink"] names no dark ground outside the variant',
+    ]);
   });
 });
