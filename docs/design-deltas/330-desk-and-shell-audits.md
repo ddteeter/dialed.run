@@ -23,3 +23,14 @@ is never hidden. Nothing changes on screen.
 - the Desk bar's, the rail footer's and Quarantine's dots as commas, never
   read aloud: "@handle, Operator", "Screening, OK", "Quarantine, 2";
 - Duplicates' bold name with ", probable spelling".
+
+**Runners' fixed tracks** (#1137 DESK-01, PR B). R54·168d's fixed tracks
+are built as shares of the table: Handle 1/5, Email and Joined 1/6 each,
+Runs 1/12, Reports 1/8, and State takes the rest (on a phone, Handle 1/2,
+Reports 1/6). At 1280 beside the pane that leaves State 142px, which holds
+[ACTIVE] [FLAGGED] (131px) on one line. [CLOSED] [PENDING DELETE] (182px)
+fits no share that leaves the handle readable, so from desk its second tag
+wraps under the first, whole, inside the table. That row departs from
+168.3's "every cell one line"; every other row keeps it. A guess where
+168d's fixed tracks meet R60·327's whole tags, for Design to confirm
+(#1539).
