@@ -19,6 +19,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import type { RenderAddPiece } from "../../src/modules/feed/attach/components/EmptyCloset";
 import type { AttachContext } from "../../src/modules/feed/attach/attach-context";
 import { AttachKit } from "../../src/modules/feed/attach/components/AttachKit";
 import type { UiGroup } from "../../src/modules/feed/groups";
@@ -185,6 +186,7 @@ interface Overrides {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
   renderPhotoStep?: PhotoStep;
+  renderAddPiece?: RenderAddPiece;
   units?: { temp: "f" | "c"; distance: "mi" | "km" };
   bandRunsFor?: (input: {
     data: { bandFloorC: number };
@@ -216,6 +218,9 @@ const noPush = () => {
   // A2 is the page in these tests unless one says otherwise.
 };
 
+// F's slot, for the tests whose closet is not empty.
+const noAdd: RenderAddPiece = () => <p>F</p>;
+
 function attach(overrides: Overrides = {}) {
   return (
     <AttachKit
@@ -236,6 +241,7 @@ function attach(overrides: Overrides = {}) {
         overrides.uploadPhoto ?? (() => Promise.resolve({ key: "k" }))
       }
       renderPhotoStep={overrides.renderPhotoStep}
+      renderAddPiece={overrides.renderAddPiece ?? noAdd}
     />
   );
 }
@@ -664,6 +670,7 @@ describe("AttachKit: most likely", () => {
             bandRunsFor={() => Promise.resolve([])}
             attachKit={() => Promise.resolve({ entryId: "01NEW" })}
             uploadPhoto={() => Promise.resolve({ key: "k" })}
+            renderAddPiece={noAdd}
           />
         </>
       );
@@ -2582,6 +2589,7 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
           bandRunsFor={() => Promise.resolve([])}
           attachKit={() => Promise.resolve({ entryId: "01NEW" })}
           uploadPhoto={() => Promise.resolve({ key: "k" })}
+          renderAddPiece={noAdd}
         />
       );
     }
@@ -2769,5 +2777,106 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(contextFor).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A2 over an empty closet whose sheet's save adds Houdini (#1106).
+ */
+function GrowingCloset(): JSX.Element {
+  const [grown, setGrown] = useState(context({ groups: [] }));
+  return attach({
+    context: grown,
+    renderAddPiece: (onAdded) => (
+      <button
+        type="button"
+        onClick={() => {
+          setGrown(context());
+          onAdded(HOUDINI);
+        }}
+      >
+        Add to closet
+      </button>
+    ),
+  });
+}
+
+describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
+  const EMPTY = { groups: [] };
+
+  it("offers + Add a piece only, drawn as the category chips are", async () => {
+    await renderWithRouter(attach({ context: context(EMPTY) }));
+
+    const picker = region("closet-picker");
+    expect(picker).toHaveAttribute("data-state", "empty");
+    expect(
+      within(picker).getByRole("heading", { name: "From the closet" }),
+    ).toBeVisible();
+    const add = within(picker).getByRole("button");
+    expect(add).toHaveAccessibleName("+ Add a piece");
+    expect(add).toHaveAttribute("aria-haspopup", "dialog");
+    expect(add).toHaveClass(
+      "target",
+      "rounded-pill",
+      "border",
+      "border-hairline",
+      "px-3",
+      "text-quiet",
+    );
+    expect(within(add).getByText("+ Add a piece")).toHaveClass("font-mono");
+    // Nothing to filter and nothing else to open.
+    expect(
+      within(picker).queryByRole("button", { name: /matches/u }),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens F in a sheet named for it, made fresh each time it opens", async () => {
+    const user = userEvent.setup();
+    const renderAddPiece = vi.fn<RenderAddPiece>(() => <p>F, the paste</p>);
+    await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
+    expect(renderAddPiece).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Add a piece" });
+    expect(within(sheet).getByText("F, the paste")).toBeVisible();
+
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByText("F, the paste")).toBeNull();
+    });
+  });
+
+  it("closes on a save, reads the closet again, and picks the new piece", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderWithRouter(<GrowingCloset />);
+    const invalidate = vi.spyOn(router, "invalidate");
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(
+      within(
+        await screen.findByRole("dialog", { name: "Add a piece" }),
+      ).getByRole("button", { name: "Add to closet" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(invalidate).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Patagonia Houdini" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Tights" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("draws the picker, not the chip, once the closet has a piece", async () => {
+    await renderWithRouter(attach());
+
+    expect(region("closet-picker")).not.toHaveAttribute("data-state");
+    expect(screen.queryByRole("button", { name: "+ Add a piece" })).toBeNull();
   });
 });

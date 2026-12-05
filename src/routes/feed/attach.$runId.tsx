@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getSession } from "../../modules/auth/functions";
+import { AddPiece } from "../../modules/closet/components/AddPiece";
+import {
+  createItemFn,
+  removePhotoFn,
+  uploadPhotoFn,
+} from "../../modules/closet/functions";
+import {
+  linkReadQuery,
+  readProductLinkFn,
+} from "../../modules/enrichment/functions";
 import { AttachKit } from "../../modules/feed/attach/components/AttachKit";
 import {
   attachSearch,
@@ -17,7 +27,11 @@ import {
   viewerUnitsQuery,
 } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
-import { bellStateFn } from "../../modules/notifications/functions";
+import {
+  bellStateFn,
+  viewerZoneFn,
+} from "../../modules/notifications/functions";
+import { searchBrandsFn } from "../../modules/products/functions";
 import { getRunSummaryFn } from "../../modules/runs/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 
@@ -36,24 +50,27 @@ export const Route = createFileRoute("/feed/attach/$runId")({
     requireSignedIn(await getSession(), location);
   },
   loader: async ({ params }) => {
-    const [found, summary, units, bell] = await Promise.all([
+    const [found, summary, units, bell, zone] = await Promise.all([
       attachContextQuery({ data: { runId: params.runId } }),
       getRunSummaryFn({ data: { runId: params.runId } }),
       viewerUnitsQuery(),
       bellStateFn(),
+      // F's clock, for an empty closet's add (#1106).
+      viewerZoneFn(),
     ]);
     return {
       context: orOnToVerdict(orBackToFeed(found)),
       run: orBackToFeed(summary),
       units,
       bell,
+      zone,
     };
   },
   component: AttachKitPage,
 });
 
 function AttachKitPage() {
-  const { context, run, units, bell } = Route.useLoaderData();
+  const { context, run, units, bell, zone } = Route.useLoaderData();
   const { pick } = Route.useSearch();
   const navigate = Route.useNavigate();
   // DS1b: the bell is on every screen (R-102).
@@ -77,6 +94,36 @@ function AttachKitPage() {
         attachKit={attachKitAction}
         uploadPhoto={uploadPhotoAction}
         renderPhotoStep={photoBlurStep}
+        // F in a sheet, for an empty closet (Round 22 Coverage, #1106).
+        renderAddPiece={(onAdded) => (
+          <AddPiece
+            read={readProductLinkFn}
+            poll={linkReadQuery}
+            zone={zone}
+            form={{
+              heading: "Add a piece",
+              isInSheet: true,
+              tempUnit: units.temp,
+              save: async (garment, idempotencyKey) =>
+                createItemFn({ data: { garment, idempotencyKey } }),
+              onSaved: (created) => {
+                onAdded(created.id);
+                return Promise.resolve();
+              },
+              onBrandInput: (prefix) => {
+                void searchBrandsFn({ data: { prefix } });
+              },
+              submitLabel: "Add to closet",
+              pendingLabel: "Adding",
+              successMessage: "Added to your closet.",
+              photo: {
+                upload: uploadPhotoFn,
+                remove: removePhotoFn,
+                renderStep: photoBlurStep,
+              },
+            }}
+          />
+        )}
       />
     </BelledLayout>
   );
