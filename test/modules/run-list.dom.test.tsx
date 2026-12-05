@@ -686,6 +686,30 @@ describe("R: R2b from the list", () => {
     expect(invalidate).toHaveBeenCalled();
   });
 
+  it("opens R2b at its picks for a run with no place (Round 62 · 354)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      list([
+        runSummary({
+          weatherStatus: "failed",
+          conditions: undefined,
+          canSetConditions: true,
+          hasPlace: false,
+        }),
+      ]),
+    );
+
+    await user.click(
+      within(onlyRow()).getByRole("button", { name: "Set conditions" }),
+    );
+
+    const sheet = await screen.findByRole("dialog", { name: "Set conditions" });
+    expect(within(sheet).getByRole("radio", { name: "Rain" })).toBeVisible();
+    expect(
+      within(sheet).queryByRole("button", { name: "Try again" }),
+    ).toBeNull();
+  });
+
   it("opens again for the same row after the platform closed it", async () => {
     const user = userEvent.setup();
     await renderWithRouter(

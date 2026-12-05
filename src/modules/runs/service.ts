@@ -31,7 +31,11 @@ import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import type { WeatherReading } from "../weather";
-import { bandMiddleC, canSetConditions } from "./run-conditions";
+import {
+  bandMiddleC,
+  canRetryWeather,
+  canSetConditions,
+} from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
 import { viewerZone } from "../notifications";
@@ -380,6 +384,11 @@ export interface RunSummary {
   Whether R2b may be offered — see `canSetConditions`.
   */
   canSetConditions: boolean;
+  /**
+   * Whether the run has a place to ask the weather about. Without one, R
+   * says so (Round 62 · 354) and R2b offers no Try again.
+   */
+  hasPlace: boolean;
   conditions: RunConditions | undefined;
   entryId: string | undefined;
   hasVerdict: boolean;
@@ -417,6 +426,7 @@ function summaryOf(
     weatherStatus: run.weatherStatus,
     deviceName: run.deviceName ?? undefined,
     canSetConditions: canSetConditions(run),
+    hasPlace: run.lat !== null && run.lng !== null,
     conditions,
     entryId: entry?.id,
     hasVerdict: entry?.verdict != undefined,
@@ -675,25 +685,26 @@ async function refetchWeather(
 
 /**
  * The shape both of R2b's mutations share: load the run, refuse if it is
- * not this runner's or is not eligible for R2b, otherwise make the write.
+ * not this runner's or `isEligible` refuses it, otherwise make the write.
  * Extracted because the two calls were the same guard around a different
  * write, not two decisions.
  */
 async function didWriteEligibleRun(
   db: CoreDb,
-  userId: string,
-  runId: string,
+  run: { userId: string; runId: string },
+  isEligible: (row: RunRow) => boolean,
   write: () => Promise<void>,
 ): Promise<boolean> {
-  const run = await getRun(db, userId, runId);
-  if (run === undefined || !canSetConditions(run)) return false;
+  const found = await getRun(db, run.userId, run.runId);
+  if (found === undefined || !isEligible(found)) return false;
   await write();
   return true;
 }
 
 /**
  * R2b's "Try again": the weather gave up on this run, and the runner asks
- * once more. Only for a run R2b may be offered for; false otherwise. Each
+ * once more. Only for a run with a place to ask about (`canRetryWeather`);
+ * false otherwise. Each
  * try is one of the day's `MANUAL_RUNS_PER_DAY`; past it, a
  * `ControlRefusal`, and the run stays as it was.
  */
@@ -703,17 +714,23 @@ export async function didRetryRunWeather(
   userId: string,
   runId: string,
 ): Promise<boolean> {
-  return didWriteEligibleRun(db, userId, runId, async () => {
-    await spendManualRun(db, userId, MANUAL_RUN_REFUSALS.retry);
-    await refetchWeather(db, weather, runId);
-  });
+  return didWriteEligibleRun(
+    db,
+    { userId, runId },
+    canRetryWeather,
+    async () => {
+      await spendManualRun(db, userId, MANUAL_RUN_REFUSALS.retry);
+      await refetchWeather(db, weather, runId);
+    },
+  );
 }
 
 /**
  * R2b's "Set conditions": the runner picks a band, and the run is dated
  * into it with `source='manual'` — excluded from every aggregate, never a
- * number anyone typed (D-24, round 22). False for a run R2b may not be
- * offered for, which includes one whose weather has since arrived.
+ * number anyone typed (D-24, round 22). A run with no place takes one too
+ * (Round 62 · 354). False for a run R2b may not be offered for, which
+ * includes one whose weather has since arrived.
  */
 export async function didSetRunConditions(
   db: CoreDb,
@@ -722,7 +739,7 @@ export async function didSetRunConditions(
   runId: string,
   pick: { bandFloorC: number; sky: ManualSky },
 ): Promise<boolean> {
-  return didWriteEligibleRun(db, userId, runId, () =>
+  return didWriteEligibleRun(db, { userId, runId }, canSetConditions, () =>
     weather.record(
       ulidSchema.parse(runId),
       bandMiddleC(pick.bandFloorC),

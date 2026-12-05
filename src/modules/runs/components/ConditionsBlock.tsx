@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
 import type { Units } from "../../../lib/contracts";
@@ -115,7 +116,7 @@ What of a run the conditions row reads.
 */
 type RowRun = Pick<
   RunSummary,
-  "conditions" | "weatherStatus" | "indoor" | "canSetConditions"
+  "conditions" | "weatherStatus" | "indoor" | "canSetConditions" | "hasPlace"
 >;
 
 /**
@@ -223,10 +224,54 @@ function IndoorBlock(): JSX.Element {
 }
 
 /**
- * A run's conditions, in the four states its weather can be in: arrived
- * (the ink block), still being asked for (the breath), indoor (a fact),
- * or never came — "No conditions", with "Set ›" into R2b where the run can
- * take a band (round 22, "R Run before kit").
+ * Round 62 · 354, a run with no place: nothing was asked, so the row does
+ * not blame the weather. CONDITIONS over the sentence, then its two ways
+ * out, underlined, side by side: "Set conditions ›" into R2b (a band, the
+ * run's own, stored as manual), and "Add where you run" to How you run, so
+ * the next runs get weather.
+ */
+function NoPlaceRow({
+  onSet,
+}: Readonly<{ onSet?: (() => void) | undefined }>): JSX.Element {
+  return (
+    <div
+      data-slot="conditions"
+      data-state="no-place"
+      className="flex flex-col gap-2"
+    >
+      <Mono step="xs" className="text-muted">
+        Conditions
+      </Mono>
+      <p className="m-0 text-body">No place on this run, so no weather came.</p>
+      <div className="flex flex-wrap gap-x-5">
+        {onSet === undefined ? undefined : (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onSet}
+            className="target flex cursor-pointer items-center border-none bg-transparent p-0 text-small font-semibold text-ink underline underline-offset-4"
+          >
+            Set conditions <span aria-hidden="true">&nbsp;&rsaquo;</span>
+          </button>
+        )}
+        <Link
+          to="/onboarding/settings/$section"
+          params={{ section: "calibration" }}
+          className="target flex items-center text-small font-semibold text-ink underline underline-offset-4"
+        >
+          Add where you run
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A run's conditions, in the states its weather can be in: arrived (the
+ * ink block), still being asked for (the breath), indoor (a fact), never
+ * came — "No conditions", with "Set ›" into R2b where the run can take a
+ * band (round 22, "R Run before kit") — or never asked, for a run with no
+ * place (Round 62 · 354).
  */
 export function ConditionsRow({
   run,
@@ -250,6 +295,8 @@ export function ConditionsRow({
   const shown = weatherShown(run);
   if (shown === "fetching") return <WaitingForWeather note={note} />;
   if (shown === "indoor") return <IndoorBlock />;
+  const canSet = onSet !== undefined && run.canSetConditions;
+  if (!run.hasPlace) return <NoPlaceRow onSet={canSet ? onSet : undefined} />;
   return (
     <div
       data-slot="conditions"
@@ -264,7 +311,7 @@ export function ConditionsRow({
           No weather came back for this time and place.
         </span>
       </div>
-      {onSet !== undefined && run.canSetConditions ? (
+      {canSet ? (
         <button
           type="button"
           aria-haspopup="dialog"

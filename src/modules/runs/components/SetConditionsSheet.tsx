@@ -44,6 +44,24 @@ export interface ConditionsActions {
  */
 const STILL_TRUE = "No conditions";
 
+interface SetConditionsSheetProps {
+  readonly runId: string;
+  /**
+   * Whether the run has a place to ask the weather about. Without one there
+   * is no record to have missed and nothing to try again, so R2b opens at
+   * its picks (Round 62 · 354: "R2b without coordinates").
+   */
+  readonly hasPlace: boolean;
+  readonly units: Units;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  /**
+  After either lands: the caller reloads the run and closes the sheet.
+  */
+  readonly onDone: () => Promise<void>;
+  readonly actions: ConditionsActions;
+}
+
 /**
  * R2b — "No weather saved" (Remaining Screens R2b), opened from run
  * detail's "No conditions · Set ›" and the list's "SET CONDITIONS ›"
@@ -57,25 +75,11 @@ const STILL_TRUE = "No conditions";
  * once more, and fails as a control does, with the band saying what is
  * still true.
  */
-export function SetConditionsSheet({
-  runId,
-  units,
-  open,
-  onClose,
-  onDone,
-  actions,
-}: Readonly<{
-  runId: string;
-  units: Units;
-  open: boolean;
-  onClose: () => void;
-  /**
-  After either lands: the caller reloads the run and closes the sheet.
-  */
-  onDone: () => Promise<void>;
-  actions: ConditionsActions;
-}>): JSX.Element {
-  const [isPicking, setIsPicking] = useState(false);
+export function SetConditionsSheet(
+  props: SetConditionsSheetProps,
+): JSX.Element {
+  const { runId, hasPlace, units, open, onClose, onDone, actions } = props;
+  const [isPicking, setIsPicking] = useState(!hasPlace);
   const retry = useControlAction({
     kicker: STILL_TRUE,
     action: async () => actions.retryWeather({ data: { runId } }),

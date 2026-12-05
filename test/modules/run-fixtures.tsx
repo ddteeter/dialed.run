@@ -61,6 +61,7 @@ export function runSummary(overrides: Partial<RunSummary> = {}): RunSummary {
     deviceName: undefined,
     weatherStatus: "attached",
     canSetConditions: false,
+    hasPlace: true,
     conditions: runConditions(),
     entryId: undefined,
     hasVerdict: false,
@@ -80,6 +81,7 @@ const PLACES = [
   "/feed/attach/$runId",
   "/feed/verdict/$entryId",
   "/feed/entry/$entryId",
+  "/onboarding/settings/$section",
 ] as const;
 
 /**

@@ -52,7 +52,7 @@ the weather for a run that never had a place, and offers no way out
 - **#1115, Round 62 · 352.** `suggestChips` takes each garment's UI
   group. Only the groups that set warmth carry a flag chip:
   `WARMTH_GROUPS` in `lib/contracts/garments.ts`, read from `uiGroups`
-  less shoes and socks_extras. **Guess (Design question sent):** a dialed
+  less shoes and socks_extras. **Guess (Design 404, #1567):** a dialed
   verdict's one chip takes the same filter.
 
 ## Contract touches
@@ -89,14 +89,17 @@ the weather for a run that never had a place, and offers no way out
 ## Issues
 
 - Closes: #1106, #1107, #1110, #1111, #1113, #1115.
-- Opens: none yet.
+- Deferred: #1567 and #1568 (Design 404 and 405, Round 69).
 
 ## Open questions
 
-- Design 352 (sent): does dialed's chip take the filter? Built: yes.
-- Design 351 (sent): to meet "no shift", the pending line is drawn in the
-  waiting card's frame, so swapping it for "Checking what you wore at
-  41°" keeps the height.
-- Ownership (asked of the coordinator): closet's AddPiece and GarmentForm,
-  weather's `recordManualObservation` (27c's file), the notifications and
-  account zone reads, and the privacy policy.
+- Design 404 (#1567, Round 69): does a dialed verdict's chip take the
+  layer filter? Built on the guess: yes.
+- Design 405 (#1568, Round 69): to meet "no shift", the pending line is
+  drawn in the waiting card's frame, so swapping it for "Checking what you
+  wore at 41°" keeps the height. When polling stops, the line stays.
+  Built on the guess.
+- Ownership: the coordinator granted closet's AddPiece and GarmentForm,
+  `recordManualObservation` (27c rebases or I do, line-disjoint), the
+  notifications and account zone reads, and the privacy policy
+  (2026-12-05).
