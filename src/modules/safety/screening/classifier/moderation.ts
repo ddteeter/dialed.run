@@ -41,6 +41,8 @@ export const imageCategories = [
 export type ImageCategory = (typeof imageCategories)[number];
 export type CategoryScores = Record<ImageCategory, number>;
 
+const categoryScoresSchema = z.record(z.enum(imageCategories), z.number());
+
 export const MODERATION_MODEL = "omni-moderation-latest";
 
 /**
@@ -198,7 +200,7 @@ function scoresFrom(raw: Record<string, number>): CategoryScores {
   const entries = imageCategories.map(
     (category) => [category, raw[category] ?? 0] as const,
   );
-  return Object.fromEntries(entries) as CategoryScores;
+  return categoryScoresSchema.parse(Object.fromEntries(entries));
 }
 
 /**

@@ -11,7 +11,7 @@ import { weatherObservations } from "../../db/schema-weather";
 import { coreDb, weatherDb } from "../../env";
 import { chunked, readInChunks } from "../../lib/chunked";
 import type { ManualSky, WeatherObservation } from "../../lib/contracts";
-import type { Ulid } from "../../lib/ids";
+import { ulidSchema, type Ulid } from "../../lib/ids";
 import {
   bandObservation,
   cacheKeyFor,
@@ -106,7 +106,7 @@ export async function observationsForRuns(
     r.lat === null || r.lng === null
       ? []
       : {
-          runId: r.id as Ulid,
+          runId: ulidSchema.parse(r.id),
           key: cacheKeyFor(r.lat, r.lng, new Date(r.startedAt * 1000)),
         },
   );

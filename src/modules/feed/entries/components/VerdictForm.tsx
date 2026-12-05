@@ -148,8 +148,9 @@ import type { BandSignals } from "../band-signals";
 import { EffortField, useEffortPick } from "./EffortField";
 import { suggestChips } from "../chips";
 import { notedPlan } from "../../noted";
-import type { Chip, Flag, ItemFlagChoice } from "../chips";
+import type { Chip, EntryTag, Flag, ItemFlagChoice } from "../chips";
 import type { entryDetailForViewer } from "../entries";
+import { isOneOf } from "../../../../lib/narrow";
 import { toggledIn } from "../../../../lib/toggled-in";
 
 type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
@@ -504,7 +505,7 @@ export function VerdictForm({
     setFlags((prev) => ({ ...prev, [itemId]: flag }));
   }
 
-  function toggleTag(tag: string): void {
+  function toggleTag(tag: EntryTag): void {
     setTags((prev) => toggledIn(prev, tag));
   }
 
@@ -690,7 +691,7 @@ function verdictPayload(
     seenRevision: number;
     verdict: number | undefined;
     audience: WritableAudience;
-    tags: ReadonlySet<string>;
+    tags: ReadonlySet<EntryTag>;
     flags: Readonly<Record<string, ItemFlagChoice>>;
     effort: ReturnType<typeof useEffortPick>;
   }>,
@@ -700,7 +701,7 @@ function verdictPayload(
     entryId: entry.id,
     verdict: answer.verdict,
     audience: answer.audience,
-    tags: [...answer.tags] as (typeof entryTags)[number][],
+    tags: [...answer.tags],
     itemFlags: itemFlagsOf(entry.items, answer.flags),
     ...(effort.pickedByRunner && { effort: effort.effort }),
     seenRevision: answer.seenRevision,
@@ -744,7 +745,11 @@ function chipHistory(
  */
 function useAnswer(entry: Entry) {
   const [verdict, setVerdict] = useState<number | undefined>(entry.verdict);
-  const [tags, setTags] = useState<Set<string>>(new Set(entry.tags));
+  // A stored string is one of A3's tags only once it is one, as on the
+  // entry's own page (`tagsOf`): a retired tag is not sent back.
+  const [tags, setTags] = useState<Set<EntryTag>>(
+    () => new Set(entry.tags.filter((tag) => isOneOf(entryTags, tag))),
+  );
   const [flags, setFlags] = useState<Record<string, ItemFlagChoice>>(() =>
     Object.fromEntries(
       entry.items.map((item) => [item.itemId, item.flag ?? "none"]),

@@ -4,6 +4,7 @@ import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
 import { metresPer } from "../../../lib/contracts/measures";
+import { isOneOf } from "../../../lib/narrow";
 import {
   FlowStep,
   FormErrorSummary,
@@ -25,7 +26,7 @@ type Effort = z.infer<typeof effortSchema>;
 const EFFORTS: readonly Effort[] = ["easy", "steady", "workout", "race"];
 
 function isEffort(value: string): value is Effort {
-  return (EFFORTS as readonly string[]).includes(value);
+  return isOneOf(EFFORTS, value);
 }
 
 /**

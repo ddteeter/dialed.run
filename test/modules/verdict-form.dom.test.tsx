@@ -1197,6 +1197,27 @@ describe("VerdictForm: tags and sharing", () => {
     });
   });
 
+  it("does not send back a stored tag that is no longer one of A3's", async () => {
+    // Retired tags stay in `entry_tags`; the entry's page drops them, and
+    // so does the form, rather than resubmit a word the server refuses.
+    const user = userEvent.setup();
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => Promise.resolve());
+    await renderWithRouter(
+      form({ entry: { tags: ["shoes_wet", "chafed"] }, submitVerdict }),
+    );
+
+    await user.click(screen.getByRole("radio", { name: "Dialed" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+    expect(submitVerdict.mock.calls[0]?.[0]?.data).toMatchObject({
+      tags: ["chafed"],
+    });
+  });
+
   it("asks who sees this run, PRIVATE / SHARED / PUBLIC, each with what it means (round 41 #86a)", async () => {
     await renderWithRouter(form());
 

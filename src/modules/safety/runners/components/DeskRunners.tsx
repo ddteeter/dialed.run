@@ -2,9 +2,11 @@ import { counted } from "../../../../lib/counted";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
+import { z } from "zod";
 
 import { DELETION_GRACE_S } from "../../../../lib/contracts/garments";
 import { monthDayLabel, proseDayLabel } from "../../../../lib/dates";
+import { keysOf } from "../../../../lib/narrow";
 import {
   Bracketed,
   ControlFailureBand,
@@ -74,19 +76,26 @@ type OnFlag = (input: {
   data: { userId: string; flaggedAt: number };
 }) => Promise<unknown>;
 
-const FILTERS: readonly { value: RunnersFilter["filter"]; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "reported", label: "Reported" },
-  { value: "closed", label: "Closed" },
+/**
+ * Each filter's word, in the order the filters show: a record, so the
+ * compiler asks for every filter, and its keys keep this order.
+ */
+const FILTER_LABEL: Readonly<Record<RunnersFilter["filter"], string>> = {
+  all: "All",
+  reported: "Reported",
+  closed: "Closed",
   // R47·124: last, with its count, shown at 0 too.
-  { value: "flagged", label: "Flagged" },
-];
+  flagged: "Flagged",
+};
 
-export const RENAME_LABELS: Readonly<Record<RenameReason, string>> =
-  Object.fromEntries(renameReasons.map((reason) => [reason, reason])) as Record<
-    RenameReason,
-    string
-  >;
+const FILTERS = keysOf(FILTER_LABEL).map((value) => ({
+  value,
+  label: FILTER_LABEL[value],
+}));
+
+export const RENAME_LABELS: Readonly<Record<RenameReason, string>> = z
+  .record(renameReasonSchema, z.string())
+  .parse(Object.fromEntries(renameReasons.map((reason) => [reason, reason])));
 
 /**
  * What the operator is told after a Rename. A rename that lost a race
@@ -124,11 +133,6 @@ function RenameSaid({
 function joinedLabel(joinedAt: number): string {
   return new Date(joinedAt * 1000).toISOString().slice(0, 10);
 }
-
-const FILTER_LABEL: Readonly<Record<RunnersFilter["filter"], string>> =
-  Object.fromEntries(
-    FILTERS.map(({ value, label }) => [value, label]),
-  ) as Record<RunnersFilter["filter"], string>;
 
 /**
  * The line beside the title (round 28 #8): every account, newest first,

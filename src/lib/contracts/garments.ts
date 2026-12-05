@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+import { isOneOf } from "../narrow";
+
 import { ACCESS_NOTE_MAX, IS_INVITE_ONLY, inviteCodeField } from "./access";
 import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
@@ -24,6 +26,13 @@ export const garmentCategories = [
   "shoes",
   "accessory",
 ] as const;
+
+/**
+ * A category, parsed: what the add form's category select reads its
+ * value through, since a DOM value is a plain string.
+ */
+export const garmentCategorySchema = z.enum(garmentCategories);
+
 /**
  * The words a category goes by on screen.
  *
@@ -108,9 +117,7 @@ export type ColorName = z.infer<typeof colorNameSchema>;
  * and deriving it here is what stops the Call lane restating the split.
  */
 export function colorClass(name: ColorName): "neutral" | "chromatic" {
-  return (neutralColorNames as readonly string[]).includes(name)
-    ? "neutral"
-    : "chromatic";
+  return isOneOf(neutralColorNames, name) ? "neutral" : "chromatic";
 }
 
 /**

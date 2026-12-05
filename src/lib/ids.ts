@@ -1,21 +1,20 @@
 import { decodeTime, ulid } from "ulidx";
 import { z } from "zod";
 
-declare const ulidBrand: unique symbol;
-
-/**
-ULID string (sortable). All entity ids are Ulids (docs/contracts.md).
-*/
-export type Ulid = string & { readonly [ulidBrand]: true };
-
-export function newUlid(): Ulid {
-  return ulid() as Ulid;
-}
-
 export const ulidSchema = z
   .string()
   .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, "not a ULID")
-  .transform((value) => value as Ulid);
+  .brand<"Ulid">();
+
+/**
+ * ULID string (sortable). All entity ids are Ulids (docs/contracts.md).
+ * Branded by `ulidSchema`, so the only way to one is a parse.
+ */
+export type Ulid = z.infer<typeof ulidSchema>;
+
+export function newUlid(): Ulid {
+  return ulidSchema.parse(ulid());
+}
 
 /**
  * When a ULID was minted, in unix seconds (the unit every timestamp column
