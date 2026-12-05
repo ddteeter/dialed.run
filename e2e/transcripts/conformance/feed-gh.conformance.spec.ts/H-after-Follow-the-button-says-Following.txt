@@ -1,6 +1,8 @@
 document
 main
 status
+Following @ravi_k.
+end of status
 link, Back to feed
 link, Notifications
 heading, @ravi_k, level 1

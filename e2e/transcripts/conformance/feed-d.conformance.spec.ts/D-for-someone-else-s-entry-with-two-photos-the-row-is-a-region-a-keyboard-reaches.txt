@@ -20,7 +20,9 @@ end of group, Photos
 Dialed
 # degrees, clear
 link, Weather data provided by Visual Crossing
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 list
 listitem, level 1, position 1, set size 1
 Long sleeve

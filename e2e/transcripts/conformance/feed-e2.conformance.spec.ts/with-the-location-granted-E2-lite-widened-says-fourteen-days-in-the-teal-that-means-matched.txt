@@ -1,7 +1,7 @@
 document
 main
 heading, Feed, level 1
-link, Find runners
+link, Find a runner
 link, Notifications
 button, Following, not pressed
 button, Your conditions, pressed
@@ -14,7 +14,9 @@ end of heading, # runners logged this, level 2
 paragraph
 In #° and dry, wherever they were. Too few in three days, so this looks back two weeks.
 end of paragraph
+heading, What they wore, level 3
 What they wore
+end of heading, What they wore, level 3
 list
 listitem, level 1, position 1, set size 1
 Tops

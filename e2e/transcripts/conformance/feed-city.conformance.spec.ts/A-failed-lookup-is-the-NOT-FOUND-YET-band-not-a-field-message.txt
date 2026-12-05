@@ -1,7 +1,7 @@
 document
 main
 heading, Feed, level 1
-link, Find runners
+link, Find a runner
 link, Notifications
 button, Following, not pressed
 button, Your conditions, pressed
@@ -18,8 +18,6 @@ button, Find
 Find
 end of button, Find
 Add the state or country. We'll show you the place we found before we use it.
-Not found yet
-Couldn't look that up.
 button, Try again
 end of main
 navigation, Main

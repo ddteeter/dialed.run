@@ -19,7 +19,7 @@ link, You
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners
+link, Find a runner
 link, Notifications, # new
 button, Log a run
 end of banner
@@ -37,7 +37,9 @@ Shared
 # minutes # seconds per mile
 Dialed
 Indoor
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 list
 listitem, level 1, position 1, set size 1
 Garmin demo tee

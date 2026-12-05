@@ -19,7 +19,7 @@ link, You
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners
+link, Find a runner
 link, Notifications, current page
 button, Log a run
 end of banner
@@ -27,6 +27,8 @@ main
 heading, Notifications, level 1
 All read
 status
+All marked read.
+end of status
 list
 listitem, level 1, position 1, set size 3
 Your run import didn't work.

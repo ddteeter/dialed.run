@@ -7,7 +7,6 @@ link, Log in
 link, Request access
 end of banner
 main
-#
 heading, Nothing to see at this link, level 1
 paragraph
 A profile shows here only when its runner makes it public.
@@ -16,7 +15,7 @@ link, What is dialed.run?
 end of main
 contentinfo
 paragraph
-link, Privacy
+link, Privacy policy
 link, Terms
 link, Copyright
 link, Open source

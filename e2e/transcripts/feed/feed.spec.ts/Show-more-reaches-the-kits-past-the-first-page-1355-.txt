@@ -19,13 +19,13 @@ link, You
 end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
-link, Search runners
+link, Find a runner
 link, Notifications
 button, Log a run
 end of banner
 main
 heading, Feed, level 1
-link, Find runners
+link, Find a runner
 button, Following, pressed
 button, Your conditions, not pressed
 status

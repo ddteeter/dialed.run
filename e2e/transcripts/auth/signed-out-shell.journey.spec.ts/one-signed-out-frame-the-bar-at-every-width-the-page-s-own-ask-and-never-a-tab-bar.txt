@@ -15,7 +15,7 @@ link, Log in
 end of main
 contentinfo
 paragraph
-link, Privacy
+link, Privacy policy
 link, Terms
 link, Copyright
 link, Open source

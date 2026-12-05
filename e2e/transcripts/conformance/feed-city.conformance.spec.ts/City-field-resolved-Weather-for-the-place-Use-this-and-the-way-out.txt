@@ -1,7 +1,7 @@
 document
 main
 heading, Feed, level 1
-link, Find runners
+link, Find a runner
 link, Notifications
 button, Following, not pressed
 button, Your conditions, pressed
@@ -19,11 +19,6 @@ Find
 end of button, Find
 Add the state or country. We'll show you the place we found before we use it.
 paragraph
-Weather for
-strong
-Portland, OR, United States
-end of strong
-end of paragraph
 button, Use this, Weather for Portland, OR, United States
 Use this
 end of button, Use this, Weather for Portland, OR, United States

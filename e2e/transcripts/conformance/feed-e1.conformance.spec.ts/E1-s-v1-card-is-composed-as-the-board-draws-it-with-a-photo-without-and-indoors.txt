@@ -1,7 +1,7 @@
 document
 main
 heading, Feed, level 1
-link, Find runners
+link, Find a runner
 link, Notifications
 button, Following, pressed
 button, Your conditions, not pressed
