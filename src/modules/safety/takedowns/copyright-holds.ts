@@ -198,13 +198,20 @@ export const LIVE_HOLD = ["hidden", "purging"] as const;
  *   removal request's takedown of material a live hold keeps writes its
  *   own `held_take_downs` row (`takenDownWrite`), hides the subject, and
  *   settles its open Review rows, a kit's photos' too, by the moderator;
- * - `none` — nothing holds it, so the caller deletes it. A quarantine is
- *   always `none`: it keeps its own copy (D-70).
+ * - `none` — nothing held it at the read, so the caller deletes it, with
+ *   `whileNotKept` in the delete's batch: a statement that fails the
+ *   batch if a hold keeping the material opened since (#1205), as the
+ *   runner's own delete is held (`isHeldRefusal` names the failure, and
+ *   the caller plans again). A quarantine is always `none`, with nothing
+ *   to hold it: it keeps its own copy (D-70).
  *
  * `statements` take the audit row's id, which the caller mints.
  */
 export type TakeDownHold =
-  | { readonly kind: "none" }
+  | {
+      readonly kind: "none";
+      readonly whileNotKept: readonly BatchItem<"sqlite">[];
+    }
   | {
       readonly kind: "keep";
       readonly statements: (
@@ -240,8 +247,12 @@ export async function takeDownHoldOf(
         }),
     };
   }
-  if (input.action === "quarantine" || !(await isKept(db, subject))) {
-    return { kind: "none" };
+  if (input.action === "quarantine") return { kind: "none", whileNotKept: [] };
+  if (!(await isKept(db, subject))) {
+    return {
+      kind: "none",
+      whileNotKept: [failsWhileHeld(db, covering(subject))],
+    };
   }
   if (await wasTakenDownHeld(db, subject)) return;
   return {

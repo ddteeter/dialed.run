@@ -46,6 +46,7 @@ import {
   COPYRIGHT_HOLD_PAGE,
   COPYRIGHT_HOLD_SECONDS,
   heldCopyrightContent,
+  isHeldRefusal,
   recordCounterNotice,
   recordCourtAction,
   restoreAfterCase,
@@ -1464,6 +1465,161 @@ function racedBy(first: () => Promise<void>) {
     },
   });
 }
+
+/**
+ * What a test does around one of a handle's batches: before it runs, and
+ * after it, whether it landed or failed.
+ */
+interface AroundBatch {
+  readonly before?: () => Promise<void>;
+  readonly after?: () => Promise<void>;
+}
+
+/**
+ * A handle whose batches, in order, have `around`'s steps run before and
+ * after them; a batch past the list runs as it is.
+ */
+function racedAround(...around: readonly AroundBatch[]) {
+  const real = core();
+  const counter = { batches: 0 };
+  const batch: typeof real.batch = async (items) => {
+    const steps = around[counter.batches] ?? {};
+    counter.batches += 1;
+    await steps.before?.();
+    try {
+      return await real.batch(items);
+    } finally {
+      await steps.after?.();
+    }
+  };
+  return new Proxy(real, {
+    get(target, property, receiver): unknown {
+      return property === "batch"
+        ? batch
+        : Reflect.get(target, property, receiver);
+    },
+  });
+}
+
+/**
+A Desk Remove of the subject, for the reason a removal request gives.
+*/
+function removeWith(
+  db: ReturnType<typeof core>,
+  subjectType: "entry" | "photo",
+  subjectId: string,
+  action: "remove" | "takedown" | "quarantine" = "remove",
+) {
+  return moderateContent(
+    db,
+    { actorId: "desk", action, subjectType, subjectId, reason: "intimate" },
+    quiet,
+  );
+}
+
+describe("a hold that opens while a take-down is in flight (#1205)", () => {
+  it("keeps a photo a Remove read as unheld, and records the take-down as held", async () => {
+    const { photoId, key } = await posted();
+    const raced = racedBy(async () => {
+      await takeDown("photo", photoId);
+    });
+
+    expect(await removeWith(raced, "photo", photoId)).toBe("removed");
+
+    expect(await holdStatus(photoId)).toBe("hidden");
+    expect(await photoRow(photoId)).toStrictEqual({
+      screenStatus: "removed",
+      fingerprint: "00ff00ff00ff00ff",
+    });
+    expect(await isStored(key)).toBe(true);
+    expect(await mediaDebts()).toBe(0);
+    expect(await takenDown()).toStrictEqual([
+      { subjectType: "photo", subjectId: photoId },
+    ]);
+  });
+
+  it("keeps a kit a removal request's takedown read as unheld, when a hold opens on its photo", async () => {
+    const { entryId, photoId, key } = await posted();
+    const raced = racedBy(async () => {
+      await takeDown("photo", photoId);
+    });
+
+    expect(await removeWith(raced, "entry", entryId, "takedown")).toBe(
+      "removed",
+    );
+
+    expect(await entryStatus(entryId)).toBe("removed");
+    expect(await isStored(key)).toBe(true);
+    expect(await mediaDebts()).toBe(0);
+    expect(await takenDown()).toStrictEqual([
+      { subjectType: "entry", subjectId: entryId },
+    ]);
+  });
+
+  it("answers already removed when another take-down recorded it held first", async () => {
+    const { photoId } = await posted();
+    const raced = racedBy(async () => {
+      await takeDown("photo", photoId);
+      await removeWith(core(), "photo", photoId);
+    });
+
+    expect(await removeWith(raced, "photo", photoId)).toBe("already_removed");
+
+    expect(await takenDown()).toHaveLength(1);
+  });
+
+  it("throws a second refusal rather than planning a third time", async () => {
+    const { photoId, key } = await posted();
+    const raced = racedAround(
+      {
+        // Opens before the first batch, and ends before the plan is read
+        // again, which then finds nothing held.
+        before: async () => {
+          await takeDown("photo", photoId);
+        },
+        after: async () => {
+          await core()
+            .update(copyrightHolds)
+            .set({ status: "restored" })
+            .where(eq(copyrightHolds.subjectId, photoId));
+        },
+      },
+      {
+        before: async () => {
+          await core()
+            .insert(copyrightHolds)
+            .values({
+              ...(await holdOf(photoId)),
+              id: newUlid(),
+              moderationActionId: newUlid(),
+              status: "hidden",
+            });
+        },
+      },
+    );
+
+    await expect(removeWith(raced, "photo", photoId)).rejects.toSatisfy(
+      isHeldRefusal,
+    );
+    expect(await photoRow(photoId)).toBeDefined();
+    expect(await isStored(key)).toBe(true);
+    expect(await takenDown()).toStrictEqual([]);
+  });
+
+  it("still deletes a photo a quarantine takes while a hold opens (D-70)", async () => {
+    const { photoId } = await posted();
+    const raced = racedBy(async () => {
+      await takeDown("photo", photoId);
+    });
+
+    expect(await removeWith(raced, "photo", photoId, "quarantine")).toBe(
+      "removed",
+    );
+
+    expect(await photoRow(photoId)).toBeUndefined();
+    expect(await takenDown()).toStrictEqual([]);
+  });
+});
 
 describe("held take-downs, in sequence (owner, 2026-11-21)", () => {
   it("gives a held kit back without its photo taken down, and deletes the photo", async () => {
