@@ -4,8 +4,6 @@ dialed.run
 Desk
 @desk_operator, Operator
 button, Sign out
-Sign out
-end of button, Sign out
 end of banner
 navigation, Desk
 list
