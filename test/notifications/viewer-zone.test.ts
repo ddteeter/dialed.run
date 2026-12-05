@@ -62,7 +62,7 @@ describe("viewerZone", () => {
 });
 
 describe("viewerZone: the device's zone where there is no place (#1110)", () => {
-  const COOKIE = "theme=dark; dialed_tz=America%2FDenver; d1b=x";
+  const COOKIE = "theme=dark; dialed_tz=America/Denver; d1b=x";
 
   it("reads the request's device zone when the place is still owed", async () => {
     const userId = await profileWith();
@@ -109,7 +109,7 @@ describe("viewerZone: the device's zone where there is no place (#1110)", () => 
     const userId = await profileWith();
     const [denver, tokyo] = await Promise.all([
       inDeviceZone(COOKIE, () => viewerZone(coreDb(), userId)),
-      inDeviceZone("dialed_tz=Asia%2FTokyo", () =>
+      inDeviceZone("dialed_tz=Asia/Tokyo", () =>
         viewerZone(coreDb(), userId),
       ),
     ]);
@@ -138,4 +138,4 @@ describe("homeZoneOnly: the place alone, for what the Desk sends", () => {
   });
 });
 
-const COOKIE_OF_AN_OPERATOR = "dialed_tz=Pacific%2FAuckland";
+const COOKIE_OF_AN_OPERATOR = "dialed_tz=Pacific/Auckland";

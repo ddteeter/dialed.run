@@ -261,7 +261,8 @@ function useLandingContext(
   // Wrapped, because a query's data cannot be undefined: a run gone since
   // is an answer, and it ends the asking.
   const { data } = useQuery({
-    queryKey: ["attach-context", runId],
+    // One query in this screen's own client: the run is the whole key.
+    queryKey: [runId],
     queryFn: async () => ({ context: await contextFor({ data: { runId } }) }),
     initialData: { context: initial },
     enabled: initial.isWeatherPending,
@@ -269,7 +270,7 @@ function useLandingContext(
     // Law 3: no retries of its own; the next ask is the retry.
     retry: false,
     refetchInterval: (query) =>
-      weatherPollMs(query.state.data?.context, (nowSeconds() - since) * 1000),
+      weatherPollMs(query.state.data, (nowSeconds() - since) * 1000),
   });
   // The loader's context, unless it was waiting and the asking has
   // brought the weather in. While it has not, the loader's is the newer:
@@ -812,6 +813,8 @@ function WeatherOnItsWay(): JSX.Element {
  */
 function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
   const { suggestion, isWeatherPending, isOpen, conditions, units } = props;
+  // No suggestion is asked for while the weather is on its way.
+  if (isWeatherPending) return <WeatherOnItsWay />;
   // Feels-like, the number the suggestion is matched on (#1256; the
   // owner's words, 2026-11-29): "No usual kit at feels 37° yet."
   const temp =
@@ -822,7 +825,6 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
           units,
         ).shown;
 
-  if (suggestion === undefined && isWeatherPending) return <WeatherOnItsWay />;
   if (suggestion === undefined) return <WaitingCard temp={temp} />;
   if (suggestion === "none") return <NoUsualKit temp={temp} />;
   if (!isOpen) return undefined;

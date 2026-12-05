@@ -1515,7 +1515,7 @@ function FormFrame({
  */
 export function FormHeading({
   heading,
-  isInSheet = false,
+  isInSheet,
   saved,
   savedType,
 }: Readonly<{
@@ -1523,7 +1523,7 @@ export function FormHeading({
   /**
   In a sheet, the sheet's title is the heading while there is a form.
   */
-  isInSheet?: boolean | undefined;
+  isInSheet: boolean;
   saved?: GarmentFormValues | undefined;
   savedType?: GarmentType | undefined;
 }>): JSX.Element | undefined {

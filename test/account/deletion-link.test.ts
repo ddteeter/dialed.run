@@ -226,7 +226,7 @@ describe("sendDeletionLink (round 64 #372)", () => {
     const { userId } = await closedRunner();
     const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_LINK_TTL_S;
     const mail = fakeMail();
-    await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+    await inDeviceZone("dialed_tz=Pacific/Honolulu", () =>
       sendDeletionLink(db, pressFor(userId), mail, at),
     );
     expect(mail.sent[0]?.text).toContain("until Fri, Jan 8.");
@@ -572,7 +572,7 @@ describe("readDeletionLanding (opening the link spends nothing)", () => {
     const token = await sentToken(userId);
     const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_GRACE_S;
     expect(
-      await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+      await inDeviceZone("dialed_tz=Pacific/Honolulu", () =>
         readDeletionLanding(db, token, at),
       ),
     ).toMatchObject({ day: "Thu, Jan 7" });
@@ -881,7 +881,7 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
   it("never names the day on the operator's device zone (#1110)", async () => {
     const { userId } = await closedRunner();
     const at = Date.UTC(2027, 0, 8, 8) / 1000 - DELETION_GRACE_S;
-    const closure = await inDeviceZone("dialed_tz=Pacific%2FHonolulu", () =>
+    const closure = await inDeviceZone("dialed_tz=Pacific/Honolulu", () =>
       ageClosure(db, userId, true, at),
     );
     expect(closure.email?.payload.email.template).toMatchObject({

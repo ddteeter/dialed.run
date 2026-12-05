@@ -10,13 +10,15 @@ import {
 /**
  * How long A2 keeps asking for a run's weather (Round 62 · 351, #1107).
  */
-function context(isWeatherPending: boolean): AttachContext {
+function asked(isWeatherPending: boolean): { context: AttachContext } {
   return {
-    distanceM: 5000,
-    conditions: undefined,
-    groups: [],
-    entryId: undefined,
-    isWeatherPending,
+    context: {
+      distanceM: 5000,
+      conditions: undefined,
+      groups: [],
+      entryId: undefined,
+      isWeatherPending,
+    },
   };
 }
 
@@ -27,19 +29,24 @@ describe("weatherPollMs", () => {
   });
 
   it("asks again while the weather is on its way", () => {
-    expect(weatherPollMs(context(true), 0)).toBe(WEATHER_POLL_MS);
-    expect(weatherPollMs(context(true), WEATHER_WAIT_MS - 1)).toBe(
+    expect(weatherPollMs(asked(true), 0)).toBe(WEATHER_POLL_MS);
+    expect(weatherPollMs(asked(true), WEATHER_WAIT_MS - 1)).toBe(
       WEATHER_POLL_MS,
     );
   });
 
   it("stops once it has waited three minutes", () => {
-    expect(weatherPollMs(context(true), WEATHER_WAIT_MS)).toBe(false);
-    expect(weatherPollMs(context(true), WEATHER_WAIT_MS * 10)).toBe(false);
+    expect(weatherPollMs(asked(true), WEATHER_WAIT_MS)).toBe(false);
+    expect(weatherPollMs(asked(true), WEATHER_WAIT_MS * 10)).toBe(false);
   });
 
   it("stops once there is nothing to wait for, or no run", () => {
-    expect(weatherPollMs(context(false), 0)).toBe(false);
-    expect(weatherPollMs(undefined, 0)).toBe(false);
+    expect(weatherPollMs(asked(false), 0)).toBe(false);
+    expect(weatherPollMs({ context: undefined }, 0)).toBe(false);
+  });
+
+  it("asks while nothing has come back yet, until the wait is over", () => {
+    expect(weatherPollMs(undefined, 0)).toBe(WEATHER_POLL_MS);
+    expect(weatherPollMs(undefined, WEATHER_WAIT_MS)).toBe(false);
   });
 });

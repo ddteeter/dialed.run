@@ -47,6 +47,8 @@ const PIECES: Readonly<
   socks: { category: "socks", layer: undefined },
   glasses: { category: "accessory", layer: undefined },
   odd: { category: "cape", layer: undefined },
+  // An outer layer would set warmth; its category still says nothing.
+  oddOuter: { category: "cape", layer: "outer" },
 };
 
 // Dialed shares: shell 1/4, gloves 2/4, cap 3/4 — so the weakest-first
@@ -407,7 +409,7 @@ describe("suggestChips: only pieces that set warmth (Round 62 · 352)", () => {
   it("suggests nothing for a category the contract does not know", () => {
     const chips = suggestChips({
       verdict: 1,
-      ...kitOf(["odd", record(0, 0, 4)]),
+      ...kitOf(["odd", record(0, 0, 4)], ["oddOuter", record(0, 0, 4)]),
       tagUse: {},
       ...NONE,
     });
