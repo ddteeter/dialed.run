@@ -23,7 +23,7 @@ import { proseDayLabel, runZoneOf } from "../../../lib/dates";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 
 import { viewerZone } from "../../notifications";
-import { observationsForRuns } from "../conditions";
+import { type Conditions, observationsForRuns } from "../conditions";
 import type { Report } from "../entries";
 
 type Run = Parameters<typeof observationsForRuns>[0][number];
@@ -41,22 +41,25 @@ export async function runDayOf(
   const run = await firstRowWhere(db, runs, eq(runs.id, runId));
   if (run === undefined) return undefined;
   const [observed, runner] = await Promise.all([
-    observedZoneOf(run, report),
+    observedConditionsOf(run, report),
     viewerZone(db, run.userId),
   ]);
-  return proseDayLabel(run.startedAt, runZoneOf(observed, runner.homeZone));
+  return proseDayLabel(
+    run.startedAt,
+    runZoneOf(observed?.timeZone, runner.homeZone),
+  );
 }
 
 /**
-The zone of the run's starting hour, or none: no observation, or no answer.
+The conditions of the run's starting hour, or none: none observed, or no answer.
 */
-async function observedZoneOf(
+async function observedConditionsOf(
   run: Run,
   report: Report,
-): Promise<string | undefined> {
+): Promise<Conditions | undefined> {
   try {
     const conditions = await observationsForRuns([run]);
-    return conditions.get(run.id)?.timeZone;
+    return conditions.get(run.id);
   } catch (error) {
     report(error, { surface: "removal-run-day", runId: run.id });
     return undefined;
