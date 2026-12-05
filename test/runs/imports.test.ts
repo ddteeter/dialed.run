@@ -401,6 +401,7 @@ describe("startImport: the rules, in the words the user reads", () => {
       },
       noReport,
     );
+    const put = vi.spyOn(env.IMPORTS, "put");
     const second = await startImport(
       primaryCoreDb(),
       env.IMPORTS,
@@ -413,8 +414,11 @@ describe("startImport: the rules, in the words the user reads", () => {
       },
       noReport,
     );
+    const putAgain = put.mock.calls.length;
+    put.mockRestore();
 
     expect(second.importId).toBe(first.importId);
+    expect(putAgain).toBe(0);
     expect(queue.sent).toHaveLength(1);
   });
 
