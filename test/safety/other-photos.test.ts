@@ -379,8 +379,11 @@ describe("the read's cost", () => {
     expect(details).toMatch(
       /outfit_entries USING INDEX entries_user_(audience_)?created \(user_id=\?\)/,
     );
+    // Each kit's photos by an index that leads with entry_id: the
+    // idempotency key's, or the entry and status one (#565). Either is a
+    // seek; the planner may take either.
     expect(details).toMatch(
-      /entry_photos USING INDEX entry_photos_idempotency/,
+      /entry_photos USING INDEX entry_photos_(idempotency|entry_status) \(entry_id=\?\)/,
     );
     expect(details).toMatch(
       /moderation_actions USING INDEX moderation_actions_subject/,

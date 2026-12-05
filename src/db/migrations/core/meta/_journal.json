@@ -71,6 +71,13 @@
       "when": 1796285573796,
       "tag": "0009_add_invite_code_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796487971576,
+      "tag": "0010_add_photo_status_user_created_weather_retry_indexes",
+      "breakpoints": true
     }
   ]
 }

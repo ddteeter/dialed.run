@@ -6,6 +6,7 @@ import { user } from "../../src/db/schema-auth";
 import {
   entryPhotos,
   entryTags,
+  publicPhotos,
   follows,
   outfitEntries,
   outfitEntryItems,
@@ -20,6 +21,8 @@ import { compactConditions } from "../../src/modules/feed/consensus/compact-cond
 import { consensusAt } from "../../src/modules/feed/consensus/consensus";
 import { followingFeed } from "../../src/modules/feed/following/feed";
 import { follow } from "../../src/modules/feed/following/follows";
+import { publicProfileRead } from "../../src/modules/feed/public-web/public-profile";
+import { newUlid } from "../../src/lib/ids";
 import {
   ownProfile,
   profileAtHandle,
@@ -28,8 +31,10 @@ import { searchRunners } from "../../src/modules/feed/following/search";
 import { MIN_RUNNERS } from "../../src/lib/contracts";
 import { locatedEntry } from "./feed-scaling";
 import {
+  makeEntry,
   makeForecast,
   makeItem,
+  makeRun,
   makeUser,
   makeVerifiedUser,
   NOW,
@@ -55,9 +60,10 @@ import {
  * names the indexes it rides on; each was checked once with each of them
  * dropped, and failed.
  *
- * The public profile (`publicProfileRead`, /@handle) is not here: its
- * photo read (`landedCopies`) seeks `entry_photos_screen_status` and so
- * reads every screened photo on the site (#565's report).
+ * The public profile (`publicProfileRead`, /@handle) rides on
+ * `entry_photos_entry_status`, which #565 added: before it, the photo
+ * read (`landedCopies`) sought `entry_photos_screen_status` and read
+ * every passed photo on the site.
  */
 
 function core() {
@@ -147,6 +153,56 @@ describe("a runner's profile beside a thousand other runners", () => {
     );
 
     expect(measured.alone.result).toMatchObject({ kind: "runner" });
+    expectUnmoved(measured);
+  });
+
+  it("publicProfileRead reads the same rows (user_profiles_username_nocase, entry_photos_entry_status)", async () => {
+    const runner = await runnerWithKits(0);
+    await core()
+      .update(userProfiles)
+      .set({ publicProfile: true })
+      .where(eq(userProfiles.userId, runner.userId));
+    // Three PUBLIC kits, each with a published photo: the photo read asks
+    // for several entries at once, which is when the status index won.
+    for (let index = 0; index < 3; index += 1) {
+      const runId = await makeRun({ userId: runner.userId, ...PLACE });
+      const entryId = await makeEntry({
+        userId: runner.userId,
+        runId,
+        audience: "world",
+        createdAt: NOW - index,
+      });
+      const photoId = newUlid();
+      await core()
+        .insert(entryPhotos)
+        .values({
+          id: photoId,
+          entryId,
+          photoKey: `entries/${runner.userId}/${entryId}/${photoId}`,
+          position: 0,
+          screenStatus: "pass",
+        });
+      await core()
+        .insert(publicPhotos)
+        .values({
+          key: `public/${photoId}`,
+          photoId,
+          entryId,
+          userId: runner.userId,
+          createdAt: NOW,
+          publishedAt: NOW,
+        });
+    }
+
+    const measured = await aloneThenBeside(
+      async () => publicProfileRead(runner.handle, false),
+      async (count) => {
+        await seedOtherRunners(count);
+        await profileToTheEnd(runner.userId);
+      },
+    );
+
+    expect(measured.alone.result?.profile.kitCount).toBe(3);
     expectUnmoved(measured);
   });
 

@@ -1120,6 +1120,12 @@ export const runs = /*#__PURE__*/ sqliteTable(
     // Scoped to the user: keys are client-generated, so one user's key must
     // never collide with another's.
     uniqueIndex("runs_idempotency").on(t.userId, t.idempotencyKey),
+    // The hourly weather retry (`retryPendingWeather`) reads only the runs
+    // still waiting for weather, per runner, oldest first (#1566). Partial,
+    // so it holds those few and the read never walks the whole history.
+    index("runs_weather_pending")
+      .on(t.userId, t.startedAt)
+      .where(sql`${t.weatherStatus} = 'pending'`),
   ],
 );
 
@@ -1371,6 +1377,11 @@ export const entryPhotos = /*#__PURE__*/ sqliteTable(
     // users cannot reach the same key. Every other key in this schema is
     // user-scoped because its table has no such parent.
     uniqueIndex("entry_photos_idempotency").on(t.entryId, t.idempotencyKey),
+    // An entry's photos in one screen state: the open web's photo read
+    // (`served`) asks for several entries' passed photos at once, and with
+    // only the two above the planner seeks by status and reads every
+    // passed photo on the site (#565).
+    index("entry_photos_entry_status").on(t.entryId, t.screenStatus),
   ],
 );
 
@@ -1698,6 +1709,9 @@ export const imports = /*#__PURE__*/ sqliteTable(
     // or pushed after it was picked, finds the first and does not fetch it
     // again.
     uniqueIndex("imports_garmin_activity").on(t.userId, t.garminActivityId),
+    // A run's import: the weather retry joins on it (#1566), and without
+    // this SQLite builds an automatic index over every import each time.
+    index("imports_run").on(t.runId),
   ],
 );
 

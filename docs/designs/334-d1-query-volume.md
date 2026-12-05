@@ -42,8 +42,12 @@ rate limiter, and fails nothing.
    gets a test that seeds about 1,000 rows from other runners. It asserts
    `EXPLAIN QUERY PLAN` shows no `SCAN` of a shared table, or that
    `rowsRead` stays within a stated bound. Each test is checked once,
-   by hand, against its index dropped. A missing index stops the lane
-   for a migration number.
+   by hand, against its index dropped. **Found:** the public profile's
+   photo read sought by status and read every passed photo on the site,
+   and the Desk's runner list scanned every account. Migration 0010
+   adds `entry_photos (entry_id, screen_status)` and `user (created_at)`.
+   The Desk's filters and counts still read every account, and fixing
+   that is a code change in 27c's files: #1602.
 3. **Round trips.** `QueryTally` gains `roundTrips`: a bare statement
    counts one, and a whole batch counts one. It is carried through
    `counted-statement.ts`, the `x-d1-queries` header
@@ -64,7 +68,13 @@ rate limiter, and fails nothing.
 
 ## Contract touches
 
-- Schema changes: **none expected** (part 2 may find one; ask first).
+- Schema: core migration **0010**
+  (`add_photo_status_user_created_weather_retry_indexes`). Additive:
+  four indexes. Number from the coordinator. It also carries #1566's two
+  (`runs_weather_pending`, partial on `weather_status = 'pending'`, and
+  `imports_run`) for the hourly weather retry, so that is one migration,
+  not two. D1 honours the partial index with the status bound as a
+  parameter; checked with `EXPLAIN QUERY PLAN` in workerd.
 - Routes, bindings, queues, crons, `.github/workflows/`: **none**.
 - Protected paths: none expected. The new and changed files are already
   in `stryker.conf.json`'s globs.
@@ -88,7 +98,8 @@ rate limiter, and fails nothing.
 
 ## Issues
 
-- Closes: #565.
+- Closes: #565, #1566.
+- Opens: #1602 (the Desk's runner filters and counts).
 
 ## Open questions
 
