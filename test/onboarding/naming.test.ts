@@ -513,7 +513,7 @@ describe("naming before the address is confirmed (design 133, D-113 Q1)", () => 
   it("reads a named model as named, though nothing shared is linked yet", async () => {
     const userId = await unconfirmedCloset(["merino-base"]);
     const row = await firstOffer(userId);
-    const model = `Model${newUlid()}`;
+    const model = uniqueName("Model");
 
     const named = await nameItem(coreDb(), userId, row?.itemId ?? "", {
       brand: "Smartwool",

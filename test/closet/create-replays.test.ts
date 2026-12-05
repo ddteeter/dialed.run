@@ -17,6 +17,7 @@ import {
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { addAccount, keyRowsOf } from "../feed/helpers";
+import { uniqueName } from "../unique-name";
 
 /**
  * A piece's create keeps its key in a row of its own that outlives the
@@ -143,7 +144,7 @@ describe("an Add as the server function makes it", () => {
     // late copy must not make them for a piece that is gone.
     const userId = await runner();
     const key = newUlid();
-    const brand = `Brand${newUlid()}`;
+    const brand = uniqueName("Brand");
     const named = garmentSchema.parse({
       category: "top",
       name: "Rover",
@@ -162,7 +163,7 @@ describe("an Add as the server function makes it", () => {
   it("answers a repeat with the piece the first made, and makes a new one with its product", async () => {
     const userId = await runner();
     const key = newUlid();
-    const brand = `Brand${newUlid()}`;
+    const brand = uniqueName("Brand");
     const named = garmentSchema.parse({
       category: "top",
       name: "Rover",
@@ -190,7 +191,7 @@ describe("an Add as the server function makes it", () => {
     const userId = await runner();
     const key = newUlid();
     const first = await createItemWithProduct(db(), userId, shirt, key);
-    const brand = `Brand${newUlid()}`;
+    const brand = uniqueName("Brand");
     const other = garmentSchema.parse({
       category: "top",
       name: "Rover",
