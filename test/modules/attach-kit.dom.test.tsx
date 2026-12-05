@@ -33,6 +33,7 @@ import { ACTION_PRIMARY, MONO_CLASS, TermsRefusalAnswer } from "../../src/ui";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 import { atWidth, expectBellEnding, withBell } from "./feed-fixtures";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * Any law 8b key (design 321). `expect.any` is typed `any`; `unknown`
@@ -245,7 +246,7 @@ function attach(overrides: Overrides = {}) {
       uploadPhoto={
         overrides.uploadPhoto ?? (() => Promise.resolve({ key: "k" }))
       }
-      renderPhotoStep={overrides.renderPhotoStep}
+      renderPhotoStep={overrides.renderPhotoStep ?? keepAsPicked}
       renderAddPiece={overrides.renderAddPiece ?? noAdd}
     />
   );
@@ -676,6 +677,7 @@ describe("AttachKit: most likely", () => {
             attachKit={() => Promise.resolve({ entryId: "01NEW" })}
             uploadPhoto={() => Promise.resolve({ key: "k" })}
             renderAddPiece={noAdd}
+            renderPhotoStep={keepAsPicked}
           />
         </>
       );
@@ -1935,20 +1937,6 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
-  it("keeps a picked photo as it is when there is no step", async () => {
-    const user = userEvent.setup();
-    await renderWithRouter(attach());
-
-    await user.upload(photoInput(), jpeg("plain.jpg"));
-
-    await waitFor(() => {
-      expect(thumbnails()).toHaveLength(1);
-    });
-    expect(createObjectURL).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "plain.jpg" }),
-    );
-  });
-
   it("refuses a type the server would, on the well's field message", async () => {
     const user = userEvent.setup({ applyAccept: false });
     const recording = recordingStep();
@@ -2595,6 +2583,7 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
           attachKit={() => Promise.resolve({ entryId: "01NEW" })}
           uploadPhoto={() => Promise.resolve({ key: "k" })}
           renderAddPiece={noAdd}
+          renderPhotoStep={keepAsPicked}
         />
       );
     }

@@ -11,6 +11,7 @@ import {
   formatTempRange,
 } from "../../src/lib/contracts/thermal";
 import { carriedSince } from "../ui/carry-spy";
+import { keepAsPicked } from "../photo-steps";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -66,6 +67,7 @@ function renderForm(overrides: Partial<GarmentFormProps> = {}) {
     photo: {
       upload: () => Promise.resolve({ ok: true }),
       remove: () => Promise.resolve(),
+      renderStep: keepAsPicked,
     },
     ...overrides,
   };

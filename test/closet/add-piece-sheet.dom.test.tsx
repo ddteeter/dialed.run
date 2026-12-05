@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AddPieceInSheet } from "../../src/modules/closet/components/AddPieceSheet";
 import type { AddPieceProps } from "../../src/modules/closet/components/AddPiece";
 import { withBell } from "../modules/feed-fixtures";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * F in a sheet over A2 with an empty closet (#1106): the closet's add in
@@ -32,6 +33,7 @@ function renderInSheet(isOpen = true) {
           photo: {
             upload: () => Promise.resolve({ ok: true }),
             remove: () => Promise.resolve(),
+            renderStep: keepAsPicked,
           },
         }}
       />,

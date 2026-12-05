@@ -340,7 +340,7 @@ interface GarmentPhoto {
   /**
   W3's blur, composed by the route — see `usePhotoPick`.
   */
-  renderStep?: PhotoStep | undefined;
+  renderStep: PhotoStep;
 }
 
 /**

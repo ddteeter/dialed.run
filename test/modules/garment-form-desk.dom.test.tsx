@@ -6,6 +6,7 @@ import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { itemView, wardrobeItem } from "./closet-fixtures";
 import { renderWithRouter } from "./run-fixtures";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * F's frame: the heading and the way back it is handed, round 26 #10's
@@ -35,6 +36,7 @@ function renderForm(overrides: Partial<GarmentFormProps> = {}) {
       photo={{
         upload: () => Promise.resolve({ ok: true }),
         remove: () => Promise.resolve(),
+        renderStep: keepAsPicked,
       }}
       {...overrides}
     />,
@@ -125,6 +127,7 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
         photo={{
           upload: () => Promise.resolve({ ok: true }),
           remove: () => Promise.resolve(),
+          renderStep: keepAsPicked,
         }}
         rail={{
           nearby: { tops: five },
@@ -395,6 +398,7 @@ async function refuseThePhoto(overrides: Partial<GarmentFormProps>) {
     photo: {
       upload: () => Promise.resolve({ ok: false, error: "Too big." }),
       remove: () => Promise.resolve(),
+      renderStep: keepAsPicked,
     },
     ...overrides,
   });
@@ -456,7 +460,11 @@ describe("GarmentForm, saved with its photo refused", () => {
       .mockReturnValueOnce(retry.promise);
     const { onSaved } = renderForm({
       initial: { name: "Harrier" },
-      photo: { upload, remove: () => Promise.resolve() },
+      photo: {
+        upload,
+        remove: () => Promise.resolve(),
+        renderStep: keepAsPicked,
+      },
     });
 
     await user.upload(fileInput(), png());

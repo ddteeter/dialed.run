@@ -12,6 +12,7 @@ import {
   neutralColorNames,
 } from "../../src/lib/contracts";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
+import { keepAsPicked } from "../photo-steps";
 
 const formProps = {
   heading: "Add a garment",
@@ -24,6 +25,7 @@ const formProps = {
   photo: {
     upload: () => Promise.resolve({ ok: true as const }),
     remove: () => Promise.resolve(),
+    renderStep: keepAsPicked,
   },
 };
 

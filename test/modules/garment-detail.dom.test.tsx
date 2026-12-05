@@ -22,6 +22,7 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { bracketed } from "../ui/bracketed";
 import { drawnText, saidText } from "./spoken-text";
+import { keepAsPicked } from "../photo-steps";
 
 type Props = ComponentProps<typeof GarmentDetail>;
 type Detail = Props["detail"];
@@ -111,6 +112,7 @@ function garment({
       remove={deleted}
       uploadPhoto={uploads}
       removePhoto={nothing}
+      renderPhotoStep={keepAsPicked}
       {...props}
     />
   );
@@ -414,7 +416,7 @@ describe("GarmentDetail: the photo", () => {
   });
 
   it("opens no step when the picker is dismissed", async () => {
-    const step = vi.fn<NonNullable<Props["renderPhotoStep"]>>();
+    const step = vi.fn<Props["renderPhotoStep"]>();
     await renderWithRouter(
       garment({
         overrides: photographed(),
