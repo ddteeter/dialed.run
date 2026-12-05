@@ -354,9 +354,20 @@ function RequestHead({
           </>
         )}
       </span>
-      <span className="sr-only">{requestHeard(request)}</span>
+      <span id={requestHeardId(request.id)} className="sr-only">
+        {requestHeard(request)}
+      </span>
     </>
   );
+}
+
+/**
+ * The id of a request's heard head, which each of its decisions is
+ * described by (#1125): three buttons on every request, and a Take it down
+ * on the Takedown form above, are told apart by what they act on.
+ */
+function requestHeardId(requestId: string): string {
+  return `removal-request-${requestId}-heard`;
 }
 
 /**
@@ -553,6 +564,7 @@ function RequestActions({
       <button
         ref={declinedFrom.ref}
         type="button"
+        aria-describedby={requestHeardId(request.id)}
         className={`target ${QUIET_PILL}`}
         onClick={() => {
           setAsking("decline");
@@ -563,6 +575,7 @@ function RequestActions({
       <button
         ref={blockedFrom.ref}
         type="button"
+        aria-describedby={requestHeardId(request.id)}
         className={`target ${QUIET_PILL}`}
         onClick={() => {
           setAsking("block");
@@ -791,6 +804,7 @@ function RemoveForm({
           label="Take it down"
           pendingLabel="Taking it down"
           pending={form.pending}
+          describedBy={requestHeardId(requestId)}
         />
         {children}
       </div>

@@ -166,15 +166,19 @@ function DeskBarSignOut({
       onClick={() => {
         void control.run();
       }}
-      className={`target cursor-pointer border-none bg-transparent px-1 ${MONO_CLASS.xs} text-ink underline underline-offset-4`}
+      className={`target cursor-pointer border-none bg-transparent p-0 ${MONO_CLASS.xs} text-ink underline underline-offset-4`}
     >
+      {/* Not reserved, and no side padding: SIGN OUT ends on the bar's
+          right edge (R55·194, #1137 DESK-05) and sits right after
+          OPERATOR · (R2-DESK-12a). Held room for "Signing out" had to go
+          on one side of the word or the other, 46px short of the edge.
+          In flight it grows leftward, the bar's edge holding it, and the
+          page leaves at once. */}
       <PendingLabel
         label="Sign out"
         pendingLabel="Signing out"
         pending={control.pending}
-        // Start, so the room held for "Signing out" sits at the bar's
-        // edge and not between OPERATOR · and the label (R2-DESK-12a).
-        align="start"
+        isReserved={false}
       />
     </button>
   );

@@ -66,7 +66,7 @@ export function NowGoRun({
           a third between 720 and 1040 (#703 R2-ONB-03). */}
       <div
         data-part="close-band"
-        className="-mx-6 -mt-8 flex flex-col gap-3 bg-failure px-6 pb-6 pt-4 text-accent-ink wide:mx-0 wide:mt-0 wide:px-5"
+        className="-mx-5 -mt-8 flex flex-col gap-3 bg-failure px-5 pb-6 pt-4 text-accent-ink wide:mx-0 wide:mt-0 wide:px-5"
       >
         <Steps />
         <h1 className="m-0 font-display text-display uppercase">Now go run.</h1>

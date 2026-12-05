@@ -96,9 +96,9 @@ describe("K's header", () => {
     const header = heading.closest("header");
     expect(header).toHaveAttribute("data-ground", "ink-until-wide");
     expect(header).toHaveClass(
-      "-mx-6",
+      "-mx-5",
       "-mt-8",
-      "px-6",
+      "px-5",
       "bg-ground",
       "wide:mx-0",
       "wide:mt-0",

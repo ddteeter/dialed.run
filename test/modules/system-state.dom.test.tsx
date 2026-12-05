@@ -101,9 +101,13 @@ describe("X1 · not found", () => {
       "wide:pt-24",
     );
     expect(state()?.parentElement).toHaveClass("mx-auto", "max-w-column");
-    // The column's own 24 inside it from 720, so the body starts where
-    // every other column's does (#697 R2-SHELL-09).
-    expect(state()?.parentElement).toHaveClass("wide:px-6");
+    // No gutter of the column's own (R57·263, #1139 SHELL-02): the body
+    // starts where every signed-in column's does.
+    expect(
+      state()
+        ?.parentElement?.className.split(" ")
+        .filter((name) => name.includes("px-")),
+    ).toEqual([]);
     expect(state()?.parentElement?.parentElement).toBe(main);
     const logIn = within(main).getByRole("link", { name: "Log in" });
     expect(logIn).toHaveAttribute("href", "/auth/login");
@@ -230,6 +234,138 @@ describe("X2 · loader failed", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Didn't load" }),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * Whether the page had hydrated before X2 mounted: true when a client
+ * navigation reached it, absent on a page loaded whole.
+ */
+function arriveBy(how: "navigation" | "load"): void {
+  if (how === "navigation") {
+    document.documentElement.dataset.hydrated = "true";
+  } else {
+    delete document.documentElement.dataset.hydrated;
+  }
+}
+
+/**
+ * Renders a page at a path a tab owns by pattern (You owns
+ * `/account/$section`), and says which tabs are lit.
+ */
+async function litUnderYou(element: ReactElement): Promise<string[]> {
+  const rootRoute = createRootRoute({ component: () => element });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/account/nope"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  return [...document.querySelectorAll("[aria-current='true']")].map(
+    (tab) => tab.textContent,
+  );
+}
+
+describe("X1 marks no tab (R62·361.3)", () => {
+  it("lights no tab, in either bar, under a path You owns", async () => {
+    expect(await litUnderYou(<NotFoundState signedIn />)).toEqual([]);
+    expect(document.querySelector("[data-slot='tab-indicator']")).toBeNull();
+  });
+
+  it("where any other screen on that path lights You in both bars", async () => {
+    expect(
+      await litUnderYou(
+        <LoaderFailedState
+          signedIn
+          message="Our end failed."
+          onRetry={vi.fn()}
+        />,
+      ),
+    ).toEqual(["You", "You"]);
+    expect(
+      document.querySelector("[data-slot='tab-indicator']"),
+    ).not.toBeNull();
+  });
+});
+
+describe("X2 · heard (#1121, owner 2026-12-03)", () => {
+  it("names the screen in its heading, and does not say the kicker twice", async () => {
+    arriveBy("load");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Closet didn't load" }),
+    ).toHaveClass("sr-only");
+    const band = state()?.querySelector("[data-part='failure-band']");
+    const kicker = within(band as HTMLElement).getByText("Didn't load");
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    // The message stays readable, and Try again with it.
+    expect(
+      within(band as HTMLElement).getByText(
+        "Our end failed. Your closet is fine.",
+      ),
+    ).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("says which screen did not load after a client navigation", async () => {
+    arriveBy("navigation");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    await screen.findByText("Closet didn't load.", {
+      selector: "[role='status']",
+    });
+    // Said once, in the shell's one region.
+    expect(
+      screen
+        .getAllByRole("status")
+        .map((region) => region.textContent)
+        .filter((said) => said !== ""),
+    ).toEqual(["Closet didn't load."]);
+  });
+
+  it("says the kicker alone for a screen with no title", async () => {
+    arriveBy("navigation");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        message="Our end failed."
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText("Didn't load.", { selector: "[role='status']" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing in the status on a page loaded whole, read from its heading", async () => {
+    arriveBy("load");
+    await renderAt(
+      <LoaderFailedState
+        signedIn
+        title="Closet"
+        message="Our end failed. Your closet is fine."
+        onRetry={vi.fn()}
+      />,
+    );
+    // Layout's own effect has stamped the page hydrated by now.
+    await waitFor(() => {
+      expect(document.documentElement.dataset.hydrated).toBe("true");
+    });
+    expect(
+      screen.getAllByRole("status").map((region) => region.textContent),
+    ).toEqual(screen.getAllByRole("status").map(() => ""));
   });
 });
 

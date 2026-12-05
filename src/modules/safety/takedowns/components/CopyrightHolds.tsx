@@ -68,9 +68,13 @@ export function CopyrightHolds({
   // What a settled row answered: the row has gone, so the list says it.
   const [said, setSaid] = useState("");
   if (holds.length === 0) return undefined;
+  // Drawn, and heard once (#1123): the region beside it keeps the same
+  // words, so a reader in browse mode does not meet them twice. The whole
+  // paragraph is hidden, not a `Drawn` inside it, which left an empty
+  // "paragraph" to read in browse mode.
   const saidLine =
     said === "" ? undefined : (
-      <p data-part="holds-said" className="m-0 text-body">
+      <p data-part="holds-said" aria-hidden="true" className="m-0 text-body">
         {said}
       </p>
     );
@@ -398,7 +402,9 @@ function CaseOver({
       role="alertdialog"
       aria-label={end.confirm}
       data-part="case-over-confirm"
-      className="flex flex-col gap-3 border-t border-hairline pt-3"
+      // No rule of its own: it asks inside the hold's bar, which already
+      // draws one, so two ran parallel (#1137 DESK-02).
+      className="flex flex-col gap-3"
     >
       <p className="m-0 text-body text-ink">{end.confirm}</p>
       <HoldAction

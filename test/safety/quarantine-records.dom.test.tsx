@@ -128,12 +128,17 @@ describe("QuarantineRecords", () => {
     expect(name?.lastElementChild?.textContent).toBe("photo · p1 Quarantine");
     expect(name).toHaveClass("font-mono", "text-mono-sm", "text-ink");
     expect(name).not.toHaveClass("text-hiviz-text");
-    // A hairline above its form, as above a queue card's bar.
-    expect(record?.querySelector("form")).toHaveClass(
+    // A hairline above its form, as above a queue card's bar, edge to
+    // edge on a wrapper, since the form keeps to the column (#1137).
+    const form = record?.querySelector("form");
+    expect(form?.parentElement).toHaveAttribute("data-part", "record-bar");
+    expect(form?.parentElement).toHaveClass(
+      "-mx-4",
       "border-t",
-      "border-hairline",
+      "px-4",
       "pt-3",
     );
+    expect(form).not.toHaveClass("border-t");
   });
 
   it("records the report and shows the year it now runs to", async () => {

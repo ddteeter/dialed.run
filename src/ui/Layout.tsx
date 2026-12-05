@@ -38,12 +38,25 @@ import { useHydrated } from "./use-hydrated";
 export function Layout({
   children,
   bell,
-}: Readonly<{ children: ReactNode; bell?: ReactNode }>) {
+  said,
+  lightsNoTab,
+}: Readonly<{
+  children: ReactNode;
+  bell?: ReactNode;
+  /**
+  For a not-found page: neither bar marks a tab, whatever the path (R62·361.3, "Never").
+  */
+  lightsNoTab?: boolean | undefined;
+  /**
+  One sentence for the status region once the screen has arrived: X2's "Closet didn't load." after a client navigation (#1121).
+  */
+  said?: string | undefined;
+}>) {
   useHydrated();
 
   return (
     <div className="flex min-h-dvh flex-col bg-ground text-ink">
-      <TopBar bell={bell} />
+      <TopBar bell={bell} lightsNoTab={lightsNoTab} />
       {/* DS4: "content max 1180 inside SPACE[6] gutters" — the page
           measure lives here rather than on each screen, so a reflowed
           column left-aligns inside the page rather than against the
@@ -62,8 +75,8 @@ export function Layout({
             have above every screen is gone. */}
         <BellProvider value={bell}>{children}</BellProvider>
       </main>
-      <TabBar />
-      <SlowRouteStatus />
+      <TabBar lightsNoTab={lightsNoTab} />
+      <SlowRouteStatus said={said} />
     </div>
   );
 }
@@ -77,8 +90,14 @@ export function Layout({
  * the destination's, since the router moves the location before the
  * screen arrives — and a destination no tab owns says nothing, which is
  * the same "never lie about where you are" rule the indicator keeps.
+ *
+ * Once the screen has arrived the region says what the screen hands it,
+ * so a load that failed after "Loading Closet." is not followed by
+ * silence (#1121).
  */
-function SlowRouteStatus() {
+function SlowRouteStatus({
+  said = "",
+}: Readonly<{ said: string | undefined }>) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -88,7 +107,7 @@ function SlowRouteStatus() {
 
   return (
     <span role="status" className="sr-only">
-      {isSlow && label !== undefined ? `Loading ${label}.` : ""}
+      {isSlow && label !== undefined ? `Loading ${label}.` : said}
     </span>
   );
 }

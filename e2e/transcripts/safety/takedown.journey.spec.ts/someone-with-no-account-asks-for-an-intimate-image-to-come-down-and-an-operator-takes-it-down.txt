@@ -4,8 +4,6 @@ dialed.run
 Desk
 @desk_operator, Operator
 button, Sign out
-Sign out
-end of button, Sign out
 end of banner
 navigation, Desk
 list
@@ -75,11 +73,11 @@ Intimate means nudity or sexual content (# U.S.C. § #). If it isn't, decline, a
 end of paragraph
 form
 status
-button, Take it down
+button, Take it down, link. From the takedown form.
 Take it down
-end of button, Take it down
-button, Decline
-button, Block and decline all
+end of button, Take it down, link. From the takedown form.
+button, Decline, link. From the takedown form.
+button, Block and decline all, link. From the takedown form.
 end of form
 end of listitem, level 1, position 1, set size 1
 end of list

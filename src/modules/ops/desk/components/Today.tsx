@@ -182,7 +182,9 @@ const PILL =
   "cursor-pointer rounded-pill border border-hairline-2 px-4 py-2 text-ink";
 const PILL_UNAVAILABLE =
   "cursor-default rounded-pill border border-hairline px-4 py-2 text-muted";
-const BARE = "cursor-pointer px-2 py-2 text-muted";
+// No side padding: wrapped under the pills on a phone, Drop's word starts
+// on the row's edge, not 8 in (#1137 DESK-06). `target` keeps its 44.
+const BARE = "cursor-pointer py-2 text-muted";
 
 type Retry = (input: {
   data: { id: string; step: "again" | "extract" };

@@ -105,7 +105,16 @@ function BarLauncher({
  */
 const LAUNCH_LABEL = "Log a run";
 
-export function TopBar({ bell }: Readonly<{ bell?: ReactNode }>): JSX.Element {
+export function TopBar({
+  bell,
+  lightsNoTab = false,
+}: Readonly<{
+  bell?: ReactNode;
+  /**
+  A not-found page marks no tab, whatever its path (R62·361.3).
+  */
+  lightsNoTab?: boolean | undefined;
+}>): JSX.Element {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -113,7 +122,7 @@ export function TopBar({ bell }: Readonly<{ bell?: ReactNode }>): JSX.Element {
   // is CSS, not a mount — so its effect is the one writer, and two bars
   // reading one memory is what stops the hidden one remembering a
   // different tab than the visible one across a resize.
-  const active = tabToLight(pathname, bar.lastOnTab);
+  const active = lightsNoTab ? undefined : tabToLight(pathname, bar.lastOnTab);
   const { isSlow } = useSlowRoute();
 
   return (

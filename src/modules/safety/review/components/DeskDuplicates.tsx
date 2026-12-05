@@ -86,14 +86,23 @@ function HeaderCount({ report }: Readonly<{ report: DuplicatesReport }>) {
   );
 }
 
+/**
+ * One probable product: 197's card, RADIUS.card, as every Desk row that
+ * stands alone (R62·361.1, superseding D2's square). The brand wraps;
+ * the count is one token and never breaks inside its brackets (#1137
+ * DESK-03, R46·110(h)).
+ */
 function GroupCard({ group }: Readonly<{ group: DuplicateGroup }>) {
   return (
-    <li className="flex flex-col gap-3 border border-hairline bg-panel p-4">
+    <li className="flex flex-col gap-3 rounded-card border border-hairline bg-panel p-4">
       <h2 className="m-0 flex items-baseline justify-between gap-3">
         <Mono step="xs" className="min-w-0 text-muted wrap-anywhere">
           {group.brand}
         </Mono>
-        <Bracketed step="xs" className="text-hiviz-text">
+        <Bracketed
+          step="xs"
+          className="shrink-0 whitespace-nowrap text-hiviz-text"
+        >
           {counted(group.pieces, "piece", "pieces")}
         </Bracketed>
       </h2>

@@ -811,6 +811,7 @@ export function FailureBand({
   state = "failed",
   children,
   isHeard = false,
+  isKickerUnheard = false,
 }: Readonly<{
   kicker: string;
   message: string;
@@ -847,6 +848,11 @@ export function FailureBand({
    * does, and come back when it moves on. Try again is never hidden.
    */
   isHeard?: boolean | undefined;
+  /**
+   * Whether the page's heading already says the kicker, as X2's "Closet
+   * didn't load" does (#1121): drawn, and not said twice.
+   */
+  isKickerUnheard?: boolean | undefined;
 }>): JSX.Element {
   return (
     <div
@@ -854,7 +860,7 @@ export function FailureBand({
       data-state={state}
       className="flex flex-col items-start gap-3 border border-ink p-4"
     >
-      <Mono step="xs" isUnheard={isHeard}>
+      <Mono step="xs" isUnheard={isHeard || isKickerUnheard}>
         {kicker}
       </Mono>
       <Drawn isHeard={isHeard} className="text-body">
@@ -1250,6 +1256,7 @@ export function SubmitButton({
   ref,
   tone = "action",
   off,
+  describedBy,
 }: Readonly<{
   /**
   Words, or a `Spoken` measure: R2b's "Set 41–50° and dry".
@@ -1271,14 +1278,24 @@ export function SubmitButton({
    * form's handler is what holds the press (bulk paste at 100 drafts).
    */
   off?: Readonly<{ describedBy: string }> | undefined;
+  /**
+   * The id of what this press acts on, where the label alone is the same
+   * word as another on the page: a removal request's head (#1125).
+   */
+  describedBy?: string | undefined;
 }>): JSX.Element {
+  const described = [off?.describedBy, describedBy].filter(
+    (id) => id !== undefined,
+  );
   return (
     <button
       ref={ref}
       type="submit"
       {...inFlight(pending)}
       aria-disabled={pending || off !== undefined || undefined}
-      aria-describedby={off?.describedBy}
+      aria-describedby={
+        described.length === 0 ? undefined : described.join(" ")
+      }
       className={`target text-body ${SUBMIT_TONE[tone]} ${
         pending ? "cursor-default" : "cursor-pointer"
       }`}

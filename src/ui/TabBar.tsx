@@ -96,11 +96,18 @@ const RESTING_LABEL_CLASS =
  * sliding is *this* bar's, because equal columns make it free. The top
  * bar's four natural-width links carry a static underline.
  */
-export function TabBar() {
+export function TabBar({
+  lightsNoTab = false,
+}: Readonly<{
+  /**
+  A not-found page marks no tab, whatever its path (R62·361.3).
+  */
+  lightsNoTab?: boolean | undefined;
+}>) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const active = tabToLight(pathname, bar.lastOnTab);
+  const active = lightsNoTab ? undefined : tabToLight(pathname, bar.lastOnTab);
   const { isSlow } = useSlowRoute();
 
   useEffect(() => {

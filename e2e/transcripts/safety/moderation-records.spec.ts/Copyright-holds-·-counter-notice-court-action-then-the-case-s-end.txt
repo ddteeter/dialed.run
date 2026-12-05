@@ -4,8 +4,6 @@ dialed.run
 Desk
 @desk_operator, Operator
 button, Sign out
-Sign out
-end of button, Sign out
 end of banner
 navigation, Desk
 list
@@ -91,9 +89,6 @@ end of status
 heading, Copyright holds · #, level 2
 Copyright holds · #
 end of heading, Copyright holds · #, level 2
-paragraph
-Case over. It is back.
-end of paragraph
 heading, Quarantine, #, level 2
 Quarantine, #
 end of heading, Quarantine, #, level 2
