@@ -36,6 +36,8 @@ import { emailDebt } from "../../email";
 import { countLimit, limitAllowed, limitClaimOf } from "../../ops/limits";
 import { viewerZone } from "../../notifications";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { purgePublicPagesFor } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { settleOwedEmail } from "../../ops/owed-email";
@@ -73,6 +75,11 @@ export interface DeletionRequest {
   When this request's session was made, in epoch seconds.
   */
   readonly signedInAt: number;
+  /**
+   * The sheet's press (law 8b, design 325): minted when the sheet opens,
+   * resent by every retry of it.
+   */
+  readonly idempotencyKey: string;
 }
 
 export interface DeletionEffects extends OwedMail {
@@ -142,11 +149,35 @@ async function refusal(
 }
 
 /**
+ * A repeat of a deletion press, which writes nothing: the date its key
+ * names while the runner's pending request still has it, or refused when
+ * it was kept since. A key the batch found and this read does not (its
+ * account went in between) is refused too.
+ */
+async function repeatedRequest(
+  db: Db,
+  userId: string,
+  keptDate: string | undefined,
+): Promise<DeletionResult> {
+  const pending = await pendingDeletionOf(db, userId);
+  // The key names the date as text; no key reads as NaN, which no date is.
+  const purgeAfter = Number(keptDate);
+  if (pending?.purgeAfter !== purgeAfter) throw changedSinceLoaded();
+  return { status: "scheduled", purgeAfter };
+}
+
+/**
  * Ask for the account to be deleted. A second request keeps the first
  * one's date: the claim is written once, and the email says the date the
  * claim holds. Each request counts one "delete scheduled" email; past
  * `DELETION_NOTICES_PER_DAY` the deletion is scheduled all the same and
  * no email is owed or sent.
+ *
+ * **A repeat of a press** (#1409, design 325), after its password is
+ * proved again, answers the date its key kept while the request still has
+ * it, and writes nothing. Once that request was kept (or kept and asked
+ * for again, a new week) it is refused (`changedSinceLoaded`): a late copy
+ * of the press never schedules the deletion of an account kept since.
  */
 export async function requestAccountDeletion(
   db: PrimaryCoreDb,
@@ -157,6 +188,13 @@ export async function requestAccountDeletion(
   const refused = await refusal(db, request, now);
   if (refused !== undefined) return refused;
   const { userId } = request;
+  const keyed = {
+    userId,
+    kind: "deletion",
+    key: request.idempotencyKey,
+  } as const;
+  const answered = await keyedTarget(db, keyed);
+  if (answered !== undefined) return repeatedRequest(db, userId, answered);
   const existing = await pendingDeletionOf(db, userId);
   const purgeAfter = existing?.purgeAfter ?? now + DELETION_GRACE_S;
   const day = deletionDay(purgeAfter, await viewerZone(db, userId));
@@ -172,7 +210,8 @@ export async function requestAccountDeletion(
     ),
   );
   const mine = eq(accountDeletions.userId, userId);
-  const written = await db.batch([
+  const askedFor = { targetId: String(purgeAfter), while: sql`1` };
+  const made = await runGuarded(db, [
     // batch-unguarded -- a runner who already asked keeps that row and its
     // date, read above; what follows is owed again under the same key
     db
@@ -197,10 +236,16 @@ export async function requestAccountDeletion(
       },
       now,
     ),
+    // The press's key, naming the date it asked for: a copy of it racing
+    // past the read above misses here, and the whole batch with it.
+    ...guarded(db, keyRow(db, { ...keyed, ...askedFor }), "deletion-key"),
   ]);
+  if (!made.ok) {
+    return repeatedRequest(db, userId, await keyedTarget(db, keyed));
+  }
   // The fast path sends from the debt in hand, so the count's verdict
   // decides it as well as the row.
-  if (limitClaimOf("deletion-notice", written[2]).isAllowed) {
+  if (limitClaimOf("deletion-notice", made.results[2]).isAllowed) {
     effects.keepAlive(effects.settle(db, debt, effects.report));
   }
   // Everything public of the runner's carries their tag: one purge.

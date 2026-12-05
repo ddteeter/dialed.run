@@ -7,7 +7,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 import { coreDb, env, primaryCoreDb, waitUntil } from "../../env";
-import { accountDeletionInput } from "../../lib/contracts";
 import {
   blockedRegionOf,
   isFromBlockedRegion,
@@ -45,6 +44,7 @@ import { confirmDeletionLink, readDeletionLanding } from "./data/deletion-link";
 import {
   acceptTermsInput,
   accessConfirmInput,
+  accountDeletionPress,
   changeEmailPress,
   claimUsernamePress,
   keepMyAccountInput,
@@ -454,13 +454,14 @@ export const requestExportFn = createServerFn({ method: "POST" })
  * fresh Google sign-in for an account with none.
  */
 export const requestDeletionFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => accountDeletionInput.parse(data))
+  .validator((data: unknown) => accountDeletionPress.parse(data))
   .handler(async ({ data }) =>
     requestAccountDeletion(
       primaryCoreDb(),
       {
         ...(await requireSignedInSince()),
         currentPassword: data.currentPassword,
+        idempotencyKey: data.idempotencyKey,
         checkPassword: checkCurrentPassword,
       },
       deletionEffectsFromEnv(),

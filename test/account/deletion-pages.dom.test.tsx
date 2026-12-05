@@ -26,6 +26,7 @@ import {
 import { proseDayLabel } from "../../src/lib/dates";
 import type { ViewerZone } from "../../src/lib/dates";
 import { nowSeconds } from "../../src/lib/now";
+import { ulidSchema } from "../../src/lib/ids";
 import { DeleteAccount } from "../../src/modules/account/data/components/DeleteAccount";
 import {
   Leaving,
@@ -68,7 +69,7 @@ function deleteRow(
 ) {
   const request = vi.fn<
     (input: {
-      data: { currentPassword?: string | undefined };
+      data: { currentPassword?: string | undefined; idempotencyKey: string };
     }) => Promise<DeletionResult>
   >(() =>
     Promise.resolve(
@@ -215,9 +216,10 @@ describe("DeleteAccount (U1's last row)", () => {
     await waitFor(() => {
       expect(onScheduled).toHaveBeenCalledWith(1_760_000_000);
     });
-    expect(request).toHaveBeenCalledWith({
-      data: { currentPassword: "pw-1" },
-    });
+    const sent = request.mock.calls[0]?.[0].data;
+    expect(sent?.currentPassword).toBe("pw-1");
+    // The press's key (#1409), so a late copy after Keep schedules nothing.
+    expect(ulidSchema.safeParse(sent?.idempotencyKey).success).toBe(true);
     expect(within(sheet).getByRole("status")).toHaveTextContent(
       "Deletion scheduled.",
     );
@@ -250,6 +252,33 @@ describe("DeleteAccount (U1's last row)", () => {
       await within(sheet).findAllByText(CURRENT_PASSWORD_WRONG),
     ).not.toHaveLength(0);
     expect(onScheduled).not.toHaveBeenCalled();
+  });
+
+  it("sends the same key again when the press is made again after a refusal", async () => {
+    const { view, user, request } = deleteRow({
+      result: { status: "wrong-password" },
+    });
+    await view;
+    const sheet = await openSheet(user);
+    const field = within(sheet).getByLabelText("Current password");
+    const press = within(sheet).getByRole("button", {
+      name: "Delete my account",
+    });
+    await user.type(field, "nope");
+    await user.click(press);
+    await within(sheet).findAllByText(CURRENT_PASSWORD_WRONG);
+    await user.clear(field);
+    await user.type(field, "pw-1");
+
+    await user.click(press);
+
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+    const [first, second] = request.mock.calls.map(
+      ([input]) => input.data.idempotencyKey,
+    );
+    expect(second).toBe(first);
   });
 
   it.each([
@@ -328,7 +357,10 @@ describe("DeleteAccount (U1's last row)", () => {
     // Focusable by script only: a group is not a tab stop.
     expect(group).toHaveAttribute("tabindex", "-1");
     expect(reauth).toHaveAttribute("id", "reauth-message");
-    expect(request).toHaveBeenCalledWith({ data: {} });
+    // Its key, and no password field at all.
+    expect(Object.keys(request.mock.calls[0]?.[0].data ?? {})).toStrictEqual([
+      "idempotencyKey",
+    ]);
     expect(onScheduled).not.toHaveBeenCalled();
   });
 

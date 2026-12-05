@@ -66,9 +66,14 @@ import {
   resolveProduct,
 } from "../products";
 import { claimLimit, type SendClaim } from "../ops/limits";
-import { garmentKeyKept, keyRow, keyedTarget } from "../ops/create-keys";
+import {
+  answeredRow,
+  garmentKeyKept,
+  keyRow,
+  keyedRow,
+  keyedTarget,
+} from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
-import { changedSinceLoaded } from "../../lib/seen-revision";
 import { normalizeIdentity } from "../../lib/normalize";
 import type { ProductAttributeDefaults, ProductComposition } from "../products";
 import { ownedBy } from "../../lib/sql/owned";
@@ -346,59 +351,29 @@ function itemValues(
 
 /**
  * The piece a key made, for a press that repeats it: refused when the
- * piece has gone since (the page it came from is out of date), since there
- * is nothing to answer with.
+ * piece has gone since (`answeredRow`).
  */
 export async function answeredBy(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string | undefined,
 ): Promise<WardrobeItemRow> {
-  // A key the batch found and this read does not (its account went in
-  // between) reads `IS NULL`, which no piece is: refused like a gone one.
-  const none = sql`NULL`;
-  const [piece] = await db
-    .select()
-    .from(wardrobeItems)
-    .where(
-      and(
-        eq(wardrobeItems.userId, userId),
-        sql`${wardrobeItems.id} IS ${itemId ?? none}`,
-      ),
-    )
-    .limit(1);
-  if (piece === undefined) throw changedSinceLoaded();
-  return piece;
+  return answeredRow(db, wardrobeItems, userId, itemId);
 }
 
 /**
- * The runner's piece a save's key made, if one has: named by the key's own
- * row (design 325), or, for a piece made before the keys moved there, by
- * the key on the piece. Refused when the key made a piece that has gone
- * since; nothing for a key that made none.
+ * The runner's piece a save's key made, if one has (`keyedRow`).
  */
 export async function keyedItem(
   db: PrimaryCoreDb,
   userId: string,
   idempotencyKey: string,
 ): Promise<WardrobeItemRow | undefined> {
-  const target = await keyedTarget(db, {
+  return keyedRow(db, wardrobeItems, {
     userId,
     kind: "garment",
     key: idempotencyKey,
   });
-  if (target !== undefined) return answeredBy(db, userId, target);
-  const [made] = await db
-    .select()
-    .from(wardrobeItems)
-    .where(
-      and(
-        eq(wardrobeItems.userId, userId),
-        eq(wardrobeItems.idempotencyKey, idempotencyKey),
-      ),
-    )
-    .limit(1);
-  return made;
 }
 
 /**

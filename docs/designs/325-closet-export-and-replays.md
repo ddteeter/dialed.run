@@ -151,6 +151,43 @@ saw and lands `WHERE <field> = <seen>`, refused with
   (closet's drafts) and closet's `inputs.ts` for the named validator
   `garmentPhotoFrom` (`test/architecture/verification-class.test.ts`).
 
+### PR 3 (the rest of #1409), on #1510
+
+- **Delete account** takes an `idempotencyKey` (kind `deletion`),
+  minted when the sheet mounts and merged into the press, so the shared
+  `accountDeletionInput` the sheet validates stays as it is; the server
+  parses it extended with the key. The key is answered after the
+  password check, so every press still proves the password. Its target
+  is the request's `purgeAfter`: a repeat is answered with that date
+  while the pending deletion still has it, and refused
+  (`changedSinceLoaded()`) once it was kept, or kept and asked for
+  again, so a late copy after Keep schedules nothing.
+- **Manual run** requires its key (kind `run`, target the run); the
+  form already sends one. **A run file and a Garmin import** share one
+  kind, `run_import` (target the import): both make their row through
+  `startImport`, whose `imports.idempotency_key` is already one key
+  space, so two kinds would split a space the table holds as one. A
+  copy that loses the race takes its R2 object back, as a failed
+  insert does. A Garmin activity already imported still answers first,
+  so two presses for one activity import it once.
+- **Keep on delete.** `deleteRuns` keeps the keys of the named runs and
+  of their uploads (`runKeysKept` in `ops/create-keys`, one call that
+  returns both inserts) in the batch that deletes them. **Never on the
+  purge path**: `deleteRuns(…, "all")` and `deleteRunsThrough` keep
+  nothing, by construction rather than by the purge's order, since the
+  purge forgets the runner and no key row naming them may survive it
+  (coordinator, 2026-12-03; tested).
+- **As built.** The read a repeat answers through moved into
+  `ops/create-keys` as `answeredRow` and `keyedRow`, which the closet,
+  manual runs and imports share, and the garment's keep is the same
+  `rowKeysKept` the runs' is; the commit gate named the three copies.
+  The upload's key is parsed through a named `importUploadFields`, so
+  the verification-class table can name it. The purge test seeds its
+  runs and an import with keys on their rows and finds no key row left;
+  as the purge deletes runs before it deletes key rows, that holds
+  either way, and the skip itself is held by `run-replays.test.ts`'s
+  `deleteRuns(…, "all")` and `deleteRunsThrough` tests.
+
 ## Issues
 
 - Closes (PR 1): #1442, #1211, #1212. (PR 2): #1407. (PR 3): #1409.

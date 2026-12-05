@@ -28,10 +28,12 @@ views {
         An object left that way, or by a Worker that dies between the two writes, goes only when the account is purged.
       '''
     }
-    // source: src/modules/runs/imports/imports.ts startImport
-    cf.app.runs.upload -> cf.coreDb 'inserts the import row: pending' {
+    // source: src/modules/runs/imports/imports.ts startImport, insertedImport (runGuarded, "import-key"); src/modules/ops/create-keys/create-keys.ts keyRow; src/modules/ops/create-keys/answered.ts answeredRow
+    cf.app.runs.upload -> cf.coreDb 'inserts the import row: pending, and its key\'s own row, in one batch' {
       notes '''
         **This row is the recovery marker.** From here on, `pending` means the work is still owed, whatever happens to the request, the queue or the Worker.
+
+        **Guard: one key, one import.** A copy of the same press that got here first wins: this one writes nothing, takes its own file back, and answers the first one\'s import.
       '''
     }
     // source: src/modules/runs/imports/imports.ts startImport, startFileUpload, repeatOf; src/modules/runs/queue-messages.ts importJob; src/modules/runs/imports/stalled.ts redispatchStalledImports, IMPORT_STALL_GRACE_S
@@ -130,10 +132,12 @@ views {
         **Bounded.** The form checks the file by the server\'s own rule and refuses a bad one before sending it. A request with no file in it, or with one over 25 MB, the largest format\'s cap, is refused before anything else happens.
       '''
     }
-    // source: src/modules/runs/imports/imports.ts startFileUpload, repeatOf
+    // source: src/modules/runs/imports/imports.ts startFileUpload, repeatOf; src/modules/ops/create-keys/answered.ts keyedRow, answeredRow
     cf.app.runs.upload -> cf.coreDb 'looks for an import with that key' {
       notes '''
         **Guard: the idempotency key.** A repeat returns the first import here. It is not counted again, and nothing is stored or enqueued.
+
+        The key outlives its import: once the run it made is deleted, a late copy is refused, and nothing is stored.
       '''
     }
     // source: src/modules/runs/imports/imports.ts startFileUpload, isWithinUploadCap; src/modules/runs/upload-limits.ts UPLOADS_PER_DAY, UPLOAD_REFUSALS; src/modules/ops/limits/rate-limit.ts isWithinRateLimit

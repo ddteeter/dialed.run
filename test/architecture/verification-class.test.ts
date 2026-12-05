@@ -506,6 +506,8 @@ const validatorSources: Record<string, string> = import.meta.glob(
     "../../src/modules/feed/entries/photos.ts",
     // `garmentPhotoFrom`, the garment photo's multipart body (design 325).
     "../../src/modules/closet/inputs.ts",
+    // `importUploadFrom`, a run file's multipart body (design 325).
+    "../../src/modules/runs/inputs.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -540,7 +542,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["codeRevisionInput", "revision"],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
-  "account/functions.ts requestDeletionFn": { open: 1409 },
+  "account/functions.ts requestDeletionFn": { key: "accountDeletionPress" },
   "account/functions.ts keepAccountFn": {
     seen: ["keepMyAccountInput", "purgeAfter"],
   },
@@ -688,9 +690,9 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "products/functions.ts applyCorrectionFn": "claim",
   "products/functions.ts declineCorrectionFn": "claim",
   // ---- runs
-  "runs/functions.ts submitManualRun": { open: 1409 },
-  "runs/functions.ts startFileImport": { open: 1409 },
-  "runs/functions.ts importGarminActivityFn": { open: 1409 },
+  "runs/functions.ts submitManualRun": { key: "manualRunInput" },
+  "runs/functions.ts startFileImport": { key: "importUploadFields" },
+  "runs/functions.ts importGarminActivityFn": { key: "garminImportInput" },
   "runs/functions.ts didSetRunConditionsFn": "claim",
   "runs/functions.ts didRetryRunWeatherFn": "claim",
   "runs/functions.ts retimeRunFn": {

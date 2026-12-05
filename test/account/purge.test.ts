@@ -249,6 +249,12 @@ async function seedAccount(): Promise<Seeded> {
         durationS: 1800,
         distanceM: 5000,
         title: "Morning run",
+        // Keyed on the row, as a run logged before design 325 is: a
+        // Delete keeps such a key in a row of its own, and the purge
+        // keeps none (#1409), whatever order it deletes in. That
+        // `deleteRuns(…, "all")` and `deleteRunsThrough` skip the keep
+        // themselves is test/runs/run-replays.test.ts's.
+        idempotencyKey: newUlid(),
       })),
     ),
     core.insert(outfitEntries).values({
@@ -473,6 +479,8 @@ async function seedAccount(): Promise<Seeded> {
         r2Key: runUploadKey,
         status: "done",
         runId: runIds[1] ?? "",
+        // Its press's key, which the purge keeps nowhere (#1409).
+        idempotencyKey: newUlid(),
         createdAt: NOW,
       },
     ]),

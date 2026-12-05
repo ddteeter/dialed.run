@@ -6,13 +6,20 @@
  * exactly the contract shape in docs/contracts.md.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { imports, runs } from "../../../db/schema-core";
 import { importFileKeyFor } from "../../../lib/import-file-key";
-import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { isWithinRateLimit } from "../../ops/limits";
+import {
+  answeredRow,
+  keyRow,
+  keyedRow,
+  keyedTarget,
+} from "../../ops/create-keys";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import {
   ImportUploadError,
   UPLOAD_REFUSALS,
@@ -100,30 +107,40 @@ export async function startImport(
   const r2Key = importFileKeyFor(input.userId, importId, extension);
   await importBucket.put(r2Key, input.bytes);
 
-  try {
-    await db.insert(imports).values({
-      id: importId,
-      userId: input.userId,
-      r2Key,
-      idempotencyKey: input.idempotencyKey,
-      garminActivityId: input.garminActivityId,
-      status: "pending",
-      createdAt: nowSeconds(),
-    });
-  } catch (error) {
+  const takeBack = async () => {
     try {
       await importBucket.delete(r2Key);
     } catch (deleteError) {
-      // The insert's failure is the one the runner is owed; a delete that
-      // fails too leaves the object for the purge, as above, and is
-      // reported so the stray file is known (law 7: ids, never the bytes).
+      // The insert's failure, or the twin's answer, is the one the runner
+      // is owed; a delete that fails too leaves the object for the purge,
+      // as above, and is reported so the stray file is known (law 7: ids,
+      // never the bytes).
       report(deleteError, {
         surface: "import-orphan-delete",
         userId: input.userId,
         importId,
       });
     }
+  };
+  let twin: string | undefined;
+  try {
+    twin = await insertedImport(db, input, { id: importId, r2Key });
+  } catch (error) {
+    // An error can come back for a batch that landed, its answer lost on
+    // the way: then the row names this file, a retry answers that import,
+    // and the file stays for it. Only a file no row names goes.
+    if (
+      !(await hasRowWhere(db, imports, imports.id, eq(imports.id, importId)))
+    ) {
+      await takeBack();
+    }
     throw error;
+  }
+  if (twin !== undefined) {
+    // A copy of this press made its import first: this one's file goes,
+    // and the twin's import answers.
+    await takeBack();
+    return { importId: twin };
   }
 
   await queue.send(importJob(importId));
@@ -132,24 +149,64 @@ export async function startImport(
 }
 
 /**
- * The import a submission already started, when it carries a key we have
- * seen from this runner.
+ * The import's row, with its key's own row first in the batch when it has
+ * one (kind `run_import`, design 325), so the key outlives the import and
+ * a copy racing past the read above makes nothing. The id of the import a
+ * copy made first, when one did; nothing when this one landed.
  */
-async function repeatOf(
-  db: CoreDb,
+async function insertedImport(
+  db: PrimaryCoreDb,
+  input: Omit<StartImportInput, "bytes" | "filename">,
+  row: Readonly<{ id: string; r2Key: string }>,
+): Promise<string | undefined> {
+  const insert = db.insert(imports).values({
+    id: row.id,
+    userId: input.userId,
+    r2Key: row.r2Key,
+    idempotencyKey: input.idempotencyKey,
+    garminActivityId: input.garminActivityId,
+    status: "pending",
+    createdAt: nowSeconds(),
+  });
+  if (input.idempotencyKey === undefined) {
+    await insert;
+    return undefined;
+  }
+  const keyed = {
+    userId: input.userId,
+    kind: "run_import",
+    key: input.idempotencyKey,
+  } as const;
+  const made = await runGuarded(db, [
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId: row.id, while: sql`1` }),
+      "import-key",
+    ),
+    insert,
+  ]);
+  if (made.ok) return undefined;
+  const target = await keyedTarget(db, keyed);
+  const answered = await answeredRow(db, imports, input.userId, target);
+  return answered.id;
+}
+
+/**
+ * The import a submission already started, when it carries a key we have
+ * seen from this runner (`keyedRow`): refused when that import has gone
+ * since, with the run it made (design 325).
+ */
+export async function repeatOf(
+  db: PrimaryCoreDb,
   input: Readonly<Pick<StartImportInput, "userId" | "idempotencyKey">>,
 ): Promise<string | undefined> {
-  return input.idempotencyKey === undefined
-    ? undefined
-    : firstColumnWhere(
-        db,
-        imports,
-        imports.id,
-        and(
-          eq(imports.userId, input.userId),
-          eq(imports.idempotencyKey, input.idempotencyKey),
-        ),
-      );
+  if (input.idempotencyKey === undefined) return undefined;
+  const made = await keyedRow(db, imports, {
+    userId: input.userId,
+    kind: "run_import",
+    key: input.idempotencyKey,
+  });
+  return made?.id;
 }
 
 const DAY_S = 24 * 60 * 60;
