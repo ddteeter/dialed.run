@@ -55,7 +55,9 @@ listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
 :day :month #, #.# miles
 end of link, :day :month #, #.# miles
-No weather for this time
+button, Set conditions, has popup dialog
+Set conditions
+end of button, Set conditions, has popup dialog
 No verdict
 No kit
 end of listitem, level 1, position 1, set size 1

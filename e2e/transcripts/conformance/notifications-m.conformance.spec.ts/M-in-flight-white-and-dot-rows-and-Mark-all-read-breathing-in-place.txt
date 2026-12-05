@@ -32,15 +32,15 @@ end of status
 list
 listitem, level 1, position 1, set size 3
 Your run import didn't work.
-:day :month #, #:# UTC
+:day :month #, #:#
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
 New run on Strava — log your kit?
-:day :month #, #:# UTC
+:day :month #, #:#
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 Your run import didn't work.
-:day :month #, #:# UTC
+:day :month #, #:#
 end of listitem, level 1, position 3, set size 3
 end of list
 end of main

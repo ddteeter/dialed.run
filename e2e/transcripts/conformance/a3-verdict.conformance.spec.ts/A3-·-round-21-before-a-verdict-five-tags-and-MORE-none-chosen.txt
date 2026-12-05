@@ -5,7 +5,7 @@ link, Back
 link, Notifications, # new
 #
 end of link, Notifications, # new
-:day :month #, #:# UTC
+:day :month #, #:#
 paragraph
 #.# miles
 end of paragraph
