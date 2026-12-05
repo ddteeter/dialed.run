@@ -10,9 +10,11 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { imports } from "../../../db/schema-core";
+import { runDayOf } from "../../../lib/dates";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import type { PrimaryCoreDb } from "../../../env";
 import type { CoreDb } from "../core-db";
+import { viewerZone } from "../../notifications";
 import { keyRow } from "../../ops/create-keys";
 import { repeatOf, startImport } from "../imports";
 import type { ImportsQueueProducer, ReportException } from "../imports";
@@ -26,6 +28,12 @@ G3: IMPORT FROM GARMIN · LAST 10.
 export const GARMIN_PICKER_SIZE = 10;
 
 export interface GarminPickerRow extends GarminActivity {
+  /**
+   * The run's day, "Sat Aug 29", in its runner's saved zone (`runDayOf`):
+   * dated here, where that zone is read, so the picker never asks the
+   * device's clock.
+   */
+  day: string;
   /**
   The run it became, when it is here: [IMPORTED] › opens it.
   */
@@ -98,11 +106,16 @@ export async function garminPicker(
         isNotNull(imports.runId),
       ),
     );
+  const home = await viewerZone(deps.db, userId);
   const runOf = new Map(imported.map((row) => [row.activityId, row.runId]));
   return {
     status: "ready",
     rows: shown.map((activity) => ({
       ...activity,
+      // Garmin's list names no zone, and nothing is observed before the
+      // import: the run is dated in its runner's saved zone, as the runs
+      // list dates a run with no zone of its own (owner, 2026-12-05).
+      day: runDayOf(activity.startedAt, undefined, home.homeZone),
       runId: runOf.get(activity.activityId) ?? undefined,
     })),
   };

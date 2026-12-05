@@ -4,7 +4,6 @@ import { useEffect, useId, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
-import { dayLabel } from "../../../../lib/dates";
 import { newUlid } from "../../../../lib/ids";
 import {
   Bracketed,
@@ -59,15 +58,6 @@ const NOT_IMPORTED: ControlFailure = {
 };
 
 /**
- * The runner's own zone: Garmin's list carries none, and the picker only
- * ever renders in the browser (it loads on mount), so this is the zone
- * the runner is reading in.
- */
-function localZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-/**
  * A row's date, distance and time: "Sat Aug 29 · 6.2 mi · 51:38" as
  * shown, and "Sat Aug 29, 6.2 miles, 51 minutes 38 seconds" as said —
  * "51:38" reads as a time of day, and "mi" as "m i" (#1581).
@@ -76,10 +66,9 @@ function rowLabel(
   row: GarminPickerRow,
   units: Units,
 ): { shown: string; said: string } {
-  const day = dayLabel(row.startedAt, localZone());
   return measuredLine(
     [
-      [{ kind: "word", word: day }],
+      [{ kind: "word", word: row.day }],
       [{ kind: "distance", distanceM: row.distanceM, spaced: true }],
       [{ kind: "duration", durationS: row.durationS }],
     ],

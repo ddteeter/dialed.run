@@ -25,6 +25,7 @@ const NO_REASON = z.null().parse(JSON.parse("null"));
 const ROW: GarminPickerRow = {
   activityId: "101",
   startedAt: SAT_MORNING,
+  day: "Sat Aug 29",
   distanceM: 9978,
   durationS: 3098,
   runId: undefined,
@@ -381,13 +382,14 @@ describe("A1: Import from Garmin (G3)", () => {
     );
   });
 
-  it("dates a run in the runner's own zone", async () => {
-    // 02:00 UTC on Sunday is still Saturday evening in Chicago.
+  it("shows the day the runner's zone gave the run, never the device's", async () => {
+    // 02:00 UTC on Sunday is still Saturday evening in Chicago, where the
+    // server dated it, and already Sunday on a device set to Tokyo.
     const lateSaturday = Date.UTC(2026, 7, 30, 2, 0) / 1000;
     const options = new Intl.DateTimeFormat().resolvedOptions();
     const zone = vi
       .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
-      .mockReturnValue({ ...options, timeZone: "America/Chicago" });
+      .mockReturnValue({ ...options, timeZone: "Asia/Tokyo" });
     try {
       await renderWithRouter(
         a1(
