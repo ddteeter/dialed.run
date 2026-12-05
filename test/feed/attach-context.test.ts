@@ -92,6 +92,52 @@ describe("attachContext", () => {
     expect(forBare?.entryId).toBeUndefined();
   });
 
+  it("waits on weather still on its way, and on nothing else (Round 62 · 351)", async () => {
+    const userId = await makeUser();
+    const statuses = [
+      "pending",
+      "failed",
+      "none",
+      "attached",
+      "manual",
+    ] as const;
+    const read = await Promise.all(
+      statuses.map(async (weatherStatus, index) => {
+        const runId = await makeRun({
+          userId,
+          weatherStatus,
+          startedAt: NOW - index * 7200,
+        });
+        const context = await attachContext(userId, runId);
+        return context?.isWeatherPending;
+      }),
+    );
+    expect(read).toStrictEqual([true, false, false, false, false]);
+  });
+
+  it("does not wait on a pending run whose conditions are already in", async () => {
+    // The observation landed, and the run's status has not caught up yet.
+    const userId = await makeUser();
+    const runId = await makeRun({
+      userId,
+      lat: LAT,
+      lng: LNG,
+      weatherStatus: "pending",
+    });
+    await makeObservation({
+      lat: LAT,
+      lng: LNG,
+      startedAt: NOW,
+      tempC: 5,
+      feelsLikeC: 3,
+      precipMm: 0,
+    });
+
+    const context = await attachContext(userId, runId);
+    expect(context?.conditions?.tempC).toBe(5);
+    expect(context?.isWeatherPending).toBe(false);
+  });
+
   it("answers nothing for someone else's run, as for a missing one", async () => {
     const owner = await makeUser();
     const stranger = await makeUser();

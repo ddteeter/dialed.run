@@ -19,6 +19,8 @@ export function runsWithEntry(db: CoreDb) {
       distanceM: runs.distanceM,
       lat: runs.lat,
       lng: runs.lng,
+      // A2 waits on weather still on its way (Round 62 · 351, #1107).
+      weatherStatus: runs.weatherStatus,
       entryId: outfitEntries.id,
     })
     .from(runs)
