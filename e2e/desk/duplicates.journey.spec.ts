@@ -123,8 +123,9 @@ test("an operator reads the Desk's duplicates report", async ({ page }) => {
     await expect(tracksmith.getByRole("heading")).toHaveText(
       "Tracksmith[7 pieces]",
     );
+    // #1128: the bold name is heard as the probable spelling.
     await expect(tracksmith.locator("strong")).toHaveText(
-      "Harrier Long Sleeve",
+      "Harrier Long Sleeve, probable spelling",
     );
     await expect(tracksmith.getByRole("listitem").nth(1)).toHaveText(
       "Harrier Long Sleeves2 pieces",

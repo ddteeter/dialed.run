@@ -6,6 +6,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -125,6 +126,13 @@ describe("DeskShell", () => {
     expect(operator).toHaveClass("hidden", "wide:inline");
     expect(operator).not.toHaveClass("uppercase");
     expect(within(bar).getByText("Operator ·")).toHaveClass("uppercase");
+    // #1126: the dots are drawn, never read aloud. The drawn line is hidden
+    // and one text node says it.
+    expect(within(bar).getByText("Operator ·").parentElement).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(bar).getByText("@maya_ops, Operator")).toHaveClass("sr-only");
     // No sign-out was provided, so none is drawn.
     expect(within(bar).queryByRole("button")).toBeNull();
   });
@@ -136,9 +144,12 @@ describe("DeskShell", () => {
       </DeskShell>,
     );
 
-    expect(
-      screen.getByRole("banner").querySelector("[data-part='operator']"),
-    ).toHaveTextContent(/^Operator ·$/u);
+    const operator = screen
+      .getByRole("banner")
+      .querySelector("[data-part='operator']");
+    expect(operator?.firstElementChild).toHaveTextContent(/^Operator ·$/u);
+    expect(operator?.lastElementChild).toHaveTextContent(/^Operator$/u);
+    expect(operator?.lastElementChild).toHaveClass("sr-only");
   });
 
   it("names every destination in the rail, in order", async () => {
@@ -324,6 +335,13 @@ describe("DeskShell", () => {
     const [screening, digest] = [...(footer?.children ?? [])];
     expect(screening).toHaveTextContent("Screening · OK");
     expect(screening).toHaveClass("text-muted");
+    // #1126: the dot is drawn, never read aloud.
+    expect(
+      within(screening as HTMLElement).getByText("Screening · OK"),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(screening as HTMLElement).getByText("Screening, OK"),
+    ).toHaveClass("sr-only");
     // R58·312: LAST DIGEST stacked over its value, the value in tabular
     // mono, so neither sets the rail's width.
     // Its text on the entries' edge: the same 2px edge, unseen, and 8.
@@ -358,6 +376,7 @@ describe("DeskShell", () => {
     const footer = rail().querySelector("[data-part='rail-footer']");
     const [screening, digest] = [...(footer?.children ?? [])];
     expect(screening).toHaveTextContent("Screening · Holding");
+    expect(screening).toHaveTextContent("Screening, holding");
     expect(screening).toHaveClass("text-hiviz-text");
     expect(digest?.lastElementChild?.textContent).toBe("07:00");
   });
@@ -479,7 +498,7 @@ describe("Today", () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent);
     expect(stats).toStrictEqual([
-      "4waiting for a decisionOldest · 19h",
+      "4waiting for a decisionOldest · 19holdest 19 hours",
       "1photo the screener couldn't finishHidden until you look",
       "0bans this week3 all time",
       "0flagged accountsNone flagged",
@@ -517,8 +536,15 @@ describe("Today", () => {
         oldestFlaggedAt: TUESDAY_NOON - 2 * 86_400,
       }),
     );
-    expect(screen.getByText("Oldest · 1h")).toHaveClass("text-muted");
-    expect(screen.getByText("Oldest · 2d")).toHaveClass("text-muted");
+    expect(screen.getByText("Oldest · 1h").parentElement).toHaveClass(
+      "text-muted",
+    );
+    expect(screen.getByText("Oldest · 2d").parentElement).toHaveClass(
+      "text-muted",
+    );
+    // #1124 (owner, 2026-12-03): each age said in words.
+    expect(screen.getByText("oldest 1 hour")).toHaveClass("sr-only");
+    expect(screen.getByText("oldest 2 days")).toHaveClass("sr-only");
   });
 
   it("links flagged accounts to D8's Flagged filter, in hi-viz above zero, singular at one", async () => {
@@ -589,10 +615,15 @@ describe("Today", () => {
 
 describe("flaggedNote", () => {
   it("says NONE FLAGGED at zero, else how long the oldest has waited (R55·196)", () => {
-    expect(flaggedNote(undefined, TUESDAY_NOON)).toBe("None flagged");
-    expect(flaggedNote(TUESDAY_NOON - 2 * 86_400 - 5, TUESDAY_NOON)).toBe(
-      "Oldest · 2d",
+    render(flaggedNote(undefined, TUESDAY_NOON));
+    expect(document.body).toHaveTextContent(/^None flagged$/u);
+    cleanup();
+    render(flaggedNote(TUESDAY_NOON - 2 * 86_400 - 5, TUESDAY_NOON));
+    expect(screen.getByText("Oldest · 2d")).toHaveAttribute(
+      "aria-hidden",
+      "true",
     );
+    expect(screen.getByText("oldest 2 days")).toHaveClass("sr-only");
   });
 });
 

@@ -115,9 +115,13 @@ describe("the groups", () => {
     renderReport();
     const [tracksmith] = cards();
     const rows = within(tracksmith ?? document.body).getAllByRole("listitem");
-    expect(rows[0]?.querySelector("strong")?.textContent).toBe(
-      "Harrier Long Sleeve",
-    );
+    const strong = rows[0]?.querySelector("strong");
+    expect(strong?.firstChild?.textContent).toBe("Harrier Long Sleeve");
+    // #1128: heard as the probable spelling, which bold alone never said.
+    expect(strong?.textContent).toBe("Harrier Long Sleeve, probable spelling");
+    expect(
+      within(strong ?? document.body).getByText(", probable spelling"),
+    ).toHaveClass("sr-only");
     expect(rows[1]?.querySelector("strong")).toBeNull();
     expect(rows[1]?.textContent).toBe("Harrier LS6 pieces");
   });
@@ -133,7 +137,7 @@ describe("the groups", () => {
     );
     const rows = within(cards()[0] ?? document.body).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Thermal Tights2 pieces",
+      "Thermal Tights, probable spelling2 pieces",
       "Thermal Tight1 piece",
     ]);
   });

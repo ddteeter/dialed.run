@@ -2,8 +2,7 @@ document
 banner
 dialed.run
 Desk
-@desk_operator ·
-Operator ·
+@desk_operator, Operator
 button, Sign out
 Sign out
 end of button, Sign out
@@ -51,7 +50,7 @@ Runners
 end of link, Runners
 end of listitem, level 1, position 8, set size 8
 end of list
-Screening · :state
+Screening, :state
 Last digest
 Not yet
 end of navigation, Desk
@@ -74,6 +73,7 @@ list
 listitem, level 2, position 1, set size 2
 strong
 Harrier Long Sleeve
+, probable spelling
 end of strong
 #
 pieces
@@ -94,6 +94,7 @@ list
 listitem, level 2, position 1, set size 2
 strong
 Rapid Short
+, probable spelling
 end of strong
 #
 pieces

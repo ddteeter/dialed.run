@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from "react";
 
 import { Bracketed } from "./Bracketed";
 import { Mono } from "./Mono";
+import { Spoken } from "./Spoken";
 
 /**
  * A titled list that is absent rather than empty.
@@ -32,6 +33,7 @@ import { Mono } from "./Mono";
  */
 export function ListSection<TItem>({
   title,
+  said,
   items,
   count,
   whenEmpty,
@@ -40,6 +42,12 @@ export function ListSection<TItem>({
   children,
 }: Readonly<{
   title: string;
+  /**
+   * The title as a screen reader should hear it, when the drawn one holds
+   * a mark that is not a word (#1126: "Quarantine · 3", said "Quarantine,
+   * 3"). Not with `count`, whose title is already one bracketed string.
+   */
+  said?: string | undefined;
   items: readonly TItem[];
   /**
    * Shows `[N title]` above the list in bracket notation — the measured-
@@ -77,13 +85,7 @@ export function ListSection<TItem>({
         <Bracketed>{`${String(items.length)} ${title}`}</Bracketed>
       </h2>
     ) : (
-      <h2>
-        {/* Muted, as every section kicker is: in the ground's own ink it
-            read brighter than the field labels beneath it (#627 G-13). */}
-        <Mono step="xs" className="text-muted">
-          {title}
-        </Mono>
-      </h2>
+      <Kicker title={title} said={said} />
     );
 
   if (items.length === 0) {
@@ -116,4 +118,22 @@ function listGap(hasCards: boolean, isRuled: boolean): string {
   if (hasCards) return "gap-3";
   if (isRuled) return "border-t border-hairline";
   return "gap-1";
+}
+
+/**
+ * The plain heading: the title in muted mono, as every section kicker is
+ * (in the ground's own ink it read brighter than the field labels beneath
+ * it, #627 G-13), drawn one way and said another when `said` is given.
+ */
+function Kicker({
+  title,
+  said,
+}: Readonly<{ title: string; said: string | undefined }>): JSX.Element {
+  return (
+    <h2>
+      <Mono step="xs" className="text-muted">
+        {said === undefined ? title : <Spoken shown={title} said={said} />}
+      </Mono>
+    </h2>
+  );
 }

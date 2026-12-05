@@ -60,9 +60,13 @@ describe("QuarantineRecords", () => {
       <QuarantineRecords records={[held()]} total={1} recordReport={vi.fn()} />,
     );
 
-    expect(
-      screen.getByRole("heading", { name: "Quarantine · 1" }),
-    ).toBeVisible();
+    // #1126: drawn with its dot, said without it.
+    const heading = screen.getByRole("heading", { name: "Quarantine, 1" });
+    expect(heading).toBeVisible();
+    expect(within(heading).getByText("Quarantine · 1")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(part("quarantined-at")?.textContent).toBe("Held Aug 29 2026");
     expect(part("retain-until")?.textContent).toBe("Kept until Aug 29 2027");
     expect(part("ncmec")?.textContent).toBe("[not reported to NCMEC]");
@@ -324,14 +328,14 @@ describe("QuarantineRecords", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Quarantine · 2 of 140" }),
+      screen.getByRole("heading", { name: "Quarantine, 2 of 140" }),
     ).toBeVisible();
   });
 
   it("says nothing is held under QUARANTINE · 0, rather than going (round 39 #68)", () => {
     render(<QuarantineRecords records={[]} total={0} recordReport={vi.fn()} />);
     expect(part("quarantine-record")).toBeNull();
-    const heading = screen.getByRole("heading", { name: "Quarantine · 0" });
+    const heading = screen.getByRole("heading", { name: "Quarantine, 0" });
     const empty = screen.getByText("Nothing is in quarantine.");
     expect(empty.tagName).toBe("P");
     expect(empty).toHaveClass("m-0", "text-small", "text-quiet");

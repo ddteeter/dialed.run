@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { spanLabel } from "../../../../lib/dates";
+import { spanLabel, spanSaid } from "../../../../lib/dates";
 import {
   Bracketed,
   ListSection,
@@ -12,6 +12,7 @@ import {
   PickOne,
   QuietAction,
   shortId,
+  Spoken,
 } from "../../../../ui";
 import {
   renameReasonSchema,
@@ -88,6 +89,19 @@ const SOURCE_TAGS: Readonly<Record<ReviewSource, string>> = {
 };
 
 /**
+ * Each source tag as a heard row head says it: a phrase of its own after
+ * the head's sentence, not run into it (#1128, owner 2026-12-03: "entry ·
+ * 01HX… · @maya. From reports.").
+ */
+const SAID_SOURCES: Readonly<Record<ReviewSource, string>> = {
+  reports: "From reports.",
+  classifier: "From the classifier.",
+  fingerprint: "Held on upload.",
+  unscreened: "Not screened in a day.",
+  missing_file: "File missing.",
+};
+
+/**
  * Why a stuck photo is here (D-157, design 167), where a reported row
  * lists what the reporters said: nobody reported it, and "Nobody reported
  * this" would leave the reviewer guessing why they are looking. The two
@@ -135,12 +149,15 @@ function ReportedPhotos({
   const [first, ...rest] = keys;
   if (first === undefined) return undefined;
   // R58·275: the first fills the photo column at its own ratio; the
-  // entry's other photos are 96 squares in a row under it, 8 apart.
+  // entry's other photos are 96 squares in a row under it, 8 apart. One
+  // neutral alt for every photo on Review (#1122, owner 2026-12-03): a row
+  // held by the classifier or for a missing file was never reported. No
+  // "photo" in it: a reader already says "image" (img-redundant-alt).
   return (
     <>
       <img
         src={reviewPhotoSrc(first)}
-        alt="Reported"
+        alt="Under review"
         data-part="reported-photo"
         className="h-auto w-full border border-hairline"
       />
@@ -150,7 +167,7 @@ function ReportedPhotos({
             <img
               key={key}
               src={reviewPhotoSrc(key)}
-              alt="Reported"
+              alt="Under review"
               className="size-24 border border-hairline object-cover"
             />
           ))}
@@ -177,7 +194,7 @@ function GarmentPhoto({
       >
         <img
           src={reviewPhotoSrc(photoKey)}
-          alt="Reported garment"
+          alt="Garment under review"
           className="h-full w-full object-contain"
         />
       </span>
@@ -547,7 +564,7 @@ brackets and no break.
 function rowHeard(row: QueueRow, label: string): string {
   const { owner } = row.subject;
   const whose = owner === undefined ? "" : ` · @${owner}`;
-  return `${rowKind(row)} · ${headName(row, label)}${whose} ${SOURCE_TAGS[row.source]}`;
+  return `${rowKind(row)} · ${headName(row, label)}${whose}. ${SAID_SOURCES[row.source]}`;
 }
 
 const NO_BREAK_SPACE = String.fromCodePoint(0xa0);
@@ -590,12 +607,14 @@ function RowClock({
   row,
   asOf,
 }: Readonly<{ row: QueueRow; asOf: number }>): JSX.Element {
+  const age = asOf - row.createdAt;
   return row.due === undefined ? (
     <Mono step="xs" className="text-muted">
-      {spanLabel(asOf - row.createdAt)}
+      {/* #1124 (owner, 2026-12-03): "5m" was read "5 meters". */}
+      <Spoken shown={spanLabel(age)} said={`waiting ${spanSaid(age)}`} />
     </Mono>
   ) : (
-    <DueClock due={row.due} isOverdue={(row.dueAt ?? Infinity) <= asOf} />
+    <DueClock due={row.due} dueAt={row.dueAt ?? Infinity} asOf={asOf} />
   );
 }
 

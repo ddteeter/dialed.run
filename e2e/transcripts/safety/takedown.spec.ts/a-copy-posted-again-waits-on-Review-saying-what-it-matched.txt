@@ -2,8 +2,7 @@ document
 banner
 dialed.run
 Desk
-@desk_operator ·
-Operator ·
+@desk_operator, Operator
 button, Sign out
 Sign out
 end of button, Sign out
@@ -52,7 +51,7 @@ Runners
 end of link, Runners
 end of listitem, level 1, position 8, set size 8
 end of list
-Screening · :state
+Screening, :state
 Last digest
 Not yet
 end of navigation, Desk
@@ -64,11 +63,11 @@ waiting
 end of heading, waiting, level 2
 list
 listitem, level 1, position 1, set size 1
-button, photo · :id · @poster_# held on upload #m, expanded
-photo · :id · @poster_# held on upload
-#m
-end of button, photo · :id · @poster_# held on upload #m, expanded
-image, Reported
+button, photo · :id · @poster_#. Held on upload. waiting # minutes, expanded
+photo · :id · @poster_#. Held on upload.
+waiting # minutes
+end of button, photo · :id · @poster_#. Held on upload. waiting # minutes, expanded
+image, Under review
 paragraph
 A close match to an image removed as intimate on
 :month #
@@ -136,9 +135,9 @@ Take it down
 end of button, Take it down
 end of form
 end of region, Takedown
-heading, Quarantine · #, level 2
-Quarantine · #
-end of heading, Quarantine · #, level 2
+heading, Quarantine, #, level 2
+Quarantine, #
+end of heading, Quarantine, #, level 2
 paragraph
 Nothing is in quarantine.
 end of paragraph

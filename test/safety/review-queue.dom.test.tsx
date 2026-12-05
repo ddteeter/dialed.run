@@ -28,13 +28,13 @@ type Props = Parameters<typeof ReviewQueue>[0];
 /**
  * A row's head strip, the button that opens it, by the name its head
  * starts with: the strip also carries the row's summary and age
- * (R55·197). The head is heard without its brackets (D-150), so a name
- * ends where the next word is not a further ` · ` part of the head, and
- * cannot match a longer one by prefix.
+ * (R55·197). The head is heard without its brackets (D-150), as one
+ * sentence before its source's phrase (#1128), so a name ends at that
+ * sentence's full stop and cannot match a longer head by prefix.
  */
 function rowNamed(head: string): RegExp {
   const escaped = head.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-  return new RegExp(`^${escaped} (?!· )`, "u");
+  return new RegExp(String.raw`^${escaped}\. `, "u");
 }
 
 function row(overrides: Partial<QueueRow> = {}): QueueRow {
@@ -484,7 +484,9 @@ describe("deciding", () => {
       "garment photo · g-1 · @k_lopes [classifier]",
     ]);
     expect(screen.getAllByText(sourceTag("classifier"))).toHaveLength(1);
-    const photo = screen.getByRole("img", { name: "Reported garment" });
+    const photo = screen.getByRole("img", {
+      name: "Garment under review",
+    });
     expect(photo).toHaveAttribute(
       "src",
       "/desk/review-photo/items/u/g-1/v1/card.webp",
@@ -557,7 +559,7 @@ describe("deciding", () => {
         .closest("[data-part='row-head']"),
     ).not.toBeNull();
     // R58·275: one photo fills the photo column at its own ratio.
-    expect(screen.getByRole("img", { name: "Reported" })).toHaveClass(
+    expect(screen.getByRole("img", { name: "Under review" })).toHaveClass(
       "w-full",
       "h-auto",
     );
@@ -576,7 +578,9 @@ describe("deciding", () => {
       }),
     ]);
 
-    const [first, ...rest] = screen.getAllByRole("img", { name: "Reported" });
+    const [first, ...rest] = screen.getAllByRole("img", {
+      name: "Under review",
+    });
     expect(first).toHaveAttribute("data-part", "reported-photo");
     expect(first).toHaveClass("w-full", "h-auto");
     expect(first?.getAttribute("src")).toContain("entries/u/e/1");
@@ -1022,7 +1026,14 @@ describe("what a row tells the reviewer", () => {
       }),
     ]);
     const opener = screen.getByRole("button", { expanded: true });
-    const clock = within(opener).getByText("Due in 31h");
+    const drawn = within(opener).getByText("Due in 31h");
+    // #1124: drawn as the row says it, said in words.
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.nextElementSibling).toHaveClass("sr-only");
+    expect(drawn.nextElementSibling?.textContent).toMatch(
+      /^due in \d+ hours?$/u,
+    );
+    const clock = drawn.parentElement;
     expect(clock).toHaveClass(
       "font-mono",
       "uppercase",
@@ -1033,7 +1044,7 @@ describe("what a row tells the reviewer", () => {
     // Beside the head, keeping its width; from desk the head is one line,
     // whole in its title (N3-10). Below desk it wraps, and the clock keeps
     // to its first line (R58·274).
-    expect(clock.parentElement).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(clock?.parentElement).toHaveClass("shrink-0", "whitespace-nowrap");
     expect(opener).toHaveClass("items-start", "desk:items-center");
     const head = opener.querySelector("[data-part='row-head']");
     expect(head).toHaveClass("block", "desk:truncate");
@@ -1048,6 +1059,23 @@ describe("what a row tells the reviewer", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["reports", "From reports."],
+    ["classifier", "From the classifier."],
+    ["fingerprint", "Held on upload."],
+    ["unscreened", "Not screened in a day."],
+    ["missing_file", "File missing."],
+  ] as const)(
+    "says a %s row's source as a phrase of its own (#1128)",
+    (source, said) => {
+      renderQueue([row({ subjectType: "photo", subjectId: "p-1", source })]);
+      const head = document.querySelector("[data-part='row-head']");
+      expect(head?.nextElementSibling?.textContent).toBe(
+        `photo · p-1. ${said}`,
+      );
+    },
+  );
 
   it("wraps the head below desk: kind and id, then the owner and the tag, each whole (R58·274)", () => {
     renderQueue([
@@ -1067,7 +1095,7 @@ describe("what a row tells the reviewer", () => {
     expect(head).toHaveAttribute("aria-hidden", "true");
     expect(head?.nextElementSibling).toHaveClass("sr-only");
     expect(head?.nextElementSibling?.textContent).toBe(
-      "photo · p-1 · @nightrun_nico_ferreira classifier",
+      "photo · p-1 · @nightrun_nico_ferreira. From the classifier.",
     );
     expect(head).toHaveClass("block", "wrap-anywhere", "desk:truncate");
     // One run of inline text: below desk a break drawn only there parts
@@ -1155,7 +1183,7 @@ describe("what a row tells the reviewer", () => {
     renderQueue([row(), row({ id: "b", subjectId: "e-2" })]);
     const closed = screen.getByRole("button", { expanded: false });
     expect(closed).toHaveAccessibleName(
-      "entry · e-2 reports 3 people · The photo shows someone inappropriately 0m",
+      "entry · e-2. From reports. 3 people · The photo shows someone inappropriately waiting 0 minutes",
     );
     // The fold's mark is drawn, not said (R56·244.2): ▸ closed, ▾ open.
     const open = screen.getByRole("button", { expanded: true });
@@ -1184,10 +1212,17 @@ describe("what a row tells the reviewer", () => {
         onDecided={vi.fn<() => void>()}
       />,
     );
-    const tag = within(
+    const [drawn, said] = within(
       screen.getByRole("button", { expanded: true }),
-    ).getByText("Overdue");
-    expect(tag).toHaveClass("bg-hi-viz", "text-accent-ink", "font-semibold");
+    ).getAllByText("Overdue");
+    // Said as drawn (#1124).
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(said).toHaveClass("sr-only");
+    expect(drawn?.parentElement).toHaveClass(
+      "bg-hi-viz",
+      "text-accent-ink",
+      "font-semibold",
+    );
   });
 
   it("dates a row with no clock by how long it has waited (R55·197)", () => {
@@ -1200,10 +1235,12 @@ describe("what a row tells the reviewer", () => {
         onDecided={vi.fn<() => void>()}
       />,
     );
-    const age = within(
-      screen.getByRole("button", { expanded: true }),
-    ).getByText("4h");
-    expect(age).toHaveClass("text-muted");
+    const opener = screen.getByRole("button", { expanded: true });
+    const age = within(opener).getByText("4h");
+    expect(age).toHaveAttribute("aria-hidden", "true");
+    expect(age.parentElement).toHaveClass("text-muted");
+    // #1124 (owner, 2026-12-03): "4h" said as words, never "4 meters".
+    expect(within(opener).getByText("waiting 4 hours")).toHaveClass("sr-only");
   });
 
   it("draws a row as a --panel card, its open body and bar under hairlines (R55·197)", () => {
@@ -1318,7 +1355,7 @@ describe("the subject itself", () => {
     // queue is hidden precisely because somebody reported it, so the
     // ordinary route refuses it — pointing at that one would give a
     // reviewer a broken image on the subject that most needs looking at.
-    const photo = screen.getByRole("img", { name: "Reported" });
+    const photo = screen.getByRole("img", { name: "Under review" });
     expect(photo).toHaveAttribute(
       "src",
       "/desk/review-photo/entries/u-1/e-1/p-1",
@@ -1335,7 +1372,9 @@ describe("the subject itself", () => {
 
     // A kit posted as two photos is one thing to judge, and judging half
     // of it is judging something else.
-    expect(screen.getAllByRole("img", { name: "Reported" })).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Under review" })).toHaveLength(
+      2,
+    );
   });
 
   it("names a runner or a product instead of its id", () => {
@@ -1368,7 +1407,7 @@ describe("the subject itself", () => {
     // An empty frame on a profile row reads as an image that failed to
     // load, which is a different problem from the one being reviewed.
     expect(
-      screen.queryByRole("img", { name: "Reported" }),
+      screen.queryByRole("img", { name: "Under review" }),
     ).not.toBeInTheDocument();
 
     // And no empty container either. The row is a flex column with a gap,
@@ -1426,7 +1465,7 @@ describe("a photo still pending a day after upload (D-157)", () => {
     // Not a reported row: no count of people, no "Nobody reported this".
     expect(screen.queryByText(/Nobody reported this/)).toBeNull();
     expect(screen.queryByText(bracketed("0 people"))).toBeNull();
-    expect(screen.getByRole("img", { name: "Reported" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "Under review" })).toHaveAttribute(
       "src",
       "/desk/review-photo/entries/u-1/e-1/p-7",
     );
@@ -1442,7 +1481,7 @@ describe("a photo still pending a day after upload (D-157)", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("img", { name: "Reported" }),
+      screen.queryByRole("img", { name: "Under review" }),
     ).not.toBeInTheDocument();
   });
 

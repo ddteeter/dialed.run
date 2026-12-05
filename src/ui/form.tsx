@@ -2,6 +2,7 @@ import { Fragment, useId } from "react";
 import type { ComponentProps, JSX, ReactNode, Ref, RefObject } from "react";
 
 import { spokenFormOf } from "../lib/contracts";
+import { Drawn } from "./heard-once";
 import { Mono } from "./Mono";
 import type { MonoStep } from "./Mono";
 import { Spoken } from "./Spoken";
@@ -142,12 +143,23 @@ export function FormElement({
 export function FieldMessage({
   name,
   error,
-}: Readonly<{ name: string; error: string | undefined }>):
-  JSX.Element | undefined {
+  isHeard = false,
+}: Readonly<{
+  name: string;
+  error: string | undefined;
+  /**
+   * Whether the screen's status region is saying this sentence now
+   * (#1123): the message is then hidden from a reader's way through the
+   * page, so it is heard once. The control still names it as its
+   * description, which a hidden element it points at still gives.
+   */
+  isHeard?: boolean | undefined;
+}>): JSX.Element | undefined {
   if (error === undefined) return undefined;
   return (
     <span
       id={messageIdFor(name)}
+      aria-hidden={isHeard ? true : undefined}
       // The field's full width at every size, so two messages in a two-up
       // row line up (R55·179, 180).
       className="self-stretch bg-failure px-3 py-2 text-small text-accent-ink"
@@ -225,8 +237,14 @@ function FieldShell({
   caption,
   hint,
   error,
+  isErrorHeard,
   children,
-}: Readonly<LabelledFieldProps & { caption: ReactNode }>): JSX.Element {
+}: Readonly<
+  LabelledFieldProps & {
+    caption: ReactNode;
+    isErrorHeard?: boolean | undefined;
+  }
+>): JSX.Element {
   return (
     <>
       {caption}
@@ -236,7 +254,7 @@ function FieldShell({
           {hint}
         </span>
       ) : undefined}
-      <FieldMessage name={name} error={error} />
+      <FieldMessage name={name} error={error} isHeard={isErrorHeard} />
     </>
   );
 }
@@ -420,6 +438,7 @@ export function FormField({
   label,
   hint,
   error,
+  isErrorHeard,
   action,
   labelEnd,
   children,
@@ -442,6 +461,10 @@ export function FormField({
     A link at the label row's right: Au1's "Forgot it?" (A-06).
     */
     labelEnd?: ReactNode;
+    /**
+    Whether the status region is saying `error` now (`FieldMessage`'s `isHeard`).
+    */
+    isErrorHeard?: boolean | undefined;
   }
 >): JSX.Element {
   const isInvalid = error !== undefined;
@@ -491,6 +514,7 @@ export function FormField({
         name={controlId}
         hint={hint}
         error={error}
+        isErrorHeard={isErrorHeard}
         caption={
           <FieldCaption controlId={controlId} label={label} end={labelEnd} />
         }
@@ -560,6 +584,7 @@ export function TextField({
   onChange,
   field,
   error,
+  isErrorHeard,
   hint,
   type = "text",
   autoComplete,
@@ -574,6 +599,10 @@ export function TextField({
   onChange: (value: string) => void;
   field: FieldOf;
   error?: string | undefined;
+  /**
+  Whether the status region is saying `error` now (`FieldMessage`'s `isHeard`).
+  */
+  isErrorHeard?: boolean | undefined;
   hint?: ReactNode;
   type?: "text" | "email" | "password" | "url" | "date";
   placeholder?: string | undefined;
@@ -607,6 +636,7 @@ export function TextField({
       id={id}
       label={label}
       error={error}
+      isErrorHeard={isErrorHeard}
       hint={hint}
       action={action}
     >
@@ -771,6 +801,7 @@ export function FailureBand({
   part = "failure-band",
   state = "failed",
   children,
+  isHeard = false,
 }: Readonly<{
   kicker: string;
   message: string;
@@ -801,6 +832,12 @@ export function FailureBand({
   What ends the band besides Try again: the link to the page that fixes it.
   */
   children?: ReactNode;
+  /**
+   * Whether the screen's status region is saying the band's words now
+   * (#1123): they are hidden from a reader's way through the page while it
+   * does, and come back when it moves on. Try again is never hidden.
+   */
+  isHeard?: boolean | undefined;
 }>): JSX.Element {
   return (
     <div
@@ -808,8 +845,12 @@ export function FailureBand({
       data-state={state}
       className="flex flex-col items-start gap-3 border border-ink p-4"
     >
-      <Mono step="xs">{kicker}</Mono>
-      <span className="text-body">{message}</span>
+      <Mono step="xs" isUnheard={isHeard}>
+        {kicker}
+      </Mono>
+      <Drawn isHeard={isHeard} className="text-body">
+        {message}
+      </Drawn>
       {onRetry === undefined ? undefined : (
         <button
           ref={retryRef}
@@ -841,7 +882,13 @@ export function FormFailureBand({
 }>): JSX.Element | undefined {
   return (
     <ControlFailureBand
-      failure={failure && { kicker: "Nothing saved", message: failure.message }}
+      failure={
+        failure && {
+          kicker: "Nothing saved",
+          message: failure.message,
+          isHeard: failure.isHeard,
+        }
+      }
       onRetry={onRetry}
       retryRef={retryRef}
     />
@@ -859,6 +906,10 @@ export interface ControlFailure {
    * pressing again cannot change: its band has no Try again (Round 60).
    */
   isRefused?: boolean | undefined;
+  /**
+  Whether the status region is saying it now (`FailureBand`'s `isHeard`).
+  */
+  isHeard?: boolean | undefined;
 }
 
 /**
@@ -881,6 +932,7 @@ export function ControlFailureBand({
       message={failure.message}
       onRetry={failure.isRefused === true ? undefined : onRetry}
       retryRef={retryRef}
+      isHeard={failure.isHeard}
     />
   );
 }

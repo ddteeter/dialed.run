@@ -24,8 +24,6 @@ or
 button, Continue with Google
 Continue with Google
 end of button, Continue with Google
-Not signed in
-Google didn't answer. Try again, or use your email.
 button, Try again
 paragraph
 New here?

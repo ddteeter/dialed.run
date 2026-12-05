@@ -575,7 +575,13 @@ describe("Review · removal requests", () => {
       `entry · ${shortId(ENTRY)} [via /takedown] [hidden]`,
     );
     expect(head).toHaveAttribute("title", ENTRY);
-    const clock = screen.getByText("Due in 31h");
+    const drawn = screen.getByText("Due in 31h");
+    // #1124: drawn as the request says it, said in words.
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.nextElementSibling?.textContent).toMatch(
+      /^due in \d+ hours?$/u,
+    );
+    const clock = drawn.parentElement;
     expect(clock).toHaveClass("font-mono", "uppercase", "text-hiviz-text");
     expect(clock).not.toHaveClass("bg-hi-viz");
     expect(part("request-body")).toHaveClass("border-t");
@@ -674,10 +680,9 @@ describe("Review · removal requests", () => {
         block={vi.fn<BlockFn>()}
       />,
     );
-    expect(screen.getByText("Overdue")).toHaveClass(
-      "bg-hi-viz",
-      "text-accent-ink",
-    );
+    const [drawn, said] = screen.getAllByText("Overdue");
+    expect(said).toHaveClass("sr-only");
+    expect(drawn?.parentElement).toHaveClass("bg-hi-viz", "text-accent-ink");
     expect(part("request-head")).toHaveTextContent(
       `entry · ${shortId(ENTRY)} · @tomasz_k [via /takedown]`,
     );
@@ -775,27 +780,27 @@ describe("Review · removal requests", () => {
     {
       name: "a subject, an owner and a hold",
       overrides: { owner: "tomasz_k", holdState: "held" as const },
-      heard: `entry · ${shortId(ENTRY)} · @tomasz_k via /takedown hidden`,
+      heard: `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form. Hidden.`,
     },
     {
       name: "a subject and a hold, no owner",
       overrides: { holdState: "valve" as const },
-      heard: `entry · ${shortId(ENTRY)} via /takedown valve shut`,
+      heard: `entry · ${shortId(ENTRY)}. From the takedown form. Valve shut.`,
     },
     {
       name: "a subject and an owner, no hold",
       overrides: { owner: "tomasz_k", holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)} · @tomasz_k via /takedown`,
+      heard: `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form.`,
     },
     {
       name: "a subject whose requester typed a handle, which the head never says",
       overrides: { posterUsername: "someone_else", holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)} via /takedown`,
+      heard: `entry · ${shortId(ENTRY)}. From the takedown form.`,
     },
     {
       name: "a subject alone",
       overrides: { holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)} via /takedown`,
+      heard: `entry · ${shortId(ENTRY)}. From the takedown form.`,
     },
     {
       name: "a link with a typed handle and a hold",
@@ -804,12 +809,17 @@ describe("Review · removal requests", () => {
         posterUsername: "a_b",
         holdState: "blocked" as const,
       },
-      heard: "link via /takedown blocked",
+      heard: "link. From the takedown form. Blocked.",
+    },
+    {
+      name: "a subject whose sender has not confirmed",
+      overrides: { holdState: "confirm" as const },
+      heard: `entry · ${shortId(ENTRY)}. From the takedown form. Unconfirmed.`,
     },
     {
       name: "a link alone",
       overrides: { subject: undefined, holdState: undefined },
-      heard: "link via /takedown",
+      heard: "link. From the takedown form.",
     },
   ])(
     "says the head in one line, as heard: $name",

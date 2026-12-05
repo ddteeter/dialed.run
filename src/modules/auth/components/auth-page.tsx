@@ -21,7 +21,12 @@ import {
   REGION_BLOCKED_COPY,
 } from "../../../lib/contracts/access";
 import { AGE_LINE } from "../../../lib/contracts/age";
-import { authFailure, authStatus, isAccountClosed } from "../auth-copy";
+import {
+  authFailure,
+  authStatus,
+  bandSaid,
+  isAccountClosed,
+} from "../auth-copy";
 import type { AuthBand } from "../auth-copy";
 import { GoogleButton, type GoogleSignIn } from "./google-button";
 import { PasswordField } from "../../../ui/PasswordField";
@@ -156,7 +161,11 @@ export function AuthPage(
                 no retry can change (under 18, round 35 #56c) keeps the
                 primary's own label and moves focus nowhere. */}
           {band === undefined ? undefined : (
-            <FailureBand kicker={band.kicker} message={band.message} />
+            <FailureBand
+              kicker={band.kicker}
+              message={band.message}
+              isHeard={said === bandSaid(band)}
+            />
           )}
           {props.turnstile}
           <SubmitButton

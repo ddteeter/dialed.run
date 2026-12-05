@@ -299,6 +299,17 @@ describe("Au4 · form failure", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `Not signed in. ${AUTH_COPY.server}`,
     );
+    // #1123 (owner, 2026-12-03): heard once, through the region. The
+    // band's words are hidden while it says them, and come back on the
+    // first input, which clears the region's sentence (R-179).
+    const [kicker, message] = band?.children ?? [];
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    expect(message).toHaveAttribute("aria-hidden", "true");
+    await user.type(screen.getByLabelText("Password"), "x");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(kicker).not.toHaveAttribute("aria-hidden");
+    expect(message).not.toHaveAttribute("aria-hidden");
+    expect(message).toHaveTextContent(AUTH_COPY.server);
     // No field is marked.
     expect(screen.getByLabelText("Password")).not.toHaveAttribute(
       "aria-invalid",
@@ -782,6 +793,12 @@ describe("Au6 · Google failed", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `Not signed in. ${AUTH_COPY.google}`,
     );
+    // #1123: heard once, so the band's words are hidden while the region
+    // says them; Try again never is.
+    const [kicker, message] = band?.children ?? [];
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    expect(message).toHaveAttribute("aria-hidden", "true");
+    expect(message).toHaveTextContent(AUTH_COPY.google);
     expect(leave).not.toHaveBeenCalled();
   });
 

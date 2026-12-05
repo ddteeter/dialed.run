@@ -119,6 +119,9 @@ function VariantRow({
       {isProbable ? (
         <strong className="min-w-0 text-body font-bold wrap-anywhere">
           {variant.name}
+          {/* #1128 (owner, 2026-12-03): bold and first is drawn, and a
+              reader hears which spelling is the probable one. */}
+          <span className="sr-only">, probable spelling</span>
         </strong>
       ) : (
         <span className="min-w-0 text-small wrap-anywhere">{variant.name}</span>

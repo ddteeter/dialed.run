@@ -456,16 +456,45 @@ const SPAN_HOUR_S = 3600;
 const SPAN_DAY_S = 86_400;
 
 /**
- * How long, in the Desk boards' largest whole unit: "45m", "6h", "2d" —
- * Today's ages and a Review row's (R55·197). Under a minute is "0m": an
- * age, not a claim that nothing has passed.
+ * A span in its largest whole unit, the one both its drawn and its said
+ * forms count in. Under a minute is 0 minutes: an age, not a claim that
+ * nothing has passed.
  */
-export function spanLabel(seconds: number): string {
+function spanParts(seconds: number): { count: number; unit: SpanUnit } {
   if (seconds >= SPAN_DAY_S) {
-    return `${String(Math.floor(seconds / SPAN_DAY_S))}d`;
+    return { count: Math.floor(seconds / SPAN_DAY_S), unit: "day" };
   }
   if (seconds >= SPAN_HOUR_S) {
-    return `${String(Math.floor(seconds / SPAN_HOUR_S))}h`;
+    return { count: Math.floor(seconds / SPAN_HOUR_S), unit: "hour" };
   }
-  return `${String(Math.floor(Math.max(0, seconds) / SPAN_MINUTE_S))}m`;
+  return {
+    count: Math.floor(Math.max(0, seconds) / SPAN_MINUTE_S),
+    unit: "minute",
+  };
+}
+
+type SpanUnit = "minute" | "hour" | "day";
+
+const SPAN_MARKS: Readonly<Record<SpanUnit, string>> = {
+  minute: "m",
+  hour: "h",
+  day: "d",
+};
+
+/**
+ * How long, in the Desk boards' largest whole unit: "45m", "6h", "2d" —
+ * Today's ages and a Review row's (R55·197).
+ */
+export function spanLabel(seconds: number): string {
+  const { count, unit } = spanParts(seconds);
+  return `${String(count)}${SPAN_MARKS[unit]}`;
+}
+
+/**
+ * `spanLabel`'s span as a screen reader should say it: "45 minutes",
+ * "6 hours", "1 day" (#1124). "45m" was read "45 meters".
+ */
+export function spanSaid(seconds: number): string {
+  const { count, unit } = spanParts(seconds);
+  return `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
 }

@@ -57,6 +57,13 @@ export interface FormFailure {
     | "unconfirmed"
     | "refused";
   message: string;
+  /**
+   * Whether the screen's status region is saying this failure now, as
+   * `useFormSubmit` holds it: its band's words are then hidden from a
+   * reader (#1123), and come back on the first input, which clears the
+   * sentence (R-179).
+   */
+  isHeard?: boolean | undefined;
 }
 
 /**
@@ -158,6 +165,37 @@ function toFieldErrors(issues: readonly FieldIssue[]): FieldErrors {
     if (key !== "" && out[key] === undefined) out[key] = issue.message;
   }
   return out;
+}
+
+/**
+ * A refusal's field errors, kept only for fields the form draws (#1463).
+ * A field is drawn when the form names it in `labels`, or has a control by
+ * its name, the one `focusField` reaches. An issue naming neither (a tab
+ * open across a deploy that added a required field) is no fix the runner
+ * can make, so it joins the issues that name no field and goes to the
+ * band.
+ *
+ * Both, because neither is the whole list: VerdictForm labels its tags,
+ * which have no control by that name, and HandleForm passes `{}` while it
+ * draws `username`. A form that passes no `labels` keeps every issue: it
+ * gave nothing to check against, and DeleteAccount's reauth group is drawn
+ * only once its error exists.
+ */
+function drawnFieldErrors(
+  issues: readonly FieldIssue[] | undefined,
+  form: HTMLFormElement | null,
+  labels: Record<string, string> | undefined,
+): FieldErrors {
+  const named = toFieldErrors(issues ?? []);
+  return labels === undefined
+    ? named
+    : Object.fromEntries(
+        Object.entries(named).filter(
+          ([name]) =>
+            Object.hasOwn(labels, name) ||
+            form?.querySelector(`[name="${CSS.escape(name)}"]`) !== null,
+        ),
+      );
 }
 
 /**
@@ -505,7 +543,21 @@ function useStatus(formRef: RefObject<HTMLFormElement | null>) {
     };
   }, [isSayingFailure, formRef]);
 
-  return { status, setStatus, setFailureSaid };
+  return { status, setStatus, setFailureSaid, isSayingFailure };
+}
+
+/**
+ * The failure as its band draws it: heard while the status region says it
+ * (#1123). Field by field: a failure is a plain object today, and a spread
+ * would drop the `message` of one that is ever an Error.
+ */
+function heardAs(
+  failure: FormFailure | undefined,
+  isHeard: boolean,
+): FormFailure | undefined {
+  return failure === undefined
+    ? undefined
+    : { kind: failure.kind, message: failure.message, isHeard };
 }
 
 export function useFormSubmit<TSchema extends z.ZodType, TResult>({
@@ -526,7 +578,8 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
   );
   const [failure, setFailure] = useState<FormFailure | undefined>();
   const formRef = useRef<HTMLFormElement>(null);
-  const { status, setStatus, setFailureSaid } = useStatus(formRef);
+  const { status, setStatus, setFailureSaid, isSayingFailure } =
+    useStatus(formRef);
   const summaryRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
@@ -640,8 +693,11 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
         // name no field. The second used to reach `land` with nothing in
         // it and announce "Nothing saved. 0 fields need a fix." — a
         // sentence pointing at a fix that is nowhere on screen.
-        const issues = zodIssuesOf(error);
-        const named = issues === undefined ? {} : toFieldErrors(issues);
+        const named = drawnFieldErrors(
+          zodIssuesOf(error),
+          formRef.current,
+          labels,
+        );
         if (Object.keys(named).length === 0) {
           const classified = classifyFailure(error);
           setFieldErrors({});
@@ -695,6 +751,8 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     ],
   );
 
+  const heardFailure = heardAs(failure, isSayingFailure);
+
   const summaryRows: SummaryRow[] = Object.entries(fieldErrors).map(
     ([name, message]) => ({ name, label: labels?.[name] ?? name, message }),
   );
@@ -720,7 +778,7 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     announce: setStatus,
     pending,
     fieldErrors,
-    failure,
+    failure: heardFailure,
     status,
     summaryRows,
     summaryRef,
