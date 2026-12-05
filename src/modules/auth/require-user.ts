@@ -12,7 +12,8 @@
  * be imported by a test or reached by mutation testing. It therefore holds
  * no decisions: both reads below fetch the session and hand it to
  * ./session-user, where the decision is, and the error type lives in
- * ./auth-error. Both of those import nothing from TanStack and so stay
+ * ./auth-error. The session comes from `requestSession`, read once per
+ * request (#565), and each gate's rows from ./terms-gate, likewise. Both of those import nothing from TanStack and so stay
  * loadable in the workers pool.
  */
 import { getRequestHeaders } from "@tanstack/react-start/server";
@@ -23,6 +24,7 @@ import { activeUserId, keepableUserId } from "./leaving-gate";
 import { changeOwnPassword, type PasswordChange } from "./change-password";
 import type { PasswordCheck } from "../account/verification";
 import { checkOwnPassword } from "./password-check";
+import { requestSession } from "./session";
 import {
   optionalUserIdFrom,
   sessionIdFrom,
@@ -46,10 +48,7 @@ function db() {
  * ./functions, which redirects instead of throwing.
  */
 export async function requireUserId(): Promise<string> {
-  return agreedUserId(
-    db(),
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  return agreedUserId(db(), await requestSession(getRequestHeaders()));
 }
 
 /**
@@ -62,10 +61,7 @@ export async function requireUserId(): Promise<string> {
  * ./terms-gate's `confirmedUserId`.
  */
 export async function verifiedUserId(): Promise<string> {
-  return confirmedUserId(
-    db(),
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  return confirmedUserId(db(), await requestSession(getRequestHeaders()));
 }
 
 /**
@@ -76,10 +72,7 @@ export async function verifiedUserId(): Promise<string> {
  * operator (D-113 Q5). The decision is ./terms-gate's `confirmedViewerId`.
  */
 export async function optionalVerifiedUserId(): Promise<string | undefined> {
-  return confirmedViewerId(
-    db(),
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  return confirmedViewerId(db(), await requestSession(getRequestHeaders()));
 }
 
 /**
@@ -90,7 +83,7 @@ export async function optionalVerifiedUserId(): Promise<string | undefined> {
  * Any other caller wants `requireUserId`.
  */
 export async function requireUserIdBeforeTerms(): Promise<string> {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() });
+  const session = await requestSession(getRequestHeaders());
   return activeUserId(db(), userIdOrThrow(session));
 }
 
@@ -100,7 +93,7 @@ export async function requireUserIdBeforeTerms(): Promise<string> {
  * `requireUserId`.
  */
 export async function requireUserIdWhileLeaving(): Promise<string> {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() });
+  const session = await requestSession(getRequestHeaders());
   return keepableUserId(db(), userIdOrThrow(session));
 }
 
@@ -119,9 +112,7 @@ export async function requireUserIdWhileLeaving(): Promise<string> {
  * `Request` rather than TanStack's server context.
  */
 export async function optionalUserId(): Promise<string | undefined> {
-  return optionalUserIdFrom(
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  return optionalUserIdFrom(await requestSession(getRequestHeaders()));
 }
 
 /**
@@ -129,9 +120,7 @@ export async function optionalUserId(): Promise<string | undefined> {
  * change that signs out every other session can keep this one.
  */
 export async function currentSessionId(): Promise<string | undefined> {
-  return sessionIdFrom(
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  return sessionIdFrom(await requestSession(getRequestHeaders()));
 }
 
 /**
@@ -167,9 +156,7 @@ export async function requireSignedInSince(): Promise<{
   userId: string;
   signedInAt: number;
 }> {
-  const signedIn = signedInSince(
-    await auth.api.getSession({ headers: getRequestHeaders() }),
-  );
+  const signedIn = signedInSince(await requestSession(getRequestHeaders()));
   await activeUserId(db(), signedIn.userId);
   return signedIn;
 }

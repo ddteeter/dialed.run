@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { counted } from "./counted";
+
 /**
  * D1 queries per request, from the e2e run (design 182, part 2).
  *
@@ -7,7 +9,8 @@ import { z } from "zod";
  * D1 work in one header; an e2e fixture records it, and the teardown turns
  * the run's lines into a table per route, compared with
  * `e2e/query-baseline.json`. Everything here is pure, so `e2e/` holds only
- * file and environment glue. Report-only: nothing here fails a run.
+ * file and environment glue. A rise past the noise fails a whole-suite
+ * run (#565, design 334): `queryGateProblems`.
  */
 
 /**
@@ -70,36 +73,40 @@ export function readableRoute(route: string): string {
 
 /**
  * One request's D1 work: its route (a route id or `serverFn:<id>`, as
- * design 165 names it), statements run, and rows read.
+ * design 165 names it), statements run, round trips (a batch is one), and
+ * rows read.
  */
 const queryLineSchema = z.strictObject({
   route: z.string().min(1),
   statements: z.number().int().nonnegative(),
+  roundTrips: z.number().int().nonnegative(),
   rowsRead: z.number().int().nonnegative(),
 });
 
 export type QueryLine = z.infer<typeof queryLineSchema>;
 
 /**
-`<route>;<statements>;<rowsRead>`: the header's value.
+`<route>;<statements>;<roundTrips>;<rowsRead>`: the header's value.
 */
 export function formatQueryHeader(line: QueryLine): string {
-  return `${line.route};${String(line.statements)};${String(line.rowsRead)}`;
+  const counts = [line.statements, line.roundTrips, line.rowsRead];
+  return [line.route, ...counts.map(String)].join(";");
 }
 
 /**
- * A header's value: anything, then two counts. The route is everything
- * before the last two fields, so a `;` in a name cannot shift the counts.
+ * A header's value: anything, then three counts. The route is everything
+ * before the last three fields, so a `;` in a name cannot shift the counts.
  */
 const headerSchema = z
   .string()
   .max(1024)
-  .regex(/^.+;\d+;\d+$/u)
+  .regex(/^.+;\d+;\d+;\d+$/u)
   .transform((value) => {
     const fields = value.split(";");
     const rowsRead = Number(fields.pop());
+    const roundTrips = Number(fields.pop());
     const statements = Number(fields.pop());
-    return { route: fields.join(";"), statements, rowsRead };
+    return { route: fields.join(";"), statements, roundTrips, rowsRead };
   })
   .pipe(queryLineSchema);
 
@@ -133,11 +140,12 @@ const spreadSchema = z.strictObject({
 });
 
 /**
-A route's requests: how many, and statements and rows read, p50 and max.
+A route's requests: how many, and statements, round trips and rows read, p50 and max.
 */
 const routeSummarySchema = z.strictObject({
   count: z.number().int().positive(),
   statements: spreadSchema,
+  roundTrips: spreadSchema,
   rowsRead: spreadSchema,
 });
 
@@ -177,21 +185,42 @@ export function summarize(lines: readonly QueryLine[]): QueryBaseline {
     routes[route] = {
       count: group.length,
       statements: spreadOf(group.map((line) => line.statements)),
+      roundTrips: spreadOf(group.map((line) => line.roundTrips)),
       rowsRead: spreadOf(group.map((line) => line.rowsRead)),
     };
   }
   return { routes };
 }
 
+/**
+ * How far a route's max may rise before the gate fails the run. Its p50
+ * may not rise at all: three main CI runs on 2026-12-05 agreed on the p50
+ * of 211 routes of 212, and the one that moved had changed. A max is one
+ * request, and one route's moved by 2 between two of those runs.
+ */
+export const QUERY_NOISE = 2;
+
+/**
+What the gate holds against the baseline: both are round trips' causes.
+*/
+const GATED = ["statements", "roundTrips"] as const;
+
+type Gated = (typeof GATED)[number];
+
 interface Rise {
   readonly route: string;
+  readonly measure: Gated;
   readonly was: Spread;
   readonly now: Spread;
+  /**
+  Past the noise: a whole-suite run fails on it.
+  */
+  readonly isPastNoise: boolean;
 }
 
 export interface BaselineDiff {
   /**
-  Routes whose p50 or max statements rose.
+  Each route and measure whose p50 or max rose.
   */
   readonly rose: readonly Rise[];
   readonly added: readonly string[];
@@ -210,16 +239,28 @@ function routesMissingFrom(
   );
 }
 
+function riseOf(
+  route: string,
+  measure: Gated,
+  was: Spread,
+  now: Spread,
+): Rise | undefined {
+  if (now.p50 <= was.p50 && now.max <= was.max) return undefined;
+  const isPastNoise = now.p50 > was.p50 || now.max > was.max + QUERY_NOISE;
+  return { route, measure, was, now, isPastNoise };
+}
+
 export function compareWithBaseline(
   run: QueryBaseline,
   baseline: QueryBaseline,
 ): BaselineDiff {
   const rose: Rise[] = [];
   for (const [route, summary] of Object.entries(run.routes)) {
-    const was = baseline.routes[route]?.statements;
-    const now = summary.statements;
-    if (was !== undefined && (now.p50 > was.p50 || now.max > was.max)) {
-      rose.push({ route, was, now });
+    const was = baseline.routes[route];
+    if (was === undefined) continue;
+    for (const measure of GATED) {
+      const rise = riseOf(route, measure, was[measure], summary[measure]);
+      if (rise !== undefined) rose.push(rise);
     }
   }
   return {
@@ -247,6 +288,34 @@ function listed(title: string, items: readonly string[]): string[] {
   return items.length === 0 ? [] : ["", `${title}:`, ...items];
 }
 
+const MEASURE_NAMES: Record<Gated, string> = {
+  statements: "statements",
+  roundTrips: "round trips",
+};
+
+function riseText(rise: Rise): string {
+  return `${cell(rise.route)} ${MEASURE_NAMES[rise.measure]}: ${spreadText(rise.was)} → ${spreadText(rise.now)}`;
+}
+
+/**
+ * What fails a whole-suite run: each rise past the noise, one line each.
+ * None, and the run passes. The fix is fewer queries, or a baseline
+ * re-recorded on purpose (`QUERY_RECORD=1`).
+ */
+export function queryGateProblems(diff: BaselineDiff): string[] {
+  return diff.rose
+    .filter((rise) => rise.isPastNoise)
+    .map((rise) => riseText(rise));
+}
+
+/**
+ * Statements the rate limiter adds to every `/api/auth/*` request in
+ * production, which e2e cannot count: the limiter runs only on an https
+ * origin (#565 part 4). `test/auth/rate-limit-queries.test.ts` measures
+ * it against this.
+ */
+export const AUTH_RATE_LIMIT_QUERIES = { statements: 2, roundTrips: 2 };
+
 /**
  * The step summary's section: the table, then what moved against the
  * baseline.
@@ -257,25 +326,27 @@ export function renderQueryReport(
 ): string {
   const rows = Object.entries(run.routes).map(
     ([route, summary]) =>
-      `| ${cell(route)} | ${String(summary.count)} | ${spreadText(summary.statements)} | ${spreadText(summary.rowsRead)} |`,
+      `| ${cell(route)} | ${String(summary.count)} | ${spreadText(summary.statements)} | ${spreadText(summary.roundTrips)} | ${spreadText(summary.rowsRead)} |`,
   );
   const table =
     rows.length === 0
       ? ["No request carried a query count."]
       : [
-          "| route | requests | statements p50 / max | rows read p50 / max |",
-          "| --- | --- | --- | --- |",
+          "| route | requests | statements p50 / max | round trips p50 / max | rows read p50 / max |",
+          "| --- | --- | --- | --- | --- |",
           ...rows,
         ];
   return [
     "### D1 queries per request",
     "",
     ...table,
+    "",
+    `Not counted here: the rate limiter adds ${counted(AUTH_RATE_LIMIT_QUERIES.statements, "statement", "statements")} (${counted(AUTH_RATE_LIMIT_QUERIES.roundTrips, "round trip", "round trips")}) to every \`/api/auth/*\` request in production.`,
     ...listed(
-      "Statements rose against e2e/query-baseline.json",
+      "Rose against e2e/query-baseline.json",
       diff.rose.map(
         (rise) =>
-          `- ${cell(rise.route)}: ${spreadText(rise.was)} → ${spreadText(rise.now)}`,
+          `- ${riseText(rise)}${rise.isPastNoise ? " (past the noise)" : ""}`,
       ),
     ),
     ...listed(

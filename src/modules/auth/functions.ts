@@ -2,18 +2,18 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { changePasswordSchema } from "../../lib/contracts";
-import { auth } from "./instance";
 import { sessionOrRedirect } from "./require-session";
+import { requestSession } from "./session";
 import { signedInOf } from "./signed-in";
 import { changeCurrentPassword, requireUserId } from "./require-user";
 
 /**
-Session for the current request; null when signed out.
-*/
+ * Session for the current request; null when signed out. Read once per
+ * request, with `signedInQuery` and every gate (`requestSession`).
+ */
 export const getSession = createServerFn({ method: "GET" }).handler(
   async () => {
-    const headers = getRequestHeaders();
-    return auth.api.getSession({ headers });
+    return requestSession(getRequestHeaders());
   },
 );
 
@@ -22,8 +22,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(
  * (`signedInOf` says what it carries and why).
  */
 export const signedInQuery = createServerFn({ method: "GET" }).handler(
-  async () =>
-    signedInOf(await auth.api.getSession({ headers: getRequestHeaders() })),
+  async () => signedInOf(await requestSession(getRequestHeaders())),
 );
 
 /**

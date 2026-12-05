@@ -79,6 +79,16 @@ the proof. Specs are organized by product feature, never by lane: grep
 its edge cases into a sibling `*.spec.ts`. A flow that grows does not
 need a second journey.
 
+## The D1 query baseline is a gate
+
+`e2e/query-baseline.json` holds each route's statements and round trips
+per request (design 182; #565 made it a gate). On a whole-suite run (CI,
+`npm run e2e:ci`) the e2e teardown fails when a route's p50 rises at
+all, or its max rises past `QUERY_NOISE` (`src/lib/query-report.ts`).
+A partial local run only reports. When the rise is meant, re-record on
+a whole-suite run with `QUERY_RECORD=1 npm run e2e:ci` and commit the
+file. It is generated, so whoever pushes after a rebase re-records it.
+
 ## `stryker.conf.json`'s `mutate` array is the ratchet
 
 Every glob in it is at 100% and `break: 100` keeps it there. **Everything the

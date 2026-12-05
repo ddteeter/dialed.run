@@ -36,6 +36,16 @@
  * trip. Refusal order: no session, leaving, behind on the terms,
  * unconfirmed — a runner behind on the terms sees the terms prompt first,
  * because confirming would not let them through anyway.
+ *
+ * **Read once per request** (#565, design 334). The rows a gate read are
+ * held for the rest of the request, by runner, until it writes to core
+ * (`requestCache`), so the root's gate, a loader's and each server
+ * function's read the database once between them. A stronger gate's rows
+ * serve a weaker gate: they are the same seeks on the same primary, read
+ * after the request's last write (D-123). A weaker gate's rows never serve
+ * a stronger one, which reads its whole batch, still one round trip. The
+ * decision is made afresh each time, from the rows and the terms version
+ * of the moment; `pinPrimary` and the bookmark offer run each time too.
  */
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -45,7 +55,11 @@ import {
   termsStandingOf,
 } from "../account/terms";
 import { emailConfirmationRead } from "../account/verification";
-import { offerRunnerBookmark, pinPrimary } from "../../lib/sql/d1-session";
+import {
+  offerRunnerBookmark,
+  pinPrimary,
+  requestCache,
+} from "../../lib/sql/d1-session";
 import {
   AccountLeavingError,
   EmailUnconfirmedError,
@@ -62,6 +76,87 @@ import {
 } from "./session-user";
 
 type Db = ReturnType<typeof drizzle>;
+
+/**
+What the terms gate reads: the deletion claim, the latest acceptance and the stored bookmark.
+*/
+interface AgreedRows {
+  readonly claim: Parameters<typeof standingFrom>[0];
+  readonly latest: number | undefined;
+  readonly stored: string | null | undefined;
+}
+
+/**
+And what the verification gate reads besides: the address's confirmation and the system flag.
+*/
+interface ConfirmedRows extends AgreedRows {
+  readonly isConfirmed: boolean | undefined;
+  readonly isSystem: boolean;
+}
+
+/**
+A runner's gate rows as held for the request, by how much was read.
+*/
+type HeldRows =
+  | { readonly level: "agreed"; readonly rows: Promise<AgreedRows> }
+  | { readonly level: "confirmed"; readonly rows: Promise<ConfirmedRows> };
+
+const heldRows = /*#__PURE__*/ requestCache<HeldRows>();
+
+async function readAgreedRows(db: Db, userId: string): Promise<AgreedRows> {
+  const [[claim], [latest], [stored]] = await db.batch([
+    deletionClaimOf(db, userId),
+    latestAcceptanceOf(db, userId),
+    storedBookmarkOf(db, userId),
+  ]);
+  return { claim, latest: latest?.version, stored: stored?.value };
+}
+
+/**
+ * Five seeks, one batch: the fourth is the runner's stored D1 bookmark
+ * (design 143).
+ */
+async function readConfirmedRows(
+  db: Db,
+  userId: string,
+): Promise<ConfirmedRows> {
+  const [[claim], [latest], [confirmation], [stored], [system]] =
+    await db.batch([
+      deletionClaimOf(db, userId),
+      latestAcceptanceOf(db, userId),
+      emailConfirmationRead(db, userId),
+      storedBookmarkOf(db, userId),
+      systemAccountOf(db, userId),
+    ]);
+  return {
+    claim,
+    latest: latest?.version,
+    stored: stored?.value,
+    isConfirmed: confirmation?.isConfirmed,
+    isSystem: system?.value === true,
+  };
+}
+
+/**
+The terms gate's rows: held ones of either level, or read now and held.
+*/
+function agreedRows(db: Db, userId: string): Promise<AgreedRows> {
+  return heldRows.heldOr(userId, () => ({
+    level: "agreed",
+    rows: readAgreedRows(db, userId),
+  })).rows;
+}
+
+/**
+The verification gate's rows: held ones if they are its own, or read now and held.
+*/
+function confirmedRows(db: Db, userId: string): Promise<ConfirmedRows> {
+  const held = heldRows.get(userId);
+  if (held?.level === "confirmed") return held.rows;
+  const rows = readConfirmedRows(db, userId);
+  heldRows.set(userId, { level: "confirmed", rows });
+  return rows;
+}
 
 /**
  * The refusals both gates share, from the rows they read: leaving, then
@@ -101,13 +196,9 @@ export async function agreedUserId(
   current: number | undefined = currentTermsVersion(),
 ): Promise<string> {
   const userId = userIdOrThrow(session);
-  const [[claim], [latest], [stored]] = await db.batch([
-    deletionClaimOf(db, userId),
-    latestAcceptanceOf(db, userId),
-    storedBookmarkOf(db, userId),
-  ]);
-  offerRunnerBookmark(userId, stored?.value);
-  refuseUnlessAgreed(claim, latest?.version, current);
+  const { claim, latest, stored } = await agreedRows(db, userId);
+  offerRunnerBookmark(userId, stored);
+  refuseUnlessAgreed(claim, latest, current);
   return userId;
 }
 
@@ -116,27 +207,19 @@ export async function agreedUserId(
  * when it lets them through: leaving, behind on the terms, then an
  * address not confirmed — or no account row, which is a runner who is
  * gone — and last a system account (design 193), which never writes
- * what others see. Five seeks, one batch: the fourth is the runner's
- * stored D1 bookmark (design 143).
+ * what others see.
  */
 async function confirmationRefusal(
   db: Db,
   userId: string,
   current: number | undefined,
 ): Promise<Error | undefined> {
-  const [[claim], [latest], [confirmation], [stored], [system]] =
-    await db.batch([
-      deletionClaimOf(db, userId),
-      latestAcceptanceOf(db, userId),
-      emailConfirmationRead(db, userId),
-      storedBookmarkOf(db, userId),
-      systemAccountOf(db, userId),
-    ]);
-  offerRunnerBookmark(userId, stored?.value);
+  const rows = await confirmedRows(db, userId);
+  offerRunnerBookmark(userId, rows.stored);
   return (
-    agreedRefusal(claim, latest?.version, current) ??
-    addressRefusal(confirmation?.isConfirmed) ??
-    (system?.value === true ? new SystemAccountError() : undefined)
+    agreedRefusal(rows.claim, rows.latest, current) ??
+    addressRefusal(rows.isConfirmed) ??
+    (rows.isSystem ? new SystemAccountError() : undefined)
   );
 }
 

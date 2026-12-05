@@ -7,62 +7,78 @@ import {
   parseQueryHeader,
   parseQueryLines,
   QUERY_HEADER,
+  QUERY_NOISE,
   queryBaselineSchema,
+  queryGateProblems,
   readableRoute,
   renderQueryReport,
   SERVER_FN_ROUTE,
   summarize,
 } from "../../src/lib/query-report";
 
+/**
+ * A line whose round trips are its statements less one, unless given: two
+ * counts that differ, so a field read in place of the other shows.
+ */
 const line = (
   route: string,
   statements: number,
   rowsRead: number,
-): QueryLine => ({ route, statements, rowsRead });
+  roundTrips = Math.max(statements - 1, 0),
+): QueryLine => ({ route, statements, roundTrips, rowsRead });
 
 describe("the header", () => {
   it("is named x-d1-queries", () => {
     expect(QUERY_HEADER).toBe("x-d1-queries");
   });
 
-  it("formats as route;statements;rowsRead", () => {
-    expect(formatQueryHeader(line("/closet/", 3, 41))).toBe("/closet/;3;41");
+  it("formats as route;statements;roundTrips;rowsRead", () => {
+    expect(formatQueryHeader(line("/closet/", 3, 41, 2))).toBe(
+      "/closet/;3;2;41",
+    );
   });
 
   it("round-trips", () => {
-    const sent = line("serverFn:abc_def", 10, 12);
+    const sent = line("serverFn:abc_def", 10, 12, 4);
     expect(parseQueryHeader(formatQueryHeader(sent))).toEqual(sent);
   });
 
-  it("takes the route as everything before the last two fields", () => {
-    expect(parseQueryHeader("/a;b;2;3")).toEqual(line("/a;b", 2, 3));
+  it("takes the route as everything before the last three fields", () => {
+    expect(parseQueryHeader("/a;b;2;1;3")).toEqual(line("/a;b", 2, 3, 1));
+  });
+
+  it("refuses the two-count header a dev server sent before round trips", () => {
+    expect(parseQueryHeader("/a;2;3")).toBeUndefined();
   });
 
   it("refuses anything else", () => {
     expect(parseQueryHeader(undefined)).toBeUndefined();
     expect(parseQueryHeader(42)).toBeUndefined();
     expect(parseQueryHeader("")).toBeUndefined();
-    expect(parseQueryHeader(";1;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;1")).toBeUndefined();
-    expect(parseQueryHeader("/a;1;2x")).toBeUndefined();
-    expect(parseQueryHeader("/a;x1;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;-1;2")).toBeUndefined();
-    expect(parseQueryHeader("x/a;1;2\n")).toBeUndefined();
-    expect(parseQueryHeader("\n/a;1;2")).toBeUndefined();
-    expect(parseQueryHeader(`/a;1;${"9".repeat(400)}`)).toBeUndefined();
-    expect(parseQueryHeader("/a;;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;1;")).toBeUndefined();
-    expect(parseQueryHeader("/a;1.5;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;1e3;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;1;2;")).toBeUndefined();
-    expect(parseQueryHeader("/a; 1;2")).toBeUndefined();
-    expect(parseQueryHeader("/a;1;2 ")).toBeUndefined();
+    expect(parseQueryHeader(";1;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;1")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;1;2x")).toBeUndefined();
+    expect(parseQueryHeader("/a;x1;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;x1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;-1;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;-1;2")).toBeUndefined();
+    expect(parseQueryHeader("x/a;1;1;2\n")).toBeUndefined();
+    expect(parseQueryHeader("\n/a;1;1;2")).toBeUndefined();
+    expect(parseQueryHeader(`/a;1;1;${"9".repeat(400)}`)).toBeUndefined();
+    expect(parseQueryHeader("/a;;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;1;")).toBeUndefined();
+    expect(parseQueryHeader("/a;1.5;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1e3;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;1;2;")).toBeUndefined();
+    expect(parseQueryHeader("/a; 1;1;2")).toBeUndefined();
+    expect(parseQueryHeader("/a;1;1;2 ")).toBeUndefined();
   });
 
   it("caps the value at 1024 characters", () => {
-    const route = `/${"a".repeat(1019)}`;
-    expect(parseQueryHeader(`${route};1;2`)).toEqual(line(route, 1, 2));
-    expect(parseQueryHeader(`${route}a;1;2`)).toBeUndefined();
+    const route = `/${"a".repeat(1017)}`;
+    expect(parseQueryHeader(`${route};1;0;2`)).toEqual(line(route, 1, 2, 0));
+    expect(parseQueryHeader(`${route}a;1;0;2`)).toBeUndefined();
   });
 });
 
@@ -169,6 +185,9 @@ describe("parseQueryLines", () => {
       JSON.stringify(line("/e", 1, -1)),
       JSON.stringify(line("/g", -1, 1)),
       JSON.stringify(line("/h", 1, 2.5)),
+      JSON.stringify(line("/i", 1, 2, -1)),
+      JSON.stringify(line("/j", 1, 2, 0.5)),
+      JSON.stringify({ route: "/k", statements: 1, rowsRead: 2 }),
       JSON.stringify(line("/f", 0, 0)),
       "",
     ].join("\n");
@@ -179,10 +198,10 @@ describe("parseQueryLines", () => {
 describe("summarize", () => {
   it("groups by route, sorted, with count and nearest-rank p50 and max", () => {
     const run = summarize([
-      line("/b", 5, 50),
+      line("/b", 5, 50, 1),
       line("/a", 3, 9),
-      line("/b", 1, 10),
-      line("/b", 4, 30),
+      line("/b", 1, 10, 0),
+      line("/b", 4, 30, 2),
       line("/a", 2, 7),
     ]);
     expect(Object.keys(run.routes)).toEqual(["/a", "/b"]);
@@ -191,11 +210,13 @@ describe("summarize", () => {
         "/a": {
           count: 2,
           statements: { p50: 2, max: 3 },
+          roundTrips: { p50: 1, max: 2 },
           rowsRead: { p50: 7, max: 9 },
         },
         "/b": {
           count: 3,
           statements: { p50: 4, max: 5 },
+          roundTrips: { p50: 1, max: 2 },
           rowsRead: { p50: 30, max: 50 },
         },
       },
@@ -222,8 +243,14 @@ describe("summarize", () => {
       { ...valid, count: 0 },
       { ...valid, count: 1.5 },
       { ...valid, statements: { p50: -1, max: 1 } },
+      { ...valid, roundTrips: { p50: 0, max: -1 } },
       { ...valid, rowsRead: { p50: 0, max: -1 } },
       { ...valid, extra: 1 },
+      {
+        count: 1,
+        statements: { p50: 1, max: 1 },
+        rowsRead: { p50: 1, max: 1 },
+      },
     ];
     for (const route of bad) {
       expect(
@@ -247,10 +274,16 @@ describe("summarize", () => {
   });
 });
 
-const summary = (p50: number, max: number) => ({
+const spread = (p50: number, max: number) => ({ p50, max });
+
+/**
+A route's summary: statements as given, round trips 1 / 1 unless given.
+*/
+const summary = (p50: number, max: number, trips = spread(1, 1)) => ({
   count: 1,
-  statements: { p50, max },
-  rowsRead: { p50: 0, max: 0 },
+  statements: spread(p50, max),
+  roundTrips: trips,
+  rowsRead: spread(0, 0),
 });
 
 describe("compareWithBaseline", () => {
@@ -260,28 +293,63 @@ describe("compareWithBaseline", () => {
       "/p50": summary(2, 3),
       "/max": summary(2, 3),
       "/fell": summary(2, 3),
+      "/trips": summary(2, 3),
       "/gone": summary(1, 1),
     },
   };
 
-  it("lists rises, new routes and gone ones", () => {
+  it("lists rises in statements and round trips, new routes and gone ones", () => {
     const run: QueryBaseline = {
       routes: {
         "/same": summary(2, 3),
         "/p50": summary(3, 3),
         "/max": summary(2, 4),
         "/fell": summary(1, 2),
+        "/trips": summary(2, 3, spread(2, 1)),
         "/new": summary(1, 1),
       },
     };
     expect(compareWithBaseline(run, baseline)).toEqual({
       rose: [
-        { route: "/p50", was: { p50: 2, max: 3 }, now: { p50: 3, max: 3 } },
-        { route: "/max", was: { p50: 2, max: 3 }, now: { p50: 2, max: 4 } },
+        {
+          route: "/p50",
+          measure: "statements",
+          was: spread(2, 3),
+          now: spread(3, 3),
+          isPastNoise: true,
+        },
+        {
+          route: "/max",
+          measure: "statements",
+          was: spread(2, 3),
+          now: spread(2, 4),
+          isPastNoise: false,
+        },
+        {
+          route: "/trips",
+          measure: "roundTrips",
+          was: spread(1, 1),
+          now: spread(2, 1),
+          isPastNoise: true,
+        },
       ],
       added: ["/new"],
       gone: ["/gone"],
     });
+  });
+
+  it("fails a max only past the noise", () => {
+    expect(QUERY_NOISE).toBe(2);
+    const was = { routes: { "/a": summary(2, 3, spread(1, 3)) } };
+    const fails = (statements: number, trips: number) =>
+      compareWithBaseline(
+        { routes: { "/a": summary(2, statements, spread(1, trips)) } },
+        was,
+      ).rose.map((rise) => [rise.measure, rise.isPastNoise]);
+    expect(fails(5, 3)).toEqual([["statements", false]]);
+    expect(fails(6, 3)).toEqual([["statements", true]]);
+    expect(fails(3, 5)).toEqual([["roundTrips", false]]);
+    expect(fails(3, 6)).toEqual([["roundTrips", true]]);
   });
 
   it("reports every route as new against an empty baseline", () => {
@@ -294,6 +362,41 @@ describe("compareWithBaseline", () => {
   });
 });
 
+describe("queryGateProblems", () => {
+  it("names each rise past the noise, and only those", () => {
+    const run: QueryBaseline = {
+      routes: {
+        "/p50": summary(3, 3),
+        "/max": summary(2, 4),
+        "/trips": summary(2, 3, spread(1, 4)),
+      },
+    };
+    const baseline: QueryBaseline = {
+      routes: {
+        "/p50": summary(2, 3),
+        "/max": summary(2, 3),
+        "/trips": summary(2, 3),
+      },
+    };
+    expect(queryGateProblems(compareWithBaseline(run, baseline))).toEqual([
+      "`/p50` statements: 2 / 3 → 3 / 3",
+      "`/trips` round trips: 1 / 1 → 1 / 4",
+    ]);
+  });
+
+  it("passes a run with no rise", () => {
+    expect(queryGateProblems({ rose: [], added: ["/a"], gone: [] })).toEqual(
+      [],
+    );
+  });
+});
+
+/**
+The figure as the limiter measures it today (test/auth/rate-limit-queries.test.ts holds it to the limiter).
+*/
+const RATE_LIMIT_LINE =
+  "Not counted here: the rate limiter adds 2 statements (2 round trips) to every `/api/auth/*` request in production.";
+
 describe("renderQueryReport", () => {
   it("renders the table and what moved", () => {
     const run: QueryBaseline = {
@@ -301,12 +404,28 @@ describe("renderQueryReport", () => {
         "/a|b": {
           count: 4,
           statements: { p50: 2, max: 5 },
+          roundTrips: { p50: 1, max: 3 },
           rowsRead: { p50: 10, max: 40 },
         },
       },
     };
     const text = renderQueryReport(run, {
-      rose: [{ route: "/r", was: { p50: 1, max: 2 }, now: { p50: 3, max: 4 } }],
+      rose: [
+        {
+          route: "/r",
+          measure: "statements",
+          was: spread(1, 2),
+          now: spread(3, 4),
+          isPastNoise: true,
+        },
+        {
+          route: "/t",
+          measure: "roundTrips",
+          was: spread(1, 2),
+          now: spread(1, 3),
+          isPastNoise: false,
+        },
+      ],
       added: ["/n"],
       gone: ["/g"],
     });
@@ -314,12 +433,15 @@ describe("renderQueryReport", () => {
       [
         "### D1 queries per request",
         "",
-        "| route | requests | statements p50 / max | rows read p50 / max |",
-        "| --- | --- | --- | --- |",
-        String.raw`| ${"`"}/a\|b${"`"} | 4 | 2 / 5 | 10 / 40 |`,
+        "| route | requests | statements p50 / max | round trips p50 / max | rows read p50 / max |",
+        "| --- | --- | --- | --- | --- |",
+        String.raw`| ${"`"}/a\|b${"`"} | 4 | 2 / 5 | 1 / 3 | 10 / 40 |`,
         "",
-        "Statements rose against e2e/query-baseline.json:",
-        "- `/r`: 1 / 2 → 3 / 4",
+        RATE_LIMIT_LINE,
+        "",
+        "Rose against e2e/query-baseline.json:",
+        "- `/r` statements: 1 / 2 → 3 / 4 (past the noise)",
+        "- `/t` round trips: 1 / 2 → 1 / 3",
         "",
         "New since the baseline:",
         "- `/n`",
@@ -339,6 +461,8 @@ describe("renderQueryReport", () => {
         "### D1 queries per request",
         "",
         "No request carried a query count.",
+        "",
+        RATE_LIMIT_LINE,
         "",
       ].join("\n"),
     );
