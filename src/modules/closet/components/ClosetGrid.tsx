@@ -148,7 +148,7 @@ function TileTags({
   return (
     <span
       data-part="tile-tags"
-      className="absolute top-2 left-2 flex flex-wrap gap-1"
+      className="absolute top-2 right-2 left-2 flex flex-wrap gap-1"
     >
       {view.isGeneric ? (
         <TilePill>
@@ -603,7 +603,7 @@ function GenericNudge({
 The closet's page: MEASURE.page, centred, in the 16 phone gutter.
 */
 const PAGE_CLASS =
-  "mx-auto flex w-full max-w-page flex-col px-4 py-6 wide:px-6";
+  "mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-6 wide:px-6";
 
 /**
  * The sentence a delete leaves, written after mount rather than rendered
@@ -684,15 +684,15 @@ export function ClosetGrid({
       className={
         isEmpty
           ? PAGE_CLASS
-          : `${PAGE_CLASS} desk:grid desk:grid-cols-[max-content_minmax(0,1fr)] desk:items-start desk:gap-x-8`
+          : `${PAGE_CLASS} desk:grid desk:grid-cols-[max-content_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-8`
       }
     >
-      {isEmpty ? undefined : (
-        <div className="hidden desk:block desk:border-r desk:border-hairline desk:pr-6">
-          <ClosetFilters variant="rail" {...filters} />
-        </div>
-      )}
-      <div className="flex min-w-0 flex-col gap-6 desk:col-start-2">
+      {/* The heading first in the DOM, the rail after it (#1127, the
+          owner's call, 2026-12-03): moving by heading reaches the h1
+          before the rail's h2s. The grid still draws the rail at the left
+          across both rows; the `1fr` row takes its height, so a tall rail
+          never pushes the tiles down from the heading. */}
+      <div className="flex min-w-0 flex-col gap-6 desk:col-start-2 desk:row-start-1">
         {/* `sr-only` while empty rather than hidden: out of the column's
             gap, and still in the accessibility tree, so the sentence that
             arrives is announced. */}
@@ -730,6 +730,13 @@ export function ClosetGrid({
           ) : undefined}
           <GenericNudge visible={screen.visible} />
         </div>
+      </div>
+      {isEmpty ? undefined : (
+        <div className="hidden desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:block desk:border-r desk:border-hairline desk:pr-6">
+          <ClosetFilters variant="rail" {...filters} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-col gap-6 desk:col-start-2 desk:row-start-2">
         {isEmpty ? undefined : (
           <div className="desk:hidden">
             <ClosetFilters

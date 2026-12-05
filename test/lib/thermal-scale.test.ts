@@ -7,6 +7,7 @@ import {
   thermalOffsetLabel,
   thermalScale,
 } from "../../src/lib/contracts";
+import { thermalOffsetSaid } from "../../src/lib/contracts/measures";
 
 /**
  * The five answers to O1, pinned against the schema that stores them.
@@ -122,5 +123,19 @@ describe("thermalOffsetLabel", () => {
 
   it("prints the unit it was asked for", () => {
     expect(thermalOffsetLabel(2, "c")).toBe("+4°");
+  });
+});
+
+describe("thermalOffsetSaid (#1124)", () => {
+  it("says the drawn sign in words, in either unit", () => {
+    expect(thermalOffsetSaid(2, "f")).toBe("plus 8 degrees");
+    expect(thermalOffsetSaid(1, "f")).toBe("plus 4 degrees");
+    expect(thermalOffsetSaid(-2, "f")).toBe("minus 8 degrees");
+    expect(thermalOffsetSaid(-1, "c")).toBe("minus 2 degrees");
+  });
+
+  it("says no offset for zero", () => {
+    expect(thermalOffsetSaid(0, "f")).toBe("no offset");
+    expect(thermalOffsetSaid(0, "c")).toBe("no offset");
   });
 });

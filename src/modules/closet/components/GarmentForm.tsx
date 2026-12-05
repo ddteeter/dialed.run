@@ -82,7 +82,13 @@ import {
   ReadMissBand,
 } from "./FromLink";
 import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
-import { garmentTypeLabels, kindLabel, typeOf } from "../type-labels";
+import {
+  garmentTypeLabels,
+  garmentTypeSaid,
+  kindLabel,
+  typeOf,
+} from "../type-labels";
+import { GarmentWords } from "./GarmentWords";
 import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
 
 type Category = (typeof garmentCategories)[number];
@@ -299,6 +305,11 @@ interface GarmentRail {
    * The route hands in the server function its loader calls.
    */
   reread: () => Promise<ClosetNearby>;
+  /**
+   * The piece being edited as stored, which `nearby` leaves out: the
+   * card's See all counts it where C would show it (CLOSET-01).
+   */
+  edited?: ComponentProps<typeof AlreadyInCloset>["edited"];
 }
 
 interface GarmentPhoto {
@@ -702,11 +713,12 @@ export function GarmentForm({
     </form>
   );
 
+  const status = well.removal.status || form.status;
   const primary = (
     <>
       {/* The one status region, outside both views: the sentence that
           says the photo did not go up is written as the fields leave. */}
-      <FormStatus>{well.removal.status || form.status}</FormStatus>
+      <FormStatus>{status}</FormStatus>
       {/* The back link's row ends in the phone's bell (Design 169.1). */}
       <div className="flex items-center justify-between">
         {back}
@@ -719,6 +731,7 @@ export function GarmentForm({
         well={well}
         onSaved={onSaved}
         fieldsView={fieldsView}
+        status={status}
       />
       {/* W3, as a sheet over whichever view picked the photo (round 28
           #5: "the closet form and AttachKit use the same sheet"). */}
@@ -729,6 +742,7 @@ export function GarmentForm({
   return (
     <FormFrame
       nearby={well.nearby}
+      edited={rail?.edited}
       values={values}
       type={pickedType}
       tempUnit={tempUnit}
@@ -749,6 +763,10 @@ interface HeadingAndViewProps {
   well: HeldGarmentPhoto;
   onSaved: GarmentFormProps["onSaved"];
   fieldsView: JSX.Element;
+  /**
+  What the screen's status region is saying now.
+  */
+  status: string;
 }
 
 function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
@@ -767,6 +785,7 @@ function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
           well={props.well}
           refused={refused}
           onSaved={props.onSaved}
+          isHeard={props.status === PHOTO_NOT_SAVED}
         />
       )}
     </>
@@ -780,10 +799,15 @@ function RefusedPhotoView({
   well,
   refused,
   onSaved,
+  isHeard,
 }: Readonly<{
   well: HeldGarmentPhoto;
   refused: NonNullable<HeldGarmentPhoto["refused"]>;
   onSaved: GarmentFormProps["onSaved"];
+  /**
+  Whether the status region is saying the band's sentence now (#1123).
+  */
+  isHeard: boolean;
 }>): JSX.Element {
   return (
     <SavedPhotoRefused
@@ -801,6 +825,7 @@ function RefusedPhotoView({
       />
       <PhotoRefused
         refusal={refused}
+        isHeard={isHeard}
         onRetry={() => {
           void well.finish(refused.itemId);
         }}
@@ -878,6 +903,7 @@ function IdentityFields({
             layout="chips"
             options={types}
             optionLabels={garmentTypeLabels}
+            optionSaid={garmentTypeSaid}
             value={pickedType}
             field={form.field}
             error={form.fieldErrors.type}
@@ -1323,13 +1349,22 @@ function EstimatedRange({
   if (!range) return undefined;
   return (
     <p className="text-small text-quiet">
-      Estimated{" "}
+      Estimated
+      {/* Said what is estimated, in C's name for the range (#1128,
+          owner, 2026-12-03); drawn as the board draws it. */}
+      <span className="sr-only"> works at,</span>{" "}
       <Bracketed className="text-dialed-text">
         <Spoken {...range} />
       </Bracketed>
     </p>
   );
 }
+
+/**
+ * The photo's alt before a name is typed (owner, 2026-12-03, #1125): the
+ * alt is what Replace and Remove are described by, so it is never empty.
+ */
+const UNNAMED_PHOTO_ALT = "Your photo";
 
 /**
  * The well, and the band under it for Edit's Remove.
@@ -1355,7 +1390,9 @@ function PhotoField({
         inputRef={well.wellRef}
         accept={photoAcceptAttribute}
         preview={
-          preview === undefined ? undefined : { src: preview, alt: name }
+          preview === undefined
+            ? undefined
+            : { src: preview, alt: name.trim() || UNNAMED_PHOTO_ALT }
         }
         onRemove={well.remove}
         onFiles={well.onFiles}
@@ -1376,12 +1413,14 @@ function PhotoField({
  */
 function FormFrame({
   nearby,
+  edited,
   values,
   type,
   tempUnit,
   children,
 }: Readonly<{
   nearby: ClosetNearby | undefined;
+  edited: GarmentRail["edited"];
   tempUnit: TempUnit;
   values: GarmentFormValues;
   /**
@@ -1416,6 +1455,7 @@ function FormFrame({
           type={type}
           group={group}
           pieces={nearby[group]}
+          edited={edited}
           typed={{ brand: values.brand, name: values.name }}
           tempUnit={tempUnit}
         />
@@ -1447,7 +1487,9 @@ export function FormHeading({
       {saved === undefined ? undefined : (
         // Ink, not the dialed hue (round 28 #13): a save is not a verdict.
         <Mono step="xs" className="text-ink">
-          {`Saved to closet · ${kindLabel(saved.category, savedType)}`}
+          <GarmentWords
+            drawn={`Saved to closet · ${kindLabel(saved.category, savedType)}`}
+          />
         </Mono>
       )}
       <h1

@@ -435,6 +435,14 @@ describe("NamePieces", () => {
     const [brands, models] = document.querySelectorAll(
       "[data-part='suggestions']",
     );
+    // #1128: each row is a group a reader hears named, not chips that
+    // appear with nothing said (owner, 2026-12-03).
+    expect(screen.getByRole("group", { name: "Suggested brands" })).toBe(
+      brands,
+    );
+    expect(screen.getByRole("group", { name: "Suggested models" })).toBe(
+      models,
+    );
     expect(
       [...(brands?.querySelectorAll("button") ?? [])].map(
         (chip) => chip.textContent,

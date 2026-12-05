@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import { thermalOffsetLabel, thermalScale } from "../../../lib/contracts";
+import { thermalOffsetSaid } from "../../../lib/contracts/measures";
 import type { CityLookup } from "../../../lib/contracts/city-lookup";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
 import {
@@ -49,11 +50,17 @@ const THERMAL_LABELS = Object.fromEntries(
  * purpose. You'll see it change as we learn."* Recomputed from the unit
  * rather than stored, so switching to Celsius moves the offsets with it.
  */
-function offsetLabels(unit: TempUnit): Record<string, string> {
+function offsetLabels(
+  unit: TempUnit,
+): Record<string, { shown: string; said: string }> {
   return Object.fromEntries(
     thermalScale.map((entry) => [
       String(entry.value),
-      thermalOffsetLabel(entry.value, unit),
+      {
+        shown: thermalOffsetLabel(entry.value, unit),
+        // "plus 8 degrees", not "+8°" read as glyphs (#1124).
+        said: thermalOffsetSaid(entry.value, unit),
+      },
     ]),
   );
 }

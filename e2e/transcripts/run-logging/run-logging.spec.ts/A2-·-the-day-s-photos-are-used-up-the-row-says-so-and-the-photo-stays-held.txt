@@ -31,8 +31,6 @@ heading, What did you wear?, level 1
 #.# miles, # degrees Fahrenheit, damp, # piece
 link, Weather data provided by Visual Crossing
 status
-Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.
-end of status
 No usual kit at feels #° yet.
 Pick what you wore. After a few runs here, we’ll suggest it.
 region, From the closet

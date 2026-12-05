@@ -246,7 +246,14 @@ describe("FileWell: with a photo", () => {
     // No "Add a photo" beside a photo — the drift round 22 removes.
     expect(screen.queryByText("Add a photo")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    // #1125: Replace and Remove say what they act on, the photo, whose
+    // alt is the piece's name; their visible words stay the bare verbs.
+    const remove = screen.getByRole("button", { name: "Remove" });
+    expect(remove).toHaveAccessibleDescription("Shell");
+    expect(screen.getByLabelText("Replace")).toHaveAccessibleDescription(
+      "Shell",
+    );
+    await user.click(remove);
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
@@ -293,22 +300,56 @@ describe("FileWell: with a photo", () => {
     expect(screen.getByText("Photos must be JPG, PNG or WebP.")).toHaveClass(
       "bg-failure",
     );
-    // Replace is the name and the message its description: the well's
-    // own lines are not drawn over a photo, so nothing points at them.
+    // Replace is the name, and the photo then the message its
+    // description: the well's own lines are not drawn over a photo, so
+    // nothing points at them.
     const replace = screen.getByLabelText("Replace");
     expect(replace).toHaveAccessibleName("Replace");
     expect(replace).toHaveAccessibleDescription(
-      "Photos must be JPG, PNG or WebP.",
+      "Shell Photos must be JPG, PNG or WebP.",
     );
   });
 
-  it("describes Replace by nothing while the photo is fine", () => {
+  it("describes Replace by the photo alone while the photo is fine", () => {
     renderWell({ overrides: { preview: { src: "/photo", alt: "Shell" } } });
-    expect(screen.getByLabelText("Replace")).not.toHaveAttribute(
+    const image = screen.getByRole("img", { name: "Shell" });
+    expect(screen.getByLabelText("Replace")).toHaveAttribute(
       "aria-describedby",
+      image.id,
     );
     expect(screen.getByLabelText("Replace")).not.toHaveAttribute(
       "aria-labelledby",
     );
+  });
+});
+
+describe("FileWell: a message the status region is saying (#1123)", () => {
+  const SENTENCE = "MORNING_RUN.GPX has no track in it. Export the run again.";
+
+  it("hides the drawn message while it is heard, and the control still describes by it", () => {
+    renderWell({ overrides: { error: SENTENCE, isErrorHeard: true } });
+    expect(screen.getByText(SENTENCE)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByLabelText(/Add a photo/)).toHaveAccessibleDescription(
+      `Photo · optional Flat on the floor works best. ${SENTENCE}`,
+    );
+  });
+
+  it("hides it under a photo too", () => {
+    renderWell({
+      overrides: {
+        preview: { src: "/photo", alt: "Shell" },
+        error: SENTENCE,
+        isErrorHeard: true,
+      },
+    });
+    expect(screen.getByText(SENTENCE)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByLabelText("Replace")).toHaveAccessibleDescription(
+      `Shell ${SENTENCE}`,
+    );
+  });
+
+  it("draws it for a reader once the region has moved on", () => {
+    renderWell({ overrides: { error: SENTENCE, isErrorHeard: false } });
+    expect(screen.getByText(SENTENCE)).not.toHaveAttribute("aria-hidden");
   });
 });

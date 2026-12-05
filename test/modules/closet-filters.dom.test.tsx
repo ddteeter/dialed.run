@@ -386,6 +386,9 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
       "font-bold",
       "text-ink",
       "underline",
+      // CLOSET-05 (#1136): its word ends at the rail's right edge, where
+      // the track and ANY end (Round 55 · 192), not 44 in from its left.
+      "justify-end",
     );
   });
 
@@ -503,6 +506,19 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
 });
 
 describe("ClosetFilters: WORKS AT with a script (#109h)", () => {
+  it("says each thumb in degrees, the two in one group named Works at (#1124)", async () => {
+    // Heard as "Works at, group … slider, Lowest, 40 degrees", not a bare
+    // number with its max and min (owner, 2026-12-03).
+    await rail({ search: { from: 4.4 }, onSearch: vi.fn() });
+    const group = screen.getByRole("group", { name: "Works at" });
+    const lowest = within(group).getByRole("slider", { name: "Lowest" });
+    const highest = within(group).getByRole("slider", { name: "Highest" });
+    expect(lowest).toHaveAttribute("aria-valuetext", "40 degrees");
+    expect(highest).toHaveAttribute("aria-valuetext", "58 degrees");
+    fireEvent.change(lowest, { target: { value: "41" } });
+    expect(lowest).toHaveAttribute("aria-valuetext", "41 degrees");
+  });
+
   it("is the bar: two thumbs over the closet's span, and no Apply", async () => {
     await rail({ search: { from: 4.4 }, onSearch: vi.fn() });
     const lowest = screen.getByRole("slider", { name: "Lowest" });

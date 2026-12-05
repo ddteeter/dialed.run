@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { itemView, wardrobeItem } from "./closet-fixtures";
+import { renderWithRouter } from "./run-fixtures";
 
 /**
  * F's frame: the heading and the way back it is handed, round 26 #10's
@@ -102,6 +103,42 @@ describe("GarmentForm: its frame", () => {
 });
 
 describe("GarmentForm at the desk (round 26 #10)", () => {
+  it("counts the piece being edited in the card's See all, where C shows it (CLOSET-01)", async () => {
+    // Five tops in use beside the one being edited, which `nearby` leaves
+    // out: C on Tops shows six.
+    const five = [1, 2, 3, 4, 5].map((copy) =>
+      itemView({
+        ...rover,
+        item: { ...rover.item, id: `01ROV${String(copy)}` },
+      }),
+    );
+    await renderWithRouter(
+      <GarmentForm
+        tempUnit="c"
+        heading="Edit Rover Half-zip"
+        initial={{ category: "top" }}
+        save={() => Promise.resolve({ id: "01SAVED" })}
+        onSaved={() => Promise.resolve()}
+        submitLabel="Save"
+        pendingLabel="Saving"
+        successMessage="Saved."
+        photo={{
+          upload: () => Promise.resolve({ ok: true }),
+          remove: () => Promise.resolve(),
+        }}
+        rail={{
+          nearby: { tops: five },
+          reread: neverReread,
+          // A top with no layer, in use: C files it in Tops.
+          edited: wardrobeItem(),
+        }}
+      />,
+    );
+    expect(
+      await screen.findByRole("link", { name: "See all 6 in Tops" }),
+    ).toBeVisible();
+  });
+
   it("splits, with the group's pieces in the one rail card", () => {
     renderForm({
       rail: {
@@ -224,10 +261,15 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
     renderForm();
 
     const group = screen.getByRole("group", { name: "Type" });
+    // The drawn words; a said form, where there is one, is beside them.
     expect(
       within(group)
         .getAllByRole("radio")
-        .map((radio) => radio.closest("label")?.textContent),
+        .map(
+          (radio) =>
+            radio.closest("label")?.querySelector("[aria-hidden='true']")
+              ?.textContent ?? radio.closest("label")?.textContent,
+        ),
     ).toStrictEqual([
       "Singlet",
       "Tee",
@@ -238,6 +280,10 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
       "Sports bra",
     ]);
     expect(within(group).queryByRole("radio", { checked: true })).toBeNull();
+    // #1124: heard as words, not "L slash S crew".
+    expect(
+      within(group).getByRole("radio", { name: "long-sleeve crew" }),
+    ).toBeInTheDocument();
   });
 
   it("asks nothing where a category has one type", async () => {

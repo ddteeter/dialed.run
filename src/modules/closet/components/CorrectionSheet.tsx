@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import {
   correctionFieldsFor,
@@ -13,6 +13,7 @@ import type { CorrectionField } from "../../../lib/contracts/product-corrections
 import type { GarmentCategory } from "../../../lib/contracts/garment-fields";
 import { monthDayLabel } from "../../../lib/dates";
 import {
+  alsoDescribedBy,
   ChoiceField,
   ChoiceList,
   FormErrorSummary,
@@ -215,6 +216,7 @@ function CorrectionForm({
   // here, not when the field is picked: a pick can beat the sheet's read
   // of the product, and the field would stay empty beside "You sent…".
   const value = typed ?? sent?.value ?? NO_CHOICE;
+  const sentId = useId();
   return (
     <form
       method="post"
@@ -262,7 +264,14 @@ function CorrectionForm({
           label={valueLabel(field, facts.current[field])}
           value={value}
           onChange={setTyped}
-          formField={form.field}
+          // The field that opened filled is described by why (#1128):
+          // "You sent … Sending again replaces it."
+          formField={(name) =>
+            alsoDescribedBy(
+              form.field(name),
+              sent === undefined ? undefined : sentId,
+            )
+          }
           error={form.fieldErrors.value}
         />
       )}
@@ -276,7 +285,7 @@ function CorrectionForm({
         hint={<NoteCounter length={note.length} />}
         autoComplete="off"
       />
-      {sent === undefined ? undefined : <SentLine row={sent} />}
+      {sent === undefined ? undefined : <SentLine id={sentId} row={sent} />}
       <FormFailureBand
         failure={form.failure}
         onRetry={form.retry}
@@ -302,7 +311,8 @@ function ProductKicker({
   if (context === undefined) return;
   return (
     <Mono step="xs" className="text-muted">
-      {context.brandName} · {context.productName}
+      {context.brandName} <span aria-hidden="true">·</span>{" "}
+      {context.productName}
     </Mono>
   );
 }
@@ -380,12 +390,17 @@ function ValueInput({
  * replaces it."
  */
 function SentLine({
+  id,
   row,
-}: Readonly<{ row: WaitingCorrectionRow }>): JSX.Element {
+}: Readonly<{ id: string; row: WaitingCorrectionRow }>): JSX.Element {
   const words = valueWords(row.field, row.value);
   const field = CORRECTION_FIELD_LABELS[row.field].toLowerCase();
   return (
-    <p data-part="correction-waiting" className="m-0 text-small text-quiet">
+    <p
+      id={id}
+      data-part="correction-waiting"
+      className="m-0 text-small text-quiet"
+    >
       You sent &ldquo;{words}&rdquo; for {field} on{" "}
       {monthDayLabel(row.createdAt)}. Sending again replaces it.
     </p>
@@ -414,8 +429,7 @@ function CorrectionReceipt({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {
   return (
-    <SheetReceipt part="correction-receipt" onDone={onDone}
-    >
+    <SheetReceipt part="correction-receipt" onDone={onDone}>
       <p className="m-0 text-body">
         We&apos;ll let you know here when it&apos;s fixed or if we keep it as it
         is.

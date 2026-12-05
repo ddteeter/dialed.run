@@ -24,8 +24,8 @@ radio, Singlet, not checked, position 1, set size 7
 Singlet
 radio, Tee, not checked, position 2, set size 7
 Tee
-radio, L/S crew, not checked, position 3, set size 7
-L/S crew
+radio, long-sleeve crew, not checked, position 3, set size 7
+long-sleeve crew
 radio, Half-zip, not checked, position 4, set size 7
 Half-zip
 radio, Jacket, not checked, position 5, set size 7
@@ -85,38 +85,38 @@ Reflective trim
 radio, Hi-viz, not checked, position 3, set size 3
 Hi-viz
 end of group, Visibility
-group, Color
+group, Color, Pick the nearest. A print is its main color.
 Color
 Color
 end, Color
-radio, Black, Pick the nearest. A print is its main color., not checked, position 1, set size 13
+radio, Black, not checked, position 1, set size 13
 Black
-radio, White, Pick the nearest. A print is its main color., not checked, position 2, set size 13
+radio, White, not checked, position 2, set size 13
 White
-radio, Grey, Pick the nearest. A print is its main color., not checked, position 3, set size 13
+radio, Grey, not checked, position 3, set size 13
 Grey
-radio, Navy, Pick the nearest. A print is its main color., not checked, position 4, set size 13
+radio, Navy, not checked, position 4, set size 13
 Navy
-radio, Brown, Pick the nearest. A print is its main color., not checked, position 5, set size 13
+radio, Brown, not checked, position 5, set size 13
 Brown
-radio, Beige, Pick the nearest. A print is its main color., not checked, position 6, set size 13
+radio, Beige, not checked, position 6, set size 13
 Beige
-radio, Red, Pick the nearest. A print is its main color., not checked, position 7, set size 13
+radio, Red, not checked, position 7, set size 13
 Red
-radio, Orange, Pick the nearest. A print is its main color., not checked, position 8, set size 13
+radio, Orange, not checked, position 8, set size 13
 Orange
-radio, Yellow, Pick the nearest. A print is its main color., not checked, position 9, set size 13
+radio, Yellow, not checked, position 9, set size 13
 Yellow
-radio, Green, Pick the nearest. A print is its main color., not checked, position 10, set size 13
+radio, Green, not checked, position 10, set size 13
 Green
-radio, Blue, Pick the nearest. A print is its main color., not checked, position 11, set size 13
+radio, Blue, not checked, position 11, set size 13
 Blue
-radio, Purple, Pick the nearest. A print is its main color., not checked, position 12, set size 13
+radio, Purple, not checked, position 12, set size 13
 Purple
-radio, Pink, Pick the nearest. A print is its main color., not checked, position 13, set size 13
+radio, Pink, not checked, position 13, set size 13
 Pink
 Pick the nearest. A print is its main color.
-end of group, Color
+end of group, Color, Pick the nearest. A print is its main color.
 end of group, Attributes
 Size
 textbox, Size

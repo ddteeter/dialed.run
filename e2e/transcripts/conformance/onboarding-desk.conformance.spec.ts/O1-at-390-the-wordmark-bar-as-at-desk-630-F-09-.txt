@@ -7,25 +7,25 @@ Step # of # · Optional
 heading, One question does most of the work, level 1
 form
 status
-group, Compared to people you run with, do you run warm or cold?
+group, Compared to people you run with, do you run warm or cold?, The offset is visible on purpose. You'll see it change as we learn.
 Compared to people you run with, do you run warm or cold?
-radio, Always freezing +#°, The offset is visible on purpose. You'll see it change as we learn., not checked, position 1, set size 5
+radio, Always freezing plus # degrees, not checked, position 1, set size 5
 Always freezing
-+#°
-radio, Run a little cold +#°, The offset is visible on purpose. You'll see it change as we learn., not checked, position 2, set size 5
+plus # degrees
+radio, Run a little cold plus # degrees, not checked, position 2, set size 5
 Run a little cold
-+#°
-radio, About average #°, The offset is visible on purpose. You'll see it change as we learn., not checked, position 3, set size 5
+plus # degrees
+radio, About average no offset, not checked, position 3, set size 5
 About average
-#°
-radio, Run a little warm −#°, The offset is visible on purpose. You'll see it change as we learn., not checked, position 4, set size 5
+no offset
+radio, Run a little warm minus # degrees, not checked, position 4, set size 5
 Run a little warm
-−#°
-radio, Sweating in a t-shirt at #° −#°, The offset is visible on purpose. You'll see it change as we learn., not checked, position 5, set size 5
+minus # degrees
+radio, Sweating in a t-shirt at #° minus # degrees, not checked, position 5, set size 5
 Sweating in a t-shirt at #°
-−#°
+minus # degrees
 The offset is visible on purpose. You'll see it change as we learn.
-end of group, Compared to people you run with, do you run warm or cold?
+end of group, Compared to people you run with, do you run warm or cold?, The offset is visible on purpose. You'll see it change as we learn.
 Where you run
 textbox, Where you run, Add the state or country. We'll show you the place we found before we use it.
 button, Find

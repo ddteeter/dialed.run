@@ -91,7 +91,8 @@ export function NowGoRun({
                 key={promise}
                 className="flex items-start gap-3 border-b border-hairline py-3"
               >
-                <Mono step="sm" className="pt-1 text-muted">
+                {/* Drawn only: the list position already says it. */}
+                <Mono step="sm" isUnheard className="pt-1 text-muted">
                   {String(index + 1).padStart(2, "0")}
                 </Mono>
                 <span className="text-body">{promise}</span>

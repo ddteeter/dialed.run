@@ -12,8 +12,8 @@ Midnight
 end of paragraph
 image, Janji Rover Half-zip
 Replace
-Replace
-button, Remove
+Replace, Janji Rover Half-zip
+button, Remove, Janji Rover Half-zip
 # mi logged
 ·
 # of # runs dialed
@@ -21,9 +21,9 @@ paragraph
 Works at
 # to # degrees
 end of paragraph
-button, Wrong?
+button, Wrong?, Janji Rover Half-zip
 Wrong?
-end of button, Wrong?
+end of button, Wrong?, Janji Rover Half-zip
 paragraph
 midweight
 end of paragraph

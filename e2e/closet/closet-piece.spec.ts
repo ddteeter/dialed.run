@@ -85,14 +85,20 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
   try {
     await page.goto(`/closet/${piece.itemId}`);
     await hydrated(page);
-    await expect(page.locator("[data-part='shop-page'] p")).toHaveText(
+    const line = page.locator("[data-part='shop-page'] p");
+    await expect(line).toContainText(
       "[Specs from patagonia.com] · Grey values are from the page",
+    );
+    // #1118: said without naming the grey, which a listener cannot see.
+    await expect(line.locator(".sr-only")).toHaveText(
+      "Some values are from the page",
     );
     // The fabric the page lent is grey; the runner's own weight stays ink.
     await expect(
       page
         .locator("[data-part='composition']")
-        .getByText("synthetic", { exact: true }),
+        // Heard with where it came from (#1118).
+        .getByText("synthetic, from the page", { exact: true }),
     ).toHaveClass(/text-quiet/);
     await expect(
       page

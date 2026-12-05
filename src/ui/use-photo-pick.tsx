@@ -51,6 +51,7 @@ export function usePhotoPick({
     { file: File; step: PhotoStep; open: boolean } | undefined
   >();
   const returnFocus = useReturnFocus();
+  const isOpen = pending?.open === true;
 
   /**
    * A closed step stays in the sheet while the sheet travels out, so it
@@ -73,14 +74,20 @@ export function usePhotoPick({
    * else that shuts the sheet. Saying it twice is harmless — the sheet
    * reports its own close after either of the first two — because it
    * only ever shuts the sheet and puts focus back on the well.
+   *
+   * What the step said goes with it (#1117): its instructions are about
+   * a photo grid that is no longer there. Cleared only while the step is
+   * open, so the sheet's own close report, which comes after Use this
+   * photo, cannot clear what the screen said about the photo since.
    */
-  function close(): void {
+  function close(announce: (sentence: string) => void): void {
+    if (isOpen) announce("");
     setPending((held) => held && { ...held, open: false });
     returnFocus.restore();
   }
 
   return {
-    stepping: pending?.open === true,
+    stepping: isOpen,
     wellRef: returnFocus.ref,
     pick: (file) => {
       if (renderPhotoStep === undefined) {
@@ -94,19 +101,23 @@ export function usePhotoPick({
     // it can travel out as well as in. Its label is the step's own head.
     step: (announce) => (
       <Sheet
-        open={pending?.open === true}
-        onClose={close}
+        open={isOpen}
+        onClose={() => {
+          close(announce);
+        }}
         label={PHOTO_STEP_LABEL}
       >
         {pending?.step(
           pending.file,
           (ready) => {
-            close();
+            close(announce);
             onReady(ready);
           },
           announce,
           // Cancel in W3 (round 28 #5): the step closes, nothing is kept.
-          close,
+          () => {
+            close(announce);
+          },
         )}
       </Sheet>
     ),

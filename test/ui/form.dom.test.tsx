@@ -2171,9 +2171,9 @@ describe("ChoiceList", () => {
   const LABELS = { hot: "Runs hot", mild: "About average", cold: "Runs cold" };
 
   const NOTES = {
-    hot: "\u{2212}8\u{00B0}",
-    mild: "0\u{00B0}",
-    cold: "+8\u{00B0}",
+    hot: { shown: "\u{2212}8\u{00B0}", said: "minus 8 degrees" },
+    mild: { shown: "0\u{00B0}", said: "no offset" },
+    cold: { shown: "+8\u{00B0}", said: "plus 8 degrees" },
   };
 
   function renderList(
@@ -2348,9 +2348,12 @@ describe("ChoiceList", () => {
     // mono means in this system.
     renderList(vi.fn(), { extras: { notes: NOTES } });
 
+    // #1124: drawn "+8°", said "plus 8 degrees" (owner, 2026-12-03).
     const cold = screen.getByLabelText(/^Runs cold/);
-    expect(cold).toHaveAccessibleName("Runs cold +8\u{00B0}");
-    expect(screen.getByText("+8\u{00B0}")).toHaveClass("font-mono");
+    expect(cold).toHaveAccessibleName("Runs cold plus 8 degrees");
+    const drawn = screen.getByText("+8\u{00B0}");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.parentElement).toHaveClass("font-mono");
   });
 
   it("puts a hint under the option's label, inside its name, in the quiet small type", () => {
@@ -2458,11 +2461,14 @@ describe("ChoiceList", () => {
       },
     });
     expect(screen.getByText("The offset is visible on purpose.")).toBeVisible();
-    // Every radio in the group is described by it (M6).
+    // The group is described by it, once, and not each radio again: a
+    // group's hint said with every one of thirteen colors was heard
+    // thirteen times (#1128, owner, 2026-12-03; was M6's every radio).
+    expect(
+      screen.getByRole("group", { name: "Do you run warm or cold?" }),
+    ).toHaveAccessibleDescription("The offset is visible on purpose.");
     for (const radio of screen.getAllByRole("radio")) {
-      expect(radio).toHaveAccessibleDescription(
-        "The offset is visible on purpose.",
-      );
+      expect(radio).not.toHaveAttribute("aria-describedby");
     }
     unmount();
 
@@ -2474,9 +2480,13 @@ describe("ChoiceList", () => {
     });
     expect(screen.queryByText("The offset is visible on purpose.")).toBeNull();
     expect(screen.getByText("Pick one to carry on.")).toBeVisible();
+    // A message corrects, so each radio still says it.
     for (const radio of screen.getAllByRole("radio")) {
       expect(radio).toHaveAccessibleDescription("Pick one to carry on.");
     }
+    expect(
+      screen.getByRole("group", { name: "Do you run warm or cold?" }),
+    ).not.toHaveAttribute("aria-describedby");
   });
 
   it("describes one option by a sentence of its own, after the group's, and leaves the rest alone", () => {
@@ -2491,17 +2501,20 @@ describe("ChoiceList", () => {
     );
     expect(radioNamed("Runs hot")).not.toHaveAttribute("aria-describedby");
     expect(radioNamed("About average")).not.toHaveAttribute("aria-describedby");
+    // With no hint the group names no hint: an id that is drawn nowhere.
+    expect(
+      screen.getByRole("group", { name: "Do you run warm or cold?" }),
+    ).not.toHaveAttribute("aria-describedby");
     unmount();
 
+    // The group's hint is the group's (#1128), so an option says only
+    // its own.
     const second = renderDescribed({ hint: "Pick one." });
     expect(radioNamed("Runs cold")).toHaveAttribute(
       "aria-describedby",
-      "thermal-hint cold-line",
+      "cold-line",
     );
-    expect(radioNamed("Runs hot")).toHaveAttribute(
-      "aria-describedby",
-      "thermal-hint",
-    );
+    expect(radioNamed("Runs hot")).not.toHaveAttribute("aria-describedby");
     second.unmount();
 
     // `field()`'s own ids stay, ahead of the option's.

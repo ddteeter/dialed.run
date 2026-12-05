@@ -29,7 +29,9 @@ form
 status
 Brand
 textbox, Brand, Sm
+group, Suggested brands
 button, Smartwool, not pressed
+end of group, Suggested brands
 Model
 textbox, Model
 button, Save

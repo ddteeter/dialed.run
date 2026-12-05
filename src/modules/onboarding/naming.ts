@@ -87,14 +87,11 @@ function genericSubtitle(category: WardrobeItemRow["category"]): string {
 }
 
 function toNameable(view: ClosetItemView): NameableItem {
-  return {
-    itemId: view.item.id,
-    // The name the tap list gave it: a generic row has no brand, so
-    // there is nothing to prefix it with.
-    label: view.item.name,
-    subtitle: genericSubtitle(view.item.category),
-    shown: { brand: view.item.brand, name: view.item.name },
-  };
+  // What the row says is `namedResult`'s, so a brand-only row still on
+  // offer reads "SMARTWOOL · NO MODEL" when the page loads again, as its
+  // answer did (rule 04, #1509), not "TOP · GENERIC".
+  const { label, subtitle, shown } = namedResult(view.item);
+  return { itemId: view.item.id, label, subtitle, shown };
 }
 
 /**

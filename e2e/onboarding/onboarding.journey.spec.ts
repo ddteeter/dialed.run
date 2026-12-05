@@ -68,8 +68,13 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Where you run")).toBeFocused();
   await scene(page, "Units are two segmented pairs, from the locale");
-  await expect(page.getByRole("radio", { name: "°F" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "mi" })).toBeChecked();
+  // Exact: the warmth answers' offsets are said "minus 4 degrees" (#1124).
+  await expect(
+    page.getByRole("radio", { name: "°F", exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "mi", exact: true }),
+  ).toBeChecked();
   // Round 26 #12: the typed city is found before it is used. Next with a
   // city nobody found says so on the field; Find shows the one place the
   // provider found; Use this makes it the chip.

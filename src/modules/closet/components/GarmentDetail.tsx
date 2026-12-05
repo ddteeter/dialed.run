@@ -40,6 +40,7 @@ import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
 import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
+import { GarmentWords } from "./GarmentWords";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
@@ -164,7 +165,7 @@ function Site({ domain }: Readonly<{ domain: string | undefined }>) {
 function outcomeParts(
   outcome: LinkOutcome,
   hasLentWords: boolean,
-): { statement: ReactNode; clause: string | undefined } {
+): { statement: ReactNode; clause: ReactNode } {
   switch (outcome.kind) {
     case "found": {
       return {
@@ -173,7 +174,15 @@ function outcomeParts(
             Specs from <Site domain={outcome.source} />
           </>
         ),
-        clause: hasLentWords ? "Grey values are from the page" : undefined,
+        // Drawn naming the grey, said without it (#1118, owner,
+        // 2026-12-03): a listener cannot see grey. Design 400 may draw a
+        // mark that lets the drawn line drop the colour too.
+        clause: hasLentWords ? (
+          <Spoken
+            shown="Grey values are from the page"
+            said="Some values are from the page"
+          />
+        ) : undefined,
       };
     }
     case "nothing": {
@@ -237,7 +246,10 @@ function ShopPage({
         <p className="m-0 text-quiet">
           <Bracketed step="xs">{parts.statement}</Bracketed>
           {parts.clause === undefined ? undefined : (
-            <Mono step="xs">{` · ${parts.clause}`}</Mono>
+            <Mono step="xs">
+              {" · "}
+              {parts.clause}
+            </Mono>
           )}
         </p>
       )}
@@ -266,7 +278,9 @@ function IdentityKicker({
     .join(" · ");
   return (
     <p className="m-0 text-muted">
-      <Mono step="xs">{words}</Mono>
+      <Mono step="xs">
+        <GarmentWords drawn={words} />
+      </Mono>
       {isGeneric ? (
         <>
           <Mono step="xs"> · </Mono>
@@ -699,15 +713,21 @@ export type CorrectionActions = Pick<
 function CompositionSection({
   detail,
   correction,
+  labelId,
 }: Readonly<{
   detail: Detail;
   correction: CorrectionActions | undefined;
+  /**
+  The page's h1, the piece's name, which describes WRONG? (#1125).
+  */
+  labelId: string;
 }>): JSX.Element | undefined {
   const { item, composition } = detail;
   const words = attributeWords(detail.effective, item);
   const wrong =
     correction === undefined || item.productId === null ? undefined : (
       <WrongLink
+        labelId={labelId}
         subject={{
           productId: item.productId,
           garmentId: item.id,
@@ -752,7 +772,14 @@ function CompositionSection({
           {words.map(({ word, isLent }, index) => (
             <span key={word}>
               {index > 0 ? " · " : undefined}
-              <span className={isLent ? "text-quiet" : "text-ink"}>{word}</span>
+              <span className={isLent ? "text-quiet" : "text-ink"}>
+                {word}
+                {/* Grey is not the only channel (#1118): a lent word is
+                    heard with where it came from (owner, 2026-12-03). */}
+                {isLent ? (
+                  <span className="sr-only">, from the page</span>
+                ) : undefined}
+              </span>
             </span>
           ))}
         </p>
@@ -766,9 +793,11 @@ function CompositionSection({
  * a sent one's receipt is not what the next press finds.
  */
 function WrongLink({
+  labelId,
   subject,
   actions,
 }: Readonly<{
+  labelId: string;
   subject: CorrectionSheetProps["subject"];
   actions: CorrectionActions;
 }>): JSX.Element {
@@ -779,6 +808,10 @@ function WrongLink({
       <button
         type="button"
         data-part="wrong"
+        // Described by the piece, as Edit, Retire and Delete are (#1125):
+        // alone after Works at, the bare word sounded like a challenge to
+        // the range.
+        aria-describedby={labelId}
         onClick={() => {
           setOpened((count) => count + 1);
         }}
@@ -935,7 +968,11 @@ export function GarmentDetail({
 
       <Stats detail={detail} units={units} />
 
-      <CompositionSection detail={detail} correction={correction} />
+      <CompositionSection
+        detail={detail}
+        correction={correction}
+        labelId={labelId}
+      />
 
       <PairsWith detail={detail} />
 
@@ -995,7 +1032,7 @@ export function GarmentDetail({
           onClick={() => {
             setConfirming("delete");
           }}
-          className="target ml-auto cursor-pointer border-none bg-transparent px-1 text-body text-quiet underline underline-offset-4"
+          className="target ml-auto shrink-0 cursor-pointer border-none bg-transparent px-1 text-body text-quiet underline underline-offset-4"
         >
           Delete
         </button>

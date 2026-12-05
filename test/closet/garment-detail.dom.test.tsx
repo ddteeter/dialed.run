@@ -279,8 +279,13 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
         { item: { weight: unset() } },
       ),
     );
-    expect(outcomeLine()).toBe(
-      "[Specs from janji.com] · Grey values are from the page",
+    // #1118: drawn as before; said without naming a colour (owner,
+    // 2026-12-03), until Design draws a mark (Design 400).
+    const said = document.querySelector('[data-part="shop-page"] p .sr-only');
+    expect(said).toHaveTextContent(/^Some values are from the page$/u);
+    expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
+    expect(said?.previousElementSibling).toHaveTextContent(
+      /^Grey values are from the page$/u,
     );
     expect(screen.getByText("midweight")).toHaveClass("text-quiet");
     expect(screen.getByText("synthetic")).toHaveClass("text-ink");
@@ -331,6 +336,22 @@ describe("GarmentDetail: which words the page lent (round 43 #94)", () => {
     expect(screen.getByText("wind resistant")).toHaveClass("text-quiet");
     expect(screen.getByText("water resistant")).toHaveClass("text-quiet");
     expect(screen.getByText("hi-viz")).toHaveClass("text-ink");
+    // #1118: grey is not the only channel. Each lent word is heard with
+    // where it came from, and only a lent one (owner, 2026-12-03).
+    const lent = ["synthetic", "wind resistant", "water resistant"];
+    for (const word of lent) {
+      expect(screen.getByText(word)).toHaveTextContent(
+        `${word}, from the page`,
+      );
+      expect(
+        screen.getByText(word).querySelector(".sr-only"),
+      ).toHaveTextContent(", from the page");
+    }
+    for (const word of ["midweight", "hi-viz"]) {
+      expect(screen.getByText(word)).toHaveTextContent(
+        new RegExp(`^${word}$`, "u"),
+      );
+    }
   });
 
   it("inks wind and water the runner answered themselves", async () => {
@@ -472,6 +493,12 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     await renderWithRouter(element);
     const wrong = screen.getByRole("button", { name: "Wrong?" });
     expect(wrong.closest("section")).toHaveTextContent("Made of");
+    // #1125: described by the piece, as Edit, Retire and Delete are, so
+    // it is heard as about this piece, not as a challenge to the line
+    // before it.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(wrong).toHaveAttribute("aria-describedby", heading.id);
+    expect(wrong).toHaveAccessibleDescription(heading.textContent);
     expect(actions.loadContext).not.toHaveBeenCalled();
     fireEvent.click(wrong);
     expect(

@@ -140,6 +140,11 @@ function DropZone({
       pending={pending}
       accept=".fit,.gpx,.tcx"
       error={error}
+      // Heard once (#1123): every sentence the well shows, the step's
+      // region says as it arrives (`refuse` says a refusal, the watch a
+      // failed read), so the drawn copy is the eye's. The field is still
+      // described by it, which a hidden node keeps.
+      isErrorHeard
       onFiles={onFiles}
     />
   );

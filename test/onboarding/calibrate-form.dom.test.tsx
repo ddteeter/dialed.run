@@ -98,6 +98,18 @@ describe("the question", () => {
         screen.getByLabelText(new RegExp(`^${answer}`, "u")).closest("label"),
       ).toHaveTextContent(offset);
     }
+    // #1124: each offset is said as words (owner, 2026-12-03).
+    expect(
+      screen.getByRole("radio", { name: "Always freezing plus 8 degrees" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: "About average no offset" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", {
+        name: "Sweating in a t-shirt at 40° minus 8 degrees",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("moves the offsets when the unit changes", async () => {
@@ -109,6 +121,9 @@ describe("the question", () => {
     await user.click(screen.getByRole("radio", { name: "°C" }));
 
     expect(alwaysFreezing()).toHaveTextContent("+4°");
+    expect(
+      screen.getByRole("radio", { name: "Always freezing plus 4 degrees" }),
+    ).toBeInTheDocument();
   });
 
   it("finishes on the one required answer", async () => {

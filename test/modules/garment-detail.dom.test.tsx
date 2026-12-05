@@ -848,15 +848,20 @@ describe("GarmentDetail: composition", () => {
       }),
     );
     // One line, each word its own span so a lent one can be grey (round
-    // 43 #94): read as the line a runner sees.
-    expect(
-      within(part("composition")).getByText(
-        (_, element) =>
-          element?.tagName === "P" &&
-          element.textContent ===
-            "heavyweight · merino · wind resistant · water resistant · hi-viz",
-      ),
-    ).toBeVisible();
+    // 43 #94): read as the line a runner sees, without the words only a
+    // reader hears (#1118).
+    const line = within(part("composition")).getByText(
+      (_, element) =>
+        element instanceof HTMLParagraphElement &&
+        element.dataset.part === "words",
+    );
+    const drawn = line.cloneNode(true);
+    if (!(drawn instanceof HTMLElement)) throw new TypeError("no copy");
+    for (const said of drawn.querySelectorAll(".sr-only")) said.remove();
+    expect(drawn.textContent).toBe(
+      "heavyweight · merino · wind resistant · water resistant · hi-viz",
+    );
+    expect(line).toBeVisible();
   });
 
   it.each([
@@ -1036,7 +1041,9 @@ describe("GarmentDetail: actions", () => {
     const retire = within(actions).getByRole("button", { name: "Retire" });
     expect(retire).toBeVisible();
     const remove = within(actions).getByRole("button", { name: "Delete" });
-    expect(remove).toHaveClass("ml-auto", "underline");
+    // CLOSET-03 (#1136): `target`'s 44 floor would let flex squeeze the
+    // word past the column on a phone; it keeps its own width.
+    expect(remove).toHaveClass("ml-auto", "underline", "shrink-0");
     for (const pill of [edit, retire]) {
       expect(pill).toHaveClass(
         "target",

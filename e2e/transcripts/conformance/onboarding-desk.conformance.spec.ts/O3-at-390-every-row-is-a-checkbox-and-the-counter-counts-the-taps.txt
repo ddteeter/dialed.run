@@ -13,10 +13,10 @@ Common in your climate · tap to add
 end, Common in your climate · tap to add
 checkbox, Short sleeve tee, not checked
 Short sleeve tee
-checkbox, #" shorts, not checked
-#" shorts
-checkbox, #" shorts, not checked
-#" shorts
+checkbox, #-inch shorts, not checked
+#-inch shorts
+checkbox, #-inch shorts, not checked
+#-inch shorts
 checkbox, Singlet, not checked
 Singlet
 checkbox, Wind shell, not checked
