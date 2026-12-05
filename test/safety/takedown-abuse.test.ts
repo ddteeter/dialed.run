@@ -1155,6 +1155,34 @@ describe("Block and decline all", () => {
     });
   });
 
+  it("counts every request it declined when the requester has filed more than a hundred", async () => {
+    const pressed = await file("me@example.com", "elsewhere-pressed");
+    const others = Array.from({ length: 110 }, (_, index) => ({
+      ...pressed,
+      id: newUlid(),
+      location: `elsewhere-${String(index)}`,
+      idempotencyKey: newUlid(),
+      confirmTokenHash: undefined,
+    }));
+    for (const row of others) {
+      await core().insert(takedownRequests).values(row);
+    }
+
+    const blocked = await blockAndDeclineAll(
+      core(),
+      "op-one",
+      pressed.id,
+      NOW + 10,
+    );
+
+    expect(blocked).toMatchObject({ status: "blocked", declined: 111 });
+    expect(
+      blocked.status === "blocked" ? blocked.declinedIds.toSorted(byText) : [],
+    ).toStrictEqual(
+      [pressed.id, ...others.map((row) => row.id)].toSorted(byText),
+    );
+  });
+
   it("says not found for no request", async () => {
     expect(
       await blockAndDeclineAll(core(), "op-one", newUlid(), NOW),
