@@ -9,11 +9,12 @@
  * Only the reading and the writing are here. What the numbers are is
  * decided in `scripts/modules/shape.ts`.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
 import { unitFolders } from "./diagrams/structure";
 import { directionOf } from "./modules/direction";
 import { readShapeFacts } from "./modules/read";
+import { readIfPresent } from "./read-if-present";
 import {
   measureShape,
   pinsSchema,
@@ -35,9 +36,9 @@ if (process.argv.includes("--print")) {
     for (const edge of imports) console.log(`    ${edge.from} -> ${edge.to}`);
   }
 } else {
-  const pins = existsSync(PINS)
-    ? pinsSchema.parse(JSON.parse(readFileSync(PINS, "utf8")))
-    : undefined;
+  const saved = readIfPresent(PINS);
+  const pins =
+    saved === undefined ? undefined : pinsSchema.parse(JSON.parse(saved));
   try {
     const next = repinned(shape, pins);
     writeFileSync(PINS, `${JSON.stringify(next, undefined, 2)}\n`);

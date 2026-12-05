@@ -4,7 +4,14 @@
  * `node` project, against a scratch folder, with stand-ins for `say`,
  * `afinfo`, `security` and the network.
  */
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -135,6 +142,7 @@ describe("speaker with a hosted engine", () => {
     expect(first).toEqual({ audio: file, holdMs: 1250 + HOSTED_TAIL_MS });
     expect(again).toEqual(first);
     expect([...readFileSync(file)]).toEqual([7, 8, 9]);
+    expect(readdirSync(tools.hostedCache)).toEqual([path.basename(file)]);
     expect(fetched).toHaveLength(1);
     expect(fetched[0]?.url).toBe(request.url);
     const { signal, ...rest } = fetched[0]?.init ?? {};
@@ -180,6 +188,23 @@ describe("speaker with a hosted engine", () => {
       ),
     );
     expect(fetched).toEqual([]);
+  });
+
+  it("writes a render whole, leaving no partial file behind", async () => {
+    const { tools } = scratchTools({
+      env: { DEMO_VOICE: "openai", OPENAI_API_KEY: "sk-shell" },
+    });
+    const request = speechRequest(OPENAI, "Asks.", "review", "sk-shell");
+    const file = path.join(
+      tools.hostedCache,
+      hostedFileName(OPENAI, "Asks.", "review", request.extension),
+    );
+    // A stopped run's leftover beside the name; the next run replaces it.
+    mkdirSync(tools.hostedCache, { recursive: true });
+    writeFileSync(`${file}.${String(process.pid)}.partial`, "torn");
+    await speaker(tools)("Asks.", "review");
+    expect([...readFileSync(file)]).toEqual([7, 8, 9]);
+    expect(readdirSync(tools.hostedCache)).toEqual([path.basename(file)]);
   });
 
   it("fails on a refusal with its status and the start of its body, caching nothing", async () => {

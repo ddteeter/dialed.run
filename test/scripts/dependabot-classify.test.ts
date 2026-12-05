@@ -8,6 +8,7 @@ import {
   parsePackument,
   parseUpdates,
   semverReason,
+  stepOutputs,
   versionReason,
 } from "../../scripts/dependabot-classify";
 import type {
@@ -423,5 +424,24 @@ describe("decide", () => {
       merge: false,
       reasons: ["a lockfile could not be read"],
     });
+  });
+});
+
+describe("stepOutputs", () => {
+  it("writes merge, then each reason as one line of the held block", () => {
+    expect(stepOutputs({ merge: true, reasons: [] })).toBe(
+      "merge=true\nheld<<END_OF_HELD\n\nEND_OF_HELD\n",
+    );
+    expect(stepOutputs({ merge: false, reasons: ["a: one", "b: two"] })).toBe(
+      "merge=false\nheld<<END_OF_HELD\n- held: a: one\n- held: b: two\nEND_OF_HELD\n",
+    );
+  });
+
+  it("folds a reason's line breaks, so each reason stays one line", () => {
+    expect(
+      stepOutputs({ merge: false, reasons: ["x@1.0.0\nsecond\r\nthird\rlast"] }),
+    ).toBe(
+      "merge=false\nheld<<END_OF_HELD\n- held: x@1.0.0 second third last\nEND_OF_HELD\n",
+    );
   });
 });

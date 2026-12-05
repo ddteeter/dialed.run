@@ -270,6 +270,19 @@ export async function decide(inputs: Inputs): Promise<Decision> {
   return { merge: reasons.length === 0, reasons };
 }
 
+/**
+ * The step outputs for `$GITHUB_OUTPUT`: `merge`, then the reasons as the
+ * multiline `held`, one `- held:` line each. A reason's own line breaks
+ * become spaces, so the block's lines are exactly its reasons, whatever
+ * the lockfiles and the registry put in a name.
+ */
+export function stepOutputs(decision: Decision): string {
+  const reasons = decision.reasons.map(
+    (reason) => `- held: ${reason.replaceAll(/[\r\n]+/gu, " ")}`,
+  );
+  return `merge=${String(decision.merge)}\nheld<<END_OF_HELD\n${reasons.join("\n")}\nEND_OF_HELD\n`;
+}
+
 const TIMEOUT_MS = 20_000;
 
 async function readText(url: string, headers: Record<string, string>) {
@@ -324,14 +337,9 @@ async function main(): Promise<void> {
   } catch (error) {
     decision = { merge: false, reasons: [`not read: ${String(error)}`] };
   }
-  const reasons = decision.reasons.map((reason) => `- held: ${reason}`);
-  appendFileSync(
-    required("GITHUB_OUTPUT"),
-    `merge=${String(decision.merge)}\nheld<<END_OF_HELD\n${reasons.join("\n")}\nEND_OF_HELD\n`,
-  );
-  process.stdout.write(
-    `May merge itself: ${String(decision.merge)}\n${reasons.join("\n")}\n`,
-  );
+  const outputs = stepOutputs(decision);
+  appendFileSync(required("GITHUB_OUTPUT"), outputs);
+  process.stdout.write(outputs);
 }
 
 if (import.meta.main) await main();
