@@ -1029,6 +1029,16 @@ describe("quarantine: silent, preserved, admin-only (SAF-5, D-70)", () => {
 
 describe("takedown (SAF-6)", () => {
   beforeEach(freshState);
+  // Every takedown owes its author an email, and the sender is held down
+  // for all of them so the row stays owed where a test reads it. With the
+  // first test sending through the local binding for real, the notice
+  // tests below found their row already sent, depending on timing.
+  beforeEach(() => {
+    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("hides the object for 30 days and records the notice it answers (D-130)", async () => {
     const { photoId, key } = await postedPhoto();
@@ -1057,13 +1067,6 @@ describe("takedown (SAF-6)", () => {
   });
 
   describe("its notice (R-140)", () => {
-    beforeEach(() => {
-      vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
-    });
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it("tells the author it answered a notice, in the bell row and the email (R-140)", async () => {
       const { author, photoId } = await postedPhoto();
 

@@ -232,11 +232,12 @@ describe("prefillForRun → nearestPriorEntry (prefill.ts:94)", () => {
     );
     expect(one.result?.itemIds).toHaveLength(1);
     expect(twentyFive.result?.itemIds).toHaveLength(1);
-    // The run, the history, its run chunk, then the best entry's kit.
+    // The run, the history, its run chunk and the runner's saved zone
+    // (#1578), then the best entry's kit.
     expectFlat(
       one.counts,
       twentyFive.counts,
-      OWN_RUN.core + 1 + observationWalk(1).core + 1,
+      OWN_RUN.core + 1 + observationWalk(1).core + 1 + 1,
       OWN_RUN.weather,
     );
   });
