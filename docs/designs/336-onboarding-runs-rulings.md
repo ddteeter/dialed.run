@@ -12,18 +12,21 @@ the weather for a run that never had a place, and offers no way out
 
 ## Approach
 
-- **#1106, Round 22 Coverage.** An empty closet gets "+ Add a garment"
-  only (the board's chip). It opens F in a sheet, and a save returns to
+- **#1106, Round 22 Coverage.** An empty closet gets "+ Add a piece"
+  only (the board's chip, in the words the closet and F use now: the
+  owner, 2026-12-05). It opens F in a sheet, and a save returns to
   A2 with the new piece in the kit. F draws a page today (an h1, the back
   link, the bell, the desk rail), so `AddPiece` and `GarmentForm` take a
   sheet framing: the sheet's title is the heading, with no back link, no
-  bell and no rail. A2's route wires closet's existing server functions,
+  bell and no rail. The closet's `AddPieceInSheet` draws F in its sheet,
+  titled by F's heading; A2's route wires closet's existing server functions,
   and after a save it reloads the context so the piece is there, picked.
-- **#1107, Round 62 · 351.** `AttachContext` gains `weather`: `attached`,
-  `pending` or `none`, from the run's `weather_status`. While it is
+- **#1107, Round 62 · 351.** `AttachContext` gains `isWeatherPending`:
+  no conditions yet and the run's `weather_status` is `pending`. While it is
   pending, MOST LIKELY reads "Suggestion comes with the weather · usually
   under a minute.", and A2 polls `attachContextQuery` (TanStack Query,
-  UploadForm's pattern) every 10 s for at most 3 min. When conditions
+  in a `ScopedQueries` client that UploadForm now shares) every 10 s for
+  at most 3 min. When conditions
   land, the context swaps in place, so the filter chip, the sub-line and
   the matches arrive with them, and the suggestion is fetched. "No weather
   on this run, so no suggestion." shows only for `failed` or `none`.
@@ -32,10 +35,12 @@ the weather for a run that never had a place, and offers no way out
   device's zone to a cookie, kept a year, on every page view.
   `viewerZone` reads the place's zone, else the request's cookie (parsed
   with `isTimeZone`), else none, which still prints " UTC" (Round 62 N2).
-  The cookie comes in as an argument that defaults to the request's
-  cookie, so tests pass it explicitly. The Desk-sent deletion link keeps
-  a place-only read (`homeZoneOnly`), because the operator's browser is
-  not the runner's. `runnerTimeZone` (the reminder consumer, the queues)
+  The Worker entry opens one scope per request holding the cookie's zone
+  (`notifications/device-zone.ts`, an AsyncLocalStorage, as the D1
+  session is scoped), so no server function carries it down, and work
+  with no request reads none. The Desk-sent deletion link and an age
+  closure's email keep a place-only read (`homeZoneOnly`), because the
+  operator's browser is not the runner's. `runnerTimeZone` (the reminder consumer, the queues)
   is unchanged: no browser is behind those calls. The privacy policy
   gains the owner's line.
 - **#1111, Round 62 · 354.** A run with no place reads "No place on this
@@ -51,8 +56,8 @@ the weather for a run that never had a place, and offers no way out
   How you run keeps "Save".
 - **#1115, Round 62 · 352.** `suggestChips` takes each garment's UI
   group. Only the groups that set warmth carry a flag chip:
-  `WARMTH_GROUPS` in `lib/contracts/garments.ts`, read from `uiGroups`
-  less shoes and socks_extras. **Guess (Design 404, #1567):** a dialed
+  `uiGroupSetsWarmth` in `lib/contracts/garments.ts`, a table over every
+  UI group, so a new group has to decide. **Guess (Design 404, #1567):** a dialed
   verdict's one chip takes the same filter.
 
 ## Contract touches
