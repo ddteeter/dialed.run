@@ -61,6 +61,9 @@ export interface RetryReport {
  * that records three failures and screens the other forty-seven: a photo
  * whose storage read or database write fails is reported, counted
  * `deferred`, and still goes to the Desk once it is a day old (#1190).
+ * What can still throw is a read before the loop or the escalation after
+ * it, each one statement for the whole pass; the firing's check-in then
+ * closes as an error, and its other steps still run.
  */
 export async function retryPendingScreenings(
   classify: Classify | undefined,

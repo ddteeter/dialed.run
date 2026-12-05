@@ -1,6 +1,15 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ulid } from "ulidx";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   accountDeletions,
@@ -399,33 +408,12 @@ describe("the cron heartbeat", () => {
         claimedAt: nowSeconds() - 3600,
         createdAt: nowSeconds() - 3600,
       });
-    // A photo to screen, whose read from storage fails.
-    const userId = newUlid();
-    const runId = await insertRun({ userId });
-    const entryId = newUlid();
-    await coreDb().insert(outfitEntries).values({
-      id: entryId,
-      userId,
-      runId,
-      verdict: 0,
-      audience: "runners",
-      createdAt: nowSeconds(),
-    });
-    await coreDb()
-      .insert(entryPhotos)
-      .values({
-        id: newUlid(),
-        entryId,
-        photoKey: `entries/${userId}/${entryId}/p`,
-        position: 0,
-      });
-    const failure = new Error("storage is down");
-    vi.spyOn(env.MEDIA, "get").mockRejectedValue(failure);
+    await screeningStepThrows();
     vi.spyOn(console, "error").mockImplementation(nothing);
 
     await expect(
       handleScheduled({ cron: "15 * * * *" } as ScheduledController),
-    ).rejects.toBe(failure);
+    ).rejects.toThrow(/photo review refused/);
 
     const [row] = await coreDb()
       .select({ status: reviewQueue.status })
@@ -458,33 +446,12 @@ describe("the cron heartbeat", () => {
         createdAt: nowSeconds(),
       });
     }
-    // A photo to screen, whose read from storage fails.
-    const userId = newUlid();
-    const runId = await insertRun({ userId });
-    const entryId = newUlid();
-    await coreDb().insert(outfitEntries).values({
-      id: entryId,
-      userId,
-      runId,
-      verdict: 0,
-      audience: "runners",
-      createdAt: nowSeconds(),
-    });
-    await coreDb()
-      .insert(entryPhotos)
-      .values({
-        id: newUlid(),
-        entryId,
-        photoKey: `entries/${userId}/${entryId}/p`,
-        position: 0,
-      });
-    const failure = new Error("storage is down");
-    vi.spyOn(env.MEDIA, "get").mockRejectedValue(failure);
+    await screeningStepThrows();
     vi.spyOn(console, "error").mockImplementation(nothing);
 
     await expect(
       handleScheduled({ cron: "15 * * * *" } as ScheduledController),
-    ).rejects.toBe(failure);
+    ).rejects.toThrow(/photo review refused/);
 
     const [row] = await coreDb()
       .select({ status: outfitEntries.moderationStatus })
@@ -548,6 +515,41 @@ describe("the cron heartbeat", () => {
     expect(row).toBeDefined();
   });
 });
+
+/**
+ * A screening step that throws: a kit photo a day old, whose file never
+ * reached storage, and a Review row for it that the database refuses. The
+ * sweep defers a photo it cannot read or screen (#1190), so what throws
+ * is its escalation, after the loop. Only a photo's Review row is
+ * refused: the other steps' rows are an entry's.
+ */
+async function screeningStepThrows(): Promise<void> {
+  const userId = newUlid();
+  const runId = await insertRun({ userId });
+  const entryId = newUlid();
+  await coreDb().insert(outfitEntries).values({
+    id: entryId,
+    userId,
+    runId,
+    verdict: 0,
+    audience: "runners",
+    createdAt: nowSeconds(),
+  });
+  await coreDb()
+    .insert(entryPhotos)
+    .values({
+      id: ulid((nowSeconds() - 2 * 24 * 60 * 60) * 1000),
+      entryId,
+      photoKey: `entries/${userId}/${entryId}/p`,
+      position: 0,
+    });
+  await coreDb().run(
+    sql`CREATE TRIGGER refuse_photo_review BEFORE INSERT ON review_queue WHEN NEW.subject_type = 'photo' BEGIN SELECT RAISE(ABORT, 'photo review refused'); END`,
+  );
+  onTestFinished(async () => {
+    await coreDb().run(sql`DROP TRIGGER IF EXISTS refuse_photo_review`);
+  });
+}
 
 function nothing(): void {
   /*
