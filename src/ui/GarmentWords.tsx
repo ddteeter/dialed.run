@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 
-import { Spoken } from "../../../ui";
-import { saidGarmentWords } from "../../../lib/garment-words";
+import { Spoken } from "./Spoken";
+import { saidGarmentWords } from "../lib/garment-words";
 
 /**
  * Closet words as drawn, said as `saidGarmentWords` says them where that

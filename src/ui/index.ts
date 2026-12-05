@@ -47,6 +47,7 @@ export { SheetReceipt } from "./SheetReceipt";
 export { ConfirmLink, ConfirmSheet } from "./ConfirmSheet";
 export { Skeleton } from "./Skeleton";
 export { Drawn } from "./heard-once";
+export { GarmentWords } from "./GarmentWords";
 export { Spoken } from "./Spoken";
 export { StravaConsent } from "./StravaConsent";
 export {
