@@ -14,6 +14,8 @@
  */
 import { z } from "zod";
 
+import { keysOf, nonEmpty } from "../narrow";
+
 export const communityRules = {
   law: "Break the law",
   harassment: "Harass anyone",
@@ -32,10 +34,7 @@ export type CommunityRule = keyof typeof communityRules;
 /**
 The rules in the terms' order, read from the table above.
 */
-export const communityRuleKeys = Object.keys(communityRules) as [
-  CommunityRule,
-  ...CommunityRule[],
-];
+export const communityRuleKeys = nonEmpty(keysOf(communityRules));
 
 export const communityRuleSchema = z.enum(communityRuleKeys);
 

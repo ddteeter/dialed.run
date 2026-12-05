@@ -32,7 +32,7 @@ export function runOrNotFound<T>(run: T | undefined): T {
  * reaches it, and nothing in this file reaches the database.
  */
 export function backToUpload(): never {
-  throw redirect({ to: "/runs/new" }) as unknown;
+  throw redirect({ to: "/runs/new" });
 }
 
 /**
@@ -50,5 +50,5 @@ export function beforeItsEntry<
     run.hasVerdict
       ? { to: "/feed/entry/$entryId", params: { entryId } }
       : { to: "/feed/verdict/$entryId", params: { entryId } },
-  ) as unknown;
+  );
 }

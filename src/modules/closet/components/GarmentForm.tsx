@@ -13,6 +13,7 @@ import {
   fabricSchema,
   garmentCategories,
   garmentCategoryLabels,
+  garmentCategorySchema,
   garmentVisibilitySchema,
   layerSchema,
   uiGroupFor,
@@ -879,7 +880,10 @@ function IdentityFields({
             value={values.category}
             onChange={(event) => {
               // A new category clears the type, which is one category's.
-              update("category", event.target.value as Category);
+              update(
+                "category",
+                garmentCategorySchema.parse(event.target.value),
+              );
             }}
           >
             {garmentCategoriesInOrder.map((category) => (

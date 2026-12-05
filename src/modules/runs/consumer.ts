@@ -25,6 +25,7 @@ import {
 import { effortFromWatch, type RunDraft } from "../../lib/contracts";
 import { GARMIN_DEVICE_NAME } from "./garmin";
 import { didClaim } from "../../lib/sql/claim";
+import type { GaveUpWrites } from "../../lib/sql/gave-up";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { rowWhere } from "../../lib/sql/row-where";
 import { newUlid, type Ulid } from "../../lib/ids";
@@ -840,7 +841,7 @@ export async function handleImportsDlqBatch(
     deps,
     tries,
     "dead-lettered dialed-imports message",
-    async (job) => {
+    async (job): Promise<GaveUpWrites | undefined> => {
       if (job.type === "strava_deauthorize") {
         await deauthorizeAthlete(
           deps.db,
@@ -862,6 +863,7 @@ export async function handleImportsDlqBatch(
       }
       if (job.type === "import") return deadImportWrites(deps, job);
       // A revoke: its `strava_revocations` row is its own record.
+      return undefined;
     },
   );
 }

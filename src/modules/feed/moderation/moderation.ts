@@ -372,6 +372,7 @@ async function takeDownPlanOf(
       return { keepsBytes: true, statements: hold.statements };
     }
   }
+  return undefined;
 }
 
 /**

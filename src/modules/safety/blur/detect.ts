@@ -23,7 +23,24 @@
  * still works, and the copy says we could not check rather than claiming a
  * clean sweep we never made.
  */
+import { z } from "zod";
+
 import type { DetectionAnswer, Region } from "./regions";
+
+declare global {
+  /**
+   * The Shape Detection API's face detector, which lib.dom does not
+   * declare (it ships in some Chromium builds only). Declared the way
+   * lib.dom declares the rest of the browser, and only as far as this
+   * file calls it: what `detect` resolves to is still `unknown` and
+   * parsed below.
+   */
+  var FaceDetector:
+    | (new (options?: { fastMode?: boolean }) => {
+        detect: (source: ImageBitmap) => Promise<unknown>;
+      })
+    | undefined;
+}
 
 /**
  * What this module answers with.
@@ -52,12 +69,9 @@ export type Detector = (source: ImageBitmap) => Promise<readonly Region[]>;
  * do have it the runner gets exactly the artboard's behaviour.
  */
 function nativeDetector(): Detector | undefined {
-  const candidate = (globalThis as { FaceDetector?: unknown }).FaceDetector;
-  if (typeof candidate !== "function") return undefined;
-
-  const Construct = candidate as new (options?: { fastMode?: boolean }) => {
-    detect: (source: ImageBitmap) => Promise<unknown>;
-  };
+  const Construct = globalThis.FaceDetector;
+  // `typeof`, not `=== undefined`: a page can set the global to anything.
+  if (typeof Construct !== "function") return undefined;
 
   return async (source) => {
     // Constructed per call rather than at module scope: CLAUDE.md's
@@ -204,37 +218,32 @@ export async function detectFaces(
 }
 
 /**
+ * A size that blurs something. `z.number()` refuses a string however
+ * numeric it looks: `"5" > 0` is `true`, so a check by comparison alone
+ * would have taken a width reported as text and used it as a number.
+ */
+const extent = z.number().positive();
+
+const detectedFaceSchema = z.object({
+  boundingBox: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: extent,
+    height: extent,
+  }),
+});
+
+/**
  * Reads boxes out of whatever the detector returned.
  *
  * Parsed rather than cast: this crosses out of a browser API we do not
  * control, and a shape change should cost us a detection rather than a
  * crash inside a photo upload.
  */
-function isPositive(value: unknown): value is number {
-  return typeof value === "number" && value > 0;
-}
-
 function boxesFrom(result: unknown): readonly Region[] {
   if (!Array.isArray(result)) return [];
-  const regions: Region[] = [];
-  for (const entry of result) {
-    const box: unknown = (entry as { boundingBox?: unknown } | undefined)
-      ?.boundingBox;
-    if (typeof box !== "object" || box === null) continue;
-    const { x, y, width, height } = box as Record<string, unknown>;
-    // width and height carry their `typeof` INSIDE `isPositive`, and it is
-    // load-bearing: an earlier comment here claimed `> 0` was false for a
-    // string, which is only true of a string that is not a number. `"5" >
-    // 0` is `true`, so a box reporting its width as text would have been
-    // accepted and then used as a number.
-    if (
-      typeof x === "number" &&
-      typeof y === "number" &&
-      isPositive(width) &&
-      isPositive(height)
-    ) {
-      regions.push({ x, y, width, height });
-    }
-  }
-  return regions;
+  return result.flatMap((entry: unknown) => {
+    const parsed = detectedFaceSchema.safeParse(entry);
+    return parsed.success ? [parsed.data.boundingBox] : [];
+  });
 }

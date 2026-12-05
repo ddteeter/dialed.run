@@ -20,6 +20,7 @@ import {
   type ExportRowState,
 } from "../../../lib/contracts/data-export";
 import { newUlid } from "../../../lib/ids";
+import { isOneOf } from "../../../lib/narrow";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { ExportJob } from "./export-queue";
 
@@ -132,7 +133,7 @@ export function canRequest(
   if (latest.status === "failed") {
     return failedToday < FAILED_EXPORTS_PER_DAY;
   }
-  if ((IN_FLIGHT as readonly string[]).includes(latest.status)) return false;
+  if (isOneOf(IN_FLIGHT, latest.status)) return false;
   return now - latest.requestedAt >= EXPORT_EVERY_S;
 }
 
@@ -154,7 +155,7 @@ export function rowState(
       ? { state: "failed" }
       : { state: "failed-wait" };
   }
-  if ((IN_FLIGHT as readonly string[]).includes(latest.status)) {
+  if (isOneOf(IN_FLIGHT, latest.status)) {
     return { state: "preparing" };
   }
   if (latest.status === "too-large" && !canRequest(latest, now)) {

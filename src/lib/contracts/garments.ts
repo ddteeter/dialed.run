@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+import { isOneOf } from "../narrow";
+
 import { ACCESS_NOTE_MAX, IS_INVITE_ONLY, inviteCodeField } from "./access";
 import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
@@ -24,6 +26,13 @@ export const garmentCategories = [
   "shoes",
   "accessory",
 ] as const;
+
+/**
+ * A category, parsed: what the add form's category select reads its
+ * value through, since a DOM value is a plain string.
+ */
+export const garmentCategorySchema = z.enum(garmentCategories);
+
 /**
  * The words a category goes by on screen.
  *
@@ -108,9 +117,7 @@ export type ColorName = z.infer<typeof colorNameSchema>;
  * and deriving it here is what stops the Call lane restating the split.
  */
 export function colorClass(name: ColorName): "neutral" | "chromatic" {
-  return (neutralColorNames as readonly string[]).includes(name)
-    ? "neutral"
-    : "chromatic";
+  return isOneOf(neutralColorNames, name) ? "neutral" : "chromatic";
 }
 
 /**
@@ -471,6 +478,11 @@ export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
 
 /**
+ * One character a handle may hold (round 26 #7: "letters, numbers or _").
+ */
+const HANDLE_CHARACTER = "[a-z0-9_]";
+
+/**
  * The rename cap (SA-L02, owner 2026-11-15): at most `RENAME_CAP` handles
  * of a runner's own choosing in any `RENAME_WINDOW_DAYS`. Here, beside the
  * handle's other rules, so the server's count and the band's sentence
@@ -502,8 +514,26 @@ export function normalizeUsername(typed: string): string {
  * mutant no input can kill.
  */
 const USERNAME_SHAPE = new RegExp(
-  `^[a-z0-9_]{${String(USERNAME_MIN_LENGTH)},${String(USERNAME_MAX_LENGTH)}}$`,
+  `^${HANDLE_CHARACTER}{${String(USERNAME_MIN_LENGTH)},${String(USERNAME_MAX_LENGTH)}}$`,
 );
+
+/**
+ * The start of some handle: up to `USERNAME_MAX_LENGTH` of the characters
+ * a handle is made of. Anything else finds no runner by its handle.
+ */
+const HANDLE_PREFIX = new RegExp(
+  `^${HANDLE_CHARACTER}{1,${String(USERNAME_MAX_LENGTH)}}$`,
+);
+
+/**
+ * Whether a normalized search (`normalizeUsername`) could begin a handle,
+ * so a search that could not is answered with nothing and no query. It
+ * also bounds the search's `LIKE` pattern: at most 20 characters, each
+ * escaped at most once, and the `%`, so 41 bytes, under D1's 50.
+ */
+export function canStartAHandle(typed: string): boolean {
+  return HANDLE_PREFIX.test(typed);
+}
 
 /**
  * The two shape refusals, drawn as the board words them (round 26 #7) and

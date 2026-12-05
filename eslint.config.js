@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 
 import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
+import { r2DeleteKeys } from "./eslint/r2-delete-keys.ts";
 import { tableWrites } from "./eslint/table-writes.ts";
 
 /**
@@ -65,6 +66,16 @@ const baseRestrictions = [
       "TSAsExpression[expression.callee.object.name='JSON'][expression.callee.property.name='parse']",
     message:
       "Parse, don't cast: JSON.parse output goes through a zod schema in lib/codecs.",
+  },
+  {
+    // `x as unknown as T` is the cast TypeScript itself refuses until it
+    // is laundered through `unknown`: a claim the compiler has already
+    // said it cannot check. `src/` refuses every assertion (below); this
+    // holds the tests, fixtures and scripts to the double one (#1527).
+    selector:
+      "TSAsExpression > TSAsExpression.expression[typeAnnotation.type='TSUnknownKeyword']",
+    message:
+      "No `as unknown as`: build the value with its real type, or parse it with zod.",
   },
 ];
 
@@ -427,6 +438,22 @@ export default tseslint.config(
         "error",
         { checkThenables: true },
       ],
+      // TanStack Router's documented way to navigate from a loader or
+      // `beforeLoad` is `throw redirect(...)`, and its `Redirect` is a
+      // `Response`, not an `Error`. Allowed by name, so the throw needs no
+      // `as unknown` to get past the rule (#1527).
+      "@typescript-eslint/only-throw-error": [
+        "error",
+        {
+          allow: [
+            {
+              from: "package",
+              package: "@tanstack/router-core",
+              name: "Redirect",
+            },
+          ],
+        },
+      ],
       // New in strict at typescript-eslint 8.71, and wrong here as of 8.72:
       // `SQLiteUpdateSetSource<T>` inside a generic function is a mapped
       // type over T's columns that has no members until T is known, so the
@@ -457,6 +484,18 @@ export default tseslint.config(
         ...baseRestrictions,
         ...crossLaneRestrictions,
         ...primitiveRestrictions(),
+      ],
+    },
+  },
+  {
+    // Parse, don't cast (CLAUDE.md): in shipped code a type is earned from
+    // a zod parse, a type guard or a declaration, never asserted. `as
+    // const` is not an assertion of a type and stays allowed (#1527).
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    rules: {
+      "@typescript-eslint/consistent-type-assertions": [
+        "error",
+        { assertionStyle: "never" },
       ],
     },
   },
@@ -512,6 +551,7 @@ export default tseslint.config(
      * The owner map is `eslint/table-owners.ts`; the rule reads each
      * write's table from its type, follows helpers to their callers, and
      * checks an update's columns where the map lists a column group.
+     * And a list of R2 keys is deleted through `deleteKeys` (#1525).
      */
     files: ["src/**/*.ts", "src/**/*.tsx"],
     plugins: {
@@ -520,6 +560,7 @@ export default tseslint.config(
           "table-writes": tableWrites,
           "batch-guarded": batchGuarded,
           "batch-primary-reads": batchPrimaryReads,
+          "r2-delete-keys": r2DeleteKeys,
         },
       },
     },
@@ -527,6 +568,7 @@ export default tseslint.config(
       "dialed/table-writes": "error",
       "dialed/batch-guarded": "error",
       "dialed/batch-primary-reads": "error",
+      "dialed/r2-delete-keys": "error",
     },
   },
   {

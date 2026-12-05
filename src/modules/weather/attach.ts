@@ -13,7 +13,7 @@ import { gaveUp, imports, runs } from "../../db/schema-core";
 import { primaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import type { ManualSky } from "../../lib/contracts";
-import type { Ulid } from "../../lib/ids";
+import { ulidSchema, type Ulid } from "../../lib/ids";
 import { isWeatherBudgetSpent, runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
@@ -411,7 +411,7 @@ async function attachEach(
   const budgetHeld = new Set<string>();
   for (const runId of runIds) {
     try {
-      const outcome = await resolveAndAttach(runId as Ulid);
+      const outcome = await resolveAndAttach(ulidSchema.parse(runId));
       if (outcome === "attached" || outcome === "manual") {
         attached += 1;
       } else if (outcome === "budget-spent") {

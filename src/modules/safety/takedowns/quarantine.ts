@@ -28,6 +28,7 @@ import {
 import { garmentPhotoPrefix } from "../../../lib/garment-photo-key";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 import { moderationActionInsertWhere, requireAdmin } from "../rules";
@@ -556,7 +557,7 @@ async function purgeClaimed(
     .returning({ id: quarantinedContent.id });
   if (deleted.length === 0) return 0;
   const unlisted = await copiesNoRecordLists(read.keys);
-  if (unlisted.length > 0) await media.delete(unlisted);
+  await deleteKeys(media, unlisted);
   return 1;
 }
 
@@ -609,7 +610,7 @@ async function sweepUnlistedCopies(
         .filter((object) => object.uploaded.getTime() / 1000 <= writtenBy)
         .map((object) => object.key);
       const unlisted = await copiesNoRecordLists(old);
-      if (unlisted.length > 0) await media.delete(unlisted);
+      await deleteKeys(media, unlisted);
       if (!listed.truncated) return [];
       cursor = listed.cursor;
     }

@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+import { keysOf, nonEmpty } from "../../../lib/narrow";
+
 import {
   profileReportReasons,
   reportReasons,
@@ -42,29 +44,6 @@ export {
   type ReportReason,
 } from "../../../lib/contracts/report-reasons";
 
-/**
- * Every stored reason in words, for the Desk (the review queue and Who
- * reported). A value both sheets share reads as W1 says it; a profile's
- * own reads as R55·214 does. Derived from the two tables, never retyped;
- * `test/safety/contracts.test.ts` pins it in both directions.
- */
-export const reportReasonLabels: Readonly<Record<ReportReason, string>> =
-  Object.fromEntries(
-    [...profileReportReasons, ...reportReasons].map((reason) => [
-      reason.value,
-      reason.label,
-    ]),
-  ) as Record<ReportReason, string>;
-
-/**
- * A profile sheet's labels, in R55·214's words.
- */
-export const profileReportReasonLabels: Readonly<
-  Record<ProfileReportReason, string>
-> = Object.fromEntries(
-  profileReportReasons.map((reason) => [reason.value, reason.label]),
-) as Record<ProfileReportReason, string>;
-
 // The sentence a runner reads when they submit without choosing. zod's
 // default here is "Invalid option: expected one of \"explicit\"|…",
 // which leaks the stored values into a sheet whose whole point is that
@@ -84,10 +63,7 @@ export const reportReasonSchema = z.enum(STORED_REPORT_REASONS, PICK_ONE);
  * that can hide a subject, and the moderation config's keys.
  */
 export const entryReportReasonSchema = z.enum(
-  reportReasons.map((reason) => reason.value) as [
-    EntryReportReason,
-    ...EntryReportReason[],
-  ],
+  reportReasons.map((reason) => reason.value),
   PICK_ONE,
 );
 
@@ -95,12 +71,41 @@ export const entryReportReasonSchema = z.enum(
  * What R55·214's sheet may file against a profile.
  */
 export const profileReportReasonSchema = z.enum(
-  profileReportReasons.map((reason) => reason.value) as [
-    ProfileReportReason,
-    ...ProfileReportReason[],
-  ],
+  profileReportReasons.map((reason) => reason.value),
   PICK_ONE,
 );
+
+/**
+ * Every stored reason in words, for the Desk (the review queue and Who
+ * reported). A value both sheets share reads as W1 says it; a profile's
+ * own reads as R55·214 does. Derived from the two tables, never retyped,
+ * and parsed as a record over every stored reason, so a reason with no
+ * words fails at load; `test/safety/contracts.test.ts` pins it in both
+ * directions.
+ */
+export const reportReasonLabels: Readonly<Record<ReportReason, string>> = z
+  .record(reportReasonSchema, z.string())
+  .parse(
+    Object.fromEntries(
+      [...profileReportReasons, ...reportReasons].map((reason) => [
+        reason.value,
+        reason.label,
+      ]),
+    ),
+  );
+
+/**
+ * A profile sheet's labels, in R55·214's words.
+ */
+export const profileReportReasonLabels: Readonly<
+  Record<ProfileReportReason, string>
+> = z
+  .record(profileReportReasonSchema, z.string())
+  .parse(
+    Object.fromEntries(
+      profileReportReasons.map((reason) => [reason.value, reason.label]),
+    ),
+  );
 
 /**
  * Whether a stored reason is one W1 files, the ones with a threshold.
@@ -330,10 +335,7 @@ export function isAgeClosure(rule: ClosureRule): boolean {
 /**
 The reasons in the Desk's order, read from the table above.
 */
-export const removalReasons = Object.keys(removalStatements) as [
-  RemovalReason,
-  ...RemovalReason[],
-];
+export const removalReasons = nonEmpty(keysOf(removalStatements));
 
 export const removalReasonSchema = z.enum(removalReasons, {
   message: "Pick why it's coming down.",

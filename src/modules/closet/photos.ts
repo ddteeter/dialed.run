@@ -29,6 +29,7 @@ import { garmentOriginalKey, photoKeyFor } from "../../lib/garment-photo-key";
 import { nowSeconds } from "../../lib/now";
 import { fingerprintOf } from "../../lib/photo-fingerprint";
 import { ownedBy } from "../../lib/sql/owned";
+import { deleteKeys } from "../../lib/sql/r2-delete";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { keyRow, keyedTarget } from "../ops/create-keys";
 import { changedSinceLoaded } from "../../lib/seen-revision";
@@ -302,7 +303,7 @@ export async function uploadItemPhoto(
   if (refused !== undefined) {
     // Nothing was written, so the objects just stored go, and a garment
     // still there keeps the photo it had.
-    await env.MEDIA.delete(versionKeys(keyPrefix));
+    await deleteKeys(env.MEDIA, versionKeys(keyPrefix));
     if (refused !== PHOTO_KEY) throw refused;
     // The copy that stored first answers for both.
     return (await answerOf(db, keyed)) ?? Promise.reject(itemNotFound());
