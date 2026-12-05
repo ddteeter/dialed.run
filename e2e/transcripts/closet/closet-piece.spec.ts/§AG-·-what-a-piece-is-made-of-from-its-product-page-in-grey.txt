@@ -35,7 +35,8 @@ patagonia.com
 paragraph
 Specs from
 patagonia.com
-· Grey values are from the page
+·
+Some values are from the page
 end of paragraph
 No runs yet
 paragraph
@@ -62,13 +63,14 @@ paragraph
 As labelled by
 Patagonia
 end of paragraph
-button, Wrong?
+button, Wrong?, Patagonia Houdini Jacket
 Wrong?
-end of button, Wrong?
+end of button, Wrong?, Patagonia Houdini Jacket
 paragraph
 lightweight
 ·
 synthetic
+, from the page
 end of paragraph
 link, Edit, Patagonia Houdini Jacket
 button, Retire, Patagonia Houdini Jacket
