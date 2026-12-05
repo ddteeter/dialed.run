@@ -380,11 +380,46 @@ describe("CityFinder", () => {
     expect(announce).toHaveBeenCalledWith(
       "Not found yet. Couldn't look that up.",
     );
+    // The region says the band's words, so they are drawn for the eye
+    // only, and Try again stays a reader's (#1123).
+    expect(band).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Couldn't look that up.")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).not.toHaveAttribute("aria-hidden");
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("Portland, OR, United States");
     expect(lookUp).toHaveBeenCalledTimes(2);
     expect(document.querySelector('[data-part="failure-band"]')).toBeNull();
+  });
+
+  it("draws the band for a reader too once the region says something else", async () => {
+    const user = userEvent.setup();
+    render(
+      <CityFinder
+        name="cityLabel"
+        label="Your city"
+        value="Portland"
+        onChange={vi.fn()}
+        lookUp={() => Promise.resolve({ kind: "unavailable" })}
+        onUse={vi.fn()}
+        announce={vi.fn()}
+        saying="Saved."
+      />,
+    );
+
+    await user.click(findButton());
+
+    expect(await screen.findByText("Not found yet")).not.toHaveAttribute(
+      "aria-hidden",
+    );
+    expect(screen.getByText("Couldn't look that up.")).not.toHaveAttribute(
+      "aria-hidden",
+    );
   });
 
   it("treats a request that never came back as a failed lookup", async () => {

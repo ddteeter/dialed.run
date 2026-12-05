@@ -26,6 +26,11 @@ const LOOKUP_FAILED = {
 };
 
 /**
+What the status region says when the lookup fails: the band's words.
+*/
+const LOOKUP_FAILED_SAID = `${LOOKUP_FAILED.kicker}. ${LOOKUP_FAILED.message}`;
+
+/**
 What the status region says when Find finds a place.
 */
 function weatherFor(place: string): string {
@@ -123,7 +128,7 @@ export function CityFinder({
   */
   function fail(): void {
     setHasFailed(true);
-    announce(`${LOOKUP_FAILED.kicker}. ${LOOKUP_FAILED.message}`);
+    announce(LOOKUP_FAILED_SAID);
   }
 
   async function find(): Promise<void> {
@@ -241,6 +246,9 @@ export function CityFinder({
           onRetry={() => {
             void find();
           }}
+          // Said in the region, so drawn for the eye only while it is
+          // (#1123); Try again stays a reader's.
+          isHeard={saying === LOOKUP_FAILED_SAID}
         />
       ) : undefined}
       {unlessAnswered(message, hasFailed, footnote)}
