@@ -34,7 +34,7 @@ describe("sessionReader", () => {
     expect(sessions).toEqual([{ asked: 1 }, { asked: 1 }, { asked: 1 }]);
   });
 
-  it("reads again for another cookie, and for none", async () => {
+  it("reads again for another cookie, and every time for none", async () => {
     const { read, asked } = counted();
     await runInD1Scope(undefined, async () => {
       await read(withCookie("s=1"));
@@ -42,7 +42,7 @@ describe("sessionReader", () => {
       await read(withCookie());
       await read(withCookie());
     });
-    expect(asked).toEqual(["s=1", "s=2", undefined]);
+    expect(asked).toEqual(["s=1", "s=2", undefined, undefined]);
   });
 
   it("hands the read the request's own headers", async () => {

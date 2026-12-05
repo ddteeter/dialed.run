@@ -7,7 +7,9 @@ import { requestCache } from "../../lib/sql/d1-session";
  *
  * Keyed by the request's `cookie` header, which is all a session is read
  * from here (no bearer plugin), so two callers holding the same headers
- * share one read. Held until the request writes to core
+ * share one read. A request with no cookie is not held: Better Auth
+ * answers it with no session without reading D1, so there is nothing to
+ * save. Held until the request writes to core
  * (`requestCache`): a session Better Auth refreshes in its first read is
  * read once more, and nothing a request changes is read stale after it.
  *
@@ -26,6 +28,10 @@ export function sessionReader<S>(
   read: (headers: Headers) => Promise<S>,
 ): (headers: Headers) => Promise<S> {
   const held = requestCache<Promise<S>>();
-  return (headers) =>
-    held.heldOr(headers.get("cookie") ?? "", () => read(headers));
+  return (headers) => {
+    const cookie = headers.get("cookie");
+    return cookie === null
+      ? read(headers)
+      : held.heldOr(cookie, () => read(headers));
+  };
 }

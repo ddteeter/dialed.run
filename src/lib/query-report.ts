@@ -320,7 +320,10 @@ export const AUTH_RATE_LIMIT_QUERIES = {
   refused: { statements: 3, roundTrips: 3 },
 } as const;
 
-function queriesText(queries: {
+/**
+A count of statements with its round trips: "2 statements (1 round trip)".
+*/
+export function queriesText(queries: {
   readonly statements: number;
   readonly roundTrips: number;
 }): string {

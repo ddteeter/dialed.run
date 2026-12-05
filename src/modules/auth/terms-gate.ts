@@ -95,13 +95,10 @@ interface ConfirmedRows extends AgreedRows {
 }
 
 /**
-A runner's gate rows as held for the request, by how much was read.
+A runner's gate rows as held for the request, each gate's apart.
 */
-type HeldRows =
-  | { readonly level: "agreed"; readonly rows: Promise<AgreedRows> }
-  | { readonly level: "confirmed"; readonly rows: Promise<ConfirmedRows> };
-
-const heldRows = /*#__PURE__*/ requestCache<HeldRows>();
+const heldAgreed = /*#__PURE__*/ requestCache<Promise<AgreedRows>>();
+const heldConfirmed = /*#__PURE__*/ requestCache<Promise<ConfirmedRows>>();
 
 async function readAgreedRows(db: Db, userId: string): Promise<AgreedRows> {
   const [[claim], [latest], [stored]] = await db.batch([
@@ -138,24 +135,20 @@ async function readConfirmedRows(
 }
 
 /**
-The terms gate's rows: held ones of either level, or read now and held.
+The terms gate's rows: the verification gate's if held, else its own, held or read now and held.
 */
 function agreedRows(db: Db, userId: string): Promise<AgreedRows> {
-  return heldRows.heldOr(userId, () => ({
-    level: "agreed",
-    rows: readAgreedRows(db, userId),
-  })).rows;
+  return (
+    heldConfirmed.get(userId) ??
+    heldAgreed.heldOr(userId, () => readAgreedRows(db, userId))
+  );
 }
 
 /**
-The verification gate's rows: held ones if they are its own, or read now and held.
+The verification gate's rows: its own held ones, or read now and held. The terms gate's never serve it.
 */
 function confirmedRows(db: Db, userId: string): Promise<ConfirmedRows> {
-  const held = heldRows.get(userId);
-  if (held?.level === "confirmed") return held.rows;
-  const rows = readConfirmedRows(db, userId);
-  heldRows.set(userId, { level: "confirmed", rows });
-  return rows;
+  return heldConfirmed.heldOr(userId, () => readConfirmedRows(db, userId));
 }
 
 /**

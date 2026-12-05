@@ -8,6 +8,7 @@ import {
   parseQueryLines,
   QUERY_HEADER,
   QUERY_NOISE,
+  queriesText,
   queryBaselineSchema,
   queryGateProblems,
   readableRoute,
@@ -39,7 +40,7 @@ describe("the header", () => {
   });
 
   it("round-trips", () => {
-    const sent = line("serverFn:abc_def", 10, 12, 4);
+    const sent = line("serverFn:abc_def", 10, 12, 14);
     expect(parseQueryHeader(formatQueryHeader(sent))).toEqual(sent);
   });
 
@@ -465,6 +466,20 @@ describe("renderQueryReport", () => {
         RATE_LIMIT_LINE,
         "",
       ].join("\n"),
+    );
+  });
+});
+
+describe("queriesText", () => {
+  it("says each count with its noun, the singular for one", () => {
+    expect(queriesText({ statements: 1, roundTrips: 1 })).toBe(
+      "1 statement (1 round trip)",
+    );
+    expect(queriesText({ statements: 2, roundTrips: 1 })).toBe(
+      "2 statements (1 round trip)",
+    );
+    expect(queriesText({ statements: 1, roundTrips: 2 })).toBe(
+      "1 statement (2 round trips)",
     );
   });
 });
