@@ -50,7 +50,10 @@ interface Slot {
   open: Open | undefined;
   pinned: boolean;
   bookmark: string | undefined;
-  wrote: boolean;
+  /**
+  How many write statements this slot has prepared.
+  */
+  writes: number;
 }
 
 /**
@@ -85,7 +88,7 @@ function newSlot(isPinned: boolean): Slot {
     open: undefined,
     pinned: isPinned,
     bookmark: undefined,
-    wrote: false,
+    writes: 0,
   };
 }
 
@@ -195,8 +198,8 @@ function sessionOf(
 function tallyOf(scope: Scope): OnRun | undefined {
   const { tally } = scope;
   if (tally === undefined) return undefined;
-  return (rowsRead) => {
-    tally.queries = addStatement(tally.queries, rowsRead);
+  return (rowsRead, isNewTrip) => {
+    tally.queries = addStatement(tally.queries, rowsRead, isNewTrip);
   };
 }
 
@@ -229,7 +232,7 @@ class RoutedDatabase implements D1Database {
     if (scope === undefined) return this.binding.prepare(query);
     const slot = this.slotIn(scope);
     const isWrite = isWriteStatement(query);
-    if (isWrite) slot.wrote = true;
+    if (isWrite) slot.writes += 1;
     const statement = sessionOf(scope, slot, this.binding).prepare(query);
     const onRun = tallyOf(scope);
     return onRun === undefined
@@ -361,6 +364,82 @@ export function runInD1Scope<T>(
   });
 }
 
+/**
+ * The write statements the request has prepared on core, through either of
+ * its two core slots: they are one database.
+ */
+function coreWritesOf(scope: Scope): number {
+  return scope.core.writes + scope.primary.writes;
+}
+
+/**
+A held value and the core writes the request had made when it was held.
+*/
+interface Held<T> {
+  readonly value: T;
+  readonly writes: number;
+}
+
+/**
+ * Values one request reads once (#565, design 334): the session, the auth
+ * gate's rows. Each is held for the request it was read in, by key, until
+ * that request writes to core, so a write and a read after it never
+ * disagree. A write to weather keeps them: nothing held comes from there.
+ * Outside a request nothing is held, and every caller reads.
+ *
+ * A write is counted when its statement is prepared. Drizzle prepares a
+ * statement as it runs it, and a batch's as it sends them, so the two are
+ * one moment. A statement prepared now and run after an await (drizzle's
+ * `.prepare()`, or the binding's own) would be counted early; nothing in
+ * the app does that.
+ */
+export interface RequestCache<T extends object> {
+  /**
+  The value held for `key`, if this request holds one still.
+  */
+  get(key: string): T | undefined;
+  /**
+  Hold `value` for `key`, for the rest of this request or its next write.
+  */
+  set(key: string, value: T): void;
+  /**
+   * The value held for `key`, or `read`'s, held from now on. A promise is
+   * held as it is made, so two callers waiting at once share one read.
+   */
+  heldOr(key: string, read: () => T): T;
+}
+
+/**
+ * A `RequestCache`. Keyed by the request's scope in a `WeakMap`, so the
+ * scope carries nothing for it and what it holds goes with the request.
+ */
+export function requestCache<T extends object>(): RequestCache<T> {
+  const held = new WeakMap<Scope, Map<string, Held<T>>>();
+  const cache: RequestCache<T> = {
+    get(key) {
+      const scope = scopes.getStore();
+      if (scope === undefined) return;
+      const entry = held.get(scope)?.get(key);
+      return entry?.writes === coreWritesOf(scope) ? entry.value : undefined;
+    },
+    set(key, value) {
+      const scope = scopes.getStore();
+      if (scope === undefined) return;
+      const entries = held.get(scope) ?? new Map<string, Held<T>>();
+      entries.set(key, { value, writes: coreWritesOf(scope) });
+      held.set(scope, entries);
+    },
+    heldOr(key, read) {
+      const found = cache.get(key);
+      if (found !== undefined) return found;
+      const value = read();
+      cache.set(key, value);
+      return value;
+    },
+  };
+  return cache;
+}
+
 function reopen(scope: Scope, slot: Slot): void {
   if (slot.open === undefined) return;
   slot.open = opened(slot.open.binding, constraintOf(scope, slot));
@@ -450,7 +529,7 @@ export function scopeOutcome(): ScopeOutcome {
   const reached = parseBookmark(scope.core.open?.session.getBookmark());
   const replicaSide = newerBookmark(scope.core.bookmark, reached);
   const bookmark = newerBookmark(replicaSide, primaryBookmarkOf(scope));
-  const didWrite = scope.core.wrote || scope.primary.wrote;
+  const didWrite = coreWritesOf(scope) > 0;
   return {
     bookmark,
     writerId: didWrite ? scope.runnerId : undefined,

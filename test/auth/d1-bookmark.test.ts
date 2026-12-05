@@ -156,6 +156,20 @@ describe("the auth gate and the request's session", () => {
     expect(outcome.writerId).toBe(userId);
   });
 
+  it("makes the runner the request's writer through the gate of writes others can see", async () => {
+    const userId = await runner();
+    const outcome = await runInD1Scope(undefined, async () => {
+      await expect(confirmedUserId(db, session(userId))).rejects.toMatchObject({
+        code: "EMAIL_UNCONFIRMED",
+      });
+      await scopedDb(env.DIALED_CORE, "core").run(
+        sql`update user_profiles set thermal_level = 1 where user_id = ${userId}`,
+      );
+      return scopeOutcome();
+    });
+    expect(outcome.writerId).toBe(userId);
+  });
+
   it("leaves the device's bookmark alone for a runner with none stored", async () => {
     const userId = await runner();
     const spy = spiedBinding();

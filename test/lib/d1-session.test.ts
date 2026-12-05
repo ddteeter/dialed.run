@@ -428,11 +428,12 @@ describe("a tallied scope", () => {
     expect(outcome.queries).toEqual({
       route: "/closet/",
       statements: 0,
+      roundTrips: 0,
       rowsRead: 0,
     });
   });
 
-  it("counts every slot's statements, a batch's one each, and their rows", async () => {
+  it("counts every slot's statements, a batch's one each, its trip once, and their rows", async () => {
     await env.DIALED_CORE.exec("delete from d1_session_probe");
     await env.DIALED_CORE.exec(
       "insert into d1_session_probe values (1), (2), (3)",
@@ -445,6 +446,7 @@ describe("a tallied scope", () => {
         await core.batch([
           core.run(sql`select * from d1_session_probe where x = 1`),
           core.run(sql`select 1`),
+          core.run(sql`select 2`),
         ]);
         await primaryDb(env.DIALED_CORE).get(sql`select 1`);
         await scopedDb(env.DIALED_WEATHER, "weather").all(sql`select 1`);
@@ -454,7 +456,9 @@ describe("a tallied scope", () => {
     );
     expect(outcome.queries).toEqual({
       route: "serverFn:abc",
-      statements: 5,
+      statements: 6,
+      // The batch's three statements went on one trip.
+      roundTrips: 4,
       // 3 for the table, 3 for the batch's first read of it, and none for
       // the selects that read no table.
       rowsRead: 6,
@@ -481,6 +485,7 @@ describe("a tallied scope", () => {
     expect(outcome.queries).toEqual({
       route: "/runs/",
       statements: 1,
+      roundTrips: 1,
       rowsRead: 0,
     });
   });
@@ -501,6 +506,7 @@ describe("a tallied scope", () => {
     expect(outcome.queries).toEqual({
       route: "/feed/",
       statements: 1,
+      roundTrips: 1,
       rowsRead: 2,
     });
   });

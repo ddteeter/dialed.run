@@ -239,12 +239,13 @@ describe("respondInD1Scope's query count", () => {
       async () => {
         const core = scopedDb(env.DIALED_CORE, "core");
         await core.all(sql`select 1`);
-        await core.all(sql`select 2`);
+        await core.batch([core.run(sql`select 2`), core.run(sql`select 3`)]);
         return new Response("ok");
       },
       deps,
     );
-    expect(response.headers.get("x-d1-queries")).toBe("route:/closet;2;0");
+    // Three statements on two trips: the batch is one.
+    expect(response.headers.get("x-d1-queries")).toBe("route:/closet;3;2;0");
     expect(sentBookmark(response)).toBeDefined();
   });
 
@@ -255,7 +256,7 @@ describe("respondInD1Scope's query count", () => {
       () => new Response("body", { status: 202, headers: { "x-own": "1" } }),
       deps,
     );
-    expect(response.headers.get("x-d1-queries")).toBe("route:/closet;0;0");
+    expect(response.headers.get("x-d1-queries")).toBe("route:/closet;0;0;0");
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(response.headers.get("x-own")).toBe("1");
     expect(response.status).toBe(202);

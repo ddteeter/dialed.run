@@ -18,11 +18,24 @@ describe("rowsReadOf", () => {
 
 describe("addStatement", () => {
   it("adds one statement and its rows", () => {
-    const once = addStatement(NO_QUERIES, 3);
-    expect(addStatement(once, 4)).toEqual({ statements: 2, rowsRead: 7 });
+    const once = addStatement(NO_QUERIES, 3, true);
+    expect(addStatement(once, 4, true)).toEqual({
+      statements: 2,
+      roundTrips: 2,
+      rowsRead: 7,
+    });
+  });
+
+  it("adds a round trip only for a statement that opens one", () => {
+    const opened = addStatement(NO_QUERIES, 1, true);
+    expect(addStatement(opened, 1, false)).toEqual({
+      statements: 2,
+      roundTrips: 1,
+      rowsRead: 2,
+    });
   });
 
   it("starts from nothing", () => {
-    expect(NO_QUERIES).toEqual({ statements: 0, rowsRead: 0 });
+    expect(NO_QUERIES).toEqual({ statements: 0, roundTrips: 0, rowsRead: 0 });
   });
 });

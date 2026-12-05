@@ -12,8 +12,11 @@ import { rowsReadOf } from "./query-tally";
  * anything, so the second run changes nothing but the rows read; a write
  * read through `raw()` (`.returning()`) reports no rows read, since running
  * it twice would write twice.
+ *
+ * `isNewTrip` says whether the statement went to D1 on its own trip: every
+ * statement run alone does, and of a batch only the first (#565).
  */
-export type OnRun = (rowsRead: number) => void;
+export type OnRun = (rowsRead: number, isNewTrip: boolean) => void;
 
 /**
  * `real`, reporting each run to `onRun`. `isRead` says whether a `raw()` or
@@ -41,7 +44,7 @@ export function countedStatement(
         case "all": {
           return async () => {
             const result = await target[property]();
-            onRun(rowsReadOf(result));
+            onRun(rowsReadOf(result), true);
             return result;
           };
         }
@@ -50,7 +53,7 @@ export function countedStatement(
           return async (...args: unknown[]) => {
             const method = target[property].bind(target);
             const result: unknown = await Reflect.apply(method, target, args);
-            onRun(isRead ? rowsReadOf(await target.all()) : 0);
+            onRun(isRead ? rowsReadOf(await target.all()) : 0, true);
             return result;
           };
         }
@@ -64,13 +67,16 @@ export function countedStatement(
 }
 
 /**
-A batch's results, each statement's reported to `onRun`.
-*/
+ * A batch's results, each statement's reported to `onRun`: the batch is
+ * one round trip, which its first statement opens.
+ */
 export async function countedBatch<T>(
   running: Promise<D1Result<T>[]>,
   onRun: OnRun,
 ): Promise<D1Result<T>[]> {
   const results = await running;
-  for (const result of results) onRun(rowsReadOf(result));
+  for (const [index, result] of results.entries()) {
+    onRun(rowsReadOf(result), index === 0);
+  }
   return results;
 }

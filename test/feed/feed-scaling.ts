@@ -30,10 +30,24 @@ export function core() {
 export async function measured<T>(
   size: number,
   seed: (size: number) => Promise<() => Promise<T>>,
-): Promise<{ counts: QueryCounts; result: T }> {
+): Promise<Measured<T>> {
   await resetTables();
   await deleteAllFrom(core(), [entryPhotos]);
-  const read = await seed(size);
+  return measure(await seed(size));
+}
+
+/**
+What a read asked, and what it answered.
+*/
+export interface Measured<T> {
+  counts: QueryCounts;
+  result: T;
+}
+
+/**
+What `read` asked of each database, and its answer, read once.
+*/
+export async function measure<T>(read: () => Promise<T>): Promise<Measured<T>> {
   const results: T[] = [];
   const counts = await queryCounts(async () => {
     results.push(await read());

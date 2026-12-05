@@ -1106,13 +1106,15 @@ describe("an owner's delete under review (design 232)", () => {
   it.each([
     [
       "a photo",
-      "SEARCH entry_photos USING INDEX sqlite_autoindex_entry_photos_1 (id=?)",
+      /^SEARCH entry_photos USING INDEX sqlite_autoindex_entry_photos_1 \(id=\?\)$/u,
       (kit: Awaited<ReturnType<typeof posted>>) =>
         deleteEntryPhoto(core(), kit.userId, kit.photoId, quiet, noPurge),
     ],
     [
       "a kit",
-      "SEARCH entry_photos USING INDEX entry_photos_idempotency (entry_id=?)",
+      // Any index that leads with entry_id: the idempotency key's, or the
+      // entry and status one (#565). The planner may take either.
+      /^SEARCH entry_photos USING INDEX entry_photos_(idempotency|entry_status) \(entry_id=\?\)$/u,
       (kit: Awaited<ReturnType<typeof posted>>) =>
         retractEntries(core(), kit.userId, [kit.entryId], quiet, noPurge),
     ],
@@ -1130,7 +1132,7 @@ describe("an owner's delete under review (design 232)", () => {
         .all<{ detail: string }>();
       const details = plan.results.map((row) => row.detail);
 
-      expect(details).toContain(seek);
+      expect(details).toContainEqual(expect.stringMatching(seek));
       expect(details).not.toContain("SCAN entry_photos");
     },
   );

@@ -24,7 +24,12 @@ export const user = /*#__PURE__*/ sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [uniqueIndex("user_email").on(t.email)],
+  (t) => [
+    uniqueIndex("user_email").on(t.email),
+    // The Desk's runner list, newest first (#565): without it each page
+    // scans every account and sorts them.
+    index("user_created_at").on(t.createdAt),
+  ],
 );
 
 export const session = /*#__PURE__*/ sqliteTable(
