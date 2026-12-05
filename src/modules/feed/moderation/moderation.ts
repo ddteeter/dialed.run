@@ -21,6 +21,9 @@
  * (`takenDownWrite`), so no hold's end can restore it, and leaves the
  * bytes as the hold keeps them.
  * The sweep deletes it once no live hold keeps it (`sweepCopyrightHolds`).
+ * Whether a hold keeps it is asked again as the delete's batch runs
+ * (#1205): a hold that opened since the read refuses the delete, and the
+ * take-down is planned again and recorded as held.
  *
  * **Quarantine is silent and keeps everything** (decision D-70). Before
  * the batch, each photo's bytes are copied to `quarantine/…`
@@ -46,6 +49,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
+  copyrightHolds,
   entryPhotos,
   entryTags,
   outfitEntries,
@@ -86,6 +90,9 @@ import {
 } from "../../safety/rules";
 import {
   claimPurgeAfterCase,
+  failsWhileHeld,
+  isHeldRefusal,
+  LIVE_HOLD,
   purgedWrite,
   restoreDueHolds,
   sweepClaims,
@@ -352,7 +359,8 @@ interface TakeDownPlan {
  * How a take-down goes, from what the holds say (`takeDownHoldOf`): a
  * copyright takedown hides, a take-down of material a live hold keeps
  * records a held take-down, and everything else deletes, a quarantine
- * included.
+ * included — a Remove's delete refused by a hold that opens before it
+ * lands (#1205).
  */
 async function takeDownPlanOf(
   db: Db,
@@ -365,7 +373,11 @@ async function takeDownPlanOf(
     case "none": {
       return {
         keepsBytes: false,
-        statements: () => deletions(db, input, target),
+        // Where in the batch does not matter: a refusal fails all of it.
+        statements: () => [
+          ...deletions(db, input, target),
+          ...hold.whileNotKept,
+        ],
       };
     }
     case "keep": {
@@ -492,36 +504,62 @@ export async function moderateContent(
       ? "already_removed"
       : "not_found";
   }
-  const { action } = input;
   const plan = await takeDownPlanOf(db, input, target);
   if (plan === undefined) return "already_removed";
+  const outcome = await landTakeDown(db, input, target, plan, report, () =>
+    keptAfterAll(db, input, target, report),
+  );
+  purgeTakenDown(target, purge);
+  return outcome;
+}
+
+/**
+ * A Remove's delete that a hold opened since the plan's read refused
+ * (#1205): nothing was written, so the take-down is planned again, finds
+ * the hold, and is recorded as held — kept out of sight, with nothing owed
+ * for its bytes — or answers `already_removed` when another take-down
+ * recorded it first. Once: a second refusal is thrown.
+ */
+async function keptAfterAll(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+  target: Target,
+  report: Report,
+): Promise<ModerateOutcome> {
+  const replanned = await takeDownPlanOf(db, input, target);
+  return replanned === undefined
+    ? "already_removed"
+    : landTakeDown(db, input, target, replanned, report, rethrow);
+}
+
+/**
+`keptAfterAll`'s answer to a second refusal: the refusal itself.
+*/
+function rethrow(error: unknown): never {
+  throw error;
+}
+
+/**
+ * One take-down's batch: the audit row, the plan's statements, what a
+ * quarantine keeps and what a Remove tells, then the bytes. A hold's
+ * refusal of the delete goes to `whenHeld`; any other failure is passed
+ * on (`passedOn`).
+ */
+async function landTakeDown(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+  target: Target,
+  plan: TakeDownPlan,
+  report: Report,
+  whenHeld: (error: unknown) => Promise<ModerateOutcome>,
+): Promise<ModerateOutcome> {
   const actionId = newUlid();
   const kept =
-    action === "quarantine"
+    input.action === "quarantine"
       ? await preservation(db, target, input, actionId)
       : undefined;
-  // A quarantine tells nobody: not its author, and not whoever reported
-  // it (D-70). A Remove or takedown tells both (C8, D-132) — and, for a
-  // kit, whoever reported a photo on it, which went with it (R-162).
-  const told =
-    action === "quarantine"
-      ? undefined
-      : {
-          ...(await authorNotice(db, input, action, target, report)),
-          reporters: [
-            ...(await reporterNotices(
-              db,
-              input.subjectType,
-              input.subjectId,
-              "removed",
-            )),
-            ...(input.subjectType === "entry"
-              ? await photoReporterNotices(db, target.entryId)
-              : []),
-          ],
-        };
+  const told = await noticesOf(db, input, target, report);
   const words = removalStatements[input.reason];
-  const takenDown = plan.statements(actionId);
   const audit = moderationActionInsert(db, {
     id: actionId,
     actorId: input.actorId,
@@ -543,7 +581,7 @@ export async function moderateContent(
         ...(input.heldTo === undefined ? [] : [input.heldTo.statement]),
         // Before the delete in `takenDown`, which they read.
         ...fingerprintWrites(db, input, target, actionId),
-        ...takenDown,
+        ...plan.statements(actionId),
         ...(kept === undefined ? [] : [kept.record]),
         ...(told === undefined ? [] : [told.statement, ...told.reporters]),
       ],
@@ -558,6 +596,7 @@ export async function moderateContent(
       report,
     );
   } catch (error: unknown) {
+    if (isHeldRefusal(error)) return whenHeld(error);
     await passedOn(
       db,
       error,
@@ -568,8 +607,37 @@ export async function moderateContent(
   }
   // Here only once the record has landed: a failure passed on threw.
   await dropKeptFromBackup(input, kept, report);
-  purgeTakenDown(target, purge);
   return "removed";
+}
+
+/**
+ * What a take-down tells, for its batch. A quarantine tells nobody: not
+ * its author, and not whoever reported it (D-70). A Remove or takedown
+ * tells both (C8, D-132) — and, for a kit, whoever reported a photo on
+ * it, which went with it (R-162).
+ */
+async function noticesOf(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+  target: Target,
+  report: Report,
+) {
+  const { action } = input;
+  if (action === "quarantine") return;
+  return {
+    ...(await authorNotice(db, input, action, target, report)),
+    reporters: [
+      ...(await reporterNotices(
+        db,
+        input.subjectType,
+        input.subjectId,
+        "removed",
+      )),
+      ...(input.subjectType === "entry"
+        ? await photoReporterNotices(db, target.entryId)
+        : []),
+    ],
+  };
 }
 
 /**
@@ -728,6 +796,11 @@ export async function sweepCopyrightHolds(
  * A subject taken down under a hold, deleted once no live hold keeps it,
  * with the statements a Remove uses and in the take-down's name. The
  * statements match nothing once it is gone, so a repeat deletes nothing.
+ *
+ * Held to no live hold on its kit as the batch runs, the condition the
+ * sweep's list was read on: a hold opened since refuses the batch, nothing
+ * is written, and the subject is listed again once no hold keeps the kit
+ * (#1205's guard, on the sweep's delete).
  */
 async function deleteTakenDown(
   db: PrimaryCoreDb,
@@ -735,12 +808,20 @@ async function deleteTakenDown(
     Pick<Target, "ownerId" | "entryId">,
   report: Report,
 ): Promise<void> {
-  await commit(
-    db,
-    deletions(db, due, due),
-    mediaDebts(due.ownerId, [due.entryId]),
-    report,
+  const heldKit = and(
+    inArray(copyrightHolds.status, LIVE_HOLD),
+    eq(copyrightHolds.entryId, due.entryId),
   );
+  try {
+    await commit(
+      db,
+      [failsWhileHeld(db, heldKit), ...deletions(db, due, due)],
+      mediaDebts(due.ownerId, [due.entryId]),
+      report,
+    );
+  } catch (error: unknown) {
+    if (!isHeldRefusal(error)) throw error;
+  }
 }
 
 /**

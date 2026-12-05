@@ -45,7 +45,11 @@ import {
   oweInCore,
   weatherLater,
 } from "../queue-fakes";
-import { DEAD_LETTER_REASON } from "../../src/modules/ops/gave-up/gave-up";
+import {
+  DEAD_LETTER_REASON,
+  gaveUpClear,
+} from "../../src/modules/ops/gave-up/gave-up";
+import { retryFailedImport } from "../../src/modules/runs/writes";
 import {
   reminderFromSubject,
   reminderSubject,
@@ -144,6 +148,31 @@ function makeDeps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps & {
     exceptions,
     ...overrides,
   };
+}
+
+/**
+Every notification of the runner's marked read, as Mark all read leaves them.
+*/
+async function markAllRead(userId: string): Promise<void> {
+  await primaryCoreDb()
+    .update(notifications)
+    .set({ read: true })
+    .where(eq(notifications.userId, userId));
+}
+
+/**
+The runner's import-failed notices: what each says, and whether it is read.
+*/
+function importFailedNotices(userId: string) {
+  return primaryCoreDb()
+    .select({ body: notifications.body, read: notifications.read })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.kind, "import_failed"),
+      ),
+    );
 }
 
 async function seedImport(
@@ -1130,6 +1159,48 @@ describe("what the consumer tells the runner", () => {
     expect(notification?.kind).toBe("import_failed");
     expect(notification?.body).toMatch(/didn't work/);
     expect(notification?.body).toMatch(/has no track in it/);
+  });
+
+  it("tells the runner again when a Desk Retry fails again, and once for a redelivered failure (#1198)", async () => {
+    const deps = makeDeps();
+    const userId = newUlid();
+    const importId = await seedImport(deps.db, userId, malformedTcx, "tcx");
+    await handleImportsBatch(
+      fakeBatch([{ body: { type: "import", importId } }]).batch,
+      deps,
+    );
+    await markAllRead(userId);
+
+    // The Desk's Retry, then a failure of a different kind: its sentence
+    // is the one the runner must read now.
+    expect(
+      await retryFailedImport(primaryCoreDb(), importId, {
+        settle: () => gaveUpClear(primaryCoreDb(), "import", importId),
+        queue: { send: () => Promise.resolve() },
+        importFileExists: () => Promise.resolve(true),
+        report: deps.captureException,
+      }),
+    ).toBe("retried");
+    const deadLetter = () =>
+      handleImportsDlqBatch(
+        fakeBatch([{ body: { type: "import", importId } }]).batch,
+        deps,
+        4,
+      );
+    await deadLetter();
+
+    expect(await importFailedNotices(userId)).toStrictEqual([
+      {
+        body: "Your run import didn't work: We couldn't process this import after several tries. Try uploading it again.",
+        read: false,
+      },
+    ]);
+
+    // The import is already failed, so the guard misses and nothing is
+    // raised: the runner is not told twice of one failure.
+    await markAllRead(userId);
+    await deadLetter();
+    expect(await importFailedNotices(userId)).toMatchObject([{ read: true }]);
   });
 
   it("asks for the kit on a run Strava says they logged, and says nothing about it", async () => {

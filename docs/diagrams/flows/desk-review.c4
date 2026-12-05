@@ -81,14 +81,14 @@ views {
     opt 'Remove' {
       // source: src/modules/feed/moderation/moderation.ts decideReview, wasTakenDown, takeDownOf; src/modules/safety/review/review.ts openSubject
       operator -> cf.app.feed.decideReview 'presses Remove, with a reason'
-      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/review/removed-fingerprints.ts keptFingerprints
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf, keptAfterAll; src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/review/removed-fingerprints.ts keptFingerprints
       cf.app.feed.decideReview -> cf.coreDb 'deletes the photo, settles the row, records the action, and tells the author and the reporters, in one batch' {
         notes '''
           **Guard: held to the row.** A statement in the batch fails it whole if the row was decided or re-opened since the page was read, so nothing is taken down.
 
           The same batch owes the bytes\' delete and the author\'s email. An image removed as intimate keeps its fingerprint, so a copy uploaded later is held for a person.
 
-          If a live copyright hold keeps the photo, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
+          If a live copyright hold keeps the photo, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends. That is decided as the batch runs: a hold that opened since the read refuses the delete, and the take-down is planned again and kept.
         '''
         navigateTo copyrightHoldStory
       }

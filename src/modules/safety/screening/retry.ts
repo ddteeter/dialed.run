@@ -18,9 +18,12 @@ import { counted } from "../../../lib/counted";
 import { env } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 
-import type { Classify } from "./screening";
+import { captureException } from "../../ops/sentry";
+
+import type { Classify, Report } from "./screening";
 import type { ScreenOutcome } from "./screening";
 import {
+  deferOnFailure,
   pendingEntryPhotos,
   pendingGarmentPhotos,
   queueSubjectOf,
@@ -55,19 +58,28 @@ export interface RetryReport {
  * **Returns a report rather than throwing**, because the caller is a cron
  * handler whose job is to put anomalies in the digest, not to fail. A
  * sweep that dies on the third of fifty photos has done less work than one
- * that records three failures and screens the other forty-seven.
+ * that records three failures and screens the other forty-seven: a photo
+ * whose storage read or database write fails is reported, counted
+ * `deferred` and named in the digest (#1190). It is not sent to the Desk
+ * by that firing: a read that threw says nothing about whether the file
+ * is there, and a Review row has to say which it is. The first firing
+ * that reads it sends it, as missing or as unscreened.
+ * What can still throw is a read before the loop or the escalation after
+ * it, each one statement for the whole pass; the firing's check-in then
+ * closes as an error, and its other steps still run.
  */
 export async function retryPendingScreenings(
   classify: Classify | undefined,
   anomalies: string[],
   now: number = nowSeconds(),
+  report: Report = captureException,
 ): Promise<RetryReport> {
   const pending = [
     ...(await pendingEntryPhotos()),
     ...(await pendingGarmentPhotos()),
   ];
 
-  const report: RetryReport = {
+  const tally: RetryReport = {
     considered: pending.length,
     passed: 0,
     flagged: 0,
@@ -85,14 +97,25 @@ export async function retryPendingScreenings(
     );
   }
 
-  const unfinished: (StuckPhoto & { uploadedAt: number | undefined })[] = [];
+  const unfinished: (StuckPhoto & {
+    uploadedAt: number | undefined;
+    failed: boolean;
+  })[] = [];
   for (const photo of pending) {
-    const outcome = await screenOne(photo, classify);
+    // Each photo's own catch, for its storage read: one that throws costs
+    // nobody else this firing, nor the escalation below. `screenPhoto`
+    // catches its own writes the same way.
+    const outcome = await deferOnFailure(
+      photo,
+      () => screenOne(photo, classify, report),
+      report,
+      "failed",
+    );
     // Counted through a lookup rather than an if/else-if/else. The `else`
     // swallowed every outcome that was not one of the first two, so the
     // word "deferred" itself was never checked by anything — a sweep
     // returning nonsense counted it as deferred and looked correct.
-    report[countedAs[outcome]] += 1;
+    tally[countedAs[outcome]] += 1;
     const missing = missingWhen[outcome];
     if (missing !== undefined) {
       unfinished.push({
@@ -100,6 +123,7 @@ export async function retryPendingScreenings(
         photoId: photo.photoId,
         missing,
         uploadedAt: photo.uploadedAt,
+        failed: outcome === "failed",
       });
     }
   }
@@ -108,21 +132,23 @@ export async function retryPendingScreenings(
   // holds back would bury the digest in the backlog of a setting.
   if (classify !== undefined && unfinished.length > 0) {
     anomalies.push(
-      `${String(unfinished.length)} of ${String(report.considered)} photos still pending after a screening sweep: ${namesOf(unfinished)}`,
+      `${String(unfinished.length)} of ${String(tally.considered)} photos still pending after a screening sweep: ${namesOf(unfinished)}`,
     );
   }
 
   const escalated = await escalateStuck(
-    unfinished.filter((photo) => isStuck(photo.uploadedAt, now)),
+    unfinished.filter(
+      (photo) => !photo.failed && isStuck(photo.uploadedAt, now),
+    ),
     now,
   );
-  report.escalated = escalated.length;
+  tally.escalated = escalated.length;
   if (escalated.length > 0) {
     anomalies.push(
       `${counted(escalated.length, "photo", "photos")} still pending a day after upload went to the Desk: ${namesOf(escalated)}`,
     );
   }
-  return report;
+  return tally;
 }
 
 /**
@@ -140,10 +166,11 @@ function namesOf(photos: readonly StuckPhoto[]): string {
 }
 
 /**
- * What one attempt came to: a screening outcome, or `missing` when storage
- * had no object to screen — the one that never heals by retrying.
+ * What one attempt came to: a screening outcome, `missing` when storage
+ * had no object to screen — the one that never heals by retrying — or
+ * `failed` when the attempt threw, and nothing is known of the file.
  */
-type Attempt = ScreenOutcome | "missing";
+type Attempt = ScreenOutcome | "missing" | "failed";
 
 /**
 Which tally each outcome lands in.
@@ -159,6 +186,7 @@ const countedAs = {
   held_back: "heldBack",
   deferred: "deferred",
   missing: "deferred",
+  failed: "deferred",
 } as const satisfies Record<Attempt, keyof RetryReport>;
 
 /**
@@ -173,6 +201,8 @@ const missingWhen: Record<Attempt, boolean | undefined> = {
   held_back: false,
   deferred: false,
   missing: true,
+  // Not known: `escalateStuck` is not asked about it this firing.
+  failed: false,
 };
 
 /**
@@ -194,6 +224,7 @@ const missingWhen: Record<Attempt, boolean | undefined> = {
 async function screenOne(
   photo: PendingPhoto,
   classify: Classify | undefined,
+  report: Report,
 ): Promise<Attempt> {
   const object = await env.MEDIA.get(photo.objectKey);
   if (!object) return "missing";
@@ -202,10 +233,13 @@ async function screenOne(
     {
       scope: photo.scope,
       photoId: photo.photoId,
+      photoKey: photo.photoKey,
       bytes,
       contentType: contentTypeOf(object),
     },
     classify,
+    undefined,
+    report,
   );
 }
 

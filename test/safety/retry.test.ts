@@ -1,7 +1,20 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { entryPhotos, wardrobeItems } from "../../src/db/schema-core";
+import {
+  entryPhotos,
+  photoScreenings,
+  reviewQueue,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
@@ -10,6 +23,7 @@ import {
   type Classify,
 } from "../../src/modules/safety/screening";
 import { contentTypeOf } from "../../src/modules/safety/screening/retry";
+import type { Report } from "../../src/modules/safety/screening/screening";
 import {
   imageCategories,
   type CategoryScores,
@@ -237,6 +251,9 @@ describe("when there is no key configured", () => {
 
 describe("when a photo cannot be screened", () => {
   beforeEach(resetSafetyTables);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("survives a classifier outage and reports the backlog", async () => {
     const photoId = await pendingPhoto();
@@ -263,6 +280,70 @@ describe("when a photo cannot be screened", () => {
     expect(await statusOf(photoId)).toBe("pending");
   });
 
+  it("screens the others when storage fails for one, and reports it (#1190)", async () => {
+    const photos = [await pendingPhoto(), await pendingPhoto()];
+    const failure = new Error("storage is down");
+    // The first read fails, whichever photo the random order puts first.
+    vi.spyOn(env.MEDIA, "get").mockRejectedValueOnce(failure);
+    const report = vi.fn<Report>();
+    const anomalies: string[] = [];
+
+    const tally = await retryPendingScreenings(
+      clean,
+      anomalies,
+      nowSeconds(),
+      report,
+    );
+
+    expect(tally).toMatchObject({ considered: 2, passed: 1, deferred: 1 });
+    const statuses = await Promise.all(
+      photos.map((photoId) => statusOf(photoId)),
+    );
+    expect(statuses.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      "pass",
+      "pending",
+    ]);
+    const stillPending = photos[statuses.indexOf("pending")];
+    expect(report.mock.calls).toEqual([
+      [
+        failure,
+        { surface: "photo-screening", scope: "entry", photoId: stillPending },
+      ],
+    ]);
+    expect(anomalies).toEqual([
+      `1 of 2 photos still pending after a screening sweep: photo ${String(stillPending)}`,
+    ]);
+  });
+
+  it("defers every photo whose verdict cannot be written, and goes on to the next (#1190)", async () => {
+    const photos = [await pendingPhoto(), await pendingPhoto()];
+    await core().run(
+      sql`CREATE TRIGGER refuse_screenings BEFORE INSERT ON photo_screenings BEGIN SELECT RAISE(ABORT, 'screening refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_screenings`);
+    });
+    const report = vi.fn<Report>();
+
+    const tally = await retryPendingScreenings(clean, [], nowSeconds(), report);
+
+    expect(tally).toMatchObject({ considered: 2, passed: 0, deferred: 2 });
+    expect(
+      await Promise.all(photos.map((photoId) => statusOf(photoId))),
+    ).toEqual(["pending", "pending"]);
+    const reported = report.mock.calls.map(([, context]) => context);
+    expect(reported).toHaveLength(2);
+    expect(reported).toEqual(
+      expect.arrayContaining(
+        photos.map((photoId) => ({
+          surface: "photo-screening",
+          scope: "entry",
+          photoId,
+        })),
+      ),
+    );
+  });
+
   it("screens the others even when one of them cannot be", async () => {
     const broken = await pendingPhoto(false);
     const fine = await pendingPhoto();
@@ -286,9 +367,17 @@ describe("when a photo cannot be screened", () => {
  * mistake the sweep itself made — `photo_key` on a garment names a
  * version prefix, and the prefix is no object.
  */
-async function pendingGarment(): Promise<{ itemId: string }> {
+async function pendingGarment(): Promise<{ userId: string; itemId: string }> {
   const userId = await makeUser();
   const itemId = await makeItem({ userId });
+  await replacePhoto(userId, itemId);
+  return { userId, itemId };
+}
+
+/**
+A new version of the garment's photo, left `pending` by a classifier that is down.
+*/
+async function replacePhoto(userId: string, itemId: string): Promise<void> {
   await uploadItemPhoto(
     core(),
     userId,
@@ -297,7 +386,34 @@ async function pendingGarment(): Promise<{ itemId: string }> {
     "image/jpeg",
     unavailable,
   );
-  return { itemId };
+}
+
+/**
+ * A classifier that answers `verdict` only after the runner has replaced
+ * the photo it was asked about, and `then` has run: a sweep's verdict
+ * landing on a garment that holds another version now.
+ */
+function answersAfterAReplace(
+  garment: { userId: string; itemId: string },
+  verdict: Classify,
+  then: () => Promise<void> = () => Promise.resolve(),
+): Classify {
+  return async (params) => {
+    await replacePhoto(garment.userId, garment.itemId);
+    await then();
+    return verdict(params);
+  };
+}
+
+async function screeningsOf(itemId: string): Promise<number> {
+  return core().$count(photoScreenings, eq(photoScreenings.photoId, itemId));
+}
+
+async function reviewsOf(itemId: string) {
+  return core()
+    .select({ source: reviewQueue.source, status: reviewQueue.status })
+    .from(reviewQueue)
+    .where(eq(reviewQueue.subjectId, itemId));
 }
 
 /**
@@ -359,6 +475,62 @@ describe("a garment photo in the sweep", () => {
     const report = await retryPendingScreenings(explicit, []);
     expect(report).toMatchObject({ considered: 1, flagged: 1 });
     expect(await visibilityOf(itemId)).toBe("hidden_pending_review");
+  });
+
+  it("leaves a replaced photo pending when a pass for the one before lands late", async () => {
+    const garment = await pendingGarment();
+    // The new version has waited a day: its own stuck row is open.
+    const stuckRow = async () => {
+      await core().insert(reviewQueue).values({
+        id: newUlid(),
+        subjectType: "garment",
+        subjectId: garment.itemId,
+        source: "unscreened",
+        status: "pending",
+        createdAt: nowSeconds(),
+      });
+    };
+
+    await retryPendingScreenings(
+      answersAfterAReplace(garment, clean, stuckRow),
+      [],
+    );
+
+    expect(await visibilityOf(garment.itemId)).toBe("pending");
+    expect(await screeningsOf(garment.itemId)).toBe(0);
+    expect(await reviewsOf(garment.itemId)).toEqual([
+      { source: "unscreened", status: "pending" },
+    ]);
+  });
+
+  it("neither hides nor queues a replaced photo when a flag for the one before lands late", async () => {
+    const garment = await pendingGarment();
+
+    await retryPendingScreenings(answersAfterAReplace(garment, explicit), []);
+
+    expect(await visibilityOf(garment.itemId)).toBe("pending");
+    expect(await screeningsOf(garment.itemId)).toBe(0);
+    expect(await reviewsOf(garment.itemId)).toEqual([]);
+  });
+
+  it("still settles a stuck row when the version it passes is the one the garment holds", async () => {
+    const { itemId } = await pendingGarment();
+    await core().insert(reviewQueue).values({
+      id: newUlid(),
+      subjectType: "garment",
+      subjectId: itemId,
+      source: "unscreened",
+      status: "pending",
+      createdAt: nowSeconds(),
+    });
+
+    await retryPendingScreenings(clean, []);
+
+    expect(await visibilityOf(itemId)).toBe("pass");
+    expect(await screeningsOf(itemId)).toBe(1);
+    expect(await reviewsOf(itemId)).toEqual([
+      { source: "unscreened", status: "approved" },
+    ]);
   });
 
   it("defers one whose original is missing, and says so", async () => {

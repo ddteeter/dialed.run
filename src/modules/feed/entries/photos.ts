@@ -195,9 +195,10 @@ export async function uploadPhoto(
   // common path is "pass -> visible immediately" and a photo that appears
   // then vanishes for its own author is worse than one that takes a beat
   // to upload. The call is bounded by law 4's timeout, and `screenPhoto`
-  // never throws: with no key, a slow upstream or a dead one, the row
-  // simply stays `pending` and the screening-retry cron owns it from
-  // there. So this can delay a save but can never fail one.
+  // never throws: with no key, a slow upstream or a dead one, or a
+  // database write that fails, which it reports (#1190), the row simply
+  // stays `pending` and the screening-retry cron owns it from there. So
+  // this can delay a save but can never fail one.
   await screenPhoto(
     {
       scope: "entry",

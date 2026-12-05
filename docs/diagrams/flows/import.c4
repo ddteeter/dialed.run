@@ -78,10 +78,10 @@ views {
         A parse that throws puts the row back to `pending` itself. A redelivery of an import that is already `done`, `failed` or `duplicate` claims nothing and stops here.
       '''
     }
-    // source: src/modules/runs/consumer.ts parseAndSave, failImportWrites, importFailureReason, FAILED_IMPORT_FILE_DAYS; src/modules/runs/inputs.ts MAX_START_AHEAD_SECONDS
+    // source: src/modules/runs/consumer.ts parseAndSave, failImportWrites, importFailureReason, FAILED_IMPORT_FILE_DAYS; src/modules/runs/inputs.ts MAX_START_AHEAD_SECONDS; src/modules/notifications/service.ts notificationRaise
     cf.app.runs.consumer -> cf.importsBucket 'reads the file back and parses it' {
       notes '''
-        **If the file cannot be parsed:** one batch marks the import `failed` with a reason the runner reads, writes them an import-failed notification, and owes the file\'s deletion in 30 days. A stored file that is missing fails the same way, and so does a run that starts more than a day past the clock.
+        **If the file cannot be parsed:** one batch marks the import `failed` with a reason the runner reads, writes them an import-failed notification, and owes the file\'s deletion in 30 days. A stored file that is missing fails the same way, and so does a run that starts more than a day past the clock. An import that fails again after a Desk Retry raises its notification again, unread, with the new reason.
 
         An error that is not the parser\'s own gets a generic sentence, and is reported. A terminal failure is never silent.
       '''
@@ -216,12 +216,12 @@ views {
       cf.importsQueue -[recovery]-> cf.importsDlq 'dead-letters the job'
       // source: src/modules/dispatch/queues.ts handleQueueBatch, deliveries (dialed-imports-dlq)
       cf.importsDlq -[async]-> cf.app.runs.deadLetter 'delivers it'
-      // source: src/modules/runs/consumer.ts handleImportsDlqBatch, deadImportWrites, heldBy, failImportWrites; src/modules/ops/gave-up/gave-up.ts giveUpEach, gaveUpUpsert; src/lib/sql/batch-guard.ts guarded, runGuarded; wrangler.jsonc queues.consumers, max_retries (1 for dialed-imports-dlq, and no dead_letter_queue)
+      // source: src/modules/runs/consumer.ts handleImportsDlqBatch, deadImportWrites, heldBy, failImportWrites; src/modules/notifications/service.ts notificationRaise; src/modules/ops/gave-up/gave-up.ts giveUpEach, gaveUpUpsert; src/lib/sql/batch-guard.ts guarded, runGuarded; wrangler.jsonc queues.consumers, max_retries (1 for dialed-imports-dlq, and no dead_letter_queue)
       cf.app.runs.deadLetter -[recovery]-> cf.coreDb 'fails the import, tells the runner, lists it on the Desk' {
         notes '''
           **Guard: only a row that is its own to fail, as the batch runs.** An import that already ended is left alone, and so is a `processing` row another message holds: that message finishes it, or is dead-lettered for it. The failure is guarded on the row still being `pending`, or `processing` under this message\'s claim, so a row another message claims or concludes after the read keeps what it says, and nothing in this batch lands.
 
-          One batch: the import is `failed`, the runner gets an import-failed notification, the file\'s deletion is owed in 30 days, and the Desk\'s Gave up lists it with its 4 tries, where an operator can retry it.
+          One batch: the import is `failed`, the runner gets an import-failed notification, the file\'s deletion is owed in 30 days, and the Desk\'s Gave up lists it with its 4 tries, where an operator can retry it. A retried import that fails again raises its notification again, unread, so the runner is told each time.
 
           **If this batch fails:** it is tried once more, then the message is dropped with only an error report. A row left `processing` that way is re-driven by nothing: the sweep reads `pending` rows only.
         '''

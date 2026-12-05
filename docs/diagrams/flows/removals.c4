@@ -94,7 +94,7 @@ views {
     opt 'Take it down' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
       operator -> cf.app.feed.decideRemoval 'presses Take it down'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, keptFingerprints; src/modules/feed/entries/retract.ts commit, mediaDebts
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld; src/modules/feed/entries/retract.ts commit, mediaDebts
       cf.app.feed.decideRemoval -> cf.coreDb 'deletes the subject, keeps its fingerprint, tells its author and owes its bytes, in one batch' {
         notes '''
           **Guard: held to the request.** The batch fails, and takes nothing down, unless the request is still pending as it lands. The Desk is told it was already decided.
@@ -102,6 +102,8 @@ views {
           First, and its own batch. The fingerprint is how a copy uploaded later is held for a person.
 
           If a live copyright hold keeps the subject, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
+
+          **Guard: no live hold as the batch runs.** The delete carries a statement that fails the batch if a hold keeping the subject opened since the read. Then nothing lands, and the take-down is planned again and recorded as held.
         '''
         navigateTo copyrightHoldStory
       }
@@ -161,7 +163,7 @@ views {
       notes '''
         **Guard: one live hold a subject.** A second takedown answers that it is already removed.
 
-        **This row is the recovery marker.** Nothing is deleted for 30 days: the rows and the bytes are evidence. While the hold is live the runner cannot delete them, their account\'s purge waits, and any other takedown of them is recorded and kept.
+        **This row is the recovery marker.** Nothing is deleted for 30 days: the rows and the bytes are evidence. While the hold is live the runner cannot delete them, their account\'s purge waits, and any other takedown of them is recorded and kept. Each of those is decided as its own batch runs, so a takedown already in flight when the hold opens keeps the material too.
       '''
     }
     // source: src/modules/feed/moderation/moderation.ts moderateContent, purgeTakenDown; src/modules/ops/public-web/edge-purge.ts purgePublicPages
@@ -201,10 +203,12 @@ views {
         **If it fails:** the debt stays, and the same firing\'s drain or the next one pays it.
       '''
     }
-    // source: src/modules/safety/takedowns/copyright-holds.ts takenDownSubjectsDue, TAKEN_DOWN_PER_SWEEP (50); src/modules/feed/moderation/moderation.ts deleteTakenDown
+    // source: src/modules/safety/takedowns/copyright-holds.ts takenDownSubjectsDue, TAKEN_DOWN_PER_SWEEP (50), failsWhileHeld; src/modules/feed/moderation/moderation.ts deleteTakenDown
     cf.app.cronDaily1200 -> cf.coreDb 'deletes what was taken down under a hold that has ended' {
       notes '''
         **Bounded.** 50 a firing. The rest wait for the next day.
+
+        **Guard: no live hold on the kit as the batch runs.** A hold that opened since the list was read refuses the delete, and the take-down is listed again once no hold keeps the kit.
       '''
     }
     // source: src/modules/safety/reports/retention.ts sweepModerationRecords, MODERATION_RECORD_KEPT_SECONDS; src/modules/dispatch/scheduled.ts runDailyDigest
@@ -232,6 +236,16 @@ views {
       cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'finds the subject already gone, and claims the request' {
         notes '''
           The requester is told once, by the claim\'s batch, and never about a decision that did not happen. A Decline is refused in this state, since the takedown is recorded, so the Desk decides again with Take it down.
+        '''
+      }
+    }
+    opt 'a hold opens while a Remove or a request\'s takedown is in flight' {
+      // source: src/modules/feed/moderation/moderation.ts landTakeDown, keptAfterAll, takeDownPlanOf; src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld, isHeldRefusal, takeDownHoldOf
+      cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'plans the take-down again, and records it as held' {
+        notes '''
+          The hold refused the delete\'s batch, so nothing was written. Planned again, the take-down finds the hold: the subject is kept out of sight, its bytes are kept, and it is deleted once no hold keeps it.
+
+          **Once.** A second refusal is an error the Desk sees, and deciding again plans afresh.
         '''
       }
     }

@@ -1,6 +1,14 @@
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
 import {
@@ -20,6 +28,7 @@ import {
 import {
   pendingGarmentFrom,
   pendingEntryPhotos,
+  type Report,
 } from "../../src/modules/safety/screening/screening";
 import {
   imageCategories,
@@ -392,6 +401,95 @@ describe("when the classifier is down", () => {
   });
 });
 
+/**
+One screening of a fresh kit photo, with its reports caught.
+*/
+async function screenedWith(
+  classify: Classify | undefined,
+  holdsOf?: () => CategoryScores | undefined,
+) {
+  const photoId = await entryPhotoRow();
+  const report = vi.fn<Report>();
+  const outcome = await screenPhoto(
+    {
+      scope: "entry",
+      photoId,
+      bytes: new Uint8Array([1]),
+      contentType: "image/jpeg",
+    },
+    classify,
+    holdsOf,
+    report,
+  );
+  return { photoId, outcome, report };
+}
+
+/**
+The holds a config with no thresholds gives: none.
+*/
+function noHolds(): CategoryScores | undefined {
+  return photoThresholds(undefined);
+}
+
+describe("what a screening reports (#1190)", () => {
+  beforeEach(resetSafetyTables);
+
+  it("reports nothing for a state the photo is meant to wait in", async () => {
+    const waits = [
+      await screenedWith(undefined),
+      await screenedWith(
+        answering({ flagged: false, scores: scores() }),
+        noHolds,
+      ),
+      await screenedWith(unavailable),
+    ];
+
+    expect(waits.map(({ outcome }) => outcome)).toEqual([
+      "deferred",
+      "deferred",
+      "deferred",
+    ]);
+    for (const { report } of waits) expect(report).not.toHaveBeenCalled();
+  });
+
+  it("defers and reports a verdict its batch could not write, and leaves the photo pending", async () => {
+    await core().run(
+      sql`CREATE TRIGGER refuse_screenings BEFORE INSERT ON photo_screenings BEGIN SELECT RAISE(ABORT, 'screening refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_screenings`);
+    });
+
+    const { photoId, outcome, report } = await screenedWith(
+      answering({ flagged: false, scores: scores() }),
+    );
+
+    expect(outcome).toBe("deferred");
+    expect(await screenStatusOf(photoId)).toBe("pending");
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect(String(report.mock.calls[0]?.[0])).toContain("screening refused");
+    expect(report.mock.calls[0]?.[1]).toEqual({
+      surface: "photo-screening",
+      scope: "entry",
+      photoId,
+    });
+  });
+
+  it("defers and reports a classifier that throws rather than rejecting", async () => {
+    const bug = new Error("not a rejection");
+    const { photoId, outcome, report } = await screenedWith(() => {
+      throw bug;
+    });
+
+    expect(outcome).toBe("deferred");
+    expect(await screenStatusOf(photoId)).toBe("pending");
+    expect(report.mock.calls).toEqual([
+      [bug, { surface: "photo-screening", scope: "entry", photoId }],
+    ]);
+  });
+});
+
 describe("the pending sweep's reading list", () => {
   beforeEach(resetSafetyTables);
 
@@ -446,6 +544,8 @@ describe("a garment row with nothing to screen", () => {
           scope: "garment",
           photoId: "g-1",
           objectKey: "garments/u/g/original.jpg",
+          // And the version, which its verdict is held to.
+          photoKey: "garments/u/g",
         },
       ],
     );
