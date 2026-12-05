@@ -7,7 +7,6 @@ link, Request access
 end of banner
 main
 heading, Log in, level 1
-Account closed
 This account was closed for breaking the community rules.
 Think we got it wrong? Reply to the email we sent you.
 Or write to
