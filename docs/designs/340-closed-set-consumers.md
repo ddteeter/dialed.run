@@ -75,7 +75,7 @@ the paper ground. A re-pin asks nothing of the variant.
 - Closes: #1583.
 - Deferred: #1611 (retention for the three tables), #1612 (the lists rule
   and switch exhaustiveness).
-- Opens: a watch item, the hi-viz card's own ground (`data-ground="paper"`)
+- Opens: #1617 (watch), the hi-viz card's own ground (`data-ground="paper"`)
   still reads as dark to `dark:` on a dark page; nothing drawn inside it
   has a dark half today.
 
