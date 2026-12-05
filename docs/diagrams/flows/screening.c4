@@ -116,13 +116,13 @@ views {
         notes '''
           A garment\'s original, as the upload screens it. A photo whose object is missing is not guessed at: it stays `pending`, hidden from everyone but its owner.
 
-          **If the read fails:** that photo stays `pending` and is reported by its id, and the sweep goes on to the next.
+          **If the read fails:** that photo stays `pending` and is reported by its id, and the sweep goes on to the next. It is not sent to the Desk this firing, since a failed read says nothing about the file.
         '''
       }
       // source: src/modules/safety/screening/retry.ts retryPendingScreenings, screenOne, countedAs; src/modules/safety/screening/screening.ts screenPhoto, deferOnFailure
       cf.app.cronHourly15 -[recovery]-> cf.app.safety.screening 'screens each again, with the upload\'s guards' {
         notes '''
-          **Degrade, don\'t fail.** Each photo has its own catch: one whose read or verdict write fails is reported, counted as deferred and left `pending`, and the rest are still screened. The digest names the photos still pending, by id, and a photo that fails every hour still reaches the Desk a day on.
+          **Degrade, don\'t fail.** Each photo has its own catch: one whose read or verdict write fails is reported, counted as deferred and left `pending`, and the rest are still screened. The digest names the photos still pending, by id. A garment\'s verdict lands only while the garment holds the version screened, so one landing after its runner replaced the photo writes nothing.
         '''
       }
     }
@@ -143,7 +143,7 @@ views {
       }
     }
     opt 'a photo is still pending a day after upload' {
-      // source: src/modules/safety/screening/stuck.ts escalateStuck, isStuck, STUCK_AFTER_SECONDS, sourceOf, heldFlagsAmong; src/modules/safety/screening/retry.ts missingWhen
+      // source: src/modules/safety/screening/stuck.ts escalateStuck, isStuck, STUCK_AFTER_SECONDS, sourceOf, heldFlagsAmong; src/modules/safety/screening/retry.ts missingWhen, retryPendingScreenings (failed)
       cf.app.cronHourly15 -[recovery]-> cf.coreDb 'puts it in front of a person, in Review' {
         notes '''
           As a missing file, as unscreened, or as the classifier\'s when the breaker held its flag back. Its day is read from the id the upload minted.

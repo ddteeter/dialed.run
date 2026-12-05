@@ -203,10 +203,12 @@ views {
         **If it fails:** the debt stays, and the same firing\'s drain or the next one pays it.
       '''
     }
-    // source: src/modules/safety/takedowns/copyright-holds.ts takenDownSubjectsDue, TAKEN_DOWN_PER_SWEEP (50); src/modules/feed/moderation/moderation.ts deleteTakenDown
+    // source: src/modules/safety/takedowns/copyright-holds.ts takenDownSubjectsDue, TAKEN_DOWN_PER_SWEEP (50), failsWhileHeld; src/modules/feed/moderation/moderation.ts deleteTakenDown
     cf.app.cronDaily1200 -> cf.coreDb 'deletes what was taken down under a hold that has ended' {
       notes '''
         **Bounded.** 50 a firing. The rest wait for the next day.
+
+        **Guard: no live hold on the kit as the batch runs.** A hold that opened since the list was read refuses the delete, and the take-down is listed again once no hold keeps the kit.
       '''
     }
     // source: src/modules/safety/reports/retention.ts sweepModerationRecords, MODERATION_RECORD_KEPT_SECONDS; src/modules/dispatch/scheduled.ts runDailyDigest
