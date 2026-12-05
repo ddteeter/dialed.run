@@ -206,10 +206,10 @@ export interface FetchOptions {
   proxyApiKey?: string | undefined;
   /**
    * Spends one of the day's proxy calls, answering whether one was left
-   * (`spend-limit.ts`). Absent means no budget to keep. Over it, a refusal
-   * is a failed fetch, exactly as with no key.
+   * (`spend-limit.ts`). Over it, a refusal is a failed fetch, exactly as
+   * with no key.
    */
-  claimProxy?: (() => Promise<boolean>) | undefined;
+  claimProxy: () => Promise<boolean>;
   /**
    * The fetch to use. Absent means the platform's.
    */
@@ -247,7 +247,7 @@ async function refused(
     // (#1212), as `model/from-env.ts` says of the model's key.
     options.proxyApiKey !== undefined &&
     options.proxyApiKey !== "" &&
-    (options.claimProxy === undefined || (await options.claimProxy()))
+    (await options.claimProxy())
   ) {
     const proxied = await scrapeThroughProxy(
       at.href,
@@ -309,7 +309,7 @@ async function fetchHop(
  */
 export async function fetchProductPage(
   rawUrl: string,
-  options: FetchOptions = {},
+  options: FetchOptions,
 ): Promise<FetchedPage> {
   const { fetchImpl = fetch } = options;
   const parsed = URL.parse(rawUrl);

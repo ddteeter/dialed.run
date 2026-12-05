@@ -37,6 +37,7 @@ import { createAuth } from "../../src/modules/auth/create-auth";
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * The way in (task 126, ACC-5), through Better Auth itself on real D1:
@@ -84,6 +85,7 @@ function instance(access: AccessGate, mail = recordingMail()) {
   return createAuth({
     db,
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl: ORIGIN,
     mail,
     passwordScreen: CLEAN_SCREEN,

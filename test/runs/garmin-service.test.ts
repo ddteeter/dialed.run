@@ -15,7 +15,7 @@ import {
 import type { ImportJob } from "../../src/modules/runs/queue-messages";
 import { ImportUploadError } from "../../src/modules/runs/upload-limits";
 import { oweInCore } from "../../src/modules/ops/outbox";
-import { oweImportFileDeleteInCore } from "../queue-fakes";
+import { inUtc, oweImportFileDeleteInCore } from "../queue-fakes";
 import {
   batchOf,
   fakeMessage,
@@ -349,6 +349,7 @@ describe("importGarminActivity", () => {
         importBucket: env.IMPORTS,
         captureException: ignoreException,
         owe: oweInCore,
+        runnerTimeZone: inUtc,
         oweFileDelete: oweImportFileDeleteInCore,
         attachObservation: weatherLater,
       },

@@ -18,6 +18,7 @@ import { sessionFromRequest } from "../../src/modules/auth/session";
 import { agreedUserId } from "../../src/modules/auth/terms-gate";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * ACC-6 at the one auth gate: `requireUserId`'s whole decision, which
@@ -140,6 +141,7 @@ function authWithTerms(termsVersion: number | undefined) {
   return createAuth({
     db,
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl: "http://localhost",
     passwordScreen: {
       verdict: () => Promise.resolve("clean" as const),

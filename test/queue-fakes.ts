@@ -65,3 +65,11 @@ export function importMessageFor(importId: string): unknown {
 export function weatherLater(): Promise<string> {
   return Promise.resolve("pending");
 }
+
+/**
+ * The imports consumer's zone lookup, for a test about something else:
+ * UTC, onboarding's answer for a runner with no zone yet.
+ */
+export function inUtc(): Promise<string> {
+  return Promise.resolve("UTC");
+}

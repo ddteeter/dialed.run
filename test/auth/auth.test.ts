@@ -7,6 +7,7 @@ import { PASSWORD_MIN_LENGTH, signUpSchema } from "../../src/lib/contracts";
 import { createAuth } from "../../src/modules/auth/create-auth";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
 A breach screen that finds nothing, so these cases are about auth itself.
@@ -21,6 +22,7 @@ const CLEAN_SCREEN = {
 const auth = createAuth({
   db: drizzle(env.DIALED_CORE),
   secret: "test-secret-not-for-production",
+  background: inBackground,
   // Explicit, because the requests below come from http://localhost: left
   // out, Better Auth falls back to the Worker's BETTER_AUTH_URL (an https
   // origin in the test bindings, as in production) and refuses them 403.
@@ -105,6 +107,7 @@ describe("auth (better-auth on real D1)", () => {
     const authWithGoogle = createAuth({
       db: drizzle(env.DIALED_CORE),
       secret: "test-secret-not-for-production",
+      background: inBackground,
       baseUrl: "http://localhost",
       passwordScreen: CLEAN_SCREEN,
       mail: recordingMail(),

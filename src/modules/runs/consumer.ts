@@ -97,10 +97,9 @@ export interface ConsumerDeps {
    * 140): onboarding's `runnerTimeZone` (R-152), the app's one answer,
    * handed in by the queue entry — `ops` imports this module and onboarding
    * reaches it through `ops`, so this module cannot import onboarding — and
-   * so a test can make it fail. Absent, the email is reckoned in UTC;
-   * failing, it is not owed.
+   * so a test can make it fail. Failing, the email is not owed.
    */
-  runnerTimeZone?: ((userId: string) => Promise<string>) | undefined;
+  runnerTimeZone: (userId: string) => Promise<string>;
   /**
    * Owes a read file's deletion in the caller's batch, and pays it once
    * the batch has landed (D-116): ops' `oweImportFileDeleteInCore`, handed
@@ -122,7 +121,10 @@ export type OweFileDelete = (payload: { userId: string; key: string }) => {
 What the dead-letter handler needs: it marks and tells, and never asks for
 a run's weather.
 */
-type DeadLetterDeps = Omit<ConsumerDeps, "attachObservation" | "oweFileDelete">;
+type DeadLetterDeps = Omit<
+  ConsumerDeps,
+  "attachObservation" | "oweFileDelete" | "runnerTimeZone"
+>;
 
 /**
  * How many deliveries of one import job may parse its file (SA-M29, owner
@@ -725,16 +727,15 @@ async function isClaimed(db: CoreDb, job: ReminderJob): Promise<boolean> {
 const LOOKUP_FAILED = Symbol();
 
 /**
- * The runner's zone — `undefined` when no lookup was handed in, which is
- * UTC — or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed
+ * The runner's zone, or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed
  * lookup is reported and never fails the reminder (law 5).
  */
 async function runnerTimeZoneOf(
   deps: Pick<ConsumerDeps, "runnerTimeZone" | "captureException">,
   userId: string,
-): Promise<string | undefined | typeof LOOKUP_FAILED> {
+): Promise<string | typeof LOOKUP_FAILED> {
   try {
-    return await deps.runnerTimeZone?.(userId);
+    return await deps.runnerTimeZone(userId);
   } catch (error) {
     deps.captureException(error, { userId, surface: "runnerTimeZone" });
     return LOOKUP_FAILED;

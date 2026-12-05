@@ -41,6 +41,7 @@ import pausedClimbGpx from "./fixtures/paused-climb.gpx?raw";
 import { nowSeconds } from "../../src/lib/now";
 import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
 import {
+  inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
   weatherLater,
@@ -143,6 +144,7 @@ function makeDeps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps & {
       exceptions.push({ error, context });
     },
     owe: oweInCore,
+    runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
     exceptions,

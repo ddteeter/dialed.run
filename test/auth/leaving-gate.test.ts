@@ -20,6 +20,7 @@ import {
 } from "../../src/modules/auth/leaving-gate";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * ACC-9 at the one auth gate (review of PR #130): the server refuses a
@@ -38,6 +39,7 @@ const CLEAN_SCREEN = {
 const auth = createAuth({
   db,
   secret: "test-secret-not-for-production",
+  background: inBackground,
   // See test/safety/ban-gate.test.ts: requests come from http://localhost.
   baseUrl: "http://localhost",
   passwordScreen: CLEAN_SCREEN,
@@ -207,6 +209,7 @@ describe("deletionGate — signing in", () => {
     const watched = createAuth({
       db,
       secret: "test-secret-not-for-production",
+      background: inBackground,
       baseUrl: "http://localhost",
       passwordScreen: CLEAN_SCREEN,
       mail: recordingMail(),
@@ -249,6 +252,7 @@ describe("deletionGate — signing in", () => {
     const racing = createAuth({
       db,
       secret: "test-secret-not-for-production",
+      background: inBackground,
       baseUrl: "http://localhost",
       passwordScreen: CLEAN_SCREEN,
       mail: recordingMail(),

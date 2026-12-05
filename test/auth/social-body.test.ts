@@ -28,6 +28,7 @@ import {
 } from "../../src/modules/auth/sign-in-search";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * A Google press's body: the app's own five fields pass to Better Auth,
@@ -40,6 +41,7 @@ const ORIGIN = "http://localhost";
 const auth = createAuth({
   db,
   secret: "test-secret-not-for-production",
+  background: inBackground,
   baseUrl: ORIGIN,
   mail: recordingMail(),
   access: OPEN_ACCESS,
