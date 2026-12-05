@@ -452,6 +452,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       indoor: false,
       weatherStatus: "attached",
       canSetConditions: false,
+      hasPlace: true,
       conditions: {
         tempC: 5,
         feelsLikeC: 2,
@@ -547,7 +548,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     ]);
   });
 
-  it("says R2b may be offered only for a located run the weather gave up on", async () => {
+  it("says R2b may be offered for any run the weather gave up on, placed or not (Round 62 · 354)", async () => {
     const userId = newUlid();
     const failed = await aRun(userId, { startedAt: START + 10 });
     const nowhere = await aRun(userId, {
@@ -564,8 +565,10 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const byId = new Map(listed.map((run) => [run.id, run]));
 
     expect(byId.get(failed)?.canSetConditions).toBe(true);
-    expect(byId.get(nowhere)?.canSetConditions).toBe(false);
+    expect(byId.get(nowhere)?.canSetConditions).toBe(true);
     expect(byId.get(pending)?.canSetConditions).toBe(false);
+    expect(byId.get(failed)?.hasPlace).toBe(true);
+    expect(byId.get(nowhere)?.hasPlace).toBe(false);
   });
 
   it("lists only the runner's own runs, and at most fifty, newest first", async () => {
@@ -795,14 +798,27 @@ describe("didSetRunConditions: R2b's pick", () => {
     ]);
   });
 
-  it("refuses a run whose weather arrived, one with no place, and someone else's", async () => {
+  it("stores a band for a run with no place (Round 62 · 354)", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { lat: NOWHERE, lng: NOWHERE });
+    const weather = fakeWeather();
+
+    expect(
+      await didSetRunConditions(primaryCoreDb(), weather, userId, runId, {
+        bandFloorC: 0,
+        sky: "dry",
+      }),
+    ).toBe(true);
+    expect(weather.recorded).toStrictEqual([{ runId, tempC: 2.5, sky: "dry" }]);
+  });
+
+  it("refuses a run whose weather arrived, and someone else's", async () => {
     const userId = newUlid();
     const weather = fakeWeather();
     const attached = await aRun(userId, { weatherStatus: "attached" });
-    const nowhere = await aRun(userId, { lat: NOWHERE, lng: NOWHERE });
     const theirs = await aRun(newUlid());
 
-    for (const runId of [attached, nowhere, theirs]) {
+    for (const runId of [attached, theirs]) {
       expect(
         await didSetRunConditions(primaryCoreDb(), weather, userId, runId, {
           bandFloorC: 10,
@@ -849,6 +865,21 @@ describe("didRetryRunWeather: R2b's Try again", () => {
     ).toBe(false);
     expect(weather.attached).toHaveLength(0);
     expect(await statusOf(attached)).toBe("attached");
+  });
+
+  it("refuses a run with no place to ask about, either half missing", async () => {
+    const userId = newUlid();
+    const weather = fakeWeather();
+    const noLat = await aRun(userId, { lat: NOWHERE });
+    const noLng = await aRun(userId, { startedAt: START + 10, lng: NOWHERE });
+
+    for (const runId of [noLat, noLng]) {
+      expect(
+        await didRetryRunWeather(primaryCoreDb(), weather, userId, runId),
+      ).toBe(false);
+      expect(await statusOf(runId)).toBe("failed");
+    }
+    expect(weather.attached).toHaveLength(0);
   });
 });
 

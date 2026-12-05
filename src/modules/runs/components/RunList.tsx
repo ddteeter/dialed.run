@@ -55,7 +55,8 @@ export function RunList({
 }>): JSX.Element {
   const { runs } = page;
   const router = useRouter();
-  const [settingFor, setSettingFor] = useState<string | undefined>();
+  // The run R2b is open for, whole: it opens by whether the run has a place.
+  const [settingFor, setSettingFor] = useState<RunSummary | undefined>();
 
   if (runs.length === 0) {
     return (
@@ -94,7 +95,7 @@ export function RunList({
                   run={run}
                   units={units}
                   onSet={() => {
-                    setSettingFor(run.id);
+                    setSettingFor(run);
                   }}
                 />
               ))}
@@ -113,7 +114,8 @@ export function RunList({
           at its own first step rather than the last one's band list. */}
       {settingFor === undefined ? undefined : (
         <SetConditionsSheet
-          runId={settingFor}
+          runId={settingFor.id}
+          hasPlace={settingFor.hasPlace}
           units={units}
           open
           onClose={() => {

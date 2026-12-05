@@ -25,6 +25,7 @@ function sheet(
   return (
     <SetConditionsSheet
       runId="01RUN"
+      hasPlace
       units={{ temp: "f", distance: "mi" }}
       open
       onClose={vi.fn()}

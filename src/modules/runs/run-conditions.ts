@@ -128,16 +128,25 @@ export function hasProvidersReading(run: {
 export const BAND_OPTIONS: readonly string[] = SET_CONDITION_BANDS.map(String);
 
 /**
- * A run whose conditions a runner may set, or ask for again: the weather
- * gave up on it (`failed`), and it has a place to key an observation on.
- * Weather that arrived — `attached`, or one already `manual` — is never
- * editable; a run still `pending` is still being asked about; an indoor
- * run has no weather at all.
+ * A run whose conditions a runner may set: the weather gave up on it
+ * (`failed`), whether or not it has a place (Round 62 · 354: R2b without
+ * coordinates, the band stored as the run's own). Weather that arrived —
+ * `attached`, or one already `manual` — is never editable; a run still
+ * `pending` is still being asked about; an indoor run has no weather at
+ * all.
  */
-export function canSetConditions(run: {
+export function canSetConditions(run: { weatherStatus: string }): boolean {
+  return run.weatherStatus === "failed";
+}
+
+/**
+ * A run whose weather a runner may ask for again (R2b's Try again): one
+ * they may set, with a place to ask the provider about.
+ */
+export function canRetryWeather(run: {
   weatherStatus: string;
   lat: number | null;
   lng: number | null;
 }): boolean {
-  return run.weatherStatus === "failed" && run.lat !== null && run.lng !== null;
+  return canSetConditions(run) && run.lat !== null && run.lng !== null;
 }

@@ -9,6 +9,7 @@ import {
   bandMiddleC,
   conditionsPickSchema,
   setBandForms,
+  canRetryWeather,
   canSetConditions,
 } from "../../src/modules/runs/run-conditions";
 
@@ -92,31 +93,38 @@ describe("SKY_WORDS", () => {
 });
 
 describe("canSetConditions", () => {
-  const located = { lat: 44.98, lng: -93.27 };
-
-  it("offers R2b for a located run the weather gave up on", () => {
-    expect(canSetConditions({ weatherStatus: "failed", ...located })).toBe(
-      true,
-    );
+  it("offers R2b for any run the weather gave up on (Round 62 · 354)", () => {
+    expect(canSetConditions({ weatherStatus: "failed" })).toBe(true);
   });
 
   it("never for weather that arrived, one still being asked for, or indoors", () => {
     for (const weatherStatus of ["attached", "manual", "pending", "none"]) {
-      expect(
-        canSetConditions({ weatherStatus, ...located }),
-        weatherStatus,
-      ).toBe(false);
+      expect(canSetConditions({ weatherStatus }), weatherStatus).toBe(false);
     }
   });
+});
 
-  it("never for a run with no place to key an observation on — either half missing", () => {
+describe("canRetryWeather", () => {
+  const located = { lat: 44.98, lng: -93.27 };
+
+  it("offers Try again for a located run the weather gave up on", () => {
+    expect(canRetryWeather({ weatherStatus: "failed", ...located })).toBe(true);
+  });
+
+  it("never for a run R2b is not offered for", () => {
+    expect(canRetryWeather({ weatherStatus: "attached", ...located })).toBe(
+      false,
+    );
+  });
+
+  it("never for a run with no place to ask about — either half missing", () => {
     // SQL NULL, as the column holds it.
     const NOWHERE = z.null().parse(JSON.parse("null"));
     expect(
-      canSetConditions({ weatherStatus: "failed", lat: NOWHERE, lng: -93.27 }),
+      canRetryWeather({ weatherStatus: "failed", lat: NOWHERE, lng: -93.27 }),
     ).toBe(false);
     expect(
-      canSetConditions({ weatherStatus: "failed", lat: 44.98, lng: NOWHERE }),
+      canRetryWeather({ weatherStatus: "failed", lat: 44.98, lng: NOWHERE }),
     ).toBe(false);
   });
 });
