@@ -322,13 +322,76 @@ describe("R: the conditions row", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("offers nothing to set for a run with no place to key it on", async () => {
+  it("offers nothing to set for a run R2b is not offered for", async () => {
     await renderWithRouter(
       detail(runSummary({ ...UNAVAILABLE, canSetConditions: false })),
     );
 
     expect(screen.getByText("No conditions")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Set conditions" })).toBeNull();
+  });
+});
+
+describe("R: a run with no place (Round 62 · 354)", () => {
+  const NO_PLACE = { ...UNAVAILABLE, hasPlace: false };
+
+  it("says no place, not no weather, with its two ways out", async () => {
+    const { router } = await renderWithRouter(detail(runSummary(NO_PLACE)));
+
+    const row = region("conditions");
+    expect(row).toHaveAttribute("data-state", "no-place");
+    expect(row).not.toHaveClass("border");
+    expect(within(row).getByText("Conditions")).toHaveClass("text-muted");
+    expect(row).toHaveTextContent("No place on this run, so no weather came.");
+    expect(row).not.toHaveTextContent("No weather came back");
+
+    const set = within(row).getByRole("button", { name: "Set conditions" });
+    expect(set).toHaveAttribute("aria-haspopup", "dialog");
+    expect(set).toHaveTextContent(/^Set conditions ›$/u);
+    expect(within(set).getByText(/›/u)).toHaveAttribute("aria-hidden", "true");
+    const add = within(row).getByRole("link", { name: "Add where you run" });
+    for (const way of [set, add]) {
+      expect(way).toHaveClass(
+        "target",
+        "text-small",
+        "font-semibold",
+        "text-ink",
+        "underline",
+      );
+    }
+    expect(set.parentElement).toHaveClass("flex", "flex-wrap", "gap-x-5");
+
+    await userEvent.setup().click(add);
+    expect(router.state.location.pathname).toBe(
+      "/onboarding/settings/calibration",
+    );
+  });
+
+  it("opens R2b at its picks, with no Try again: there is nothing to ask", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(detail(runSummary(NO_PLACE)));
+
+    await user.click(screen.getByRole("button", { name: "Set conditions" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Set conditions" });
+    expect(within(sheet).getByRole("radio", { name: "Dry" })).toBeVisible();
+    expect(
+      within(sheet).queryByRole("button", { name: "Try again" }),
+    ).toBeNull();
+    expect(sheet).not.toHaveTextContent("We have no record for that hour");
+  });
+
+  it("offers only Add where you run when R2b is not offered", async () => {
+    await renderWithRouter(
+      detail(runSummary({ ...NO_PLACE, canSetConditions: false })),
+    );
+
+    const row = region("conditions");
+    expect(row).toHaveAttribute("data-state", "no-place");
+    expect(within(row).queryByRole("button")).toBeNull();
+    expect(
+      within(row).getByRole("link", { name: "Add where you run" }),
+    ).toBeVisible();
   });
 });
 

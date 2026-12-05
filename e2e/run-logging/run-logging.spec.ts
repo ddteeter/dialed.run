@@ -5,7 +5,9 @@
  * URL landing on A1, and A1 reading a Garmin TCX of many laps as the whole
  * run (R-130) and a paused TCX at its elapsed time (D-111), and A2 once
  * the day's photos are used up: the kit is logged, the photo row says so,
- * and the photo stays held.
+ * and the photo stays held. And A2 over an empty closet, adding a piece in
+ * its sheet (#1106), A2 waiting for weather on its way until it lands
+ * (#1107), and R for a run with no place (#1111).
  *
  * Each test removes what it seeded, and what its uploads made, through the
  * conformance fixtures the journey uses too.
@@ -15,7 +17,7 @@ import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 
-import { rateLimits } from "../../src/db/schema-core";
+import { rateLimits, runs, wardrobeItems } from "../../src/db/schema-core";
 import {
   PHOTO_LIMIT_REACHED,
   PHOTO_UPLOADS_PER_DAY,
@@ -320,4 +322,122 @@ test.describe("A1 at the phone's width", () => {
       await unseedObservations(observations);
     }
   });
+});
+
+test("A2 · an empty closet offers + Add a piece: F in a sheet, and the save picks the piece (#1106)", async ({
+  page,
+}) => {
+  const seeded = await seededFor();
+  try {
+    const runId = await seedRun(seeded, {
+      observed: true,
+      weatherStatus: "attached",
+      startedAt: nowSeconds() - 11 * 86_400,
+    });
+    await page.goto(`/feed/attach/${runId}`);
+    await hydrated(page);
+    // The one way on, in place of the chooser.
+    await page.getByRole("button", { name: "+ Add a piece" }).click();
+    const sheet = page.getByRole("dialog", { name: "Add a piece" });
+    await expect(sheet.getByLabel("Paste a product link")).toBeVisible();
+    await sheet.getByRole("button", { name: "Add by hand" }).click();
+    await sheet.getByLabel("Model / name").fill("Sheet half-zip");
+    await sheet.getByRole("radio", { name: "Half-zip" }).click();
+    await sheet.getByRole("button", { name: "Add to closet" }).click();
+    await expect(sheet).toBeHidden({ timeout: 15_000 });
+    // Back on A2, with the new piece already picked.
+    await expect(
+      page.getByRole("button", { name: "Sheet half-zip" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await withLocalDb(async ({ core }) => {
+      const added = await core
+        .select({ id: wardrobeItems.id })
+        .from(wardrobeItems)
+        .where(
+          and(
+            eq(wardrobeItems.userId, seeded.userId),
+            eq(wardrobeItems.name, "Sheet half-zip"),
+          ),
+        );
+      seeded.itemIds.push(...added.map((row) => row.id));
+    });
+    await unseed(seeded);
+  }
+});
+
+test("A2 · weather on its way says so, and lands in place (#1107)", async ({
+  page,
+}) => {
+  const seeded = await seededFor();
+  const observations: string[] = [];
+  try {
+    const startedAt = nowSeconds() - 12 * 86_400;
+    const runId = await seedRun(seeded, {
+      observed: false,
+      weatherStatus: "pending",
+      startedAt,
+    });
+    await page.goto(`/feed/attach/${runId}`);
+    await hydrated(page);
+    await expect(
+      page.getByText(
+        "Suggestion comes with the weather · usually under a minute.",
+      ),
+    ).toBeVisible();
+    // The reading arrives as the attach would leave it; A2's poll finds it.
+    observations.push(
+      await seedObservation(Math.floor(startedAt / 3600), {
+        tempC: 5,
+        precipMm: 0,
+      }),
+    );
+    await expect(page.getByText(/^No usual kit at feels/u)).toBeVisible({
+      timeout: 25_000,
+    });
+  } finally {
+    await unseed(seeded);
+    await unseedObservations(observations);
+  }
+});
+
+test("R · a run with no place says so, and R2b opens at its picks (#1111)", async ({
+  page,
+}) => {
+  const seeded = await seededFor();
+  try {
+    // A run with no place is born `failed` (no cell to ask about).
+    const runId = newUlid();
+    await withLocalDb(async ({ core }) => {
+      await core.insert(runs).values({
+        id: runId,
+        userId: seeded.userId,
+        title: "No place",
+        startedAt: nowSeconds() - 13 * 86_400,
+        durationS: 1800,
+        distanceM: 5000,
+        source: "manual",
+        indoor: false,
+        weatherStatus: "failed",
+      });
+    });
+    seeded.runIds.push(runId);
+    await page.goto(`/runs/${runId}`);
+    await hydrated(page);
+    await expect(
+      page.getByText("No place on this run, so no weather came."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Add where you run" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Set conditions" }).click();
+    const picks = page.getByRole("dialog", { name: "Set conditions" });
+    await expect(picks.getByRole("radio", { name: "Rain" })).toBeVisible();
+    // Nothing to ask the weather about, so nothing to try again.
+    await expect(picks.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+  } finally {
+    await unseed(seeded);
+  }
 });

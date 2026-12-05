@@ -44,7 +44,7 @@ import {
   emailDebt,
   type EmailDeps,
 } from "../../email";
-import { viewerZone } from "../../notifications";
+import { homeZoneOnly, viewerZone } from "../../notifications";
 import {
   stravaDisconnectionOf,
   type StravaDisconnection,
@@ -146,7 +146,9 @@ export async function sendDeletionLink(
   const expiresAt = now + DELETION_LINK_TTL_S;
   // Read before the claim (#1277), which needs nothing from it: a read
   // that fails then leaves no link behind it.
-  const until = deletionDay(expiresAt, await viewerZone(db, userId));
+  // The Desk presses this, so the request's device is the operator's: the
+  // runner's day is their place's, else UTC (#1110).
+  const until = deletionDay(expiresAt, await homeZoneOnly(db, userId));
   // Held to the closure the Desk showed (#1379, #1406), and to no deletion
   // scheduled: a Reopen since, a new closure, or the runner's own request
   // landing since writes no link.
@@ -417,7 +419,8 @@ export async function ageClosure(
     eq(userProfiles.userId, userId),
   );
   const handle = stored ?? undefined;
-  const day = deletionDay(purgeAfter, await viewerZone(db, userId));
+  // A Desk closure: the operator's device is not the runner's (#1110).
+  const day = deletionDay(purgeAfter, await homeZoneOnly(db, userId));
   return {
     writes: (database) => [
       ...guarded(

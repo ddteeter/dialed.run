@@ -1,8 +1,4 @@
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,6 +11,7 @@ import {
   FormFailureBand,
   FormStatus,
   LOG_FLOW,
+  ScopedQueries,
 } from "../../../../ui";
 import type { FormFailure } from "../../../../ui";
 import {
@@ -169,25 +166,16 @@ function DropZone({
  * own band, not here — the well returns to rest."*
  */
 export function UploadForm(props: Readonly<UploadFormProps>): JSX.Element {
-  // TanStack Query scoped to this one polling fragment — a loader cannot
-  // serve a status that changes on the server after the page renders
-  // (CLAUDE.md client-state rule).
-  // `gcTime: Infinity` schedules no garbage-collection timer. The default
-  // leaves a five-minute one behind on every unmount, holding a cache that
-  // nothing can reach once this client goes — and in the `ui` project,
-  // firing into a torn-down window (see test/dom-setup.ts).
-  const [client] = useState(
-    () =>
-      new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }),
-  );
+  // A status that changes on the server after the page renders polls in
+  // its own scoped client.
   return (
-    <QueryClientProvider client={client}>
+    <ScopedQueries>
       <FlowStep step={LOG_FLOW.intake}>
         <div className="flex flex-col gap-3">
           <UploadFlow {...props} />
         </div>
       </FlowStep>
-    </QueryClientProvider>
+    </ScopedQueries>
   );
 }
 

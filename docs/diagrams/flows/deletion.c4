@@ -55,7 +55,7 @@ views {
     // source: src/modules/account/data/deletion.ts requestAccountDeletion, leavingView
     runner <- cf.app.account.deletionRequest 'answers with the day it goes' {
       notes '''
-        **Timing boundary: the request ends here,** and a week begins. The runner is signed out, and told the day in their home zone.
+        **Timing boundary: the request ends here,** and a week begins. The runner is signed out, and told the day on their own clock: their place\'s zone, else their device\'s.
       '''
     }
     opt 'the runner signs in within the week and keeps it' {

@@ -239,6 +239,12 @@ export interface GarmentFormProps {
    */
   back?: ReactNode;
   /**
+   * F laid in a sheet over A2 (Round 22 Coverage, #1106): the sheet's
+   * title is its heading, so it draws no heading, back link, bell or rail
+   * of its own.
+   */
+  isInSheet?: boolean | undefined;
+  /**
    * What sits under the submit: a draft's "Remove draft" (Design 392),
    * handed in by the route that can remove it.
    */
@@ -345,6 +351,29 @@ interface GarmentPhoto {
  */
 export const PRIMARY_COLUMN =
   "mx-auto flex w-full max-w-column flex-col gap-6 px-4 py-8 wide:px-6 desk:mx-0";
+
+/**
+ * F in a sheet (#1106): the sheet pads it and has no room for a rail.
+ */
+export const SHEET_COLUMN = "flex flex-col gap-6";
+
+/**
+ * The back link's row, ending in the phone's bell (Design 169.1). None in
+ * a sheet, whose ✕ is the way back and which sits over a page with its
+ * own bell.
+ */
+export function PageTop({
+  back,
+  isInSheet,
+}: Readonly<{ back: ReactNode; isInSheet: boolean }>): JSX.Element | undefined {
+  if (isInSheet) return undefined;
+  return (
+    <div className="flex items-center justify-between">
+      {back}
+      <PhoneBell />
+    </div>
+  );
+}
 
 /**
  * F's page: the column and its rail on MEASURE.page, centred. Below 1040
@@ -720,13 +749,10 @@ export function GarmentForm({
       {/* The one status region, outside both views: the sentence that
           says the photo did not go up is written as the fields leave. */}
       <FormStatus>{status}</FormStatus>
-      {/* The back link's row ends in the phone's bell (Design 169.1). */}
-      <div className="flex items-center justify-between">
-        {back}
-        <PhoneBell />
-      </div>
+      <PageTop back={back} isInSheet={opening.isInSheet === true} />
       <HeadingAndView
         heading={heading}
+        isInSheet={opening.isInSheet === true}
         values={values}
         type={pickedType}
         well={well}
@@ -742,6 +768,7 @@ export function GarmentForm({
 
   return (
     <FormFrame
+      isInSheet={opening.isInSheet === true}
       nearby={well.nearby}
       edited={rail?.edited}
       values={values}
@@ -759,6 +786,7 @@ export function GarmentForm({
  */
 interface HeadingAndViewProps {
   heading: string;
+  isInSheet: boolean;
   values: GarmentFormValues;
   type: GarmentType | undefined;
   well: HeldGarmentPhoto;
@@ -776,6 +804,7 @@ function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
     <>
       <FormHeading
         heading={props.heading}
+        isInSheet={props.isInSheet}
         saved={refused === undefined ? undefined : props.values}
         savedType={props.type}
       />
@@ -1416,6 +1445,7 @@ function PhotoField({
  * #10) — which follows the category and the name as they are typed.
  */
 function FormFrame({
+  isInSheet,
   nearby,
   edited,
   values,
@@ -1423,6 +1453,7 @@ function FormFrame({
   tempUnit,
   children,
 }: Readonly<{
+  isInSheet: boolean;
   nearby: ClosetNearby | undefined;
   edited: GarmentRail["edited"];
   tempUnit: TempUnit;
@@ -1433,6 +1464,13 @@ function FormFrame({
   type: GarmentType | undefined;
   children: ReactNode;
 }>): JSX.Element {
+  if (isInSheet) {
+    return (
+      <div data-part="primary" className={SHEET_COLUMN}>
+        {children}
+      </div>
+    );
+  }
   if (nearby === undefined) {
     return (
       <div data-part="primary" className={PRIMARY_COLUMN}>
@@ -1477,13 +1515,19 @@ function FormFrame({
  */
 export function FormHeading({
   heading,
+  isInSheet,
   saved,
   savedType,
 }: Readonly<{
   heading: string;
+  /**
+  In a sheet, the sheet's title is the heading while there is a form.
+  */
+  isInSheet: boolean;
   saved?: GarmentFormValues | undefined;
   savedType?: GarmentType | undefined;
-}>): JSX.Element {
+}>): JSX.Element | undefined {
+  if (isInSheet && saved === undefined) return undefined;
   // One `<h1>` in the source as well as on the screen, which is what the
   // one-heading check reads; the saved name keeps its own case.
   return (

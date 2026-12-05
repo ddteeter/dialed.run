@@ -53,9 +53,9 @@ mi
 radio, km, not checked, position 2, set size 2
 km
 end of group, Distance
-button, Start running
-Start running
-end of button, Start running
+button, Next
+Next
+end of button, Next
 end of form
 end of main
 end of document

@@ -32,6 +32,25 @@ function tags(chips: readonly Chip[]): string[] {
   return chips.flatMap((chip) => (chip.kind === "tag" ? chip.tag : []));
 }
 
+/**
+ * What each test piece is: its category and layer, as an entry carries
+ * them. Anything unnamed here is a top.
+ */
+const PIECES: Readonly<
+  Record<string, { category: string; layer: string | undefined }>
+> = {
+  cap: { category: "headwear", layer: undefined },
+  gloves: { category: "gloves", layer: undefined },
+  shell: { category: "top", layer: "outer" },
+  tights: { category: "bottom", layer: "base" },
+  shoes: { category: "shoes", layer: undefined },
+  socks: { category: "socks", layer: undefined },
+  glasses: { category: "accessory", layer: undefined },
+  odd: { category: "cape", layer: undefined },
+  // An outer layer would set warmth; its category still says nothing.
+  oddOuter: { category: "cape", layer: "outer" },
+};
+
 // Dialed shares: shell 1/4, gloves 2/4, cap 3/4 — so the weakest-first
 // order is shell, gloves, cap.
 /**
@@ -44,6 +63,7 @@ function kitOf(
     kit: garments.map(([itemId]) => ({
       itemId,
       name: itemId.charAt(0).toUpperCase() + itemId.slice(1),
+      ...(PIECES[itemId] ?? { category: "top", layer: undefined }),
     })),
     records: Object.fromEntries(garments),
   };
@@ -132,8 +152,13 @@ describe("suggestChips: garment flags", () => {
     const chips = suggestChips({
       verdict: 1,
       kit: [
-        { itemId: "missing", name: "Missing" },
-        { itemId: "known", name: "Known" },
+        {
+          itemId: "missing",
+          name: "Missing",
+          category: "top",
+          layer: undefined,
+        },
+        { itemId: "known", name: "Known", category: "top", layer: undefined },
       ],
       records: { known: record(3, 0, 1) },
       tagUse: {},
@@ -341,5 +366,64 @@ describe("chipLabel", () => {
       "cold first mile",
     );
     expect(tagLabel("hands_sweaty")).toBe("hands sweaty");
+  });
+});
+
+describe("suggestChips: only pieces that set warmth (Round 62 · 352)", () => {
+  // Shoes and socks are the weakest records here, as they are for most
+  // runners: they are in nearly every run.
+  const FEET = kitOf(
+    ["shoes", record(0, 2, 2)],
+    ["socks", record(0, 3, 1)],
+    ["glasses", record(0, 1, 3)],
+    ["tights", record(1, 1, 2)],
+    ["cap", record(3, 0, 1)],
+  );
+
+  it("never suggests shoes, socks or extras on a warm verdict", () => {
+    const chips = suggestChips({ verdict: 2, ...FEET, tagUse: {}, ...NONE });
+    expect(flags(chips)).toStrictEqual(["tights:too_much", "cap:too_much"]);
+  });
+
+  it("never suggests them on a cold verdict", () => {
+    const chips = suggestChips({ verdict: -1, ...FEET, tagUse: {}, ...NONE });
+    expect(flags(chips)).toStrictEqual(["tights:not_enough", "cap:not_enough"]);
+  });
+
+  // GUESS, Design 404 (#1567): the ruling names warm and cold only.
+  it("takes the same filter on a dialed verdict", () => {
+    const chips = suggestChips({ verdict: 0, ...FEET, tagUse: {}, ...NONE });
+    expect(flags(chips)).toStrictEqual(["tights:too_much"]);
+  });
+
+  it("suggests an outer layer and a bottom, which set warmth", () => {
+    const chips = suggestChips({
+      verdict: 1,
+      ...kitOf(["shoes", record(0, 0, 4)], ["shell", record(1, 1, 2)]),
+      tagUse: {},
+      ...NONE,
+    });
+    expect(flags(chips)).toStrictEqual(["shell:too_much"]);
+  });
+
+  it("suggests nothing for a category the contract does not know", () => {
+    const chips = suggestChips({
+      verdict: 1,
+      ...kitOf(["odd", record(0, 0, 4)], ["oddOuter", record(0, 0, 4)]),
+      tagUse: {},
+      ...NONE,
+    });
+    expect(flags(chips)).toStrictEqual([]);
+  });
+
+  it("keeps a flag the runner chose on shoes", () => {
+    const chips = suggestChips({
+      verdict: 1,
+      ...FEET,
+      tagUse: {},
+      chosenFlags: { shoes: "too_much" },
+      chosenTags: new Set<string>(),
+    });
+    expect(flags(chips)).toStrictEqual(["shoes:too_much", "tights:too_much"]);
   });
 });

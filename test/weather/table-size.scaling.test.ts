@@ -88,9 +88,10 @@ describe("the hourly weather retry beside a long history", () => {
     const { statements } = await queriesDuring(retry);
     const [candidates] = statements;
     expect(candidates).toContain("weather_status");
-    // Its two parameters: the status, and the batch's limit, whose value
-    // the plan does not depend on.
-    const plan = await planOf(candidates ?? "", ["pending", 1]);
+    // Its three parameters: the import's status in the join (#1199), the
+    // run's weather status, and the batch's limit, whose value the plan
+    // does not depend on.
+    const plan = await planOf(candidates ?? "", ["done", "pending", 1]);
 
     expect(plan).toContain("SCAN runs USING INDEX runs_weather_pending");
     expect(plan).toContainEqual(

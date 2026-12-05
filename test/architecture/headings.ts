@@ -16,3 +16,22 @@
 export const STANDS_IN_FOR_THE_SCREEN: ReadonlySet<string> = new Set([
   "src/modules/feed/attach/components/PushPage.tsx",
 ]);
+
+/**
+ * F laid in a sheet (#1106): the sheet's title is its heading, and F draws
+ * no h1 there, so A2, which opens it over an empty closet, keeps its one.
+ * Not followed for the same reason as a pushed page; what is exposed is
+ * counted in test/closet/add-piece.dom.test.tsx ("draws no heading, back
+ * link or bell at the paste…") and test/modules/attach-kit.dom.test.tsx
+ * (the empty closet's sheet).
+ */
+export const HEADED_BY_ITS_SHEET: ReadonlySet<string> = new Set([
+  "src/modules/closet/components/AddPieceSheet.tsx",
+]);
+
+/**
+ * Whether neither scan follows into `path`.
+ */
+export function isNotFollowed(path: string): boolean {
+  return STANDS_IN_FOR_THE_SCREEN.has(path) || HEADED_BY_ITS_SHEET.has(path);
+}

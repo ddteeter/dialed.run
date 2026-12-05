@@ -104,6 +104,8 @@ describe("runsAwaitingVerdict", () => {
         distanceM: 5000,
         lat: 44.5,
         lng: -93.5,
+        // A2 waits on weather still on its way (#1107).
+        weatherStatus: "none",
         entryId: "no entry",
       },
     ]);
