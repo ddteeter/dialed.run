@@ -207,10 +207,10 @@ describe("D8's table", () => {
       ),
     ).toEqual([
       "w-1/2 wide:w-1/5",
-      "w-1/4",
-      "w-1/8",
+      "w-1/6",
+      "w-1/6",
       "w-1/12",
-      "w-1/6 wide:w-1/12",
+      "w-1/6 wide:w-1/8",
       "",
     ]);
     // The handle's 44 sits inside the cell's padding (#1137, as Codes).
@@ -230,12 +230,10 @@ describe("D8's table", () => {
     expect(runs).toHaveClass("text-right", "max-wide:hidden");
     expect(reports).toHaveClass("text-right");
     expect(reports).not.toHaveClass("max-wide:hidden");
-    // R60·327: 8 apart, the second wrapping under the first below desk.
-    expect(state?.firstElementChild).toHaveClass(
-      "flex-wrap",
-      "gap-x-2",
-      "desk:flex-nowrap",
-    );
+    // R60·327: 8 apart, the second wrapping under the first when the
+    // track cannot hold both, never leaving the table (#1137).
+    expect(state?.firstElementChild).toHaveClass("flex-wrap", "gap-x-2");
+    expect(state?.firstElementChild?.className).not.toMatch(/nowrap/u);
     // R58·276: on a phone a long tag wraps inside its cell, so it does not
     // set the column's width; from `wide` it is whole.
     const tag = state?.firstElementChild?.firstElementChild;
@@ -310,6 +308,12 @@ describe("D8's table", () => {
 
     const [, empty] = screen.getAllByRole("row");
     expect(empty).toHaveTextContent(/^Nobody in Flagged\.$/u);
+    // The rows' left edge, so the collapsed border takes the same half of
+    // the table and an emptied list moves no column (#1137 DESK-01).
+    expect(within(empty ?? document.body).getByRole("cell")).toHaveClass(
+      "border-l-3",
+      "border-transparent",
+    );
   });
 
   it("draws no empty row when there are runners", async () => {

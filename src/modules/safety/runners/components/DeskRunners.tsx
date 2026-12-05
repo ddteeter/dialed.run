@@ -258,12 +258,14 @@ function StateTag({ state }: Readonly<{ state: RunnerState }>): JSX.Element {
  */
 function StateTags({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
   return (
-    // 8 apart (R60·327). Below desk the second tag wraps under the first,
-    // at the start, each tag whole from `wide`; below `wide` a long tag
-    // still wraps inside the cell (R58·276), so one [PENDING DELETE] does
-    // not set the column's width and cut every handle. A guess where the
-    // two rulings meet, held for Design (#838). From desk, one line.
-    <span className="flex flex-wrap gap-x-2 desk:flex-nowrap">
+    // 8 apart (R60·327). A second tag wraps under the first, at the start,
+    // each tag whole from `wide`; below `wide` a long tag still wraps
+    // inside the cell (R58·276), so one [PENDING DELETE] does not set the
+    // column's width and cut every handle (Design 335, #838). From desk
+    // the usual pair is one line; with the tracks fixed (#1137 DESK-01),
+    // [CLOSED] [PENDING DELETE] (182px) is the one that wraps rather than
+    // leave the table.
+    <span className="flex flex-wrap gap-x-2">
       <StateTag state={runner.state} />
       {runner.state === "CLOSED" && runner.deletion !== undefined ? (
         <StateTag state="PENDING DELETE" />
@@ -300,19 +302,31 @@ const WIDE_CELL = "max-wide:hidden";
  * to nothing has no minimum width of its own, and pins none (DS4).
  */
 const CUT = "grid grid-cols-[minmax(0,1fr)]";
+/**
+ * The first cell's left edge, on every row the body draws (#1137 DESK-01).
+ * The picked row's hi-viz bar is this border lit, and a table's borders
+ * collapse, so half of it is taken from the table's width: a body that
+ * drew it on some rows and not others moved every column by half its width
+ * when a filter emptied the list. "Nobody in Closed." keeps it too.
+ */
+const LEAD_CELL = `${CELL} border-l-3 border-transparent`;
 
 /**
  * The columns, each a fixed share of the table (R54·168d, #1137 DESK-01):
  * with `table-fixed` the heads set the tracks, so a filter never moves a
  * column and a long state tag never takes the handle's width. On a phone
- * only Handle, Reports and State show; State takes what is left.
+ * only Handle, Reports and State show; State takes what is left. Each share
+ * holds its head and its widest usual value whole at desk (a date, REPORTS,
+ * and State's [ACTIVE] [FLAGGED]: 131px of the 142 State keeps beside the
+ * pane at 1280). Handles and emails truncate, with the whole value in the
+ * pane.
  */
 const COLUMNS: readonly { heading: string; className: string }[] = [
   { heading: "Handle", className: `${CELL} w-1/2 wide:w-1/5` },
-  { heading: "Email", className: `${CELL} ${WIDE_CELL} w-1/4` },
-  { heading: "Joined", className: `${CELL} ${WIDE_CELL} w-1/8` },
+  { heading: "Email", className: `${CELL} ${WIDE_CELL} w-1/6` },
+  { heading: "Joined", className: `${CELL} ${WIDE_CELL} w-1/6` },
   { heading: "Runs", className: `${NUMBER_CELL} ${WIDE_CELL} w-1/12` },
-  { heading: "Reports", className: `${NUMBER_CELL} w-1/6 wide:w-1/12` },
+  { heading: "Reports", className: `${NUMBER_CELL} w-1/6 wide:w-1/8` },
   { heading: "State", className: CELL },
 ];
 
@@ -340,9 +354,7 @@ function RunnerRow({
       // bar at its left edge.
       className="group cursor-pointer border-b border-hairline aria-selected:bg-panel"
     >
-      <td
-        className={`${CELL} border-l-3 border-transparent group-aria-selected:border-hi-viz`}
-      >
+      <td className={`${LEAD_CELL} group-aria-selected:border-hi-viz`}>
         <span className={CUT}>
           <button
             ref={nameRef}
@@ -400,7 +412,7 @@ function NoRunners({
   const query = filter.query ?? "";
   return (
     <tr>
-      <td colSpan={COLUMNS.length} className={CELL}>
+      <td colSpan={COLUMNS.length} className={LEAD_CELL}>
         {query === "" ? (
           <p className="m-0 text-body">{`Nobody in ${FILTER_LABEL[filter.filter]}.`}</p>
         ) : (
