@@ -32,8 +32,12 @@ const ROTATION = {
     { name: "Brighton Base Layer", detail: "L/S crew" },
     { name: "AFO Middle Tight", detail: "Tights" },
   ],
-  shoes: [{ name: "Pegasus 41", detail: "412 mi" }],
-  retired: [{ name: "Pegasus 40", detail: "508 mi" }],
+  shoes: [
+    { name: "Pegasus 41", detail: { shown: "412 mi", said: "412 miles" } },
+  ],
+  retired: [
+    { name: "Pegasus 40", detail: { shown: "508 mi", said: "508 miles" } },
+  ],
 };
 
 const PROFILE: PublicProfile = {
@@ -454,13 +458,18 @@ describe("the public profile, signed out", () => {
       rotation.getByRole("heading", { level: 3, name: "Retired · 1" }),
     ).toBeVisible();
     const pegasus = rotation.getByText("Pegasus 41").closest("li");
-    expect(pegasus).toHaveTextContent(/^Pegasus 41412 mi$/u);
-    // Mileage in MONO caps, "412 MI" (round 42 #91).
-    expect(rotation.getByText("412 mi")).toHaveClass(
+    expect(pegasus).toHaveTextContent(/^Pegasus 41412 mi412 miles$/u);
+    // Mileage in MONO caps, "412 MI" (round 42 #91), drawn for the eye
+    // and said in miles: "mi" reads "m i" or "Michigan" (#1581).
+    const mileage = rotation.getByText("412 mi");
+    expect(mileage).toHaveAttribute("aria-hidden", "true");
+    expect(mileage.parentElement).toHaveClass(
       "font-mono",
       "text-mono-xs",
       "uppercase",
     );
+    expect(mileage.nextElementSibling).toHaveClass("sr-only");
+    expect(mileage.nextElementSibling).toHaveTextContent(/^412 miles$/u);
     expect(pegasus).toHaveClass("text-ink");
     expect(pegasus).not.toHaveClass("line-through");
     expect(rotation.getByText("Tights")).toHaveClass("text-mono-xs");

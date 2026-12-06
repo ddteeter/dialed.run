@@ -172,9 +172,9 @@ export function distanceForms(
   precision: "tenth" | "whole" = "tenth",
 ): { shown: string; said: string } {
   const value =
-    precision === "whole"
-      ? wholeDistanceNumber(distanceM, unit)
-      : distanceNumber(distanceM, unit);
+    precision === "tenth"
+      ? distanceNumber(distanceM, unit)
+      : wholeDistanceNumber(distanceM, unit);
   return {
     shown: `${value} ${unit}`,
     said: `${value} ${distanceUnitSaid(value, unit)}`,
