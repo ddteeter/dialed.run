@@ -39,6 +39,7 @@ import { fakeMail, seedUser } from "../email/helpers";
 import {
   batchOf,
   fakeMessage,
+  inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
   weatherLater,
@@ -245,6 +246,7 @@ function deps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps {
     importBucket: env.IMPORTS,
     captureException: vi.fn(),
     owe: oweInCore,
+    runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
     ...overrides,
@@ -343,13 +345,6 @@ describe("the consumer owes it in the bell row's batch", () => {
     });
     // D-33: no Strava id rides the outbox.
     expect(row?.payload).not.toContain(athleteId);
-  });
-
-  it("reckons in UTC, quietly, when no zone lookup is wired", async () => {
-    const { athleteId } = await connectedRunner();
-    const consumer = deps();
-    await deliver(reminderJob(athleteId), consumer);
-    expect(consumer.captureException).not.toHaveBeenCalled();
   });
 
   it("reads yesterday's reminders and email from the database: the next day counts both", async () => {
@@ -633,19 +628,6 @@ describe("the consumer owes it in the bell row's batch", () => {
     });
     expect(await reminderRows(userId)).toHaveLength(1);
     expect(await owedFor(userId)).toStrictEqual([]);
-  });
-
-  it("owes the email in UTC when no zone lookup is handed in", async () => {
-    const { userId, athleteId } = await connectedRunner();
-    const consumer = deps();
-    await deliver(reminderJob(athleteId), consumer);
-
-    expect(consumer.captureException).not.toHaveBeenCalled();
-    const [row] = await owedFor(userId);
-    const landed = (row?.nextAttemptAt ?? 0) - 1200;
-    expect(row?.dedupeKey).toBe(
-      `run_reminder:${userId}:${calendarDay(landed)}`,
-    );
   });
 });
 

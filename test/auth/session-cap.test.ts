@@ -14,6 +14,7 @@ import {
 } from "../../src/modules/auth/session-cap";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * A session keeps a User-Agent of at most 512 characters, and an account
@@ -137,6 +138,7 @@ describe("a sign-in through Better Auth", () => {
   const auth = createAuth({
     db,
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl: ORIGIN,
     mail: recordingMail(),
     access: OPEN_ACCESS,

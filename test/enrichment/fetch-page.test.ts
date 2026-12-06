@@ -9,6 +9,12 @@ import {
 } from "../../src/modules/enrichment/fetch-page";
 
 /**
+ * A day with proxy calls left, the answer every case here that is not
+ * about the budget wants.
+ */
+const hasProxyLeft = () => Promise.resolve(true);
+
+/**
  * A product page is attacker-chosen input: a runner pastes a link and the
  * worker fetches it from inside our network. These are the SSRF cases, and
  * the redirect one is the whole reason redirects are followed by hand.
@@ -300,7 +306,10 @@ describe("isBlockedHost", () => {
   it("refuses a URL naming loopback with the root's dot before fetching it", async () => {
     const fetchImpl = vi.fn(htmlOnce(""));
     await expect(
-      fetchProductPage("https://localhost./products/x", { fetchImpl }),
+      fetchProductPage("https://localhost./products/x", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toMatchObject({ name: "PageFetchError" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -312,7 +321,10 @@ describe("PageFetchError", () => {
     // grouping key upstream, and a subclass that forgot to set it reports as
     // a bare Error with no hint of where it came from.
     await expect(
-      fetchProductPage(INSECURE, { fetchImpl: htmlOnce("") }),
+      fetchProductPage(INSECURE, {
+        claimProxy: hasProxyLeft,
+        fetchImpl: htmlOnce(""),
+      }),
     ).rejects.toMatchObject({ name: "PageFetchError" });
   });
 });
@@ -320,15 +332,18 @@ describe("PageFetchError", () => {
 describe("fetchProductPage", () => {
   it("names the protocol it refused, so a log says which link failed", async () => {
     await expect(
-      fetchProductPage(INSECURE, { fetchImpl: htmlOnce("") }),
+      fetchProductPage(INSECURE, {
+        claimProxy: hasProxyLeft,
+        fetchImpl: htmlOnce(""),
+      }),
     ).rejects.toThrow(/http:/u);
   });
 
   it("refuses http, without asking the network", async () => {
     const fetchImpl = htmlOnce("<html></html>");
-    await expect(fetchProductPage(INSECURE, { fetchImpl })).rejects.toThrow(
-      PageFetchError,
-    );
+    await expect(
+      fetchProductPage(INSECURE, { claimProxy: hasProxyLeft, fetchImpl }),
+    ).rejects.toThrow(PageFetchError);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -336,6 +351,7 @@ describe("fetchProductPage", () => {
     const fetchImpl = htmlOnce("<html></html>");
     await expect(
       fetchProductPage(`https://${ipv4(169, 254, 169, 254)}/latest/`, {
+        claimProxy: hasProxyLeft,
         fetchImpl,
       }),
     ).rejects.toThrow(PageFetchError);
@@ -355,7 +371,10 @@ describe("fetchProductPage", () => {
       ),
     );
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/private or local host/u);
     // It asked for hop one and stopped: the redirect was never followed.
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -373,6 +392,7 @@ describe("fetchProductPage", () => {
       .mockResolvedValueOnce(new Response("<html>ok</html>", { status: 200 }));
 
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
     });
     expect(page.finalUrl).toBe("https://shop.example.com/p/final");
@@ -389,7 +409,10 @@ describe("fetchProductPage", () => {
       ),
     );
     await expect(
-      fetchProductPage("https://shop.example.com/loop", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/loop", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/redirects/u);
   });
 
@@ -400,6 +423,7 @@ describe("fetchProductPage", () => {
     // The error itself, not just `toThrow(/declares/)`: in the workers pool
     // that also passes for a rejection with `undefined`.
     const failure = fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
     });
     await expect(failure).rejects.toBeInstanceOf(PageFetchError);
@@ -415,7 +439,10 @@ describe("fetchProductPage", () => {
     const oversized = "x".repeat(7 * 1024 * 1024);
     const fetchImpl = htmlOnce(oversized);
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/exceeded/u);
   });
 
@@ -425,6 +452,7 @@ describe("fetchProductPage", () => {
     // the cap, so lowering the cap back fails here instead of in a month.
     const heavy = `<html><title>Chaser</title>${"x".repeat(2.5 * 1024 * 1024)}</html>`;
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: htmlOnce(heavy),
     });
     expect(page.html).toBe(heavy);
@@ -436,6 +464,7 @@ describe("fetchProductPage", () => {
     // with something else already in it.
     const body = "<html><title>Rover Half-Zip</title></html>";
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: htmlOnce(body),
     });
     expect(page.html).toBe(body);
@@ -447,11 +476,13 @@ describe("fetchProductPage", () => {
     // on exactly this input and on no other.
     const exact = "x".repeat(MAX_BYTES);
     const declared = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: htmlOnce(exact, { "content-length": String(MAX_BYTES) }),
     });
     expect(declared.html).toHaveLength(MAX_BYTES);
 
     const undeclared = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: htmlOnce(exact),
     });
     expect(undeclared.html).toHaveLength(MAX_BYTES);
@@ -459,7 +490,10 @@ describe("fetchProductPage", () => {
 
   it("passes a timeout signal, so a slow upstream cannot wedge the consumer", async () => {
     const fetchImpl = htmlOnce("<html></html>");
-    await fetchProductPage("https://shop.example.com/p", { fetchImpl });
+    await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
+      fetchImpl,
+    });
     const init = fetchImpl.mock.calls[0]?.[1];
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(init?.redirect).toBe("manual");
@@ -467,9 +501,9 @@ describe("fetchProductPage", () => {
 
   it("refuses a URL it cannot parse", async () => {
     const fetchImpl = htmlOnce("<html></html>");
-    await expect(fetchProductPage("not a url", { fetchImpl })).rejects.toThrow(
-      /Unparseable/u,
-    );
+    await expect(
+      fetchProductPage("not a url", { claimProxy: hasProxyLeft, fetchImpl }),
+    ).rejects.toThrow(/Unparseable/u);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -478,7 +512,10 @@ describe("fetchProductPage", () => {
       Promise.resolve(new Response(undefined, { status: 302 })),
     );
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/no target/u);
   });
 
@@ -492,13 +529,17 @@ describe("fetchProductPage", () => {
       ),
     );
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/unparseable/u);
   });
 
   it("reports the status when the page is not ok", async () => {
     await expect(
       fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
         fetchImpl: status(503),
       }),
     ).rejects.toThrow(/503/u);
@@ -509,7 +550,10 @@ describe("fetchProductPage", () => {
       Promise.resolve(new Response(undefined, { status: 200 })),
     );
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/no body/u);
   });
 
@@ -533,6 +577,7 @@ describe("fetchProductPage", () => {
       );
 
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: impl,
     });
     expect(page.html).toBe("<p>café</p>");
@@ -557,19 +602,24 @@ describe("fetchProductPage", () => {
       );
 
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl: impl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl: impl,
+      }),
     ).rejects.toThrow(/exceeded/u);
     expect(wasCancelled).toBe(true);
   });
 
   it("allows exactly five redirects, and the sixth is one too many", async () => {
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: redirectChain(5),
     });
     expect(page.html).toContain("ok");
 
     await expect(
       fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
         fetchImpl: redirectChain(6),
       }),
     ).rejects.toThrow(/redirects/u);
@@ -577,7 +627,10 @@ describe("fetchProductPage", () => {
 
   it("asks for HTML, so a server that content-negotiates sends some", async () => {
     const fetchImpl = htmlOnce("<html></html>");
-    await fetchProductPage("https://shop.example.com/p", { fetchImpl });
+    await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
+      fetchImpl,
+    });
     const init = fetchImpl.mock.calls[0]?.[1];
     expect(new Headers(init?.headers).get("accept")).toContain("text/html");
   });
@@ -599,12 +652,14 @@ describe("fetchProductPage", () => {
       );
     };
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: at300,
     });
     expect(page.finalUrl).toBe("https://shop.example.com/p/final");
 
     await expect(
       fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
         fetchImpl: status(400),
       }),
     ).rejects.toThrow(/400/u);
@@ -614,6 +669,7 @@ describe("fetchProductPage", () => {
 describe("fetchProductPage: through the proxy when the shop refuses a Worker", () => {
   it("says which door a direct fetch came through", async () => {
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl: htmlOnce("<html>direct</html>"),
     });
     expect(page.via).toBe("direct");
@@ -624,7 +680,10 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
     // refusal recorded as the failure it is.
     const fetchImpl = refusingShop(403);
     await expect(
-      fetchProductPage("https://shop.example.com/p", { fetchImpl }),
+      fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/403/u);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
@@ -648,6 +707,7 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
   it("fetches the refused URL through the proxy when there is a key", async () => {
     const fetchImpl = refusingShop(403);
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
       proxyApiKey: "fc-key",
     });
@@ -685,6 +745,7 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
     };
     const fetchImpl = vi.fn(impl);
     await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
       proxyApiKey: "fc-key",
     });
@@ -699,6 +760,7 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
     for (const code of [401, 403, 429, 503, 520]) {
       const fetchImpl = refusingShop(code);
       const page = await fetchProductPage("https://shop.example.com/p", {
+        claimProxy: hasProxyLeft,
         fetchImpl,
         proxyApiKey: "fc-key",
       });
@@ -713,6 +775,7 @@ describe("fetchProductPage: through the proxy when the shop refuses a Worker", (
       const fetchImpl = refusingShop(code);
       await expect(
         fetchProductPage("https://shop.example.com/p", {
+          claimProxy: hasProxyLeft,
           fetchImpl,
           proxyApiKey: "fc-key",
         }),
@@ -802,6 +865,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       "https://shop.example.com/p": new Response("<html>product</html>"),
     });
     const page = await fetchProductPage("https://short.example/x", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
     });
     expect(page).toStrictEqual({
@@ -822,6 +886,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       "https://shop.example.com/p": new Response("<html>product</html>"),
     });
     const page = await fetchProductPage("https://short.example/x", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
     });
     expect(page.finalUrl).toBe("https://shop.example.com/p");
@@ -834,7 +899,10 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       ),
     });
     await expect(
-      fetchProductPage("https://short.example/x", { fetchImpl }),
+      fetchProductPage("https://short.example/x", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/private or local host/u);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
@@ -844,7 +912,10 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       "https://short.example/x": refreshPage(INSECURE),
     });
     await expect(
-      fetchProductPage("https://short.example/x", { fetchImpl }),
+      fetchProductPage("https://short.example/x", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/non-https/u);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
@@ -852,6 +923,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
   it("counts refreshes and 3xx against the same five-hop limit", async () => {
     // Three 3xx and two refreshes are five hops, and the sixth page is read.
     const page = await fetchProductPage("https://a.example/0", {
+      claimProxy: hasProxyLeft,
       fetchImpl: mixedChain({
         "https://a.example/5": () => new Response("<html>end</html>"),
       }),
@@ -860,6 +932,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
 
     await expect(
       fetchProductPage("https://a.example/0", {
+        claimProxy: hasProxyLeft,
         fetchImpl: mixedChain({
           "https://a.example/5": () => refreshPage("https://a.example/6"),
           "https://a.example/6": () => new Response("<html>end</html>"),
@@ -881,7 +954,10 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       "https://a.example/2": bounce("https://a.example/1"),
     });
     await expect(
-      fetchProductPage("https://a.example/1", { fetchImpl }),
+      fetchProductPage("https://a.example/1", {
+        claimProxy: hasProxyLeft,
+        fetchImpl,
+      }),
     ).rejects.toThrow(/redirects/u);
     expect(fetchImpl).toHaveBeenCalledTimes(6);
   });
@@ -891,6 +967,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       "https://shop.example.com/p": refreshPage("https://shop.example.com/p"),
     });
     const page = await fetchProductPage("https://shop.example.com/p", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
     });
     expect(page.finalUrl).toBe("https://shop.example.com/p");
@@ -900,6 +977,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
   it("follows a refresh in a proxied page, resolved against where the proxy landed", async () => {
     const fetchImpl = vi.fn(proxiedRefresh);
     const page = await fetchProductPage("https://short.example/x", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
       proxyApiKey: "fc-key",
     });
@@ -932,6 +1010,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
 
     await expect(
       fetchProductPage("https://short.example/x", {
+        claimProxy: hasProxyLeft,
         fetchImpl,
         proxyApiKey: "fc-key",
       }),
@@ -952,6 +1031,7 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
       );
     });
     const page = await fetchProductPage("https://short.example/x", {
+      claimProxy: hasProxyLeft,
       fetchImpl,
       proxyApiKey: "fc-key",
     });
@@ -1005,7 +1085,11 @@ async function failureOf(
   options: { proxyApiKey?: string } = {},
 ): Promise<unknown> {
   try {
-    return await fetchProductPage(PAGE_URL, { fetchImpl, ...options });
+    return await fetchProductPage(PAGE_URL, {
+      claimProxy: hasProxyLeft,
+      fetchImpl,
+      ...options,
+    });
   } catch (error) {
     return error;
   }
@@ -1052,7 +1136,10 @@ describe("fetchProductPage: no address longer than a pasted link", () => {
       [target]: landed,
     });
 
-    const page = await fetchProductPage(PAGE_URL, { fetchImpl });
+    const page = await fetchProductPage(PAGE_URL, {
+      claimProxy: hasProxyLeft,
+      fetchImpl,
+    });
 
     expect(page.finalUrl).toBe(target);
   });

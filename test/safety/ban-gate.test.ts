@@ -16,6 +16,7 @@ import { recordingMail } from "../auth/mail-recorder";
 import { OPEN_ACCESS } from "../auth/open-access";
 import { banGate } from "../../src/modules/safety/runners";
 import { banUser, unbanUser } from "../../src/modules/safety/runners/bans";
+import { inBackground } from "../auth/background";
 
 /**
  * SAF-4's sign-in block, through Better Auth itself on real D1: the gate
@@ -37,6 +38,7 @@ function core() {
 const auth = createAuth({
   db: core(),
   secret: "test-secret-not-for-production",
+  background: inBackground,
   // The requests below come from http://localhost; without this Better
   // Auth trusts only the test bindings' https BETTER_AUTH_URL and refuses
   // them 403 "Invalid origin" (see test/auth/auth.test.ts).
@@ -156,6 +158,7 @@ describe("a banned runner signing in (SAF-4)", () => {
     const gated = createAuth({
       db: core(),
       secret: "test-secret-not-for-production",
+      background: inBackground,
       baseUrl: "http://localhost",
       passwordScreen: CLEAN_SCREEN,
       mail: recordingMail(),
@@ -189,6 +192,7 @@ describe("a banned runner signing in (SAF-4)", () => {
     const racing = createAuth({
       db: core(),
       secret: "test-secret-not-for-production",
+      background: inBackground,
       baseUrl: "http://localhost",
       passwordScreen: CLEAN_SCREEN,
       mail: recordingMail(),
@@ -304,6 +308,7 @@ describe("a banned runner signing in with Google (SAF-4)", () => {
   const google = createAuth({
     db: core(),
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl: "http://localhost",
     google: { clientId: "test-client", clientSecret: "test-client-secret" },
     passwordScreen: CLEAN_SCREEN,

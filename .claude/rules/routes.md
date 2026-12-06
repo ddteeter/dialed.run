@@ -29,6 +29,12 @@ used to render in a component under `modules/*/components/`.
 `auth/session-user.ts` and `feed/entries/photos.ts`'s `photoResponse` are the worked
 examples.
 
+**What a route hands a component is a required prop** (#1589, design
+341): a blur step, a server function, a slot. Routes are outside the
+mutation ratchet, so the prop's type is the only check that a new route
+wires it; `.claude/rules/server.md` §Server functions has the rule and its
+`// optional-step` marker.
+
 **The three JSX patterns are the ones people push back on.** `{items.map(…)}`
 is a list nobody can assert on and `{x ? <A/> : <B/>}` an empty state nobody
 can reach. Moving one into a component is what "route files are thin" already

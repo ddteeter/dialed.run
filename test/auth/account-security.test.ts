@@ -28,6 +28,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { ADDRESS_MAX } from "../../src/modules/auth/sign-in-limit";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { collectedBackground, inBackground } from "./background";
 
 /**
  * The account's security paths through Better Auth's real endpoints on
@@ -46,6 +47,7 @@ function instance(overrides: Partial<Parameters<typeof createAuth>[0]> = {}) {
   const auth = createAuth({
     db,
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl: ORIGIN,
     mail,
     access: OPEN_ACCESS,
@@ -875,25 +877,9 @@ describe("isOwnPassword (ACC-8's current password)", () => {
   });
 });
 
-/**
-The background a request hands its sends to, collected so a test can wait.
-*/
-function background() {
-  const work: Promise<unknown>[] = [];
-  return {
-    handler: (promise: Promise<unknown>) => {
-      work.push(promise);
-    },
-    work,
-    settled: async () => {
-      await Promise.all(work);
-    },
-  };
-}
-
 describe("no email on the request path (timing)", () => {
   it("answers a reset request before its email is asked for, account or not", async () => {
-    const later = background();
+    const later = collectedBackground();
     const { auth, mail } = instance({ background: later.handler });
     const { email } = await signUp(auth);
     await later.settled();
@@ -913,7 +899,7 @@ describe("no email on the request path (timing)", () => {
   });
 
   it("answers a sign-up before its confirm link is asked for", async () => {
-    const later = background();
+    const later = collectedBackground();
     const newAccount = Promise.withResolvers<undefined>();
     const { auth } = instance({
       background: later.handler,
@@ -936,10 +922,4 @@ describe("no email on the request path (timing)", () => {
     await later.settled();
   });
 
-  it("awaits the sends when there is no background to hand them to", async () => {
-    const { auth, mail } = instance();
-    const email = `awaited-${newUlid().toLowerCase()}@example.com`;
-    await auth.handler(post("sign-up/email", { name: "", email, password }));
-    expect(mail.calls).toStrictEqual([{ kind: "newAccount", email }]);
-  });
 });

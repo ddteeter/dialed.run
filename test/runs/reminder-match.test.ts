@@ -23,6 +23,7 @@ import {
 import {
   batchOf,
   fakeMessage,
+  inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
   weatherLater,
@@ -53,6 +54,7 @@ async function deliver(body: unknown): Promise<void> {
     importBucket: env.IMPORTS,
     captureException: nothing,
     owe: oweInCore,
+    runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
   });

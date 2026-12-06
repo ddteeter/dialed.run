@@ -21,6 +21,7 @@ import {
 } from "../../src/modules/auth/create-auth";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * The auth factory's configuration, which nothing asserted.
@@ -39,6 +40,7 @@ function auth(overrides: Parameters<typeof createAuth>[0]) {
 const BASE = {
   db: drizzle(env.DIALED_CORE),
   secret: "test-secret-not-for-production",
+  background: inBackground,
   baseUrl: "http://localhost",
   mail: recordingMail(),
   access: OPEN_ACCESS,
@@ -54,10 +56,6 @@ const BASE = {
 Any function: an option that must be wired, whatever it closes over.
 */
 const A_FUNCTION: unknown = expect.any(Function);
-
-function handler(): void {
-  // a background that collects nothing: only its presence is asserted
-}
 
 describe("googleCredentials", () => {
   it("pairs a client id with its secret", () => {
@@ -122,17 +120,11 @@ describe("createAuth", () => {
     expect(RESET_LINK_TTL_S).toBe(3600);
   });
 
-  it("hands its sends to the background only when given one", () => {
-    expect(
-      auth({ ...BASE, background: handler }).options.advanced,
-    ).toStrictEqual({
-      useSecureCookies: false,
-      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
-      backgroundTasks: { handler },
-    });
+  it("hands its sends to the background", () => {
     expect(auth(BASE).options.advanced).toStrictEqual({
       useSecureCookies: false,
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      backgroundTasks: { handler: inBackground },
     });
   });
 
@@ -349,6 +341,7 @@ describe("the deployment's posture, from its own origin (OPS-4)", () => {
       cookiePrefix: "__Host-better-auth",
       defaultCookieAttributes: { secure: true },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      backgroundTasks: { handler: inBackground },
     });
   });
 

@@ -157,6 +157,16 @@ construct a garment object outside it.
   typecheck. This has been tried; don't spend the hour again.
 - Input schemas live in `inputs.ts`, not `functions.ts`, so they can be
   tested.
+- **A step every caller hands in is required** (#1589, design 341). A
+  dependency a queue entry, a cron or a server function hands in (a purge,
+  an attach, a reporter) is a required parameter, not `?:`, so a caller
+  that forgets it does not compile. `test/architecture/required-steps.node.test.ts`
+  counts the production sites of each optional step (callable, render slot,
+  or an object with a callable member) and fails one every site supplies,
+  and one no site supplies that nothing stands in for. A step some callers
+  supply and others leave out stays optional. One that stays optional
+  anyway carries `// optional-step -- <why, 20+ characters>` on the line
+  before it. The test's list of steps not yet required only shrinks.
 
 ## Resilience laws (this app has no ops team)
 

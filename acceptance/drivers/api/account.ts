@@ -74,9 +74,13 @@ function confirmTokenIn(texts: readonly string[]): string {
 export async function signUp(): Promise<Account> {
   const db = primaryCoreDb();
   const sent: string[] = [];
+  const sends: Promise<unknown>[] = [];
   const auth = createAuth({
     db,
     secret: env.BETTER_AUTH_SECRET,
+    background: (work) => {
+      sends.push(work);
+    },
     baseUrl: env.BETTER_AUTH_URL,
     passwordScreen: {
       verdict: () => Promise.resolve("clean"),
@@ -112,6 +116,7 @@ export async function signUp(): Promise<Account> {
       [BIRTH_DATE_HEADER]: BIRTH_DATE,
     }),
   });
+  await Promise.all(sends);
   const landing = await confirmEmail(db, confirmTokenIn(sent));
   if (landing.state !== "confirmed") {
     throw new Error(`the confirm link landed ${landing.state}`);

@@ -10,6 +10,7 @@ import {
 import { createAuth } from "../../src/modules/auth/create-auth";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
+import { inBackground } from "./background";
 
 /**
  * #565 part 4: what Better Auth's rate limiter adds to each `/api/auth/*`
@@ -26,6 +27,7 @@ function authOn(baseUrl: string) {
   return createAuth({
     db: primaryDb(env.DIALED_CORE),
     secret: "test-secret-not-for-production",
+    background: inBackground,
     baseUrl,
     mail: recordingMail(),
     access: OPEN_ACCESS,

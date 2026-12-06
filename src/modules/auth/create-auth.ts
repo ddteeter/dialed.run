@@ -75,10 +75,9 @@ export interface AuthConfig {
    * instance wires `waitUntil`. With it, every email auth sends leaves
    * the request path: a reset request, a sign-up and a repeat sign-up then
    * answer in the same time whether or not the address has an account,
-   * which is what their identical bodies were promising. Without it (a
-   * test), the sends are awaited.
+   * which is what their identical bodies were promising.
    */
-  background?: ((work: Promise<unknown>) => void) | undefined;
+  background: (work: Promise<unknown>) => void;
   /**
    * The way in (ACC-5): Turnstile and the invite code on sign-up, email
    * and Google, and the code spent as the account is made. Required for
@@ -317,12 +316,6 @@ export function createAuth({
 }: AuthConfig) {
   const origin = deploymentOrigin(baseUrl);
   const posture = deploymentPosture(origin);
-  // Better Auth's own sends go through `backgroundTasks`; the one it
-  // awaits itself — the after-create hook — through this.
-  async function later(work: Promise<void>): Promise<void> {
-    if (background === undefined) await work;
-    else background(work);
-  }
   return betterAuth({
     secret: signingSecret(secret),
     telemetry: { enabled: false },
@@ -350,9 +343,7 @@ export function createAuth({
       // worth keying a limit on. Better Auth's default reads
       // X-Forwarded-For, which a client can write.
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
-      ...(background !== undefined && {
-        backgroundTasks: { handler: background },
-      }),
+      backgroundTasks: { handler: background },
     },
     // Reset tokens are stored as their hash, like our own email links: a
     // leaked database hands nobody a live reset link.
@@ -451,7 +442,9 @@ export function createAuth({
             // account is deleted later. Awaited: it is one small write,
             // and until it lands the address alone holds the use.
             await access.confirm(user.id);
-            if (!user.emailVerified) await later(mail.newAccount(user));
+            // Better Auth's own sends go through `backgroundTasks`; this
+            // one, in a hook it awaits, is handed to the background too.
+            if (!user.emailVerified) background(mail.newAccount(user));
           },
         },
       },
