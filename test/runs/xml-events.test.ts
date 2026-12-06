@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ParseTally } from "../../src/lib/contracts";
 import { RunParseError } from "../../src/modules/runs/parsers/shared";
 import {
   MAX_KEPT_ELEMENT_NODES,
@@ -35,16 +36,40 @@ function read(
   wanted: readonly string[] = [],
 ): Seen {
   const seen: Seen = { opened: [], values: [] };
-  readXml(typeof text === "string" ? bytesOf(text) : text, "xml", {
-    open(path, attributes) {
-      seen.opened.push([path.join("/"), { ...attributes }]);
-      return wanted.includes(path.join("/"));
+  readXml(
+    typeof text === "string" ? bytesOf(text) : text,
+    "xml",
+    {
+      open(path, attributes) {
+        seen.opened.push([path.join("/"), { ...attributes }]);
+        return wanted.includes(path.join("/"));
+      },
+      value(path, node) {
+        seen.values.push([path.join("/"), node]);
+      },
     },
-    value(path, node) {
-      seen.values.push([path.join("/"), node]);
-    },
-  });
+    {},
+  );
   return seen;
+}
+
+/**
+ * What the tally holds once `text` is read, keeping the elements in
+ * `wanted`; a refusal ends the read where it happened.
+ */
+function tallyOf(text: string, wanted: readonly string[] = []): ParseTally {
+  const tally: ParseTally = {};
+  try {
+    readXml(
+      bytesOf(text),
+      "xml",
+      { open: (path) => wanted.includes(path.join("/")), value: () => 0 },
+      tally,
+    );
+  } catch (error) {
+    if (!(error instanceof RunParseError)) throw error;
+  }
+  return tally;
 }
 
 /**
@@ -253,11 +278,44 @@ function nested(depth: number): string {
 }
 
 describe("readXml: its budgets", () => {
-  it("refuses more tags and attributes than the budget, before reading any", () => {
+  it("counts each tag and attribute it reads, and nothing else", () => {
+    // Three tags and three attributes. A close tag, a declaration, a
+    // comment and an `=` in text or in a comment are not read as either.
+    expect(
+      tallyOf(
+        `<?xml version="1.0"?><a x="1"><!-- y=2 --><b/>k=v<c y="2" z="3"></c></a>`,
+      ),
+    ).toStrictEqual({ nodes: 6 });
+  });
+
+  it("counts the elements inside a kept one too", () => {
+    expect(tallyOf(`<a><b><c/><c/></b></a>`, ["a/b"])).toStrictEqual({
+      nodes: 4,
+    });
+  });
+
+  it("leaves a document of no tags uncounted", () => {
+    expect(tallyOf("no tags here")).toStrictEqual({});
+  });
+
+  it("reads a document at the budget, and refuses one tag more as it reaches it", () => {
+    const at = `<a>${"<b/>".repeat(MAX_XML_NODES - 1)}</a>`;
+    expect(read(at).opened).toHaveLength(MAX_XML_NODES);
+    expect(tallyOf(at)).toStrictEqual({ nodes: MAX_XML_NODES });
+
     const over = `<a>${"<b/>".repeat(MAX_XML_NODES)}</a>`;
     expect(failureOf(over).reason).toBe(
       "xml: more than 2000000 tags and attributes",
     );
+    expect(tallyOf(over)).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
+  });
+
+  it("counts an attribute towards the budget as it counts a tag", () => {
+    const over = `<a q="1">${"<b/>".repeat(MAX_XML_NODES - 1)}</a>`;
+    expect(failureOf(over).reason).toBe(
+      "xml: more than 2000000 tags and attributes",
+    );
+    expect(tallyOf(over)).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
   });
 
   it("reads a document nested to the depth budget, and refuses one deeper", () => {

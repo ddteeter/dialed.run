@@ -88,9 +88,20 @@ export function effortFromWatch(
 }
 
 /**
-Every import path (file parser now; Polar/Fitbit later) produces this.
-*/
+ * What a parse read, filled in as it reads, so a parse that is refused
+ * partway still says how far it got (#918). `nodes` is the tags and
+ * attributes of a GPX or TCX; a FIT has none and leaves it unset.
+ */
+export interface ParseTally {
+  nodes?: number;
+}
+
+/**
+ * Every import path (file parser now; Polar/Fitbit later) produces this.
+ * The import consumer hands a tally in and logs it beside the outcome; a
+ * test that has no use for one leaves it out.
+ */
 export interface RunSource {
   readonly kind: "fit" | "gpx" | "tcx";
-  parse(bytes: ArrayBuffer): Promise<RunDraft>;
+  parse(bytes: ArrayBuffer, tally?: ParseTally): Promise<RunDraft>;
 }

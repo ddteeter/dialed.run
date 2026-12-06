@@ -23,7 +23,7 @@
  * read for it.
  */
 import { runDraftSchema } from "../../../lib/contracts";
-import type { RunDraft, RunSource } from "../../../lib/contracts";
+import type { ParseTally, RunDraft, RunSource } from "../../../lib/contracts";
 import {
   RunParseError,
   child,
@@ -109,47 +109,52 @@ export const MAX_TCX_LAPS = 2000;
  * A lap's two totals and each of its trackpoints are built whole, read,
  * and let go; nothing else in the file is kept.
  */
-function lapsIn(bytes: ArrayBuffer): LapFound[] {
+function lapsIn(bytes: ArrayBuffer, tally: ParseTally): LapFound[] {
   const laps: LapFound[] = [];
   let activities = 0;
   // The lap being read. A total's path and a trackpoint's run through
   // their lap's, so one is always open by the time either arrives.
   let lap: LapFound;
-  readXml(bytes, "tcx", {
-    open(path, attributes) {
-      if (isAt(path, ACTIVITY)) activities += 1;
-      if (activities !== 1) return false;
-      if (isAt(path, LAP)) {
-        if (laps.length >= MAX_TCX_LAPS) {
-          throw new RunParseError(
-            `tcx: more than ${String(MAX_TCX_LAPS)} laps`,
-          );
+  readXml(
+    bytes,
+    "tcx",
+    {
+      open(path, attributes) {
+        if (isAt(path, ACTIVITY)) activities += 1;
+        if (activities !== 1) return false;
+        if (isAt(path, LAP)) {
+          if (laps.length >= MAX_TCX_LAPS) {
+            throw new RunParseError(
+              `tcx: more than ${String(MAX_TCX_LAPS)} laps`,
+            );
+          }
+          lap = {
+            startTime: attributes.StartTime,
+            seconds: [],
+            metres: [],
+            position: undefined,
+            altitudes: [],
+          };
+          laps.push(lap);
         }
-        lap = {
-          startTime: attributes.StartTime,
-          seconds: [],
-          metres: [],
-          position: undefined,
-          altitudes: [],
-        };
-        laps.push(lap);
-      }
-      return (
-        isAt(path, TRACKPOINT) ||
-        isAt(path, LAP_SECONDS) ||
-        isAt(path, LAP_METRES)
-      );
+        return (
+          isAt(path, TRACKPOINT) ||
+          isAt(path, LAP_SECONDS) ||
+          isAt(path, LAP_METRES)
+        );
+      },
+      value(path, node) {
+        if (isAt(path, LAP_SECONDS)) lap.seconds.push(node);
+        else if (isAt(path, LAP_METRES)) lap.metres.push(node);
+        else {
+          lap.position ??= positionOf(node);
+          const altitude = readNumber(child(node, "AltitudeMeters"));
+          lap.altitudes.push(...present(altitude));
+        }
+      },
     },
-    value(path, node) {
-      if (isAt(path, LAP_SECONDS)) lap.seconds.push(node);
-      else if (isAt(path, LAP_METRES)) lap.metres.push(node);
-      else {
-        lap.position ??= positionOf(node);
-        const altitude = readNumber(child(node, "AltitudeMeters"));
-        lap.altitudes.push(...present(altitude));
-      }
-    },
-  });
+    tally,
+  );
   return laps;
 }
 
@@ -205,10 +210,10 @@ function elapsedSeconds(
 
 export const tcxSource: RunSource = {
   kind: "tcx",
-  async parse(bytes: ArrayBuffer): Promise<RunDraft> {
+  async parse(bytes: ArrayBuffer, tally: ParseTally = {}): Promise<RunDraft> {
     // The reader is synchronous; see gpx.ts for why this stays async.
     await Promise.resolve();
-    const laps = lapsIn(bytes);
+    const laps = lapsIn(bytes, tally);
     const firstLap = laps[0];
     if (firstLap === undefined) {
       throw new RunParseError("tcx: no Lap element found", {

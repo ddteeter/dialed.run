@@ -26,6 +26,7 @@ import {
   inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
+  unlogged,
   weatherLater,
 } from "../queue-fakes";
 import { beforeNextWriteBatch } from "../before-write-batch";
@@ -57,6 +58,7 @@ async function deliver(body: unknown): Promise<void> {
     runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
+    logParse: unlogged,
   });
 }
 

@@ -42,6 +42,7 @@ import {
   inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
+  unlogged,
   weatherLater,
 } from "../queue-fakes";
 import { beforeEachWriteBatch } from "../before-write-batch";
@@ -249,6 +250,7 @@ function deps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps {
     runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
+    logParse: unlogged,
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunDraft } from "../../src/lib/contracts";
+import type { ParseTally, RunDraft } from "../../src/lib/contracts";
 import {
   PAUSE_GAP_S,
   STOPPED_SPEED_MPS,
@@ -14,6 +14,7 @@ import {
 } from "../../src/modules/runs/parsers/shared";
 import { MAX_XML_NODES } from "../../src/modules/runs/parsers/xml-events";
 import pausedClimbGpx from "./fixtures/paused-climb.gpx?raw";
+import { nodesIn } from "./xml-nodes";
 
 /**
  * Every way a GPX file can be wrong.
@@ -426,13 +427,6 @@ describe("gpx: the climb (D-111)", () => {
   });
 });
 
-/**
-The tags and attributes a text holds, as the budget counts them.
-*/
-function nodesIn(text: string): number {
-  return text.split("<").length - 1 + (text.split("=").length - 1);
-}
-
 const EMPTY_TRACK = gpxWith("<trkseg></trkseg>");
 const OVER_THE_BUDGET = `gpx: more than ${String(MAX_XML_NODES)} tags and attributes`;
 
@@ -455,7 +449,26 @@ describe("gpx: the tag and attribute budget (SA-M29, SA-L23)", () => {
     expect(nodesIn(fileOfNodes(26, '<a b="1"/>'))).toBe(26);
   });
 
-  it("refuses a file of tags over the budget before parsing it", async () => {
+  it("tells the tally every tag and attribute it read", async () => {
+    const text = gpxWith(
+      `<trkseg>${point(44.98, START)}${point(45, LATER)}</trkseg>`,
+    );
+    const tally: ParseTally = {};
+    await gpxSource.parse(bytesOf(text), tally);
+    // gpx and its two attributes, trk, name and trkseg; then two points,
+    // each a trkpt, its two attributes and a time.
+    expect(tally.nodes).toBe(nodesIn(text));
+    expect(tally.nodes).toBe(14);
+  });
+
+  it("tells the tally how far it read when the file is refused", async () => {
+    const tally: ParseTally = {};
+    const over = bytesOf(fileOfNodes(MAX_XML_NODES + 1));
+    await expect(gpxSource.parse(over, tally)).rejects.toThrow(RunParseError);
+    expect(tally.nodes).toBe(MAX_XML_NODES + 1);
+  });
+
+  it("refuses a file of tags over the budget", async () => {
     expect(await reasonFor(fileOfNodes(MAX_XML_NODES + 1))).toBe(
       OVER_THE_BUDGET,
     );

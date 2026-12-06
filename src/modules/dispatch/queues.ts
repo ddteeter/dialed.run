@@ -49,6 +49,9 @@ export async function handleQueueBatch(
         oweFileDelete: oweImportFileDeleteInCore,
         runnerTimeZone: (userId) => runnerTimeZone(coreDb(), userId),
         attachObservation,
+        logParse: (line) => {
+          console.log(line);
+        },
       });
       break;
     }

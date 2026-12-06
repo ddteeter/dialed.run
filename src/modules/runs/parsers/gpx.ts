@@ -10,7 +10,7 @@
  * fakes points, which we treat as malformed rather than guess at intent).
  */
 import { runDraftSchema } from "../../../lib/contracts";
-import type { RunDraft, RunSource } from "../../../lib/contracts";
+import type { ParseTally, RunDraft, RunSource } from "../../../lib/contracts";
 import {
   RunParseError,
   elevationGainMeters,
@@ -75,24 +75,29 @@ const TRACK_POINT = [...SEGMENT, "trkpt"] as const;
  * time. A point is built whole and read by `parseTrackPoint`, then let
  * go; nothing else in the file is kept.
  */
-function segmentsIn(bytes: ArrayBuffer): TrackPoint[][] {
+function segmentsIn(bytes: ArrayBuffer, tally: ParseTally): TrackPoint[][] {
   const segments: TrackPoint[][] = [];
   // The segment being read. A track point's path runs through its
   // segment's, so one is always open by the time a point arrives.
   let segment: TrackPoint[];
-  readXml(bytes, "gpx", {
-    open(path) {
-      if (isAt(path, SEGMENT)) {
-        segment = [];
-        segments.push(segment);
-      }
-      return isAt(path, TRACK_POINT);
+  readXml(
+    bytes,
+    "gpx",
+    {
+      open(path) {
+        if (isAt(path, SEGMENT)) {
+          segment = [];
+          segments.push(segment);
+        }
+        return isAt(path, TRACK_POINT);
+      },
+      value(_path, node) {
+        const point = parseTrackPoint(node);
+        if (point !== undefined) segment.push(point);
+      },
     },
-    value(_path, node) {
-      const point = parseTrackPoint(node);
-      if (point !== undefined) segment.push(point);
-    },
-  });
+    tally,
+  );
   return segments;
 }
 
@@ -161,12 +166,12 @@ function totalDistanceMeters(points: readonly TrackPoint[]): number {
 // fallow-ignore-next-line code-duplication -- the RunSource preamble both XML parsers share; what follows it -- track points versus laps -- is entirely different
 export const gpxSource: RunSource = {
   kind: "gpx",
-  async parse(bytes: ArrayBuffer): Promise<RunDraft> {
+  async parse(bytes: ArrayBuffer, tally: ParseTally = {}): Promise<RunDraft> {
     // The reader is synchronous; the await keeps this a genuine async fn
     // matching the RunSource contract shared with FIT (which does await
     // internally) rather than a sync function wearing a Promise.
     await Promise.resolve();
-    const segments = segmentsIn(bytes);
+    const segments = segmentsIn(bytes, tally);
     const points = segments.flat();
     if (points.length < 2)
       throw new RunParseError("gpx: fewer than 2 track points with time", {
