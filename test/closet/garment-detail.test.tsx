@@ -16,6 +16,7 @@ import {
   createItem,
   getItemDetailWithPairs,
 } from "../../src/modules/closet/service";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * Garment detail's first paint, from a real stored row: what the server
@@ -52,6 +53,7 @@ async function renderedMarkup(isRetired = false): Promise<string> {
         remove={vi.fn()}
         uploadPhoto={vi.fn()}
         removePhoto={vi.fn()}
+        renderPhotoStep={keepAsPicked}
       />
     ),
   });

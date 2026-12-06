@@ -13,6 +13,7 @@ import { GarmentDetail } from "../../src/modules/closet/components/GarmentDetail
 import type { LinkDetail } from "../../src/modules/closet/garment-link";
 import type { WardrobeItemRow } from "../../src/modules/closet/service";
 import { expectTheColumn } from "../ui/the-column";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * Garment detail against a fully populated row — every column carrying a
@@ -87,6 +88,7 @@ function populated(uploadPhoto = vi.fn()): ReactElement {
       remove={vi.fn()}
       uploadPhoto={uploadPhoto}
       removePhoto={vi.fn()}
+      renderPhotoStep={keepAsPicked}
     />
   );
 }
@@ -101,6 +103,7 @@ function withVisibility(visibility: typeof item.visibility): ReactElement {
       remove={vi.fn()}
       uploadPhoto={vi.fn()}
       removePhoto={vi.fn()}
+      renderPhotoStep={keepAsPicked}
       photoChecking={<p>checking notice</p>}
     />
   );
@@ -147,6 +150,7 @@ function linked(
       remove={vi.fn()}
       uploadPhoto={vi.fn()}
       removePhoto={vi.fn()}
+      renderPhotoStep={keepAsPicked}
     />
   );
 }
@@ -312,6 +316,7 @@ function words(
       remove={vi.fn()}
       uploadPhoto={vi.fn()}
       removePhoto={vi.fn()}
+      renderPhotoStep={keepAsPicked}
     />
   );
 }
@@ -479,6 +484,7 @@ function withCorrection(
       remove={vi.fn()}
       uploadPhoto={vi.fn()}
       removePhoto={vi.fn()}
+      renderPhotoStep={keepAsPicked}
       correction={actions}
     />
   );

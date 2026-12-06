@@ -206,10 +206,9 @@ interface AttachKitProps {
   }) => Promise<{ key: string } | { refusal: string }>;
   /**
    * W3's step between picking a photo and keeping it — a render slot,
-   * because this module may not reach `modules/safety`. Absent, a picked
-   * photo is kept as it is.
+   * because this module may not reach `modules/safety`.
    */
-  renderPhotoStep?: PhotoStep | undefined;
+  renderPhotoStep: PhotoStep;
   /**
    * F in a sheet, for a runner whose closet is empty (Round 22 Coverage,
    * #1106): the route's, because this module may not reach the closet's.

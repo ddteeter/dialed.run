@@ -11,6 +11,7 @@ import { DENIED_LINK } from "../../src/modules/closet/link-copy";
 import { SECONDARY_PILL } from "../../src/ui";
 import type { LinkRead } from "../../src/modules/enrichment/link-reads";
 import { withBell } from "../modules/feed-fixtures";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * The closet's add, link first (Design 390.1): the first step's paste and
@@ -45,6 +46,7 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
         photo: {
           upload: () => Promise.resolve({ ok: true }),
           remove: () => Promise.resolve(),
+          renderStep: keepAsPicked,
         },
       }}
     />,
@@ -385,6 +387,7 @@ function renderInSheet(isInSheet: boolean) {
           photo: {
             upload: () => Promise.resolve({ ok: true }),
             remove: () => Promise.resolve(),
+            renderStep: keepAsPicked,
           },
         }}
       />,

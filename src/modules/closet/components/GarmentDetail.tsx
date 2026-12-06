@@ -482,7 +482,7 @@ type GarmentDetailProps = Readonly<{
    * W3's blur, composed by the route: a garment photo is a photo, and a
    * face in it is somebody's face whatever screen it was taken on.
    */
-  renderPhotoStep?: PhotoStep | undefined;
+  renderPhotoStep: PhotoStep;
   /**
    * R-69's "being checked" band (round 27 #21), composed by the route
    * because its copy is safety's and this module may not import it. Shown

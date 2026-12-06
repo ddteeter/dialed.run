@@ -19,9 +19,6 @@ import { useReturnFocus } from "./use-return-focus";
  * the bytes that should actually be used. Those, and never the picked
  * ones, reach `onReady`.
  *
- * Absent a step, a picked file is ready as it is, which is what the tests
- * of everything else on these screens want.
- *
  * One at a time: the step is a screen, and two of them at once is not a
  * thing a runner can answer.
  */
@@ -29,7 +26,7 @@ export function usePhotoPick({
   renderPhotoStep,
   onReady,
 }: {
-  renderPhotoStep: PhotoStep | undefined;
+  renderPhotoStep: PhotoStep;
   onReady: (file: File) => void;
 }): {
   /**
@@ -90,10 +87,6 @@ export function usePhotoPick({
     stepping: isOpen,
     wellRef: returnFocus.ref,
     pick: (file) => {
-      if (renderPhotoStep === undefined) {
-        onReady(file);
-        return;
-      }
       setPending({ file, step: renderPhotoStep, open: true });
     },
     // W3 is a sheet over the screen that picked the photo (round 28 #5:

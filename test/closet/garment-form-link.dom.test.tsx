@@ -13,6 +13,7 @@ import type {
   LinkFill,
   ReadState,
 } from "../../src/modules/enrichment/link-reads";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * F opened from a pasted link (Design 390.2–390.3): what the read fills,
@@ -123,6 +124,7 @@ function renderLinked(
       photo={{
         upload: () => Promise.resolve({ ok: true }),
         remove: () => Promise.resolve(),
+        renderStep: keepAsPicked,
       }}
       initial={{ productUrl: LINK }}
       link={opened}

@@ -14,6 +14,7 @@ import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { BAND_PILL, BAND_SECONDARY_PILL, DURATION } from "../../src/ui";
 import { ulidSchema } from "../../src/lib/ids";
+import { keepAsPicked } from "../photo-steps";
 
 /**
  * F's photo well (round 22, items 8 and 17): the last thing before the
@@ -62,7 +63,12 @@ function renderForm({
       submitLabel="Save"
       pendingLabel="Saving"
       successMessage="Saved."
-      photo={{ upload: uploadPhoto, remove: removePhoto, ...shown }}
+      photo={{
+        upload: uploadPhoto,
+        remove: removePhoto,
+        renderStep: keepAsPicked,
+        ...shown,
+      }}
       initial={{ name: "Harrier" }}
       {...overrides}
     />
@@ -197,7 +203,7 @@ describe("GarmentForm: a picked photo", () => {
   });
 
   it("opens no step when the picker is dismissed", () => {
-    const step = vi.fn<NonNullable<Photo["renderStep"]>>();
+    const step = vi.fn<Photo["renderStep"]>();
     renderForm({ photo: { renderStep: step } });
 
     fileInput().dispatchEvent(new Event("change", { bubbles: true }));
