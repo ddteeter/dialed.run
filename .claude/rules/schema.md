@@ -26,6 +26,11 @@ applies by what a change _does_:
 If a change is additive _and_ another lane is likely to want the same column,
 still say so in the PR — one migration beats four.
 
+**A new table needs a way out.** Its rows leave by a delete somewhere in
+`src/` (a sweep, the purge, a helper such as `deletedBefore`), or it gets a
+`KEPT` row with the reason in `test/architecture/tables-leave.node.test.ts`
+(design 340). That test fails a table with neither.
+
 When a change requires stopping: stop that part, write the proposed change as
 a short note in your design doc, and **ask in the turn** — what it is, what it
 costs, what you recommend (root CLAUDE.md, "Stop means ask").
