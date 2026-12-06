@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -17,6 +18,7 @@ import {
   closetHeading,
   closetScreen,
 } from "../../src/modules/closet/components/ClosetGrid";
+import { ClosetSortControl } from "../../src/modules/closet/components/ClosetSort";
 import {
   closetSearch,
   type ClosetSearch,
@@ -1744,6 +1746,30 @@ describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
 
   it("sends the sort once, from its select, and nothing for an unset filter", async () => {
     await grid({ group: "tops", sort: "dialed", type: undefined });
+    const form = screen.getByLabelText("Sort:").closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect([...new FormData(form)]).toStrictEqual([
+      ["sort", "dialed"],
+      ["group", "tops"],
+    ]);
+  });
+
+  it("marks Group selected in the server's HTML when no sort is set", () => {
+    // What a page shows before hydration, and what the transcripts read.
+    const html = renderToString(
+      <ClosetSortControl search={{}} onSearch={undefined} />,
+    );
+    expect(html).toMatch(/<option value="" selected="">Group<\/option>/u);
+    expect(html).toMatch(/<option value="dialed">Most dialed<\/option>/u);
+  });
+
+  it("sends nothing for a filter the search holds as unset", () => {
+    render(
+      <ClosetSortControl
+        search={{ group: "tops", type: undefined, sort: "dialed" }}
+        onSearch={undefined}
+      />,
+    );
     const form = screen.getByLabelText("Sort:").closest("form");
     if (form === null) throw new Error("no sort form");
     expect([...new FormData(form)]).toStrictEqual([
