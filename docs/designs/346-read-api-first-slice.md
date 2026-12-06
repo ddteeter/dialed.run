@@ -796,13 +796,14 @@ Settled by the owner, 2026-12-06 (recorded on #438):
    screens' token lists, `ACCOUNT_UNAVAILABLE`'s title, and the reopen
    email's line that tokens work again) are added to #1655.
 
+Settled by Round 70 (2026-12-06): every string #1655 listed, and the Account
+row ("API tokens" after Password, before Sign out everywhere; value "2 LIVE ›"
+or "None ›"). The owner accepted the copy as proposed. The words are in
+`docs/design-deltas/round-70.md`; build them word for word.
+
 Still open:
 
-1. **Where the Account row sits.** Round 30 put tokens "below Strava";
-   Strava has since moved to Settings' Connections row. _Recommend:_ a
-   row on Account opening the `tokens` section, asked in the #1655
-   comment.
-2. **Overlap.** PR 3 touches `account`, `onboarding`, `email`, `ops`;
+1. **Overlap.** PR 3 touches `account`, `onboarding`, `email`, `ops`;
    PR 4 touches `auth` components, `account/verification` and
    `feed/public-web`; PR 5 touches `runs/run-conditions.ts` and
    `lib/contracts/temperature.ts`; PR 2 touches `server.ts` and
