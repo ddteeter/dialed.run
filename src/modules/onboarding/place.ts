@@ -1,4 +1,8 @@
-import type { CityLookup, FoundPlace } from "../../lib/contracts/city-lookup";
+import type {
+  CityLookup,
+  FoundCity,
+  FoundPlace,
+} from "../../lib/contracts/city-lookup";
 import type { ResolvedPlace } from "../../lib/contracts";
 import { roundCoordinate } from "../../lib/coords";
 
@@ -16,9 +20,16 @@ import { roundCoordinate } from "../../lib/coords";
  */
 
 /**
-The shape of `modules/weather`'s `findCities`.
-*/
-export type CityFinder = (label: string) => Promise<readonly ResolvedPlace[]>;
+ * The shape of `modules/weather`'s `findCities`: the cities a label names,
+ * the ones in the time zone first, and whether more matched than it gives.
+ */
+export type CityFinder = (
+  label: string,
+  timeZone: string | undefined,
+) => Promise<{
+  readonly cities: readonly FoundCity[];
+  readonly hasMore: boolean;
+}>;
 
 /**
  * Finds the cities once, and reports a failure rather than swallowing it
@@ -31,25 +42,27 @@ export type CityFinder = (label: string) => Promise<readonly ResolvedPlace[]>;
  */
 export async function lookUpCity({
   label,
+  timeZone,
   finder,
   stamp,
   report,
   userId,
 }: Readonly<{
   label: string;
+  timeZone: string | undefined;
   finder: CityFinder;
   stamp: (place: ResolvedPlace) => Promise<string>;
   report: (error: unknown, context: Record<string, string>) => void;
   userId: string;
 }>): Promise<CityLookup> {
   try {
-    const cities = await finder(label);
+    const { cities, hasMore } = await finder(label, timeZone);
     const [first, ...rest] = await Promise.all(
       cities.map((found) => stamped(found, stamp)),
     );
     return first === undefined
       ? { kind: "not-found" }
-      : { kind: "found", places: [first, ...rest] };
+      : { kind: "found", places: [first, ...rest], hasMore };
   } catch (error: unknown) {
     // Context to act on, never the label: a typed place is the runner's
     // own words about where they live.
@@ -63,7 +76,7 @@ export async function lookUpCity({
  * names the place exactly as the writers will parse it.
  */
 async function stamped(
-  found: ResolvedPlace,
+  found: FoundCity,
   stamp: (place: ResolvedPlace) => Promise<string>,
 ): Promise<FoundPlace> {
   const place = {
@@ -71,5 +84,5 @@ async function stamped(
     lat: roundCoordinate(found.lat),
     lng: roundCoordinate(found.lng),
   };
-  return { ...place, stamp: await stamp(place) };
+  return { ...place, parts: found.parts, stamp: await stamp(place) };
 }

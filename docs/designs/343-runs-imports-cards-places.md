@@ -47,13 +47,18 @@ the city's own names. The cities stay in the weather DB for now (owner,
 data set, and the move is a reload. `scripts/load-cities.ts` writes
 batched `INSERT OR REPLACE` files stamped with the load's time, and a last
 file that deletes every row an earlier load left, so re-running is harmless
-(law 1). `weather`'s `findCities(label)` reads `city, region, country` from
-the typed text and filters in SQL through `weatherDb()`: the name key
-exactly, and the region or country (by name, or by code) when typed. It
-returns five at most, the cities it is the own name of first ("Portland"
-before Sandusky, OH, once called that), each group most populous first.
-Find then offers those candidates, and Use this saves the chosen one under
-the name built from the fields (US regions as postal codes). Visual
+(law 1). `weather`'s `findCities(label, timeZone)` reads `city, region,
+country` from the typed text and filters in SQL through `weatherDb()`: the
+name key exactly, and the region or country (by name, or by code) when
+typed. It returns five at most, and whether a sixth matched. The cities
+it is the own name of come first ("Portland" before Sandusky, OH, once
+called that). Within each group, the cities in the browser's time zone
+come first, then the most populous (Round 70 · 410, #1654). The zone is
+`Intl`'s, which CityFinder sends with the label (`lib/dates`'
+`deviceTimeZone`). It is compared with GeoNames' zone for each city, in
+`cities.time_zone`, and never kept. Find then offers those candidates as
+the ruling draws them, and Use this saves the chosen one under the name
+built from the fields (US regions as postal codes). Visual
 Crossing's `resolvePlace`, `resolvePlaceFor` and `placeNameOf` go. No
 provider call, so no weather budget is spent.
 
@@ -64,14 +69,17 @@ invariants after every step, a pinned seed and `numRuns` 20.
 
 ## Contract touches
 
-- Schema: **two additive tables**, `cities` and `city_names`, in weather
+- Schema: **two additive tables**, `cities` (with GeoNames' `time_zone`)
+  and `city_names`, in weather
   `0002_add_cities` (coordinator, 12-06), with `KEPT` rows in
   `tables-leave.node.test.ts` (reference data, replaced by a reload) and
   owner rows in `eslint/table-owners.ts` (coordinator's yes, 12-06).
 - `CityLookup` (`lib/contracts/city-lookup.ts`): `found` carries `places`,
-  one to five candidates, each a `FoundPlace` of the old shape (address,
-  coordinates, stamp), so O1's form and Your conditions are unchanged. One
-  field, `ui/CityFinder`, on both.
+  one to five candidates, and `hasMore`. Each is a `FoundPlace`: the old
+  address, coordinates and stamp, plus `parts` (city, region, country) for
+  a row. `cityLookupInput` takes an optional `timeZone`. O1's form and Your
+  conditions pass all of it through unchanged. One field, `ui/CityFinder`,
+  on both.
 - Bindings: **none** (`MEDIA` exists). Dev dependencies: `@fast-check/vitest`.
 - Notices: GeoNames, Noto fonts and Noto Emoji in
   `docs/legal/third-party-notices.md` (shown on `/open-source`). The owner reads
@@ -99,14 +107,16 @@ invariants after every step, a pinned seed and `numRuns` 20.
 
 ## Issues
 
-- Closes: #918 (items 1–2), #966, #967, #549.
+- Closes: #918 (items 1–2), #966, #967, #549, #1654.
 - Opens: the GPX/TCX cap raise and gzip (#918 items 3–4, after a production
   CPU figure). Outbox model test if #549 earns it.
 
 ## Open questions
 
-- Design (to the coordinator): how Find shows several candidates. **Built
-  as a marked guess** (Design 410, #1654): up to five rows in
-  CityFinder's existing result band, each a Use this.
+- Design (to the coordinator): how Find shows several candidates.
+  **Answered in Round 70 · 410 (#1654)** and built as drawn. What the board
+  leaves out is in `docs/design-deltas/343-runs-imports-cards-places.md`.
 - #967 needed no edit to `onboarding/components/CalibrateForm.tsx` or
-  `ConditionsTab.tsx`: `FoundPlace` kept its shape.
+  `ConditionsTab.tsx`. `FoundPlace` gained `parts` and the answer gained
+  `hasMore`, and both pass through those files untouched; only their
+  tests' fixtures moved.

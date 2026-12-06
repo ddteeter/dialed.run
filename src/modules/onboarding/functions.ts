@@ -221,6 +221,7 @@ export const lookUpCityFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     return lookUpCity({
       label: data.label,
+      timeZone: data.timeZone,
       finder: findCities,
       stamp: placeStampsFromEnv().stamp,
       report: captureException,

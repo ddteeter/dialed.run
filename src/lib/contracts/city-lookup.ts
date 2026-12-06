@@ -12,22 +12,44 @@ import type { ResolvedPlace } from "./weather";
  */
 
 /**
- * A city Find offers: where it is, its name as the profile keeps it, and
- * the stamp Use this hands back so the place is saved as Find named it.
+ * A city's name in the parts a row of several reads (Design 410, #1654):
+ * the city in bold, then "Region · Country". The region is absent where
+ * the city has none, or it is the city's own name.
  */
-export type FoundPlace = ResolvedPlace & { stamp: string };
+export interface CityParts {
+  readonly city: string;
+  readonly region: string | undefined;
+  readonly country: string;
+}
+
+/**
+ * A city Find found: where it is, its name as the profile keeps it, and
+ * that name in parts.
+ */
+export type FoundCity = ResolvedPlace & { parts: CityParts };
+
+/**
+ * A city Find offers: a city found, and the stamp Use this hands back so
+ * the place is saved as Find named it.
+ */
+export type FoundPlace = FoundCity & { stamp: string };
 
 /**
  * What Find came to. Three answers, because the field does three different
  * things with them:
  *
- * - `found` — the cities the typed place could be, most populous first
- *   (#967): one to five, each "Weather for {address}" with Use this;
+ * - `found` — the cities the typed place could be (#967), one to five, in
+ *   Find's order (Design 410), each with its own Use this; `hasMore` when a
+ *   sixth matched too;
  * - `not-found` — a field message: the fix is in the field;
  * - `unavailable` — the lookup itself failed, the `NOT FOUND YET` band.
  */
 export type CityLookup =
-  | { kind: "found"; places: readonly [FoundPlace, ...FoundPlace[]] }
+  | {
+      kind: "found";
+      places: readonly [FoundPlace, ...FoundPlace[]];
+      hasMore: boolean;
+    }
   | { kind: "not-found" }
   | { kind: "unavailable" };
 
@@ -35,6 +57,10 @@ export type CityLookup =
  * What Find sends, and the one field message it can fail with before it
  * asks. Error copy lives in the schema (§Forms & failure), so the field
  * and the server read the same sentence.
+ *
+ * `timeZone` is the browser's (`Intl`'s), so the cities in it come first
+ * (Design 410); absent, Find orders by population alone. It is only
+ * compared with each city's zone, never kept.
  */
 export const cityLookupInput = z.object({
   label: z
@@ -42,6 +68,7 @@ export const cityLookupInput = z.object({
     .trim()
     .min(1, { message: "Type the city you run in." })
     .max(120),
+  timeZone: z.string().max(64).optional(),
 });
 
 /**

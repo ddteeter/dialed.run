@@ -35,7 +35,8 @@
      failure: every file replaces what it writes, and the last file, which
      deletes the rows an earlier load left, runs only once the rest have.
   3. Check: `npx wrangler d1 execute dialed-weather --remote --command "SELECT count(*) FROM cities"`
-     is about 172,000, and Find for `Portland` offers Portland, OR first.
+     is about 172,000. Then, from a browser on US Pacific time, Find for
+     `Portland` offers Portland, OR first and says more places match.
 
 #### Platform checks at the first deploy
 

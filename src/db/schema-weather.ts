@@ -129,6 +129,10 @@ export const cities = /*#__PURE__*/ sqliteTable("cities", {
   lat: real("lat").notNull(),
   lng: real("lng").notNull(),
   population: integer("population").notNull(),
+  // The city's IANA time zone, GeoNames' own: Find offers the cities in
+  // the browser's zone before the rest (Design 410, #1654). Absent where
+  // GeoNames gives none.
+  timeZone: text("time_zone"),
   loadedAt: integer("loaded_at").notNull(),
 });
 

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 
 import { cityLookupInput, cityNotFound } from "../lib/contracts/city-lookup";
 import type { CityLookup, FoundPlace } from "../lib/contracts/city-lookup";
+import { deviceTimeZone } from "../lib/dates";
 import { chipPlaceName } from "../lib/place-name";
 import { Drawn } from "./heard-once";
 import {
@@ -45,18 +46,23 @@ function weatherFor(place: string): string {
 
 /**
  * What the status region says for what Find found: one city is "Weather
- * for {city}."; several, how many and that each has its own Use this
- * (#967; a marked guess until Design 410, #1654; the owner's words,
- * 2026-12-06).
+ * for {city}."; several, how many and that each has its own Use this;
+ * more than Find offers, that there are more and what narrows them
+ * (#967, Design 410 #1654; the owner's words, 2026-12-06).
  */
-function foundSaid(places: readonly FoundPlace[]): string {
+function foundSaid(places: readonly FoundPlace[], hasMore: boolean): string {
   const [only] = places;
+  if (hasMore) {
+    return `More than ${String(places.length)} places match. Pick yours, or add a state or country.`;
+  }
   return only !== undefined && places.length === 1
     ? weatherFor(chipPlaceName(only.address))
     : `${String(places.length)} places match. Pick yours.`;
 }
 
-type LookUp = (input: { data: { label: string } }) => Promise<CityLookup>;
+type LookUp = (input: {
+  data: { label: string; timeZone?: string | undefined };
+}) => Promise<CityLookup>;
 
 /**
  * The typed city, found and confirmed before it is used (round 26 #12):
@@ -130,7 +136,7 @@ export function CityFinder({
   saying?: string | undefined;
 }>): JSX.Element {
   const [isFinding, setIsFinding] = useState(false);
-  const [found, setFound] = useState<readonly FoundPlace[]>();
+  const [found, setFound] = useState<Found>();
   const [message, setMessage] = useState<string>();
   const [hasFailed, setHasFailed] = useState(false);
 
@@ -155,7 +161,11 @@ export function CityFinder({
     setFound(undefined);
     setMessage(undefined);
     setHasFailed(false);
-    const parsed = cityLookupInput.safeParse({ label: value });
+    // The browser's zone, so the cities in it come first (Design 410).
+    const parsed = cityLookupInput.safeParse({
+      label: value,
+      timeZone: deviceTimeZone(),
+    });
     if (!parsed.success) {
       // One field, so one issue: the schema's own sentence for it.
       for (const issue of parsed.error.issues) say(issue.message);
@@ -174,8 +184,8 @@ export function CityFinder({
     }
     setIsFinding(false);
     if (answer.kind === "found") {
-      setFound(answer.places);
-      announce(foundSaid(answer.places));
+      setFound({ places: answer.places, hasMore: answer.hasMore });
+      announce(foundSaid(answer.places, answer.hasMore));
     } else if (answer.kind === "not-found") {
       say(cityNotFound(parsed.data.label));
     } else {
@@ -252,7 +262,7 @@ export function CityFinder({
       </div>
       {found === undefined ? undefined : (
         <ResolvedCard
-          places={found}
+          found={found}
           using={using}
           onUse={onUse}
           saying={saying}
@@ -276,23 +286,39 @@ export function CityFinder({
 }
 
 /**
+What Find found: the cities it offers, and whether more matched.
+*/
+interface Found {
+  readonly places: readonly FoundPlace[];
+  readonly hasMore: boolean;
+}
+
+/**
+What the cards under Find share: whether a save is in flight, and what
+pressing a city's Use this does.
+*/
+interface Choosing {
+  readonly using: boolean;
+  readonly onUse: (place: FoundPlace) => void;
+}
+
+/**
  * What Find found, with Use this: nothing is saved until it is pressed
- * (round 26 #12). One city is one sentence and its Use this; several are
- * a list of them, most populous first (#967; a marked guess until Design
- * 410, #1654). Named as the chip it turns into names it (R58·294); what
- * Use this hands on is still Find's own string.
+ * (round 26 #12). One city is one sentence and its Use this. Several are
+ * rows in Find's order, each the city's name and its own Use this, and
+ * under them how to narrow the list: when more matched than Find offers,
+ * a state or country (Design 410, #1654; the owner accepted the words,
+ * 2026-12-06).
  */
 function ResolvedCard({
-  places,
+  found,
   using,
   onUse,
   saying,
-}: Readonly<{
-  places: readonly FoundPlace[];
-  using: boolean;
-  onUse: (place: FoundPlace) => void;
-  saying: string | undefined;
-}>): JSX.Element {
+}: Readonly<
+  Choosing & { found: Found; saying: string | undefined }
+>): JSX.Element {
+  const { places, hasMore } = found;
   const [only] = places;
   return (
     <div
@@ -300,28 +326,24 @@ function ResolvedCard({
       className="flex flex-col gap-3 rounded-card border border-hairline bg-ground p-4"
     >
       {only !== undefined && places.length === 1 ? (
-        <FoundRow
+        <FoundSentence
           found={only}
           using={using}
           onUse={onUse}
           saying={saying}
-          hint={NOT_IT}
         />
       ) : (
         <>
           <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
-            {places.map((found) => (
-              <li key={found.stamp}>
-                <FoundRow
-                  found={found}
-                  using={using}
-                  onUse={onUse}
-                  saying={saying}
-                />
+            {places.map((place) => (
+              <li key={place.stamp}>
+                <FoundRow found={place} using={using} onUse={onUse} />
               </li>
             ))}
           </ul>
-          <span className="text-small text-quiet">{NOT_IT}</span>
+          <span data-part="narrow" className="text-small text-quiet">
+            {hasMore ? MORE_PLACES : NOT_IT}
+          </span>
         </>
       )}
     </div>
@@ -334,22 +356,25 @@ What Find says under what it found, for a place it did not offer.
 const NOT_IT = "Not it? Add more to the name.";
 
 /**
- * One city Find found: "Weather for {city}" and its Use this, and the
- * hint beside the button where there is one city.
+ * What Find says under the rows when more matched than it offers (Design
+ * 410, #1654; owner, 2026-12-06).
  */
-function FoundRow({
+const MORE_PLACES =
+  "More places match. Add a state or country, like “Portland, Maine”.";
+
+/**
+ * The one city Find found (round 26 #12; R58·294): "Weather for {city}",
+ * named as the chip it turns into names it, its Use this, and the hint
+ * beside the button. What Use this hands on is still Find's own string.
+ */
+function FoundSentence({
   found,
   using,
   onUse,
   saying,
-  hint,
-}: Readonly<{
-  found: FoundPlace;
-  using: boolean;
-  onUse: (place: FoundPlace) => void;
-  saying: string | undefined;
-  hint?: string;
-}>): JSX.Element {
+}: Readonly<
+  Choosing & { found: FoundPlace; saying: string | undefined }
+>): JSX.Element {
   const resolvedId = useId();
   const place = chipPlaceName(found.address);
   return (
@@ -365,29 +390,67 @@ function FoundRow({
         </Drawn>
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-part="use-this"
-          // "Use this" alone does not say what this is; the sentence
-          // above it does, so it is the button's description.
-          aria-describedby={resolvedId}
-          {...inFlight(using)}
-          onClick={() => {
-            onUse(found);
-          }}
-          className={`target cursor-pointer rounded-pill border-none bg-ink px-5 py-3 text-body font-bold text-ground ${INK_HOVER_CLASS}`}
-        >
-          <PendingLabel
-            label="Use this"
-            pendingLabel="Saving"
-            pending={using}
-          />
-        </button>
-        {hint === undefined ? undefined : (
-          <span className="text-small text-quiet">{hint}</span>
-        )}
+        <UseThis
+          found={found}
+          describedBy={resolvedId}
+          using={using}
+          onUse={onUse}
+        />
+        <span className="text-small text-quiet">{NOT_IT}</span>
       </div>
     </div>
+  );
+}
+
+/**
+ * One of several cities Find found (Design 410, #1654): the city's name
+ * in bold, then "Region · Country", and its own Use this.
+ */
+function FoundRow({
+  found,
+  using,
+  onUse,
+}: Readonly<Choosing & { found: FoundPlace }>): JSX.Element {
+  const nameId = useId();
+  const { city, region, country } = found.parts;
+  const area = region === undefined ? country : `${region} · ${country}`;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p id={nameId} className="m-0 text-body">
+        <strong>{city}</strong>{" "}
+        <span className="block text-small text-quiet">{area}</span>
+      </p>
+      <UseThis found={found} describedBy={nameId} using={using} onUse={onUse} />
+    </div>
+  );
+}
+
+/**
+ * Use this, for one city Find found. "Use this" alone does not say what
+ * this is; the city's name beside it does, so it is the button's
+ * description.
+ */
+function UseThis({
+  found,
+  describedBy,
+  using,
+  onUse,
+}: Readonly<
+  Choosing & { found: FoundPlace; describedBy: string }
+>): JSX.Element {
+  return (
+    <button
+      type="button"
+      data-part="use-this"
+      aria-describedby={describedBy}
+      {...inFlight(using)}
+      onClick={() => {
+        onUse(found);
+      }}
+      className={`target cursor-pointer rounded-pill border-none bg-ink px-5 py-3 text-body font-bold text-ground ${INK_HOVER_CLASS}`}
+    >
+      <PendingLabel label="Use this" pendingLabel="Saving" pending={using} />
+    </button>
   );
 }
 

@@ -33,9 +33,15 @@ const FOUND: CityLookup = {
       address: "Minneapolis, MN, United States",
       lat: 44.98,
       lng: -93.27,
+      parts: {
+        city: "Minneapolis",
+        region: "Minnesota",
+        country: "United States",
+      },
       stamp: "a-stamp",
     },
   ],
+  hasMore: false,
 };
 
 function renderForm(
@@ -243,7 +249,11 @@ describe("where you run: Find, then Use this (round 26 #12)", () => {
 
     expect(lookUpCity).toHaveBeenCalledTimes(1);
     expect(lookUpCity).toHaveBeenCalledWith({
-      data: { label: "Minneapolis" },
+      // With the browser's zone, which CityFinder sends (Design 410).
+      data: {
+        label: "Minneapolis",
+        timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
     });
     expect(save).not.toHaveBeenCalled();
   });
@@ -359,9 +369,15 @@ describe("where you run: Find, then Use this (round 26 #12)", () => {
               address: "Minneapolis, Hennepin County, Minnesota, United States",
               lat: 44.98,
               lng: -93.27,
+              parts: {
+                city: "Minneapolis",
+                region: "Minnesota",
+                country: "United States",
+              },
               stamp: "a-stamp",
             },
           ],
+          hasMore: false,
         }),
     });
     await user.type(screen.getByLabelText("Where you run"), "Minneapolis");

@@ -53,6 +53,7 @@ function line(fields: {
   country: string;
   region: string;
   population: string;
+  zone?: string;
 }): string {
   return [
     fields.id,
@@ -72,7 +73,7 @@ function line(fields: {
     fields.population,
     "",
     "",
-    "America/Los_Angeles",
+    fields.zone ?? "America/Los_Angeles",
     "2024-01-01",
   ].join("\t");
 }
@@ -121,6 +122,7 @@ describe("readCityLine", () => {
         lat: 45.52345,
         lng: -122.67621,
         population: 652_503,
+        timeZone: "America/Los_Angeles",
       },
       keys: new Map([
         ["pdx", false],
@@ -130,7 +132,7 @@ describe("readCityLine", () => {
     });
   });
 
-  it("leaves out a region GeoNames does not name, code and all", () => {
+  it("leaves out a region GeoNames does not name, code and all, and a time zone it gives none of", () => {
     const read = readCityLine(
       line({
         id: "1",
@@ -142,6 +144,7 @@ describe("readCityLine", () => {
         country: "DE",
         region: "00",
         population: "1000",
+        zone: "",
       }),
       REGIONS,
       COUNTRIES,
@@ -151,6 +154,7 @@ describe("readCityLine", () => {
       region: undefined,
       regionKey: undefined,
       country: "Germany",
+      timeZone: undefined,
     });
   });
 
@@ -222,8 +226,8 @@ describe("the SQL", () => {
         1,
       ),
     ).toStrictEqual([
-      "INSERT OR REPLACE INTO cities (id, name, region_code, region, region_key, country_code, country_code3, country, country_key, lat, lng, population, loaded_at) VALUES\n" +
-        "(5746545,'Portland',NULL,'Oregon','oregon','US','USA','United States','united states',45.52345,-122.67621,652503,99);",
+      "INSERT OR REPLACE INTO cities (id, name, region_code, region, region_key, country_code, country_code3, country, country_key, lat, lng, population, time_zone, loaded_at) VALUES\n" +
+        "(5746545,'Portland',NULL,'Oregon','oregon','US','USA','United States','united states',45.52345,-122.67621,652503,'America/Los_Angeles',99);",
     ]);
   });
 

@@ -11,6 +11,7 @@ CREATE TABLE `cities` (
 	`lat` real NOT NULL,
 	`lng` real NOT NULL,
 	`population` integer NOT NULL,
+	`time_zone` text,
 	`loaded_at` integer NOT NULL
 );
 --> statement-breakpoint

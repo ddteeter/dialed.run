@@ -102,6 +102,7 @@ export function readCityLine(
   const countryCode = fields[8];
   const regionCode = fields[10];
   const population = fields[14];
+  const timeZone = fields[17];
   const country = countries.get(countryCode ?? "");
   if (
     id === undefined ||
@@ -128,6 +129,7 @@ export function readCityLine(
       lat: Number(lat),
       lng: Number(lng),
       population: Number(population),
+      timeZone: timeZone === "" ? undefined : timeZone,
     },
     keys: nameKeys(name, asciiName, alternates),
   };

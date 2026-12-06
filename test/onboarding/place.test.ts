@@ -24,6 +24,7 @@ function lookUp(finder: CityFinder) {
     stamp,
     answer: lookUpCity({
       label: "Portland",
+      timeZone: "America/New_York",
       finder,
       stamp,
       report,
@@ -36,39 +37,60 @@ const OREGON = {
   lat: 45.52,
   lng: -122.68,
   address: "Portland, OR, United States",
+  parts: { city: "Portland", region: "Oregon", country: "United States" },
 };
 const MAINE = {
   lat: 43.66,
   lng: -70.26,
   address: "Portland, ME, United States",
+  parts: { city: "Portland", region: "Maine", country: "United States" },
+};
+const MINNEAPOLIS = {
+  city: "Minneapolis",
+  region: "Minnesota",
+  country: "United States",
 };
 
 describe("lookUpCity", () => {
-  it("answers found, with each city's name, where it is and its own stamp, in the finder's order", async () => {
-    const finder = vi.fn<CityFinder>(() => Promise.resolve([OREGON, MAINE]));
+  it("answers found, with each city's name, its parts, where it is and its own stamp, in the finder's order", async () => {
+    const finder = vi.fn<CityFinder>(() =>
+      Promise.resolve({ cities: [MAINE, OREGON], hasMore: false }),
+    );
     const { answer, report, stamp } = lookUp(finder);
 
     expect(await answer).toStrictEqual({
       kind: "found",
       places: [
-        { ...OREGON, stamp: "stamp of Portland, OR, United States" },
         { ...MAINE, stamp: "stamp of Portland, ME, United States" },
+        { ...OREGON, stamp: "stamp of Portland, OR, United States" },
       ],
+      hasMore: false,
     });
-    expect(finder).toHaveBeenCalledWith("Portland");
+    expect(finder).toHaveBeenCalledWith("Portland", "America/New_York");
     expect(stamp).toHaveBeenCalledTimes(2);
     expect(report).not.toHaveBeenCalled();
   });
 
+  it("says when more cities matched than the finder gave", async () => {
+    const { answer } = lookUp(() =>
+      Promise.resolve({ cities: [OREGON], hasMore: true }),
+    );
+    expect(await answer).toMatchObject({ kind: "found", hasMore: true });
+  });
+
   it("rounds each city's coordinates as a profile's are, and stamps the rounded place", async () => {
     const { answer, stamp } = lookUp(() =>
-      Promise.resolve([
-        {
-          lat: 44.9775,
-          lng: -93.2651,
-          address: "Minneapolis, MN, United States",
-        },
-      ]),
+      Promise.resolve({
+        cities: [
+          {
+            lat: 44.9775,
+            lng: -93.2651,
+            address: "Minneapolis, MN, United States",
+            parts: MINNEAPOLIS,
+          },
+        ],
+        hasMore: false,
+      }),
     );
 
     expect(await answer).toStrictEqual({
@@ -78,9 +100,11 @@ describe("lookUpCity", () => {
           address: "Minneapolis, MN, United States",
           lat: 44.98,
           lng: -93.27,
+          parts: MINNEAPOLIS,
           stamp: "stamp of Minneapolis, MN, United States",
         },
       ],
+      hasMore: false,
     });
     expect(stamp).toHaveBeenCalledWith({
       address: "Minneapolis, MN, United States",
@@ -90,7 +114,9 @@ describe("lookUpCity", () => {
   });
 
   it("answers not-found when no city matches, and stamps nothing", async () => {
-    const { answer, report, stamp } = lookUp(() => Promise.resolve([]));
+    const { answer, report, stamp } = lookUp(() =>
+      Promise.resolve({ cities: [], hasMore: false }),
+    );
     expect(await answer).toStrictEqual({ kind: "not-found" });
     expect(report).not.toHaveBeenCalled();
     expect(stamp).not.toHaveBeenCalled();
@@ -125,6 +151,24 @@ describe("cityLookupInput", () => {
     expect(cityLookupInput.safeParse({ label: "a".repeat(120) }).success).toBe(
       true,
     );
+  });
+
+  it("takes the browser's time zone, or none, bounded", () => {
+    expect(
+      cityLookupInput.parse({
+        label: "Portland",
+        timeZone: "America/New_York",
+      }),
+    ).toStrictEqual({ label: "Portland", timeZone: "America/New_York" });
+    expect(cityLookupInput.safeParse({ label: "Portland" }).success).toBe(true);
+    expect(
+      cityLookupInput.safeParse({ label: "P", timeZone: "a".repeat(65) })
+        .success,
+    ).toBe(false);
+    expect(
+      cityLookupInput.safeParse({ label: "P", timeZone: "a".repeat(64) })
+        .success,
+    ).toBe(true);
   });
 });
 

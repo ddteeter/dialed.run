@@ -26,8 +26,14 @@ const PORTLAND = { lat: 45.52, lng: -122.68 };
 const FOUND: CityLookup = {
   kind: "found",
   places: [
-    { address: "Portland, OR, United States", ...PORTLAND, stamp: "a-stamp" },
+    {
+      address: "Portland, OR, United States",
+      ...PORTLAND,
+      parts: { city: "Portland", region: "Oregon", country: "United States" },
+      stamp: "a-stamp",
+    },
   ],
+  hasMore: false,
 };
 // What Use this saves: the found place, with the stamp Find gave it.
 const SAVED: Place = {
@@ -262,7 +268,13 @@ describe("ConditionsTab: location denied", () => {
     await user.type(await screen.findByLabelText("Your city"), " Portland ");
     await user.click(screen.getByRole("button", { name: "Find" }));
     await screen.findByRole("button", { name: "Use this" });
-    expect(lookUpCity).toHaveBeenCalledWith({ data: { label: "Portland" } });
+    // With the browser's zone, which CityFinder sends (Design 410).
+    expect(lookUpCity).toHaveBeenCalledWith({
+      data: {
+        label: "Portland",
+        timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    });
     expect(saveCity).not.toHaveBeenCalled();
     // The tab's one region says "Weather for …", so the drawn copy is
     // hidden from a reader while it does: heard once (#1123).
@@ -315,9 +327,15 @@ describe("ConditionsTab: location denied", () => {
               {
                 address: "Portland, ME, United States",
                 ...maine,
+                parts: {
+                  city: "Portland",
+                  region: "Maine",
+                  country: "United States",
+                },
                 stamp: "a-stamp",
               },
             ],
+            hasMore: false,
           }),
         saveCity: ({ data }) => Promise.resolve(data),
       }),
@@ -355,9 +373,15 @@ describe("ConditionsTab: location denied", () => {
                 address,
                 lat: 44.98,
                 lng: -93.27,
+                parts: {
+                  city: "Minneapolis",
+                  region: "Minnesota",
+                  country: "United States",
+                },
                 stamp: "minneapolis-stamp",
               },
             ],
+            hasMore: false,
           }),
         saveCity,
       }),

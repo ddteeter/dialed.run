@@ -8,7 +8,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 
 import { cities, cityNames } from "../../db/schema-weather";
 import { weatherDb } from "../../env";
-import type { ResolvedPlace } from "../../lib/contracts";
+import type { CityParts, FoundCity } from "../../lib/contracts/city-lookup";
 import { normalizeIdentity } from "../../lib/normalize";
 
 /**
@@ -80,6 +80,17 @@ interface CityRow {
 }
 
 /**
+ * A region worth naming beside the city: not none, and not the city's
+ * own name ("Berlin, Berlin").
+ */
+function regionBeside(name: string, region: string | null): string | undefined {
+  return region === null ||
+    normalizeIdentity(region) === normalizeIdentity(name)
+    ? undefined
+    : region;
+}
+
+/**
  * A city's name as Find shows it and the profile keeps it: the city, its
  * region, its country. A US state is its postal code ("Portland, OR,
  * United States"), as runners there write it; elsewhere the region's
@@ -87,12 +98,28 @@ interface CityRow {
  * left out.
  */
 export function cityName(row: CityRow): string {
-  const region = row.countryCode === "US" ? row.regionCode : row.region;
-  const parts =
-    region === null || normalizeIdentity(region) === normalizeIdentity(row.name)
+  const region = regionBeside(
+    row.name,
+    row.countryCode === "US" ? row.regionCode : row.region,
+  );
+  return (
+    region === undefined
       ? [row.name, row.country]
-      : [row.name, region, row.country];
-  return parts.join(", ");
+      : [row.name, region, row.country]
+  ).join(", ");
+}
+
+/**
+ * A city's name in a row's parts (Design 410): the region by its name,
+ * a US state's too ("Maine", not "ME"), since the row has room for it,
+ * and left out as `cityName` leaves it out.
+ */
+export function cityParts(row: CityRow): CityParts {
+  return {
+    city: row.name,
+    region: regionBeside(row.name, row.region),
+    country: row.country,
+  };
 }
 
 /**
@@ -109,25 +136,61 @@ const FOUND_COLUMNS = {
 };
 
 /**
+ * What Find found: at most `CITY_CANDIDATES` cities, and whether more
+ * matched than it offers.
+ */
+export interface FoundCities {
+  readonly cities: readonly FoundCity[];
+  readonly hasMore: boolean;
+}
+
+/**
+ * Whether a city is in the browser's zone, as 1 or 0. A city with no zone
+ * compares as NULL, which would sort below 0, so it is 0. No zone sent is
+ * the empty string, which no city's zone is (the load writes none as
+ * NULL), so every city is 0 and population alone orders them.
+ */
+function inZone(timeZone = ""): SQL {
+  return sql`coalesce(${cities.timeZone} = ${timeZone}, 0)`;
+}
+
+/**
  * The cities a typed place names, at most `CITY_CANDIDATES`: every city
  * one of whose names is the typed city, in the typed region and country
- * when those were typed. The cities it is the own name of come first, then
- * those it is an alternate of, each most populous first. Nothing for a
- * place that names none. Matched in SQL through `city_names`' key.
+ * when those were typed. Matched in SQL through `city_names`' key.
+ *
+ * The order (Design 410, #1654): the cities it is the own name of before
+ * those it is an alternate of ("Portland" before Sandusky, OH, once
+ * called it; coordinator, 2026-12-06); within each, the ones in the
+ * browser's time zone first, then the most populous. One more row than
+ * Find offers says whether more matched. Nothing for a place that names
+ * none.
  */
-export async function findCities(label: string): Promise<ResolvedPlace[]> {
+export async function findCities(
+  label: string,
+  timeZone?: string,
+): Promise<FoundCities> {
   const typed = readTypedPlace(label);
-  if (typed.city === "") return [];
+  if (typed.city === "") return { cities: [], hasMore: false };
   const rows = await weatherDb()
     .select(FOUND_COLUMNS)
     .from(cityNames)
     .innerJoin(cities, eq(cities.id, cityNames.cityId))
     .where(and(eq(cityNames.key, typed.city), ...placeConditions(typed)))
-    .orderBy(desc(cityNames.isMain), desc(cities.population), asc(cities.id))
-    .limit(CITY_CANDIDATES);
-  return rows.map((row) => ({
-    address: cityName(row),
-    lat: row.lat,
-    lng: row.lng,
-  }));
+    .orderBy(
+      desc(cityNames.isMain),
+      desc(inZone(timeZone)),
+      desc(cities.population),
+      asc(cities.id),
+    )
+    .limit(CITY_CANDIDATES + 1);
+  return {
+    cities: rows.slice(0, CITY_CANDIDATES).map((row) => ({
+      address: cityName(row),
+      lat: row.lat,
+      lng: row.lng,
+      parts: cityParts(row),
+    })),
+    hasMore: rows.length > CITY_CANDIDATES,
+  };
 }

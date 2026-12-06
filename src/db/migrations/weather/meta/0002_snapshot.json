@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ff8a9109-c68d-417a-bada-28ba6239d476",
+  "id": "aedeb2c6-6b5a-42e4-bb39-a94fe361662c",
   "prevId": "f95c0a02-94ef-46cc-add1-7d19b1b1e49d",
   "tables": {
     "cities": {
@@ -89,6 +89,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "loaded_at": {
