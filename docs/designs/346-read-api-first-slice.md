@@ -3,8 +3,9 @@
 > Builds design 130 as the first slice of the iOS API (#765), in the order
 > the owner set on #438 (2026-12-06). Design 130 stays the record of the
 > API's shape; this doc says what is built now, what changed since 130 was
-> written, and in which PRs. The build waits for the design security
-> review's answers, and each PR is reviewed before it merges.
+> written, and in which PRs. The first of #438's three security rounds, a
+> review of this design, has run, and this revision builds in the owner's
+> decisions that followed it. Each PR is reviewed before it merges.
 
 ## Problem
 
@@ -20,8 +21,12 @@ this router rather than replacing it.
 **Out of scope, waiting for #765:** the OpenAPI pipeline, the parity gate,
 bearer sessions (Better Auth's `bearer` plugin), the `X-D1-Bookmark`
 header, `minimumAppVersion`, the anonymous limiter and anything iOS-only.
+This slice bounds an unauthenticated request without that limiter
+(§Cost of a refused request).
 **Settled elsewhere:** the shoe review's history is the blog's to solve;
-`drn_` is not registered for secret scanning in v1.
+`drn_` is not registered for secret scanning in v1; Round 30's signed-out
+entry landing is not built, because the API links only public runs
+(owner, 2026-12-06).
 
 ## Approach
 
@@ -29,10 +34,11 @@ header, `minimumAppVersion`, the anonymous limiter and anything iOS-only.
 
 - **Design 130 is amended three ways** (iOS plan S-06): error codes are
   upper case; the bearer plugin, when #765 turns it on, is accepted on the
-  API host only; "read-only is structural" applies to `drn_` tokens only.
+  API host only (§Host and dispatch says on what conditions); "read-only
+  is structural" applies to `drn_` tokens only.
 - **Expiry:** an optional expiry date at minting, empty by default. The
-  gate refuses a token past it, as it refuses a revoked one. Settings' list
-  and the export show it.
+  gate refuses a token past it with its own code. Settings' list and the
+  export show it.
 - **`since`** means started-since. No `updated_at`; `ETag` carries
   unchanged re-fetches.
 - **Moderation:** hidden and removed entries read as `private`.
@@ -44,10 +50,50 @@ header, `minimumAppVersion`, the anonymous limiter and anything iOS-only.
   `0014_add_entry_items_item_index`, renumbered at build if wave 28 leaves
   0011 or 0012 unused (law 11).
 - **The `api.dialed.run` route** goes in `wrangler.jsonc` under the
-  `owner-approved` label; the custom domain is a deploy step.
+  `owner-approved` label. The deploy pipeline attaches the custom domain
+  (§Deploy steps).
+- **Labels:** `owner-approved` is granted for PR 2 (the route and the
+  `stryker.conf.json` entry), PR 3 (its new `test/architecture/` rows) and
+  PR 4 (`READ_API_LIMITER` in both wrangler configs, 130's name). The
+  coordinator asks for the label as each PR opens and after any re-push.
 - **Already decided and written:** D-103 (tokens read while behind on the
   terms; revoke stays allowed; create waits on Accept) and D-104 (the
-  "new API token" security email). No new rows are needed for those.
+  "new API token" security email).
+
+After the design review, the owner decided (these revise design 130 where
+they differ):
+
+- **What a token reads, and the caller decides.** Every response carries
+  visibility indicators: each run's `visibility` (`private`, `shared` or
+  `public`), and for each piece whether it is on a shared or a public run
+  and whether the runner's closet is public. Minting defaults to
+  **Everything**, with an opt-in cap, **Shared and public only**, for a
+  token kept somewhere less trusted: a capped token sees only shared and
+  public runs, only the pieces on them, and no run titles (D-197: "Only
+  you see the title"). This replaces 130's "Shared entries only" /
+  "Include my private entries" choice, and `includes_private` becomes
+  `scope`.
+- **Run links:** `entryUrl` only for public runs (`/kit/{entryId}`). No
+  signed-out entry landing, so #438 closes with PR 5.
+- **Weather:** the API returns no provider readings. A run carries its
+  band and its verdict.
+- **Run source:** every run carries its `source` and device. Garmin-
+  imported runs are included for the owner's own account, with Garmin
+  credited on each run (D-149). Wider Garmin availability is gated
+  separately and is not part of this lane.
+- **Creating a token** needs a confirmed address (`verified`) and a fresh
+  proof of the account (the password, or a Google sign-in within 10
+  minutes), as Delete account does. The password change, reset and
+  sign-out-everywhere screens list the runner's live tokens with a revoke
+  link; they don't revoke them.
+- **Token format:** tokens are signed with a new Worker secret, so a
+  malformed or forged token is refused before any database read. The
+  secret goes in the deploy checklist. A Cloudflare rate-limiting rule on
+  `/v1/` is an owner deploy step.
+- **Account standing:** a banned or leaving account's token gets one
+  code, `ACCOUNT_UNAVAILABLE` (403). The gate reads the ban, so lifting a
+  ban restores the tokens. `TOKEN_EXPIRED` is its own 401, with no Sentry
+  report.
 
 ### Shape
 
@@ -59,11 +105,11 @@ sequenceDiagram
   participant G as auth/api-tokens (the apiToken gate)
   participant L as READ_API_LIMITER
   C->>S: GET https://api.dialed.run/v1/pieces/{pieceId}/runs<br/>Authorization: Bearer drn_…
-  S->>A: isApiRequest(url) → serveApi(request, deps)
-  A->>A: GET only; match the operation table; Cookie never read
+  S->>A: dispatchOf(url, origin) → api: serveApi(request without Cookie, deps)
+  A->>A: GET only; match the operation table
   A->>G: tokenHolder(headers)
-  G->>G: zod parse, SHA-256, one primary read (token, deletion claim, ban)
-  G-->>A: { userId, tokenId, includesPrivate, lastUsedAt } or a refusal
+  G->>G: zod parse, HMAC check (no read), one primary read (token, deletion claim, ban)
+  G-->>A: { userId, tokenId, scope, lastUsedAt } or a refusal
   A->>L: limit({ key: tokenId })
   A->>A: core batch, then weather reads, joined in code
   A-->>C: 200 JSON + ETag, 304, or application/problem+json
@@ -77,31 +123,77 @@ sequenceDiagram
   `test/bindings-conformance.test.ts` all read it. The conformance test
   asserts `wrangler.jsonc`'s `routes` are exactly the app's and the API's
   custom domains (law 10).
-- **`server.ts` gains one branch,** before `isServerFnWithoutId` and
-  `boundedRequest`: a request for which `isApiRequest(url)` holds goes to
+- **Dispatch is one pure function.** `dispatchOf(url, configuredOrigin)`
+  in `modules/api/dispatch.ts` answers `api`, `app` or `refuse`, with the
+  request that side may see:
+  - `api` when the URL's hostname is `API_ORIGIN`'s, whatever the port
+    (Cloudflare proxies HTTPS on several ports, and the URL's origin then
+    carries one). The request goes on without its `Cookie` header.
+  - `app` when the hostname is the configured origin's
+    (`BETTER_AUTH_URL`). The request goes on without its `Authorization`
+    header.
+  - `refuse` for any other host: a 421 with no body, never the app.
+  - **The local path mount** (iOS plan R-1): when the **configured** origin
+    is plain `http` to a host in the local-host list, `/v1/*` on it is
+    `api`, so local dev and e2e reach the API without a second host. The
+    mount reads the configured origin, never the request URL, so no
+    `https` deployment has it. The local-host list moves from
+    `auth/create-auth.ts`'s `LOCAL_HOSTS` to `lib/`, so auth's origin
+    check and the mount read one list.
+
+  `server.ts` gains one branch, before `isServerFnWithoutId` and
+  `boundedRequest`, that switches on `dispatchOf`'s answer: `api` goes to
   `serveApi`, timed by `timeRequest` and leaving through `secureResponse`
-  like every Worker response. Everything else goes to TanStack Start as
-  today. That branch is the only unmutated new line.
+  like every Worker response; `app` goes to TanStack Start as today. That
+  switch is the only unmutated new line; the hosts and both header strips
+  are in `dispatch.ts`, which the mutation ratchet covers, and its test
+  asserts the headers each side receives.
+
 - **The API host serves only `/v1/*`, and only `GET`.** Any other method
   is 405 with `Allow: GET`, answered before anything reads a body. No
-  `Access-Control-*` header is ever sent. Every response carries
-  `Cache-Control: private, no-store`, so Workers Caching never stores one.
-- **The app host never serves `/v1/*`,** except through the local path
-  mount (iOS plan R-1): when the app origin is plain `http` to `localhost`
-  or `127.0.0.1`, `/v1/*` on it is served as the API host, so local dev and
-  e2e reach the API without a second host. No `https` origin has the
-  mount. The local-host list moves from `auth/create-auth.ts`'s
-  `LOCAL_HOSTS` to `lib/`, so auth's origin check and the mount read one
-  list.
+  `Access-Control-*` header is ever sent. Every response `serveApi` makes
+  (200, 304, every problem, 405) carries `Cache-Control: private,
+no-store`; a test holds that for each.
+- **What answers before the Worker.** Workers Static Assets serves
+  `public/` and the built client files, and Workers Caching serves a
+  cached public page, on every host the Worker has and before it runs; the
+  cache key holds the path, not the host. So on the API host it is the
+  Worker that answers only `/v1/*`: `robots.txt`, `/assets/*` or a cached
+  `/kit/{id}` page can be served there as on the app host. Nothing
+  token-scoped is ever stored, because every API response is `private,
+no-store` and a request carrying `Authorization` bypasses the cache. A
+  guard test keeps `public/` free of documents: no `.html`, `.htm` or
+  `.xml`, and no `.svg` holding `<script`, an `on…=` attribute or
+  `javascript:`. When `/v1/bands` is cached later, it uses the Cache API
+  inside the Worker, keyed by the full URL, never a public
+  `Cache-Control`.
 - **Credentials are kept to their host.** The app's session cookies are
-  `__Host-better-auth…` (host-only by their prefix), and the API handler
-  never reads a `Cookie` header. On the app host, `server.ts` drops any
-  `Authorization` header before TanStack Start sees it, so a `drn_` token
-  is read on the API host alone, by its `GET` operations alone. That is
-  "read-only is structural" for `drn_` tokens.
+  `__Host-better-auth…` (host-only by their prefix), the API side never
+  receives a `Cookie` header (which also covers the local mount, where the
+  app and the API share an origin), and the app side never receives an
+  `Authorization` header. So a `drn_` token is read on the API host alone,
+  by its `GET` operations alone. That is "read-only is structural" for
+  `drn_` tokens.
+- **The bearer plugin's conditions (130's amendment, written in PR 2).**
+  #765 turns `bearer()` on only with all three of the iOS plan's S-03
+  strips: `Authorization` from app-host requests and `Cookie` from
+  API-host requests (both built here), and `set-auth-token` from app-host
+  responses (#765's, since no response carries it until the plugin is on);
+  and with a journey step proving that a session bearer sent to an
+  app-host server function is refused as signed out. Until then the
+  `Authorization` strip is evidenced by `dispatch.ts`'s test alone, since
+  nothing on the app host reads the header today.
 - **Its own D1 scope.** `serveApi` runs in `runInD1Scope` with no device
-  bookmark (reads may come from a replica; the gate reads the primary) and
-  never sets the `d1b` cookie. `respondInD1Scope` is unchanged.
+  bookmark and never sets the `d1b` cookie. The gate's read on the primary
+  runs before any `coreDb()` read, so the request's core session starts
+  from the primary's bookmark (`constraintOf`,
+  `lib/sql/d1-session.ts`), and a runner's own last write is never read
+  older (D-123). A worker test pins that order. `respondInD1Scope` is
+  unchanged, and nothing stores a bookmark for the API's one write
+  (`last_used_at`).
+- **Plain `http`.** The zone's Always Use HTTPS answers `http://` with a
+  redirect at the edge, before the Worker, on every host in the zone; the
+  deploy steps check it on `api.dialed.run`.
 - **The operation table** (`modules/api/operations.ts`) is the iOS plan's
   row cut to what this slice uses: `id`, `path` (`URLPattern`, `{camelCase}`
   parameters), `scheme` (`none` or `apiToken`), `query` (a zod schema;
@@ -117,20 +209,26 @@ sequenceDiagram
   unexpected throw is 500 `INTERNAL`, reported to Sentry with the route,
   user id and token id, never the request or its headers.
 
-| status | code                   | when                                                               |
-| ------ | ---------------------- | ------------------------------------------------------------------ |
-| 304    | —                      | `If-None-Match` matches the `ETag`                                 |
-| 400    | `INVALID_REQUEST`      | a parameter fails its schema, or is unknown                        |
-| 401    | `INVALID_TOKEN`        | missing, malformed or unknown; `WWW-Authenticate: Bearer …`        |
-| 401    | `TOKEN_REVOKED`        | the token was revoked (130's decision 4)                           |
-| 401    | `TOKEN_EXPIRED`        | the token is past its expiry date                                  |
-| 403    | `ACCOUNT_LEAVING`      | the account is set to be deleted (Keep restores the token)         |
-| 403    | `ACCOUNT_CLOSED`       | the account is closed (lifting the closure restores the token)     |
-| 404    | `NOT_FOUND`            | no such path, or a piece that is absent or another runner's        |
-| 405    | `METHOD_NOT_ALLOWED`   | anything but `GET`                                                 |
-| 429    | `RATE_LIMITED`         | the limiter said no; `Retry-After: 60`                             |
-| 500    | `INTERNAL`             | an unexpected throw, reported                                      |
-| 503    | `UPSTREAM_UNAVAILABLE` | a weather read failed (130 §Errors: no silent degrade for callers) |
+| status | code                   | when                                                                           |
+| ------ | ---------------------- | ------------------------------------------------------------------------------ |
+| 304    | —                      | `If-None-Match` matches the `ETag` (weak comparison)                           |
+| 400    | `INVALID_REQUEST`      | a parameter fails its schema, or is unknown                                    |
+| 401    | `INVALID_TOKEN`        | missing, malformed, not signed by this deployment, or unknown                  |
+| 401    | `TOKEN_REVOKED`        | the token was revoked (130's decision 4)                                       |
+| 401    | `TOKEN_EXPIRED`        | the token is past its expiry instant                                           |
+| 403    | `ACCOUNT_UNAVAILABLE`  | the account is closed or set to be deleted; one body for both                  |
+| 404    | `NOT_FOUND`            | no such path, or a piece that is absent, another runner's or outside the scope |
+| 405    | `METHOD_NOT_ALLOWED`   | anything but `GET`                                                             |
+| 429    | `RATE_LIMITED`         | the limiter said no; `Retry-After: 60`                                         |
+| 500    | `INTERNAL`             | an unexpected throw, or `API_TOKEN_SECRET` unset; reported                     |
+| 503    | `UPSTREAM_UNAVAILABLE` | a weather read failed (130 §Errors: no silent degrade for callers)             |
+
+Every 401 carries a challenge (RFC 9110 §15.5.2): `WWW-Authenticate:
+Bearer error="invalid_token"` for the four token failures, and `Bearer`
+alone, with no `error`, when no `Authorization` header came (RFC 6750
+§3.1). A malformed header is 401, not RFC 6750's 400, so every credential
+failure is one status for a caller. The problem body's `code` carries the
+reason; the challenge has no `error_description`.
 
 ### Header-taking gates (API-03)
 
@@ -147,93 +245,195 @@ this slice calls them from the API (no operation takes a session); #765's
 session rows will. `gatesFor` is not added to auth's `index.ts`, whose
 parent door is pinned at 14.
 
-### The apiToken gate
-
-`tokenHolder(db, headers, now)` in the new sub-module
-`src/modules/auth/api-tokens/`, reached through its own `index.ts` (auth's
-barrel reaches TanStack Start through `require-user.ts`, so `modules/api`
-could not be tested through it, and its door is pinned). It is the one
-gate for the `apiToken` scheme, and `modules/api` is its one caller.
-
-1. **Parse.** The header goes through a zod schema:
-   `Bearer drn_` and 43 base64url characters. Anything else is
-   `INVALID_TOKEN`, with no database read.
-2. **Read.** SHA-256 of the whole token, lowercase hex (the hash
-   `lib/confirm-token.ts` already computes, shared, not restated), then one
-   statement on the primary: the `api_tokens` row by its unique hash, with
-   the owner's `account_deletions` claim and `user_profiles.banned_at`
-   joined on `user_id`. One round trip; revocation and expiry take effect
-   on the next request.
-3. **Decide,** in a pure function over that row and `now`, in this order:
-   no row → `INVALID_TOKEN`; revoked → `TOKEN_REVOKED`, reported to Sentry
-   with the token id and user id (a revoked token still in use is
-   something the owner should see); `expires_at <= now` →
-   `TOKEN_EXPIRED`; banned → `ACCOUNT_CLOSED`; any deletion claim →
-   `ACCOUNT_LEAVING` (`standingFrom`, the leaving gate's own reading). The
-   terms are not asked (D-103). Otherwise the holder:
-   `{ userId, tokenId, includesPrivate, lastUsedAt }`.
-4. **After the gate:** `READ_API_LIMITER.limit({ key: tokenId })` (60 a
-   minute, per token, never per address), then the operation, then
-   `last_used_at` through `waitUntil`, written only when null or more than
-   an hour old (130 §`last_used_at`), a failure caught and reported (law 5).
-
-**Ban and leaving are read at the gate, not written into the tokens.**
-Design 130 revoked tokens in `banUser`'s batch. Reading the ban here keeps
-`safety` out of auth's table, and makes a lifted closure restore the
-tokens as Keep restores them after a deletion is cancelled.
-
 ### Tokens
 
-- **Value:** `drn_` + base64url of 32 bytes from `crypto.getRandomValues`.
-  Shown once, in the create response; only its hash is stored. Never
-  logged, emailed or reported.
+- **Format.** `drn_`, then base64url of 32 bytes from
+  `crypto.getRandomValues`, then base64url of the HMAC-SHA-256 of those
+  bytes under `API_TOKEN_SECRET`: `drn_` and 86 characters. The signature
+  is what lets the gate refuse a malformed or forged token before any
+  database read. The key comes from `lib/hmac-key.ts`, the one place a
+  secret becomes a `CryptoKey`.
+- **`API_TOKEN_SECRET`** is a new Worker secret, its own, as
+  `UNSUBSCRIBE_SECRET` is: rotating `BETTER_AUTH_SECRET` leaves tokens
+  alone, and no other signature in the app can stand in for a token's.
+  Rotating it refuses every token ever minted, so it is set once, and a
+  rotation is a stop-and-ask with a re-mint plan. Unset, nothing fails
+  open: Create is refused, every `apiToken` request is 500 `INTERNAL`
+  (reported, law 6), and `/api/health` names it. It is declared in
+  `src/env/env.d.ts`, given a test value in `test/wrangler.test.jsonc` and
+  `.dev.vars.example`, listed in `ops/desk/deployment-config.ts`, and
+  added to §2 of the deploy steps; `test/ops/deployment-config.node.test.ts`
+  holds the row and the entry together (law 10).
+- **Where the value goes.** Only into `createApiTokenFn`'s response body
+  and the show-once sheet's component state. Never into a URL, loader
+  data, router state, browser storage, the outbox, an email, a log line
+  or a Sentry event. Only its SHA-256, lowercase hex, is stored (the hash
+  `lib/confirm-token.ts` already computes, shared, not restated). The
+  platform's own request logs are a deploy-step check (§Deploy steps).
 - **`api_tokens`** (core, `0013_add_api_tokens`): `id` (ULID; the limiter
   key and what logs name), `user_id`, `name` (1–40, schema in
   `lib/contracts/api-tokens.ts` so the form reads it too), `token_hash`,
-  `includes_private` (fixed at creation), `created_at`, `last_used_at`,
-  `expires_at` (nullable), `revoked_at` (nullable). Indexes:
-  `UNIQUE api_tokens_hash (token_hash)`,
+  `scope` (`everything` or `shared_and_public`, fixed at creation; the
+  tuple `apiTokenScopes` in `lib/contracts/api-tokens.ts`), `created_at`,
+  `last_used_at`, `expires_at` (nullable), `revoked_at` (nullable).
+  Indexes: `UNIQUE api_tokens_hash (token_hash)`,
   `api_tokens_user_created (user_id, created_at)`. The row outlives a
   revoke, which is what makes `TOKEN_REVOKED`; the purge removes it.
-- **Create** (`createApiTokenFn`; input: `name`, `includesPrivate`,
-  `expiresOn` (optional) and `idempotencyKey`): law 8b's key goes in
-  `idempotency_keys` under a new kind, `api_token`, as design 321's keys
-  do (a TS enum value, no migration). One guarded batch claims the key,
-  inserts the token only while the runner has fewer than 10 unrevoked tokens
-  (the condition in the insert's SQL, `guarded()`), and owes the
-  `api_token_created` email in the outbox (D-104, law 8c). A replay answers
-  the first call's row without the value and says so. `expiresOn` is a date
-  after today in the runner's zone; the token works through that day.
+- **Expiry.** `expiresOn` is parsed by zod as a calendar date strictly
+  after today in the runner's zone; anything else is refused in the
+  form's band. It is stored as an instant fixed at mint: `expires_at` is
+  the start of the day after `expiresOn`, in `user_profiles.time_zone` as
+  it is at mint (UTC while that is null, as `runZoneOf` falls back). A
+  later zone change does not move it, and the gate's `expires_at <= now`
+  is the whole check. Settings, the email and `tokens.csv` print that
+  instant (the CSV in ISO 8601 UTC).
+- **Create** (`createApiTokenFn`; input: `name`, `scope` (default
+  `everything`), `expiresOn` (optional), `currentPassword` (optional) and
+  `idempotencyKey`):
+  - **Gate:** `verifiedUserId` (D-113: the address is where the token's
+    only notice goes, and "This wasn't me" is the way back).
+  - **Proof, as Delete account takes it:** the current password, through
+    `checkOwnPassword` and its per-runner try count; or, for an account
+    with no password, a session signed in within `FRESH_SIGN_IN_S` (10
+    minutes). It refuses `wrong-password`, `password-limited` or `reauth`,
+    as Delete account does. That decision is `refusal` in
+    `account/data/deletion.ts`; the build moves it where both callers read
+    one copy rather than restating it.
+  - **One guarded batch** claims law 8b's key in `idempotency_keys` under
+    a new kind, `api_token` (a TS enum value, no migration), counts the
+    create under a new per-runner limit, `api-token-runner` (10 a day, in
+    `ops/limits`' `LIMIT_OF`, through `countLimit` and `limitAllowed`),
+    inserts the token only while the runner has fewer than 10 unrevoked
+    tokens and the day's count allows it (both conditions in the insert's
+    SQL, `guarded()`), and owes the `api_token_created` email in the outbox
+    (D-104, law 8c). The key, the cap and the day's count carry distinct
+    guard labels, so a replay, a full list and the day's limit each answer
+    as themselves. The limit is on creating, never on the email: every
+    token that exists had its email owed.
+  - A replay answers the first call's row without the value and says so.
+  - `api-token-runner` joins `lib/contracts/rate-limits.ts`' kinds and the
+    purge's `RUNNER_COUNTS`.
 - **List** (`apiTokensQuery`) and **Revoke** (`revokeApiTokenFn`) use
   `requireUserIdBeforeTerms` (D-103). Revoke is
   `UPDATE … SET revoked_at WHERE id AND user_id AND revoked_at IS NULL`; a
   token already revoked answers as revoked, another runner's as not found.
   The list is the unrevoked tokens, newest first, so it holds at most 10;
   an expired one stays, marked, until it is revoked.
-- **The email** (`api_token_created`): name, scope, created time, expiry
-  if set, and the token id for "This wasn't me", which opens
+- **The email** (`api_token_created`): fixed words first (a token that can
+  read {scope} was created on your account; if it wasn't you, revoke it),
+  then the token's name, quoted, as plain text; the created time, the
+  expiry if set, and the token id for "This wasn't me", which opens
   `/account/tokens?revoke=<tokenId>`: signed in, Round 30's 6e confirm
   sheet; signed out, log-in with `redirect` back. Opening it changes
-  nothing; only the sheet's Revoke does. `ops/owed-email/still-true.ts`
-  marks the kind `"always"`.
+  nothing; only the sheet's Revoke does. The sheet looks the id up among
+  the viewer's own unrevoked tokens; any other id shows the list with no
+  sheet and no name. Its rows in `lib/contracts/email.ts`:
+  `CONFIRMED_ADDRESS_REQUIRED` is `false` (a security notice goes to
+  whatever address the account has, as `email_changed` and
+  `account_closed` do) and `PREFERENCE_OF` has none (transactional,
+  D-104). `ops/owed-email/still-true.ts` marks the kind `"always"`.
+- **The recovery screens list live tokens.** Change password's done
+  state, and Sign out everywhere's row in Settings (beside its button,
+  which signs the runner out at once, so the list is read before it),
+  list each unrevoked token (name, scope, last used) with a link to
+  `/account/tokens?revoke=<id>`, and say the tokens keep working.
+  A reset signs every session out, so its done screen says the same and
+  links to the tokens section through log-in; the `reset_password` email
+  lists the tokens by name with the same links. Auth reads that list where
+  `create-auth.ts`'s `sendResetPassword` hands the reset to the mailer, so
+  `account` imports nothing of auth's. None of them revokes a token: a
+  password change must not break a runner's build.
 - **Settings › Account › API tokens:** a new account section, `tokens`,
   reached from a row on Account. `ApiTokens.tsx` draws Round 30's 6a–6e
-  plus the expiry field, on marked placeholders where the boards give no
-  words. Behind on the terms the list shows, Revoke works, and Create
-  shows round 30 #4a's hint.
+  plus the scope choice (Everything, the default; Shared and public only),
+  the expiry field and the proof (the password field, or "Continue with
+  Google" for an account without one), on marked placeholders where the
+  boards give no words. Behind on the terms the list shows, Revoke works,
+  and Create shows round 30 #4a's hint.
 - **Account purge:** `apiTokens` joins `byUserId` in
   `account/purge/purge.ts` and `test/account/purge.test.ts`'s footprint;
   that delete is the table's way out (`tables-leave`).
 - **Export:** `tokens.csv` (name, scope, created_at, last_used_at,
   expires_at, revoked_at), every row the account holds, never the hash.
 
+### The apiToken gate
+
+`tokenHolder(db, headers, now, secret)` in the new sub-module
+`src/modules/auth/api-tokens/`, reached through its own `index.ts` (auth's
+barrel reaches TanStack Start through `require-user.ts`, so `modules/api`
+could not be tested through it, and its door is pinned). It is the one
+gate for the `apiToken` scheme, and `modules/api` is its one caller.
+
+1. **Parse.** The header goes through a zod schema: `Bearer drn_` and 86
+   base64url characters. No header is `INVALID_TOKEN` with the bare
+   challenge; anything else that fails is `INVALID_TOKEN`. No read.
+2. **Verify.** The signature is checked under `API_TOKEN_SECRET` with
+   `crypto.subtle.verify` (the platform's comparison, not a hand-written
+   one). A token this deployment did not sign is `INVALID_TOKEN`. No read.
+3. **Remembered refusals.** An isolate keeps, for 60 seconds, the hashes
+   it has refused `TOKEN_REVOKED` or `TOKEN_EXPIRED`, which never become
+   valid again, and answers them without a read. Never
+   `ACCOUNT_UNAVAILABLE`: Keep and a lifted ban restore those tokens.
+4. **Read.** One statement on the primary: the `api_tokens` row by its
+   unique hash, with the owner's `account_deletions` claim and
+   `user_profiles.banned_at` `LEFT JOIN`ed on `user_id`, so a runner with
+   no profile row or no claim reads. Closure is `banned_at IS NOT NULL`
+   and nothing else (`safety/runners/bans.ts`: a ban is one fact), so
+   `system_account` is not read here, and an unbanned system account's
+   token reads. Revocation and expiry take effect on the next request.
+5. **Decide,** in a pure function over that row and `now`, in this order:
+   no row → `INVALID_TOKEN`; revoked → `TOKEN_REVOKED`;
+   `expires_at <= now` → `TOKEN_EXPIRED`, never reported; banned, or any
+   deletion claim (`standingFrom`, the leaving gate's own reading) →
+   `ACCOUNT_UNAVAILABLE`. The terms are not asked (D-103). Otherwise the
+   holder: `{ userId, tokenId, scope, lastUsedAt }`.
+6. **A revoked token in use is reported once an hour.** On
+   `TOKEN_REVOKED`, when the row's `last_used_at` is null or more than an
+   hour old, `waitUntil` runs the same conditional `UPDATE` step 7 uses,
+   and only when it changed the row does it report, through
+   `reportException`, with `fingerprint: ["api-token-revoked", tokenId]`,
+   the token id and the user id. That is one report per revoked token per
+   hour across every isolate, one Sentry issue per token, and the runner's
+   list shows when a revoked token was last tried.
+7. **After the gate:** `READ_API_LIMITER.limit({ key: tokenId })` (60 a
+   minute, per token), then the operation, then `last_used_at` through
+   `waitUntil`, for every request that passed the gate whatever it
+   answered (a 2xx, 304, 4xx or 429), written only when null or more than
+   an hour old (130 §`last_used_at`), a failure caught and reported
+   (law 5).
+
+**Ban and leaving are read at the gate, not written into the tokens.**
+Design 130 revoked tokens in `banUser`'s batch. Reading the ban here keeps
+`safety` out of auth's table, makes a lifted ban restore the tokens as
+Keep restores them after a deletion is cancelled, and keeps a closed
+runner's build from reporting as a revoked token every night. One code
+for both standings lets a build act the same way, and the runner learns
+the reason in the app. It says only that the account can't be read now: a
+leaving account's tokens read `INVALID_TOKEN` once the purge removes
+them.
+
+### Cost of a refused request
+
+- **A malformed or forged token** costs one Worker invocation and no D1
+  read (gate steps 1–2), from however many addresses it comes.
+- **A real token that is refused** costs one primary read, and for a
+  revoked or expired one at most one a minute per isolate (step 3).
+- **One source's invocations** are bounded at the zone: a Cloudflare
+  rate-limiting rule on the path prefix `/v1/`, per IP (an owner deploy
+  step, in place before PR 4 deploys). It matches the path, not the host:
+  only the API host serves `/v1/`, and a path rule can be written on any
+  plan.
+- **A valid token** is bounded by `READ_API_LIMITER`; 130 §Cost controls'
+  arithmetic holds.
+
 ### Endpoints (`https://api.dialed.run/v1/…`, `GET`, `apiToken`)
 
-Design 130 §Endpoints holds: camelCase; `{ data, next, includesPrivate }`
-for lists and `{ data, includesPrivate }` for one object; both units for
-every measure; ISO 8601 instants with the run's offset; `limit` defaults
-to and caps at 200; `cursor` is opaque base64url of the sort key, parsed by
-zod; visibility and paging are SQL, never a filter after `LIMIT`.
+Design 130 §Endpoints holds where this section does not change it:
+camelCase; `{ data, next, scope }` for lists and `{ data, scope }` for one
+object; both units for every measure; ISO 8601 instants with the run's
+offset; `limit` defaults to and caps at 200; `cursor` is opaque base64url
+of the sort key, parsed by zod; visibility, scope and paging are SQL,
+never a filter after `LIMIT`.
 
 | endpoint                                                | PR  |
 | ------------------------------------------------------- | --- |
@@ -242,39 +442,88 @@ zod; visibility and paging are SQL, never a filter after `LIMIT`.
 | `/v1/runs?from=&to=&since=&cursor=&limit=`              | 5   |
 | `/v1/bands`                                             | 5   |
 
-What is true now that 130 predates:
+**What a token reads, by scope:**
 
-- **Visibility is the audience** (D-109, D-151), read through `safety`'s
-  `publiclyVisibleEntry()`, the anonymous form of the one visibility rule,
-  so a shared-only token sees exactly the runs that rule shows strangers.
-  A run's `visibility` is `audienceWord` of its entry's audience when the
-  rule passes, else `private`: `shared`, `public` or `private`. Hidden and
-  removed entries read as `private`.
-- **`entryUrl`:** a `public` run's is `/kit/{entryId}` (the open web, which
-  a signed-out reader can open); a `shared` run's is
-  `/feed/entry/{entryId}`; on `PUBLIC_ORIGIN`. A private run has none.
+|           | `everything`     | `shared_and_public`                                                                          |
+| --------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| runs      | every run        | runs whose entry passes `publiclyVisibleEntry()`                                             |
+| pieces    | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
+| run title | yes              | never                                                                                        |
+
+Each scope has its own pinned schema (`z.toJSONSchema`), so a field added
+later is given to a scope deliberately.
+
+**Visibility indicators:**
+
+- **A run's `visibility`** is `public` when its entry passes
+  `worldVisibleEntry()` (D-151), `shared` when it passes
+  `publiclyVisibleEntry()` but not that, and `private` otherwise: no
+  entry, a `private` or `groups` audience, or an entry hidden or removed.
+  Both rules are `safety`'s, read as SQL.
+- **A piece** carries `onSharedRun` and `onPublicRun` (whether it is on
+  at least one run of that visibility, each an `EXISTS` on 0014's index)
+  and `closetPublic`, the open web's own rule for showing the closet
+  (public profile on, closet on, the runner in standing). The build lifts
+  that condition out of `feed/public-web/public-profile.ts`'s
+  `publicProfileRead` into one predicate on `feed/public-web`'s door,
+  which the page and the API both read.
+- **`entryUrl`** is `PUBLIC_ORIGIN/kit/{entryId}` for a `public` run, and
+  absent for `shared` and `private` runs. To link a run from the blog, the
+  runner makes its kit public.
+
+**A run** (both run endpoints): `id`, `startedAt` (with its offset),
+`timeZone`, `title` (`everything` only), `distance`, `durationS`,
+`movingS`, `elevation`, `indoor`, `effort`, `band`, `verdict`, `kit`,
+`visibility`, `entryUrl` (public runs only), `source` and `device`.
+
 - **`kit[]`** is `id`, `name`, `flag`. The per-item note was cut (D-160).
-- **`sky`:** an observed run's is `PRECIP_WORD` of its precipitation class
-  (`dry`, `damp`, `rain`); a manual band's is the runner's pick, from
-  `manualSkies`, which adds `snow`.
-- **`timeZone`:** runs hold no zone; it is `runZoneOf(observed, runner's)`,
-  the rule the run screens use, or `null`, in which case `startedAt` is UTC.
-- **`/v1/bands`** derives from `bandFloorC` and `bandLabel`, now in
+  The page's pieces are read by id and `user_id`, the holder's.
+- **`timeZone`** is `runZoneOf(observed, runner's)`, the rule the run
+  screens use, or `null`, in which case `startedAt` is UTC.
+- **`band`** is `{ id, source }` or `null`. `id` is a `/v1/bands` id.
+  `source` is `observed` (the band of the weather at the run, from its
+  feels-like through `bandFloorC`) or `manual` (the band the runner
+  picked, through `bandFloorOf`, which moves from `runs/run-conditions.ts`
+  to `lib/contracts/temperature.ts` beside `bandFloorC`). No temperature,
+  feels-like, wind or sky leaves the API. The page is read as the run
+  screens read it (`runs/service.ts`' `conditionsFor`):
+  `observationsForRuns` and `manualReadingsForRuns` for every run on the
+  page, a band winning, so a manual band on a run with no place is kept.
+  The contract says a caller counting measured conditions skips
+  `manual`, as the app's own aggregates do.
+- **`source`** is `runs.source` (`manual`, `file` or `garmin`). **`device`**
+  is `runs.device_name`: for a `garmin` run, the credit line Garmin's API
+  names ("Garmin", or "Garmin {model}"), the text `ui/GarminAttribution.tsx`
+  draws; `null` for every other run. The contract says a caller that shows
+  a `garmin` run shows `device` beside it (D-149).
+- **`garmin` runs** are served only when the holder is the account
+  `runs/garmin`'s `garminConfigFor` names (the import's own gate, D-149's
+  phase 1); for any other holder the runs statement leaves them out,
+  beside the visibility clause and before `LIMIT`. Opening Garmin to more
+  runners is gated separately, and that change decides whether the API
+  serves their runs.
+- **`since`** finds new runs only. The contract says so: a run can leave a
+  token's view at any time (made private, hidden, removed or deleted), and
+  a deletion shows only as absence, so a caller that publishes re-reads
+  the whole range (cheap with `ETag`) at least as often as it publishes.
+- **`/v1/bands`** derives from `bandFloorC` and `bandLabel`, in
   `lib/contracts/temperature.ts`. With no guide artifact yet, every band is
   `guidePublished: false`; the answer is computed and carries an `ETag`,
   with no Cache API entry until there is an artifact to cache.
-- **Weather** comes through the weather barrel (`conditionsForRuns`) and is
-  joined to the page in code: `DIALED_WEATHER` is a separate database (the
-  exception `.claude/rules/server.md` names, said in a comment).
-- **`ETag`** is a SHA-256 of the body; a match is 304 with no body. It
-  saves transfer, not D1 reads (130 §Cost controls).
+- **Weather** comes through the weather barrel and is joined to the page
+  in code: `DIALED_WEATHER` is a separate database (the exception
+  `.claude/rules/server.md` names, said in a comment). A failed read is 503.
+- **`ETag`** is a SHA-256 of the body; a match is 304 with no body, and
+  `If-None-Match` compares weakly (RFC 9110 §13.1.2), so the `W/` form the
+  edge's compression can make still matches. The gate runs first, so a
+  refused token with a matching `If-None-Match` gets its refusal, never a 304. It saves transfer, not D1 reads (130 §Cost controls).
 
 ### The PRs, in order
 
 Each PR passes the commit and push gates, gets
-`npm run review:codex -- --astra`, and is reviewed before merge. Labels:
-every PR touching a protected path (`wrangler.jsonc`,
-`stryker.conf.json`, `test/architecture/**`) needs `owner-approved`.
+`npm run review:codex -- --astra` and the second security round's review,
+and merges with no open finding of medium or higher. Labels as granted
+above.
 
 1. **Header-taking gates (API-03).** _Builds_ `auth/request-gates.ts`;
    `require-user.ts` becomes one line per gate. _Tested by_
@@ -283,194 +532,332 @@ every PR touching a protected path (`wrangler.jsonc`,
    _Done when_ every gate is reachable from `Headers`, no existing
    assertion changed, and Stryker is at 100%.
 2. **Skeleton and host (API-05).** _Builds_ `lib/api-origin.ts`; the
-   local-host list in `lib/`; `modules/api` (`serve.ts`, `operations.ts`,
-   `match.ts`, `problems.ts`, `meta.ts`, `index.ts`);
-   `lib/contracts/api-v1/{problems,meta}.ts`; `server.ts`'s branch and the
-   app host's `Authorization` drop; the route in `wrangler.jsonc`; design
-   130's amendments; a D-row for #438's answers; the API entry in
-   `docs/diagrams/`; the deploy-steps file. _Tested by_
-   `test/api/{serve,host-separation,operations,problems}.test.ts`,
-   `test/bindings-conformance.test.ts`, and a `/v1/meta` step in the
-   production smoke (`e2e/smoke/production.smoke.ts`), which is what
-   proves the route and `server.ts`'s branch on a deploy. _Done when_
-   `/v1/meta` serves on the local mount, host separation is green, and
-   both new globs are in `stryker.conf.json`'s array at 100%.
+   local-host list in `lib/`; `modules/api` (`dispatch.ts`, `serve.ts`,
+   `operations.ts`, `match.ts`, `problems.ts`, `meta.ts`, `index.ts`);
+   `lib/contracts/api-v1/{problems,meta}.ts`; `server.ts`'s switch on
+   `dispatchOf`; the route in `wrangler.jsonc`; design 130's amendments,
+   the bearer plugin's conditions among them; a D-row for #438's answers;
+   the API entry in `docs/diagrams/`; the deploy-steps file (§1, §7);
+   `docs/ops/gradual-deploy.md`'s step 5 saying `triggers deploy` also
+   attaches routes and custom domains. No production-smoke step yet: the
+   pipeline attaches `api.dialed.run` only after this PR's version is at
+   100%. _Tested by_
+   `test/api/{dispatch,serve,operations,problems}.test.ts` (the dispatch
+   cases: each host, `:8443`, an unknown host, the mount only from a
+   local `http` configured origin, and the headers each side receives),
+   `test/ops/public-files.node.test.ts` and
+   `test/bindings-conformance.test.ts`. _Done when_ `/v1/meta` serves on
+   the local mount, every dispatch case is green, and both new globs are
+   in `stryker.conf.json`'s array at 100%.
 3. **Tokens in Settings.** _Builds_ migration 0013 and `apiTokens`;
-   `auth/api-tokens/` (format, hash, create, list, revoke); the three
-   server functions; `ApiTokens.tsx` and the `tokens` section with
-   `?revoke=`; the email kind; `tokens.csv`; the purge line; the
-   table-owners line. _Tested by_ `test/auth/api-tokens.test.ts`,
-   `ApiTokens.dom.test.tsx`, the purge, export and email tests, the
-   `verification-class` and `terms-exempt` rows, and a mint-and-revoke step
-   in `e2e/account/account.journey.spec.ts`. _Done when_ a runner mints,
-   copies once, lists and revokes, and the email is owed in the mint's
-   batch; demo video attached.
+   `API_TOKEN_SECRET` (env, test configs, deployment config, the §2 row);
+   `auth/api-tokens/` (format and signature, hash, create with its proof
+   and day count, list, revoke); the three server functions;
+   `ApiTokens.tsx` and the `tokens` section with `?revoke=`; the email kind
+   and its two table rows; `tokens.csv`; the purge lines; the
+   table-owners line; a `/v1/meta` step in the production smoke
+   (`e2e/smoke/production.smoke.ts`), which reaches the uploaded version
+   through the smoke's version override. _Tested by_
+   `test/auth/api-tokens.test.ts`, `ApiTokens.dom.test.tsx`, the purge,
+   export, email and deployment-config tests, the `verification-class`
+   and `terms-exempt` rows, and a mint-and-revoke step in
+   `e2e/account/account.journey.spec.ts`. _Done when_ a runner with a
+   confirmed address and a fresh proof mints, copies once, lists and
+   revokes, the email is owed in the mint's batch, and the eleventh create
+   in a day is refused; demo video attached.
 4. **The gate and the closet.** _Builds_ `tokenHolder`; `READ_API_LIMITER`
    in both wrangler configs and `api/rate-limit.ts`, its one reader;
-   `/v1/pieces` and `/v1/pieces/{pieceId}`; `last_used_at`;
-   `lib/contracts/api-v1/reads.ts`. _Tested by_
-   `test/auth/token-holder.test.ts`,
-   `test/api/{pieces,rate-limit,last-used}.test.ts`, bindings-conformance,
-   and the journey's step reading `/v1/pieces` with the minted token
-   through the local mount, then again after Revoke. _Done when_ a token
-   reads its closet, and revoked, expired, leaving and closed each refuse
-   with their code.
-5. **The runs.** _Builds_ migration 0014; `/v1/pieces/{pieceId}/runs`,
-   `/v1/runs`, `/v1/bands`; run shaping, cursors, `ETag`; the read flow's
-   story in `docs/diagrams/`. _Tested by_
+   migration 0014; `/v1/pieces` and `/v1/pieces/{pieceId}` with both
+   scopes and the piece indicators (and the `feed/public-web` predicate);
+   `last_used_at` and the revoked-token report; the recovery screens' token
+   lists and the `reset_password` email's; `lib/contracts/api-v1/reads.ts`.
+   A token reads nothing before this PR, so the recovery lists ship with
+   it. _Tested by_ `test/auth/token-holder.test.ts`,
+   `test/api/{pieces,rate-limit,last-used,d1-order}.test.ts`,
+   bindings-conformance, the recovery screens' dom tests, and the
+   journey's step reading `/v1/pieces` with the minted token through the
+   local mount, then again after Revoke. _Done when_ a token reads its
+   closet in each scope; revoked, expired, closed and leaving each refuse
+   with their code; `READ_API_LIMITER` and `API_TOKEN_SECRET` are bound
+   and asserted; and the owner has the zone's `/v1/` rule in place before
+   it deploys.
+5. **The runs.** _Builds_ `/v1/pieces/{pieceId}/runs`, `/v1/runs`,
+   `/v1/bands`; run shaping per scope (visibility, `entryUrl`, `band`,
+   `source` and `device`, the `garmin` clause, title); `bandFloorOf`'s
+   move to `lib`; cursors, `ETag`; the read flow's story in
+   `docs/diagrams/`; the v1 contract in `docs/contracts.md`. _Tested by_
    `test/api/{piece-runs,runs,bands,etag,query-plans}.test.ts` and
    `test/lib/api-v1.test.ts`. _Done when_ 130 §Test plan's cases for these
-   endpoints pass and every statement plans as an index `SEARCH`.
-6. **The signed-out entry landing** (Round 30 #5), if it stays here (Open
-   3). _Tested by_ `feed`'s decision tests, dom tests and the feed
-   journey's signed-out step. _Done when_ any id, real or made up, renders
-   the same landing, and Log in returns to the entry.
+   endpoints pass as rewritten below, and every statement plans as an
+   index `SEARCH`. Closes #438.
 
 ## Contract touches
 
-- **Schema (additive, proceed):** `0013_add_api_tokens`,
+- **Schema (additive, proceed):** `0013_add_api_tokens` (the columns
+  above, `scope` and `expires_at` among them),
   `0014_add_entry_items_item_index` (an index on `outfit_entry_items`,
   `item_id` then `entry_id`); `idempotency_keys.kind` gains `api_token`
-  (TS only).
+  and the rate-limit kinds gain `api-token-runner` (TS only).
 - **Bindings (owner-approved label):** the `api.dialed.run` custom-domain
   route (PR 2); `READ_API_LIMITER` in `wrangler.jsonc` and
-  `test/wrangler.test.jsonc` (PR 4, see Open). No new secret.
+  `test/wrangler.test.jsonc` (PR 4). **New secret:** `API_TOKEN_SECRET`
+  (PR 3), in the deploy steps.
 - **New module:** `src/modules/api` (named by the owner on #438). It
-  imports `auth/api-tokens`, `safety/rules`, `weather` and `ops/sentry`;
-  nothing imports it but `server.ts`.
+  imports `auth/api-tokens`, `safety/rules`, `weather`, `ops/sentry`,
+  `feed/public-web` and `runs/garmin`, each through its door; nothing
+  imports it but `server.ts`.
 - **New sub-module:** `src/modules/auth/api-tokens/` (own door; auth's
   parent door stays at its pin).
-- **Contracts:** `lib/contracts/api-v1/` (problems, meta, reads; v1's field
-  set pinned with `z.toJSONSchema`), `lib/contracts/api-tokens.ts`, the
-  `api_token_created` email kind (law 9). Within v1, only new optional
-  fields; anything else is `/v2/`.
+- **Contracts:** `lib/contracts/api-v1/` (problems, meta, reads; one
+  pinned field set per scope), `lib/contracts/api-tokens.ts` (name, scopes),
+  the `api_token_created` email kind and its two rows (law 9), and the
+  `reset_password` email's token list (sent at once, not queued). Within
+  v1, only new optional fields; anything else is `/v2/`.
 - **Routes:** no new route file. `routes/account/$section.tsx` wires the
-  `tokens` section (and `?revoke=`).
-- **Screens:** Settings › Account › API tokens (Round 30 #6, plus expiry).
+  `tokens` section (and `?revoke=`), and the recovery screens' token lists.
+- **Screens:** Settings › Account › API tokens (Round 30 #6, plus scope,
+  expiry and proof); the token list on Change password, Sign out
+  everywhere and the reset's done screen.
 - **Docs:** `docs/architecture.md` §Authentication (no longer "no bearer
   path") and the request flow; `docs/contracts.md` (the v1 contract);
   `docs/designs/130-read-api.md` (amended, pointing here);
   `docs/decisions.md` (a row for #438's answers, numbered at build);
-  `docs/design-deltas/346-read-api.md`;
-  `docs/launch/deployment-plan/346-read-api.md` (§1: the `api.dialed.run`
-  custom domain and its certificate; §6: the limiter's billing check;
-  Stage 0: the blog's token is minted only after the post-deploy review).
+  `docs/design-deltas/346-read-api.md` (including that "This wasn't me"
+  opens a confirm rather than revoking, narrowing D-104's "a link that
+  revokes it"); `docs/deployment.md`'s secrets table;
+  `docs/ops/gradual-deploy.md`; `docs/launch/deployment-plan/346-read-api.md`
+  (§Deploy steps).
 - **Files other work may also touch:** `src/server.ts`, `wrangler.jsonc`,
   `test/bindings-conformance.test.ts`, `test/wrangler.test.jsonc`,
-  `src/db/schema-core.ts` and core migrations, `eslint/table-owners.ts`,
-  `account/purge/purge.ts`, `account/export-build/export-sheets.ts` and the
-  export README, `account/route-decisions.ts` (sections),
-  `onboarding/components/Settings.tsx` (Account's rows),
+  `.dev.vars.example`, `src/env/env.d.ts`,
+  `ops/desk/deployment-config.ts`, `src/db/schema-core.ts` and core
+  migrations, `eslint/table-owners.ts`, `account/purge/purge.ts`,
+  `account/data/deletion.ts`, `account/export-build/export-sheets.ts` and
+  the export README, `account/route-decisions.ts` (sections),
+  `account/verification/verification.ts`,
+  `account/terms/components/AccountWhileBehind.tsx`,
+  `onboarding/components/Settings.tsx` (Account's rows, Sign out
+  everywhere), `auth/components/{ChangePassword,ResetPassword}.tsx`,
   `routes/account/$section.tsx`, `lib/contracts/email{,-kinds}.ts`,
-  `email/content.ts`, `ops/owed-email/still-true.ts`,
-  `auth/create-auth.ts`, `stryker.conf.json`,
+  `lib/contracts/rate-limits.ts`, `lib/contracts/temperature.ts`,
+  `ops/limits/rate-limit.ts`, `runs/run-conditions.ts`,
+  `feed/public-web/public-profile.ts`, `email/content.ts`,
+  `ops/owed-email/still-true.ts`, `auth/create-auth.ts`,
+  `stryker.conf.json`,
   `test/architecture/{verification-class,terms-exempt}.test.ts`,
   `docs/diagrams/`.
 
 ## Test plan
 
 Worker project unless marked; design 130 §Test plan's cases carry over,
-moved to `test/api/` and changed as above. Beyond them:
+moved to `test/api/` and changed as above (its "manual bands give low and
+high" becomes "a manual band reads as its band, `source: manual`"; its
+`banUser` case becomes the gate's). Beyond them:
 
-- **Host separation:** the app host drops `Authorization`, so a `drn_`
-  bearer reaches no server function; the API host never reads `Cookie` and
-  never sets one; no `https` origin has the path mount; non-`GET` is 405
-  before a body is read; every response is `private, no-store`.
-- **Gate:** each refusal in its order, with no read for a malformed
-  header; expiry at the boundary second; a closed then reopened account,
-  and a leaving then kept one, read again; behind on the terms still reads.
-- **Tokens:** the cap holds under two concurrent creates (the guard); a
-  replay returns the row without the value; the email row is in the mint's
-  batch and never holds the value; `?revoke=` changes nothing until the
-  sheet's Revoke.
+- **Dispatch and hosts:** `dispatchOf` for the app host, the API host,
+  each on `:8443`, an unknown host (421, never the app), and the local
+  mount (only from an `http` configured origin on a local host); the app
+  side never receives `Authorization` and the API side never receives
+  `Cookie`; non-`GET` is 405 before a body is read; every `serveApi`
+  response (200, 304, each problem, 405) is `private, no-store`.
+- **Static files (node):** `public/` holds no `.html`, `.htm` or `.xml`,
+  and no `.svg` with `<script`, an `on…=` attribute or `javascript:`.
+- **Gate:** each refusal in its order; no read for a missing, malformed
+  or wrongly signed token; a remembered `TOKEN_REVOKED` answered without a
+  read inside 60 seconds and read again after; no remembering of
+  `ACCOUNT_UNAVAILABLE`; expiry at the boundary second; a closed then
+  reopened account, and a leaving then kept one, read again; a banned and
+  a leaving account get byte-identical bodies; a runner with no profile
+  row and one with no deletion claim read; an unbanned system account
+  reads; behind on the terms still reads; every 401 carries its
+  challenge, and a missing header the bare one.
+- **Revoked-token report:** two uses of one revoked token within the
+  hour report once, whichever isolate each runs in (the claim is the
+  row's); its fingerprint names the token; an expired token never
+  reports.
+- **`last_used_at`:** a 200, 304, 400, 404 and 429 under a stale value
+  each move it; a failed write leaves the response intact.
+- **D1 order:** the gate's primary read runs before any `coreDb()` read,
+  and the operation's core session starts from the primary's bookmark.
+- **Tokens:** the cap holds under two concurrent creates (the guard); the
+  eleventh create in a day is refused and writes no token and no outbox
+  row; a replay, a full list and the day's limit answer differently; a
+  replay returns the row without the value; a create without a fresh
+  proof is refused (`reauth`, `wrong-password`, `password-limited`); an
+  unconfirmed runner's create is refused; the email row is in the mint's
+  batch and never holds the value; `api_token_created` renders and sends
+  to an unconfirmed recipient; `?revoke=` changes nothing until the
+  sheet's Revoke, and another runner's id shows no sheet and no name; a
+  token minted in one zone still expires at its minted instant after a
+  zone change; a past or same-day `expiresOn` is refused.
+- **Scope:** under `shared_and_public`, `/v1/pieces` omits a never-shared
+  piece and one worn only on private, hidden or removed kits, and that
+  piece's `/v1/pieces/{id}` and `/runs` are 404 with a made-up id's body;
+  no run has a `title`; 250 private runs and 1 shared one return the
+  shared one. Under `everything`, the whole closet and every run. Each
+  scope's output parses against its pinned schema.
+- **Runs:** `visibility` for each audience and moderation state;
+  `entryUrl` only on `public` runs; a manual band on a run with no place
+  keeps its band; no temperature, feels-like, wind or sky field exists;
+  `device` is `device_name` on a `garmin` run and `null` on others;
+  `garmin` runs are left out for any holder but the Garmin account,
+  before `LIMIT`; a kit's pieces are read by the holder's id.
+- **`ETag`:** a weak `If-None-Match` matches; a revoked token with a
+  matching `If-None-Match` is 401, not 304.
 - **Problems:** every code has a status, title and `type`; `detail` never
   echoes input.
+- **Deployment config (node):** the §2 row for `API_TOKEN_SECRET` and
+  its `deployment-config.ts` entry agree; `/api/health` names it when
+  unset.
 - **Architecture rows:** `verification-class` (`apiTokensQuery`,
-  `revokeApiTokenFn`, `createApiTokenFn`); `terms-exempt`
-  (`requireUserIdBeforeTerms` gains the first two). The token gate is not a
-  server function, so `terms-exempt` cannot name it; its worker test pins
-  that it never asks the terms.
-- **ui:** `ApiTokens.dom.test.tsx` (6a–6e, the cap, expiry, behind on the
-  terms, the failure band).
+  `revokeApiTokenFn`, `createApiTokenFn: "verified"`); `terms-exempt`
+  (`requireUserIdBeforeTerms` gains the first two). The token gate is not
+  a server function, so `terms-exempt` cannot name it; its worker test
+  pins that it never asks the terms.
+- **ui:** `ApiTokens.dom.test.tsx` (6a–6e, scope, the cap, expiry, the
+  proof, behind on the terms, the failure band, and that the value is
+  gone from the document once the sheet closes); the recovery screens'
+  token lists.
 - **e2e (journey):** `e2e/account/account.journey.spec.ts` gains a step:
   mint (PR 3), read `/v1/pieces` through the local mount with Playwright's
   `request` (PR 4), revoke, read again for `TOKEN_REVOKED`. It is a
   journey because it crosses a new gate and `server.ts`'s unmutated
-  branch, which no vitest test reaches. The production smoke's `/v1/meta`
-  step (PR 2) checks the route on each deploy, read-only as that spec
-  must be.
+  switch, which no vitest test reaches. The production smoke's
+  `/v1/meta` step (PR 3) checks the route on each deploy, read-only as
+  that spec must be.
 - **Mutation:** `src/modules/api/**/*.ts` and
   `src/lib/contracts/api-v1/**/*.ts` join `stryker.conf.json`'s array in
   PR 2; `auth/**` already covers the sub-module and `request-gates.ts`.
 
+## Deploy steps
+
+`docs/launch/deployment-plan/346-read-api.md`, under the plan's own
+headings:
+
+- **§1 Cloudflare account and domain.** Before PR 2 deploys, make sure
+  `api.dialed.run` has no CNAME record. Never attach it by hand: PR 2's
+  promote job (`wrangler triggers deploy`) creates it once PR 2's version
+  serves 100%. A rollback to a version before PR 2 leaves the domain
+  attached, and the API host then serves that older app until the next
+  deploy: roll forward instead, or detach the domain with the rollback.
+  Check that `http://api.dialed.run/v1/meta` gets the edge's redirect to
+  `https` (Always Use HTTPS).
+- **§2 Vars and secrets.** `API_TOKEN_SECRET`: a secret, any long random
+  string, set once before PR 3 deploys; read by `auth/api-tokens`;
+  without it no token mints and every token request is a reported 500.
+  Rotating it refuses every token.
+- **§6 Spend caps.** The limiter binding's billing check (130 §Cost
+  controls).
+- **§7 Abuse controls at the zone.** A rate-limiting rule on the path
+  prefix `/v1/`, per IP, well above one build's needs (130 §Cost
+  controls: 30–90 requests a build), in place before PR 4 deploys.
+- **Stage 0, platform checks.** API responses keep `Authorization` out of
+  logs; the deploy steps check this before the first token is minted.
+  After the first authenticated API request, search Workers Logs (free
+  text, every field) for `drn_` over that window, and the traces too once
+  tracing is on; nothing may match. If anything does, stop and ask before
+  the blog's token is minted (turning invocation logs off is the fallback,
+  and it drops the app's request logs too). The same search is due before
+  any Logpush job or Tail Worker is added. The blog's token is minted only
+  after the post-deploy security round.
+
+Each owner step is also a `kind:owner-question` issue in Needs owner.
+
 ## Issues
 
-- **Closes:** #438 (in PR 5, or PR 6 if the landing stays in this lane).
+- **Closes:** #438 (in PR 5).
 - **Relates:** #765 (this is its first slice), #1655 (the missing copy).
 - **To open, by the coordinator:** timing names for API requests in the
   speed rollup; the anonymous limiter with #765.
+- **For #765, as a comment:** the bearer plugin's conditions (above), and
+  a list of runs that left a token's view since a date, if a `since`
+  caller ever needs one.
 
 ## Open for the coordinator
 
-1. **The limiter binding's label.** The grant on #438 names the route.
-   Design 130 recorded `READ_API_LIMITER` as pre-approved (owner,
-   2026-10-03). _Recommend:_ confirm with the owner that PR 4's
-   `ratelimits` entry (both configs) rides the same label, under 130's name.
-2. **The create function's class.** 130 used `requireUserId`; the email
-   goes to the account's address and the token reads private runs.
-   _Recommend:_ `verified` (`verifiedUserId`, D-113's "trusts the
-   address"). It is a product call, so it needs the owner's yes.
-3. **The signed-out landing (Round 30 #5).** 130 includes it; #438's scope
-   names tokens and endpoints; Round 30 assigns it to 129 and 126.
-   `requireSignedIn` already carries `redirect`, and a `public` run's link
-   opens signed out. _Recommend:_ keep it as PR 6 here, separable, after
-   the blog's reads ship.
-4. **Ban at the gate, not in `banUser`'s batch** (above). _Recommend:_ the
-   gate, so `safety` writes nothing of auth's and a lifted closure
-   restores tokens; 403 `ACCOUNT_CLOSED`.
-5. **`TOKEN_EXPIRED` as its own code.** The owner said "refuses it as it
-   refuses a revoked one". _Recommend:_ its own 401 code, so a build can
-   say "expired" rather than "revoked", with no Sentry report.
-6. **Where the Account row sits.** Round 30 put tokens "below Strava";
+1. **The recovery flows' emails.** The owner named the emails of the
+   password change, reset and sign-out-everywhere screens; only a reset
+   sends one today (`reset_password`). _Recommend:_ the reset email lists
+   the live tokens (above), and Change password and Sign out everywhere,
+   both signed-in actions, show the list on screen, with no new email
+   kinds. Confirm with the owner, or add `password_changed` and
+   `signed_out_everywhere` notices as their own small change.
+2. **`sky`.** The owner's "band and verdict" leaves the sky out, the
+   runner's own pick on a manual band included. _Recommend:_ leave it out
+   of v1; it can come back as an optional field.
+3. **D-144 for an observed band.** An `observed` band derives from the
+   weather provider's feels-like, though no reading leaves. _Recommend:_
+   the v1 contract asks a caller that shows bands to carry D-144's credit
+   line, with no field for it. The owner's call, since D-144 is his.
+4. **The CI e2e secret.** The journey's mint step needs `API_TOKEN_SECRET`
+   in the `.dev.vars` CI writes, which `.github/workflows/ci.yml` builds
+   (human-managed). _Recommend:_ ask the owner for a grant to add one
+   CI-only line there in PR 3, under PR 3's label, as `UNSUBSCRIBE_SECRET`'s
+   is.
+5. **`ci.yml`'s promote comment.** It says `triggers deploy` applies crons;
+   it also attaches routes and custom domains. _Recommend:_ the owner
+   corrects it when next in that file; PR 2 corrects
+   `docs/ops/gradual-deploy.md`.
+6. **Copy for Design 411 (#1655).** New since the first ask: the scope
+   choice and its labels, the proof field, the email's fixed first lines,
+   the recovery screens' token lists, `ACCOUNT_UNAVAILABLE`'s title, and a
+   line in the reopen email (`account_reopened`) that the runner's tokens
+   work again. _Recommend:_ add them to the #1655 comment before PR 3.
+7. **Where the Account row sits.** Round 30 put tokens "below Strava";
    Strava has since moved to Settings' Connections row. _Recommend:_ a
    row on Account opening the `tokens` section, asked in the #1655
    comment.
-7. **Labels per PR.** PRs 2, 3 and 4 touch protected paths
-   (`wrangler.jsonc` in 2 and 4; `stryker.conf.json` in 2;
-   `test/architecture/` in 3). _Recommend:_ ask the owner for the three
-   labels at dispatch, reading the list off each diff before it ships.
-8. **Overlap.** PR 3 touches `account`, `onboarding`, `email` and
-   `ops/owed-email`; PR 2 touches `server.ts` and `auth/create-auth.ts`.
-   _Recommend:_ clear these against wave 29's other lanes at dispatch.
+8. **Overlap.** PR 3 touches `account`, `onboarding`, `email`, `ops`;
+   PR 4 touches `auth` components, `account/verification` and
+   `feed/public-web`; PR 5 touches `runs/run-conditions.ts` and
+   `lib/contracts/temperature.ts`; PR 2 touches `server.ts` and
+   `auth/create-auth.ts`. _Recommend:_ clear these against wave 29's other
+   lanes at dispatch.
 
 ## Where design 130 and the iOS plan differ from main
 
 - **130:** the module is `modules/api`, not `modules/read-api`; tokens are
   a sub-module (`auth/api-tokens/`), not `auth/api-tokens.ts`, because
   auth's door is pinned and its barrel reaches TanStack Start.
-- **130:** visibility is the audience through `publiclyVisibleEntry()`,
-  not `is_public`; `public` joins `shared` and `private`; a public run
-  links to `/kit/{entryId}`.
-- **130:** `kit[]` has no `note` (D-160); `sky` follows `PRECIP_WORD` and
-  `manualSkies`; `timeZone` is `runZoneOf`'s.
-- **130:** `bandFloorC` and `bandLabel` already live in
-  `lib/contracts/temperature.ts`; `requireSignedIn` already carries
-  `redirect`; D-103 and D-104 are already written.
-- **130:** idempotency uses `idempotency_keys` (design 321), not a column;
-  `token_prefix` is dropped (Round 30's rows do not show it); ban is read
-  at the gate; `tokens.csv` has six columns, with expiry and revocation.
-- **130:** errors are RFC 9457 problems with upper-case codes; tokens can
-  expire; `/v1/bands` is not cached until a guide artifact exists;
-  migrations are 0013 and 0014, not "past 0043".
+- **130:** `includes_private` is `scope` (`everything`, the default, or
+  `shared_and_public`); the envelope carries `scope`; a capped token sees
+  only the pieces on shared or public runs, and no run titles.
+- **130:** visibility is the audience through `publiclyVisibleEntry()` and
+  `worldVisibleEntry()`, not `is_public`; `public` joins `shared` and
+  `private`; only a public run has an `entryUrl`, to `/kit/{entryId}`;
+  pieces carry `onSharedRun`, `onPublicRun` and `closetPublic`.
+- **130:** a run's `conditions` are replaced by `band` (`{ id, source }`):
+  no temperature, feels-like, wind or sky; runs carry `source` and
+  `device`.
+- **130:** `kit[]` has no `note` (D-160); `timeZone` is `runZoneOf`'s.
+- **130:** tokens are signed with `API_TOKEN_SECRET` (130 held a pepper
+  would buy nothing; the signature is for refusing without a read);
+  `token_prefix` is dropped (Round 30's rows do not show it); idempotency
+  uses `idempotency_keys` (design 321), not a column; tokens can expire;
+  creating one needs `verified` and a fresh proof, and is counted per day;
+  `tokens.csv` has six columns.
+- **130:** ban is read at the gate, not revoked in `banUser`'s batch; ban
+  and leaving share `ACCOUNT_UNAVAILABLE`; errors are RFC 9457 problems
+  with upper-case codes and a challenge on every 401.
+- **130:** no signed-out entry landing; `bandFloorC` and `bandLabel`
+  already live in `lib/contracts/temperature.ts`; D-103 and D-104 are
+  already written; `/v1/bands` is not cached until a guide artifact
+  exists; migrations are 0013 and 0014, not "past 0043".
 - **130 and the iOS plan:** the host registry is `lib/api-origin.ts`, not
   "beside `ops/crons.ts`" (now `ops/desk/crons.ts`) or `ops/hosts.ts`.
 - **iOS plan:** `require-user.ts` already reads `requestSession(headers)`
   (read once per request, #565), so `gatesFor` builds on that, not on
   `auth.api.getSession` directly.
+- **iOS plan:** of S-03's three strips, this slice builds the
+  `Authorization` strip on the app host and the `Cookie` strip on the API
+  host; the `set-auth-token` strip waits for #765, which turns the plugin
+  on only with it. Dispatch is three-way (`api`, `app`, `refuse`).
 - **iOS plan:** the API host needs no `X-D1-Bookmark` here (its one write
   is `last_used_at`); it runs a D1 scope of its own and sets no cookie.
 - **iOS plan:** `apiPathMount` is not added to `deploymentPosture`; the
-  local-host list moves to `lib/` and the mount reads it.
-- **iOS plan:** the route is the lane's under `owner-approved`, not an
-  owner step; `/v1/meta` has no `minimumAppVersion` yet; the operation row
-  carries only the fields this slice reads.
+  local-host list moves to `lib/` and the mount reads it, against the
+  configured origin.
+- **iOS plan:** the route is the lane's under `owner-approved`, attached
+  by the pipeline, not an owner step; `/v1/meta` has no
+  `minimumAppVersion` yet; the operation row carries only the fields this
+  slice reads.
