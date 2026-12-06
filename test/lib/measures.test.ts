@@ -22,6 +22,7 @@ import {
   openSpanInUnit,
   spanInUnit,
   thermalAnswer,
+  wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
 import { thermalScale } from "../../src/lib/contracts/profile";
 import { formatTemp } from "../../src/lib/contracts/temperature";
@@ -66,15 +67,15 @@ describe("distanceForms", () => {
   });
 
   it("rounds a running total to the whole unit, and says a single one in the singular", () => {
-    expect(distanceForms(663_700, "mi", "whole")).toStrictEqual({
+    expect(wholeDistanceForms(663_700, "mi")).toStrictEqual({
       shown: "412 mi",
       said: "412 miles",
     });
-    expect(distanceForms(1000, "km", "whole")).toStrictEqual({
+    expect(wholeDistanceForms(1000, "km")).toStrictEqual({
       shown: "1 km",
       said: "1 kilometre",
     });
-    expect(distanceForms(1609.34, "mi", "whole")).toStrictEqual({
+    expect(wholeDistanceForms(1609.34, "mi")).toStrictEqual({
       shown: "1 mi",
       said: "1 mile",
     });

@@ -18,7 +18,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { wardrobeItems } from "../../db/schema-core";
 import type { DistanceUnit } from "../../lib/contracts";
-import { distanceForms } from "../../lib/contracts/measures";
+import { wholeDistanceForms } from "../../lib/contracts/measures";
 import { garmentLabel } from "../../lib/garment-label";
 
 import { computeUserPerformance } from "./service";
@@ -82,10 +82,9 @@ export async function publicRotation(
     // (R55·218d, R2-FEED-04); a piece with no brand by its name alone.
     name: garmentLabel({ ...piece, isGeneric: false }),
     detail: isShoes(piece)
-      ? distanceForms(
+      ? wholeDistanceForms(
           performance.get(piece.id)?.summary.mileageM ?? 0,
           unit,
-          "whole",
         )
       : typeWordOf(piece.category, piece.type),
   });

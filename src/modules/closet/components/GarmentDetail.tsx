@@ -9,7 +9,10 @@ import type {
 } from "../../../lib/contracts";
 import { coverageOfVerdicts } from "../../../lib/contracts";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import { distanceForms, worksAtForms } from "../../../lib/contracts/measures";
+import {
+  wholeDistanceForms,
+  worksAtForms,
+} from "../../../lib/contracts/measures";
 import {
   Bracketed,
   COLUMN,
@@ -363,7 +366,7 @@ function RecordLine({
   const logged =
     summary.mileageM === 0
       ? undefined
-      : distanceForms(summary.mileageM, distanceUnit, "whole");
+      : wholeDistanceForms(summary.mileageM, distanceUnit);
   if (logged === undefined && verdicts === 0) {
     return <>{summary.runCount === 0 ? "No runs yet" : "No verdict yet"}</>;
   }

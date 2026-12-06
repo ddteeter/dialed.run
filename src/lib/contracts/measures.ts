@@ -160,21 +160,33 @@ const UNIT_WORD: Record<DistanceUnit, string> = {
 };
 
 /**
- * A distance both ways, with the unit spaced: "6.2 mi" drawn and "6.2
- * miles" said (#1124's settled word, #1581). A screen reader says "mi" as
- * "m i" or "Michigan", and "km" letter by letter. `whole` rounds to the
- * unit for a running total ("412 mi logged", where a tenth is noise), and
- * there a single one is "1 mile". A tenth stays plural: "1.0 miles".
+ * A distance both ways, to the tenth, with the unit spaced: "6.2 mi"
+ * drawn and "6.2 miles" said (#1124's settled word, #1581). A screen
+ * reader says "mi" as "m i" or "Michigan", and "km" letter by letter. A
+ * tenth stays plural: "1.0 miles".
  */
 export function distanceForms(
   distanceM: number,
   unit: DistanceUnit,
-  precision: "tenth" | "whole" = "tenth",
 ): { shown: string; said: string } {
-  const value =
-    precision === "tenth"
-      ? distanceNumber(distanceM, unit)
-      : wholeDistanceNumber(distanceM, unit);
+  return spacedForms(distanceNumber(distanceM, unit), unit);
+}
+
+/**
+ * A running total both ways, rounded to the unit, where a tenth is noise:
+ * "412 mi" drawn and "412 miles" said, and a single one "1 mile".
+ */
+export function wholeDistanceForms(
+  distanceM: number,
+  unit: DistanceUnit,
+): { shown: string; said: string } {
+  return spacedForms(wholeDistanceNumber(distanceM, unit), unit);
+}
+
+function spacedForms(
+  value: string,
+  unit: DistanceUnit,
+): { shown: string; said: string } {
   return {
     shown: `${value} ${unit}`,
     said: `${value} ${distanceUnitSaid(value, unit)}`,

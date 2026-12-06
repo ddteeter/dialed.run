@@ -10,7 +10,10 @@ import {
   type TempUnit,
   type UiGroup,
 } from "../../../lib/contracts";
-import { distanceForms, worksAtForms } from "../../../lib/contracts/measures";
+import {
+  wholeDistanceForms,
+  worksAtForms,
+} from "../../../lib/contracts/measures";
 import {
   Bracketed,
   Icon,
@@ -219,7 +222,7 @@ function TileRecord({
   const miles =
     summary === undefined || summary.mileageM === 0
       ? undefined
-      : distanceForms(summary.mileageM, distanceUnit, "whole");
+      : wholeDistanceForms(summary.mileageM, distanceUnit);
   const range =
     view.tempRange === undefined
       ? undefined
