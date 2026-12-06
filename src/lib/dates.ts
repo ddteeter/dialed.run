@@ -418,7 +418,8 @@ export function viewerClockDayLabel(
  * runner's saved place, else none, which reads as UTC (owner, 2026-11-20,
  * #925). Each is kept only if `Intl` accepts it, since both are written
  * from a third party's answer. A run happened where its runner is, so the
- * fallback is the runner's zone, never the viewer's.
+ * fallback is the runner's zone, never the viewer's. `dialed/run-zone`
+ * (design 338) holds every screen to this door and to `runDayOf`.
  */
 export function runZoneOf(
   observed: string | null | undefined,
