@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import {
+  ACTION_HOVER_CLASS,
   ACTION_PILL,
   COLUMN,
   BracketHeadline,
@@ -212,7 +213,7 @@ function NextStep({
         data-part="primary-action"
         to="/feed/attach/$runId"
         params={{ runId: step.runId }}
-        className="target flex min-h-control items-center justify-center rounded-card bg-action font-display text-body text-accent-ink uppercase no-underline"
+        className={`target flex min-h-control items-center justify-center rounded-card bg-action font-display text-body text-accent-ink uppercase no-underline ${ACTION_HOVER_CLASS}`}
       >
         Add your kit
       </Link>

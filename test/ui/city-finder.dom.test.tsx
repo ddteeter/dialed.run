@@ -8,6 +8,7 @@ import type {
   FoundPlace,
 } from "../../src/lib/contracts/city-lookup";
 import { CITY_HINT, CityFinder } from "../../src/ui";
+import { INK_HOVER_CLASS } from "../../src/ui/form";
 import type { FieldProps } from "../../src/ui";
 
 /**
@@ -151,6 +152,8 @@ describe("CityFinder", () => {
 
     const useThis = screen.getByRole("button", { name: "Use this" });
     expect(useThis).toHaveAttribute("type", "button");
+    // An ink button drawn by hand, so it takes the ink tint itself (#450).
+    expect(useThis).toHaveClass("bg-ink", ...INK_HOVER_CLASS.split(" "));
     // "Use this" alone says nothing; the place it would use is its
     // description, from the sentence already on screen.
     expect(useThis).toHaveAccessibleDescription(

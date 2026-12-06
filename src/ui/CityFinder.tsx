@@ -5,7 +5,13 @@ import { cityLookupInput, cityNotFound } from "../lib/contracts/city-lookup";
 import type { CityLookup, FoundPlace } from "../lib/contracts/city-lookup";
 import { chipPlaceName } from "../lib/place-name";
 import { Drawn } from "./heard-once";
-import { FailureBand, PendingLabel, TextField, inFlight } from "./form";
+import {
+  FailureBand,
+  INK_HOVER_CLASS,
+  PendingLabel,
+  TextField,
+  inFlight,
+} from "./form";
 import type { FieldProps } from "./use-form-submit";
 
 /**
@@ -300,7 +306,7 @@ function ResolvedCard({
           onClick={() => {
             onUse(found);
           }}
-          className="target cursor-pointer rounded-pill border-none bg-ink px-5 py-3 text-body font-bold text-ground"
+          className={`target cursor-pointer rounded-pill border-none bg-ink px-5 py-3 text-body font-bold text-ground ${INK_HOVER_CLASS}`}
         >
           <PendingLabel
             label="Use this"

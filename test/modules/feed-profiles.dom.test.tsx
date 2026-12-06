@@ -683,6 +683,9 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       "font-display",
       "uppercase",
       "min-h-control",
+      // A pink fill drawn by hand takes Round 19's tint itself (#450).
+      "not-aria-disabled:hover:bg-action-hover",
+      "not-aria-disabled:active:bg-action-hover",
     );
     // Then Settings, as day one has it; nothing of the empty sections.
     const settings = screen.getAllByRole("link", { name: "Settings" });

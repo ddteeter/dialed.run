@@ -958,6 +958,12 @@ describe("the keyboard path (R-84(b))", () => {
     });
     expect(cell).toHaveAttribute("aria-pressed", "true");
     // Pressed is ink with the pack's check (round 27 #27).
+    expect(cell).toHaveClass(
+      "aria-pressed:bg-ink",
+      // Round 19's tint on the pressed ink, as a chosen chip's (#450).
+      "aria-pressed:hover:bg-ink-hover",
+      "aria-pressed:active:bg-ink-hover",
+    );
     expect(cell.querySelector("path")).toHaveAttribute("d", "M4 13l5 5L20 6");
     // Digits, always (round 26 #18).
     expect(

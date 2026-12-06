@@ -764,6 +764,20 @@ export function FormErrorSummary({
 }
 
 /**
+ * Round 19's state tints (T1, R-99): `--action-hover` on an `--action`
+ * fill and `--ink-hover` on an ink fill, while the pointer is over it
+ * (`hover:`, which Tailwind holds to a device that hovers) and while it is
+ * pressed (`active:`). "A state, never a resting surface; text stays
+ * ink." Not on a button that is off (`aria-disabled`, which a pending
+ * submit carries too): it would invite a press the handler holds.
+ * Both are exported for a fill drawn by hand.
+ */
+export const ACTION_HOVER_CLASS =
+  "not-aria-disabled:hover:bg-action-hover not-aria-disabled:active:bg-action-hover";
+export const INK_HOVER_CLASS =
+  "not-aria-disabled:hover:bg-ink-hover not-aria-disabled:active:bg-ink-hover";
+
+/**
  * A failure band's own button (Try again, Reload): a small ink pill that
  * hugs its words at every width. The band is a notice inside the page,
  * not its surface's primary, so 167.2's width rule does not reach it.
@@ -771,8 +785,7 @@ export function FormErrorSummary({
  * drew this as a field-radius rectangle (#621, D1-16). The site writes
  * `target` beside it, as it does for the pills below.
  */
-export const BAND_PILL =
-  "cursor-pointer rounded-pill border border-ink bg-ink px-4 py-3 text-body font-bold text-ground";
+export const BAND_PILL = `cursor-pointer rounded-pill border border-ink bg-ink px-4 py-3 text-body font-bold text-ground ${INK_HOVER_CLASS}`;
 
 /**
  * The second way on beside a band's button (the photo band's Pick
@@ -1117,15 +1130,13 @@ const HUG_WIDE_CLASS =
  * each is wherever it is drawn. A column's button adds 167.2's width
  * (`SUBMIT_TONE`); a pill beside a name does not (`INK_PILL_INLINE`).
  */
-const INK_LOOK =
-  "min-h-control items-center justify-center rounded-pill border-none bg-ink px-6 font-bold text-ground";
+const INK_LOOK = `min-h-control items-center justify-center rounded-pill border-none bg-ink px-6 font-bold text-ground ${INK_HOVER_CLASS}`;
 const SECONDARY_LOOK =
   "min-h-control items-center justify-center rounded-pill border border-hairline bg-transparent px-6 font-semibold text-ink dark:border-hairline-2";
 
 const SUBMIT_TONE = {
-  action: `grid min-h-13 place-items-center rounded-card border-none bg-action px-6 font-display uppercase text-accent-ink ${HUG_WIDE_CLASS}`,
-  chalk:
-    "inline-flex min-h-11 items-center justify-center self-start rounded-pill border-none bg-ink px-5 font-bold text-ground",
+  action: `grid min-h-13 place-items-center rounded-card border-none bg-action px-6 font-display uppercase text-accent-ink ${ACTION_HOVER_CLASS} ${HUG_WIDE_CLASS}`,
+  chalk: `inline-flex min-h-11 items-center justify-center self-start rounded-pill border-none bg-ink px-5 font-bold text-ground ${INK_HOVER_CLASS}`,
   ink: `flex ${INK_LOOK} ${HUG_WIDE_CLASS}`,
   /**
    * The secondary, on every surface (R54·167.1): a hairline pill, 48 high,
@@ -1191,8 +1202,7 @@ export const SECONDARY_PILL_INLINE = `inline-flex cursor-pointer text-body ${SEC
  * `text-accent-ink`, not `text-ink`: text on `--action` is always the
  * fixed ink, on every ground. The site writes `target` beside it.
  */
-export const ACTION_PILL =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border-none bg-action px-6 text-body font-bold text-accent-ink";
+export const ACTION_PILL = `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border-none bg-action px-6 text-body font-bold text-accent-ink ${ACTION_HOVER_CLASS}`;
 
 /**
  * A round button that is its glyph (R61·334.4): 44 round, a hairline
@@ -1215,7 +1225,7 @@ export const ICON_BUTTON =
  * `OPTION_CHIP_CLASS` below. The site writes `target` beside it.
  */
 export const CHIP =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-4 text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground";
+  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-4 text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground aria-pressed:hover:bg-ink-hover aria-pressed:active:bg-ink-hover";
 
 /**
  * The 44 hairline pill, where a row holds a press that must stay quiet: a
@@ -1316,7 +1326,7 @@ export function SubmitButton({
  * accent that means nothing.
  */
 const OPTION_CHIP_CLASS =
-  "target relative flex cursor-pointer items-center justify-center rounded-pill border border-hairline px-3 py-2 text-body has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+  "target relative flex cursor-pointer items-center justify-center rounded-pill border border-hairline px-3 py-2 text-body has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-ground has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
 /**
  * A segment of a joined pair or trio (U1's Units and Theme, `V1
@@ -1325,7 +1335,7 @@ const OPTION_CHIP_CLASS =
  * for the chip's reason above.
  */
 const OPTION_SEGMENT_CLASS =
-  "target relative flex flex-1 cursor-pointer items-center justify-center rounded-pill px-3 py-2 text-quiet has-[:checked]:bg-ink has-[:checked]:text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+  "target relative flex flex-1 cursor-pointer items-center justify-center rounded-pill px-3 py-2 text-quiet has-[:checked]:bg-ink has-[:checked]:text-ground has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
 /**
  * How one option of each non-row layout is drawn.

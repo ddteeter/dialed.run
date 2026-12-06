@@ -801,7 +801,7 @@ function BlurCells({
               onBlur={() => {
                 onFocusCell(undefined);
               }}
-              className="target flex size-11 cursor-pointer items-center justify-center rounded-tight border border-ink bg-panel text-ground aria-pressed:bg-ink"
+              className="target flex size-11 cursor-pointer items-center justify-center rounded-tight border border-ink bg-panel text-ground aria-pressed:bg-ink aria-pressed:hover:bg-ink-hover aria-pressed:active:bg-ink-hover"
             >
               {isBlurred ? <Icon name="check" /> : undefined}
             </button>

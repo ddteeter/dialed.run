@@ -3573,6 +3573,8 @@ describe("the primary by surface, and its width (R54·167)", () => {
       "text-body",
       "font-bold",
       "text-accent-ink",
+      "not-aria-disabled:hover:bg-action-hover",
+      "not-aria-disabled:active:bg-action-hover",
     ]);
   });
 
@@ -3611,6 +3613,8 @@ describe("the primary by surface, and its width (R54·167)", () => {
       "aria-pressed:border-ink",
       "aria-pressed:bg-ink",
       "aria-pressed:text-ground",
+      "aria-pressed:hover:bg-ink-hover",
+      "aria-pressed:active:bg-ink-hover",
     ]);
   });
 

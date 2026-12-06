@@ -58,6 +58,7 @@ export {
   ChoiceList,
   ControlFailureBand,
   FailureBand,
+  ACTION_HOVER_CLASS,
   ACTION_PILL,
   ACTION_PRIMARY,
   BAND_PILL,
