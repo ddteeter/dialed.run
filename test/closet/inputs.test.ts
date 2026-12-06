@@ -237,6 +237,23 @@ describe("closetSearch", () => {
     expect(closetSearch({ group: "", coverage: "" })).toStrictEqual({});
   });
 
+  it("keeps SORT: MOST DIALED, and only that sort", () => {
+    expect(closetSearch({ sort: "dialed" })).toStrictEqual({ sort: "dialed" });
+    expect(closetSearch({ sort: "name" })).toStrictEqual({});
+    expect(closetSearch({ sort: "" })).toStrictEqual({});
+  });
+
+  it("keeps a TYPE the contract has, and only beside the group it narrows", () => {
+    expect(closetSearch({ group: "tops", type: "halfZip" })).toStrictEqual({
+      group: "tops",
+      type: "halfZip",
+    });
+    expect(closetSearch({ type: "halfZip" })).toStrictEqual({});
+    expect(closetSearch({ group: "tops", type: "tunic" })).toStrictEqual({
+      group: "tops",
+    });
+  });
+
   it("keeps WORKS AT in Celsius, whatever the unit says about the form", () => {
     expect(closetSearch({ from: 1.1, to: 14.4 })).toStrictEqual({
       from: 1.1,

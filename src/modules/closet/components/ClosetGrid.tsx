@@ -25,10 +25,17 @@ import {
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { isPhotoBeingChecked, photoUrlFor } from "../photo-url";
-import { filterViews, railCounts, worksAtSpan } from "../filters";
+import { compareMostDialed, tileBadges, type TileBadge } from "../badges";
+import { filterViews, railCounts, typeCounts, worksAtSpan } from "../filters";
 import { closetSearch, type ClosetSearch } from "../inputs";
+import {
+  garmentTypeOf,
+  type GarmentType,
+} from "../../../lib/contracts/garment-fields";
+import { garmentTypeLabels } from "../type-labels";
 import type { ClosetItemView, ClosetListing } from "../service";
 import { ClosetFilters, coverageWords } from "./ClosetFilters";
+import { ClosetSortControl } from "./ClosetSort";
 import { useIsRowFull } from "./grid-tail";
 import { worksAtLabel } from "./WorksAt";
 
@@ -53,6 +60,32 @@ function gridOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
     (a, b) =>
       Number(a.item.retired) - Number(b.item.retired) ||
       uiGroups.indexOf(a.uiGroup) - uiGroups.indexOf(b.uiGroup),
+  );
+}
+
+/**
+ * SORT: MOST DIALED (R-185): still every active piece before every
+ * retired one (R46·109m), and within each the order `compareMostDialed`
+ * gives; pieces it holds equal keep the group order.
+ */
+function mostDialedOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
+  return gridOrder(items).toSorted(
+    (a, b) =>
+      Number(a.item.retired) - Number(b.item.retired) ||
+      compareMostDialed(a.performance?.summary, b.performance?.summary),
+  );
+}
+
+/**
+Board C's badges over the tiles in view (`badges.ts`).
+*/
+function badgesOf(visible: readonly ClosetItemView[]) {
+  return tileBadges(
+    visible.map((view) => ({
+      id: view.item.id,
+      retired: view.item.retired,
+      summary: view.performance?.summary,
+    })),
   );
 }
 
@@ -100,14 +133,32 @@ export const CHECKING_NAME =
   "Being checked, other runners can't see this photo";
 
 /**
+The word in a photo-less tile: the piece's type, or else its category.
+*/
+function tileWord(view: ClosetItemView): string {
+  const type = garmentTypeOf(view.item.type);
+  return type === undefined
+    ? garmentCategoryLabels[view.item.category]
+    : garmentTypeLabels[type];
+}
+
+/**
  * The tile's well (Round 55 · 187, 188): square, the photo cropped to fill
  * it, or the hatch that means "no photo" with the piece's category word
  * in it, so a page of starters is still readable. Every tile's well is the
- * same square, so a mixed grid keeps its rows. The tags ride it as board
+ * same square, so a mixed grid keeps its rows. The word is the piece's
+ * type once its product has said one (R-33: `HALF-ZIP`), and its
+ * category until then. The tags ride it as board
  * C's pills, top left. Decorative: the tile's link already names the
  * piece, so the word is hidden from assistive tech.
  */
-function TilePhoto({ view }: Readonly<{ view: ClosetItemView }>): JSX.Element {
+function TilePhoto({
+  view,
+  badge,
+}: Readonly<{
+  view: ClosetItemView;
+  badge: TileBadge | undefined;
+}>): JSX.Element {
   const photo = photoUrlFor(view.item);
   return (
     <span
@@ -121,7 +172,7 @@ function TilePhoto({ view }: Readonly<{ view: ClosetItemView }>): JSX.Element {
           aria-hidden="true"
           className="font-display text-heading text-muted uppercase"
         >
-          {garmentCategoryLabels[view.item.category]}
+          {tileWord(view)}
         </span>
       ) : (
         <img
@@ -130,7 +181,7 @@ function TilePhoto({ view }: Readonly<{ view: ClosetItemView }>): JSX.Element {
           className="absolute inset-0 size-full object-cover"
         />
       )}
-      <TileTags view={view} />
+      <TileTags view={view} badge={badge} />
     </span>
   );
 }
@@ -141,15 +192,21 @@ The tile's tags, `[GENERIC]`, `[RETIRED]`, `[READING]` and `[CHECKING]`, as pill
 */
 function TileTags({
   view,
-}: Readonly<{ view: ClosetItemView }>): JSX.Element | undefined {
+  badge,
+}: Readonly<{
+  view: ClosetItemView;
+  badge: TileBadge | undefined;
+}>): JSX.Element | undefined {
   const isChecking = isPhotoBeingChecked(view.item);
-  if (!isChecking && !view.isGeneric && !view.item.retired && !view.reading)
-    return;
+  const hasTag =
+    isChecking || view.isGeneric || view.item.retired || view.reading;
+  if (!hasTag && badge === undefined) return;
   return (
     <span
       data-part="tile-tags"
       className="absolute top-2 right-2 left-2 flex flex-wrap gap-1"
     >
+      <TileBadgePill badge={badge} />
       {view.isGeneric ? (
         <TilePill>
           <Bracketed step="xs">Generic</Bracketed>
@@ -175,6 +232,31 @@ function TileTags({
           <span className="sr-only">{CHECKING_NAME}</span>
         </TilePill>
       ) : undefined}
+    </span>
+  );
+}
+
+/**
+ * Board C's computed badges as it draws them: MOST DIALED on hi-viz,
+ * RETIRE? on pink, first among the pills. Pink is action, and RETIRE? is
+ * one the closet suggests.
+ */
+const TILE_BADGE = {
+  mostDialed: { label: "Most dialed", className: "bg-hi-viz" },
+  retire: { label: "Retire?", className: "bg-action" },
+} as const satisfies Record<TileBadge, { label: string; className: string }>;
+
+function TileBadgePill({
+  badge,
+}: Readonly<{ badge: TileBadge | undefined }>): JSX.Element | undefined {
+  if (badge === undefined) return;
+  const { label, className } = TILE_BADGE[badge];
+  return (
+    <span
+      data-part="tile-badge"
+      className={`rounded-pill px-2 py-1 text-accent-ink ${className}`}
+    >
+      <Mono step="xs">{label}</Mono>
     </span>
   );
 }
@@ -284,6 +366,16 @@ function DialedCount({
   );
 }
 
+interface TileProps {
+  view: ClosetItemView;
+  /**
+  Board C's computed badge, when the piece earns one in this view.
+  */
+  badge: TileBadge | undefined;
+  tempUnit: TempUnit;
+  distanceUnit: DistanceUnit;
+}
+
 /**
  * One garment's tile, as board C draws it: the photo, then the name, the
  * record, and the range with the mileage.
@@ -292,17 +384,15 @@ function DialedCount({
  * a fact, not a disabled state."* The photo sits above the name on screen
  * but after it in the markup (`order-first`), so the link's accessible
  * name still starts with what the piece is called. MOST DIALED and
- * RETIRE?, the board's computed badges, wait with its sort (R46·109m).
+ * RETIRE?, the board's computed badges (R-185), ride the photo with the
+ * tags.
  */
 function Tile({
   view,
+  badge,
   tempUnit,
   distanceUnit,
-}: Readonly<{
-  view: ClosetItemView;
-  tempUnit: TempUnit;
-  distanceUnit: DistanceUnit;
-}>): JSX.Element {
+}: Readonly<TileProps>): JSX.Element {
   return (
     <Link
       to="/closet/$itemId"
@@ -325,13 +415,14 @@ function Tile({
           distanceUnit={distanceUnit}
         />
       </span>
-      <TilePhoto view={view} />
+      <TilePhoto view={view} badge={badge} />
     </Link>
   );
 }
 
 interface TilesProps {
   items: readonly ClosetItemView[];
+  badges: ReadonlyMap<string, TileBadge>;
   tempUnit: TempUnit;
   distanceUnit: DistanceUnit;
 }
@@ -347,6 +438,7 @@ interface TilesProps {
  */
 function Tiles({
   items,
+  badges,
   tempUnit,
   distanceUnit,
 }: Readonly<TilesProps>): JSX.Element {
@@ -370,7 +462,12 @@ function Tiles({
           className="collapsing-row"
           data-leaving={leaving.has(view.item.id) ? "true" : undefined}
         >
-          <Tile view={view} tempUnit={tempUnit} distanceUnit={distanceUnit} />
+          <Tile
+            view={view}
+            badge={badges.get(view.item.id)}
+            tempUnit={tempUnit}
+            distanceUnit={distanceUnit}
+          />
         </li>
       ))}
       <AddTile isRow={isRowFull} />
@@ -425,21 +522,28 @@ export function closetScreen(
   const admitted = listing.items.filter(
     (view) => isRetiredShown || !view.item.retired,
   );
-  const visible = gridOrder(
-    filterViews(admitted, {
-      group: search.group,
-      fromC: search.from,
-      toC: search.to,
-      coverage: search.coverage,
-    }),
-  );
+  const filtered = filterViews(admitted, {
+    group: search.group,
+    type: search.type,
+    fromC: search.from,
+    toC: search.to,
+    coverage: search.coverage,
+  });
+  const visible =
+    search.sort === "dialed" ? mostDialedOrder(filtered) : gridOrder(filtered);
   return {
     visible,
+    badges: badgesOf(visible),
     counts: railCounts(admitted),
+    types:
+      search.group === undefined
+        ? undefined
+        : typeCounts(admitted, search.group),
     span: worksAtSpan(admitted),
     retiredCount: listing.items.filter((view) => view.item.retired).length,
     isFiltered:
       search.group !== undefined ||
+      search.type !== undefined ||
       search.coverage !== undefined ||
       search.from !== undefined ||
       search.to !== undefined,
@@ -448,12 +552,18 @@ export function closetScreen(
 
 /**
  * The heading: `47 pieces`, or once a group is set `14 · Tops` — one rule
- * for all six, since "Hands / head" has no plural (owner, 2026-11-05).
+ * for all six, since "Hands / head" has no plural (owner, 2026-11-05) —
+ * and once a type is, `3 · Half-zip` by the same rule (GUESS, Design 409).
  */
-export function closetHeading(count: number, group: UiGroup | undefined) {
-  return group === undefined
-    ? piecesHeading(count)
-    : `${String(count)} · ${uiGroupLabels[group]}`;
+export function closetHeading(
+  count: number,
+  group: UiGroup | undefined,
+  type?: GarmentType,
+) {
+  if (group === undefined) return piecesHeading(count);
+  const label =
+    type === undefined ? uiGroupLabels[group] : garmentTypeLabels[type];
+  return `${String(count)} · ${label}`;
 }
 
 /**
@@ -677,6 +787,7 @@ export function ClosetGrid({
   const filters = {
     search,
     counts: screen.counts,
+    types: screen.types,
     span: screen.span,
     tempUnit,
     onSearch,
@@ -719,7 +830,7 @@ export function ClosetGrid({
               {isEmpty ? (
                 <Bracketed>Nothing in here yet</Bracketed>
               ) : (
-                closetHeading(screen.visible.length, search.group)
+                closetHeading(screen.visible.length, search.group, search.type)
               )}
             </h1>
             {/* From 720 the Retired switch, then the phone's bell, the
@@ -735,7 +846,13 @@ export function ClosetGrid({
               Add what you run in most. Three pieces is enough to start.
             </p>
           ) : undefined}
-          <GenericNudge visible={screen.visible} />
+          {isEmpty ? undefined : (
+            // Board C: the nudge, and SORT at the row's right.
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <GenericNudge visible={screen.visible} />
+              <ClosetSortControl search={search} onSearch={onSearch} />
+            </div>
+          )}
         </div>
       </div>
       {isEmpty ? undefined : (
@@ -758,6 +875,7 @@ export function ClosetGrid({
         ) : undefined}
         <Tiles
           items={screen.visible}
+          badges={screen.badges}
           tempUnit={tempUnit}
           distanceUnit={distanceUnit}
         />

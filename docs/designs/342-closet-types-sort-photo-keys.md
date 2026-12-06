@@ -60,13 +60,15 @@ size's key is spelled by hand in five places (#383).
   the TYPE chips and the tile's type word.
 - `GarmentForm.dom.test.tsx` (ui): Edit's refusal keeps the fields and shows
   the band; Add's is unchanged.
-- e2e: the closet journey sorts by Most dialed (a Playwright spec because
-  the sort is navigation through the route's search).
+- No new Playwright spec: no route, gate or server function changes. The
+  sort and TYPE are the route's search, which `closetSearch` already
+  parses and the dom tests drive through a router.
 
 ## Issues
 
 - Closes: #372, #373, #376, #383.
-- Opens: a Design ask for the three guesses below, if Design changes them.
+- Opens: none. The three guesses below are Design 407 (#1649), 408
+  (#1650) and 409 (#1651), filed by the coordinator.
 
 ## Open questions
 

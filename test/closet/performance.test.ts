@@ -31,6 +31,8 @@ function summary(
     runCount: 0,
     verdictCount: 0,
     dialedCount: 0,
+    warmCount: 0,
+    coldCount: 0,
     lastWornAt: undefined,
     mileageM: 0,
     ...overrides,
@@ -152,8 +154,28 @@ describe("summarizeByItem", () => {
       runCount: 3,
       verdictCount: 2,
       dialedCount: 1,
+      warmCount: 1,
+      coldCount: 0,
       lastWornAt: NOW,
       mileageM: 15_000,
+    });
+  });
+
+  it("counts a judged run off dialed as warm above zero and cold below it", () => {
+    // Board C's RETIRE? reads which way a piece keeps missing.
+    const { summaries } = summarizeByItem([
+      row({ entryId: "a", verdict: -2 }),
+      row({ entryId: "b", verdict: -1 }),
+      row({ entryId: "c", verdict: 1 }),
+      row({ entryId: "d", verdict: 0 }),
+      row({ entryId: "e", verdict: unrated() }),
+    ]);
+
+    expect(summaries.get("item-1")).toMatchObject({
+      verdictCount: 4,
+      dialedCount: 1,
+      warmCount: 1,
+      coldCount: 2,
     });
   });
 
