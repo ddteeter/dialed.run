@@ -80,6 +80,11 @@ export function readDate(value: unknown): Date | undefined {
 }
 
 /**
+The earth's mean radius, in metres: the sphere's size, not a reading.
+*/
+const EARTH_RADIUS_M = 6_371_000;
+
+/**
 Great-circle distance between two lat/lng points, in meters.
 */
 export function haversineMeters(
@@ -88,7 +93,6 @@ export function haversineMeters(
   bLat: number,
   bLon: number,
 ): number {
-  const earthRadiusM = 6_371_000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(bLat - aLat);
   const dLon = toRad(bLon - aLon);
@@ -97,7 +101,7 @@ export function haversineMeters(
   const a =
     sinLat * sinLat +
     Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * sinLon * sinLon;
-  return 2 * earthRadiusM * Math.asin(Math.sqrt(a));
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(a));
 }
 
 /**

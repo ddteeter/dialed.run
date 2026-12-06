@@ -1,7 +1,8 @@
 import type { JSX } from "react";
 import { useState } from "react";
 
-import { thermalOffsetLabel, thermalScale } from "../../../lib/contracts";
+import { thermalScale } from "../../../lib/contracts";
+import { thermalOffsetLabel } from "../../../lib/contracts/temperature";
 import {
   thermalAnswer,
   thermalOffsetSaid,

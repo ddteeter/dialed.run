@@ -148,23 +148,23 @@ describe("entryReportLabel (SA-L15)", () => {
     expect(
       entryReportLabel(
         { startedAt, distanceM: 10_000 },
-        "km",
+        { temp: "c", distance: "km" },
         "America/Chicago",
       ),
     ).toStrictEqual({
       label: "Sat Aug 29 · 10.0km",
-      spokenLabel: "Sat Aug 29 · 10.0 kilometres",
+      spokenLabel: "Sat Aug 29, 10.0 kilometres",
     });
     expect(
       entryReportLabel(
         { startedAt, distanceM: 1609.34 },
-        "mi",
+        { temp: "f", distance: "mi" },
         "America/Chicago",
       ),
     ).toStrictEqual({
       label: "Sat Aug 29 · 1.0mi",
       // "mi" is read "m i" (#1581).
-      spokenLabel: "Sat Aug 29 · 1.0 miles",
+      spokenLabel: "Sat Aug 29, 1.0 miles",
     });
   });
 
@@ -173,7 +173,7 @@ describe("entryReportLabel (SA-L15)", () => {
     expect(
       entryReportLabel(
         { startedAt: lateUtc, distanceM: 5000 },
-        "km",
+        { temp: "c", distance: "km" },
         "America/Chicago",
       ),
     ).toMatchObject({ label: "Sat Aug 29 · 5.0km" });

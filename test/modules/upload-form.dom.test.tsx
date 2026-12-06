@@ -2132,7 +2132,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await waitFor(() => {
       expect(told()).toHaveTextContent(
-        /^Reading Garmin · Sat Aug 29 · 6\.2 miles · 51 minutes 38 seconds\.$/u,
+        /^Reading Garmin · Sat Aug 29, 6\.2 miles, 51 minutes 38 seconds\.$/u,
       );
     });
   });

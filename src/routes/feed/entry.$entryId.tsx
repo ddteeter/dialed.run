@@ -86,7 +86,7 @@ function EntryDetailPage() {
               id: entryId,
               ...entryReportLabel(
                 entry,
-                units.distance,
+                units,
                 runZoneOf(entry.conditions?.timeZone, entry.runnerZone),
               ),
               authorId: entry.userId,

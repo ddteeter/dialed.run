@@ -10,10 +10,14 @@
  * preference, and the contract keeps storing SI either way.
  */
 import { counted } from "../counted";
-import { thermalOffset } from "./profile";
 import type { DistanceUnit, TempUnit, ThermalAnswer, Units } from "./profile";
-import { bandLabel, drawnNumber, formatTemp, tempInUnit } from "./temperature";
-import { formatTempRange as formatWorksAt } from "./thermal";
+import {
+  bandLabel,
+  drawnNumber,
+  formatTemp,
+  tempInUnit,
+  thermalOffset,
+} from "./temperature";
 import type { TempRange } from "./thermal";
 
 const METRES_PER_MILE = 1609.34;
@@ -395,7 +399,7 @@ function shownPart(part: MeasuredPart, units: Units): string {
     }
     case "range": {
       const feels = part.feels === undefined ? "" : `${part.feels} `;
-      return `${feels}${formatTempRange(part.minC, part.maxC, units.temp)}`;
+      return `${feels}${rangeForms(part.minC, part.maxC, units.temp).shown}`;
     }
     case "band": {
       return bandLabel(part.floorC, units.temp);
@@ -432,9 +436,7 @@ function saidPart(part: MeasuredPart, units: Units): string {
     case "range": {
       const feels =
         part.feels === undefined ? "" : `${part.feels.toLowerCase()} like `;
-      const low = tempInUnit(part.minC, units.temp);
-      const high = tempInUnit(part.maxC, units.temp);
-      return `${feels}${low === high ? degrees(low) : span(low, high)}`;
+      return `${feels}${rangeForms(part.minC, part.maxC, units.temp).said}`;
     }
     case "band": {
       return bandForms(part.floorC, units.temp).said;
@@ -516,6 +518,25 @@ function span(low: number, high: number): string {
 }
 
 /**
+ * A run's temperature range both ways (#1581): `formatTempRange`'s
+ * "38–46°" drawn, collapsed to "41°" as it collapses, and "38 to 46
+ * degrees" or "41 degrees" said. Collapsed on the numbers the reader sees
+ * in their own unit, so the two halves always agree.
+ */
+export function rangeForms(
+  minC: number,
+  maxC: number,
+  unit: TempUnit,
+): { shown: string; said: string } {
+  const low = tempInUnit(minC, unit);
+  const high = tempInUnit(maxC, unit);
+  return {
+    shown: formatTempRange(minC, maxC, unit),
+    said: low === high ? degrees(low) : span(low, high),
+  };
+}
+
+/**
  * A 5° band both ways: `bandLabel`'s "38–46°" drawn, "38 to 46 degrees"
  * said (round 53 · 162.3: a range always takes the spoken form). The said
  * half is not capitalised, for a band that sits inside a sentence ("Fleece
@@ -529,6 +550,32 @@ export function bandForms(
     shown: bandLabel(floorC, unit),
     said: span(tempInUnit(floorC, unit), tempInUnit(floorC + 5, unit)),
   };
+}
+
+/**
+ * The band as a user reads it. Open ends render as a direction rather than
+ * a number, because "55–79°" claims a light top stops working at 80° and
+ * it does not — there is nothing lighter to change into.
+ *
+ * In the reader's unit, and the unit is required. It used to take none and
+ * print the stored Celsius with a bare "°", so a runner on Fahrenheit read
+ * every closet range as Celsius (R-94, design 174). Drawn only: a page
+ * takes `worksAtForms`, which says it too. Here, in the door, since
+ * #1581: `thermal.ts`, where that bug was, is held to the door's rule.
+ */
+export function formatWorksAt(
+  range: TempRange,
+  unit: TempUnit,
+): string | undefined {
+  const low =
+    range.lowC === undefined ? undefined : tempInUnit(range.lowC, unit);
+  const high =
+    range.highC === undefined ? undefined : tempInUnit(range.highC, unit);
+  if (low !== undefined && high !== undefined)
+    return `${drawnNumber(low)}–${drawnNumber(high)}°`;
+  if (low !== undefined) return `${drawnNumber(low)}°+`;
+  if (high !== undefined) return `under ${drawnNumber(high)}°`;
+  return undefined;
 }
 
 /**
@@ -558,6 +605,15 @@ export function worksAtForms(
 }
 
 /**
+ * A temperature unit's mark, "°F" or "°C": the one place it is built from
+ * the key (#1581), for a line that names the unit alone ("How warm ·
+ * °F").
+ */
+export function tempUnitMark(unit: TempUnit): string {
+  return `°${unit.toUpperCase()}`;
+}
+
+/**
  * Two whole degrees already in the reader's unit, with the unit's letter:
  * Closet C's WORKS AT readout, "18–72°F" drawn and "18 to 72 degrees
  * Fahrenheit" said (round 53 · 162.3), as the thumbs set it.
@@ -568,7 +624,7 @@ export function spanInUnit(
   unit: TempUnit,
 ): { shown: string; said: string } {
   return {
-    shown: `${drawnNumber(low)}–${drawnNumber(high)}°${unit.toUpperCase()}`,
+    shown: `${drawnNumber(low)}–${drawnNumber(high)}${tempUnitMark(unit)}`,
     said: `${span(low, high)} ${TEMP_UNIT_WORD[unit]}`,
   };
 }
@@ -583,7 +639,7 @@ export function openSpanInUnit(
   end: { low: number } | { high: number },
   unit: TempUnit,
 ): { shown: string; said: string } {
-  const letter = `°${unit.toUpperCase()}`;
+  const letter = tempUnitMark(unit);
   if ("low" in end) {
     return {
       shown: `${drawnNumber(end.low)}${letter}+`,

@@ -5,12 +5,7 @@ import { z } from "zod";
 
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
-import {
-  formatDuration,
-  measuredLine,
-  paceForms,
-  spokenDuration,
-} from "../../../../lib/contracts/measures";
+import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
 import { precipClassOf } from "../../../../lib/contracts/temperature";
 import {
   ACTION_PRIMARY,
@@ -220,8 +215,11 @@ function Headline({
   units: Units;
   takesFocus: boolean;
 }>): JSX.Element {
-  const distance = measuredLine(
-    [[{ kind: "distance", distanceM: run.distanceM, spaced: true }]],
+  const line = measuredLine(
+    [
+      [{ kind: "distance", distanceM: run.distanceM, spaced: true }],
+      [{ kind: "duration", durationS: run.durationS }],
+    ],
     units,
   );
   return (
@@ -231,10 +229,7 @@ function Headline({
       data-part="headline"
       className="m-0 font-display text-title uppercase"
     >
-      <Spoken
-        shown={`${distance.shown} · ${formatDuration(run.durationS)}`}
-        said={`${distance.said}, ${spokenDuration(run.durationS)}`}
-      />
+      <Spoken {...line} />
     </p>
   );
 }

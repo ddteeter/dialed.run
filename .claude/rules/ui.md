@@ -114,6 +114,25 @@ get right.
   client rule (`if (!email.includes("@"))`) is a bug: add it to the schema,
   which both sides share.
 
+## Measures come from the door
+
+A runner picks units, and `lib/contracts/measures.ts` draws each measure in
+them and says it in words (`temperature.ts` converts). A page takes a pair,
+`{ shown, said }`, from `measuredLine`, `distanceForms`,
+`wholeDistanceForms`, `paceForms`, `bandForms`, `worksAtForms` or
+`rangeForms`, and renders it with `ui/Spoken`; a single temperature is
+`formatTemp`, said as drawn.
+`dialed/measures-door` (design 339) reports, outside those two files, a
+stored value (`tempC`, `windKph`, `mileageM`, `precipMm`) scaled, rounded or
+printed by hand, a conversion constant, a unit mark typed as text, a unit's
+key printed as its mark, and a drawn-only formatter (`formatDistance`,
+`formatWind`, `formatPace`, `formatDuration`, `formatTempRange`,
+`formatWorksAt`, `bandLabel`). A unit's key alone (`"km"`) and a table keyed
+by unit whose values carry their own key's mark pass. Text that is not a
+measure on a page (the export's column notes, Michigan's "MI") says why on
+the line before: `// measures-door -- <reason, 20+ characters>`, or
+`{/* measures-door -- … */}` in JSX.
+
 ## Components and mutation testing
 
 A component never imports a server function (root CLAUDE.md); it takes one as

@@ -25,7 +25,6 @@ import {
   outfitEntriesSelect,
 } from "../conditions";
 import { readInChunks } from "../../../lib/chunked";
-import { bandForms } from "../../../lib/contracts/measures";
 import { proseDayLabel, runDayOf } from "../../../lib/dates";
 import { topByCount } from "../../../lib/top-by-count";
 import { bandsAscending, tallyCoverage, type CoverageBand } from "../consensus";
@@ -126,9 +125,7 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
   const observations = await observationsForEntries(database, profileEntries);
   const units = await unitsFor(database, userId);
 
-  const tally = tallyCoverage(profileEntries, observations, (floor) =>
-    bandForms(floor, units.temp),
-  );
+  const tally = tallyCoverage(profileEntries, observations, units.temp);
 
   const entryIds = profileEntries.map((e) => e.id);
   // In chunks: the history is up to 200 entries, past D1's 100-parameter

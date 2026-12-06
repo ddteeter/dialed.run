@@ -6,10 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
 import type { GarmentFormProps } from "../../src/modules/closet/components/GarmentForm";
 import { garmentCategoriesInOrder } from "../../src/lib/contracts/garment-fields";
-import {
-  estimateTempRange,
-  formatTempRange,
-} from "../../src/lib/contracts/thermal";
+import { estimateTempRange } from "../../src/lib/contracts/thermal";
+import { formatWorksAt } from "../../src/lib/contracts/measures";
 import { carriedSince } from "../ui/carry-spy";
 import { keepAsPicked } from "../photo-steps";
 
@@ -601,13 +599,13 @@ describe("GarmentForm: the estimate", () => {
     if (range === undefined) throw new Error("no estimate for a light base");
     const estimated = await screen.findByText(/Estimated/);
     expect(drawnText(estimated)).toBe(
-      `Estimated [${formatTempRange(range, "f") ?? ""}]`,
+      `Estimated [${formatWorksAt(range, "f") ?? ""}]`,
     );
     // Round 53 · 162.3: a light base layer has no high end, so it is
     // said "and up" rather than "55 degrees plus". #1128: and says what
     // is estimated, in C's name for the range (owner, 2026-12-03).
     expect(saidText(estimated)).toBe("Estimated works at, 55 degrees and up");
-    expect(formatTempRange(range, "f")).not.toBe(formatTempRange(range, "c"));
+    expect(formatWorksAt(range, "f")).not.toBe(formatWorksAt(range, "c"));
   });
 
   it("treats an unanswered layer or weight as unanswered, not as a value", async () => {

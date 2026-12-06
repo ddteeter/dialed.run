@@ -207,7 +207,7 @@ function Coverage({ ladder }: Readonly<{ ladder: Ladder }>): JSX.Element {
               step="xs"
               className="flex flex-col items-center"
             >
-              <span className="text-muted">{floorOf(band.label)}</span>
+              <span className="text-muted">{band.floor}</span>
               <span>{String(verdictsIn(band))}</span>
             </Mono>
           ))}
@@ -227,14 +227,6 @@ function Coverage({ ladder }: Readonly<{ ladder: Ladder }>): JSX.Element {
       <WeatherAttribution />
     </section>
   );
-}
-
-/**
- * A band's floor, for the axis under its cell: "41–50°" is "41°". The
- * label is `bandLabel`'s, always the floor, an en dash and the top.
- */
-function floorOf(label: string): string {
-  return `${label.slice(0, label.indexOf("–"))}°`;
 }
 
 /**

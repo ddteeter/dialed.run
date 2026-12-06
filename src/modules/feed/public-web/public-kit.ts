@@ -33,12 +33,10 @@ import {
 import {
   distanceNumber,
   distanceUnitSaid,
-  formatDuration,
   gainNumber,
   measuredLine,
   paceNumber,
   paceUnit,
-  spokenDuration,
 } from "../../../lib/contracts/measures";
 import { precipClassOf } from "../../../lib/contracts/temperature";
 import { entryCacheTag } from "../../../lib/cache-tags";
@@ -189,13 +187,17 @@ function statsOf(
   units: Units,
 ): Pick<PublicKit, "distance" | "time" | "pace" | "gain"> {
   const seconds = run.movingS ?? run.durationS;
+  const time = measuredLine(
+    [[{ kind: "duration", durationS: seconds }]],
+    units,
+  );
   const pace = paceNumber(seconds, run.distanceM, units.distance);
   const per = paceUnit(units.distance);
   return {
     distance: distanceOf(run.distanceM, units.distance),
     time: {
-      value: formatDuration(seconds),
-      said: spokenDuration(seconds),
+      value: time.shown,
+      said: time.said,
       isMoving: run.movingS !== null,
     },
     ...(pace !== undefined && {

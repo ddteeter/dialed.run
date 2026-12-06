@@ -165,6 +165,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "distance_unit",
+        // measures-door -- names the column's two stored values, not a measure
         about: "mi or km.",
         value: (row) => row.profile?.distanceUnit,
       },
@@ -253,11 +254,13 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "temp_c",
+        // measures-door -- the export writes stored Celsius and says so
         about: "temperature, in °C.",
         value: (run) => run.conditions?.tempC,
       },
       {
         name: "feels_like_c",
+        // measures-door -- the export writes stored Celsius and says so
         about: "feels-like temperature, in °C.",
         value: (run) => run.conditions?.feelsLikeC,
       },
@@ -268,6 +271,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "wind_kph",
+        // measures-door -- the export writes stored km/h and says so
         about: "wind speed, in km/h.",
         value: (run) => run.conditions?.windKph,
       },

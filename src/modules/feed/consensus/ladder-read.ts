@@ -1,5 +1,4 @@
 import { coreDb } from "../../../env";
-import { bandForms } from "../../../lib/contracts/measures";
 import {
   observationsForEntries,
   recentOwnEntries,
@@ -32,9 +31,7 @@ export async function coverageLadder(userId: string): Promise<CoverageBand[]> {
   const units = await unitsFor(database, userId);
 
   return bandsAscendingWithGaps(
-    tallyCoverage(entries, observations, (floor) =>
-      bandForms(floor, units.temp),
-    ),
-    (floor) => bandForms(floor, units.temp),
+    tallyCoverage(entries, observations, units.temp),
+    units.temp,
   );
 }

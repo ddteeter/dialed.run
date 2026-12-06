@@ -1,5 +1,5 @@
-import { distanceForms, formatDistance } from "../../lib/contracts/measures";
-import type { DistanceUnit } from "../../lib/contracts/profile";
+import { measuredLine } from "../../lib/contracts/measures";
+import type { Units } from "../../lib/contracts/profile";
 import { dayLabel, isTimeZone } from "../../lib/dates";
 
 /**
@@ -138,16 +138,19 @@ export function runWhenLabel(epochSeconds: number, timeZone?: string): string {
  * distance, which the detail page already shows, and never the title its
  * runner typed, which no screen shows back and which is not sent to other
  * runners (owner, 2026-11-16). "Thu Nov 12 · 6.2mi" drawn, and "Thu Nov
- * 12 · 6.2 miles" said, where "mi" is read "m i" (#1581).
+ * 12, 6.2 miles" said, where "mi" is read "m i" (#1581).
  */
 export function entryReportLabel(
   entry: Readonly<{ startedAt: number; distanceM: number }>,
-  unit: DistanceUnit,
+  units: Units,
   timeZone?: string,
 ): { label: string; spokenLabel: string } {
-  const day = dayLabel(entry.startedAt, zoneOf(timeZone));
-  return {
-    label: `${day} · ${formatDistance(entry.distanceM, unit)}`,
-    spokenLabel: `${day} · ${distanceForms(entry.distanceM, unit).said}`,
-  };
+  const { shown, said } = measuredLine(
+    [
+      [{ kind: "word", word: dayLabel(entry.startedAt, zoneOf(timeZone)) }],
+      [{ kind: "distance", distanceM: entry.distanceM }],
+    ],
+    units,
+  );
+  return { label: shown, spokenLabel: said };
 }

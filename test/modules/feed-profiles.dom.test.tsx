@@ -338,6 +338,7 @@ describe("OwnProfile (G): past day one", () => {
     bandFloorC: 5,
     label: "41–50°",
     said: "41 to 50 degrees",
+    floor: "41°",
     cold: 1,
     dialed: 2,
     warm: 0,
