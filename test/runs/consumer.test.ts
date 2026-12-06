@@ -538,11 +538,19 @@ describe("handleImportsBatch (102 §4, §8)", () => {
     const deps = makeDeps();
     const athleteId = newUlid();
     const userId = await connectAthlete(deps.db, athleteId);
-    const { batch } = fakeBatch([{ body: reminderJob({ athleteId }) }]);
+    const { batch, wrapped } = fakeBatch([
+      { body: reminderJob({ athleteId }) },
+    ]);
 
     await handleImportsBatch(batch, deps);
 
     expect(await unreadNotificationCount(deps.db, userId)).toBe(1);
+    // Decided once: each decision reads again, and the claim it landed
+    // ends the job there. Without that stop the reads run out of
+    // decisions, throw, and the message is reported and retried.
+    expect(wrapped[0]?.wasAcked).toBe(true);
+    expect(wrapped[0]?.wasRetried).toBe(false);
+    expect(deps.exceptions).toStrictEqual([]);
   });
 
   it("notifies once when the same event is delivered twice", async () => {
