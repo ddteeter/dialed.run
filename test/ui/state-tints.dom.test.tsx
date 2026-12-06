@@ -13,6 +13,7 @@ import {
   INK_PILL,
   INK_PILL_INLINE,
   LIST_PILL,
+  PRESSED_INK_HOVER_CLASS,
   QUIET_PILL,
   SECONDARY_PILL,
   SECONDARY_PILL_INLINE,
@@ -61,6 +62,10 @@ describe("the tint on each filled look", () => {
   it("exports each tint as its two classes, for a fill drawn by hand", () => {
     expect(classesOf(ACTION_HOVER_CLASS)).toStrictEqual(ACTION_TINT);
     expect(classesOf(INK_HOVER_CLASS)).toStrictEqual(INK_TINT);
+    expect(classesOf(PRESSED_INK_HOVER_CLASS)).toStrictEqual([
+      "aria-pressed:hover:bg-ink-hover",
+      "aria-pressed:active:bg-ink-hover",
+    ]);
   });
 
   it.each([

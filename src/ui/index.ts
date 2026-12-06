@@ -77,6 +77,7 @@ export {
   INK_PILL,
   INK_PILL_INLINE,
   LIST_PILL,
+  PRESSED_INK_HOVER_CLASS,
   NO_CHOICE,
   PendingLabel,
   QUIET_CANCEL,

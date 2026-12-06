@@ -776,6 +776,15 @@ export const ACTION_HOVER_CLASS =
   "not-aria-disabled:hover:bg-action-hover not-aria-disabled:active:bg-action-hover";
 export const INK_HOVER_CLASS =
   "not-aria-disabled:hover:bg-ink-hover not-aria-disabled:active:bg-ink-hover";
+/**
+ * The ink tint on a chosen thing's ink fill (Round 20, A3 rule 1: "Chosen
+ * = ink fill, ink-hover on press"): a pressed toggle, and a checked
+ * option's label. Two because Tailwind reads each variant whole.
+ */
+export const PRESSED_INK_HOVER_CLASS =
+  "aria-pressed:hover:bg-ink-hover aria-pressed:active:bg-ink-hover";
+const CHECKED_INK_HOVER_CLASS =
+  "has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover";
 
 /**
  * A failure band's own button (Try again, Reload): a small ink pill that
@@ -1224,8 +1233,7 @@ export const ICON_BUTTON =
  * picked, which the site says with `aria-pressed`. Ink, never hue, as
  * `OPTION_CHIP_CLASS` below. The site writes `target` beside it.
  */
-export const CHIP =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-4 text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground aria-pressed:hover:bg-ink-hover aria-pressed:active:bg-ink-hover";
+export const CHIP = `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-4 text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground ${PRESSED_INK_HOVER_CLASS}`;
 
 /**
  * The 44 hairline pill, where a row holds a press that must stay quiet: a
@@ -1325,8 +1333,7 @@ export function SubmitButton({
  * this app, and a pink "selected" chip beside a teal bracket is a third
  * accent that means nothing.
  */
-const OPTION_CHIP_CLASS =
-  "target relative flex cursor-pointer items-center justify-center rounded-pill border border-hairline px-3 py-2 text-body has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-ground has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+const OPTION_CHIP_CLASS = `target relative flex cursor-pointer items-center justify-center rounded-pill border border-hairline px-3 py-2 text-body has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-ground ${CHECKED_INK_HOVER_CLASS} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`;
 
 /**
  * A segment of a joined pair or trio (U1's Units and Theme, `V1
@@ -1334,8 +1341,7 @@ const OPTION_CHIP_CLASS =
  * track is the shape, and the chosen one is the ink thumb. Ink, never hue,
  * for the chip's reason above.
  */
-const OPTION_SEGMENT_CLASS =
-  "target relative flex flex-1 cursor-pointer items-center justify-center rounded-pill px-3 py-2 text-quiet has-[:checked]:bg-ink has-[:checked]:text-ground has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+const OPTION_SEGMENT_CLASS = `target relative flex flex-1 cursor-pointer items-center justify-center rounded-pill px-3 py-2 text-quiet has-[:checked]:bg-ink has-[:checked]:text-ground ${CHECKED_INK_HOVER_CLASS} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`;
 
 /**
  * How one option of each non-row layout is drawn.

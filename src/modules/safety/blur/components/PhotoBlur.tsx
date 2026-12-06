@@ -14,6 +14,7 @@ import {
   INK_PILL,
   Mono,
   focusSheetHeading,
+  PRESSED_INK_HOVER_CLASS,
   SECONDARY_PILL,
   ToggleField,
 } from "../../../../ui";
@@ -801,7 +802,7 @@ function BlurCells({
               onBlur={() => {
                 onFocusCell(undefined);
               }}
-              className="target flex size-11 cursor-pointer items-center justify-center rounded-tight border border-ink bg-panel text-ground aria-pressed:bg-ink aria-pressed:hover:bg-ink-hover aria-pressed:active:bg-ink-hover"
+              className={`target flex size-11 cursor-pointer items-center justify-center rounded-tight border border-ink bg-panel text-ground aria-pressed:bg-ink ${PRESSED_INK_HOVER_CLASS}`}
             >
               {isBlurred ? <Icon name="check" /> : undefined}
             </button>
