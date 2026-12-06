@@ -32,8 +32,12 @@ const ROTATION = {
     { name: "Brighton Base Layer", detail: "L/S crew" },
     { name: "AFO Middle Tight", detail: "Tights" },
   ],
-  shoes: [{ name: "Pegasus 41", detail: "412 mi" }],
-  retired: [{ name: "Pegasus 40", detail: "508 mi" }],
+  shoes: [
+    { name: "Pegasus 41", detail: { shown: "412 mi", said: "412 miles" } },
+  ],
+  retired: [
+    { name: "Pegasus 40", detail: { shown: "508 mi", said: "508 miles" } },
+  ],
 };
 
 const PROFILE: PublicProfile = {
@@ -50,19 +54,31 @@ const PROFILE: PublicProfile = {
         isProviders: true,
       },
       verdict: -1,
-      distance: { value: "6.2", unit: "mi" },
+      distance: {
+        value: "6.2",
+        unit: "mi",
+        said: { unit: "miles" },
+      },
     },
     {
       entryId: IDS[1],
       day: "Sun Oct 12",
       indoor: true,
       verdict: 0,
-      distance: { value: "13.1", unit: "mi" },
+      distance: {
+        value: "13.1",
+        unit: "mi",
+        said: { unit: "miles" },
+      },
     },
     {
       entryId: IDS[2],
       day: "Sat Sep 27",
-      distance: { value: "5.0", unit: "mi" },
+      distance: {
+        value: "5.0",
+        unit: "mi",
+        said: { unit: "miles" },
+      },
     },
   ],
   rotation: ROTATION,
@@ -202,7 +218,7 @@ describe("the public profile, signed out", () => {
     const first = within(rows[0] ?? document.body).getByRole("link");
     expect(first).toHaveAttribute("href", `/kit/${IDS[0]}`);
     expect(first).toHaveTextContent(
-      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miA bit cold$/u,
+      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miSat Oct 18 · 6\.2 milesA bit cold$/u,
     );
     // Round 52 #158: the conditions drawn for the eye, said in words.
     expect(within(first).getByText("38 degrees, damp")).toHaveClass("sr-only");
@@ -212,15 +228,25 @@ describe("the public profile, signed out", () => {
     );
     // The measured word teal, as teal always means measured conditions.
     expect(within(first).getByText("damp")).toHaveClass("text-dialed-text");
-    expect(within(first).getByText("Sat Oct 18 · 6.2 mi")).toHaveClass(
-      "text-mono-xs",
-      "text-muted",
+    expect(
+      within(first).getByText("Sat Oct 18 · 6.2 mi").parentElement,
+    ).toHaveClass("text-mono-xs", "text-muted");
+    // The distance drawn for the eye, said in miles: "mi" reads "m i"
+    // (#1581).
+    expect(within(first).getByText("Sat Oct 18 · 6.2 mi")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(first).getByText("Sat Oct 18 · 6.2 miles")).toHaveClass(
+      "sr-only",
     );
     expect(first.querySelector('[data-part="verdict-chip"]')).toBeVisible();
 
     // No conditions: the day and distance alone. No verdict: no chip.
     const third = within(rows[2] ?? document.body).getByRole("link");
-    expect(third).toHaveTextContent(/^Sat Sep 27 · 5\.0 mi$/u);
+    expect(third).toHaveTextContent(
+      /^Sat Sep 27 · 5\.0 miSat Sep 27 · 5\.0 miles$/u,
+    );
     expect(third.querySelector('[data-part="verdict-chip"]')).toBeNull();
     const second = within(rows[1] ?? document.body).getByRole("link");
     expect(second).toHaveAttribute("href", `/kit/${IDS[1]}`);
@@ -339,7 +365,7 @@ describe("the public profile, signed out", () => {
       "desk:w-full",
     );
     expect(link(/Sun Oct 12/u)).toHaveAccessibleName(
-      "Indoor Sun Oct 12 · 13.1 mi Dialed",
+      "Indoor Sun Oct 12 · 13.1 miles Dialed",
     );
   });
 
@@ -387,7 +413,11 @@ describe("the public profile, signed out", () => {
             ...reading,
             entryId: IDS[0],
             day: "Sat Oct 18",
-            distance: { value: "6.2", unit: "mi" },
+            distance: {
+              value: "6.2",
+              unit: "mi",
+              said: { unit: "miles" },
+            },
             conditions: {
               feelsLike: "38°",
               sky: "damp",
@@ -428,13 +458,18 @@ describe("the public profile, signed out", () => {
       rotation.getByRole("heading", { level: 3, name: "Retired · 1" }),
     ).toBeVisible();
     const pegasus = rotation.getByText("Pegasus 41").closest("li");
-    expect(pegasus).toHaveTextContent(/^Pegasus 41412 mi$/u);
-    // Mileage in MONO caps, "412 MI" (round 42 #91).
-    expect(rotation.getByText("412 mi")).toHaveClass(
+    expect(pegasus).toHaveTextContent(/^Pegasus 41412 mi412 miles$/u);
+    // Mileage in MONO caps, "412 MI" (round 42 #91), drawn for the eye
+    // and said in miles: "mi" reads "m i" or "Michigan" (#1581).
+    const mileage = rotation.getByText("412 mi");
+    expect(mileage).toHaveAttribute("aria-hidden", "true");
+    expect(mileage.parentElement).toHaveClass(
       "font-mono",
       "text-mono-xs",
       "uppercase",
     );
+    expect(mileage.nextElementSibling).toHaveClass("sr-only");
+    expect(mileage.nextElementSibling).toHaveTextContent(/^412 miles$/u);
     expect(pegasus).toHaveClass("text-ink");
     expect(pegasus).not.toHaveClass("line-through");
     expect(rotation.getByText("Tights")).toHaveClass("text-mono-xs");

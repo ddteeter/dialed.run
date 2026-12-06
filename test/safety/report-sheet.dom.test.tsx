@@ -87,6 +87,26 @@ describe("the sheet names whose entry it is (round 26 #7)", () => {
       "text-micro",
       "text-quiet",
     );
+    // Nothing to say otherwise: no said half.
+    expect(
+      screen.getByText("mark_t · yesterday").querySelector(".sr-only"),
+    ).toBeNull();
+  });
+
+  it("says the line's distance in words, where it holds one (#1581)", () => {
+    renderSheet({
+      subject: {
+        type: "entry",
+        id: "01HZZZZZZZZZZZZZZZZZZZZZZZ",
+        label: "Thu Nov 12 · 6.2mi",
+        spokenLabel: "Thu Nov 12 · 6.2 miles",
+        authorName: "mark_t",
+      },
+    });
+    const drawn = screen.getByText("Thu Nov 12 · 6.2mi");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn.parentElement).toHaveClass("text-micro", "text-quiet");
+    expect(screen.getByText("Thu Nov 12 · 6.2 miles")).toHaveClass("sr-only");
   });
 
   it("falls back to the entry when there is no handle", () => {

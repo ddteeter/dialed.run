@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import {
   GarmentWords,
   Mono,
+  Spoken,
   VerdictChip,
   WeatherAttribution,
 } from "../../../../ui";
@@ -179,7 +180,11 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
         <RowConditions row={row} />
         <span className={DAY_PLACE_CLASS}>
           <Mono step="xs" className="text-muted">
-            {`${row.day} · ${row.distance.value} ${row.distance.unit}`}
+            {/* "6.2 miles" said, not "6.2 m i" (#1581). */}
+            <Spoken
+              shown={`${row.day} · ${row.distance.value} ${row.distance.unit}`}
+              said={`${row.day} · ${row.distance.value} ${row.distance.said.unit}`}
+            />
           </Mono>
         </span>
         <span className={CHIP_PLACE_CLASS}>
@@ -255,6 +260,19 @@ const PIECE_CLASS =
 const RETIRED_PIECE_CLASS =
   "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
 
+/**
+A piece's type in closet words, or a pair's mileage drawn and said.
+*/
+function PieceDetail({
+  detail,
+}: Readonly<{ detail: RotationPiece["detail"] }>): JSX.Element {
+  return typeof detail === "string" ? (
+    <GarmentWords drawn={detail} />
+  ) : (
+    <Spoken {...detail} />
+  );
+}
+
 function RotationGroup({
   title,
   pieces,
@@ -282,7 +300,7 @@ function RotationGroup({
             {piece.name}
           </span>
           <Mono step="xs" className="shrink-0 text-muted">
-            <GarmentWords drawn={piece.detail} />
+            <PieceDetail detail={piece.detail} />
           </Mono>
         </>
       )}

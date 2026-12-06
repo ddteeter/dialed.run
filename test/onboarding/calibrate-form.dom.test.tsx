@@ -126,6 +126,25 @@ describe("the question", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the warm end's temperature in the selected unit (#1581)", async () => {
+    const { user } = renderForm();
+    expect(
+      screen.getByRole("radio", {
+        name: "Sweating in a t-shirt at 40° minus 8 degrees",
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "°C" }));
+
+    // 40°F is 4°C: a runner on Celsius read the fixed "40°" as 40°C.
+    expect(
+      screen.getByRole("radio", {
+        name: "Sweating in a t-shirt at 4° minus 4 degrees",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/at 40°/u)).toBeNull();
+  });
+
   it("finishes on the one required answer", async () => {
     const { user, save, onSaved } = renderForm();
 

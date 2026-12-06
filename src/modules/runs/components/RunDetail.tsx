@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Units } from "../../../lib/contracts";
 import { dayLabel } from "../../../lib/dates";
 import { runClockLabel } from "../run-clock";
-import { distanceNumber, paceForms } from "../../../lib/contracts/measures";
+import { distanceForms, paceForms } from "../../../lib/contracts/measures";
 import { ACTION_PRIMARY, Mono, Spoken } from "../../../ui";
 import type { RunSummary } from "../service";
 import { ConditionsRow } from "./ConditionsBlock";
@@ -60,7 +60,8 @@ export function RunDetail({
         </Mono>
         <p className="m-0 flex items-baseline gap-3">
           <span className="font-display text-display uppercase">
-            {`${distanceNumber(run.distanceM, units.distance)} ${units.distance}`}
+            {/* "6.2 miles" said, not "6.2 m i" (#1581). */}
+            <Spoken {...distanceForms(run.distanceM, units.distance)} />
           </span>
           <Mono step="sm" className="text-label">
             {pace === undefined ? undefined : <Spoken {...pace} />}

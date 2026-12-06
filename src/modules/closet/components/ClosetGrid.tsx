@@ -11,7 +11,7 @@ import {
   type UiGroup,
 } from "../../../lib/contracts";
 import {
-  wholeDistanceNumber,
+  wholeDistanceForms,
   worksAtForms,
 } from "../../../lib/contracts/measures";
 import {
@@ -222,7 +222,7 @@ function TileRecord({
   const miles =
     summary === undefined || summary.mileageM === 0
       ? undefined
-      : `${wholeDistanceNumber(summary.mileageM, distanceUnit)} ${distanceUnit}`;
+      : wholeDistanceForms(summary.mileageM, distanceUnit);
   const range =
     view.tempRange === undefined
       ? undefined
@@ -232,7 +232,13 @@ function TileRecord({
       <span data-part="tile-record" className="text-muted">
         <Mono step="xs">
           <DialedCount summary={summary} />
-          {miles === undefined ? undefined : ` · ${miles}`}
+          {miles === undefined ? undefined : (
+            <>
+              {" · "}
+              {/* "412 miles" said, not "412 m i" (#1581). */}
+              <Spoken {...miles} />
+            </>
+          )}
         </Mono>
       </span>
       {/* **Muted, never teal.** T2: teal means *dialed* — a verdict — and

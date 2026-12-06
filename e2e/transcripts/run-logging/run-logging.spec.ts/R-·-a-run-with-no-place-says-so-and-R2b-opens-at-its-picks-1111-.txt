@@ -29,7 +29,7 @@ main
 heading, Run, level 1
 :day :month # · #:# UTC · By hand
 paragraph
-#.# mi
+#.# miles
 # minutes # seconds per mile
 end of paragraph
 Conditions

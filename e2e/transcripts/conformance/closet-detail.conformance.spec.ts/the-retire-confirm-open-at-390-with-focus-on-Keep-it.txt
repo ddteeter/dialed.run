@@ -14,7 +14,7 @@ image, Janji Rover Half-zip
 Replace
 Replace, Janji Rover Half-zip
 button, Remove, Janji Rover Half-zip
-# mi logged
+# miles logged
 ·
 # of # runs dialed
 paragraph

@@ -34,7 +34,7 @@ describe("thermalScale", () => {
     // who needs *more* than the table says.
     expect(thermalScale[0]).toMatchObject({
       value: 2,
-      label: "Always freezing",
+      words: "Always freezing",
     });
     expect(thermalScale.at(-1)).toMatchObject({ value: -2 });
   });
@@ -51,7 +51,7 @@ describe("thermalScale", () => {
     expect(new Set(thermalScale.map((e) => e.token)).size).toBe(
       thermalScale.length,
     );
-    expect(new Set(thermalScale.map((e) => e.label)).size).toBe(
+    expect(new Set(thermalScale.map((e) => e.words)).size).toBe(
       thermalScale.length,
     );
   });

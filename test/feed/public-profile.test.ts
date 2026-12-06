@@ -293,10 +293,12 @@ const ROTATION = {
     { name: "Tracksmith Brighton Base Layer", detail: "L/S crew" },
     { name: "AFO Middle Tight", detail: "Bottom" },
   ],
-  shoes: [{ name: "Nike Pegasus 41", detail: "14 mi" }],
+  shoes: [
+    { name: "Nike Pegasus 41", detail: { shown: "14 mi", said: "14 miles" } },
+  ],
   retired: [
     { name: "Grey tee", detail: "Tee" },
-    { name: "Nike Pegasus 40", detail: "0 mi" },
+    { name: "Nike Pegasus 40", detail: { shown: "0 mi", said: "0 miles" } },
   ],
 };
 
@@ -316,19 +318,19 @@ describe("publicProfileRead: a public profile", () => {
           // No observation: the runner's own zone (Tokyo) dates it.
           day: "Fri Oct 17",
           verdict: 0,
-          distance: { value: "6.2", unit: "mi" },
+          distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
         },
         {
           entryId: publicKits[1],
           day: "Thu Oct 16",
           indoor: true,
-          distance: { value: "3.1", unit: "mi" },
+          distance: { value: "3.1", unit: "mi", said: { unit: "miles" } },
         },
         {
           entryId: publicKits[2],
           day: "Wed Oct 15",
           verdict: 2,
-          distance: { value: "13.1", unit: "mi" },
+          distance: { value: "13.1", unit: "mi", said: { unit: "miles" } },
         },
       ],
       rotation: ROTATION,
@@ -355,7 +357,7 @@ describe("publicProfileRead: a public profile", () => {
         isProviders: true,
       },
       verdict: -1,
-      distance: { value: "6.2", unit: "mi" },
+      distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
     });
   });
 
@@ -430,7 +432,7 @@ describe("publicProfileRead: a public profile", () => {
       photo: `${PUBLIC_PHOTOS_ORIGIN}/first`,
       day: "Thu Oct 16",
       indoor: true,
-      distance: { value: "3.1", unit: "mi" },
+      distance: { value: "3.1", unit: "mi", said: { unit: "miles" } },
     });
   });
 
@@ -484,7 +486,10 @@ describe("publicRotation", () => {
     const rotation = await publicRotation(coreDb(), runner, "km");
 
     expect(rotation.shoes).toStrictEqual([
-      { name: "Nike Pegasus 41", detail: "23 km" },
+      {
+        name: "Nike Pegasus 41",
+        detail: { shown: "23 km", said: "23 kilometres" },
+      },
     ]);
   });
 

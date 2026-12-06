@@ -6,7 +6,7 @@ link, Notifications, # new
 end of link, Notifications, # new
 :day :month # · #:# UTC · File
 paragraph
-#.# mi
+#.# miles
 # minutes # seconds per mile
 end of paragraph
 No conditions

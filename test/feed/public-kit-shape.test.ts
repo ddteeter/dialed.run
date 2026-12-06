@@ -21,7 +21,7 @@ const BARE: PublicKit = {
   entryId: "01J00000000000000000000000",
   handle: "maya_runs",
   day: "Sat Oct 18",
-  distance: { value: "6.2", unit: "mi" },
+  distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
   time: { value: "52:10", said: "52 minutes 10 seconds", isMoving: true },
   pieces: [],
   cardVersion: "0123456789abcdef",

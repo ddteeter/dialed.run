@@ -24,7 +24,6 @@ import { coreDb } from "../../../env";
 import type { Units } from "../../../lib/contracts";
 import { handleCacheTag } from "../../../lib/cache-tags";
 import { usernameSchema } from "../../../lib/contracts/garments";
-import { distanceNumber } from "../../../lib/contracts/measures";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { lookUpHandle } from "../../account/handles";
 import { publicRotation } from "../../closet";
@@ -38,7 +37,7 @@ import {
   unitsFor,
 } from "../conditions";
 import { runDayOf } from "../../../lib/dates";
-import { conditionsOf, verdictOf } from "./public-kit";
+import { conditionsOf, distanceOf, verdictOf } from "./public-kit";
 import {
   FIRST_KITS,
   type PublicKitRow,
@@ -191,10 +190,7 @@ function shapedRow(
     // any, else INDOOR for an indoor run (Round 62 · 361.4).
     ...(conditions === undefined && row.run.indoor && { indoor: true }),
     ...(verdict !== undefined && { verdict }),
-    distance: {
-      value: distanceNumber(row.run.distanceM, units.distance),
-      unit: units.distance,
-    },
+    distance: distanceOf(row.run.distanceM, units.distance),
   };
 }
 

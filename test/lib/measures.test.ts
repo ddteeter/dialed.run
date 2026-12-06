@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  distanceForms,
   distanceNumber,
+  distanceUnitSaid,
   formatDistance,
   formatPace,
   formatDuration,
@@ -19,7 +21,10 @@ import {
   worksAtForms,
   openSpanInUnit,
   spanInUnit,
+  thermalAnswer,
+  wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
+import { thermalScale } from "../../src/lib/contracts/profile";
 import { formatTemp } from "../../src/lib/contracts/temperature";
 
 /**
@@ -41,6 +46,63 @@ describe("wholeDistanceNumber", () => {
     expect(wholeDistanceNumber(663_700, "mi")).toBe("412");
     expect(wholeDistanceNumber(663_700, "km")).toBe("664");
     expect(wholeDistanceNumber(0, "mi")).toBe("0");
+  });
+});
+
+describe("distanceForms", () => {
+  it("draws a distance to a tenth with its unit spaced, and says the unit's word (#1581)", () => {
+    expect(distanceForms(9978, "mi")).toStrictEqual({
+      shown: "6.2 mi",
+      said: "6.2 miles",
+    });
+    expect(distanceForms(9978, "km")).toStrictEqual({
+      shown: "10.0 km",
+      said: "10.0 kilometres",
+    });
+    // A tenth stays plural, even at one.
+    expect(distanceForms(1609.34, "mi")).toStrictEqual({
+      shown: "1.0 mi",
+      said: "1.0 miles",
+    });
+  });
+
+  it("rounds a running total to the whole unit, and says a single one in the singular", () => {
+    expect(wholeDistanceForms(663_700, "mi")).toStrictEqual({
+      shown: "412 mi",
+      said: "412 miles",
+    });
+    expect(wholeDistanceForms(1000, "km")).toStrictEqual({
+      shown: "1 km",
+      said: "1 kilometre",
+    });
+    expect(wholeDistanceForms(1609.34, "mi")).toStrictEqual({
+      shown: "1 mi",
+      said: "1 mile",
+    });
+  });
+});
+
+describe("distanceUnitSaid", () => {
+  it("is the unit's word after a drawn number: one in the singular, the rest plural", () => {
+    expect(distanceUnitSaid("6.2", "mi")).toBe("miles");
+    expect(distanceUnitSaid("1", "mi")).toBe("mile");
+    expect(distanceUnitSaid("1", "km")).toBe("kilometre");
+    expect(distanceUnitSaid("0.0", "km")).toBe("kilometres");
+  });
+});
+
+describe("thermalAnswer", () => {
+  it("names the warm end's temperature in the runner's unit (owner, 2026-12-05, #1581)", () => {
+    const warmest = thermalScale.at(-1);
+    if (warmest === undefined) throw new Error("no answers");
+    expect(thermalAnswer(warmest, "f")).toBe("Sweating in a t-shirt at 40°");
+    expect(thermalAnswer(warmest, "c")).toBe("Sweating in a t-shirt at 4°");
+  });
+
+  it("gives an answer with no temperature its words alone, in either unit", () => {
+    const [coldest] = thermalScale;
+    expect(thermalAnswer(coldest, "f")).toBe("Always freezing");
+    expect(thermalAnswer(coldest, "c")).toBe("Always freezing");
   });
 });
 

@@ -18,7 +18,7 @@ import {
 const ROW = {
   entryId: "01JABCDEFGHJKMNPQRSTVWXYZ0",
   day: "Sat Oct 18",
-  distance: { value: "6.2", unit: "mi" },
+  distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
 };
 
 const PROFILE: PublicProfile = {

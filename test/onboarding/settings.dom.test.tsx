@@ -607,8 +607,9 @@ describe("the sub-pages", () => {
       "/onboarding/settings",
     );
     expect(screen.queryByText(/STEP/u)).toBeNull();
+    // On Celsius the warm end names 4°, not 40° (#1581).
     expect(
-      screen.getByLabelText(/^Sweating in a t-shirt at 40°/u),
+      screen.getByLabelText(/^Sweating in a t-shirt at 4°\D/u),
     ).toBeChecked();
     expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "km" })).toBeChecked();

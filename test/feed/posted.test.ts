@@ -151,14 +151,21 @@ describe("entryReportLabel (SA-L15)", () => {
         "km",
         "America/Chicago",
       ),
-    ).toBe("Sat Aug 29 · 10.0km");
+    ).toStrictEqual({
+      label: "Sat Aug 29 · 10.0km",
+      spokenLabel: "Sat Aug 29 · 10.0 kilometres",
+    });
     expect(
       entryReportLabel(
         { startedAt, distanceM: 1609.34 },
         "mi",
         "America/Chicago",
       ),
-    ).toBe("Sat Aug 29 · 1.0mi");
+    ).toStrictEqual({
+      label: "Sat Aug 29 · 1.0mi",
+      // "mi" is read "m i" (#1581).
+      spokenLabel: "Sat Aug 29 · 1.0 miles",
+    });
   });
 
   it("reads the day in the run's zone", () => {
@@ -169,6 +176,6 @@ describe("entryReportLabel (SA-L15)", () => {
         "km",
         "America/Chicago",
       ),
-    ).toBe("Sat Aug 29 · 5.0km");
+    ).toMatchObject({ label: "Sat Aug 29 · 5.0km" });
   });
 });

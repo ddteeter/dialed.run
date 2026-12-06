@@ -1,4 +1,4 @@
-import { formatDistance } from "../../lib/contracts/measures";
+import { distanceForms, formatDistance } from "../../lib/contracts/measures";
 import type { DistanceUnit } from "../../lib/contracts/profile";
 import { dayLabel, isTimeZone } from "../../lib/dates";
 
@@ -137,12 +137,17 @@ export function runWhenLabel(epochSeconds: number, timeZone?: string): string {
  * What W1's heading names an entry by (SA-L15): the run's day and
  * distance, which the detail page already shows, and never the title its
  * runner typed, which no screen shows back and which is not sent to other
- * runners (owner, 2026-11-16).
+ * runners (owner, 2026-11-16). "Thu Nov 12 · 6.2mi" drawn, and "Thu Nov
+ * 12 · 6.2 miles" said, where "mi" is read "m i" (#1581).
  */
 export function entryReportLabel(
   entry: Readonly<{ startedAt: number; distanceM: number }>,
   unit: DistanceUnit,
   timeZone?: string,
-): string {
-  return `${dayLabel(entry.startedAt, zoneOf(timeZone))} · ${formatDistance(entry.distanceM, unit)}`;
+): { label: string; spokenLabel: string } {
+  const day = dayLabel(entry.startedAt, zoneOf(timeZone));
+  return {
+    label: `${day} · ${formatDistance(entry.distanceM, unit)}`,
+    spokenLabel: `${day} · ${distanceForms(entry.distanceM, unit).said}`,
+  };
 }

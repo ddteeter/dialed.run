@@ -35,7 +35,7 @@ const BARE: PublicKit = {
   entryId: ID,
   handle: "maya_runs",
   day: "Sat Oct 18",
-  distance: { value: "6.2", unit: "mi" },
+  distance: { value: "6.2", unit: "mi", said: { unit: "miles" } },
   time: { value: "52:10", said: "52 minutes 10 seconds", isMoving: false },
   pieces: [],
   cardVersion: "0123456789abcdef",
@@ -210,12 +210,12 @@ describe("the public kit, signed out", () => {
     );
   });
 
-  it("says the time and the pace in words, where the drawn ones read as a clock and a slash", async () => {
+  it("says the distance's unit, the time and the pace in words, where the drawn ones read as letters, a clock and a slash", async () => {
     await show(kitPage(KIT));
 
     expect(
       screen.getAllByRole("term").map((term) => saidText(term)),
-    ).toStrictEqual([undefined, undefined, "per mile", undefined]);
+    ).toStrictEqual(["miles", undefined, "per mile", undefined]);
     expect(
       screen.getAllByRole("definition").map((value) => saidText(value)),
     ).toStrictEqual([
@@ -226,12 +226,14 @@ describe("the public kit, signed out", () => {
     ]);
     expect(screen.getByText("8:25")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("/mi")).toHaveAttribute("aria-hidden", "true");
+    // "mi" is read "m i" (#1581).
+    expect(screen.getByText("mi")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("names a run's own clock as time, and leaves out what it has not got", async () => {
     await show(kitPage(BARE));
 
-    const words = screen.getAllByRole("term").map((term) => term.textContent);
+    const words = screen.getAllByRole("term").map((term) => drawnText(term));
     expect(words).toStrictEqual(["mi", "time"]);
     // Two stats fill two tracks, never half a row.
     expect(document.querySelector("[data-part='stats']")).toHaveClass(

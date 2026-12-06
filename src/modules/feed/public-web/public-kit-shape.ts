@@ -21,6 +21,15 @@ export interface PublicStat {
 }
 
 /**
+ * The distance, with its unit as a screen reader should say it: "mi" is
+ * read "m i", so "6.2" is followed by "miles" (#1581). The number is said
+ * as drawn.
+ */
+export interface PublicDistance extends PublicStat {
+  readonly said: { readonly unit: string };
+}
+
+/**
  * The pace, with both halves as a screen reader should say them: "8:25"
  * is read as a time of day and "/mi" as "slash m i", so it is "8 minutes
  * 25 seconds" and "per mile" (a11y judgment audit, 2026-11-04).
@@ -70,7 +79,7 @@ export interface PublicKit {
     readonly isProviders: boolean;
   };
   readonly verdict?: VerdictValue;
-  readonly distance: PublicStat;
+  readonly distance: PublicDistance;
   /**
    * Moving time when the file had it, else the run's time; `said` is it in
    * words, "51 minutes 38 seconds", where "51:38" reads as a clock.
