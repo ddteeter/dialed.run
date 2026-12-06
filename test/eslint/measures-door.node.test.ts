@@ -11,7 +11,9 @@
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DOOR, MARKS, marksIn } from "../../eslint/measures-door";
+import { DOOR, DRAWN_ONLY, MARKS, marksIn } from "../../eslint/measures-door";
+import * as measures from "../../src/lib/contracts/measures";
+import * as temperature from "../../src/lib/contracts/temperature";
 import {
   bandForms,
   distanceForms,
@@ -387,6 +389,34 @@ function unlisted(text: string): readonly string[] {
   for (const [, pattern] of MARKS) rest = rest.replaceAll(pattern, " ");
   return rest.split(/[^A-Za-z]+/u).filter((word) => word !== "");
 }
+
+describe("the drawn-only list is the door's", () => {
+  const door: Readonly<Record<string, unknown>> = {
+    ...measures,
+    ...temperature,
+  };
+
+  it("names only functions the door exports", () => {
+    for (const name of Object.keys(DRAWN_ONLY)) {
+      expect(typeof door[name], name).toBe("function");
+    }
+  });
+
+  it("points each at pairs the door exports", () => {
+    for (const [name, advice] of Object.entries(DRAWN_ONLY)) {
+      const pairs = Array.from(
+        advice.matchAll(/`(\w+)`/gu),
+        ([, pair]) => pair,
+      );
+      expect(pairs, name).not.toStrictEqual([]);
+      for (const pair of pairs) {
+        expect(typeof door[pair ?? ""], `${name} → ${String(pair)}`).toBe(
+          "function",
+        );
+      }
+    }
+  });
+});
 
 describe("the mark list is the door's", () => {
   it("knows every mark the door draws, in both units", () => {

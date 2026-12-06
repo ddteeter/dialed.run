@@ -80,9 +80,11 @@ const CONVERSION =
   /^(?:1609(?:\.\d+)?|1\.609\d*|0\.621\d*|3\.28\d*|0\.3048|1\.8|2\.23\d*|0\.44704)$/u;
 
 /**
-Each drawn-only formatter, and the pair to take instead.
-*/
-const DRAWN_ONLY: Readonly<Record<string, string>> = {
+ * Each drawn-only formatter, and the pair to take instead. Names, so a
+ * test pins each to an export of the door: a rename here or there that
+ * left a name behind would quietly stop the check.
+ */
+export const DRAWN_ONLY: Readonly<Record<string, string>> = {
   formatDistance: "`distanceForms` or `measuredLine`",
   formatWind: "`measuredLine`",
   formatPace: "`paceForms`",
