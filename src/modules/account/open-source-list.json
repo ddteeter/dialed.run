@@ -22,35 +22,35 @@
   "packages": [
     {
       "name": "@better-auth/core",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
     },
     {
       "name": "@better-auth/drizzle-adapter",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com/docs/adapters/drizzle"
     },
     {
       "name": "@better-auth/kysely-adapter",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com/docs/adapters/kysely"
     },
     {
       "name": "@better-auth/memory-adapter",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
     },
     {
       "name": "@better-auth/telemetry",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
@@ -333,7 +333,7 @@
     },
     {
       "name": "better-auth",
-      "version": "1.7.27",
+      "version": "1.7.29",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://better-auth.com"
@@ -852,14 +852,14 @@
     },
     {
       "name": "tldts",
-      "version": "7.5.5",
+      "version": "7.6.3",
       "licence": "MIT",
       "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
       "project": "https://github.com/remusao/tldts#readme"
     },
     {
       "name": "tldts-core",
-      "version": "7.5.5",
+      "version": "7.6.3",
       "licence": "MIT",
       "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
       "project": "https://github.com/remusao/tldts#readme"
