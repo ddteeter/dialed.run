@@ -3,8 +3,8 @@
  * (imported directly by routes) so this barrel stays loadable in the vitest
  * workers pool (no TanStack virtual entries) — mirrors modules/auth's split.
  */
-export type { ClosetItemView, PieceAtHand, WardrobeItemRow } from "./service";
-export { listItems, NotFoundError, piecesOf } from "./service";
+export type { ClosetItemView, WardrobeItemRow } from "./service";
+export { listItems, NotFoundError } from "./service";
 export type { ClimateBand, TapListEntry } from "./tap-list";
 export {
   climateBandSchema,

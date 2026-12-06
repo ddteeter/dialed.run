@@ -10,7 +10,7 @@
  * which the Call has no use for (#1168, design 344).
  */
 import type { coreDb } from "../../../env";
-import { piecesOf } from "../../closet";
+import { piecesOf } from "../../closet/pieces";
 import type { ClosetPiece } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;

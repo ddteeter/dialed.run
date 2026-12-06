@@ -84,7 +84,6 @@ import { shouldIncludeByTempFilter } from "./filters";
 import { linkDetailOf, type LinkDetail } from "./garment-link";
 import { DENIED_LINK } from "./link-copy";
 import { nowSeconds } from "../../lib/now";
-import { garmentLabel } from "../../lib/garment-label";
 
 type Db = ReturnType<typeof drizzle>;
 type Layer = z.infer<typeof layerSchema>;
@@ -890,7 +889,7 @@ export function shouldIncludeByConditionFilters(
   );
 }
 
-function toItemView(
+export function toItemView(
   row: WardrobeItemRow,
   defaults: ProductAttributeDefaults | undefined,
   performance: ItemPerformance | undefined,
@@ -946,13 +945,13 @@ export async function viewsOf(
 /**
  * The products a closet's rows link to, each once.
  */
-function linkedProductIdsOf(rows: readonly WardrobeItemRow[]): string[] {
+export function linkedProductIdsOf(rows: readonly WardrobeItemRow[]): string[] {
   // Stryker disable next-line MethodExpression
   const linked = rows.map((row) => row.productId).filter(isLinked);
   return [...new Set(linked)];
 }
 
-function defaultsOfRow(
+export function defaultsOfRow(
   defaultsByProduct: ReadonlyMap<string, ProductAttributeDefaults>,
   row: WardrobeItemRow,
 ): ProductAttributeDefaults | undefined {
@@ -969,7 +968,7 @@ function defaultsOfRow(
  * The runner's garments in the order they were added, unretired unless
  * asked, of one category if asked.
  */
-function closetRows(
+export function closetRows(
   db: Db,
   userId: string,
   filters: Pick<ClosetFilters, "category" | "includeRetired">,
@@ -1009,49 +1008,6 @@ export async function listItems(
   );
 
   return { items: views, totalCount: rows.length };
-}
-
-/**
- * A current piece as the Call reads it (design 344): its id, the group
- * and working range the closet shows, and the name the closet grid gives
- * it. Product names are user-generated: the label is for this runner's
- * own screen, never kept.
- */
-export interface PieceAtHand {
-  id: string;
-  group: UiGroup;
-  range: TempRange | undefined;
-  label: string;
-}
-
-/**
- * The runner's current pieces in the order they were added, each with its
- * product's defaults merged in as the closet does, and no record: no read
- * of the runner's history (#1168). Retired pieces are left out.
- */
-export async function piecesOf(db: Db, userId: string): Promise<PieceAtHand[]> {
-  const rows = await closetRows(db, userId, {});
-  const defaultsByProduct = await getProductAttributeDefaultsBulk(
-    db,
-    linkedProductIdsOf(rows),
-  );
-  return rows.map((row) => {
-    const view = toItemView(
-      row,
-      defaultsOfRow(defaultsByProduct, row),
-      undefined,
-    );
-    return {
-      id: row.id,
-      group: view.uiGroup,
-      range: view.tempRange,
-      label: garmentLabel({
-        name: row.name,
-        brand: row.brand,
-        isGeneric: view.isGeneric,
-      }),
-    };
-  });
 }
 
 /**

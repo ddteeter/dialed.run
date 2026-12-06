@@ -16,18 +16,24 @@ render nothing run under happy-dom without anyone having chosen it (#821).
 
 ## Approach
 
-**#1168, `piecesOf`.** A new door in `src/modules/closet/service.ts`,
-exported from the closet's `index.ts`: `piecesOf(db, userId)` returns each
-current piece as `{ id, group, range, label }`. One read of the runner's
-unretired garments in the order they were added, one of the linked
-products' defaults (none when nothing is linked), and no history scan.
-`group` and `range` are the closet's own (`toItemView`). `label` is
-`garmentLabel`, the name the closet grid shows, because the mounted screen
-needs a `names` map (`B2Options.names`) and the door should hand it over in
-the same read. `listItems` and `piecesOf` share the row read
-(`closetRows`) and the defaults lookup, so the two doors cannot drift.
-`call/request/closet.ts` reads through `piecesOf`; the request's shape is
+**#1168, `piecesOf`.** A closet sub-module, `src/modules/closet/pieces/`,
+with its own door: `piecesOf(db, userId)` returns each current piece as
+`{ id, group, range, label }`. One read of the runner's unretired
+garments in the order they were added, one of the linked products'
+defaults (none when nothing is linked), and no history scan. `group` and
+`range` are the closet's own (`toItemView`). `label` is `garmentLabel`,
+the name the closet grid shows, because the mounted screen needs a
+`names` map (`B2Options.names`) and the door should hand it over in the
+same read. `listItems` and `piecesOf` share the row read (`closetRows`)
+and the defaults lookup, so the two doors cannot drift.
+`call/request/closet.ts` reads through it; the request's shape is
 unchanged and its cost drops from five statements to four.
+
+A sub-module, not two names on the closet's door: that door is at its
+pin (21 names, `module-shape.json`), and a name on it that only the
+unmounted Call reads is dead in production (`knip-doors`). Until wave 29
+mounts the Call, the sub-module is unreached in production, as all of
+`call/` is.
 
 **#1164, one count.** After 27g's #1643 merges. The scorer counts
 `request.history.length`, read from the settled copy in core (D-156,

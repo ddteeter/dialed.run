@@ -5,11 +5,8 @@ import { products, wardrobeItems } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { estimateTempRange } from "../../src/lib/contracts/thermal";
 import { newUlid } from "../../src/lib/ids";
-import {
-  createItem,
-  piecesOf,
-  retireItem,
-} from "../../src/modules/closet/service";
+import { createItem, retireItem } from "../../src/modules/closet/service";
+import { piecesOf } from "../../src/modules/closet/pieces";
 import { queryCounts } from "../d1-spy";
 import { makeEntry, makeRun, makeUser, resetTables } from "../feed/helpers";
 
