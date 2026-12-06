@@ -9,7 +9,7 @@ Shoes
 Generic
 end of paragraph
 heading, Pegasus #, level 1
-# mi logged
+# miles logged
 ·
 # of # runs dialed
 link, Edit, Pegasus #
