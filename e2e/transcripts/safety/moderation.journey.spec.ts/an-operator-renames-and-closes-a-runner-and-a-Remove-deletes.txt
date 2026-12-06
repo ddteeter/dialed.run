@@ -36,17 +36,17 @@ list
 listitem, level 1, position 1, set size 3
 Unread
 We removed the photo of one of your garments. Reason: it's sexual or explicit.
-:day :month #, #:#
+:day :month #, #:# UTC
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
 Unread
 We removed what you reported.
-:day :month #, #:#
+:day :month #, #:# UTC
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 Unread
 Kit hidden while we review it. Someone reported a kit you shared, so other runners can't see it until a person reviews it, usually within a day. It was hidden automatically. We'll tell you what we decide.
-:day :month #, #:#
+:day :month #, #:# UTC
 end of listitem, level 1, position 3, set size 3
 end of list
 end of main

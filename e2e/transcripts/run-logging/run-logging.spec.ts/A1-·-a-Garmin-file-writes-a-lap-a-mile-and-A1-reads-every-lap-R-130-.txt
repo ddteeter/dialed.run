@@ -35,10 +35,10 @@ end of paragraph
 paragraph
 # minutes # seconds per mile
 :day :month #
-button, #:# Change
-#:#
+button, #:# UTC Change
+#:# UTC
 Change
-end of button, #:# Change
+end of button, #:# UTC Change
 end of paragraph
 Fetching weather
 Usually under a minute. You can go on without it.
