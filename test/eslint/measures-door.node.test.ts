@@ -29,6 +29,7 @@ import {
   rangeForms,
   spanInUnit,
   tempUnitMark,
+  wholeDistanceForms,
   worksAtForms,
 } from "../../src/lib/contracts/measures";
 import { bandLabel, formatTemp } from "../../src/lib/contracts/temperature";
@@ -347,7 +348,7 @@ function drawnBy(distance: DistanceUnit, temp: TempUnit): readonly string[] {
   return [
     formatDistance(9978, distance),
     distanceForms(9978, distance).shown,
-    distanceForms(9978, distance, "whole").shown,
+    wholeDistanceForms(9978, distance).shown,
     formatWind(20, distance),
     formatPace(3000, 9978, distance) ?? "",
     pace,

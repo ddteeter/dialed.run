@@ -118,9 +118,10 @@ get right.
 
 A runner picks units, and `lib/contracts/measures.ts` draws each measure in
 them and says it in words (`temperature.ts` converts). A page takes a pair,
-`{ shown, said }`, from `measuredLine`, `distanceForms`, `paceForms`,
-`bandForms`, `worksAtForms` or `rangeForms`, and renders it with
-`ui/Spoken`; a single temperature is `formatTemp`, said as drawn.
+`{ shown, said }`, from `measuredLine`, `distanceForms`,
+`wholeDistanceForms`, `paceForms`, `bandForms`, `worksAtForms` or
+`rangeForms`, and renders it with `ui/Spoken`; a single temperature is
+`formatTemp`, said as drawn.
 `dialed/measures-door` (design 339) reports, outside those two files, a
 stored value (`tempC`, `windKph`, `mileageM`, `precipMm`) scaled, rounded or
 printed by hand, a conversion constant, a unit mark typed as text, a unit's
