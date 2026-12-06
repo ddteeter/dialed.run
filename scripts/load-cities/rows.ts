@@ -3,7 +3,11 @@
  * database's rows (#967, design 343): what a test can hold of it, apart
  * from the downloads and the upload.
  */
-import { cityKey, isLatinKey } from "../../src/modules/weather/city-key";
+import { getTableColumns, getTableName, type Table } from "drizzle-orm";
+
+import { cities, cityNames } from "../../src/db/schema-weather";
+import { normalizeIdentity } from "../../src/lib/normalize";
+import { isLatinKey } from "../../src/modules/weather/city-key";
 
 /**
  * GeoNames' `admin1CodesASCII.txt`: each first-level division's name, by
@@ -45,22 +49,13 @@ export function readCountries(text: string): Map<string, Country> {
 }
 
 /**
-One row of `cities`, as the load writes it.
-*/
-export interface CityRow {
+ * One row of `cities`, as a line of `cities1000.txt` gives it: the
+ * table's own insert type, less the load's stamp, with GeoNames' id, which
+ * the city's names point at.
+ */
+export type CityRow = Omit<typeof cities.$inferInsert, "loadedAt" | "id"> & {
   readonly id: number;
-  readonly name: string;
-  readonly regionCode: string | undefined;
-  readonly region: string | undefined;
-  readonly regionKey: string | undefined;
-  readonly countryCode: string;
-  readonly countryCode3: string;
-  readonly country: string;
-  readonly countryKey: string;
-  readonly lat: number;
-  readonly lng: number;
-  readonly population: number;
-}
+};
 
 /**
  * One city read from a line of `cities1000.txt`: its row, and its name
@@ -83,10 +78,10 @@ export function nameKeys(
 ): Map<string, boolean> {
   const keys = new Map<string, boolean>();
   for (const alternate of alternates.split(",")) {
-    const key = cityKey(alternate);
+    const key = normalizeIdentity(alternate);
     if (isLatinKey(key)) keys.set(key, false);
   }
-  for (const own of [cityKey(name), cityKey(asciiName)]) {
+  for (const own of [normalizeIdentity(name), normalizeIdentity(asciiName)]) {
     if (own !== "") keys.set(own, true);
   }
   return keys;
@@ -125,11 +120,11 @@ export function readCityLine(
       name,
       regionCode: region === undefined ? undefined : regionCode,
       region,
-      regionKey: region === undefined ? undefined : cityKey(region),
+      regionKey: region === undefined ? undefined : normalizeIdentity(region),
       countryCode,
       countryCode3: country.code3,
       country: country.name,
-      countryKey: cityKey(country.name),
+      countryKey: normalizeIdentity(country.name),
       lat: Number(lat),
       lng: Number(lng),
       population: Number(population),
@@ -141,79 +136,42 @@ export function readCityLine(
 /**
 A column's value as the load writes it.
 */
-export type SqlValue = string | number | undefined;
+export type SqlValue = string | number | boolean | null | undefined;
 
 /**
-A value as SQL: a number as it is, text quoted, nothing as NULL.
-*/
+ * A value as SQL: a number as it is, a flag as 1 or 0, text quoted,
+ * nothing as NULL.
+ */
 export function sqlValue(value: SqlValue): string {
-  if (value === undefined) return "NULL";
+  if (value === undefined || value === null) return "NULL";
+  if (typeof value === "boolean") return value ? "1" : "0";
   if (typeof value === "number") return String(value);
   return `'${value.replaceAll("'", "''")}'`;
 }
 
 /**
- * Rows as `INSERT OR REPLACE` statements of at most `perStatement` rows
- * each, so a reload replaces a row rather than failing on it (law 1), and
- * no statement nears D1's 100 kB limit.
+ * Rows of a table as `INSERT OR REPLACE` statements of at most
+ * `perStatement` rows each, so a reload replaces a row rather than
+ * failing on it (law 1), and no statement nears D1's 100 kB limit. The
+ * table's columns, their names and order, are read from its schema; each
+ * row gives its values by the schema's property names.
  */
 export function insertStatements(
-  table: string,
-  columns: readonly string[],
-  rows: readonly (readonly SqlValue[])[],
+  table: Table,
+  rows: readonly Readonly<Record<string, SqlValue>>[],
   perStatement: number,
 ): string[] {
+  const columns = Object.entries(getTableColumns(table));
+  const head = `INSERT OR REPLACE INTO ${getTableName(table)} (${columns.map(([, column]) => column.name).join(", ")}) VALUES`;
   const statements: string[] = [];
   for (let start = 0; start < rows.length; start += perStatement) {
     const values = rows
       .slice(start, start + perStatement)
-      .map((row) => `(${row.map((value) => sqlValue(value)).join(",")})`)
+      .map((row) => `(${columns.map(([key]) => sqlValue(row[key])).join(",")})`)
       .join(",\n");
-    statements.push(
-      `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES\n${values};`,
-    );
+    statements.push(`${head}\n${values};`);
   }
   return statements;
-}
-
-/**
-The columns of `cities`, in the order `cityValues` gives them.
-*/
-export const CITY_COLUMNS = [
-  "id",
-  "name",
-  "region_code",
-  "region",
-  "region_key",
-  "country_code",
-  "country_code3",
-  "country",
-  "country_key",
-  "lat",
-  "lng",
-  "population",
-  "loaded_at",
-] as const;
-
-/**
-A city's values, in `CITY_COLUMNS`' order.
-*/
-export function cityValues(city: CityRow, loadedAt: number): SqlValue[] {
-  return [
-    city.id,
-    city.name,
-    city.regionCode,
-    city.region,
-    city.regionKey,
-    city.countryCode,
-    city.countryCode3,
-    city.country,
-    city.countryKey,
-    city.lat,
-    city.lng,
-    city.population,
-    loadedAt,
-  ];
 }
 
 /**
@@ -221,8 +179,8 @@ export function cityValues(city: CityRow, loadedAt: number): SqlValue[] {
  * so a city GeoNames dropped and a name it changed leave with them.
  */
 export function sweepStatements(loadedAt: number): string[] {
-  return [
-    `DELETE FROM city_names WHERE loaded_at <> ${String(loadedAt)};`,
-    `DELETE FROM cities WHERE loaded_at <> ${String(loadedAt)};`,
-  ];
+  return [cityNames, cities].map(
+    (table) =>
+      `DELETE FROM ${getTableName(table)} WHERE ${table.loadedAt.name} <> ${String(loadedAt)};`,
+  );
 }

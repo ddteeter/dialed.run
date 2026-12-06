@@ -9,7 +9,8 @@ import {
   findCities,
   readTypedPlace,
 } from "../../src/modules/weather/cities";
-import { cityKey, isLatinKey } from "../../src/modules/weather/city-key";
+import { normalizeIdentity } from "../../src/lib/normalize";
+import { isLatinKey } from "../../src/modules/weather/city-key";
 
 /**
  * Find's cities (#967, design 343): GeoNames' cities, matched by any of
@@ -105,14 +106,15 @@ const NOWHERE: City = {
 
 async function seed(...rows: City[]): Promise<void> {
   for (const { names = [], ...row } of rows) {
-    const own = cityKey(row.name);
-    const alternates = new Set(names.map((name) => cityKey(name)));
+    const own = normalizeIdentity(row.name);
+    const alternates = new Set(names.map((name) => normalizeIdentity(name)));
     alternates.delete(own);
     await weather.batch([
       weather.insert(cities).values({
         ...row,
-        regionKey: row.region === undefined ? undefined : cityKey(row.region),
-        countryKey: cityKey(row.country),
+        regionKey:
+          row.region === undefined ? undefined : normalizeIdentity(row.region),
+        countryKey: normalizeIdentity(row.country),
         loadedAt: 1,
       }),
       weather
@@ -325,7 +327,7 @@ describe("cityName", () => {
   });
 });
 
-describe("cityKey", () => {
+describe("a city name's key", () => {
   it.each([
     ["Sant Julià de Lòria", "sant julia de loria"],
     ["Sant-Julia de  Loria", "sant julia de loria"],
@@ -335,7 +337,7 @@ describe("cityKey", () => {
     ["東京", "東京"],
     ["L'Aquila", "l aquila"],
   ])("writes %s as %s", (name, key) => {
-    expect(cityKey(name)).toBe(key);
+    expect(normalizeIdentity(name)).toBe(key);
   });
 });
 

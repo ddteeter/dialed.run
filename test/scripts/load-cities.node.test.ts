@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
-  CITY_COLUMNS,
-  cityValues,
   insertStatements,
   nameKeys,
   readCityLine,
@@ -11,6 +10,12 @@ import {
   sqlValue,
   sweepStatements,
 } from "../../scripts/load-cities/rows";
+import { cities, cityNames } from "../../src/db/schema-weather";
+
+/**
+A column with no value, as the schema's types allow (the lint bans the literal).
+*/
+const NOTHING = z.null().parse(JSON.parse("null"));
 
 /**
  * How GeoNames' files become the weather database's rows (#967, design
@@ -182,54 +187,44 @@ describe("nameKeys", () => {
 describe("the SQL", () => {
   it("writes a value as SQL, quoting text and doubling its quotes", () => {
     expect(sqlValue(undefined)).toBe("NULL");
+    expect(sqlValue(NOTHING)).toBe("NULL");
     expect(sqlValue(-122.5)).toBe("-122.5");
+    expect(sqlValue(true)).toBe("1");
+    expect(sqlValue(false)).toBe("0");
     expect(sqlValue("L'Aquila")).toBe("'L''Aquila'");
   });
 
-  it("inserts or replaces rows, so many to a statement", () => {
+  it("inserts or replaces rows in the schema's columns, so many to a statement", () => {
     expect(
       insertStatements(
-        "city_names",
-        ["key", "city_id"],
+        cityNames,
         [
-          ["a", 1],
-          ["b", 2],
-          ["c", undefined],
+          { key: "a", cityId: 1, isMain: true, loadedAt: 9 },
+          { key: "b", cityId: 2, isMain: false, loadedAt: 9 },
+          { key: "c", cityId: 3, isMain: false, loadedAt: 9 },
         ],
         2,
       ),
     ).toStrictEqual([
-      "INSERT OR REPLACE INTO city_names (key, city_id) VALUES\n('a',1),\n('b',2);",
-      "INSERT OR REPLACE INTO city_names (key, city_id) VALUES\n('c',NULL);",
+      "INSERT OR REPLACE INTO city_names (key, city_id, is_main, loaded_at) VALUES\n('a',1,1,9),\n('b',2,0,9);",
+      "INSERT OR REPLACE INTO city_names (key, city_id, is_main, loaded_at) VALUES\n('c',3,0,9);",
     ]);
-    expect(insertStatements("t", ["a"], [], 2)).toStrictEqual([]);
+    expect(insertStatements(cityNames, [], 2)).toStrictEqual([]);
   });
 
-  it("gives a city's values in its columns' order, with the load's stamp", () => {
+  it("writes a city's row with every column, a missing one as NULL", () => {
     const read = readCityLine(PORTLAND, REGIONS, COUNTRIES);
     if (read === undefined) throw new Error("Portland did not read");
     expect(
-      Object.fromEntries(
-        CITY_COLUMNS.map((column, index) => [
-          column,
-          cityValues(read.city, 99)[index],
-        ]),
+      insertStatements(
+        cities,
+        [{ ...read.city, regionCode: undefined, loadedAt: 99 }],
+        1,
       ),
-    ).toStrictEqual({
-      id: 5_746_545,
-      name: "Portland",
-      region_code: "OR",
-      region: "Oregon",
-      region_key: "oregon",
-      country_code: "US",
-      country_code3: "USA",
-      country: "United States",
-      country_key: "united states",
-      lat: 45.52345,
-      lng: -122.67621,
-      population: 652_503,
-      loaded_at: 99,
-    });
+    ).toStrictEqual([
+      "INSERT OR REPLACE INTO cities (id, name, region_code, region, region_key, country_code, country_code3, country, country_key, lat, lng, population, loaded_at) VALUES\n" +
+        "(5746545,'Portland',NULL,'Oregon','oregon','US','USA','United States','united states',45.52345,-122.67621,652503,99);",
+    ]);
   });
 
   it("ends a load by deleting every row an earlier one left", () => {

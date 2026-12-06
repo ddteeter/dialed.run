@@ -39,7 +39,7 @@ outside the media backup's photo prefixes.
 (CC BY 4.0). `cities` has GeoNames' id, the name, the region's code, name
 and key, the country's two- and three-letter codes, name and key,
 coordinates and population. `city_names` has one row for each name a city
-is found by, as `cityKey` writes it: its name, its ASCII name, and its
+is found by, as `normalizeIdentity` writes it: its name, its ASCII name, and its
 Latin-script alternate names, the English ones among them (owner,
 2026-12-06: about 608k rows; other scripts left out for now). A flag marks
 the city's own names. The cities stay in the weather DB for now (owner,

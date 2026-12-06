@@ -1,5 +1,5 @@
 import { cities, cityNames } from "../../src/db/schema-weather";
-import { cityKey } from "../../src/modules/weather/city-key";
+import { normalizeIdentity } from "../../src/lib/normalize";
 import { withLocalDb } from "./local-db";
 
 /**
@@ -31,15 +31,15 @@ export async function seedCity(city: SeededCity): Promise<void> {
         .insert(cities)
         .values({
           ...city,
-          regionKey: cityKey(city.region),
-          countryKey: cityKey(city.country),
+          regionKey: normalizeIdentity(city.region),
+          countryKey: normalizeIdentity(city.country),
           loadedAt,
         })
         .onConflictDoNothing(),
       weather
         .insert(cityNames)
         .values({
-          key: cityKey(city.name),
+          key: normalizeIdentity(city.name),
           cityId: city.id,
           isMain: true,
           loadedAt,

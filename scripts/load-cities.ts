@@ -29,11 +29,10 @@ import {
 import path from "node:path";
 import { createInterface } from "node:readline";
 
+import { type Table } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  CITY_COLUMNS,
-  cityValues,
   insertStatements,
   readCityLine,
   readCountries,
@@ -41,6 +40,7 @@ import {
   sweepStatements,
   type SqlValue,
 } from "./load-cities/rows";
+import { cities, cityNames } from "../src/db/schema-weather";
 import { nowSeconds } from "../src/lib/now";
 
 const [workArgument] = z
@@ -96,15 +96,13 @@ Rows, split into files of `ROWS_PER_FILE`, written from `next` onward.
 */
 function writeFiles(
   next: number,
-  table: string,
-  columns: readonly string[],
-  rows: readonly (readonly SqlValue[])[],
+  table: Table,
+  rows: readonly Readonly<Record<string, SqlValue>>[],
 ): number {
   let file = next;
   for (let start = 0; start < rows.length; start += ROWS_PER_FILE) {
     const statements = insertStatements(
       table,
-      columns,
       rows.slice(start, start + ROWS_PER_FILE),
       ROWS_PER_STATEMENT,
     );
@@ -130,27 +128,22 @@ if (!existsSync(table)) {
 }
 
 const loadedAt = nowSeconds();
-const cityRows: SqlValue[][] = [];
-const nameRows: (string | number)[][] = [];
+const cityRows: (typeof cities.$inferInsert)[] = [];
+const nameRows: (typeof cityNames.$inferInsert)[] = [];
 const lines = createInterface({ input: createReadStream(table, "utf8") });
 for await (const line of lines) {
   const read = readCityLine(line, regions, countries);
   if (read === undefined) continue;
-  cityRows.push(cityValues(read.city, loadedAt));
+  cityRows.push({ ...read.city, loadedAt });
   for (const [key, isMain] of read.keys) {
-    nameRows.push([key, read.city.id, isMain ? 1 : 0, loadedAt]);
+    nameRows.push({ key, cityId: read.city.id, isMain, loadedAt });
   }
 }
 
 rmSync(into, { recursive: true, force: true });
 mkdirSync(into);
-const afterCities = writeFiles(1, "cities", CITY_COLUMNS, cityRows);
-const last = writeFiles(
-  afterCities,
-  "city_names",
-  ["key", "city_id", "is_main", "loaded_at"],
-  nameRows,
-);
+const afterCities = writeFiles(1, cities, cityRows);
+const last = writeFiles(afterCities, cityNames, nameRows);
 const sweep = path.join(into, `${String(last).padStart(3, "0")}.sql`);
 writeFileSync(sweep, `${sweepStatements(loadedAt).join("\n")}\n`);
 

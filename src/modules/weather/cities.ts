@@ -9,7 +9,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { cities, cityNames } from "../../db/schema-weather";
 import { weatherDb } from "../../env";
 import type { ResolvedPlace } from "../../lib/contracts";
-import { cityKey } from "./city-key";
+import { normalizeIdentity } from "../../lib/normalize";
 
 /**
 The most cities Find offers for one typed place.
@@ -20,7 +20,7 @@ export const CITY_CANDIDATES = 5;
  * What the runner typed, read as "city, region, country": the city alone;
  * the city and a region or a country, either way round being unknowable
  * ("Portland, Oregon", "Paris, France"); or all three, the last part the
- * country. Each part as `cityKey` writes it.
+ * country. Each part as `normalizeIdentity` writes it.
  */
 export interface TypedPlace {
   readonly city: string;
@@ -32,7 +32,7 @@ export interface TypedPlace {
 export function readTypedPlace(label: string): TypedPlace {
   const parts = label
     .split(",")
-    .map((part) => cityKey(part))
+    .map((part) => normalizeIdentity(part))
     .filter((part) => part !== "");
   const [city = "", second, ...rest] = parts;
   if (second === undefined) return { city };
@@ -89,7 +89,7 @@ interface CityRow {
 export function cityName(row: CityRow): string {
   const region = row.countryCode === "US" ? row.regionCode : row.region;
   const parts =
-    region === null || cityKey(region) === cityKey(row.name)
+    region === null || normalizeIdentity(region) === normalizeIdentity(row.name)
       ? [row.name, row.country]
       : [row.name, region, row.country];
   return parts.join(", ");

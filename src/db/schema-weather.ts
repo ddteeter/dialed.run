@@ -116,7 +116,7 @@ export const cities = /*#__PURE__*/ sqliteTable("cities", {
   name: text("name").notNull(),
   // GeoNames' first-level division (a US state, a German Land): its code,
   // which for the US is the postal code, and its name. Absent where
-  // GeoNames has none for the place. The keys are `cityKey`'s, what a
+  // GeoNames has none for the place. The keys are `normalizeIdentity`'s, what a
   // typed region or country is matched against.
   regionCode: text("region_code"),
   region: text("region"),
@@ -133,7 +133,7 @@ export const cities = /*#__PURE__*/ sqliteTable("cities", {
 });
 
 /**
- * Each name a city is found by, as `cityKey` writes it: its GeoNames name,
+ * Each name a city is found by, as `normalizeIdentity` writes it: its GeoNames name,
  * its ASCII name, and its Latin-script alternate names, the English ones
  * among them (owner, 2026-12-06), so "Munich", "München" and "Muenchen"
  * all find one row. Loaded and replaced with `cities`.
