@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { ChangeEvent, ComponentProps, JSX } from "react";
 import { useId } from "react";
 
 import { Mono, Select } from "../../../ui";
@@ -42,6 +42,20 @@ export function ClosetSortControl({
   const id = useId();
   const isHydrated = useIsHydrated();
   const live = isHydrated ? onSearch : undefined;
+  const value = search.sort ?? "";
+  // Without navigation the select is the browser's, so a choice stands
+  // until Apply sends it; a controlled one would snap back to the search.
+  const choice: Pick<
+    ComponentProps<"select">,
+    "value" | "defaultValue" | "onChange"
+  > = live === undefined
+    ? { defaultValue: value }
+    : {
+        value,
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => {
+          live({ ...search, sort: sortOf(event.target.value) });
+        },
+      };
   return (
     <form
       method="get"
@@ -52,14 +66,7 @@ export function ClosetSortControl({
         <Mono step="xs">Sort:</Mono>
       </label>
       <span className="inline-flex">
-        <Select
-          id={id}
-          name="sort"
-          value={search.sort ?? ""}
-          onChange={(event) => {
-            live?.({ ...search, sort: sortOf(event.target.value) });
-          }}
-        >
+        <Select id={id} name="sort" {...choice}>
           {Object.entries(SORT_WORDS).map(([value, words]) => (
             <option key={value} value={value}>
               {words}

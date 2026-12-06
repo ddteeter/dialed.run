@@ -705,9 +705,11 @@ A judged run, into the piece's counts: dialed, or off warm or cold.
 */
 function countVerdict(summary: PerformanceSummary, verdict: number): void {
   summary.verdictCount += 1;
+  // Three checks, not an else-chain: each reads its own side of 0, so
+  // none rests on another having gone first.
   if (verdict === 0) summary.dialedCount += 1;
-  else if (verdict > 0) summary.warmCount += 1;
-  else summary.coldCount += 1;
+  if (verdict > 0) summary.warmCount += 1;
+  if (verdict < 0) summary.coldCount += 1;
 }
 
 /**

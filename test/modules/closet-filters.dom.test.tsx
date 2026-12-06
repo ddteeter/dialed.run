@@ -264,6 +264,12 @@ describe("ClosetFilters: TYPE under a group (R-33)", () => {
       "aria-current",
       "true",
     );
+    // Only the chosen one is current.
+    expect(
+      group
+        .getAllByRole("link")
+        .filter((choice) => choice.hasAttribute("aria-current")),
+    ).toHaveLength(1);
     expect(group.getByRole("link", { name: /^Half-zip/ })).toHaveAttribute(
       "href",
       "/closet?group=tops&type=halfZip&coverage=partial",
@@ -294,6 +300,11 @@ describe("ClosetFilters: TYPE under a group (R-33)", () => {
 
   it("is not there before a group is chosen", async () => {
     await rail();
+    expect(screen.queryByRole("heading", { name: "Type" })).toBeNull();
+  });
+
+  it("is not there when handed types without a group to read them under", async () => {
+    await rail({ types: TOP_TYPES });
     expect(screen.queryByRole("heading", { name: "Type" })).toBeNull();
   });
 

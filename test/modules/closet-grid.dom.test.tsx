@@ -1455,6 +1455,7 @@ describe("closetScreen", () => {
     );
     expect(closetScreen(one, false, { from: 0 }).isFiltered).toBe(true);
     expect(closetScreen(one, false, { to: 0 }).isFiltered).toBe(true);
+    expect(closetScreen(one, false, { type: "tee" }).isFiltered).toBe(true);
   });
 
   it("spans WORKS AT over what the switch admits", () => {
@@ -1640,6 +1641,38 @@ describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
     expect(screen.getByLabelText("Sort:")).toHaveValue("");
   });
 
+  it("orders the retired pieces by dialed share among themselves", () => {
+    const screenOf = closetScreen(
+      listing([
+        retired("01RLOW", "Old low", 1),
+        retired("01RHIG", "Old high", 4),
+        shell,
+      ]),
+      true,
+      { sort: "dialed" },
+    );
+    expect(screenOf.visible.map((view) => view.item.name)).toStrictEqual([
+      "Rain shell",
+      "Old high",
+      "Old low",
+    ]);
+  });
+
+  it("puts a piece never worn after one judged, either way round", () => {
+    const first = unworn("01UNW1", "Unworn one");
+    const second = unworn("01UNW2", "Unworn two");
+    expect(order([first, second, shoe])).toStrictEqual([
+      "Race flats",
+      "Unworn one",
+      "Unworn two",
+    ]);
+    expect(order([shoe, second, first])).toStrictEqual([
+      "Race flats",
+      "Unworn two",
+      "Unworn one",
+    ]);
+  });
+
   it("still puts every retired piece after the active ones", () => {
     const retiredBest = itemView({
       item: wardrobeItem({ id: "01RBST", name: "Old best", retired: true }),
@@ -1698,6 +1731,27 @@ describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
     ]);
   });
 
+  it("lets a choice stand without navigation, for Apply to send", async () => {
+    const user = userEvent.setup();
+    await grid({ group: "tops" });
+    const select = screen.getByLabelText("Sort:");
+    await user.selectOptions(select, "Most dialed");
+    expect(select).toHaveValue("dialed");
+    const form = select.closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect(new FormData(form).getAll("sort")).toStrictEqual(["dialed"]);
+  });
+
+  it("sends the sort once, from its select, and nothing for an unset filter", async () => {
+    await grid({ group: "tops", sort: "dialed", type: undefined });
+    const form = screen.getByLabelText("Sort:").closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect([...new FormData(form)]).toStrictEqual([
+      ["sort", "dialed"],
+      ["group", "tops"],
+    ]);
+  });
+
   it("has no sort in an empty closet", async () => {
     await renderWithRouter(
       <ClosetGrid tempUnit="c" distanceUnit="km" listing={listing([])} />,
@@ -1705,6 +1759,24 @@ describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
     expect(screen.queryByLabelText("Sort:")).toBeNull();
   });
 });
+
+function retired(id: string, name: string, dialed: number) {
+  return itemView({
+    item: wardrobeItem({ id, name, retired: true }),
+    uiGroup: "tops",
+    performance: judgedRecord(dialed, 5),
+  });
+}
+
+function unworn(id: string, name: string) {
+  return itemView({ item: wardrobeItem({ id, name }), uiGroup: "tops" });
+}
+
+function order(views: ClosetItemView[]): string[] {
+  return closetScreen(listing(views), true, { sort: "dialed" }).visible.map(
+    (view) => view.item.name,
+  );
+}
 
 function wordOf(name: string): string | null | undefined {
   return screen

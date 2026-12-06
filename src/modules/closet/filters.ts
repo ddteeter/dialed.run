@@ -135,16 +135,13 @@ export function typeCounts(
   views: readonly RailView[],
   group: UiGroup,
 ): ReadonlyMap<GarmentType, number> {
-  const counts = new Map<GarmentType, number>();
-  for (const view of views) {
-    const type = garmentTypeOf(view.item.type);
-    if (type === undefined || view.uiGroup !== group) continue;
-    counts.set(type, (counts.get(type) ?? 0) + 1);
-  }
+  const inGroup = views.filter((view) => view.uiGroup === group);
   return new Map(
     allGarmentTypes.flatMap((type) => {
-      const count = counts.get(type);
-      return count === undefined ? [] : [[type, count] as const];
+      const count = inGroup.filter(
+        (view) => garmentTypeOf(view.item.type) === type,
+      ).length;
+      return count === 0 ? [] : [[type, count] as const];
     }),
   );
 }

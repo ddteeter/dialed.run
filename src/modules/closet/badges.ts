@@ -80,18 +80,17 @@ export function tileBadges(
   const leaders = contenders.filter(
     (piece) => dialedShare(piece.summary) === top,
   );
-  const [leader] = leaders;
-  if (leader !== undefined && leaders.length === 1) {
-    badges.set(leader.id, "mostDialed");
-  }
+  // A tie names nobody, so the badge goes only where one piece leads.
+  if (leaders.length !== 1) return badges;
+  for (const leader of leaders) badges.set(leader.id, "mostDialed");
   return badges;
 }
 
 /**
  * SORT: MOST DIALED's order within active or retired: pieces the badges
- * can read (≥5 judged) first, then pieces judged fewer times, then pieces
- * never judged; within each, the higher dialed share first, then the more
- * judged runs. Equal pieces keep the order they came in.
+ * can read (≥5 judged) first; within each side of that, the higher dialed
+ * share first, then the more judged runs, which puts a piece judged a few
+ * times before one never judged. Equal pieces keep the order they came in.
  *
  * GUESS (design 342, Design 408 #1650): one piece dialed once is not
  * ranked over one dialed 9 times in 10, so the badge's floor leads.
@@ -108,16 +107,15 @@ export function compareMostDialed(
 }
 
 /**
-2 when the badges read it, 1 when judged at all, 0 never.
+1 when the badges can read the piece, else 0.
 */
 function standing(summary: PerformanceSummary | undefined): number {
-  const judged = summary?.verdictCount ?? 0;
-  if (judged >= BADGE_MIN_JUDGED) return 2;
-  return judged > 0 ? 1 : 0;
+  return (summary?.verdictCount ?? 0) >= BADGE_MIN_JUDGED ? 1 : 0;
 }
 
+/**
+The dialed share, 0 for a piece never judged rather than 0 / 0.
+*/
 function shareOf(summary: PerformanceSummary | undefined): number {
-  return summary === undefined || summary.verdictCount === 0
-    ? 0
-    : dialedShare(summary);
+  return (summary?.dialedCount ?? 0) / Math.max(summary?.verdictCount ?? 0, 1);
 }

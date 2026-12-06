@@ -465,7 +465,7 @@ function useGarmentPhoto({
   const photoInFlight = useRef(false);
   const keyFor = useKeyPerFile();
   const heldUrl = useObjectUrl(held);
-  const kept = useKeptRefusal(photo.refusedBand, announce);
+  const kept = useKeptRefusal(announce);
   const pick = usePhotoPick({
     renderPhotoStep: photo.renderStep,
     onReady: (file) => {
@@ -534,8 +534,9 @@ function useGarmentPhoto({
    * Edit, given its band, keeps the fields.
    */
   function refuse(refusal: PhotoRefusal & { itemId: string }): void {
-    if (photo.refusedBand === undefined) keepSaved(refusal);
-    else keepEditing(refusal);
+    const { refusedBand } = photo;
+    if (refusedBand === undefined) keepSaved(refusal);
+    else keepEditing(refusal, refusedBand(refusal));
   }
 
   /**
@@ -544,8 +545,8 @@ function useGarmentPhoto({
    * is would be refused again, so it is let go and the well shows the
    * stored photo; one the connection lost is kept, and Save sends it again.
    */
-  function keepEditing(refusal: PhotoRefusal): void {
-    kept.keep(refusal);
+  function keepEditing(refusal: PhotoRefusal, band: ReactNode): void {
+    kept.keep(band);
     if (!refusal.canRetry) setHeld(undefined);
   }
 
@@ -625,22 +626,19 @@ function useGarmentPhoto({
 }
 
 /**
- * Edit's refusal (`refusedBand`, round 28 #13): what the band under the
- * well says, once a replacement did not go up, until another is tried.
+ * Edit's refusal (`refusedBand`, round 28 #13): the band under the well,
+ * once a replacement did not go up, until another is tried.
  */
-function useKeptRefusal(
-  refusedBand: GarmentPhoto["refusedBand"],
-  announce: (sentence: string) => void,
-) {
-  const [kept, setKept] = useState<PhotoRefusal | undefined>();
+function useKeptRefusal(announce: (sentence: string) => void) {
+  const [band, setBand] = useState<ReactNode>();
   return {
-    band: kept === undefined ? undefined : refusedBand?.(kept),
-    keep: (refusal: PhotoRefusal) => {
-      setKept(refusal);
+    band,
+    keep: (next: ReactNode) => {
+      setBand(next);
       announce(PHOTO_NOT_SAVED);
     },
     clear: () => {
-      setKept(undefined);
+      setBand(undefined);
     },
   };
 }

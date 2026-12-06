@@ -185,5 +185,17 @@ describe("compareMostDialed", () => {
       "four",
       "two",
     ]);
+    // And from the other side, so each piece is read as either one.
+    expect(order([judged("four", 2, 4), judged("two", 1, 2)])).toStrictEqual([
+      "four",
+      "two",
+    ]);
+  });
+
+  it("holds two pieces never judged equal, whichever comes first", () => {
+    expect(compareMostDialed(undefined, undefined)).toBe(0);
+    expect(
+      order([piece("unjudged", { runCount: 3 }), piece("none", undefined)]),
+    ).toStrictEqual(["unjudged", "none"]);
   });
 });
