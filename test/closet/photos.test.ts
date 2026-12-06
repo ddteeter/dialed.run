@@ -29,13 +29,13 @@ import {
   PHOTOS_STILL_HELD,
   maxPhotoBytes,
 } from "../../src/lib/photo-constraints";
+import { photoSizes } from "../../src/lib/garment-photo-key";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import {
   getItemPhotoObject,
   isHeldPhotosRefusal,
   isPhotoSize,
-  photoSizes,
   PhotoValidationError,
   reasonFrom,
   removeItemPhoto,

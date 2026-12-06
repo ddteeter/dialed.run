@@ -44,6 +44,7 @@ import {
   hasRowWhere,
 } from "../../../lib/sql/keyed-read";
 import { garmentCategoryLabels } from "../../../lib/contracts";
+import { garmentSizeSuffix } from "../../../lib/garment-photo-key";
 import type { GarmentCategory } from "../../../lib/contracts/garment-fields";
 import { garmentLabel } from "../../../lib/garment-label";
 import { inJsonList } from "../../../lib/sql/json-list";
@@ -751,7 +752,7 @@ async function subjectsFor(
     database
       .select({
         id: wardrobeItems.id,
-        photoKey: sql<string>`${wardrobeItems.photoKey} || '/card.webp'`,
+        photoKey: sql<string>`${wardrobeItems.photoKey} || ${garmentSizeSuffix("card")}`,
         owner: userProfiles.username,
         name: wardrobeItems.name,
         brand: wardrobeItems.brand,

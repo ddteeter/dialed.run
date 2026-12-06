@@ -38,7 +38,9 @@ import {
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import {
   garmentOriginalKey,
+  garmentSizeKey,
   photoKeyFor,
+  photoSizes,
 } from "../../src/lib/garment-photo-key";
 import { fitWithin } from "../../src/lib/photo-pipeline";
 import {
@@ -438,9 +440,10 @@ function garmentPhoto(
     width: art.width,
     height: art.height,
   });
-  for (const [size, max] of Object.entries(photoPlan.sizes)) {
+  for (const size of photoSizes) {
+    const max = photoPlan.sizes[size];
     world.objects.push({
-      key: `${version}/${size}.webp`,
+      key: garmentSizeKey(version, size),
       contentType: "image/webp",
       art,
       ...fitWithin(art.width, art.height, max),
