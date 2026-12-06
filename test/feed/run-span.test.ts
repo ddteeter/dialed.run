@@ -11,6 +11,7 @@ import {
   makeRun,
   makeUser,
   resetTables,
+  syncRunConditions,
 } from "./helpers";
 import { pointConditions } from "./conditions-fixture";
 
@@ -223,6 +224,7 @@ describe("the coverage ladder bands a run at the hour it was judged", () => {
       itemIds: [item],
       verdict: 2,
     });
+    await syncRunConditions();
 
     const { coverage } = await ownProfile(user);
 

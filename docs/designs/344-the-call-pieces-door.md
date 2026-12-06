@@ -44,13 +44,20 @@ reads the same copy, through one `where` both reads share,
 Call tab's ladder count the same runs at every moment. A new run joins the
 ladder once its weather settles, a few hours after it ends.
 
-The ladder's read becomes one statement on core (the counted copies) plus
-the runner's units, never the weather database, and does not grow with
-history. A runner with nothing counted costs one statement. The counting
-itself splits: `tallyJudged` bands judged verdicts, and `tallyCoverage`
-(the profile's read, from entries and the weather cache) feeds it. The
-profile's own coverage list is unchanged: it still counts from the cache,
-since the owner's question was the two counts that decide the first Call.
+The ladder's read becomes one statement on core (the counted copies,
+`countedVerdictsOf`) plus the runner's units, never the weather database,
+and does not grow with history. A runner with nothing counted costs one
+statement. `tallyJudged` bands the counted verdicts.
+
+**#1659, the profile counts the same.** The profile's coverage list
+counted from the runner's last 200 entries and the weather cache, so it
+could run ahead of the ladder for a few hours after a run, and fall behind
+past 200 verdicts. The owner's call (2026-12-06): it counts the settled
+copy too. `ownProfile` reads `countedVerdictsOf` for its bands, one more
+statement on core (the `/feed/me` baseline goes from 21 to 22), and its
+weather walk shrinks to the recent entries it shows, so it stops growing
+with history. `tallyCoverage`, the cache-based count, had no caller left
+and is deleted with its test.
 
 **#450, the hover tints.** `--action-hover` and `--ink-hover` go on the
 shared button looks in `src/ui/form.tsx` on hover and on press
@@ -95,11 +102,14 @@ line that says so.
   read said 2). `test/feed/ladder-read.test.ts` checks the entry's half of
   the copy alone is not counted, and pins the statements at one for an
   empty runner and two for 1 or 25 verdicts.
-  `test/feed/coverage-tally.test.ts` covers the split counting.
+  `test/feed/coverage-tally.test.ts` covers the banding.
+- #1659: `test/feed/profiles.test.ts` checks that an entry is on the
+  profile at once and its band waits for the copy; `feeds.scaling` checks
+  the profile's weather reads stop at a page.
 
 ## Issues
 
-- Closes: #1168, #450, #821, and #1164 once decided and built.
+- Closes: #1168, #450, #821, #1164, #1659.
 - Opens: buttons #450 cannot reach in this wave, if any.
 
 ## Open questions

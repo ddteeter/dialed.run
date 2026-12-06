@@ -27,7 +27,12 @@ import {
 import { readInChunks } from "../../../lib/chunked";
 import { proseDayLabel, runDayOf } from "../../../lib/dates";
 import { topByCount } from "../../../lib/top-by-count";
-import { bandsAscending, tallyCoverage, type CoverageBand } from "../consensus";
+import {
+  bandsAscending,
+  countedVerdictsOf,
+  tallyJudged,
+  type CoverageBand,
+} from "../consensus";
 import { followerCount, followingCount, isFollowing } from "./follows";
 import { lookUpHandle } from "../../account/handles";
 import {
@@ -122,10 +127,17 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
     .limit(1);
 
   const profileEntries = await recentOwnEntries(database, userId);
-  const observations = await observationsForEntries(database, profileEntries);
+  const recent = profileEntries.slice(0, RECENT_LIMIT);
+  // Only the rows shown carry their conditions. Coverage counts what the
+  // Call tab's ladder and the Call count, the settled copies in core
+  // (#1659), so it needs no weather of its own.
+  const observations = await observationsForEntries(database, recent);
   const units = await unitsFor(database, userId);
 
-  const tally = tallyCoverage(profileEntries, observations, units.temp);
+  const tally = tallyJudged(
+    await countedVerdictsOf(database, userId),
+    units.temp,
+  );
 
   const entryIds = profileEntries.map((e) => e.id);
   // In chunks: the history is up to 200 entries, past D1's 100-parameter
@@ -144,8 +156,6 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
   const nameById = await garmentNamesByIds(database, topItemIds, {
     withBrand: true,
   });
-
-  const recent = profileEntries.slice(0, RECENT_LIMIT);
 
   const [followers, following, runCount] = await Promise.all([
     followerCount(userId),
