@@ -84,6 +84,21 @@ async function renderDomains({
   return { deny, undeny, user: userEvent.setup() };
 }
 
+/**
+The failed Deny's Try again, once focus has moved to it. The failure moves
+focus there a beat after the band shows (use-form-submit's
+`DURATION.instant`), so a key typed before then loses every key after it to
+the button, and a space presses it. On a loaded machine the typing outlasts
+the beat (#1375, #1623).
+*/
+async function settledTryAgain(): Promise<HTMLElement> {
+  const again = await screen.findByRole("button", { name: "Try again" });
+  await waitFor(() => {
+    expect(again).toHaveFocus();
+  });
+  return again;
+}
+
 async function fillIn(
   user: ReturnType<typeof userEvent.setup>,
   domain: string,
@@ -296,13 +311,7 @@ describe("what Deny sends", () => {
     await user.click(
       screen.getByRole("button", { name: "Deny first.example" }),
     );
-    const again = await screen.findByRole("button", { name: "Try again" });
-    // The failure moves focus to Try again a beat after the band shows
-    // (use-form-submit's DURATION.instant). Typing before that lands loses
-    // every key pressed after it to the button (#1375).
-    await waitFor(() => {
-      expect(again).toHaveFocus();
-    });
+    const again = await settledTryAgain();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.clear(screen.getByLabelText("Domain", { exact: true }));
     await user.type(
@@ -356,7 +365,7 @@ describe("what Deny sends", () => {
     await user.click(
       screen.getByRole("button", { name: "Deny first.example" }),
     );
-    await screen.findByRole("button", { name: "Try again" });
+    await settledTryAgain();
     await user.clear(screen.getByLabelText("Domain", { exact: true }));
     await user.type(
       screen.getByLabelText("Domain", { exact: true }),
@@ -387,7 +396,7 @@ describe("what Deny sends", () => {
     await user.click(
       screen.getByRole("button", { name: "Deny first.example" }),
     );
-    await screen.findByRole("button", { name: "Try again" });
+    await settledTryAgain();
     await fillIn(user, "", " and spam");
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
     await user.click(

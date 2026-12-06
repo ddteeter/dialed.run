@@ -1233,12 +1233,23 @@ describe("ChangeEmail (ACC-8)", () => {
     request.mockRejectedValueOnce(new Error("down"));
     await fillChange(user, "mistyped@example.com");
     await user.click(sendLink());
-    await screen.findByRole(
+    const again = await screen.findByRole(
       "button",
       { name: "Try again" },
       {
         timeout: SETTLED_MS,
       },
+    );
+    // The failure moves focus to Try again a beat after the band shows
+    // (use-form-submit's `DURATION.instant`), so a key typed before then
+    // loses every key after it to the button. On a loaded machine the
+    // typing outlasts the beat, the address goes out cut short, and the
+    // schema stops the second send (#1569).
+    await waitFor(
+      () => {
+        expect(again).toHaveFocus();
+      },
+      { timeout: SETTLED_MS },
     );
     await user.clear(newEmailField());
     await user.type(newEmailField(), "meant@example.com");
