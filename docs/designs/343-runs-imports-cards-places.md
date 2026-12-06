@@ -34,18 +34,28 @@ timeout, and returns `[]` on any failure, which keeps the box (law 5). The
 upload is a deploy step (`docs/launch/deployment-plan/343-…`). `fonts/` is
 outside the media backup's photo prefixes.
 
-**#967, cities from GeoNames.** A new weather-DB table, `cities` (migration
-`weather 0002`, coordinator-assigned), holds GeoNames' `cities1000` (CC BY
-4.0): id, name, ASCII name, a normalized key for each, region code and name,
-country code and name, coordinates and population. A load script writes
-batched `INSERT OR REPLACE` files tagged with the dump's date and deletes rows
-from older loads, so re-running is harmless (law 1). `weather`'s
-`findCities(label)` reads `name, region, country` from the typed text, matches
-the key exactly through `weatherDb()`, filters by region or country when they
-were typed, and returns the five most populous. Find then offers those
-candidates, Use this saves the chosen one, and the name is built from the
-fields (US regions as postal codes). Visual Crossing's `resolvePlace` and
-`placeNameOf` go. No provider call, so no weather budget is spent.
+**#967, cities from GeoNames.** Two new weather-DB tables (migration
+`weather 0002_add_cities`, coordinator-assigned) hold GeoNames' `cities1000`
+(CC BY 4.0). `cities` has GeoNames' id, the name, the region's code, name
+and key, the country's two- and three-letter codes, name and key,
+coordinates and population. `city_names` has one row for each name a city
+is found by, as `cityKey` writes it: its name, its ASCII name, and its
+Latin-script alternate names, the English ones among them (owner,
+2026-12-06: about 608k rows; other scripts left out for now). A flag marks
+the city's own names. The cities stay in the weather DB for now (owner,
+2026-12-06); a reference DB of their own can come with a second reference
+data set, and the move is a reload. `scripts/load-cities.ts` writes
+batched `INSERT OR REPLACE` files stamped with the load's time, and a last
+file that deletes every row an earlier load left, so re-running is harmless
+(law 1). `weather`'s `findCities(label)` reads `city, region, country` from
+the typed text and filters in SQL through `weatherDb()`: the name key
+exactly, and the region or country (by name, or by code) when typed. It
+returns five at most, the cities it is the own name of first ("Portland"
+before Sandusky, OH, once called that), each group most populous first.
+Find then offers those candidates, and Use this saves the chosen one under
+the name built from the fields (US regions as postal codes). Visual
+Crossing's `resolvePlace`, `resolvePlaceFor` and `placeNameOf` go. No
+provider call, so no weather budget is spent.
 
 **#549, fc.commands.** `test/protocols/review-claim.test.ts` (worker
 project): a model written from the claim-lease description (two tabs, the
@@ -54,11 +64,14 @@ invariants after every step, a pinned seed and `numRuns` 20.
 
 ## Contract touches
 
-- Schema: **one additive table**, weather `0002_add_cities` (coordinator, 12-06),
-  a `KEPT` row in `tables-leave.node.test.ts` (reference data, replaced by
-  a reload).
-- `CityLookup` (`lib/contracts/city-lookup.ts`): `found` becomes a list of
-  candidates. One field, `ui/CityFinder`, on O1 and Your conditions.
+- Schema: **two additive tables**, `cities` and `city_names`, in weather
+  `0002_add_cities` (coordinator, 12-06), with `KEPT` rows in
+  `tables-leave.node.test.ts` (reference data, replaced by a reload) and
+  owner rows in `eslint/table-owners.ts` (coordinator's yes, 12-06).
+- `CityLookup` (`lib/contracts/city-lookup.ts`): `found` carries `places`,
+  one to five candidates, each a `FoundPlace` of the old shape (address,
+  coordinates, stamp), so O1's form and Your conditions are unchanged. One
+  field, `ui/CityFinder`, on both.
 - Bindings: **none** (`MEDIA` exists). Dev dependencies: `@fast-check/vitest`.
 - Notices: GeoNames, Noto fonts and Noto Emoji in
   `docs/legal/third-party-notices.md` (shown on `/open-source`). The owner reads
@@ -70,14 +83,17 @@ invariants after every step, a pinned seed and `numRuns` 20.
 - worker: `xml-events.test.ts` counts in one pass and refuses at the budget
   (the old fixtures, reused). The consumer logs one line per outcome with no
   file content.
-- worker: `og/fonts.test.ts`. A card with katakana, Hangul, Arabic and 🏃
-  draws no `.notdef` path. Every read goes to `MEDIA` and `fetch` is never
-  called. A failed or slow read still renders. The manifest is pinned to
-  its slices.
-- worker: `cities.test.ts`. Seeded rows: an exact match, region and country
-  filters, population order, accents, five at most, no match.
-- ui: `CityFinder.dom.test.tsx` lists the candidates and Use this sends the
-  one picked. e2e: the O1 journey's city step, extended.
+- worker: `ops/card-assets.test.ts` and `ops/og-fallback.test.tsx`. A
+  card with katakana, Hangul, Arabic and 🏃 draws each from the store
+  where it drew a box. Every read goes to the store and `fetch` is never
+  called. A failed or slow read still renders. The generated table holds
+  every script satori names. node: the script's slicing.
+- worker: `weather/cities.test.ts`. Seeded rows: an exact match, region and
+  country filters, own names first, population order, accents, five at
+  most, no match.
+- ui: `city-finder.dom.test.tsx` lists the candidates and Use this sends the
+  one picked. e2e: the O1 journey's city step uses the real Find against
+  one seeded city.
 - worker: `test/protocols/review-claim.test.ts`. node: the load script's row
   builder.
 
@@ -89,7 +105,8 @@ invariants after every step, a pinned seed and `numRuns` 20.
 
 ## Open questions
 
-- Design (to the coordinator): how Find shows several candidates. **Guess:**
-  up to five rows in CityFinder's existing result band, each a Use this.
-- #967's UI edits `onboarding/components/CalibrateForm.tsx` only after
-  wave 27's tail merges and I rebase.
+- Design (to the coordinator): how Find shows several candidates. **Built
+  as a marked guess** (Design 410, #1654): up to five rows in
+  CityFinder's existing result band, each a Use this.
+- #967 needed no edit to `onboarding/components/CalibrateForm.tsx` or
+  `ConditionsTab.tsx`: `FoundPlace` kept its shape.

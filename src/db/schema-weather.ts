@@ -102,3 +102,52 @@ export const weatherForecasts = /*#__PURE__*/ sqliteTable(
     index("forecasts_hour_bucket").on(t.hourBucket),
   ],
 );
+
+/**
+ * GeoNames' places of 1,000 people or more (`cities1000`, CC BY 4.0), what
+ * Find matches a typed city against (#967, design 343). Reference data
+ * shared by everyone, with no runner's rows, so it sits beside the
+ * observation cache. `id` is GeoNames' own. Loaded by
+ * `scripts/load-cities.ts`, and replaced by a reload: each load stamps its
+ * rows `loaded_at`, and then deletes every row an earlier load left.
+ */
+export const cities = /*#__PURE__*/ sqliteTable("cities", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  // GeoNames' first-level division (a US state, a German Land): its code,
+  // which for the US is the postal code, and its name. Absent where
+  // GeoNames has none for the place. The keys are `cityKey`'s, what a
+  // typed region or country is matched against.
+  regionCode: text("region_code"),
+  region: text("region"),
+  regionKey: text("region_key"),
+  countryCode: text("country_code").notNull(),
+  // ISO 3166 alpha-3, so "USA" finds what "US" does.
+  countryCode3: text("country_code3").notNull(),
+  country: text("country").notNull(),
+  countryKey: text("country_key").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  population: integer("population").notNull(),
+  loadedAt: integer("loaded_at").notNull(),
+});
+
+/**
+ * Each name a city is found by, as `cityKey` writes it: its GeoNames name,
+ * its ASCII name, and its Latin-script alternate names, the English ones
+ * among them (owner, 2026-12-06), so "Munich", "München" and "Muenchen"
+ * all find one row. Loaded and replaced with `cities`.
+ */
+export const cityNames = /*#__PURE__*/ sqliteTable(
+  "city_names",
+  {
+    key: text("key").notNull(),
+    cityId: integer("city_id").notNull(),
+    // Whether this is the city's own name or its ASCII form, rather than
+    // an alternate: Find offers the cities called this before the ones
+    // once called it ("Portland" before Sandusky, OH, which was).
+    isMain: integer("is_main", { mode: "boolean" }).notNull(),
+    loadedAt: integer("loaded_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.cityId] })],
+);

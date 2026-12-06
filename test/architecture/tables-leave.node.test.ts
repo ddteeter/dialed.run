@@ -50,6 +50,10 @@ const KEPT_REASONS: Readonly<Record<string, string>> = {
   cron_checkpoints: "one row a cron, overwritten each run",
   weather_observations:
     "the shared observation cache, in its own database (docs/architecture.md)",
+  cities:
+    "GeoNames reference data; a reload deletes what an earlier load left (scripts/load-cities.ts)",
+  city_names:
+    "GeoNames reference data, loaded and replaced with cities",
   link_reads: "retention owed: #1611",
   product_snapshots: "retention owed: #1611",
   link_landings: "retention owed: #1611",

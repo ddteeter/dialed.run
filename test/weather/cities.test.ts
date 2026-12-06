@@ -1,0 +1,351 @@
+import { drizzle } from "drizzle-orm/d1";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { cities, cityNames } from "../../src/db/schema-weather";
+import { env } from "../../src/env";
+import {
+  CITY_CANDIDATES,
+  cityName,
+  findCities,
+  readTypedPlace,
+} from "../../src/modules/weather/cities";
+import { cityKey, isLatinKey } from "../../src/modules/weather/city-key";
+
+/**
+ * Find's cities (#967, design 343): GeoNames' cities, matched by any of
+ * their names, narrowed by a typed region or country, most populous
+ * first, at most five.
+ */
+
+const weather = drizzle(env.DIALED_WEATHER);
+
+interface City {
+  id: number;
+  name: string;
+  regionCode?: string;
+  region?: string;
+  countryCode: string;
+  countryCode3: string;
+  country: string;
+  lat: number;
+  lng: number;
+  population: number;
+  names?: string[];
+}
+
+const US = { countryCode: "US", countryCode3: "USA", country: "United States" };
+
+const OREGON: City = {
+  id: 5_746_545,
+  name: "Portland",
+  regionCode: "OR",
+  region: "Oregon",
+  ...US,
+  lat: 45.52,
+  lng: -122.68,
+  population: 652_503,
+};
+const MAINE: City = {
+  id: 4_975_802,
+  name: "Portland",
+  regionCode: "ME",
+  region: "Maine",
+  ...US,
+  lat: 43.66,
+  lng: -70.26,
+  population: 66_881,
+};
+const VICTORIA: City = {
+  id: 2_152_668,
+  name: "Portland",
+  regionCode: "07",
+  region: "Victoria",
+  countryCode: "AU",
+  countryCode3: "AUS",
+  country: "Australia",
+  lat: -38.34,
+  lng: 141.6,
+  population: 9712,
+};
+const MUNICH: City = {
+  id: 2_867_714,
+  name: "Munich",
+  regionCode: "02",
+  region: "Bavaria",
+  countryCode: "DE",
+  countryCode3: "DEU",
+  country: "Germany",
+  lat: 48.14,
+  lng: 11.58,
+  population: 1_505_005,
+  names: ["Munich", "München", "Muenchen"],
+};
+const BERLIN: City = {
+  id: 2_950_159,
+  name: "Berlin",
+  regionCode: "16",
+  region: "Berlin",
+  countryCode: "DE",
+  countryCode3: "DEU",
+  country: "Germany",
+  lat: 52.52,
+  lng: 13.41,
+  population: 3_426_354,
+};
+const NOWHERE: City = {
+  id: 1,
+  name: "Nowhere",
+  countryCode: "XX",
+  countryCode3: "XXX",
+  country: "Elsewhere",
+  lat: 0,
+  lng: 0,
+  population: 1000,
+};
+
+async function seed(...rows: City[]): Promise<void> {
+  for (const { names = [], ...row } of rows) {
+    const own = cityKey(row.name);
+    const alternates = new Set(names.map((name) => cityKey(name)));
+    alternates.delete(own);
+    await weather.batch([
+      weather.insert(cities).values({
+        ...row,
+        regionKey: row.region === undefined ? undefined : cityKey(row.region),
+        countryKey: cityKey(row.country),
+        loadedAt: 1,
+      }),
+      weather
+        .insert(cityNames)
+        .values({ key: own, cityId: row.id, isMain: true, loadedAt: 1 }),
+      ...[...alternates].map((key) =>
+        weather
+          .insert(cityNames)
+          .values({ key, cityId: row.id, isMain: false, loadedAt: 1 }),
+      ),
+    ]);
+  }
+}
+
+/**
+What Find offers for a typed place, by name.
+*/
+async function addressesOf(label: string): Promise<string[]> {
+  const found = await findCities(label);
+  return found.map((city) => city.address);
+}
+
+beforeEach(async () => {
+  await weather.batch([weather.delete(cityNames), weather.delete(cities)]);
+});
+
+describe("findCities", () => {
+  it("finds every city of the typed name, most populous first, named city, region, country", async () => {
+    await seed(MAINE, VICTORIA, OREGON);
+
+    expect(await findCities("Portland")).toStrictEqual([
+      { address: "Portland, OR, United States", lat: 45.52, lng: -122.68 },
+      { address: "Portland, ME, United States", lat: 43.66, lng: -70.26 },
+      { address: "Portland, Victoria, Australia", lat: -38.34, lng: 141.6 },
+    ]);
+  });
+
+  it.each([
+    ["a region's code", "Portland, ME"],
+    ["a region's name", "Portland, maine"],
+    ["a region and a country", "Portland, Maine, USA"],
+  ])("keeps only the cities in the region typed: %s", async (_case, label) => {
+    await seed(OREGON, MAINE, VICTORIA);
+
+    expect(await addressesOf(label)).toStrictEqual([
+      "Portland, ME, United States",
+    ]);
+  });
+
+  it.each([
+    ["a country's name", "Portland, Australia"],
+    ["its two-letter code", "Portland, au"],
+    ["its three-letter code", "Portland, AUS"],
+    ["after a region", "Portland, Victoria, Australia"],
+  ])("keeps only the cities in the country typed: %s", async (_case, label) => {
+    await seed(OREGON, MAINE, VICTORIA);
+
+    expect(await addressesOf(label)).toStrictEqual([
+      "Portland, Victoria, Australia",
+    ]);
+  });
+
+  it("reads the last of three parts as the country, not a region", async () => {
+    await seed(OREGON, MAINE, VICTORIA);
+
+    expect(await findCities("Portland, Maine, Australia")).toStrictEqual([]);
+    expect(await findCities("Portland, Australia, Maine")).toStrictEqual([]);
+  });
+
+  it("finds a city by any of its names, without accents or case", async () => {
+    await seed(MUNICH);
+
+    for (const label of ["München", "MUNCHEN", "muenchen", "Munich, Germany"]) {
+      expect(await addressesOf(label), label).toStrictEqual([
+        "Munich, Bavaria, Germany",
+      ]);
+    }
+  });
+
+  it("drops a region that is the city's own name, and one there is none of", async () => {
+    await seed(BERLIN, NOWHERE);
+
+    expect(await addressesOf("Berlin")).toStrictEqual(["Berlin, Germany"]);
+    expect(await addressesOf("Nowhere")).toStrictEqual(["Nowhere, Elsewhere"]);
+  });
+
+  it("offers the cities a name is the own name of before those it once was", async () => {
+    const sandusky: City = {
+      id: 5_170_691,
+      name: "Sandusky",
+      regionCode: "OH",
+      region: "Ohio",
+      ...US,
+      lat: 41.45,
+      lng: -82.71,
+      population: 25_095,
+      names: ["Portland"],
+    };
+    await seed(sandusky, { ...MAINE, population: 100 });
+
+    expect(await addressesOf("Portland")).toStrictEqual([
+      "Portland, ME, United States",
+      "Sandusky, OH, United States",
+    ]);
+  });
+
+  it("offers five at most, the most populous five", async () => {
+    const towns = Array.from(
+      { length: CITY_CANDIDATES + 2 },
+      (_, index): City => ({
+        ...MAINE,
+        id: 100 + index,
+        regionCode: `R${String(index)}`,
+        region: `Region ${String(index)}`,
+        population: 1000 * (index + 1),
+      }),
+    );
+    await seed(...towns);
+
+    const found = await findCities("Portland");
+    expect(found.map((city) => city.address)).toStrictEqual([
+      "Portland, R6, United States",
+      "Portland, R5, United States",
+      "Portland, R4, United States",
+      "Portland, R3, United States",
+      "Portland, R2, United States",
+    ]);
+  });
+
+  it("orders cities of one population by GeoNames' id", async () => {
+    await seed(
+      { ...MAINE, id: 20, regionCode: "B" },
+      { ...MAINE, id: 10, regionCode: "A" },
+    );
+
+    expect(await addressesOf("Portland")).toStrictEqual([
+      "Portland, A, United States",
+      "Portland, B, United States",
+    ]);
+  });
+
+  it("finds nothing for a name no city has, a region it is not in, or nothing typed", async () => {
+    await seed(OREGON);
+
+    expect(await findCities("Portlnd")).toStrictEqual([]);
+    expect(await findCities("Portland, Texas")).toStrictEqual([]);
+    expect(await findCities(" , ")).toStrictEqual([]);
+  });
+});
+
+describe("readTypedPlace", () => {
+  it("reads the city alone, a region or country, or both", () => {
+    expect(readTypedPlace("Portland")).toStrictEqual({ city: "portland" });
+    expect(readTypedPlace("Portland, OR")).toStrictEqual({
+      city: "portland",
+      regionOrCountry: "or",
+    });
+    expect(readTypedPlace("St. Louis, Missouri, USA")).toStrictEqual({
+      city: "st louis",
+      region: "missouri",
+      country: "usa",
+    });
+  });
+
+  it("takes the last of more than three parts as the country, and skips empty ones", () => {
+    expect(readTypedPlace("Camden, , London, England, UK")).toStrictEqual({
+      city: "camden",
+      region: "london",
+      country: "uk",
+    });
+  });
+});
+
+describe("cityName", () => {
+  it("writes a US state as its code, and another country's region by name", () => {
+    expect(
+      cityName({
+        name: "Portland",
+        regionCode: "OR",
+        region: "Oregon",
+        countryCode: "US",
+        country: "United States",
+      }),
+    ).toBe("Portland, OR, United States");
+    expect(
+      cityName({
+        name: "Toronto",
+        regionCode: "08",
+        region: "Ontario",
+        countryCode: "CA",
+        country: "Canada",
+      }),
+    ).toBe("Toronto, Ontario, Canada");
+  });
+
+  it("leaves out a US place's missing code", async () => {
+    await seed({
+      id: 7,
+      name: "Somewhere",
+      region: "Oregon",
+      ...US,
+      lat: 45,
+      lng: -122,
+      population: 1000,
+    });
+
+    expect(await addressesOf("Somewhere")).toStrictEqual([
+      "Somewhere, United States",
+    ]);
+  });
+});
+
+describe("cityKey", () => {
+  it.each([
+    ["Sant Julià de Lòria", "sant julia de loria"],
+    ["Sant-Julia de  Loria", "sant julia de loria"],
+    ["St. Louis", "st louis"],
+    ["  Köln ", "koln"],
+    ["São Paulo", "sao paulo"],
+    ["東京", "東京"],
+    ["L'Aquila", "l aquila"],
+  ])("writes %s as %s", (name, key) => {
+    expect(cityKey(name)).toBe(key);
+  });
+});
+
+describe("isLatinKey", () => {
+  it("keeps Latin letters, digits and spaces, and nothing else", () => {
+    expect(isLatinKey("munchen")).toBe(true);
+    expect(isLatinKey("łodz 2")).toBe(true);
+    expect(isLatinKey("東京")).toBe(false);
+    expect(isLatinKey("мюнхен")).toBe(false);
+    expect(isLatinKey("munchen мюнхен")).toBe(false);
+    expect(isLatinKey("")).toBe(false);
+  });
+});

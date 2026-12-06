@@ -14,7 +14,6 @@ import {
   spendNothing,
 } from "../../src/modules/weather/budget";
 import { climateNormalsFor } from "../../src/modules/weather/normals";
-import { resolvePlaceFor } from "../../src/modules/weather/place";
 import { timeZoneAtFor } from "../../src/modules/weather/zone";
 import { forecastFor } from "../../src/modules/weather";
 import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
@@ -101,15 +100,12 @@ describe("runnerWeatherBudget", () => {
 });
 
 describe("the runner's lookups, past the budget", () => {
-  it("asks the provider nothing for a city, normals or a zone", async () => {
+  it("asks the provider nothing for normals or a zone", async () => {
     const userId = newUlid();
     await spendAll(userId);
     const fetchSpy = vi.fn(() => Promise.resolve(Response.json({})));
     vi.stubGlobal("fetch", fetchSpy);
 
-    await expect(
-      resolvePlaceFor(userId)("Portland, OR"),
-    ).rejects.toBeInstanceOf(WeatherBudgetSpentError);
     await expect(
       climateNormalsFor(userId)({
         kind: "coordinates",
@@ -125,19 +121,13 @@ describe("the runner's lookups, past the budget", () => {
 
   it("spends one for each lookup that reaches the provider", async () => {
     const userId = newUlid();
+    // A body the adapter refuses: the call reached the provider all the
+    // same, so it is spent.
     vi.stubGlobal(
       "fetch",
-      vi.fn(() =>
-        Promise.resolve(
-          Response.json({
-            latitude: 45.52,
-            longitude: -122.68,
-            resolvedAddress: "Portland, OR, United States",
-          }),
-        ),
-      ),
+      vi.fn(() => Promise.resolve(Response.json({}))),
     );
-    await resolvePlaceFor(userId)("Portland, OR");
+    await expect(timeZoneAtFor(userId)(45.52, -122.68)).rejects.toThrow();
     expect(await spentBy(userId)).toBe(1);
   });
 });

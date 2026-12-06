@@ -503,13 +503,23 @@ export async function answerFind(
     | { kind: "not-found" }
     | { kind: "unavailable" },
 ): Promise<void> {
-  // A found place carries the stamp the server would give it, so Use
-  // this saves it through the real server function.
+  // A found place is Find's one city (#967's answer is a list), carrying
+  // the stamp the server would give it, so Use this saves it through the
+  // real server function.
   const result =
     answer.kind === "found"
       ? {
-          ...answer,
-          stamp: await placeStamps(devVar("BETTER_AUTH_SECRET")).stamp(answer),
+          kind: "found",
+          places: [
+            {
+              address: answer.address,
+              lat: answer.lat,
+              lng: answer.lng,
+              stamp: await placeStamps(devVar("BETTER_AUTH_SECRET")).stamp(
+                answer,
+              ),
+            },
+          ],
         }
       : answer;
   await page.route("**/_serverFn/**", async (route) => {

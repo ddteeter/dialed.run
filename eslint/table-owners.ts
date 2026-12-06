@@ -294,6 +294,8 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   weather_observations: { owner: "weather" },
   weather_forecasts: { owner: "weather" },
   manual_conditions: { owner: "weather" },
+  cities: { owner: "weather" },
+  city_names: { owner: "weather" },
 
   // Notices and email.
   notifications: {

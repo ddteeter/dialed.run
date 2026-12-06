@@ -79,18 +79,13 @@ export interface WeatherProvider {
   Forecast at a future time+place (for the call, post-MVP).
   */
   forecast(lat: number, lng: number, at: Date): Promise<WeatherObservation>;
-  /**
-  Where a typed place is, or nothing when the provider cannot find it —
-  E2-lite's typed city, after the runner refused their location.
-  */
-  resolvePlace(label: string): Promise<ResolvedPlace | undefined>;
 }
 
 /**
- * Where the provider found a typed place, and what it calls it. `address`
- * is the provider's name for the place ("Portland, OR, United States"),
- * not the runner's text: a bare "Portland" has more than one answer, and
- * this is the one that was picked (PR #102 review).
+ * Where a typed place is, and what Find calls it (#967). `address` is
+ * Find's name for the city ("Portland, OR, United States"), not the
+ * runner's text: a bare "Portland" has more than one answer, and this is
+ * the one that was picked (PR #102 review).
  */
 export interface ResolvedPlace {
   lat: number;

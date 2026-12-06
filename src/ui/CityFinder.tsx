@@ -43,13 +43,26 @@ function weatherFor(place: string): string {
   return `Weather for ${place}.`;
 }
 
+/**
+ * What the status region says for what Find found: one city is "Weather
+ * for {city}."; several, how many and that each has its own Use this
+ * (#967; a marked guess until Design 410, #1654; the owner's words,
+ * 2026-12-06).
+ */
+function foundSaid(places: readonly FoundPlace[]): string {
+  const [only] = places;
+  return only !== undefined && places.length === 1
+    ? weatherFor(chipPlaceName(only.address))
+    : `${String(places.length)} places match. Pick yours.`;
+}
+
 type LookUp = (input: { data: { label: string } }) => Promise<CityLookup>;
 
 /**
  * The typed city, found and confirmed before it is used (round 26 #12):
- * the field and **Find** beside it; Find shows the provider's one answer
- * as "Weather for {resolved}" with **Use this**; nothing is saved until
- * Use this. The same field on O1 and on Your conditions, which is why it
+ * the field and **Find** beside it; Find shows each city the typed place
+ * could be (#967, up to five) as "Weather for {city}" with **Use this**;
+ * nothing is saved until Use this. The same field on O1 and on Your conditions, which is why it
  * lives in `ui/`: what Use this *does* is the caller's (`onUse`) — O1 makes
  * it the chip, Your conditions saves it.
  *
@@ -117,7 +130,7 @@ export function CityFinder({
   saying?: string | undefined;
 }>): JSX.Element {
   const [isFinding, setIsFinding] = useState(false);
-  const [found, setFound] = useState<FoundPlace>();
+  const [found, setFound] = useState<readonly FoundPlace[]>();
   const [message, setMessage] = useState<string>();
   const [hasFailed, setHasFailed] = useState(false);
 
@@ -161,8 +174,8 @@ export function CityFinder({
     }
     setIsFinding(false);
     if (answer.kind === "found") {
-      setFound(answer);
-      announce(weatherFor(chipPlaceName(answer.address)));
+      setFound(answer.places);
+      announce(foundSaid(answer.places));
     } else if (answer.kind === "not-found") {
       say(cityNotFound(parsed.data.label));
     } else {
@@ -239,7 +252,7 @@ export function CityFinder({
       </div>
       {found === undefined ? undefined : (
         <ResolvedCard
-          found={found}
+          places={found}
           using={using}
           onUse={onUse}
           saying={saying}
@@ -264,27 +277,83 @@ export function CityFinder({
 
 /**
  * What Find found, with Use this: nothing is saved until it is pressed
- * (round 26 #12). Named as the chip it turns into names it (R58·294);
- * what Use this hands on is still the provider's string.
+ * (round 26 #12). One city is one sentence and its Use this; several are
+ * a list of them, most populous first (#967; a marked guess until Design
+ * 410, #1654). Named as the chip it turns into names it (R58·294); what
+ * Use this hands on is still Find's own string.
  */
 function ResolvedCard({
-  found,
+  places,
   using,
   onUse,
   saying,
 }: Readonly<{
-  found: FoundPlace;
+  places: readonly FoundPlace[];
   using: boolean;
   onUse: (place: FoundPlace) => void;
   saying: string | undefined;
 }>): JSX.Element {
-  const resolvedId = useId();
-  const place = chipPlaceName(found.address);
+  const [only] = places;
   return (
     <div
       data-part="resolved"
       className="flex flex-col gap-3 rounded-card border border-hairline bg-ground p-4"
     >
+      {only !== undefined && places.length === 1 ? (
+        <FoundRow
+          found={only}
+          using={using}
+          onUse={onUse}
+          saying={saying}
+          hint={NOT_IT}
+        />
+      ) : (
+        <>
+          <ul role="list" className="m-0 flex list-none flex-col gap-3 p-0">
+            {places.map((found) => (
+              <li key={found.stamp}>
+                <FoundRow
+                  found={found}
+                  using={using}
+                  onUse={onUse}
+                  saying={saying}
+                />
+              </li>
+            ))}
+          </ul>
+          <span className="text-small text-quiet">{NOT_IT}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+What Find says under what it found, for a place it did not offer.
+*/
+const NOT_IT = "Not it? Add more to the name.";
+
+/**
+ * One city Find found: "Weather for {city}" and its Use this, and the
+ * hint beside the button where there is one city.
+ */
+function FoundRow({
+  found,
+  using,
+  onUse,
+  saying,
+  hint,
+}: Readonly<{
+  found: FoundPlace;
+  using: boolean;
+  onUse: (place: FoundPlace) => void;
+  saying: string | undefined;
+  hint?: string;
+}>): JSX.Element {
+  const resolvedId = useId();
+  const place = chipPlaceName(found.address);
+  return (
+    <div className="flex flex-col gap-3">
       <p className="m-0 text-body">
         {/* The id is inside the hidden part: a description reads the node
             it points at even when that node is hidden, but skips a hidden
@@ -314,9 +383,9 @@ function ResolvedCard({
             pending={using}
           />
         </button>
-        <span className="text-small text-quiet">
-          Not it? Add more to the name.
-        </span>
+        {hint === undefined ? undefined : (
+          <span className="text-small text-quiet">{hint}</span>
+        )}
       </div>
     </div>
   );

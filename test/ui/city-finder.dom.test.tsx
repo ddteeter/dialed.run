@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -12,18 +12,22 @@ import { INK_HOVER_CLASS } from "../../src/ui/form";
 import type { FieldProps } from "../../src/ui";
 
 /**
- * The typed city (round 26 #12): the field and Find beside it, the
- * provider's one answer as "Weather for {resolved}" with Use this, and
- * nothing used until Use this. The same field on O1 and Your conditions.
+ * The typed city (round 26 #12; #967): the field and Find beside it, each
+ * city found as "Weather for {city}" with Use this, and nothing used
+ * until Use this. The same field on O1 and Your conditions.
  */
 
 const FOUND: FoundPlace = {
-  kind: "found",
   address: "Portland, OR, United States",
   lat: 45.52,
   lng: -122.68,
   stamp: "a-stamp",
 };
+
+/**
+Find's answer of one city, `FOUND`.
+*/
+const ANSWER: CityLookup = { kind: "found", places: [FOUND] };
 
 type LookUp = (input: { data: { label: string } }) => Promise<CityLookup>;
 
@@ -79,7 +83,7 @@ function Harness({
 }
 
 function setup(props: Partial<Parameters<typeof Harness>[0]> = {}) {
-  const lookUp = vi.fn<LookUp>(props.lookUp ?? (() => Promise.resolve(FOUND)));
+  const lookUp = vi.fn<LookUp>(props.lookUp ?? (() => Promise.resolve(ANSWER)));
   const onUse = vi.fn<(place: FoundPlace) => void>();
   const announce = vi.fn<(status: string) => void>();
   const onSubmit = vi.fn<() => void>();
@@ -192,7 +196,7 @@ describe("CityFinder", () => {
         label="Your city"
         value="Portland"
         onChange={vi.fn()}
-        lookUp={() => Promise.resolve(FOUND)}
+        lookUp={() => Promise.resolve(ANSWER)}
         onUse={vi.fn()}
         announce={vi.fn()}
       />,
@@ -246,16 +250,15 @@ describe("CityFinder", () => {
     expect(messageLine()).not.toHaveAttribute("aria-hidden");
   });
 
-  it("names the found place as the chip will, and hands on the provider's string (R58·294)", async () => {
-    const county = {
-      kind: "found" as const,
+  it("names the found place as the chip will, and hands on Find's own string (R58·294)", async () => {
+    const county: FoundPlace = {
       address: "Minneapolis, Hennepin County, Minnesota, United States",
       lat: 44.98,
       lng: -93.27,
       stamp: "minneapolis-stamp",
     };
     const { onUse, announce, user } = setup({
-      lookUp: () => Promise.resolve(county),
+      lookUp: () => Promise.resolve({ kind: "found", places: [county] }),
     });
 
     await user.type(field(), "Minneapolis");
@@ -269,13 +272,92 @@ describe("CityFinder", () => {
       "Weather for Minneapolis, MN, United States.",
     );
     await user.click(screen.getByRole("button", { name: "Use this" }));
-    expect(onUse).toHaveBeenCalledWith({
-      kind: "found",
-      address: county.address,
-      lat: county.lat,
-      lng: county.lng,
-      stamp: "minneapolis-stamp",
+    expect(onUse).toHaveBeenCalledWith(county);
+  });
+
+  it("lists each city Find found in its order, each with its own Use this (#967, #1654's guess)", async () => {
+    const maine: FoundPlace = {
+      address: "Portland, ME, United States",
+      lat: 43.66,
+      lng: -70.26,
+      stamp: "maine-stamp",
+    };
+    const { onUse, announce, user } = setup({
+      lookUp: () => Promise.resolve({ kind: "found", places: [FOUND, maine] }),
     });
+
+    await user.type(field(), "Portland");
+    await user.click(findButton());
+
+    const list = await screen.findByRole("list");
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(
+      /^Weather for Portland, OR, United StatesUse this/u,
+    );
+    expect(rows[1]).toHaveTextContent(
+      /^Weather for Portland, ME, United StatesUse this/u,
+    );
+    expect(announce).toHaveBeenCalledWith("2 places match. Pick yours.");
+    // No row is what the region said, so each is drawn for a reader too.
+    for (const name of [
+      "Portland, OR, United States",
+      "Portland, ME, United States",
+    ]) {
+      expect(within(list).getByText(name).closest("[aria-hidden]")).toBeNull();
+    }
+    // The hint once, under the list, not beside each button.
+    expect(screen.getAllByText("Not it? Add more to the name.")).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getByText("Not it? Add more to the name.").closest("li"),
+    ).toBeNull();
+
+    const [oregon, maineButton = oregon] = screen.getAllByRole("button", {
+      name: "Use this",
+    });
+    expect(oregon).toHaveAttribute("type", "button");
+    expect(oregon).toHaveAccessibleDescription(
+      "Weather for Portland, OR, United States",
+    );
+    expect(maineButton).toHaveAttribute("type", "button");
+    expect(maineButton).toHaveAccessibleDescription(
+      "Weather for Portland, ME, United States",
+    );
+    await user.click(maineButton ?? document.body);
+    expect(onUse).toHaveBeenCalledExactlyOnceWith(maine);
+  });
+
+  it("shows several cities' Use this in flight together, while the caller saves", async () => {
+    const maine: FoundPlace = {
+      ...FOUND,
+      address: "Portland, ME, United States",
+      stamp: "m",
+    };
+    const { user } = setup({
+      lookUp: () => Promise.resolve({ kind: "found", places: [FOUND, maine] }),
+      using: true,
+    });
+
+    await user.type(field(), "Portland");
+    await user.click(findButton());
+
+    await screen.findByRole("list");
+    const saving = screen.getAllByRole("button", { name: "Saving" });
+    expect(saving).toHaveLength(2);
+    for (const button of saving) {
+      expect(button).toHaveAttribute("aria-busy", "true");
+    }
+  });
+
+  it("draws one city as one sentence, not a list", async () => {
+    const { user } = setup();
+    await user.type(field(), "Portland");
+    await user.click(findButton());
+
+    await screen.findByText("Portland, OR, United States");
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("finds on Enter, and Enter never submits the form around it", async () => {
@@ -367,9 +449,9 @@ describe("CityFinder", () => {
   });
 
   it("shows the NOT FOUND YET band when the lookup fails, and Try again asks again", async () => {
-    const answers: CityLookup[] = [{ kind: "unavailable" }, FOUND];
+    const answers: CityLookup[] = [{ kind: "unavailable" }, ANSWER];
     const { lookUp, announce, user } = setup({
-      lookUp: () => Promise.resolve(answers.shift() ?? FOUND),
+      lookUp: () => Promise.resolve(answers.shift() ?? ANSWER),
     });
 
     await user.type(field(), "Portland");
@@ -454,7 +536,7 @@ describe("CityFinder", () => {
     await user.click(findPart());
     expect(lookUp).toHaveBeenCalledTimes(1);
 
-    pending.resolve(FOUND);
+    pending.resolve(ANSWER);
     await screen.findByText("Portland, OR, United States");
     expect(findPart()).not.toHaveAttribute("aria-busy");
     expect(field()).not.toHaveAttribute("readonly");
@@ -486,9 +568,9 @@ describe("CityFinder", () => {
   });
 
   it("clears an old field message before it asks again, typed or not", async () => {
-    const answers: CityLookup[] = [{ kind: "not-found" }, FOUND];
+    const answers: CityLookup[] = [{ kind: "not-found" }, ANSWER];
     const { user } = setup({
-      lookUp: () => Promise.resolve(answers.shift() ?? FOUND),
+      lookUp: () => Promise.resolve(answers.shift() ?? ANSWER),
     });
     await user.type(field(), "Portland");
     await user.click(findButton());
@@ -502,9 +584,9 @@ describe("CityFinder", () => {
   });
 
   it("clears an old answer before it asks again", async () => {
-    const answers: CityLookup[] = [FOUND, { kind: "not-found" }];
+    const answers: CityLookup[] = [ANSWER, { kind: "not-found" }];
     const { user } = setup({
-      lookUp: () => Promise.resolve(answers.shift() ?? FOUND),
+      lookUp: () => Promise.resolve(answers.shift() ?? ANSWER),
     });
     await user.type(field(), "Portland");
     await user.click(findButton());

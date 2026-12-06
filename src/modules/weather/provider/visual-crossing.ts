@@ -20,7 +20,6 @@ import { UpstreamError } from "../../../lib/errors";
 import {
   weatherObservationSchema,
   type ClimatePlace,
-  type ResolvedPlace,
   type WeatherObservation,
   type WeatherProvider,
 } from "../../../lib/contracts";
@@ -111,31 +110,6 @@ const visualCrossingStatsSchema = z.object({
 const MEAN = 1;
 
 /**
- * Where the endpoint resolved a location to — at the response root, for
- * any request. A typed label is geocoded upstream (R-59), and these are
- * what it found: the coordinates, and its own name for the place.
- *
- * `resolvedAddress` is what the runner is shown and what is saved, because
- * a bare "Portland" has more than one answer and the typed text cannot say
- * which one was picked (PR #102 review). Required: a place with no name
- * cannot be shown back, so a body without one is the provider misbehaving.
- * Capped because it is saved and rendered, and a runaway upstream string
- * has no business in either.
- */
-const visualCrossingPlaceSchema = z.object({
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
-  resolvedAddress: z.string().trim().min(1).max(200),
-});
-
-/**
- * The status Visual Crossing answers a location it cannot find with
- * ("Bad API Request: Invalid location parameter value."). It is an
- * answer, not an outage: the runner typed a place that is not one.
- */
-const UNKNOWN_LOCATION = 400;
-
-/**
  * A Timeline URL. One function for both reads, because the endpoint is one
  * endpoint — what differs is the date and the `include`, which is exactly
  * what "past weather" and "typical weather" differ by upstream too.
@@ -148,7 +122,7 @@ const UNKNOWN_LOCATION = 400;
 function timelineUrl(
   location: string,
   date: string,
-  include: "current" | "stats" | "days",
+  include: "current" | "stats",
   apiKey: string,
 ): URL {
   const url = new URL(
@@ -226,8 +200,7 @@ async function timelineFetch(
 
 /**
  * The second half of every read: refuse a non-2xx, take the body as
- * `unknown`, parse it. Separate so the place lookup, which answers one
- * status itself before this runs, cannot skip either step.
+ * `unknown`, parse it.
  */
 async function timelineBody<TSchema extends z.ZodType>(
   response: Response,
@@ -299,44 +272,6 @@ async function fetchTimeline(
     );
   }
   return observation.data;
-}
-
-/**
- * Where a typed place is, or nothing when the endpoint cannot find it.
- *
- * One daily read for today, the smallest request that carries the
- * resolved coordinates at its root. A 400 is the endpoint saying "no such
- * place" and comes back as `undefined`; anything else — no key, the
- * network, a timeout, another status, a body without coordinates — is
- * the provider being unavailable, and throws like every other read here.
- * So is a body without a name for the place, since the name is what the
- * runner is shown.
- */
-async function resolveLabel(
-  label: string,
-  today: Date,
-  apiKey: string | undefined,
-  fetchImpl: typeof fetch,
-): Promise<ResolvedPlace | undefined> {
-  if (apiKey === undefined || apiKey === "") {
-    throw new WeatherUnavailableError(
-      "VISUAL_CROSSING_API_KEY is not configured",
-    );
-  }
-  const url = timelineUrl(
-    labelPath(label),
-    today.toISOString().slice(0, 10),
-    "days",
-    apiKey,
-  );
-  const probe = await timelineFetch(url, "place", fetchImpl);
-  if (probe.status === UNKNOWN_LOCATION) return undefined;
-  const place = await timelineBody(probe, visualCrossingPlaceSchema, "place");
-  return {
-    lat: place.latitude,
-    lng: place.longitude,
-    address: place.resolvedAddress,
-  };
 }
 
 /**
@@ -430,9 +365,6 @@ export function createVisualCrossingProvider(
     },
     forecast(lat, lng, at) {
       return fetchTimeline(lat, lng, at, apiKey, fetchImpl);
-    },
-    resolvePlace(label) {
-      return resolveLabel(label, now(), apiKey, fetchImpl);
     },
   };
 }

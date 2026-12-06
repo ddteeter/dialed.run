@@ -15,7 +15,7 @@ import { optionalUserId, requireUserId, verifiedUserId } from "../auth";
 import { nameItem } from "../closet";
 import { purgePublicPagesFor } from "../ops/public-web";
 import { captureException } from "../ops/sentry";
-import { climateNormalsFor, resolvePlaceFor, timeZoneAtFor } from "../weather";
+import { climateNormalsFor, findCities, timeZoneAtFor } from "../weather";
 import { countsInTotals, setCountInTotals } from "./aggregate-prefs";
 import {
   brandPrefixInput,
@@ -209,11 +209,11 @@ export const markPrivacySeenFn = createServerFn({ method: "POST" })
   );
 
 /**
- * Find (round 26 #12): resolves a typed city once, when the runner presses
- * Find — never per keystroke — through Visual Crossing's `resolvePlace`
- * (FEED-2). Saves nothing. O1's city step and Your conditions both call
- * it; what Use this then does is theirs. A POST because it can reach a
- * billed upstream.
+ * Find (round 26 #12; #967): the cities a typed place could be, once, when
+ * the runner presses Find — never per keystroke — through weather's
+ * `findCities` (GeoNames, in our own database). Saves nothing. O1's city
+ * step and Your conditions both call it; what Use this then does is
+ * theirs.
  */
 export const lookUpCityFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => cityLookupInput.parse(data))
@@ -221,7 +221,7 @@ export const lookUpCityFn = createServerFn({ method: "POST" })
     const userId = await requireUserId();
     return lookUpCity({
       label: data.label,
-      resolver: resolvePlaceFor(userId),
+      finder: findCities,
       stamp: placeStampsFromEnv().stamp,
       report: captureException,
       userId,

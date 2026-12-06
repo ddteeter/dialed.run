@@ -6,25 +6,25 @@ import {
 } from "../../src/lib/contracts/city-lookup";
 import type { ResolvedPlace } from "../../src/lib/contracts";
 import { lookUpCity } from "../../src/modules/onboarding/place";
-import { WeatherBudgetSpentError } from "../../src/modules/weather/budget";
-import type { PlaceResolver } from "../../src/modules/onboarding/place";
+import type { CityFinder } from "../../src/modules/onboarding/place";
 
 /**
- * Find (round 26 #12): a typed city resolved once, when the runner asks.
- * Three answers, because the field does three different things with them
- * — and a provider failure is reported, never swallowed (laws 6 and 7).
+ * Find (round 26 #12; #967): the cities a typed place could be, found
+ * once, when the runner asks. Three answers, because the field does three
+ * different things with them — and a failure is reported, never
+ * swallowed (laws 6 and 7).
  */
-function lookUp(resolver: PlaceResolver) {
+function lookUp(finder: CityFinder) {
   const report = vi.fn();
-  const stamp = vi.fn<(place: ResolvedPlace) => Promise<string>>(() =>
-    Promise.resolve("the-stamp"),
+  const stamp = vi.fn<(place: ResolvedPlace) => Promise<string>>((place) =>
+    Promise.resolve(`stamp of ${place.address}`),
   );
   return {
     report,
     stamp,
     answer: lookUpCity({
-      label: "Minneapolis",
-      resolver,
+      label: "Portland",
+      finder,
       stamp,
       report,
       userId: "u-1",
@@ -32,54 +32,55 @@ function lookUp(resolver: PlaceResolver) {
   };
 }
 
-/**
-A lookup refused because the runner's day's weather budget is spent.
-*/
-const spentBudget: PlaceResolver = () =>
-  Promise.reject(new WeatherBudgetSpentError());
+const OREGON = {
+  lat: 45.52,
+  lng: -122.68,
+  address: "Portland, OR, United States",
+};
+const MAINE = {
+  lat: 43.66,
+  lng: -70.26,
+  address: "Portland, ME, United States",
+};
 
 describe("lookUpCity", () => {
-  it("answers found, with the provider's name for the place and where it is", async () => {
-    const resolver = vi.fn<PlaceResolver>(() =>
-      Promise.resolve({
-        lat: 44.98,
-        lng: -93.27,
-        address: "Minneapolis, MN, United States",
-      }),
-    );
-    const { answer, report, stamp } = lookUp(resolver);
+  it("answers found, with each city's name, where it is and its own stamp, in the finder's order", async () => {
+    const finder = vi.fn<CityFinder>(() => Promise.resolve([OREGON, MAINE]));
+    const { answer, report, stamp } = lookUp(finder);
 
     expect(await answer).toStrictEqual({
       kind: "found",
-      address: "Minneapolis, MN, United States",
-      lat: 44.98,
-      lng: -93.27,
-      stamp: "the-stamp",
+      places: [
+        { ...OREGON, stamp: "stamp of Portland, OR, United States" },
+        { ...MAINE, stamp: "stamp of Portland, ME, United States" },
+      ],
     });
-    expect(resolver).toHaveBeenCalledWith("Minneapolis");
-    expect(stamp).toHaveBeenCalledWith({
-      address: "Minneapolis, MN, United States",
-      lat: 44.98,
-      lng: -93.27,
-    });
+    expect(finder).toHaveBeenCalledWith("Portland");
+    expect(stamp).toHaveBeenCalledTimes(2);
     expect(report).not.toHaveBeenCalled();
   });
 
-  it("rounds the provider's coordinates as a profile's are, and stamps the rounded place", async () => {
+  it("rounds each city's coordinates as a profile's are, and stamps the rounded place", async () => {
     const { answer, stamp } = lookUp(() =>
-      Promise.resolve({
-        lat: 44.9775,
-        lng: -93.2651,
-        address: "Minneapolis, MN, United States",
-      }),
+      Promise.resolve([
+        {
+          lat: 44.9775,
+          lng: -93.2651,
+          address: "Minneapolis, MN, United States",
+        },
+      ]),
     );
 
     expect(await answer).toStrictEqual({
       kind: "found",
-      address: "Minneapolis, MN, United States",
-      lat: 44.98,
-      lng: -93.27,
-      stamp: "the-stamp",
+      places: [
+        {
+          address: "Minneapolis, MN, United States",
+          lat: 44.98,
+          lng: -93.27,
+          stamp: "stamp of Minneapolis, MN, United States",
+        },
+      ],
     });
     expect(stamp).toHaveBeenCalledWith({
       address: "Minneapolis, MN, United States",
@@ -88,15 +89,15 @@ describe("lookUpCity", () => {
     });
   });
 
-  it("answers not-found when the provider has no such place, and stamps nothing", async () => {
-    const { answer, report, stamp } = lookUp(() => Promise.resolve(undefined));
+  it("answers not-found when no city matches, and stamps nothing", async () => {
+    const { answer, report, stamp } = lookUp(() => Promise.resolve([]));
     expect(await answer).toStrictEqual({ kind: "not-found" });
     expect(report).not.toHaveBeenCalled();
     expect(stamp).not.toHaveBeenCalled();
   });
 
-  it("reports a provider failure with context to act on, and answers unavailable", async () => {
-    const down = new Error("visual crossing 503");
+  it("reports a failure with context to act on, and answers unavailable", async () => {
+    const down = new Error("D1 unavailable");
     const { answer, report } = lookUp(() => Promise.reject(down));
 
     expect(await answer).toStrictEqual({ kind: "unavailable" });
@@ -106,20 +107,6 @@ describe("lookUpCity", () => {
       surface: "onboarding.lookUpCity",
       userId: "u-1",
     });
-  });
-
-  it("answers unavailable for a spent weather budget, and reports nothing (SA-M13)", async () => {
-    const report = vi.fn();
-    expect(
-      await lookUpCity({
-        label: "Portland",
-        resolver: spentBudget,
-        stamp: () => Promise.resolve("unused"),
-        report,
-        userId: "r",
-      }),
-    ).toStrictEqual({ kind: "unavailable" });
-    expect(report).not.toHaveBeenCalled();
   });
 });
 

@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { userProfiles } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
-import { placeNameOf } from "../../src/modules/onboarding/place";
 import { placeStamps } from "../../src/modules/onboarding/place-stamp";
 import {
   UnstampedPlaceError,
@@ -43,17 +42,17 @@ async function thermalLevelOf(userId: string) {
 
 const stamps = placeStamps("test-secret");
 
-const STREET = "12 Elm Street, Madison, WI 53703, United States";
+const MADISON_NAME = "Madison, WI, United States";
 const MADISON = { lat: 43.07, lng: -89.38 };
 
 /**
 A place as Use this sends it, carrying the stamp Find gave it.
 */
-async function found(address: string = STREET) {
+async function found() {
   return {
-    cityLabel: address,
+    cityLabel: MADISON_NAME,
     ...MADISON,
-    stamp: await stamps.stamp({ address, ...MADISON }),
+    stamp: await stamps.stamp({ address: MADISON_NAME, ...MADISON }),
   };
 }
 
@@ -63,62 +62,8 @@ beforeEach(async () => {
   await resetTables();
 });
 
-describe("placeNameOf: the provider's address as a place name", () => {
-  it("keeps a city, region and country as they are", () => {
-    expect(placeNameOf("Madison, WI, United States")).toBe(
-      "Madison, WI, United States",
-    );
-  });
-
-  it("keeps only the last three parts, without house numbers or postcodes", () => {
-    expect(placeNameOf("12 Elm Street, Madison, WI 53703, United States")).toBe(
-      "Madison, WI, United States",
-    );
-  });
-
-  it("keeps only the last three of more parts than that", () => {
-    expect(
-      placeNameOf("Camden, Holborn, London, England, United Kingdom"),
-    ).toBe("London, England, United Kingdom");
-  });
-
-  it("drops a street part that holds a house number whole", () => {
-    expect(placeNameOf("10 Downing Street, London")).toBe("London");
-    expect(placeNameOf("Hauptstraße 5, 10115 Berlin, Germany")).toBe(
-      "Berlin, Germany",
-    );
-  });
-
-  it("keeps a street part with no digit in it", () => {
-    expect(placeNameOf("Downing Street, London")).toBe(
-      "Downing Street, London",
-    );
-  });
-
-  it("strips only the digit words from a later part", () => {
-    expect(placeNameOf("Madison, 2nd Ward East, United States")).toBe(
-      "Madison, Ward East, United States",
-    );
-  });
-
-  it("keeps an answer of fewer parts whole", () => {
-    expect(placeNameOf("Iceland")).toBe("Iceland");
-    expect(placeNameOf("Paris,  France")).toBe("Paris, France");
-  });
-
-  it("drops a part left empty", () => {
-    expect(placeNameOf("Madison, 53703, , United States")).toBe(
-      "Madison, United States",
-    );
-  });
-
-  it("is nothing for an answer that is only coordinates", () => {
-    expect(placeNameOf("43.07,-89.38")).toBeUndefined();
-  });
-});
-
 describe("saveFoundPlace: Your conditions' Use this", () => {
-  it("stores a stamped place under the name placeNameOf keeps", async () => {
+  it("stores a stamped place under Find's name for it", async () => {
     const userId = newUlid();
 
     const saved = await saveFoundPlace(coreDb(), userId, await found(), deps);
@@ -126,22 +71,6 @@ describe("saveFoundPlace: Your conditions' Use this", () => {
     const expected = { cityLabel: "Madison, WI, United States", ...MADISON };
     expect(saved).toStrictEqual(expected);
     expect(await placeOf(userId)).toStrictEqual(expected);
-  });
-
-  it("stores a stamped place with no name left as coordinates alone", async () => {
-    const userId = newUlid();
-
-    const saved = await saveFoundPlace(
-      coreDb(),
-      userId,
-      await found("43.07,-89.38"),
-      deps,
-    );
-
-    expect(saved).toStrictEqual({ cityLabel: undefined, ...MADISON });
-    const stored = await placeOf(userId);
-    expect(stored?.cityLabel ?? undefined).toBeUndefined();
-    expect(stored).toMatchObject(MADISON);
   });
 
   it.each([
@@ -181,7 +110,7 @@ describe("saveFoundPlace: Your conditions' Use this", () => {
 });
 
 describe("saveFoundCalibration: O1's write", () => {
-  it("stores a stamped city under the name placeNameOf keeps", async () => {
+  it("stores a stamped city under Find's name for it", async () => {
     const userId = newUlid();
 
     await saveFoundCalibration(

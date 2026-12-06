@@ -25,9 +25,9 @@ const PORTLAND = { lat: 45.52, lng: -122.68 };
 // What Find answers: the place, under the provider's name for it.
 const FOUND: CityLookup = {
   kind: "found",
-  address: "Portland, OR, United States",
-  ...PORTLAND,
-  stamp: "a-stamp",
+  places: [
+    { address: "Portland, OR, United States", ...PORTLAND, stamp: "a-stamp" },
+  ],
 };
 // What Use this saves: the found place, with the stamp Find gave it.
 const SAVED: Place = {
@@ -311,9 +311,13 @@ describe("ConditionsTab: location denied", () => {
         lookUpCity: () =>
           Promise.resolve({
             kind: "found",
-            address: "Portland, ME, United States",
-            ...maine,
-            stamp: "a-stamp",
+            places: [
+              {
+                address: "Portland, ME, United States",
+                ...maine,
+                stamp: "a-stamp",
+              },
+            ],
           }),
         saveCity: ({ data }) => Promise.resolve(data),
       }),
@@ -346,10 +350,14 @@ describe("ConditionsTab: location denied", () => {
         lookUpCity: () =>
           Promise.resolve({
             kind: "found",
-            address,
-            lat: 44.98,
-            lng: -93.27,
-            stamp: "minneapolis-stamp",
+            places: [
+              {
+                address,
+                lat: 44.98,
+                lng: -93.27,
+                stamp: "minneapolis-stamp",
+              },
+            ],
           }),
         saveCity,
       }),
