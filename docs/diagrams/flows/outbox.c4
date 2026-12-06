@@ -11,15 +11,19 @@ views {
         description 'Each outbox row is a debt still owed'
       }
 
-    // source: src/modules/closet/functions.ts removePhotoFn; src/modules/closet/photos.ts removeItemPhoto; src/lib/sql/outbox.ts outboxMessageSchema, outboxKinds; src/modules/dispatch/outbox-handlers.ts outboxHandlers
+    // source: src/modules/closet/functions.ts removePhotoFn, requireUserId; src/modules/closet/photos.ts removeItemPhoto, getOwnedItem; src/lib/sql/outbox.ts outboxMessageSchema, outboxKinds, scheduledOutboxKinds; src/modules/dispatch/outbox-handlers.ts outboxHandlers; src/modules/runs/strava/reminder-email.ts owedReminderEmail, REMINDER_EMAIL_DELAY_S
     runner -> cf.app.closet.removePhoto 'removes a garment\'s photo' {
       notes '''
-        The worked example. Every write that owes work to another system has this shape: a deleted kit\'s photos, a run file, a runner\'s email, a deleted run\'s condition band.
+        **Guard: a signed-in runner\'s own garment.** Otherwise nothing is written.
+
+        The worked example. Most writes that owe work to another system have this shape: a deleted kit\'s photos, a run file, a runner\'s email, a deleted run\'s condition band. A few are owed in a batch and paid only by a drain, with no fast path: a failed import\'s file after 30 days, a product link, the operators\' alerts, and a Strava reminder held back 20 minutes.
       '''
     }
-    // source: src/modules/closet/photos.ts removeItemPhoto (runGuarded, outboxInsert); src/modules/closet/inputs.ts photoRemovalInput; src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S
+    // source: src/modules/closet/photos.ts removeItemPhoto (runGuarded, outboxInsert, changedSinceLoaded); src/modules/safety/screening/screening.ts garmentPhotoForgotten, screeningDeletes, settleOpenReviews; src/modules/safety/review/withdrawn.ts withdrawnGarmentUnderReview, keptGarmentFingerprintWhere; src/modules/closet/inputs.ts photoRemovalInput; src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S; src/modules/closet/components/GarmentDetail.tsx PHOTO_STILL_ON
     cf.app.closet.removePhoto -> cf.coreDb 'clears the photo and owes its delete, in one batch' {
       notes '''
+        The same batch forgets what the screener said of the photo and settles its open reviews as removed by its owner. While a fingerprint review is still open on it, it also records the withdrawal and keeps the fingerprint.
+
         **Not atomic with R2.** D1 and the bucket are two systems, so the debt is a row, and the row lands with the change or not at all.
 
         **Guard: the photo shown.** The press names the stored photo the page showed, and the batch lands only while the piece still holds it: a photo already gone is a Remove done, and one replaced since is refused with nothing written, so a late copy never takes the new photo off.
@@ -27,6 +31,8 @@ views {
         **Guard: one row a debt.** A second debt for the same work takes the row over with its own id, so the first writer\'s fast path cannot settle the second\'s.
 
         **This row is the recovery marker.** No drain may take it for 15 minutes, so the fast path and a drain never work one debt at once.
+
+        **If it fails:** nothing is written and nothing is owed. The runner sees Photo still on, and Try again repeats the call.
       '''
     }
     // source: src/modules/closet/photos.ts removeItemPhoto (settleOutbox); src/modules/ops/outbox/outbox.ts settleOutbox, runToSettle
@@ -36,10 +42,22 @@ views {
       '''
       navigateTo outboxRecovery
     }
-    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, isLiveObject
+    opt 'the fast path fails' {
+      // source: src/modules/ops/outbox/outbox.ts settleOutbox (surface outbox-fast-path); src/modules/ops/sentry/sentry.ts exceptionReporter, captureException; src/modules/ops/sentry/repeats.ts REPEAT_WINDOW_MS (60 s)
+      cf.app.ops.outbox -> sentry 'reports the failure, with the row\'s ids' {
+        notes '''
+          One event for one kind of error a minute in an isolate: a repeat inside the minute is a console line. The row, not the report, carries the debt.
+        '''
+      }
+    }
+    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
     cf.app.ops.outbox -> cf.mediaBucket 'deletes what the photo\'s prefix holds beyond what its row names' {
       notes '''
         Reconciled against the row, not a list of keys, so a repeat deletes nothing more and an object a row still names is kept.
+
+        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. Past 1,000 pages the listing throws and the row stays owed.
+
+        The backup bucket\'s copy is set aside under gone/ at the next daily backup, and deleted 30 days later.
       '''
     }
     // source: src/modules/ops/outbox/outbox.ts runToSettle
@@ -54,17 +72,21 @@ views {
         **Timing boundary: the request ends here.** The photo is gone from the closet whatever the fast path did.
       '''
     }
-    // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail, drainProductLinks; src/modules/ops/desk/crons.ts cronRegistry (0 * * * *, 15 * * * *, 30 * * * *)
-    cf.app.cronHourly00 -[recovery]-> cf.app.ops.outbox 'drains owed email three times an hour' {
+    // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail (case weather-retry); src/modules/ops/desk/crons.ts cronRegistry (0 * * * *)
+    cf.app.cronHourly00 -[recovery]-> cf.app.ops.outbox 'drains owed email at :00' {
       notes '''
-        **Timing boundary: up to 30 minutes after a row falls due.** At :00, :15 and :30.
+        **Timing boundary: up to 30 minutes after a row falls due.** Three firings a quarter apart, at :00, :15 and :30, each drain the owed email.
       '''
       navigateTo outboxRecovery
     }
-    // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox, checkOutboxBacklog); src/modules/ops/desk/crons.ts cronRegistry (0 12 * * *)
+    // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail (case screening-retry); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+    cf.app.cronHourly15 -[recovery]-> cf.app.ops.outbox 'drains it again at :15'
+    // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail (case enrichment-retry); src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
+    cf.app.cronHourly30 -[recovery]-> cf.app.ops.outbox 'and at :30'
+    // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox, checkOutboxBacklog); src/modules/ops/outbox/outbox.ts outboxRow, OUTBOX_FAST_PATH_GRACE_S (15 minutes); src/modules/ops/desk/crons.ts cronRegistry (0 12 * * *)
     cf.app.cronDaily1200 -[recovery]-> cf.app.ops.outbox 'drains every kind once a day, then names what is left' {
       notes '''
-        **Timing boundary: the next noon, UTC.** The digest\'s drain is the one that takes a failed photo or file delete.
+        **Timing boundary: the first noon, UTC, at least 15 minutes after the change.** The digest\'s drain is the one that takes a failed photo or file delete.
       '''
       navigateTo outboxRecovery
     }
@@ -85,12 +107,14 @@ views {
       cf.app.ops.outbox -> cf.mediaBucket 'deletes the photo\'s objects'
     }
     catch 'the fast path fails, or the Worker stops before it' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest; src/modules/ops/outbox/outbox.ts drainOutbox, claimDue, dueRowsOf, backoffSeconds, OUTBOX_DRAIN_CAP (50), OUTBOX_DRAIN_CAPS
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf, handleScheduled; src/server.ts scheduled, captureException; src/modules/ops/outbox/outbox.ts drainOutbox, claimDue, dueRowsOf, backoffSeconds, OUTBOX_DRAIN_CAP (50), OUTBOX_DRAIN_CAPS
       cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'claims each kind\'s due rows, oldest first' {
         notes '''
           **Guard: claim, then work.** Each row is claimed on the due time this run read, so an overlapping run claims nothing. The claim counts the attempt and moves the row to its backoff: an hour, doubling, at most a week.
 
           **Bounded.** 50 rows a kind a run, so one kind\'s backlog cannot starve the others; 5 for product links, each of which is many calls.
+
+          **If it fails:** a read or a claim that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: the rows stay due for the next noon.
         '''
       }
       // source: src/modules/ops/outbox/outbox.ts workClaimed, workRow, readOutboxRow; src/modules/dispatch/outbox-handlers.ts outboxHandlers
@@ -98,7 +122,13 @@ views {
         notes '''
           Every handler is idempotent, so a row worked twice does its work once. A failure is reported with the row\'s ids, never its payload, and the row waits its backoff.
 
-          A kind this build cannot read is never claimed: a newer deploy wrote it, and a newer deploy drains it.
+          A kind this build cannot read is never claimed: a newer deploy wrote it, and a newer deploy drains it. A known kind whose payload does not parse is claimed, reported and left at its backoff.
+        '''
+      }
+      // source: src/modules/ops/outbox/outbox.ts workRow (surface outbox-drain); src/modules/ops/sentry/sentry.ts exceptionReporter, captureException; src/modules/ops/sentry/repeats.ts REPEAT_WINDOW_MS (60 s)
+      cf.app.ops.outbox -> sentry 'reports each row that failed' {
+        notes '''
+          One event for one kind of error a minute in an isolate, so a drain that fails many rows the same way sends one. The row, not the report, carries the debt.
         '''
       }
       // source: src/modules/ops/outbox/outbox.ts runToSettle, OWED_AGAIN
@@ -112,37 +142,65 @@ views {
       // source: src/modules/dispatch/scheduled.ts drainOwedEmail, runCron; src/modules/ops/outbox/outbox.ts drainOutbox, stillDueOf; src/modules/runs/strava/reminder-email.ts REMINDER_EMAIL_DELAY_S
       cf.app.cronHourly00 -[recovery]-> cf.app.ops.outbox 'drains owed email: the operators\' first, then the runners\'' {
         notes '''
-          So a reminder held back 20 minutes goes out within the quarter hour it falls due, and a notice whose fast path failed is sent again within the hour. Each firing says only what did not settle, and what it left due.
+          So a reminder held back 20 minutes goes out within half an hour of falling due, and a notice whose fast path failed is sent again within the hour.
         '''
       }
-      // source: src/modules/ops/owed-email/owed-email.ts emailHandler, deliverOwedEmail; src/modules/ops/outbox/outbox.ts workRow (sentAt); src/modules/ops/owed-email/still-true.ts isStillTrue, STILL_TRUE
-      cf.app.ops.outbox -> cf.app.ops.owedEmail 'sends it, and marks it sent as the send lands' {
+      // source: src/modules/ops/owed-email/owed-email.ts emailHandler, owedEmailHandlers, withSummaryRecount; src/modules/ops/owed-email/still-true.ts isStillTrue, STILL_TRUE; src/modules/email/deliver.ts deliverOwedEmail, send, recipientOf, requiresConfirmedAddress, optionalMail
+      cf.app.ops.outbox -> cf.app.ops.owedEmail 'hands it each claimed email' {
+        notes '''
+          **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted or replaced, a deletion kept, a Strava reconnected, an invite revoked, a removal decided, an export run out.
+
+          Some settle unsent: the row is deleted and nothing is marked. That is an email that no longer holds, one with nobody to send to, a notice that needs a confirmed address the runner has not confirmed, a kind the runner does not want, and a reminder summary with no request left undecided.
+        '''
+      }
+      // source: src/modules/email/deliver.ts deliverOwedEmail, send, refusedSendSchema; src/modules/ops/outbox/outbox.ts refusedRow, OUTBOX_REFUSED_ATTEMPTS (8)
+      cf.app.ops.owedEmail -> cf.emailSending 'sends it' {
+        notes '''
+          **If it fails:** a refused address is reported and the row waits its backoff. At the eighth refusal a runner\'s email is closed, deleted unsent, and the run says so once: the one way a debt ends unpaid. Any other failure is reported and waits its backoff.
+        '''
+      }
+      // source: src/modules/ops/owed-email/owed-email.ts emailHandler (markSent); src/modules/ops/outbox/outbox.ts workRow (sentAt)
+      cf.app.ops.owedEmail -> cf.coreDb 'marks the row sent, with the sender\'s id' {
         notes '''
           **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. Only a Worker that dies between the send and the mark sends twice.
-
-          **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted or replaced, a deletion kept, a Strava reconnected, an invite revoked, a removal decided, an export run out. One that no longer holds settles unsent.
         '''
       }
+      // source: src/modules/dispatch/scheduled.ts runHourly, hourlyReport, drainOwedEmail
+      cf.app.cronHourly00 -> sentry 'sends what did not settle, and what is left due' {
+        notes '''
+          Each firing says only what did not settle, and what it left due: one event a firing, grouped as one Sentry issue a cron a day.
+        '''
+      }
+      // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail (case screening-retry); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      cf.app.cronHourly15 -[recovery]-> cf.app.ops.outbox 'drains owed email again at :15'
+      // source: src/modules/dispatch/scheduled.ts runCron, drainOwedEmail (case enrichment-retry); src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
+      cf.app.cronHourly30 -[recovery]-> cf.app.ops.outbox 'and at :30, each the same way'
     }
     opt 'a confirmed runner\'s garments are owed their product links' {
-      // source: src/modules/dispatch/scheduled.ts drainProductLinks; src/lib/sql/outbox.ts scheduledOutboxKinds; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS
+      // source: src/modules/dispatch/scheduled.ts drainProductLinks; src/lib/sql/outbox.ts scheduledOutboxKinds; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS, runToSettle, OWED_AGAIN; src/modules/closet/product-link.ts productLinkHandler, linkTypedGarments, LINK_BATCH (25)
       cf.app.cronHourly00 -[recovery]-> cf.app.ops.outbox 'links them, 5 rows a firing' {
         notes '''
           Owed on purpose, not by a failure: no fast path works a product link, so the hourly drain at :00 is how soon they link.
+
+          **Bounded.** One row links at most 25 garments a run and owes the rest to a later drain. Past the runner\'s day\'s count of new shared rows it owes the link again, held until the count starts over.
         '''
       }
     }
     opt 'debt is left once the daily drain has run' {
-      // source: src/modules/ops/outbox/outbox.ts checkOutboxBacklog, stillDueOf, OUTBOX_TERMINAL_ATTEMPTS (5)
-      cf.app.cronDaily1200 -> cf.coreDb 'counts rows past 5 attempts, of a kind this build cannot read, or still due' {
+      // source: src/modules/ops/outbox/outbox.ts checkOutboxBacklog, stillDueOf, backoffSeconds, OUTBOX_TERMINAL_ATTEMPTS (5)
+      cf.app.cronDaily1200 -> cf.coreDb 'counts rows at 5 attempts or more, of a kind this build cannot read, or still due' {
         notes '''
-          The drain keeps trying a row past 5 attempts, at the longest backoff: a runner\'s photo is worth deleting late.
+          The drain keeps trying a row past 5 attempts, its backoff still doubling until it reaches a week after the ninth: a runner\'s photo is worth deleting late.
         '''
       }
-      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine; src/modules/dispatch/scheduled.ts runDailyDigest
-      cf.app.cronDaily1200 -> sentry 'puts each in the digest, with how long the oldest has waited' {
+      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine, drainOutbox; src/modules/dispatch/scheduled.ts runDailyDigest; src/modules/ops/desk/desk.ts outboxBehindOf, todayCounts
+      cf.app.cronDaily1200 -> sentry 'puts each in the digest; the still-due line says how long the oldest has waited' {
         notes '''
           No threshold to tune: a healthy drain leaves nothing due, so one row left is the cap at work, and its age says how far behind the drain is.
+
+          The drain also names each kind it found owed, settled or not: every row it finds is a fast path that failed.
+
+          The Desk\'s Today shows, read only, how many rows the last digest\'s drain left due, and since when.
         '''
       }
     }

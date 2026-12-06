@@ -11,48 +11,114 @@ views {
         description 'Entries, runs, follows and the rows a card shows'
       }
 
-    // source: src/routes/feed/index.tsx Route (loader, followingFeedQuery); src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
+    // source: src/routes/feed/index.tsx Route (beforeLoad, loader, followingFeedQuery); src/modules/feed/redirect.ts requireSignedIn; src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
     runner -> cf.app.feed.followingQuery 'opens the Following feed' {
       notes '''
-        **Guard: it is a read.** Opening it again reads it again, and nothing is written.
+        **Guard: a signed-in runner\'s.** A signed-out visitor is sent to log in, and comes back to the feed after.
+
+        The page\'s own reads are reads: opening it again reads it again, and writes nothing. The compact line it starts may spend one of the viewer\'s weather calls and store the reading for the hour, under the guards the consensus story draws.
 
         A page is 20 entries. The same request counts how many runners the reader follows: a reader who follows nobody opens on Conditions instead.
       '''
     }
-    // source: src/modules/feed/following/feed.ts followingFeed, feedCursorPredicate
-    cf.app.feed.followingQuery -> cf.app.feed.following 'asks for a page after the cursor'
-    // source: src/modules/feed/following/feed.ts followingFeedStatement, feedCursorPredicate; src/modules/safety/rules/visibility.ts publiclyVisibleEntry
+    // source: src/routes/feed/index.tsx Route (loader, compactConditionsQuery, lineOrNothing); src/modules/feed/functions.ts compactConditionsQuery
+    runner -> cf.app.feed.compactQuery 'asks, without waiting, for the compact line' {
+      notes '''
+        **Timing boundary: the page does not wait for it.** The loader starts it before the feed\'s reads and hands it over unanswered, because the reading for now can cost a provider call. The posts render first, and the line streams in later.
+      '''
+    }
+    // source: src/modules/feed/consensus/compact-conditions.ts compactConditions; src/modules/feed/consensus/home.ts conditionsHome; src/modules/feed/consensus/consensus.ts consensusAt
+    cf.app.feed.compactQuery -> cf.app.feed.consensus 'reads the saved place and runs the consensus there' {
+      navigateTo consensusStory
+      notes '''
+        The same consensus Conditions draws, from its second step. With no saved place there is no line: it never asks where the device is.
+      '''
+    }
+    // source: src/routes/feed/index.tsx Route (followingFeedQuery); src/modules/feed/following/components/ShowMore.tsx useFeedPages; src/modules/feed/following/feed.ts followingFeed, feedCursorPredicate
+    cf.app.feed.followingQuery -> cf.app.feed.following 'asks for the newest page, or Show more\'s page after the last card'
+    // source: src/modules/feed/following/feed.ts followingFeedStatement, followingFeed, feedCursorPredicate; src/modules/safety/rules/visibility.ts publiclyVisibleEntry
     cf.app.feed.following -> cf.coreDb 'reads each author\'s newest shared entries, then the newest page across them' {
       notes '''
         The authors are the runners the reader follows, and the reader. Each author\'s entries pass safety\'s visibility rule, told who is looking, inside the query and before the limit, so the page holds the first twenty that may be shown, not what survives of the first twenty.
 
         The reader\'s own entries that are under review are in it too, for the reader alone.
 
-        Fanout on read: there is no feed table, and at most a page is read for each author. One row more than the page is read, to know whether there is a next one.
+        Fanout on read: there is no feed table. At most a page and one more is read for each author, and one row more than the page overall, to know whether there is a next one.
       '''
     }
-    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/safety/rules/visibility.ts publicPhotoStatus, heldPhotoStatus
-    cf.app.feed.following -> cf.coreDb 'reads the page\'s runs, authors, kits, photos, tags and Useful counts, in one batch' {
+    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/feed/conditions/garment-names.ts garmentNamesByIds, garmentsByIds, readInChunks; src/modules/safety/rules/visibility.ts publicPhotoStatus, heldPhotoStatus
+    cf.app.feed.following -> cf.coreDb 'reads the page\'s runs, authors, kit items, photos, tags, Useful counts and the reader\'s own marks in one batch, then the garments\' names' {
       notes '''
+        The garments\' names are a second read after the batch, in chunks. A garment no longer found shows as [removed item].
+
         A photo that has not passed screening is shown to its author only, except one a copyright takedown holds: its author was told it was removed, so it is shown to nobody.
       '''
     }
-    // source: src/modules/weather/read.ts observationsForRuns; src/modules/feed/following/feed.ts hydrateEntries, conditionsOrNone
-    cf.app.feed.following -> cf.app.weather 'reads each run\'s observation' {
+    // source: src/modules/weather/run-conditions.ts conditionsForRuns, manualReadingsForRuns; src/modules/feed/conditions/conditions.ts observationsForRuns (an alias of conditionsForRuns); src/modules/feed/following/feed.ts hydrateEntries, conditionsOrNone
+    cf.app.feed.following -> cf.app.weather 'reads each run\'s conditions' {
       notes '''
         **Degrade, don\'t fail.** If the weather read fails, the cards are shown without their conditions, as a run with no observation already is, and the error goes to Sentry with the reader.
 
-        The weather is in its own database, so the two are joined in code, by each run\'s place and hour.
+        The weather is in its own database, so the two are joined in code, by each run\'s place and hours. A band the runner set for the run is read by run id and wins over the cache. A run with no band and no observation for its starting hour shows no conditions.
       '''
     }
-    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/router.tsx defaultErrorComponent, RouteFailedPage; src/modules/feed/following/components/ShowMore.tsx useFeedPages, ShowMore
+    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/modules/feed/following/components/ShowMore.tsx useFeedPages, ShowMore; src/router.tsx defaultErrorComponent; src/modules/auth/components/SystemState.tsx RouteFailed, LoaderFailed, SignInAgain
     runner <- cf.app.feed.followingQuery 'answers with the page and the next cursor' {
+      navigateTo feedPhotoStory
       notes '''
-        **Timing boundary: the request ends here.**
+        **Timing boundary: the request ends here.** Each card with a photo then asks for its first photo, a request of its own.
 
-        While there is a next cursor, Show more after the last card asks for the page after it, by the same steps, and appends it.
+        While there is a next cursor, Show more after the last card asks for the page after it, by the same steps, and appends it. A page is appended only while its cursor is still the last on screen; a refreshed first page starts the list again.
 
-        **If it fails:** on opening, the route\'s error page is shown, and a reload reads the page again. On Show more, the cards stay, and the band under it says the page did not load, with Try again.
+        **If it fails:** on opening, the Didn\'t load band takes the feed\'s place, and its Try again runs the loader again. A lapsed session goes to sign in. On Show more, the cards stay, and the band under it says the page did not load, with Try again.
+      '''
+    }
+    // source: src/modules/feed/consensus/compact-conditions.ts compactConditions; src/modules/feed/late-line.ts lineOrNothing; src/modules/feed/consensus/components/CompactConditions.tsx useLateLine, isUndisturbed
+    runner <- cf.app.feed.compactQuery 'answers the line when enough runners matched, or nothing' {
+      notes '''
+        **Timing boundary: the line comes in after the page.** It is kept only while the page is at the top and focus is outside the list, so a late line never moves what the reader is on.
+
+        **Degrade, don\'t fail.** Too few runners or no reading answers nothing, which is what an absent line already says. A failure goes to Sentry as compact-conditions, with the runner, and draws no line; a dropped request draws none either.
+      '''
+    }
+  }
+
+  dynamic view feedPhotoStory {
+    title 'A feed card\'s photo is fetched'
+
+    include
+      runner with {
+        description 'Sees a card with a photo'
+      }
+    include
+      cf.coreDb with {
+        description 'Entries and their photos'
+      }
+
+    // source: src/modules/feed/following/components/PostCard.tsx PhotoSlot; src/routes/feed/photo.$.tsx Route (optionalUserId, photoResponse); src/modules/feed/entries/photos.ts photoResponse, RUNNER_CACHE (private, an hour)
+    runner -> cf.app.feed.entries.photo 'asks for a card\'s first photo, by its key' {
+      notes '''
+        **Guard: it is a read.** The answer may be kept in the browser\'s own cache for an hour, never a shared one.
+      '''
+    }
+    // source: src/modules/feed/entries/photos.ts isPhotoVisible; src/modules/safety/rules/visibility.ts publiclyVisibleEntry, publicPhotoStatus, heldPhotoStatus
+    cf.app.feed.entries.photo -> cf.coreDb 'checks this viewer may see the photo' {
+      notes '''
+        **Guard: a signed-in viewer, and a photo visible to them.** Signed out is refused before the read. Otherwise the kit passes safety\'s visibility rule as this viewer sees it and the photo passed screening, or the photo is the viewer\'s own and no copyright takedown holds it.
+
+        One read, found by the photo\'s id, with its key compared.
+      '''
+    }
+    // source: src/modules/feed/entries/photos.ts bytesResponse, getPhotoObject, SERVED_PHOTO_TYPES
+    cf.app.feed.entries.photo -> cf.mediaBucket 'reads the photo\'s bytes' {
+      notes '''
+        An object that is missing, or stored as anything but JPEG or WebP, is not found.
+      '''
+    }
+    // source: src/modules/feed/entries/photos.ts photoResponse, notFound
+    runner <- cf.app.feed.entries.photo 'answers the photo, or not found' {
+      notes '''
+        **Timing boundary: the request ends here.** Every refusal is not found rather than forbidden, so a viewer learns nothing about whether a photo they may not see exists.
       '''
     }
   }
@@ -69,20 +135,22 @@ views {
         description 'Entries, and the copy of each run\'s conditions'
       }
 
-    // source: src/routes/feed/index.tsx FeedPage (yourConditionsQuery); src/modules/feed/functions.ts yourConditionsQuery
+    // source: src/routes/feed/index.tsx FeedPage (yourConditionsQuery); src/modules/feed/functions.ts yourConditionsQuery, requireUserId; src/modules/feed/consensus/components/ConditionsTab.tsx ConditionsTab, look, lookAt; src/modules/onboarding/geolocate.ts geolocate, PROMPT_TIMEOUT_MS (10 s)
     runner -> cf.app.feed.conditionsQuery 'opens Conditions at a place' {
       notes '''
-        **Guard: it is a read.** The place is a saved one or where the device is.
+        **Guard: a signed-in runner\'s, and it is a read.** The query takes the runner\'s id before it reads anything.
+
+        The place is a city saved on the tab, the saved place, or where the device is, asked with a 10-second wait. With none of them nothing is asked: the tab offers a city search, or, for a saved city with no coordinates, says there is no weather yet.
       '''
     }
     // source: src/modules/feed/consensus/consensus.ts consensusAt
     cf.app.feed.conditionsQuery -> cf.app.feed.consensus 'asks for the consensus there'
     // source: src/modules/feed/consensus/consensus.ts consensusAt (conditionsAt); src/modules/feed/conditions/conditions.ts conditionsAt, currentConditions
     cf.app.feed.consensus -> cf.app.feed.conditions 'asks for the conditions now'
-    // source: src/modules/feed/conditions/conditions.ts currentConditions, nowReadingFor; src/modules/weather/forecast.ts forecastFor
+    // source: src/modules/feed/conditions/conditions.ts currentConditions, nowReadingFor, isWeatherBudgetSpent; src/modules/weather/forecast.ts forecastFor, forecast
     cf.app.feed.conditions -> cf.app.weather 'asks for the reading here this hour, on the viewer\'s budget' {
       notes '''
-        **Degrade, don\'t fail.** A spent budget or a provider that fails answers nothing, and there is no block at all, rather than an error or an empty block, which would say that nobody ran in these conditions. A provider failure goes to Sentry with the viewer; a spent budget does not.
+        **Degrade, don\'t fail.** A spent budget, or any failure reading or storing the reading or reaching the provider, answers nothing, and there is no block at all, rather than an error or an empty block, which would say that nobody ran in these conditions. Every failure but a spent budget goes to Sentry with the viewer, as conditions-now.
       '''
     }
     // source: src/modules/weather/forecast.ts forecast, freshForecastRow, FORECAST_MAX_AGE_S (3600)
@@ -99,10 +167,12 @@ views {
         **Bounded.** The call times out after 10 seconds.
       '''
     }
-    // source: src/modules/weather/forecast.ts storeForecast
+    // source: src/modules/weather/forecast.ts storeForecast, forecast; src/modules/feed/conditions/conditions.ts currentConditions
     cf.app.weather -> cf.weatherDb 'stores the reading for the hour' {
       notes '''
         **Guard: the place and hour are the key.** A row already there is replaced only by a newer fetch, so two viewers asking at once leave the fresher reading.
+
+        **If the store fails:** the reading is not used, though its call was spent, and the failure goes to Sentry as above.
       '''
     }
     // source: src/modules/feed/consensus/consensus.ts matchingEntriesStatement, bandBuckets, BAND_HALF_WIDTH_C (3), countableEntry, countsInTotals, WINDOW_DAYS (3 first); src/modules/safety/rules/visibility.ts publiclyVisibleEntry
@@ -125,10 +195,12 @@ views {
         '''
       }
     }
-    // source: src/modules/feed/consensus/consensus.ts yourConditionsConsensus, MIN_RUNNERS (5), shownGroups, MIN_GROUP_RUNNERS (2)
+    // source: src/modules/feed/consensus/consensus.ts yourConditionsConsensus, MIN_RUNNERS (5), shownGroups, MIN_GROUP_RUNNERS (2); src/modules/feed/consensus/components/ConditionsTab.tsx lookAt, StateBlock, FailureBand
     runner <- cf.app.feed.conditionsQuery 'answers with the block, or not enough runs yet' {
       notes '''
-        **Timing boundary: the request ends here.**
+        **Timing boundary: the request ends here.** The tab asks after the page renders, not in the route\'s loader.
+
+        **If it fails:** the tab shows a Didn\'t load band, and its Try again asks again from the place. Only the runner re-drives it.
 
         Five runners or no block, and a row of what was worn needs two runners: a privacy floor, so no one runner can be read out of it. Five entries by one runner are one runner.
       '''

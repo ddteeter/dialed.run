@@ -17,20 +17,26 @@ views {
         A runner who has not confirmed their email keeps the kit private, whatever they chose.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, runGuarded
-    cf.app.feed.verdict -> cf.coreDb 'writes the verdict, the audience, the tags and the flags, in one batch' {
+    // source: src/modules/feed/entries/entries.ts submitVerdict, ownEntry (primaryCoreDb, requireOwned)
+    cf.app.feed.verdict -> cf.coreDb 'reads the kit on the primary' {
       notes '''
-        **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a repeat, or a save from a page that is behind, writes nothing and is refused: "This changed since the page loaded."
+        **Guard: the runner\'s own kit.** Another runner\'s kit is refused, and nothing is written. The kit\'s audience before the save is kept, to decide the purge.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, runGuarded, doesHoldAlready, changedSinceLoaded; src/modules/feed/conditions/run-conditions-entry.ts entryHalfStatement; src/modules/runs/writes/writes.ts runEffortStatement
+    cf.app.feed.verdict -> cf.coreDb 'writes the verdict, the audience, the tags and the flags, the run\'s copy of the verdict and audience, and any effort, in one batch' {
+      notes '''
+        **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a save from a page that is behind writes nothing and is refused: "This changed since the page loaded." A repeat of a save that landed writes nothing and is answered as saved.
+      '''
+    }
+    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfAllowed, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts isWithinRateLimit, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page from the edge, and asks for its photos' {
       notes '''
-        Only for a kit that is PUBLIC now or was before. A photo screened on upload to a PUBLIC kit asks for the same sync.
+        Only for a kit that is PUBLIC now or was before, and again on a repeat of a save that landed. A photo screened on upload to a PUBLIC kit asks for the same sync.
 
         **Degrade, don\'t fail.** It runs after the batch and in the background, and it never fails the save.
 
-        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs.
+        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs. The count is a row in D1, written after the response; if it fails, the purge goes ahead.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict
@@ -39,8 +45,8 @@ views {
         **Timing boundary: the request ends here.** The runner never waits for a photo copy.
       '''
     }
-    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin (sync); src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncReported
-    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the kit\'s photos, after the response' {
+    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin (sync); src/lib/cache-tags.ts kitCacheTags, scopeOfTags; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncReported, reachesOf
+    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the photos of the kit and of the runner\'s other kits, after the response' {
       notes '''
         **Timing boundary: the save has answered.** The sync goes on under waitUntil.
 
@@ -48,8 +54,8 @@ views {
       '''
       navigateTo publicPhotosRecovery
     }
-    // source: src/modules/ops/public-web/public-photos.ts copyOwed, claim, COPIES_PER_PASS (50), publicPhotosOrigin; src/db/schema-core.ts publicPhotos, public_photos_photo; src/lib/public-photos.ts newPublicPhotoKey
-    cf.app.ops.publicWeb.sync -> cf.coreDb 'claims a random key for each screened photo on the kit with no copy yet' {
+    // source: src/modules/ops/public-web/public-photos.ts copyOwed, notYetLanded, publishedAt, claim, COPIES_PER_PASS (50), publicPhotosOrigin; src/db/schema-core.ts publicPhotos, public_photos_photo; src/lib/public-photos.ts newPublicPhotoKey
+    cf.app.ops.publicWeb.sync -> cf.coreDb 'claims a random key for each screened photo on those kits with no landed copy yet' {
       notes '''
         **Guard: one row a photo**, by a unique index on the photo. A second pass gets the first pass\'s key back, and puts the same bytes under it.
 
@@ -93,10 +99,12 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags; src/modules/feed/moderation/moderation.ts takeDownPlanOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf
+    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf; src/modules/ops/public-web/public-photos.ts stillPublic
     runner -> cf.app.feed.verdict 'makes the kit private again' {
       notes '''
         One of several ways a kit stops being public: it is made private or deleted, it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, and deleted when the hold ends), its runner is banned or is leaving. Each writer calls the same purge.
+
+        Or one photo stops being public on a kit that stays public: the runner deletes it, or moderation holds or removes it. Its writer calls the same purge, and only that photo\'s copy goes.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict (database.batch, purge); src/modules/feed/moderation/moderation.ts purgePublicPages; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
@@ -146,8 +154,8 @@ views {
       cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs a kit\'s photos, after the response'
     }
     catch 'the Worker stops first, or a copy or a delete fails' {
-      // source: src/modules/ops/public-web/public-photos.ts settle, didWithdraw, syncReported
-      cf.app.ops.publicWeb.sync -> sentry 'reports the failure, with the photo id or the count'
+      // source: src/modules/ops/public-web/public-photos.ts settle, didWithdraw, syncReported, deleteStale, copyOwed
+      cf.app.ops.publicWeb.sync -> sentry 'reports the failure, with the photo id, the count, or (when a read fails and the pass ends) the scope'
       // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runScreeningRetry (the screening-retry case); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'sweeps every kit, after the screening retry' {
         notes '''
@@ -160,16 +168,24 @@ views {
           The same reconcile as the fast path, over every kit. **Bounded.** At most 50 copies a firing; more wait for the next hour.
         '''
       }
-      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, deleteUnnamed, deleteUnnamedOf
+      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, deleteUnnamed, deleteUnnamedOf, copy, claim, withdraw
       cf.app.ops.publicWeb.sync -[recovery]-> cf.publicPhotosBucket 'lists the bucket, and deletes every object no row names' {
         notes '''
-          An object no row names is a copy whose Worker stopped between the put and the row, or whose claim lost a race.
+          An object no row names is a copy whose row was withdrawn while its bytes were in flight, and whose Worker stopped before deleting it.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runHourly, hourlyReport
       cf.app.cronHourly15 -> sentry 'counts what it fixed in the firing\'s report' {
         notes '''
           A stale copy found here stayed public longer than it should have, so the count is named, along with any unnamed objects deleted.
+        '''
+      }
+    }
+    opt 'the sweep throws' {
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runHourly, eachStep, failuresOf, handleScheduled (checkIn.finish); src/server.ts scheduled (captureException)
+      cf.app.cronHourly15 -> sentry 'closes its check-in as an error' {
+        notes '''
+          The firing\'s other steps still run. The error goes to Sentry, and the next hour tries again. A stale count found before the throw is not reported.
         '''
       }
     }
