@@ -135,7 +135,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
     say: "Each answer shows the offset it starts you with, on purpose: as your verdicts come in, you'll watch it change. I tend to run a little cold, so I'll pick that, and start running.",
   });
   await page.getByLabel(/^Run a little cold/u).check();
-  await page.getByRole("button", { name: "Start running" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
 
   // The first visit to the tap list compiles its server function on the
   // dev server; a long wait here is for catching a hang, not a budget.

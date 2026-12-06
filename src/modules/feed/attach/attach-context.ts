@@ -51,6 +51,14 @@ export interface AttachContext {
    * entry instead.
    */
   entryId: string | undefined;
+  /**
+   * The run's weather is still on its way: no conditions yet, and the
+   * fetch has not given up (Round 62 · 351, #1107). A2 says the suggestion
+   * comes with it, and asks again (`./weather-wait`), rather than "No
+   * weather on this run", which is for a run whose fetch failed or that
+   * had none to fetch.
+   */
+  isWeatherPending: boolean;
 }
 
 /**
@@ -109,6 +117,8 @@ export async function attachContext(
     conditions: found.conditions,
     groups: await pickerGroups(userId, found.conditions),
     entryId: found.run.entryId ?? undefined,
+    isWeatherPending:
+      found.conditions === undefined && found.run.weatherStatus === "pending",
   };
 }
 

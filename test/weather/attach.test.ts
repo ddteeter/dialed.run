@@ -335,9 +335,12 @@ describe("recordManualObservation (103, D-24)", () => {
     expect(stored.size).toBe(0);
   });
 
-  it("throws rather than crashing silently when the run has no location", async () => {
+  // Round 62 · 354: R2b without coordinates. The band is the run's own.
+  it("stores the band for a run with no place, and settles it", async () => {
     const runId = await insertRun({ noLocation: true });
-    await expect(recordManualObservation(runId, 10)).rejects.toThrow();
+    await recordManualObservation(runId, 10);
+    expect(await statusOf(runId)).toBe("manual");
+    expect(await bandOf(runId)).toBeCloseTo(10, 5);
   });
 });
 
@@ -556,13 +559,6 @@ describe("recordManualObservation refuses what it cannot key", () => {
     await expect(recordManualObservation(missing, 5)).rejects.toThrow(missing);
   });
 
-  it("names the run that has half a location", async () => {
-    const runId = await insertRun({ omit: "lng" });
-    await expect(recordManualObservation(runId, 5)).rejects.toThrow(
-      /no location/,
-    );
-  });
-
   it("links to a real observation rather than overwriting it with a guess", async () => {
     // The manual write never wins against a resolved row, so the run ends
     // up `attached` — reading the row back is what tells us which it got,
@@ -683,20 +679,20 @@ describe("half a location is no location, in every direction", () => {
    * nothing, and with half of it gone they resolve to someone else's
    * weather.
    */
-  it("refuses a manual temperature for a run missing only its latitude", async () => {
+  it("keeps a band, not a reading at latitude 0, for a run missing its latitude", async () => {
     await plantAt(0, 31.75);
     const runId = await insertRun({ omit: "lat", lng: 31.75 });
-    await expect(recordManualObservation(runId, 5)).rejects.toThrow(
-      /no location/,
-    );
+    await recordManualObservation(runId, 5);
+    expect(await statusOf(runId)).toBe("manual");
+    expect(await bandOf(runId)).toBeCloseTo(5, 5);
   });
 
-  it("refuses a manual temperature for a run missing only its longitude", async () => {
+  it("keeps a band, not a reading at longitude 0, for a run missing its longitude", async () => {
     await plantAt(31.85, 0);
     const runId = await insertRun({ omit: "lng", lat: 31.85 });
-    await expect(recordManualObservation(runId, 5)).rejects.toThrow(
-      /no location/,
-    );
+    await recordManualObservation(runId, 5);
+    expect(await statusOf(runId)).toBe("manual");
+    expect(await bandOf(runId)).toBeCloseTo(5, 5);
   });
 });
 

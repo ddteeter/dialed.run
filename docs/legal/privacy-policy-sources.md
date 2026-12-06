@@ -257,15 +257,16 @@ production), plus whatever product URL a runner pastes.
 
 ## Cookies and storage
 
-| Claim                                       | Source                                                                                                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session cookie, until 7 days after last use | `better-auth/dist/cookies/index.mjs` (`session_token`, default `maxAge` 7 days); `src/modules/auth/instance.ts` (`tanstackStartCookies`); refreshed with the session row (the row above) |
-| Short-lived sign-in cookies                 | `better-auth/dist/state.mjs` (`state` 300 s / `oauth_state` 600 s); `runs/strava/oauth.ts`                                                                                               |
-| Age-check cookie, one day                   | `src/lib/contracts/age.ts` `AGE_REFUSED_COOKIE`; `auth/access-hook.ts` (`Max-Age` `AGE_REFUSED_SECONDS`)                                                                                 |
-| Database position cookie, one day           | `src/lib/sql/d1-session.ts` `DEVICE_BOOKMARK_COOKIE` (`__Host-d1b`, `Max-Age` 86400, a D1 bookmark), set by `auth/d1-request.ts`; design 143                                             |
-| Browser storage                             | `safety/blur/preference.ts` (`localStorage`); `src/lib/browser/session-memo.ts` (`dialed.run:session-owner`, `localStorage`); `src/modules/auth/carried-email.ts` (`sessionStorage`)     |
-| One third-party script                      | `src/ui/Turnstile.tsx`; `security-headers.ts` (`TURNSTILE_ORIGIN`)                                                                                                                       |
-| GoatCounter on dialed.run                   | **Not in this repo**: the marketing site (`dialed.run-site`). The sentence is the owner's, approved 2026-10-04 with R-131                                                                |
+| Claim                                       | Source                                                                                                                                                                                                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session cookie, until 7 days after last use | `better-auth/dist/cookies/index.mjs` (`session_token`, default `maxAge` 7 days); `src/modules/auth/instance.ts` (`tanstackStartCookies`); refreshed with the session row (the row above)                                                      |
+| Short-lived sign-in cookies                 | `better-auth/dist/state.mjs` (`state` 300 s / `oauth_state` 600 s); `runs/strava/oauth.ts`                                                                                                                                                    |
+| Age-check cookie, one day                   | `src/lib/contracts/age.ts` `AGE_REFUSED_COOKIE`; `auth/access-hook.ts` (`Max-Age` `AGE_REFUSED_SECONDS`)                                                                                                                                      |
+| Database position cookie, one day           | `src/lib/sql/d1-session.ts` `DEVICE_BOOKMARK_COOKIE` (`__Host-d1b`, `Max-Age` 86400, a D1 bookmark), set by `auth/d1-request.ts`; design 143                                                                                                  |
+| Time-zone cookie, a year, renewed           | `src/lib/zone-cookie.ts` `ZONE_COOKIE` (`dialed_tz`, `ZONE_COOKIE_MAX_AGE_S`), written by `src/lib/browser/time-zone.ts`'s head script on every page; read by `notifications/device-zone.ts` (#1110). The sentence is the owner's, 2026-12-05 |
+| Browser storage                             | `safety/blur/preference.ts` (`localStorage`); `src/lib/browser/session-memo.ts` (`dialed.run:session-owner`, `localStorage`); `src/modules/auth/carried-email.ts` (`sessionStorage`)                                                          |
+| One third-party script                      | `src/ui/Turnstile.tsx`; `security-headers.ts` (`TURNSTILE_ORIGIN`)                                                                                                                                                                            |
+| GoatCounter on dialed.run                   | **Not in this repo**: the marketing site (`dialed.run-site`). The sentence is the owner's, approved 2026-10-04 with R-131                                                                                                                     |
 
 ## Retention and your choices
 

@@ -326,15 +326,16 @@ export async function recordManualObservation(
   if (isResolved(run.weatherStatus)) {
     return;
   }
-  if (run.lat === null || run.lng === null) {
-    throw new Error(
-      `recordManualObservation: run ${runId} has no location to key the observation on`,
-    );
-  }
-  const key = cacheKeyFor(run.lat, run.lng, new Date(run.startedAt * 1000));
-  if ((await findObservationRow(key)) !== undefined) {
-    await setStatus(runId, "attached");
-    return;
+  // A run with no place (Round 62 · 354) has no cache cell a real reading
+  // could be in, so its band is the only answer: the band is keyed by the
+  // run, never by a place. Half a place is no place: rounding the missing
+  // half to 0 would look up somewhere else on Earth.
+  if (run.lat !== null && run.lng !== null) {
+    const key = cacheKeyFor(run.lat, run.lng, new Date(run.startedAt * 1000));
+    if ((await findObservationRow(key)) !== undefined) {
+      await setStatus(runId, "attached");
+      return;
+    }
   }
   // Two databases: the band goes to DIALED_WEATHER, the status to
   // DIALED_CORE, and batch() does not span them (law 8c). No outbox: a

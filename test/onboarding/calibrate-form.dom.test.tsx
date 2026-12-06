@@ -66,7 +66,7 @@ function renderForm(
   return { save, onSaved, lookUpCity, user: userEvent.setup() };
 }
 
-const submit = () => screen.getByRole("button", { name: "Start running" });
+const submit = () => screen.getByRole("button", { name: "Next" });
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 const locateButton = () =>
   screen.getByRole("button", { name: "Use my location" });
@@ -686,7 +686,7 @@ describe("from settings", () => {
       screen.getByLabelText(/^Always freezing/u).closest("label"),
     ).toHaveTextContent("+4°");
     expect(saveButton()).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Start running" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   });
 
   it("sends only the answer when nothing else changed, so the saved units and place stay", async () => {

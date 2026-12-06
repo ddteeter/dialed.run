@@ -80,7 +80,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   // provider found; Use this makes it the chip.
   await page.getByLabel("Where you run").fill("Minneapolis");
   await scene(page, "A typed city is found before it is used");
-  await page.getByRole("button", { name: "Start running" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
   await expect(
     page.getByText("Press Find, or clear the field to skip."),
   ).toBeVisible();
@@ -103,7 +103,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await expect(
     page.getByRole("button", { name: "Remove Minneapolis, MN, United States" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Start running" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
 
   // O3. Every row is on offer and nothing arrives ticked — the counter
   // starts at zero and counts taps, which is the fact design round 6

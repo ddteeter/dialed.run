@@ -1,0 +1,107 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # new
+#
+end of link, Notifications, # new
+button, Log a run
+end of banner
+main
+heading, Run, level 1
+:day :month # · #:# UTC · By hand
+paragraph
+#.# mi
+# minutes # seconds per mile
+end of paragraph
+Conditions
+paragraph
+No place on this run, so no weather came.
+end of paragraph
+button, Set conditions, has popup dialog
+Set conditions
+end of button, Set conditions, has popup dialog
+link, Add where you run
+Kit
+paragraph
+No kit yet. Without one, this run can’t teach your closet anything.
+end of paragraph
+link, What did you wear?
+dialog, Set conditions
+dialog, Set conditions
+heading, Set conditions, level 2
+button, Close
+form
+status
+paragraph
+Roughly is fine. This stays on your run and never counts toward anyone else’s.
+end of paragraph
+group, How warm · °F
+How warm · °F
+How warm · °F
+end, How warm · °F
+radio, minus # to # degrees, not checked, position 1, set size 12
+minus # to # degrees
+radio, # to # degrees, not checked, position 2, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 3, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 4, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 5, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 6, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 7, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 8, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 9, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 10, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 11, set size 12
+# to # degrees
+radio, # to # degrees, not checked, position 12, set size 12
+# to # degrees
+end of group, How warm · °F
+group, Sky
+Sky
+Sky
+end, Sky
+radio, Dry, not checked, position 1, set size 4
+Dry
+radio, Damp, not checked, position 2, set size 4
+Damp
+radio, Rain, not checked, position 3, set size 4
+Rain
+radio, Snow, not checked, position 4, set size 4
+Snow
+end of group, Sky
+button, Set conditions
+Set conditions
+end of button, Set conditions
+end of form
+end of dialog, Set conditions
+button, Delete this run
+end of main
+status
+end of document

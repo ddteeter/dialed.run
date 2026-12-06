@@ -4,7 +4,6 @@ import type { JSX, ReactNode } from "react";
 import {
   FormFailureBand,
   FormStatus,
-  PhoneBell,
   SECONDARY_PILL,
   SubmitButton,
   TextField,
@@ -19,7 +18,9 @@ import { DENIED_LINK } from "../link-copy";
 import {
   FormHeading,
   GarmentForm,
+  PageTop,
   PRIMARY_COLUMN,
+  SHEET_COLUMN,
   type GarmentFormProps,
 } from "./GarmentForm";
 import type { GarmentLink } from "./link-fill";
@@ -86,6 +87,7 @@ export function AddPiece({
       <LinkFirstStep
         heading={form.heading}
         back={form.back}
+        isInSheet={form.isInSheet === true}
         read={read}
         several={several}
         onOpen={(url, answer) => {
@@ -156,6 +158,16 @@ function isDenied(
   return pasted.answer.reason === "denied";
 }
 
+interface LinkFirstStepProps {
+  heading: string;
+  back: ReactNode;
+  isInSheet: boolean;
+  read: ReadLink;
+  several: ReactNode;
+  onOpen: (url: string, answer: LinkRead) => void;
+  onByHand: () => void;
+}
+
 /**
  * 390.1's first step: "Paste a product link", Continue, and under them
  * the two other ways on. The link is checked as the save checks it before
@@ -163,21 +175,8 @@ function isDenied(
  * and anything else goes on to F, a page with nothing to read included.
  * A connection lost on the way is the form's failure band, with Try again.
  */
-function LinkFirstStep({
-  heading,
-  back,
-  read,
-  several,
-  onOpen,
-  onByHand,
-}: Readonly<{
-  heading: string;
-  back: ReactNode;
-  read: ReadLink;
-  several: ReactNode;
-  onOpen: (url: string, answer: LinkRead) => void;
-  onByHand: () => void;
-}>): JSX.Element {
+function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
+  const { heading, back, isInSheet, read, several, onOpen, onByHand } = props;
   const [productUrl, setProductUrl] = useState("");
   const form = useFormSubmit({
     schema: pasteLinkSchema,
@@ -201,13 +200,13 @@ function LinkFirstStep({
     },
   });
   return (
-    <div data-part="primary" className={PRIMARY_COLUMN}>
+    <div
+      data-part="primary"
+      className={isInSheet ? SHEET_COLUMN : PRIMARY_COLUMN}
+    >
       <FormStatus>{form.status}</FormStatus>
-      <div className="flex items-center justify-between">
-        {back}
-        <PhoneBell />
-      </div>
-      <FormHeading heading={heading} />
+      <PageTop back={back} isInSheet={isInSheet} />
+      <FormHeading heading={heading} isInSheet={isInSheet} />
       <form
         method="post"
         ref={form.formRef}

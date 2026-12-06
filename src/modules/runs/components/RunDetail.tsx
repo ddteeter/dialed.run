@@ -97,6 +97,7 @@ export function RunDetail({
 
       <SetConditionsSheet
         runId={run.id}
+        hasPlace={run.hasPlace}
         units={units}
         open={isSheetOpen}
         onClose={() => {

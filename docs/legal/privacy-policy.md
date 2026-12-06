@@ -626,6 +626,9 @@ You can ask us for a copy of the safeguards at hello@dialed.run.
 - **A database position cookie**, for one day, so the next page you open
   shows at least what you last saw or saved. It holds a position in our
   database's history, not anything about you.
+- **A time-zone cookie**, renewed each time you open a page and kept for a
+  year, holding only your device's time zone (such as America/Chicago), so
+  the times we show you are on your clock until you set where you run.
 - **In your browser's storage:** whether you turned face blur off, so we
   do not load the face detector again; your theme, if you chose light or
   dark, so the next page opens in it; your account id, so a tab knows

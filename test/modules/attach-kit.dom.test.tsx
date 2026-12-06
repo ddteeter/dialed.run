@@ -19,6 +19,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import type { RenderAddPiece } from "../../src/modules/feed/attach/components/EmptyCloset";
 import type { AttachContext } from "../../src/modules/feed/attach/attach-context";
 import { AttachKit } from "../../src/modules/feed/attach/components/AttachKit";
 import type { UiGroup } from "../../src/modules/feed/groups";
@@ -153,6 +154,7 @@ function context(overrides: Partial<AttachContext> = {}): AttachContext {
     conditions,
     groups: GROUPS,
     entryId: undefined,
+    isWeatherPending: false,
     ...overrides,
   };
 }
@@ -174,7 +176,9 @@ function candidate(
 }
 
 interface Overrides {
+  runId?: string;
   context?: AttachContext;
+  contextFor?: () => Promise<AttachContext | undefined>;
   prefillFor?: () => Promise<PrefillCandidate | undefined>;
   attachKit?: (input: {
     data: { runId: string; itemIds: string[]; idempotencyKey: string };
@@ -183,6 +187,7 @@ interface Overrides {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
   renderPhotoStep?: PhotoStep;
+  renderAddPiece?: RenderAddPiece;
   units?: { temp: "f" | "c"; distance: "mi" | "km" };
   bandRunsFor?: (input: {
     data: { bandFloorC: number };
@@ -214,16 +219,24 @@ const noPush = () => {
   // A2 is the page in these tests unless one says otherwise.
 };
 
+/**
+ * F's slot, for the tests whose closet is not empty: it draws nothing.
+ */
+function noAdd(): ReactElement | undefined {
+  return undefined;
+}
+
 function attach(overrides: Overrides = {}) {
   return (
     <AttachKit
       units={overrides.units ?? { temp: "f", distance: "mi" }}
-      runId="01RUN"
+      runId={overrides.runId ?? "01RUN"}
       context={overrides.context ?? context()}
       run={{ ...RUN, ...overrides.run }}
       pushed={overrides.pushed}
       onPush={overrides.onPush ?? noPush}
       onPushDone={overrides.onPushDone ?? noPush}
+      contextFor={overrides.contextFor ?? neverSettles}
       prefillFor={overrides.prefillFor ?? (() => Promise.resolve(undefined))}
       bandRunsFor={overrides.bandRunsFor ?? (() => Promise.resolve([]))}
       attachKit={
@@ -233,6 +246,7 @@ function attach(overrides: Overrides = {}) {
         overrides.uploadPhoto ?? (() => Promise.resolve({ key: "k" }))
       }
       renderPhotoStep={overrides.renderPhotoStep}
+      renderAddPiece={overrides.renderAddPiece ?? noAdd}
     />
   );
 }
@@ -656,10 +670,12 @@ describe("AttachKit: most likely", () => {
             pushed={undefined}
             onPush={noPush}
             onPushDone={noPush}
+            contextFor={neverSettles}
             prefillFor={prefillFor}
             bandRunsFor={() => Promise.resolve([])}
             attachKit={() => Promise.resolve({ entryId: "01NEW" })}
             uploadPhoto={() => Promise.resolve({ key: "k" })}
+            renderAddPiece={noAdd}
           />
         </>
       );
@@ -2573,10 +2589,12 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
             onPushDone();
             setPushed(undefined);
           }}
+          contextFor={neverSettles}
           prefillFor={() => Promise.resolve(undefined)}
           bandRunsFor={() => Promise.resolve([])}
           attachKit={() => Promise.resolve({ entryId: "01NEW" })}
           uploadPhoto={() => Promise.resolve({ key: "k" })}
+          renderAddPiece={noAdd}
         />
       );
     }
@@ -2627,5 +2645,355 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
         .getByRole("button", { name: "Next — did it work?" })
         .closest("[hidden]"),
     ).toBeNull();
+  });
+});
+
+describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
+  const PENDING = { conditions: undefined, isWeatherPending: true };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says the suggestion comes with the weather, in the waiting card's frame", async () => {
+    const prefillFor = vi.fn(() => Promise.resolve(undefined));
+    await renderWithRouter(attach({ context: context(PENDING), prefillFor }));
+
+    const pending = region("most-likely");
+    expect(pending).toHaveAttribute("data-state", "weather-pending");
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(pending).toHaveClass(
+      "flex",
+      "flex-col",
+      "gap-2",
+      "rounded-card",
+      "border",
+      "border-hairline",
+      "p-4",
+    );
+    expect(within(pending).getByText("Most likely")).toHaveClass("text-muted");
+    expect(
+      within(pending).getByText(
+        "Suggestion comes with the weather · usually under a minute.",
+      ),
+    ).toHaveClass("text-body", "font-semibold");
+    // Not asked: with no conditions it could only say none.
+    expect(prefillFor).not.toHaveBeenCalled();
+    expect(screen.queryByText(/No weather on this run/u)).toBeNull();
+    expect(primary()).toBeVisible();
+  });
+
+  it("asks again every ten seconds, and swaps the weather in where it lands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi
+      .fn<() => Promise<AttachContext | undefined>>()
+      .mockResolvedValueOnce(context(PENDING))
+      .mockResolvedValue(context());
+    const prefillFor = vi.fn(() => Promise.resolve(candidate()));
+    await renderWithRouter(
+      attach({ context: context(PENDING), contextFor, prefillFor }),
+    );
+    expect(contextFor).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    expect(prefillFor).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(prefillFor).toHaveBeenCalledWith({ data: { runId: "01RUN" } });
+    });
+    expect(
+      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
+    ).toBeVisible();
+    // And it stops asking: the weather is in.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for the context by the run", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledWith({ data: { runId: "01RUN" } });
+  });
+
+  it("says no weather only once the fetch has given up", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() =>
+      Promise.resolve(context({ conditions: undefined })),
+    );
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+    expect(screen.queryByText(/No weather on this run/u)).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(
+      await screen.findByText("No weather on this run, so no suggestion."),
+    ).toBeVisible();
+  });
+
+  it("stops asking after three minutes, and keeps its line", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context(PENDING)));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(170_000);
+    expect(contextFor).toHaveBeenCalledTimes(17);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(18);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contextFor).toHaveBeenCalledTimes(18);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+  });
+
+  it("keeps the context it has when the run has gone since", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(undefined));
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    expect(
+      screen.getByRole("button", { name: "Patagonia Houdini" }),
+    ).toBeVisible();
+  });
+
+  it("asks no sooner after a failed ask: the next ask is the retry (law 3)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi
+      .fn<() => Promise<AttachContext | undefined>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(context());
+    await renderWithRouter(attach({ context: context(PENDING), contextFor }));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(contextFor).toHaveBeenCalledTimes(1);
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(contextFor).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(region("most-likely")).not.toHaveAttribute(
+        "data-state",
+        "weather-pending",
+      );
+    });
+  });
+
+  it("asks afresh for another run: one run's weather is not the next's", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(<SwitchingRuns contextFor={contextFor} />);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await waitFor(() => {
+      expect(region("most-likely")).not.toHaveAttribute(
+        "data-state",
+        "weather-pending",
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Next run" }));
+    expect(region("most-likely")).toHaveAttribute(
+      "data-state",
+      "weather-pending",
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(contextFor).toHaveBeenLastCalledWith({ data: { runId: "02RUN" } });
+  });
+
+  it("does not ask while the weather is in already", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const contextFor = vi.fn(() => Promise.resolve(context()));
+    await renderWithRouter(attach({ contextFor }));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(contextFor).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A2 for one run whose weather is on its way, then for the next (#1107):
+ * the route keeps the screen mounted across runs.
+ */
+function SwitchingRuns({
+  contextFor,
+}: Readonly<{
+  contextFor: () => Promise<AttachContext | undefined>;
+}>): JSX.Element {
+  const [runId, setRunId] = useState("01RUN");
+  return (
+    <>
+      {attach({
+        runId,
+        context: context({ conditions: undefined, isWeatherPending: true }),
+        contextFor,
+      })}
+      <button
+        type="button"
+        onClick={() => {
+          setRunId("02RUN");
+        }}
+      >
+        Next run
+      </button>
+    </>
+  );
+}
+
+/**
+ * A2 over an empty closet whose sheet's save adds Houdini (#1106).
+ */
+function GrowingCloset(): JSX.Element {
+  const [grown, setGrown] = useState(context({ groups: [] }));
+  return attach({
+    context: grown,
+    renderAddPiece: (sheet) =>
+      sheet.open ? (
+        <button
+          type="button"
+          onClick={() => {
+            setGrown(context());
+            sheet.onAdded(HOUDINI);
+          }}
+        >
+          Add to closet
+        </button>
+      ) : undefined,
+  });
+}
+
+describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
+  const EMPTY = { groups: [] };
+
+  it("offers + Add a piece only, drawn as the category chips are", async () => {
+    await renderWithRouter(attach({ context: context(EMPTY) }));
+
+    const picker = region("closet-picker");
+    expect(picker).toHaveAttribute("data-state", "empty");
+    expect(
+      within(picker).getByRole("heading", { name: "From the closet" }),
+    ).toBeVisible();
+    const add = within(picker).getByRole("button");
+    expect(add).toHaveAccessibleName("+ Add a piece");
+    expect(add).toHaveAttribute("aria-haspopup", "dialog");
+    expect(add).toHaveClass(
+      "target",
+      "rounded-pill",
+      "border",
+      "border-hairline",
+      "px-3",
+      "text-quiet",
+    );
+    expect(within(add).getByText("+ Add a piece")).toHaveClass("font-mono");
+    // Nothing to filter and nothing else to open.
+    expect(
+      within(picker).queryByRole("button", { name: /matches/u }),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the route's sheet on the chip, and closes it when asked", async () => {
+    const user = userEvent.setup();
+    const renderAddPiece = vi.fn<RenderAddPiece>((sheet) =>
+      sheet.open ? (
+        <button type="button" onClick={sheet.onClose}>
+          Close F
+        </button>
+      ) : undefined,
+    );
+    await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: true }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Close F" }));
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    expect(screen.queryByRole("button", { name: "Close F" })).toBeNull();
+  });
+
+  it("closes on a save, reads the closet again, and picks the new piece", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderWithRouter(<GrowingCloset />);
+    const invalidate = vi.spyOn(router, "invalidate");
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: "Add to closet" }),
+      ).toBeNull();
+    });
+    expect(invalidate).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Patagonia Houdini" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Tights" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("closes its sheet on a save, before the closet is read again", async () => {
+    const user = userEvent.setup();
+    const renderAddPiece = vi.fn<RenderAddPiece>((sheet) =>
+      sheet.open ? (
+        <button
+          type="button"
+          onClick={() => {
+            sheet.onAdded(HOUDINI);
+          }}
+        >
+          Add to closet
+        </button>
+      ) : undefined,
+    );
+    await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
+
+    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add to closet" }));
+
+    expect(renderAddPiece).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: false }),
+    );
+    expect(screen.queryByRole("button", { name: "Add to closet" })).toBeNull();
+  });
+
+  it("draws the picker, not the chip, once the closet has a piece", async () => {
+    await renderWithRouter(attach());
+
+    expect(region("closet-picker")).not.toHaveAttribute("data-state");
+    expect(screen.queryByRole("button", { name: "+ Add a piece" })).toBeNull();
   });
 });
