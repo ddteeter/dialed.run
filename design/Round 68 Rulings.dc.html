@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #16161A; -webkit-font-smoothing: antialiased; }
+  a { color: #FF2D8A; text-decoration: none; }
+  a:hover { color: #F5FF3D; }
+</style>
+</helmet>
+<div style="font-family: Archivo, Helvetica, sans-serif; background: #16161A; color: #F4F3EF; padding: 48px 40px 88px;">
+  <div style="max-width: 1420px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px;">
+
+    <div style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 28px; border-bottom: 1px solid #2A2A31;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #8B8B93;">
+        <span>Round 68 &nbsp;/&nbsp; 398–403 · 2026-12-05</span>
+        <span style="color: #FF2D8A;">dialed.run</span>
+      </div>
+      <h1 style="font-family: 'Archivo Black', sans-serif; font-size: clamp(34px, 5vw, 62px); line-height: 0.94; letter-spacing: -0.03em; margin: 0; max-width: 1120px; text-transform: uppercase;">Heard once, marked twice.</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #8B8B93; max-width: 860px; text-wrap: pretty;">Six items, grouped by screen. Dashed pink marks what changed. Words marked PROPOSED are for the owner.</p>
+    </div>
+
+    <!-- Closet -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">398 · 400 · The closet</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <sc-for list="{{ bulkFrames }}" as="fr" hint-placeholder-count="2">
+          <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">{{ fr.label }}</span>
+            <div data-screen-label="398 drafts" style="width: 360px; min-height: 520px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 26px; letter-spacing: -0.02em;">5 drafts</span>
+              <div style="display: flex; flex-direction: column; border-top: 1px solid #2A2A31;">
+                <sc-for list="{{ fr.top }}" as="r" hint-placeholder-count="2">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid #2A2A31;">
+                    <span style="font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">{{ r.n }}</span>
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{ r.c }}; flex: none;">{{ r.s }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 4px; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D;">NO READS LEFT · 2</span>
+                <span style="font-size: 14px; line-height: 1.45; color: #DEDDD6;">{{ fr.line }}</span>
+                <div style="display: flex; flex-direction: column; border-top: 1px solid #2A2A31;">
+                  <sc-for list="{{ fr.out }}" as="r" hint-placeholder-count="2">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid #2A2A31;">
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #DEDDD6; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">{{ r }}</span>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #F5FF3D; flex: none;">NEEDS YOU</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ fr.back }}" hint-placeholder-val="{{ false }}">
+                  <span style="height: 44px; border-radius: 999px; border: 1px solid #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Read 2 links</span>
+                </sc-if>
+              </div>
+              <span style="margin-top: auto; height: 48px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Add 2 filled pieces</span>
+            </div>
+            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">{{ fr.note }}</p>
+          </div>
+        </sc-for>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">400 · C · COMPOSITION, LENT VALUES</span>
+          <div data-screen-label="400 C" style="width: 360px; background: #F4F3EF; color: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">COMPOSITION</span>
+            <div style="display: flex; flex-direction: column; border-top: 1px solid #0B0B0E;">
+              <sc-for list="{{ comp }}" as="c" hint-placeholder-count="4">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-height: 40px; padding: 10px 0; border-bottom: 1px solid #D9D8D0;">
+                  <span style="font-size: 14px; font-weight: 600;">{{ c.k }}</span>
+                  <span style="display: flex; align-items: baseline; gap: 6px;"><span style="font-size: 14px; color: {{ c.c }};">{{ c.v }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #6A6A62;">{{ c.m }}</span></span>
+                </div>
+              </sc-for>
+            </div>
+            <span style="font-size: 13px; line-height: 1.45; color: #4E4E44; outline: 1px dashed #FF2D8A; outline-offset: 3px;">Values marked <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px;">PAGE</span> are from the shop's page. Edit one to make it yours.</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed: a trailing MONO.xs "PAGE" after each lent value, kept with the grey. Hidden from screen readers, which already hear "from the page". Line: PROPOSED.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desk -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">399 · 403 · The Desk</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 420px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">399 · D8 · CLOSED, DELETION STARTED</span>
+          <div data-screen-label="399 D8" style="width: 420px; max-width: 100%; background: #F4F3EF; color: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+            <div style="border: 1px solid #0B0B0E; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; outline: 1px dashed #FF2D8A; outline-offset: 3px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em;"><span style="background: #0B0B0E; color: #F5FF3D; padding: 2px 4px;">STILL CLOSED</span></span>
+              <span style="font-size: 14px; line-height: 1.45;">This changed since the page loaded.</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid #0B0B0E;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">ACCOUNT</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600;">[Closed] [Deletion started]</span>
+              <span style="font-size: 14px; line-height: 1.5; color: #4E4E44;">It can't be stopped or reopened now.</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed as built: no pills, no new styling. A stale Reopen shows the band and the panel reloads into this state; focus goes to the band.</p>
+        </div>
+
+        <div style="flex: 1 1 620px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">403 · RUNNERS TABLE · STATE CELL AT 142 PX</span>
+          <div data-screen-label="403 table" style="background: #F4F3EF; color: #0B0B0E; padding: 16px 20px; display: flex; flex-direction: column; overflow-x: auto;">
+            <div style="display: grid; grid-template-columns: 2fr 1.6fr 1.6fr 0.8fr 1.2fr 142px; gap: 12px; min-width: 640px; padding-bottom: 8px; border-bottom: 1px solid #0B0B0E; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">
+              <span>HANDLE</span><span>EMAIL</span><span>JOINED</span><span>RUNS</span><span>REPORTS</span><span>STATE</span>
+            </div>
+            <sc-for list="{{ runners }}" as="r" hint-placeholder-count="4">
+              <div style="display: grid; grid-template-columns: 2fr 1.6fr 1.6fr 0.8fr 1.2fr 142px; gap: 12px; min-width: 640px; padding: 12px 0; border-bottom: 1px solid #D9D8D0; align-items: start; font-size: 13px;">
+                <span style="font-weight: 600;">{{ r.h }}</span>
+                <span style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">{{ r.e }}</span>
+                <span>{{ r.j }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace;">{{ r.n }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace;">{{ r.rp }}</span>
+                <span style="display: flex; flex-wrap: wrap; gap: 2px 6px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600;">
+                  <sc-for list="{{ r.tags }}" as="t" hint-placeholder-count="1"><span style="white-space: nowrap;">{{ t }}</span></sc-for>
+                </span>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed: a tag that doesn't fit wraps whole under the first; never splits mid-tag. The row grows; other cells stay top-aligned on one line. The only exception to 168.3.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feed + M -->
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">401 · 402 · Feed, profiles, M</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">401 · D · THE ENTRY'S HEADLINE VERDICT</span>
+          <div data-screen-label="401 D" style="width: 360px; background: #0B0B0E; padding: 24px 20px; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #8B8B93;">TUE · 6:42 AM · FEELS 36° DAMP</span>
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 56px; line-height: 0.95; letter-spacing: -0.03em; color: #00E0C6; outline: 1px dashed #FF2D8A; outline-offset: 4px;">Dialed</span>
+            <span style="font-size: 14px; color: #B9B8AE;">Easy 8K · 4 pieces</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed: 361.5's "headline" meant the entry's payoff. D's own verdict is the TYPE.display word in its T2 colour; the pill goes. G and H have no headline verdict; their rows take the T2 chip. E1, /@handle, /kit: chip.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">402 · M · TOP BAR AND HEADING</span>
+          <div data-screen-label="402 M" style="width: 360px; background: #F4F3EF; color: #0B0B0E; padding: 0 0 20px; display: flex; flex-direction: column; gap: 16px;">
+            <div style="height: 56px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #0B0B0E;">
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 16px;">dialed</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #4E4E44; outline: 1px dashed #FF2D8A; outline-offset: 3px;">aria-current="page" · "Notifications"</span>
+            </div>
+            <div style="padding: 0 20px; display: flex; flex-direction: column; gap: 4px;">
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 28px; letter-spacing: -0.02em;">Notifications</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #4E4E44;">3 UNREAD</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed: on M only, the bell is named "Notifications" with no count and marked current; the visible badge stays. "# unread" under the heading carries the count.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">Rulings · Round 68</span>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93; padding-top: 12px;">{{ g.h }}</span>
+          <div style="display: flex; flex-direction: column; border: 1px solid #2A2A31;">
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 120px) minmax(0, 1fr); gap: 20px; padding: 14px 16px; border-top: 1px solid #2A2A31; background: #0B0B0E; align-items: baseline;">
+                <span style="font-size: 15px; font-weight: 600;">{{ r.q }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{ r.vc }};">{{ r.v }}</span>
+                <span style="font-size: 14px; line-height: 1.55; color: #DEDDD6; text-wrap: pretty;">{{ r.a }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const C = '#00E0C6', A = '#F5FF3D', D = '#FF2D8A';
+    const R = (q, v, a) => ({ q, v, a, vc: v.startsWith('CONFIRM') || v === 'NOTED' ? C : v.includes('DRAWN') ? D : A });
+    const top = [{ n: 'Harrier merino half-zip', s: 'FILLED', c: C }, { n: 'Ridge wind shell', s: 'FILLED', c: C }, { n: 'Fen thermal tights', s: '[READING]', c: A }];
+    const out = ['kestrel.example/p/glove-04', 'moorland.example/beanie'];
+    const bulkFrames = [
+      { label: '398 · BEFORE {TIME}', top, out, back: false, line: 'You can read these at 8:00 PM, or add them by hand.', note: 'Changed: out-of-reads rows group at the list\'s foot under their own kicker, with the sentence once, above the rows. Before {time}: no button, only the sentence.' },
+      { label: '398 · READS BACK', top, out, back: true, line: 'Reads are back. Read them now, or add them by hand.', note: 'After {time}: the sentence changes (PROPOSED) and "Read 2 links" appears under the rows as a SECONDARY_PILL, full width. Pressed rows turn [READING] in place; the group dissolves.' },
+    ];
+    const comp = [{ k: 'Fabric', v: 'Merino blend', c: '#0B0B0E', m: '' }, { k: 'Composition', v: '87% merino, 13% nylon', c: '#6A6A62', m: 'PAGE' }, { k: 'Weight', v: 'Lightweight', c: '#6A6A62', m: 'PAGE' }, { k: 'Wind', v: 'Resistant', c: '#0B0B0E', m: '' }];
+    const runners = [
+      { h: '@marisol', e: 'mari@example.com', j: '2026-03-11', n: '214', rp: '0', tags: ['[ACTIVE]', '[FLAGGED]'] },
+      { h: '@tomr', e: 'tom@example.com', j: '2025-11-02', n: '88', rp: '1', tags: ['[CLOSED]', '[FLAGGED]'] },
+      { h: '@leaving', e: 'l@example.com', j: '2026-01-20', n: '41', rp: '0', tags: ['[CLOSED]', '[PENDING DELETE]'] },
+      { h: '@gone_soon', e: 'g@example.com', j: '2025-08-14', n: '9', rp: '3', tags: ['[CLOSED]', '[PENDING DELETE]', '[FLAGGED]'] },
+    ];
+    const groups = [
+      { h: 'NOTICES', rows: [
+        R('#1123 · Heard once', 'NOTED', 'Drawn copy that the status region is announcing is hidden from screen readers while it speaks, everywhere, Au4 and Au6 included. Their "the region and the block say the same words" now means: same words, heard once.'),
+        R('#1127 · Headings', 'NOTED', 'A2 categories, D\'s "Kit", E2\'s "What they wore" are headings, no visual change. Desk: closet heading before its filter rail.'),
+        R('#1128 · Words', 'NOTED', '"Find a runner" in the desk bar and on Feed; "Privacy policy" in the signed-out footer; Settings off value "Not counted in totals". A1\'s start-time line as given.'),
+        R('#1119 · Under review', 'NOTED', 'D\'s band ends "You can still delete it." until shared entries are editable.'),
+        R('#1285 · Deletion started', 'NOTED', 'Ruled at 399.'),
+        R('#1135 · Treadmill', 'NOTED', 'MONO.lg mixed case. The tokens outrank the board.'),
+      ]},
+      { h: 'THE CLOSET', rows: [
+        R('398 · Out-of-reads drafts', 'CHANGED · DRAWN', 'Out-of-reads rows group at the foot of the drafts list under the kicker "NO READS LEFT · N", each row NEEDS YOU. The sentence sits once, above the group: "You can read these at {time}, or add them by hand." Before {time}, no button. After it, the line reads "Reads are back. Read them now, or add them by hand." (PROPOSED) and "Read N links" appears under the rows as a full-width SECONDARY_PILL; it reads on press only, never by itself.'),
+        R('400 · Lent values', 'CHANGED · DRAWN', 'Each lent value keeps the grey and adds a trailing MONO.xs "PAGE" (aria-hidden; the spoken "from the page" stays). Line: "Values marked PAGE are from the shop\'s page. Edit one to make it yours." (PROPOSED). Editing a value drops its mark.'),
+      ]},
+      { h: 'THE DESK', rows: [
+        R('399 · D8 during a purge', 'CONFIRMED · DRAWN', '"[Deletion started]" and "It can\'t be stopped or reopened now.", no pills, no new styling. A refused Reopen: band "Still closed" · "This changed since the page loaded."; the panel reloads into the started state and focus goes to the band.'),
+        R('403 · Two long tags', 'CONFIRMED · DRAWN', 'A tag that doesn\'t fit wraps whole under the first, within the State cell; tags never break inside. The row grows; other cells stay top-aligned on one line. The only exception to 168.3.'),
+      ]},
+      { h: 'FEED, PROFILES, M', rows: [
+        R('401 · Headline verdict', 'CHANGED · DRAWN', '361.5\'s "G, H" was wrong; it meant D. D\'s own verdict is the headline: the T2-coloured word at TYPE.display; its outlined pill goes. G\'s and H\'s run rows take the T2 chip (replacing R55·210\'s MONO.sm word). E1, /@handle and /kit: chip, as built.'),
+        R('402 · M\'s bell', 'CHANGED · DRAWN', 'On M only, the bell is named "Notifications" without the count and marked as the current page; its visible badge stays. The "# unread" line keeps the count. Elsewhere the bell keeps its count.'),
+      ]},
+    ];
+    return { bulkFrames, comp, runners, groups };
+  }
+}
+</script>
+</body>
+</html>
