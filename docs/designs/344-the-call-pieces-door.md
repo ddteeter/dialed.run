@@ -37,9 +37,20 @@ mounts the Call, the sub-module is unreached in production, as all of
 
 **#1164, one count.** After 27g's #1643 merges. The scorer counts
 `request.history.length`, read from the settled copy in core (D-156,
-D-175); the ladder counts from the weather cache as soon as a run's first
-hour is in. The recommendation, and the owner's call, is which count
-gives way. See Open questions.
+D-175); the ladder counted from the weather cache as soon as a run's first
+hour was in. The owner's call (2026-12-06): **the ladder waits.** It now
+reads the same copy, through one `where` both reads share,
+`countedConditionsOf` in `feed/conditions`, so the Call's history and the
+Call tab's ladder count the same runs at every moment. A new run joins the
+ladder once its weather settles, a few hours after it ends.
+
+The ladder's read becomes one statement on core (the counted copies) plus
+the runner's units, never the weather database, and does not grow with
+history. A runner with nothing counted costs one statement. The counting
+itself splits: `tallyJudged` bands judged verdicts, and `tallyCoverage`
+(the profile's read, from entries and the weather cache) feeds it. The
+profile's own coverage list is unchanged: it still counts from the cache,
+since the owner's question was the two counts that decide the first Call.
 
 **#450, the hover tints.** `--action-hover` and `--ink-hover` go on the
 shared button looks in `src/ui/form.tsx` on hover and on press
@@ -78,6 +89,13 @@ line that says so.
 - `test/ui/contrast.dom.test.tsx`: ground on `--ink-hover` and ink on
   `--action-hover` pass, both themes.
 - #821: the moved files pass under `node`; timings before and after.
+- #1164: `test/call/request/build.test.ts` checks that right after a run,
+  before its weather settles, the ladder, the history and `verdictsSoFar`
+  all say 1, then all say 2 once it settles (on main's ladder the first
+  read said 2). `test/feed/ladder-read.test.ts` checks the entry's half of
+  the copy alone is not counted, and pins the statements at one for an
+  empty runner and two for 1 or 25 verdicts.
+  `test/feed/coverage-tally.test.ts` covers the split counting.
 
 ## Issues
 
@@ -86,9 +104,9 @@ line that says so.
 
 ## Open questions
 
-1. #1164 (owner): which count gives way. Recommended: the ladder reads the
-   settled copy too, so the tab never says a Call is ready that the Call
-   would refuse; the cost is that the ladder moves a few hours after a run,
-   not at once. To be asked once #1643 merges.
+1. #1164 (owner): which count gives way. **Answered 2026-12-06: the ladder
+   waits** and reads the settled copy too, so the tab never says a Call is
+   ready that the Call would refuse. The cost is that the ladder moves a
+   few hours after a run, not at once.
 2. #450 (design): press as well as hover, and no tint on a disabled
    button. Proceeding on both.
