@@ -16,17 +16,16 @@ render nothing run under happy-dom without anyone having chosen it (#821).
 
 ## Approach
 
-**#1168, `piecesOf`.** A new closet file, `src/modules/closet/pieces.ts`,
-exported from the closet's door: `piecesOf(db, userId)` returns each
+**#1168, `piecesOf`.** A new door in `src/modules/closet/service.ts`,
+exported from the closet's `index.ts`: `piecesOf(db, userId)` returns each
 current piece as `{ id, group, range, label }`. One read of the runner's
 unretired garments in the order they were added, one of the linked
 products' defaults (none when nothing is linked), and no history scan.
-`group` and `range` are the closet's own (`uiGroupFor`,
-`mergeWithProductDefaults`, `effectiveTempRange`). `label` is
+`group` and `range` are the closet's own (`toItemView`). `label` is
 `garmentLabel`, the name the closet grid shows, because the mounted screen
 needs a `names` map (`B2Options.names`) and the door should hand it over in
-the same read. The product-defaults lookup that `viewsOf` does inline moves
-to a small shared file so the two doors cannot drift.
+the same read. `listItems` and `piecesOf` share the row read
+(`closetRows`) and the defaults lookup, so the two doors cannot drift.
 `call/request/closet.ts` reads through `piecesOf`; the request's shape is
 unchanged and its cost drops from five statements to four.
 

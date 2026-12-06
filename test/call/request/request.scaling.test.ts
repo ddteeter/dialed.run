@@ -64,14 +64,14 @@ async function costOf(runs: number) {
 
 describe("callRequestFor", () => {
   it("reads 1 and 25 judged runs in the same statements, and none from the weather database", async () => {
-    // Five: the counted runs, what was worn and the runner's row, in one
-    // batch; then closet's own two, the garments and its history scan
-    // (no product is linked here, so it asks for no product defaults).
+    // Four: the counted runs, what was worn and the runner's row, in one
+    // batch; then closet's own read of the garments, and no history scan
+    // (#1168). No product is linked here, so it asks for no defaults.
     const one = await costOf(1);
     await resetTables();
     const twentyFive = await costOf(25);
 
-    expect(one.core).toBe(5);
+    expect(one.core).toBe(4);
     expect(twentyFive.core).toBe(one.core);
     expect(one.weather).toBe(0);
     expect(twentyFive.weather).toBe(0);
