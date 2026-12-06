@@ -64,9 +64,10 @@ const OWN_MARKS: Readonly<Record<string, ReadonlySet<string>>> = {
 };
 
 /**
-The unit keys, as each unit type holds them.
+The unit keys, as each unit type holds them. A test pins each set to its
+schema's options, so a unit added there cannot pass here unseen.
 */
-const UNIT_KEY_SETS: readonly ReadonlySet<string>[] = [
+export const UNIT_KEY_SETS: readonly ReadonlySet<string>[] = [
   new Set(["mi", "km"]),
   new Set(["f", "c"]),
 ];

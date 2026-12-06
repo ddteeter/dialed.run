@@ -11,7 +11,13 @@
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DOOR, DRAWN_ONLY, MARKS, marksIn } from "../../eslint/measures-door";
+import {
+  DOOR,
+  DRAWN_ONLY,
+  MARKS,
+  marksIn,
+  UNIT_KEY_SETS,
+} from "../../eslint/measures-door";
 import * as measures from "../../src/lib/contracts/measures";
 import * as temperature from "../../src/lib/contracts/temperature";
 import {
@@ -33,7 +39,12 @@ import {
   worksAtForms,
 } from "../../src/lib/contracts/measures";
 import { bandLabel, formatTemp } from "../../src/lib/contracts/temperature";
-import type { DistanceUnit, TempUnit } from "../../src/lib/contracts";
+import {
+  distanceUnitSchema,
+  tempUnitSchema,
+  type DistanceUnit,
+  type TempUnit,
+} from "../../src/lib/contracts";
 
 const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => ruleId === "dialed/measures-door",
@@ -45,6 +56,12 @@ Real files, three and four folders down, so the probes' imports resolve.
 const AT = "src/modules/feed/following/follows.ts";
 const AT_TSX = "src/modules/feed/following/components/OwnProfile.tsx";
 
+/**
+The probes' shared head. The unit types are written out, not imported:
+Stryker rewrites `profile.ts` in its sandbox, where a planted mutant widens
+`"mi" | "km"`, and a probe typed off it reads no unit key. The pin on
+`UNIT_KEY_SETS` below ties the rule's keys to the schemas instead.
+*/
 function headFor(up: string): string {
   return `
 import {
@@ -55,7 +72,12 @@ import {
   measuredLine,
 } from "${up}lib/contracts/measures";
 import { bandLabel, formatTemp } from "${up}lib/contracts/temperature";
-import type { DistanceUnit, TempUnit, Units } from "${up}lib/contracts";
+type DistanceUnit = "mi" | "km";
+type TempUnit = "f" | "c";
+interface Units {
+  temp: TempUnit;
+  distance: DistanceUnit;
+}
 declare const tempC: number;
 declare const windKph: number;
 declare const mileageM: number;
@@ -416,6 +438,15 @@ describe("the drawn-only list is the door's", () => {
         );
       }
     }
+  });
+});
+
+describe("the unit keys are the schemas'", () => {
+  it("holds each unit type's keys, and no others", () => {
+    expect(UNIT_KEY_SETS).toStrictEqual([
+      new Set(distanceUnitSchema.options),
+      new Set(tempUnitSchema.options),
+    ]);
   });
 });
 
