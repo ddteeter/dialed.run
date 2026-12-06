@@ -28,6 +28,13 @@ status
 heading, # pieces, level 1
 Show retired (#)
 switch, Show retired (#), checked
+form
+Sort:
+combobox, Sort:, has popup listbox, not expanded
+option, Group, not selected, position 1, set size 2
+option, Most dialed, dialed, not selected, position 2, set size 2
+end of combobox, Sort:, has popup listbox, not expanded
+end of form
 navigation, Filter the closet
 heading, Group, level 2
 Group

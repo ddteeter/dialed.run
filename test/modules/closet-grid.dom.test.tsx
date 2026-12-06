@@ -1626,6 +1626,20 @@ describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
     expect(screen.getByLabelText("Sort:")).toHaveValue("dialed");
   });
 
+  // A closet rendered on the client reads "Group, not selected" in the
+  // transcripts: Guidepup reads the `selected` attribute, which React
+  // writes only into server HTML (#1464). The option itself is selected.
+  it("has Group selected when no sort is set", async () => {
+    await grid({});
+    const group = screen.getByRole("option", { name: "Group" });
+    expect(group).toHaveProperty("selected", true);
+    expect(screen.getByRole("option", { name: "Most dialed" })).toHaveProperty(
+      "selected",
+      false,
+    );
+    expect(screen.getByLabelText("Sort:")).toHaveValue("");
+  });
+
   it("still puts every retired piece after the active ones", () => {
     const retiredBest = itemView({
       item: wardrobeItem({ id: "01RBST", name: "Old best", retired: true }),
