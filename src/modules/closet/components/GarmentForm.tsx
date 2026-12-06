@@ -343,12 +343,11 @@ interface GarmentPhoto {
   renderStep: PhotoStep;
   /**
    * Edit's band for a replacement photo that did not go up (round 28 #13,
-   * r13f: #20's `PHOTO REMOVED` band, not round 26 #4's saved page, which
-   * is Add's). Given it, the fields stay and the band sits under the well;
-   * without it, the screen becomes the saved garment's. Handed in by the
-   * route because the band is safety's `NoticeBand`.
-   *
-   * GUESS (design 342, Design 407 #1649): what the band says.
+   * r13f: #20's band, not round 26 #4's saved page, which is Add's; round
+   * 70, Design 407: `PHOTO NOT CHANGED`, the server's reason, "Your old
+   * photo stays."). Given it, the fields stay and the band sits under the
+   * well; without it, the screen becomes the saved garment's. Handed in by
+   * the route because the band is safety's `NoticeBand`.
    */
   refusedBand?: ((refusal: PhotoRefusal) => ReactNode) | undefined;
 }

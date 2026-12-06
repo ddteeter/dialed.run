@@ -75,7 +75,9 @@ size's key is spelled by hand in five places (#383).
 1. #373: round 28 #13 says a refused photo on Edit gets #20's `PHOTO
 REMOVED` band. The old photo stays when a replacement is refused, so
    GUESS: the band's kicker is the ruling's, the sentence is the server's
-   reason, the fields stay and the band sits under the well.
+   reason, the fields stay and the band sits under the well. Answered
+   (round 70, Design 407): kicker `PHOTO NOT CHANGED`, the server's
+   reason, then "Your old photo stays."; the rest as guessed.
 2. #376: the boards draw `SORT: MOST DIALED ▾` but not its other options.
    GUESS: Group (default) and Most dialed.
 3. #372: no board draws TYPE chips on C's rail. GUESS: a TYPE group under

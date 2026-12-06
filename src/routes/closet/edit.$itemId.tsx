@@ -99,7 +99,11 @@ function EditGarmentPage() {
           remove: removePhotoFn,
           renderStep: photoBlurStep,
           refusedBand: (refusal) => (
-            <NoticeBand kicker="Photo removed" message={refusal.reason} />
+            <NoticeBand
+              kicker="Photo not changed"
+              message={refusal.reason}
+              detail="Your old photo stays."
+            />
           ),
         }}
       />

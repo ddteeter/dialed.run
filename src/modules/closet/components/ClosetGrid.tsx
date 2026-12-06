@@ -553,7 +553,7 @@ export function closetScreen(
 /**
  * The heading: `47 pieces`, or once a group is set `14 · Tops` — one rule
  * for all six, since "Hands / head" has no plural (owner, 2026-11-05) —
- * and once a type is, `3 · Half-zip` by the same rule (GUESS, Design 409).
+ * and once a type is, `3 · Half-zip` by the same rule (Design 409, round 70).
  */
 export function closetHeading(
   count: number,

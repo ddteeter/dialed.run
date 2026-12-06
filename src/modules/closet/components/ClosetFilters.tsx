@@ -255,10 +255,10 @@ function groupOptions(
 }
 
 /**
- * TYPE under the chosen group (R-33): All, then each type its pieces
- * have, with its count. GUESS (design 342, Design 409 #1651): it sits
- * under GROUP, and only once a group is chosen, since a type is a kind
- * within a group; a group with no typed piece has no TYPE at all.
+ * TYPE under the chosen group (R-33): All, then each type its pieces have,
+ * with its count. Design 409 (#1651, round 70): it sits directly under
+ * GROUP, before WORKS AT, and only once a group is chosen, since a type is
+ * a kind within a group; a group with no typed piece has no TYPE at all.
  */
 function typeOptions(
   search: ClosetSearch,

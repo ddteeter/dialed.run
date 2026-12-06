@@ -9,11 +9,11 @@ import type { PerformanceSummary } from "./service";
  * them."* A run counts once it has a verdict: a share of runs nobody
  * judged says nothing.
  *
- * GUESS (design 342, Design 408 #1650): a tie for the top share gives no
- * MOST DIALED, since the board says "the one piece"; a piece never dialed
- * is never MOST DIALED; a retired piece wears neither badge, as it is
- * already out of the rotation; and a piece RETIRE? names is not also
- * MOST DIALED.
+ * Design 408 (#1650, round 70, as design 342 guessed): a tie for the top
+ * share gives no MOST DIALED, since the board says "the one piece"; a piece
+ * never dialed is never MOST DIALED; a retired piece wears neither badge,
+ * as it is already out of the rotation; and a piece RETIRE? names is not
+ * also MOST DIALED.
  */
 
 /**
@@ -92,8 +92,9 @@ export function tileBadges(
  * share first, then the more judged runs, which puts a piece judged a few
  * times before one never judged. Equal pieces keep the order they came in.
  *
- * GUESS (design 342, Design 408 #1650): one piece dialed once is not
- * ranked over one dialed 9 times in 10, so the badge's floor leads.
+ * Design 408 (#1650, round 70, as design 342 guessed): one piece
+ * dialed once is not ranked over one dialed 9 times in 10, so the
+ * badge's floor leads.
  */
 export function compareMostDialed(
   a: PerformanceSummary | undefined,

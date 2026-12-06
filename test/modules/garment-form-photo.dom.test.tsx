@@ -944,7 +944,7 @@ describe("GarmentForm: editing a garment that has a photo", () => {
 The edit route's band, reduced to what the form decides: where it goes and what it is handed.
 */
 const refusedBand: NonNullable<Photo["refusedBand"]> = (refusal) => (
-  <div data-part="kept-band">{`Photo removed: ${refusal.reason}`}</div>
+  <div data-part="kept-band">{`Photo not changed: ${refusal.reason}`}</div>
 );
 
 function keptBand(): HTMLElement | null {
@@ -970,7 +970,7 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
 
     await waitFor(() => {
       expect(keptBand()).toHaveTextContent(
-        "Photo removed: Photo file is empty.",
+        "Photo not changed: Photo file is empty.",
       );
     });
     // Not round 26 #4's saved page: that is Add's.

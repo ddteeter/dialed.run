@@ -68,7 +68,7 @@ describe("tileBadges: MOST DIALED", () => {
   });
 
   it("goes to no one on a tie for the top share", () => {
-    // GUESS (Design 408): the board says "the one piece".
+    // Design 408 (round 70): the board says "the one piece".
     expect(
       tileBadges([judged("a", 4, 5), judged("b", 8, 10), judged("c", 3, 5)])
         .size,
@@ -136,7 +136,7 @@ describe("tileBadges: RETIRE?", () => {
   });
 
   it("is not also MOST DIALED, which goes to the best of the rest", () => {
-    // GUESS (Design 408): a piece RETIRE? names is never the one to wear.
+    // Design 408 (round 70): a piece RETIRE? names is never the one to wear.
     const badges = tileBadges([
       jacket({ warmCount: 4 }),
       piece("tee", { verdictCount: 5, dialedCount: 1, coldCount: 2 }),

@@ -10,9 +10,9 @@ import { HiddenSearch } from "./HiddenSearch";
  * Each order's words. The empty value is the grid's own order, and the
  * search holds no `sort` for it.
  *
- * GUESS (design 342, Design 408 #1650): the boards draw `SORT: MOST
- * DIALED ▾` and nothing else in the list. The other choice is the order
- * the grid already has, named for what it follows.
+ * Design 408 (#1650, round 70, as design 342 guessed): the boards draw
+ * `SORT: MOST DIALED ▾` and nothing else in the list. The other choice is
+ * the order the grid already has, named for what it follows.
  */
 const SORT_WORDS = {
   "": "Group",
