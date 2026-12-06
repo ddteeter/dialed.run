@@ -180,4 +180,27 @@ describe("the count the 15-verdict threshold reads", () => {
     expect(await ladderTotal(userId)).toBe(5);
     expect(score(request).verdictsSoFar).toBe(5);
   });
+
+  it("is the same right after a run, before its weather settles, and after (#1164)", async () => {
+    const userId = await aRunner();
+    await aLoggedRun({ userId, feelsLikeC: 9, kit: { verdict: 0 } });
+    await settled();
+    // A run just judged: its first hour is in the weather cache, and its
+    // copy in core is not written until every hour has settled (D-156).
+    await aLoggedRun({ userId, feelsLikeC: 3, kit: { verdict: -1 } });
+
+    const asked = { hourStart: NOW, conditions: AN_HOUR };
+    const before = await callRequestFor(userId, asked, NO_DROPS);
+
+    expect(before.history).toHaveLength(1);
+    expect(await ladderTotal(userId)).toBe(1);
+    expect(score(before).verdictsSoFar).toBe(1);
+
+    await settled();
+    const after = await callRequestFor(userId, asked, NO_DROPS);
+
+    expect(after.history).toHaveLength(2);
+    expect(await ladderTotal(userId)).toBe(2);
+    expect(score(after).verdictsSoFar).toBe(2);
+  });
 });

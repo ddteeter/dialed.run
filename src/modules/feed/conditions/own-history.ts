@@ -9,7 +9,8 @@ import { outfitEntries, runs } from "../../../db/schema-core";
  *
  * Three call sites had written it out identically, down to the same
  * `HISTORY_LIMIT = 200` declared three times: the profile, the attach
- * prefill, and the Call tab's ladder. They differed only in which columns
+ * prefill, and the Call tab's ladder, which now counts settled runs from
+ * core instead (#1164). They differed only in which columns
  * they named, so this returns the superset — one extra column apiece, off
  * the same index, against three copies of a `LIMIT` that has to agree.
  *

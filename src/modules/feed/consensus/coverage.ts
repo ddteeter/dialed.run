@@ -56,28 +56,26 @@ export interface CoverageTally {
 }
 
 /**
- * Count verdicts into bands.
- *
- * An entry lands in the band of the hour its verdict was *about*, not the
- * one its run began in — see `judgedFeelsLikeC`. Entries with no verdict,
- * or whose conditions never resolved, are not counted: the ladder measures
- * what the app has been told, and an unrated run has told it nothing.
+ * A verdict and the feel it was about, the pair a band counts.
  */
-export function tallyCoverage(
-  entries: readonly { runId: string; verdict: number | null }[],
-  observations: ReadonlyMap<string, Conditions>,
+export interface JudgedVerdict {
+  judgedFeelsLikeC: number;
+  verdict: number;
+}
+
+/**
+ * Count judged verdicts into bands: cold, dialed or warm in the band of
+ * the feel the verdict was about (`judgedFeelsLikeC`).
+ */
+export function tallyJudged(
+  judged: readonly JudgedVerdict[],
   unit: TempUnit,
 ): CoverageTally {
   const bands = new Map<number, CoverageBand>();
   let range: { min: number; max: number } | undefined;
 
-  for (const entry of entries) {
-    const { verdict } = entry;
-    if (verdict === null) continue;
-    const observation = observations.get(entry.runId);
-    if (!observation) continue;
-
-    const floor = bandFloorC(judgedFeelsLikeC(observation, verdict));
+  for (const { judgedFeelsLikeC: feel, verdict } of judged) {
+    const floor = bandFloorC(feel);
     const band = bands.get(floor) ?? emptyBand(floor, unit);
     if (verdict < 0) band.cold += 1;
     else if (verdict > 0) band.warm += 1;
@@ -89,6 +87,32 @@ export function tallyCoverage(
   }
 
   return { bands, range };
+}
+
+/**
+ * Count entries' verdicts into bands, from the weather cache's
+ * observations.
+ *
+ * An entry lands in the band of the hour its verdict was *about*, not the
+ * one its run began in — see `judgedFeelsLikeC`. Entries with no verdict,
+ * or whose conditions never resolved, are not counted: the ladder measures
+ * what the app has been told, and an unrated run has told it nothing.
+ */
+export function tallyCoverage(
+  entries: readonly { runId: string; verdict: number | null }[],
+  observations: ReadonlyMap<string, Conditions>,
+  unit: TempUnit,
+): CoverageTally {
+  const judged: JudgedVerdict[] = [];
+  for (const { runId, verdict } of entries) {
+    const observation = observations.get(runId);
+    if (verdict === null || observation === undefined) continue;
+    judged.push({
+      judgedFeelsLikeC: judgedFeelsLikeC(observation, verdict),
+      verdict,
+    });
+  }
+  return tallyJudged(judged, unit);
 }
 
 /**

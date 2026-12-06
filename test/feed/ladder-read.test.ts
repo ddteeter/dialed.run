@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { coreDb } from "../../src/env";
 import { coverageLadder } from "../../src/modules/feed/consensus";
+import { entryHalfStatement } from "../../src/modules/feed/conditions";
+import { queryCounts } from "../d1-spy";
 import {
   NOW,
   makeEntry,
@@ -9,12 +12,14 @@ import {
   makeRun,
   makeUser,
   resetTables,
+  syncRunConditions,
 } from "./helpers";
 
 /**
  * The ladder's read. What matters here and not in `ladder.test.ts` is the
  * **gaps**: a band a runner has skipped over must come back as an empty
- * band, because the Call tab exists to ask for it.
+ * band, because the Call tab exists to ask for it. And it counts what the
+ * Call counts: settled runs, from their copy in core (#1164).
  */
 beforeEach(async () => {
   await resetTables();
@@ -26,7 +31,7 @@ async function verdictAt(
   feelsLikeC: number,
   verdict: number,
   seq: number,
-): Promise<void> {
+): Promise<string> {
   // A distinct place per entry, so each lands on its own observation.
   const lat = 30 + seq / 100;
   const lng = 30 + seq / 100;
@@ -38,7 +43,7 @@ async function verdictAt(
     tempC: feelsLikeC,
     feelsLikeC,
   });
-  await makeEntry({
+  return makeEntry({
     userId,
     runId,
     audience: "runners",
@@ -46,6 +51,25 @@ async function verdictAt(
     itemIds: [item],
     verdict,
   });
+}
+
+/**
+ * A runner with `verdicts` settled dialed verdicts at 2 °C, and what their
+ * ladder asked to be read.
+ */
+async function ladderOfSettled(verdicts: number) {
+  await resetTables();
+  const userId = await makeUser();
+  const item = await makeItem({ userId, category: "top" });
+  for (let seq = 1; seq <= verdicts; seq += 1) {
+    await verdictAt(userId, item, 2, 0, seq);
+  }
+  await syncRunConditions();
+  let bands: Awaited<ReturnType<typeof coverageLadder>> = [];
+  const counts = await queryCounts(async () => {
+    bands = await coverageLadder(userId);
+  });
+  return { counts, bands };
 }
 
 describe("coverageLadder", () => {
@@ -60,6 +84,7 @@ describe("coverageLadder", () => {
     const item = await makeItem({ userId, category: "top" });
     await verdictAt(userId, item, 2, 0, 1);
     await verdictAt(userId, item, 12, 0, 2);
+    await syncRunConditions();
 
     const bands = await coverageLadder(userId);
 
@@ -80,6 +105,7 @@ describe("coverageLadder", () => {
     const item = await makeItem({ userId, category: "top" });
     await verdictAt(userId, item, 2, -1, 1);
     await verdictAt(userId, item, 3, 0, 2);
+    await syncRunConditions();
 
     const [band] = await coverageLadder(userId);
 
@@ -107,6 +133,7 @@ describe("coverageLadder", () => {
       feelsLikeC: 2,
     });
     await makeEntry({ userId, runId, createdAt: NOW, itemIds: [item] });
+    await syncRunConditions();
 
     expect(await coverageLadder(userId)).toStrictEqual([]);
   });
@@ -116,7 +143,48 @@ describe("coverageLadder", () => {
     const theirs = await makeUser();
     const item = await makeItem({ userId: theirs, category: "top" });
     await verdictAt(theirs, item, 2, 0, 1);
+    await syncRunConditions();
 
     expect(await coverageLadder(mine)).toStrictEqual([]);
+  });
+
+  it("counts a run once its weather has settled into core, not when its first hour is cached", async () => {
+    const userId = await makeUser();
+    const item = await makeItem({ userId, category: "top" });
+    const entryId = await verdictAt(userId, item, 2, 0, 1);
+    // Saving the kit writes the entry's half of the copy; the weather's
+    // half comes when every hour of the run has settled (D-156).
+    await entryHalfStatement(coreDb(), entryId);
+
+    expect(await coverageLadder(userId)).toStrictEqual([]);
+
+    await syncRunConditions();
+
+    expect(await coverageLadder(userId)).toMatchObject([
+      { bandFloorC: 0, cold: 0, dialed: 1, warm: 0 },
+    ]);
+  });
+
+  it("asks one statement of a runner with nothing counted, and never the weather", async () => {
+    const userId = await makeUser();
+
+    const counts = await queryCounts(async () => {
+      expect(await coverageLadder(userId)).toStrictEqual([]);
+    });
+
+    expect(counts.core).toBe(1);
+    expect(counts.weather).toBe(0);
+  });
+
+  it("asks the same two statements for 1 settled verdict or 25, and never the weather", async () => {
+    const one = await ladderOfSettled(1);
+    const twentyFive = await ladderOfSettled(25);
+
+    expect(one.bands).toMatchObject([{ bandFloorC: 0, dialed: 1 }]);
+    expect(twentyFive.bands).toMatchObject([{ bandFloorC: 0, dialed: 25 }]);
+    // The runner's counted copies, then their units.
+    expect(one.counts.core).toBe(2);
+    expect(twentyFive.counts.core).toBe(2);
+    expect(twentyFive.counts.weather).toBe(0);
   });
 });

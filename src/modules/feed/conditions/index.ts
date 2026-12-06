@@ -11,6 +11,7 @@ export {
   type NowReading,
 } from "./conditions";
 export { countOf, countWhere } from "./count-where";
+export { countedConditionsOf } from "./counted";
 export { outfitEntriesSelect } from "./entries-query";
 export { garmentNamesByIds } from "./garment-names";
 export { recentOwnEntries } from "./own-history";
