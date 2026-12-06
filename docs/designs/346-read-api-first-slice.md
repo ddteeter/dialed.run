@@ -775,39 +775,34 @@ Each owner step is also a `kind:owner-question` issue in Needs owner.
 
 ## Open for the coordinator
 
-1. **The recovery flows' emails.** The owner named the emails of the
-   password change, reset and sign-out-everywhere screens; only a reset
-   sends one today (`reset_password`). _Recommend:_ the reset email lists
-   the live tokens (above), and Change password and Sign out everywhere,
-   both signed-in actions, show the list on screen, with no new email
-   kinds. Confirm with the owner, or add `password_changed` and
-   `signed_out_everywhere` notices as their own small change.
-2. **`sky`.** The owner's "band and verdict" leaves the sky out, the
-   runner's own pick on a manual band included. _Recommend:_ leave it out
-   of v1; it can come back as an optional field.
-3. **D-144 for an observed band.** An `observed` band derives from the
-   weather provider's feels-like, though no reading leaves. _Recommend:_
-   the v1 contract asks a caller that shows bands to carry D-144's credit
-   line, with no field for it. The owner's call, since D-144 is his.
-4. **The CI e2e secret.** The journey's mint step needs `API_TOKEN_SECRET`
-   in the `.dev.vars` CI writes, which `.github/workflows/ci.yml` builds
-   (human-managed). _Recommend:_ ask the owner for a grant to add one
-   CI-only line there in PR 3, under PR 3's label, as `UNSUBSCRIBE_SECRET`'s
-   is.
+Settled by the owner, 2026-12-06 (recorded on #438):
+
+1. **The recovery flows' emails.** The reset email (`reset_password`) lists
+   the live tokens; Change password and Sign out everywhere show the list on
+   screen. No new email kinds.
+2. **`sky`.** Left out of v1; it can come back as an optional field.
+3. **D-144 for an observed band.** The v1 contract asks a caller that shows
+   bands to carry D-144's credit line. Each band says whether it is
+   `observed` or `manual`; there is no credit field.
+4. **The CI e2e secret.** Granted: PR 3 adds one CI-only
+   `API_TOKEN_SECRET` line to the `.dev.vars` step in
+   `.github/workflows/ci.yml`, as `UNSUBSCRIBE_SECRET`'s is, under PR 3's
+   `owner-approved` label.
 5. **`ci.yml`'s promote comment.** It says `triggers deploy` applies crons;
-   it also attaches routes and custom domains. _Recommend:_ the owner
-   corrects it when next in that file; PR 2 corrects
-   `docs/ops/gradual-deploy.md`.
-6. **Copy for Design 411 (#1655).** New since the first ask: the scope
-   choice and its labels, the proof field, the email's fixed first lines,
-   the recovery screens' token lists, `ACCOUNT_UNAVAILABLE`'s title, and a
-   line in the reopen email (`account_reopened`) that the runner's tokens
-   work again. _Recommend:_ add them to the #1655 comment before PR 3.
-7. **Where the Account row sits.** Round 30 put tokens "below Strava";
+   it also attaches routes and custom domains. The owner corrects it when
+   next in that file; PR 2 corrects `docs/ops/gradual-deploy.md`.
+6. **Copy for Design 411 (#1655).** The new strings (the scope choice and
+   its labels, the proof field, the email's fixed first lines, the recovery
+   screens' token lists, `ACCOUNT_UNAVAILABLE`'s title, and the reopen
+   email's line that tokens work again) are added to #1655.
+
+Still open:
+
+1. **Where the Account row sits.** Round 30 put tokens "below Strava";
    Strava has since moved to Settings' Connections row. _Recommend:_ a
    row on Account opening the `tokens` section, asked in the #1655
    comment.
-8. **Overlap.** PR 3 touches `account`, `onboarding`, `email`, `ops`;
+2. **Overlap.** PR 3 touches `account`, `onboarding`, `email`, `ops`;
    PR 4 touches `auth` components, `account/verification` and
    `feed/public-web`; PR 5 touches `runs/run-conditions.ts` and
    `lib/contracts/temperature.ts`; PR 2 touches `server.ts` and
