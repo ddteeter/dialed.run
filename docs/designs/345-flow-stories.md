@@ -2,57 +2,29 @@
 
 ## Problem
 
-The diagram audits (skill `diagram-audit`) of four flows listed where each
-story in `docs/diagrams/flows/` says something the code does not do, or
-leaves out something it does. A story is a claim about the code, and a
-reader trusts it in place of reading the code, so each difference is a
-wrong answer waiting for that reader. This lane makes each story say what
-the code does on `main` today.
+Diagram audits listed where the stories of four flows in
+`docs/diagrams/flows/` (export, outbox, feed, public-photos) differ from the
+code. A reader trusts a story in place of the code, so each is a wrong
+answer waiting. This lane makes each story say what `main` does.
 
 ## Approach
 
-Docs only: the four `.c4` files below and nothing in `src/`. Each
-difference is re-read against `main` before it is changed (an audit is a
-snapshot, and the code may have moved since), then resolved one of three
-ways:
-
-- **Story fixed** (the default): the label, the note or the source comment
-  says what the code does, in the audit's words where they still hold.
-- **Already true**: the code changed and the story now agrees. Said in the
-  table, no edit.
-- **Code is wrong**: the story keeps describing the code, and an issue in
-  the code's area names the problem (PR's Deferred section). This lane
-  changes no code, code comments included: a comment an audit says is
-  imprecise is listed in an issue for the lane that owns its file.
-
-| flow file          | views                                                    | issues                     |
-| ------------------ | -------------------------------------------------------- | -------------------------- |
-| `export.c4`        | `exportStory`, `exportRecovery`                          | #996, #1217, #997, #1218   |
-| `outbox.c4`        | `outboxStory`, `outboxRecovery`                          | #998, #1221, #999, #1222   |
-| `feed.c4`          | `followingStory`, `consensusStory`                       | #1000, #1555, #1001, #1556 |
-| `public-photos.c4` | `publicPhotosStory`, `publicPhotosWithdraw`, `…Recovery` | #1630, #1631, #1632        |
-
-`feed.c4` is re-read after #1643 merges, which changes the consensus and
-`feed/following/profiles.ts`.
-
-A story past fourteen steps moves a part into a sub-story (skill
-`architecture-diagrams`). Each new step carries a `// source:` comment that
-`test/architecture/diagram-sources.node.test.ts` resolves.
+Docs only: four `.c4` files and `model.c4`. Each difference is re-read
+against `main` (c76943d29; `feed.c4` again after #1643), then: the story is
+fixed (the default, in the audit's words where they hold); or it is already
+true; or the code is wrong, and an issue in the code's area says so. No code
+changes, comments included. Past fourteen steps a part moves to a
+sub-story; every step keeps a resolving `// source:`.
 
 ## Contract touches
 
-- Schema changes needed: **none**
-- New route files: none
-- New bindings/queues/crons: **none**
-- Screens implemented: none. A new element for the feed's photo route
-  (#1000 D10) goes in `model.c4` beside the feed's other entry points.
+None: no schema, routes, bindings or screens. Two `model.c4` elements: the
+feed's photo route and its compact Conditions line (#1000 D10, #1555 D2).
 
 ## Test plan
 
-- `npm run diagrams:check` (validate with no warnings, formatting).
-- `test/architecture/diagram-sources.node.test.ts` (every new cite resolves).
-- Each changed view rendered to PNG (sequence layout for the recovery
-  views) and read; `npm run diagrams:record` for the PR video.
+`npm run diagrams:check`; `diagram-sources.node.test.ts`; each view
+rendered and read; `npm run diagrams:record` for the PR.
 
 ## Issues
 
@@ -63,9 +35,7 @@ A story past fourteen steps moves a part into a sub-story (skill
 
 ## Resolutions
 
-Every difference was re-read against `main` at c76943d29; none was the code
-being wrong where the story would have been right. "Story" means the story
-now says what the code does.
+"Story": the story now says what the code does.
 
 - **`exportStory`** (#996 D2, D3, D7, D8; #1217 D7, D10, D11): story. 14 steps, unchanged;
   D3 names both buckets in one step to stay at 14.
@@ -95,4 +65,4 @@ now says what the code does.
 
 ## Open questions
 
-None yet.
+None.
