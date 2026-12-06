@@ -89,6 +89,10 @@ model {
       technology 'in the request: one attempt, the runner is waiting'
       description 'Reads what other runners wore in the conditions at a place'
     }
+    compactQuery = inRequest 'compactConditionsQuery' {
+      technology 'in the request: one attempt, nobody waits'
+      description 'The Following feed\'s compact line: the consensus at the runner\'s saved place, or nothing'
+    }
     // A public kit's photos: a verdict on a PUBLIC kit copies its photos out.
     verdict = inRequest 'submitVerdictAction' {
       technology 'in the request: one attempt, the runner is waiting'
@@ -216,6 +220,10 @@ model {
     }
   }
   extend cf.app.feed.entries {
+    photo = inRequest 'GET /feed/photo/{key}' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'A kit photo\'s bytes, for a viewer who may see it; not found otherwise'
+    }
     reviewPhoto = inRequest 'GET /desk/review-photo/{key}' {
       technology 'in the request: one attempt, the operator is waiting'
       description 'The bytes of a photo in Review, for an operator only'
@@ -324,6 +332,11 @@ model {
   cf.app.feed.followingQuery -> cf.app.feed.following 'asks for a page'
   cf.app.feed.following -> cf.coreDb 'reads the page and what it shows'
   cf.app.feed.following -> cf.app.weather 'reads each run\'s observation'
+  runner -> cf.app.feed.compactQuery 'asks for the compact line'
+  cf.app.feed.compactQuery -> cf.app.feed.consensus 'runs the consensus at the saved place'
+  runner -> cf.app.feed.entries.photo 'asks for a card\'s photo'
+  cf.app.feed.entries.photo -> cf.coreDb 'checks the viewer may see it'
+  cf.app.feed.entries.photo -> cf.mediaBucket 'reads the photo\'s bytes'
 
   runner -> cf.app.feed.conditionsQuery 'opens Conditions at a place'
   cf.app.feed.conditionsQuery -> cf.app.feed.consensus 'asks for the consensus'

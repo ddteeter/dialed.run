@@ -15,20 +15,24 @@ views {
         description 'Run files under imports/, export ZIPs under exports/'
       }
 
-    // source: src/modules/account/functions.ts requestExportFn; src/modules/account/data/data-exports.ts requestExport, canRequest, exportHistory, FAILED_EXPORTS_PER_DAY; src/lib/contracts/data-export.ts EXPORT_EVERY_S
+    // source: src/modules/account/functions.ts requestExportFn, requireUserIdBeforeTerms; src/modules/account/data/data-exports.ts requestExport, canRequest, exportHistory, FAILED_EXPORTS_PER_DAY; src/lib/contracts/data-export.ts EXPORT_EVERY_S
     runner -> cf.app.account.request 'asks for a copy, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** A repeat of the key answers what the first request made.
 
+        Signed in, but before the terms (D-95): a copy of their data never waits on new terms.
+
         One export a day: after a failure, one more at once; after a second failure in a day, the next waits for the day. Never while one is under way, and otherwise a day after the last.
       '''
     }
-    // source: src/modules/account/data/data-exports.ts requestExport, newLinkToken; src/db/schema-core.ts dataExports, data_exports_idempotency, data_exports_in_flight
+    // source: src/modules/account/data/data-exports.ts requestExport, newLinkToken; src/db/schema-core.ts dataExports, data_exports_idempotency, data_exports_in_flight; src/modules/account/data/components/ExportRow.tsx ExportRow, useControlAction, rotate (Not started)
     cf.app.account.request -> cf.coreDb 'inserts the export row: pending, with its link token' {
       notes '''
         **Guard: two unique indexes**, the key and one export in flight a runner. Two requests that race past the reads make one row, and the second reads back the first\'s.
 
         **This row is the recovery marker.** From here on, `pending` means the export is still owed.
+
+        **If the request fails** at or before the insert: nothing is owed, and a Not started band under the row offers Try again. The key is replaced only after a success, so the retry repeats the same key.
       '''
     }
     // source: src/modules/account/data/data-exports.ts requestExport (effects.queue.send, account-export-send); src/modules/account/data/export-queue.ts exportsQueueMessageSchema
@@ -65,19 +69,21 @@ views {
         A `building` row is claimable again, so a redelivery after a crash rebuilds it. Every claim has its own id, and only the build still holding it can finish.
       '''
     }
-    // source: src/modules/account/export-build/export-build.ts buildExport, storedSizesOf, sizesUnder, isPastCaps, EXPORT_CAPS; src/lib/sql/r2-pages.ts listedPages
-    cf.app.account.exportBuild.consumer -> cf.mediaBucket 'lists the runner\'s photos, with their sizes, and counts their runs and garments' {
+    // source: src/modules/account/export-build/export-build.ts buildExport, storedSizesOf (deps.media, deps.imports, importFilePrefix), sizesUnder, isPastCaps, EXPORT_CAPS; src/lib/sql/r2-pages.ts listedPages
+    cf.app.account.exportBuild.consumer -> cf.mediaBucket 'lists the runner\'s photos here and their run files in the imports bucket, with their sizes, and counts their runs and garments' {
       notes '''
-        And their run files under `imports/`. The sizes give the ZIP its length before a byte is written, which R2 needs to take a stream.
+        The photos are in the media bucket, the run files under `imports/` in the imports bucket. The sizes give the ZIP its length before a byte is written, which R2 needs to take a stream.
 
         **Bounded.** Before anything is read for the ZIP: past 5,000 runs, 5,000 garments or 4 GiB of listed files, nothing is built.
       '''
     }
     opt 'the export is past a cap' {
-      // source: src/modules/account/export-build/export-build.ts buildExport (mine, too-large)
+      // source: src/modules/account/export-build/export-build.ts buildExport (mine, too-large); src/modules/account/data/data-exports.ts rowState, canRequest; src/lib/contracts/data-export.ts EXPORT_EVERY_S
       cf.app.account.exportBuild.consumer -> cf.coreDb 'marks it too large, under its claim, and ends the job' {
         notes '''
-          **Guard: the claim.** Only the build still holding it writes the status. The job is acknowledged: no retry and no report. The runner\'s row says a copy will be made by hand and emailed, and the daily digest names the runner.
+          **Guard: the claim.** Only the build still holding it writes the status. The job is acknowledged: no retry and no report. The daily digest names the runner.
+
+          For the day after the request the runner\'s row says a copy will be made by hand and emailed; after that it offers a new copy, which is measured again.
         '''
         navigateTo exportRecovery
       }
@@ -98,12 +104,14 @@ views {
         **If a file went missing since the listing:** its bytes are written as zeros so the upload ends at its promised length, then the ZIP is deleted and the build throws. The queue retries it.
       '''
     }
-    // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied); src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
+    // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied), exportKeyFor; src/lib/sql/queue-batch.ts consumeEach (message.retry); src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
     cf.app.account.exportBuild.consumer -> cf.coreDb 'marks it ready for 7 days, and owes the email, in one batch' {
       notes '''
         **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, and the email is owed only if it did, so one export sends one email.
 
         **If the claim was taken over,** or the row failed or went while this built: nothing is owed, and the build deletes the ZIP it wrote.
+
+        **If the batch fails:** the queue retries and the next build claims afresh. This build\'s ZIP is left behind, and only the `exports/` bucket rule (or an account purge) removes it.
       '''
     }
     // source: src/modules/account/export-build/export-build.ts buildExport (deps.settle), liveBuildDeps; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/outbox/outbox.ts settleOutbox
@@ -115,10 +123,12 @@ views {
       '''
       navigateTo exportRecovery
     }
-    // source: src/routes/account/export.$token.ts Route; src/modules/account/data/data-exports.ts exportFileResponse, DEAD_LINK_PAGE
-    runner -> cf.app.account.data.download 'opens the email\'s download link' {
+    // source: src/routes/account/export.$token.ts Route; src/modules/account/data/data-exports.ts exportFileResponse, DEAD_LINK_PAGE, ACCOUNT_PAGE, rowState, canRequest; src/modules/account/data/components/ExportRow.tsx ExportAction (Download); src/lib/contracts/data-export.ts EXPORT_EVERY_S, EXPORT_LINK_DAYS (7)
+    runner -> cf.app.account.data.download 'opens the email\'s download link, or Download on the export row' {
       notes '''
-        Only its owner, signed in, gets the file, and only until it expires. Any other link goes to the export row in Settings, which says the link is dead and offers what there is.
+        Only its owner, signed in, gets the file, and only until it expires. Signed out, the runner logs in and lands on the Settings row (a client navigation cannot land on a file). Any other link goes to the export row in Settings, which says the link is dead and offers what there is.
+
+        The row offers Download only for the day after the copy was asked for, whether or not the email arrived; the emailed link works for 7 days.
       '''
     }
     // source: src/modules/account/data/data-exports.ts exportFileResponse (bucket.get, private, no-store)
@@ -148,16 +158,20 @@ views {
       cf.exportsQueue -[async]-> cf.app.account.exportBuild.consumer 'delivers it, and the build starts'
     }
     catch 'the send fails, or the Worker dies mid-build' {
-      // source: src/modules/dispatch/scheduled.ts runCron, sweepExports; src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_STALL_S, EXPORT_LEASE_S, EXPORT_SWEEP_CAP (50)
+      // source: src/modules/dispatch/scheduled.ts runCron, sweepExports, runHourly, failuresOf; src/modules/account/export-build/export-sweep.ts sweepExports, expireExports, forgetFailures, resendStalled, EXPORT_STALL_S, EXPORT_LEASE_S, EXPORT_SWEEP_CAP (50)
       cf.app.cronHourly00 -[recovery]-> cf.coreDb 'finds exports pending past 15 minutes, or building past an hour' {
         notes '''
           Every hour on the hour. An hour is past any queue consumer\'s life, so a claim that old is a build that died. **Bounded.** At most 50 a firing, oldest first.
+
+          The sweep runs in three parts, in order: expire, forget failures, then re-send. **If it fails:** a throw from the expiry\'s claim or the failures\' read skips that hour\'s re-send. The firing\'s other steps still run, and its check-in closes as an error.
         '''
       }
-      // source: src/modules/account/export-build/export-sweep.ts resendStalled (account-export-resend)
+      // source: src/modules/account/export-build/export-sweep.ts resendStalled (account-export-resend); src/modules/account/export-build/export-build.ts buildExport (IN_FLIGHT, readied); src/modules/account/data/data-exports.ts IN_FLIGHT
       cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again' {
         notes '''
-          **Guard: the consumer claims before it works**, so a duplicate costs one delivery that does nothing. The firing\'s report counts what it re-sent.
+          **Guard: the consumer claims before it works.** A duplicate for an export already finished claims nothing and does nothing. One that arrives while a build is still running takes the claim over and builds a second ZIP from the start; the build it took the claim from finishes nothing and deletes what it wrote. One ready ZIP and one email still come of it.
+
+          The firing\'s report counts the exports it found stalled. **If a re-send fails:** it is reported with the export\'s and the runner\'s ids, the rest are still sent, and the next hour finds the row again.
         '''
       }
     }
@@ -183,6 +197,20 @@ views {
       // source: src/modules/account/data/data-exports.ts failExport (account export dead-lettered)
       cf.app.account.exportBuild.deadLetter -> sentry 'reports the export\'s and the runner\'s ids'
     }
+    opt 'the failed mark does not land' {
+      // source: src/lib/sql/queue-batch.ts deadLetterEach; src/server.ts queue (surface queue); wrangler.jsonc queues.consumers, max_retries (1 for dialed-exports-dlq, no dead_letter_queue)
+      cf.app.account.exportBuild.deadLetter -> sentry 'reports the throw, and the dead letter is retried once, then dropped' {
+        notes '''
+          **If it fails:** a throwing failed mark never reaches the acknowledgement. The error is reported and rethrown, the dead-letter queue retries it once, and with no dead-letter queue of its own the message is then dropped.
+        '''
+      }
+      // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S
+      cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again, once the lease lapses' {
+        notes '''
+          The row stays `building`, so the hourly sweep re-sends it once its one-hour lease has lapsed, and the export starts over.
+        '''
+      }
+    }
     opt 'an export was too large to build' {
       // source: src/modules/dispatch/scheduled.ts runDailyDigest (export-too-large); src/modules/account/export-build/export-sweep.ts checkTooLargeExports, EXPORT_SWEEP_CAP (50)
       cf.app.cronDaily1200 -> cf.coreDb 'finds the exports marked too large' {
@@ -194,26 +222,32 @@ views {
       cf.app.cronDaily1200 -> sentry 'names each runner in the digest, for a copy made by hand'
     }
     opt 'the email\'s fast path failed' {
-      // source: src/modules/dispatch/scheduled.ts drainOwedEmail, runCron; src/modules/ops/outbox/outbox.ts drainOutbox, OUTBOX_FAST_PATH_GRACE_S; src/modules/ops/owed-email/still-true.ts isExportLive
+      // source: src/modules/dispatch/scheduled.ts drainOwedEmail, runCron; src/modules/ops/outbox/outbox.ts drainOutbox, outboxRow, OUTBOX_FAST_PATH_GRACE_S; src/modules/account/export-build/export-build.ts liveBuildDeps (nowSeconds), buildExport (outboxInsertWhere); src/modules/ops/owed-email/still-true.ts isExportLive
       cf.app.cronHourly00 -[recovery]-> cf.app.ops.owedEmail 'drains the owed email' {
         notes '''
-          At quarter past, half past and on the hour, once the fast path\'s 15 minutes have passed. The outbox\'s own view walks the drain.
+          At quarter past, half past and on the hour, once 15 minutes have passed since the build began: the debt is dated with the clock the build read when it started, so a long build leaves less than 15 minutes before a drain may take the row. The outbox\'s own view walks the drain.
 
           **Guard: still true.** At the send it reads that the export is still ready and inside its week; one the sweep has taken settles unsent, so no email points at a dead link.
         '''
       }
     }
     opt 'a week passes' {
-      // source: src/modules/account/export-build/export-sweep.ts expireExports, forgetFailures, FINISHED_UNBUILT; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S
-      cf.app.cronHourly00 -> cf.coreDb 'claims ready exports past their 7 days, and failures and too-large exports a week old' {
+      // source: src/modules/account/export-build/export-sweep.ts expireExports, forgetFailures, FINISHED_UNBUILT, EXPORT_SWEEP_CAP (50); src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S
+      cf.app.cronHourly00 -> cf.coreDb 'claims ready exports past their 7 days, and reads failed and too-large exports requested over a week ago' {
         notes '''
+          The failures are read with no claim: `failed` and `too-large` are final, so nothing moves them meanwhile.
+
           A failed export can hold a whole ZIP: its last build\'s upload may have landed before its ready batch failed. So the claim\'s ZIP goes too.
+
+          **Bounded.** At most 50 expiries a firing, oldest first, and at most 50 failures and too-large exports.
         '''
       }
-      // source: src/modules/account/export-build/export-sweep.ts expireExports, forgetFailures (deps.bucket.delete, anomalies); wrangler.jsonc r2_buckets (prefix exports/, 8 days)
+      // source: src/modules/account/export-build/export-sweep.ts expireExports, forgetFailures (deleteKeys, zipKeysOf, anomalies), EXPORT_LEASE_S; src/lib/sql/r2-delete.ts deleteKeys; wrangler.jsonc r2_buckets (comment: prefix exports/, 8 days, D-85; the rule is set in the Cloudflare dashboard)
       cf.app.cronHourly00 -> cf.importsBucket 'deletes each ZIP, then its row' {
         notes '''
-          **If a delete fails:** the row stays, the firing\'s report says so, and the next hour tries again. Behind it, a bucket rule deletes anything under `exports/` after 8 days.
+          **If a delete fails:** the row stays and the firing\'s report says so. A failure is tried again next hour; an expiry is tried again once its one-hour claim has lapsed, the next firing or the one after.
+
+          Behind it, a bucket rule set in the Cloudflare dashboard deletes anything under `exports/` after 8 days.
         '''
       }
     }
