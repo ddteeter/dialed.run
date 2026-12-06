@@ -11,7 +11,7 @@
  * network.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -140,8 +140,20 @@ async function hosted(
     );
   }
   mkdirSync(tools.hostedCache, { recursive: true });
-  writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  writeWhole(file, Buffer.from(await response.arrayBuffer()));
   return file;
+}
+
+/**
+ * Writes a render into the cache whole or not at all: into a sibling
+ * first, then renamed over its name. The cache serves any file it finds
+ * by name, so a run stopped mid-write must not leave a torn one there,
+ * and two runs rendering the same line must not interleave their bytes.
+ */
+function writeWhole(file: string, data: Uint8Array): void {
+  const partial = `${file}.${String(process.pid)}.partial`;
+  writeFileSync(partial, data);
+  renameSync(partial, file);
 }
 
 async function said(

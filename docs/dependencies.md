@@ -137,6 +137,23 @@ on it. Remove the override then. Each override has a line below, which
 the same test reads. An edit to `overrides` is package.json outside its
 dependency lists, so it needs the `owner-approved` label.
 
+- `@tailwindcss/typography` › `postcss-selector-parser`: the typography
+  plugin pins 6.0.10 exactly at its latest release; this moves it to the
+  current 6.1 patch (design 337). The built CSS is byte-identical.
+- `miniflare` › `sharp`: the alpha miniflare that
+  `@cloudflare/vitest-pool-workers` holds pins an exact sharp; this takes
+  it to the version the current miniflare already uses (design 337).
+  Goes with that alpha, when #502 moves the tests to
+  `@cloudflare/vitest-plugin`.
+- `miniflare` › `undici`: the same alpha miniflare pins an exact undici
+  7.x; as for sharp, the version the current miniflare uses (design 337).
+- `minimatch`: `@stryker-mutator/core`, `eslint-plugin-jsx-a11y-x` and
+  `eslint-plugin-sonarjs` take 10.x only; ESLint itself is on 11. One copy
+  of 11 for all of them (design 337).
+- `typed-rest-client` › `qs`: Stryker's dashboard client pins an exact
+  qs 6.15; this moves it within 6.x (design 337).
+- `ws`: `@cloudflare/vite-plugin` and both miniflare builds pin exact
+  8.x versions; one current 8.x copy for every dependent (design 337).
 - `vite-plus` › `@vitest/browser-playwright`:
   eslint-plugin-better-tailwindcss's optional oxlint peer drags in
   vite-plus, whose `@vitest/browser-playwright` peer conflicts with ours;

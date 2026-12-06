@@ -1,9 +1,23 @@
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { defineConfig } from "@playwright/test";
 
 import { garminStubPort, pointServerAtStub } from "./e2e/garmin/stub-origin";
+
+/** `.git`'s text when it is a file (a worktree's pointer to its gitdir),
+ *  or `undefined` when it is the gitdir itself. Read, not checked first:
+ *  reading a folder fails with EISDIR, which is the answer. */
+function gitPointerFile(dotGit: string): string | undefined {
+  try {
+    return readFileSync(dotGit, "utf8");
+  } catch (error: unknown) {
+    if (error instanceof Error && "code" in error && error.code === "EISDIR") {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 /** The checked-out branch, read from git's own files rather than the `git`
  *  binary (shelling out to a PATH lookup trips sonarjs/no-os-command-from-path).
@@ -12,10 +26,9 @@ import { garminStubPort, pointServerAtStub } from "./e2e/garmin/stub-origin";
 function currentBranch(): string | undefined {
   try {
     let gitDir = path.join(process.cwd(), ".git");
-    if (statSync(gitDir).isFile()) {
-      const pointer = /^gitdir: (?<dir>.+)$/mu.exec(
-        readFileSync(gitDir, "utf8"),
-      )?.groups?.dir;
+    const pointerFile = gitPointerFile(gitDir);
+    if (pointerFile !== undefined) {
+      const pointer = /^gitdir: (?<dir>.+)$/mu.exec(pointerFile)?.groups?.dir;
       if (pointer === undefined) return undefined;
       gitDir = path.resolve(path.dirname(gitDir), pointer.trim());
     }

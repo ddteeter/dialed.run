@@ -29,7 +29,7 @@
  * `check-bundle.ts`'s header gives.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import normalize from "normalize-package-data";
@@ -42,6 +42,8 @@ import {
   type Bundled,
   type ListedPiece,
 } from "../src/modules/account/terms/licence-text";
+
+import { readIfPresent } from "./read-if-present";
 
 const OUT = path.join("src", "modules", "account", "open-source-list.json");
 const REPORTS = ["client", "server"].map((environment) =>
@@ -143,10 +145,11 @@ function bundled(nodes: readonly InstalledNode[]): Bundled[] {
     nodes.map((node) => [`${String(node.name)}@${String(node.version)}`, node]),
   );
   const reported = REPORTS.flatMap((report) => {
-    if (!existsSync(report)) {
+    const text = readIfPresent(report);
+    if (text === undefined) {
       throw new Error(`${report} is missing: run this after \`vite build\``);
     }
-    return reportSchema.parse(readJson(report));
+    return reportSchema.parse(JSON.parse(text));
   });
   return [...reported, ...styled()].map((entry) => {
     const node = byKey.get(`${entry.name}@${entry.version}`);
@@ -275,7 +278,7 @@ const list = {
   licences: { ...licences, "OFL-1.1": fontLicenceText(fontLines) },
 };
 const written = `${JSON.stringify(list, undefined, 2)}\n`;
-const before = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
+const before = readIfPresent(OUT) ?? "";
 writeFileSync(OUT, written);
 console.log(
   `open-source list: ${String(packages.length)} packages shipped, ${String(list.tools.length)} tools, ${String(type.length)} type families`,
