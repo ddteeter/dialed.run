@@ -477,7 +477,7 @@
       },
       "rowsRead": {
         "p50": 18,
-        "max": 25
+        "max": 26
       }
     },
     "/feed/me": {
@@ -552,7 +552,7 @@
       },
       "rowsRead": {
         "p50": 20,
-        "max": 86
+        "max": 87
       }
     },
     "/how-it-works": {
@@ -1662,7 +1662,7 @@
       },
       "rowsRead": {
         "p50": 5,
-        "max": 29
+        "max": 28
       }
     },
     "serverFn:feed/bandSignalsQuery": {
@@ -1677,7 +1677,7 @@
       },
       "rowsRead": {
         "p50": 7,
-        "max": 25
+        "max": 26
       }
     },
     "serverFn:feed/changePiecesAction": {
@@ -1691,8 +1691,8 @@
         "max": 7
       },
       "rowsRead": {
-        "p50": 10,
-        "max": 10
+        "p50": 11,
+        "max": 11
       }
     },
     "serverFn:feed/compactConditionsQuery": {
@@ -1871,8 +1871,8 @@
         "max": 9
       },
       "rowsRead": {
-        "p50": 12,
-        "max": 12
+        "p50": 13,
+        "max": 13
       }
     },
     "serverFn:feed/prefillForRunQuery": {
