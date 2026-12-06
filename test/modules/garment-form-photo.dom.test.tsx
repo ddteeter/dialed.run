@@ -939,3 +939,109 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     expect(calls).toStrictEqual(["save", "upload"]);
   });
 });
+
+/**
+The edit route's band, reduced to what the form decides: where it goes and what it is handed.
+*/
+const refusedBand: NonNullable<Photo["refusedBand"]> = (refusal) => (
+  <div data-part="kept-band">{`Photo removed: ${refusal.reason}`}</div>
+);
+
+function keptBand(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-part='kept-band']");
+}
+
+describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
+  it("keeps the fields, and the band under the well says why, when a replacement is refused", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const { onSaved, save } = renderForm({
+      photo: {
+        stored: STORED,
+        refusedBand,
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
+    });
+
+    await user.upload(fileInput(), png());
+    expect(well()).toHaveAttribute("data-state", "filled");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent(
+        "Photo removed: Photo file is empty.",
+      );
+    });
+    // Not round 26 #4's saved page: that is Add's.
+    expect(screen.queryByText("Photo not added")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
+    expect(screen.getByLabelText(/Model \/ name/)).toHaveValue("Harrier");
+    // The band follows the well, before the submit.
+    expect(
+      well().compareDocumentPosition(keptBand() as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Garment saved, photo didn't. Try again?",
+      );
+    });
+    // The refused file is let go: the well shows the stored photo again.
+    expect(well().querySelector("img")).toHaveAttribute("src", STORED.url);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a file the connection lost, and Save sends it again and moves on", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const upload = vi
+      .fn<Upload>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true });
+    const { onSaved } = renderForm({
+      photo: { stored: STORED, refusedBand, upload },
+    });
+
+    await user.upload(fileInput(), png("kit.png"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent("Your connection dropped.");
+    });
+    expect(well().querySelector("img")).toHaveAttribute("src", "blob:1");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledWith({ id: "01SAVED" });
+    });
+    expect(keptBand()).toBeNull();
+    expect(upload).toHaveBeenCalledTimes(2);
+    const retried = upload.mock.calls[1]?.[0].data;
+    expect((retried?.get("photo") as File | null)?.name).toBe("kit.png");
+  });
+
+  it("takes the band away once another photo is picked", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    renderForm({
+      photo: {
+        stored: STORED,
+        refusedBand,
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
+    });
+
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).not.toBeNull();
+    });
+
+    await user.upload(fileInput(), png("other.png"));
+
+    expect(keptBand()).toBeNull();
+  });
+});
