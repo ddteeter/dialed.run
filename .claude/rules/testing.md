@@ -24,7 +24,7 @@ place in `acceptance/`:
   touching D1, R2, queues and bindings. No DOM (only `renderToString`) and no
   real filesystem: read source as text with `import.meta.glob(…, { query:
 "?raw" })` — but **a `.css` file comes back as an empty string**, so a test
-  that reads CSS goes in `ui` and uses `node:fs` (`test/ui/tokens.dom.test.tsx`).
+  that reads CSS uses `node:fs`, in `ui` or `node` as the next two say.
 - **`ui`** (`*.dom.test.tsx`) — happy-dom + `@testing-library/react`, for
   component _behaviour_. **It has a real canvas and a real `<dialog>` — read
   `test/dom-setup.ts` before stubbing either.** That file installs a
@@ -36,8 +36,14 @@ place in `acceptance/`:
   `pretest`) to stage that WASM first.
 - **`node`** (`*.node.test.ts`) — plain Node, no DOM and no setup file, for
   a test whose library needs Node or the disk and so cannot load in
-  workerd (the diagram generator's TypeScript reader, LikeC4's parser).
-  Not for a component: that is `ui`.
+  workerd (the diagram generator's TypeScript reader, LikeC4's parser),
+  and for a test that reads files and renders nothing: a copy pinned to
+  the tokens it copies (`test/email/palette.node.test.ts`), a static file
+  pinned to the Worker (`test/ops/static-headers.node.test.ts`). Not for
+  a component: that is `ui`. **A test of the UI's own contract stays in
+  `ui`** even when it renders nothing (tokens, motion, contrast,
+  accessibility CSS: `test/ui/tokens.dom.test.tsx`), beside the screens
+  it holds (owner, 2026-11-16; #821).
 - **`acceptance`** (`acceptance/hosts/**/*.host.ts`) — #1039's shared
   acceptance specs (design 282), run in the workers pool against the
   in-process API driver, shuffled, and left out of Stryker's run. Write

@@ -7,13 +7,13 @@ import { OG_PALETTE } from "../../src/modules/ops/public-web/og/palette";
 /**
  * The share card's literal colours, pinned to the tokens they copy.
  *
- * In the ui project rather than beside the other card tests because this
- * reads `tokens.css` off disk, which the workers pool cannot, and a bare
- * `?raw` CSS import is claimed by the CSS pipeline first.
+ * In the node project rather than beside the other card tests because
+ * this reads `tokens.css` off disk, which the workers pool cannot (a bare
+ * `?raw` CSS import is claimed by the CSS pipeline first), and renders
+ * nothing (#821).
  */
 
-// From the repo root, where vitest runs: `import.meta.url` is not a file
-// URL in every run of the ui project.
+// From the repo root, where vitest runs.
 const tokens = readFileSync("src/ui/tokens.css", "utf8");
 
 function valueOf(css: string, token: string): string | undefined {

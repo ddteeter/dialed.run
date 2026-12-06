@@ -11,8 +11,8 @@ import { SITE_META } from "../../src/modules/ops/public-web/og/site-head";
  * of the `--night-run` token (the icon tile's ink), so both are pinned to
  * `tokens.css` here rather than trusted.
  *
- * In the ui project because it reads files off disk, from the repo root
- * where vitest runs.
+ * In the node project because it reads files off disk, from the repo root
+ * where vitest runs, and renders nothing (#821).
  */
 
 function nightRun(): string {

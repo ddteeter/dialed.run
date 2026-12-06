@@ -4,7 +4,7 @@
  *
  * **A copy, pinned**, as the share card's is (`ops/public-web/og/palette.ts`): each
  * value is a light-column role from `src/ui/tokens.css`, and
- * `test/email/palette.dom.test.tsx` reads that file and fails if any value
+ * `test/email/palette.node.test.ts` reads that file and fails if any value
  * here drifts from it. Emails are drawn on paper (round 26, "THE EMAILS").
  */
 export const EMAIL_PALETTE = {
