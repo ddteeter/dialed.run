@@ -43,8 +43,45 @@ async function cruiseOurFiles(): Promise<readonly IModule[]> {
 }
 
 /**
-Whether a file calls `import.meta.glob` for modules, not for `?raw` text.
-Its keys are files the resolver never sees, loaded and run.
+A glob that ends in an extension code does not have, such as
+`**\/*.txt`: it matches data, never a module that runs (design 360).
+*/
+const DATA_GLOB = /\.[A-Za-z0-9]+$/u;
+
+/**
+The patterns an `import.meta.glob` call is given, when they are written
+as string literals, one or an array of them.
+*/
+function globPatterns(call: ts.CallExpression): string[] | undefined {
+  const [first] = call.arguments;
+  if (first === undefined) return undefined;
+  if (ts.isStringLiteralLike(first)) return [first.text];
+  if (!ts.isArrayLiteralExpression(first)) return undefined;
+  const patterns = first.elements.filter((element) =>
+    ts.isStringLiteralLike(element),
+  );
+  return patterns.length === first.elements.length
+    ? patterns.map((element) => element.text)
+    : undefined;
+}
+
+/**
+Whether every pattern of the call matches only data files.
+*/
+function isDataOnly(call: ts.CallExpression): boolean {
+  const patterns = globPatterns(call);
+  return (
+    patterns
+      ?.filter((pattern) => !pattern.startsWith("!"))
+      .every((pattern) => DATA_GLOB.test(pattern) && !CODE.test(pattern)) ===
+    true
+  );
+}
+
+/**
+Whether a file calls `import.meta.glob` for modules, not for `?raw` text
+or for data files. Its keys are files the resolver never sees, loaded and
+run.
 */
 export function hasModuleGlob(path: string, text: string): boolean {
   const file = parse(path, text);
@@ -53,7 +90,8 @@ export function hasModuleGlob(path: string, text: string): boolean {
     if (
       ts.isCallExpression(node) &&
       node.expression.getText(file) === "import.meta.glob" &&
-      !node.getText(file).includes('"?raw"')
+      !node.getText(file).includes('"?raw"') &&
+      !isDataOnly(node)
     ) {
       isFound = true;
     }

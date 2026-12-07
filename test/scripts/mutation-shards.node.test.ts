@@ -684,6 +684,31 @@ describe("an import.meta.glob", () => {
     ).toBe(false);
     expect(hasModuleGlob("a.ts", 'import x from "./x";')).toBe(false);
   });
+
+  it("hides none when every pattern matches only data files (design 360)", () => {
+    expect(
+      hasModuleGlob("a.ts", 'const m = import.meta.glob("../e2e/**/*.txt");'),
+    ).toBe(false);
+    expect(
+      hasModuleGlob(
+        "a.ts",
+        'const m = import.meta.glob(["../a/*.json", "!../a/x.json"]);',
+      ),
+    ).toBe(false);
+  });
+
+  it("hides imports when any pattern can match code, or cannot be read", () => {
+    for (const call of [
+      'import.meta.glob(["../a/*.txt", "../b/*.ts"])',
+      'import.meta.glob("../a/*.{ts,tsx}")',
+      'import.meta.glob("../a/**")',
+      "import.meta.glob(patterns)",
+      'import.meta.glob(["../a/*.txt", pattern])',
+      "import.meta.glob()",
+    ]) {
+      expect(hasModuleGlob("a.ts", `const m = ${call};`)).toBe(true);
+    }
+  });
 });
 
 const CRUISE_MS = 120_000;

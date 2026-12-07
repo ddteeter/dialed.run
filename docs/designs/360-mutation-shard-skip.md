@@ -152,7 +152,12 @@ and its results go in the PR body.
 - `scripts/mutation-shards/coverage.ts`: each shard's report also says
   whether it has a static mutant and which test files it knows.
 - `scripts/mutation-shards/graph.ts`: the string literals of each file,
-  by file.
+  by file. An `import.meta.glob` whose patterns all end in an extension
+  code does not have (`e2e/transcripts/**/*.txt`) no longer marks its
+  file as hiding imports: it matches data, never a module. Before this,
+  `test/architecture/voiceover-script-transcripts.test.ts` counted as
+  importing every file, and with (c) and (f) every transcript snapshot
+  change kept every shard with a static mutant.
 - `scripts/mutation-shards/docs.ts`: the docs rule, which also names
   what a literal points at, for (f).
 - `scripts/mutation-shards.ts`: `--docs-only <changes>` prints `true` or
@@ -174,6 +179,8 @@ coverage and literals:
   `docs/deployment.md` runs (a test literal); `design/tokens.js` runs; a
   doc and a src file together run; an empty diff runs. One case per kind
   of literal: a folder, a glob, `../` and `?raw`.
+- the graph: a glob of data files hides no import; one with a code
+  pattern, or a pattern it cannot read, still does.
 - (c): a test that imports a static shard's file keeps it; the same test
   does not keep the shard without a static mutant; a test the graph
   cannot see keeps every static shard; a deleted test keeps every static
