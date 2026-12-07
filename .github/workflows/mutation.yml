@@ -247,8 +247,14 @@ jobs:
       contents: read
       # To find main's runs and download a shard's report from one.
       actions: read
+    # A push to main runs every shard cold, for hours, and at most 24 at
+    # once, so PR jobs (lint, tests, this matrix) still find runners in
+    # the account's 40 (owner, 2026-12-07; design 360). A PR is not capped:
+    # 256 is GitHub's limit on a matrix. On the two full runs before the
+    # cap, 24 at once moved main's run from about 3h35 to 4h.
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'push' && 24 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.scopes.outputs.list) }}
     steps:

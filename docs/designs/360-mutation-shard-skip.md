@@ -75,6 +75,11 @@ The `scopes` job emits the shards left. An empty list skips the
 matrix, and the required `Mutation` job counts `skipped` as a pass, as
 it already does.
 
+**Main runs at most 24 shards at once** (owner, 2026-12-07). Its cold
+run takes the account's 40 runners for hours, and PR jobs, lint
+included, queue behind it. A PR is not capped. On the two full main
+runs before the cap, 24 at once moves the run from about 3h35 to 4h.
+
 ## Why it is safe
 
 A skip must not hide a survivor that a full run would find (owner,
@@ -164,7 +169,9 @@ and its results go in the PR body.
   `false`.
 - `.github/workflows/mutation.yml`: the `scopes` job asks the docs
   question first, then chooses from the PR's own diff. It no longer adds
-  main's changes since its reports. Under the owner's grant for #1665.
+  main's changes since its reports. The `mutate` matrix takes
+  `max-parallel` 24 on a push to main, 256 (GitHub's matrix limit) on a
+  PR. Under the owner's grant for #1665.
 
 ## Contract touches
 

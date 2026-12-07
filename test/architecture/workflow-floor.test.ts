@@ -549,6 +549,12 @@ describe("the Mutation matrix", () => {
     );
   });
 
+  it("runs at most 24 shards at once on main, and a PR's uncapped (design 360)", () => {
+    expect(mutate).toContain(
+      "      max-parallel: ${{ github.event_name == 'push' && 24 || 256 }}\n",
+    );
+  });
+
   it("passes the gate when skipped, and fails it when a kept shard fails", () => {
     const gate = codeOf(jobIn(workflowNamed("mutation.yml"), "gate"));
     expect(gate).toContain("    needs: [scopes, mutate]\n    if: always()\n");
