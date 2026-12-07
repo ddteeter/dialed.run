@@ -23,7 +23,8 @@ On a PR, every shard is skipped when the PR's own diff
    `scripts`: not as the path, as a folder above it, or as a glob that
    matches it. Literals are read from the TypeScript AST, because comments
    cite docs everywhere. A bare word with no `/`, such as the label
-   `"docs"`, is not a path.
+   `"docs"`, is not a path. Neither is a fragment of glob syntax alone,
+   such as the `"**/"` a glob is built from.
 
 Anything else runs as today. The `scopes` job emits an empty list, the
 matrix is skipped, and the required `Mutation` job counts `skipped` as a
@@ -46,8 +47,8 @@ change. The skipped PR's result is main's, which main's push run
 measures.
 
 **The gap.** A path assembled at runtime from pieces
-(`path.join("docs", name)`, a bare `"docs"` passed to `readdirSync`) is
-not seen. No file does that today. If one is added and a docs PR then
+(`path.join("docs", name)`, a bare `"docs"` passed to `readdirSync`, a
+glob put together from fragments) is not seen. No file does that today. If one is added and a docs PR then
 hides a survivor, main's run reports it right after the merge, and opens
 "Mutation is red on main".
 
@@ -81,7 +82,9 @@ hand-built graph and literals:
 
 One case per kind of literal: a folder, a glob, `../` and `?raw`. One run
 on this repository: a design doc skips, and the legal texts don't.
-actionlint and zizmor pass on the workflow.
+`test/architecture/workflow-floor.test.ts` pins that the workflow asks
+first, on the PR's own diff, before main's reports. actionlint and
+zizmor pass on the workflow.
 
 ## Issues
 
