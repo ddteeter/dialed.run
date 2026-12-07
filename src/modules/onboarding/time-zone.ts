@@ -257,6 +257,8 @@ export async function runnerTimeZone(
   const ids = located.map((run) => ulidSchema.parse(run.id));
   const observed = await observationsForRuns(ids);
   const fromRuns = ids
+    // run-zone -- the runner's own zone, worked out from their latest
+    // located run: a place to live in, not the day of any one run
     .map((id) => observed.get(id)?.timeZone)
     .find((zone) => zone !== undefined);
   return fromRuns ?? "UTC";

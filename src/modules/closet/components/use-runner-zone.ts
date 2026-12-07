@@ -20,6 +20,8 @@ import { useEffect, useState } from "react";
 export function useRunnerZone(): string | undefined {
   const [zone, setZone] = useState<string | undefined>();
   useEffect(() => {
+    // run-zone -- a garment's retired day, not a run's: read on the
+    // device's clock until it reads the viewer's home zone (#1618)
     setZone(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   });
   return zone;

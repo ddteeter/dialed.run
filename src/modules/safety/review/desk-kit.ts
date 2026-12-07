@@ -38,7 +38,7 @@ import {
   type TempUnit,
 } from "../../../lib/contracts";
 import type { PrecipClass } from "../../../lib/contracts/temperature";
-import { isTimeZone } from "../../../lib/dates";
+import { runZoneOf } from "../../../lib/dates";
 import { conditionsForRuns } from "../../weather";
 import { requireAdmin } from "../rules";
 import { kitPiecesSelect } from "../rules";
@@ -216,6 +216,5 @@ async function runZone(
   } catch {
     // The zone only: the kit still opens, dated in the runner's zone.
   }
-  const zone = found.get(run.id)?.timeZone ?? runnerZone;
-  return isTimeZone(zone) ? zone : undefined;
+  return runZoneOf(found.get(run.id)?.timeZone, runnerZone);
 }
