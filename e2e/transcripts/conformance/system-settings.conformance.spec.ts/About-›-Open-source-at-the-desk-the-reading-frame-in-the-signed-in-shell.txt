@@ -950,7 +950,7 @@ end of region, Projects under the Unlicense
 region, Third-party notices
 heading, Third-party notices, level 2
 list
-listitem, level 1, position 1, set size 4
+listitem, level 1, position 1, set size 7
 heading, List of Dirty, Naughty, Obscene, and Otherwise Bad Words, level 3
 list
 listitem, level 2, position 1, set size 5
@@ -1079,8 +1079,8 @@ the
 list.
 end of listitem, level 2, position 5, set size 5
 end of list
-end of listitem, level 1, position 1, set size 4
-listitem, level 1, position 2, set size 4
+end of listitem, level 1, position 1, set size 7
+listitem, level 1, position 2, set size 7
 heading, Weather data, level 3
 list
 listitem, level 2, position 1, set size 2
@@ -1139,8 +1139,8 @@ primary
 location.
 end of listitem, level 2, position 2, set size 2
 end of list
-end of listitem, level 1, position 2, set size 4
-listitem, level 1, position 3, set size 4
+end of listitem, level 1, position 2, set size 7
+listitem, level 1, position 3, set size 7
 heading, Face detection model, level 3
 list
 listitem, level 2, position 1, set size 2
@@ -1209,8 +1209,8 @@ read
 #-#-#.
 end of listitem, level 2, position 2, set size 2
 end of list
-end of listitem, level 1, position 3, set size 4
-listitem, level 1, position 4, set size 4
+end of listitem, level 1, position 3, set size 7
+listitem, level 1, position 4, set size 7
 heading, Climate zones, level 3
 list
 listitem, level 2, position 1, set size 3
@@ -1331,35 +1331,171 @@ from
 it.
 end of listitem, level 2, position 3, set size 3
 end of list
-end of listitem, level 1, position 4, set size 4
-end of list
-end of region, Third-party notices
-region, Tools we build with
-heading, Tools we build with, level 2
-# packages
-paragraph
-We build and test dialed.run with these. None of them ships in the app, so each is credited by name and licence.
-end of paragraph
+end of listitem, level 1, position 4, set size 7
+listitem, level 1, position 5, set size 7
+heading, City names and places, level 3
 list
-listitem, level 1, position 1, set size 3
-link, @cloudflare/vite-plugin
-#.#.#
-MIT
-end of listitem, level 1, position 1, set size 3
-listitem, level 1, position 2, set size 3
-link, @cloudflare/vitest-pool-workers
-#.#.#
-MIT
-end of listitem, level 1, position 2, set size 3
-listitem, level 1, position 3, set size 3
-link, @eslint/js
-#.#.#
-MIT
-end of listitem, level 1, position 3, set size 3
+listitem, level 2, position 1, set size 5
+strong
+What:
+end of strong
+the
+cities
+Find
+offers
+when
+you
+type
+where
+you
+run:
+each
+city's
+name
+and
+other
+names,
+region,
+country,
+coordinates
+and
+population.
+end of listitem, level 2, position 1, set size 5
+listitem, level 2, position 2, set size 5
+strong
+Where:
+end of strong
+loaded
+into
+our
+weather
+database
+by
+code
+scripts/load-cities.ts
+end of code
+(##);
+not
+copied
+into
+this
+repository.
+end of listitem, level 2, position 2, set size 5
+listitem, level 2, position 3, set size 5
+strong
+Source:
+end of strong
+GeoNames,
+https://www.geonames.org/:
+the
+code
+cities#
+end of code
+,
+code
+admin#CodesASCII
+end of code
+and
+code
+countryInfo
+end of code
+files
+from
+https://download.geonames.org/export/dump/.
+end of listitem, level 2, position 3, set size 5
+listitem, level 2, position 4, set size 5
+strong
+Licence:
+end of strong
+Creative
+Commons
+Attribution
+#.#
+International
+(CC
+BY
+#.#),
+https://creativecommons.org/licenses/by/#.#/.
+end of listitem, level 2, position 4, set size 5
+listitem, level 2, position 5, set size 5
+strong
+Changes:
+end of strong
+of
+each
+city's
+other
+names,
+only
+those
+in
+the
+Latin
+alphabet
+are
+kept;
+names
+are
+matched
+without
+regard
+to
+accents
+or
+case;
+a
+US
+state
+is
+shown
+by
+its
+postal
+code.
+end of listitem, level 2, position 5, set size 5
 end of list
-button, Show all #, Tools we build with
-end of region, Tools we build with
-end of article
-end of main
-status
-end of document
+end of listitem, level 1, position 5, set size 7
+listitem, level 1, position 6, set size 7
+heading, Fonts on share cards, level 3
+list
+listitem, level 2, position 1, set size 6
+strong
+What:
+end of strong
+Noto
+Sans
+faces,
+which
+a
+share
+card
+draws
+text
+in
+when
+it
+is
+in
+a
+script
+our
+own
+fonts
+lack
+(Japanese,
+Korean,
+Chinese,
+Arabic,
+Hebrew,
+the
+scripts
+of
+India
+and
+South-East
+Asia,
+and
+others),
+and
+symbols.
+end of listitem, level 2, position 1, set size 6
