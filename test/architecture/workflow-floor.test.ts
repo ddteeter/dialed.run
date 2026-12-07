@@ -499,7 +499,7 @@ describe("the Mutation matrix", () => {
       'git diff -z --name-status --no-renames "origin/$BASE...HEAD" >"$changes"',
     );
     expect(scopes).toContain(
-      '              elif ! list=$(npx tsx scripts/mutation-shards.ts "$changes" "$reports"); then\n                echo "::warning::could not choose the shards from the diff; running every shard"\n                list=$(npx tsx scripts/mutation-shards.ts)\n',
+      '              if ! list=$(npx tsx scripts/mutation-shards.ts "$changes" "$reports"); then\n                echo "::warning::could not choose the shards from the diff; running every shard"\n                list=$(npx tsx scripts/mutation-shards.ts)\n',
     );
   });
 
@@ -526,9 +526,12 @@ describe("the Mutation matrix", () => {
     expect(scopes).toContain(
       '              if ! found=$(sh scripts/main-mutation-reports.sh "$DEPS" "$reports"); then\n                echo "::notice::could not list main\'s runs; every shard runs"\n',
     );
-    expect(scopes).toContain(
-      '                echo "::warning::could not read the commit main\'s reports measured; running every shard"\n                list=$(npx tsx scripts/mutation-shards.ts)\n',
-    );
+  });
+
+  it("chooses from the PR's own diff, not main's changes since its reports (design 360)", () => {
+    expect(scopes).not.toContain("measured");
+    expect(scopes).not.toContain("git merge-base");
+    expect(scopes.match(/git diff -z/gu)).toHaveLength(1);
   });
 
   it("skips the shards only when it is empty", () => {

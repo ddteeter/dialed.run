@@ -3,19 +3,29 @@
  * `stryker.conf.json`'s `mutate` array; a PR keeps the ones its diff can
  * affect, and a push to `main` keeps them all.
  *
- * A shard is kept when (a) a changed file is in its scope, (b) a changed
- * test is one main's report for the shard lists as covering or killing a
- * mutant, or (c) a changed file outside every scope is imported, through
- * any chain, by a file in its scope. (a) and (b) are what the shard's
- * `--incremental` run re-tests; (c) is the import a report cannot see. A
- * shard with no report to read is kept. Every shard is kept when the diff
- * touches what every shard runs on, or when the graph cannot answer.
+ * The changes are the PR's own diff (design 360). A shard is kept when
+ * (a) a changed file is in its scope; (b) a changed test is one main's
+ * report for the shard lists as covering or killing a mutant; (c) the
+ * shard has a static mutant and a changed test imports one of its files,
+ * through any chain; (d) a changed test its report does not know imports
+ * one of its files; or (e) a changed file outside every scope is
+ * imported, through any chain, by a file in its scope. (f) A changed file
+ * that is not code and that a string literal names counts as a change to
+ * the file that names it. (a) and (b) are what the shard's `--incremental`
+ * run re-tests; (c) is the module-load code per-test coverage cannot
+ * place; (d) is a test newer than the report; (e) is the import a report
+ * cannot see. A shard with no report to read is kept. Every shard is kept
+ * when the diff touches what every shard runs on, or when the graph
+ * cannot answer.
  *
- * Pure: the changed files, the import graph and the reports' coverage in,
- * the shards out. The graph is read in `graph.ts`, the coverage in
- * `coverage.ts`, and the CLI is `scripts/mutation-shards.ts`.
+ * Pure: the changed files, the import graph, the reports' coverage and
+ * the named paths in, the shards out. The graph and the literals are read
+ * in `graph.ts`, the coverage in `coverage.ts`, and the CLI is
+ * `scripts/mutation-shards.ts`.
  */
 import nodePath from "node:path";
+
+import { filesNaming, type Named } from "./literals";
 
 export interface Shard {
   /**
@@ -89,6 +99,11 @@ export interface Graph {
 export interface Change {
   readonly path: string;
   readonly deleted: boolean;
+  /**
+  The changed file this one names in a string literal: it counts as
+  changed because that file did (f).
+  */
+  readonly reads?: string;
 }
 
 /**
@@ -195,10 +210,29 @@ function importersOf(graph: Graph): Map<string, string[]> {
 }
 
 /**
-Each shard's name, with the test files main's report for it lists as
-covering or killing a mutant. A shard missing from it had no report to read.
+What main's report for a shard says about its tests.
 */
-export type Coverage = ReadonlyMap<string, ReadonlySet<string>>;
+export interface ShardCoverage {
+  /**
+  The test files whose tests cover or kill one of its mutants.
+  */
+  readonly tests: ReadonlySet<string>;
+  /**
+  Every test file the report knows: the ones its dry run ran.
+  */
+  readonly known: ReadonlySet<string>;
+  /**
+  Whether it has a static mutant: code that runs at module load, which
+  per-test coverage cannot place.
+  */
+  readonly hasStatic: boolean;
+}
+
+/**
+Each shard's name, with what main's report for it says. A shard missing
+from it had no report to read.
+*/
+export type Coverage = ReadonlyMap<string, ShardCoverage>;
 
 /**
 Why every shard runs for this change, or undefined when the graph and the
@@ -223,17 +257,58 @@ function everyShardBecause(change: Change, graph: Graph): string | undefined {
 
 type Reason = readonly [Shard, string];
 
+interface Context {
+  readonly shards: readonly Shard[];
+  readonly graph: Graph;
+  readonly coverage: Coverage;
+  readonly importers: ReadonlyMap<string, readonly string[]>;
+}
+
 /**
-(b): the shards whose report lists this test as covering a mutant.
+Whether a test imports one of the shard's files, through any chain. A
+test whose imports the graph cannot see in full may import any of them.
 */
-function coveredBy(
-  shards: readonly Shard[],
-  coverage: Coverage,
-  test: string,
-): Reason[] {
-  return shards
-    .filter((shard) => coverage.get(shard.name)?.has(test) === true)
-    .map((shard) => [shard, `${test} covers its mutants`]);
+function doesImportInto(test: string, shard: Shard, context: Context): boolean {
+  const { graph } = context;
+  return (
+    graph.unseen.has(test) ||
+    [...reach([test], graph.imports)].some((file) => isInScope(shard, file))
+  );
+}
+
+/**
+Why a changed test keeps this shard, or undefined when it does not: (b)
+its report lists the test, (c) it has a static mutant and the test reaches
+it, (d) its report does not know the test and the test reaches it. A
+deleted test keeps every shard with a static mutant.
+*/
+function whyTestKeeps(
+  change: Change,
+  shard: Shard,
+  context: Context,
+): string | undefined {
+  const report = context.coverage.get(shard.name);
+  const { path } = change;
+  if (report === undefined) return undefined;
+  if (report.tests.has(path)) return `${path} covers its mutants`;
+  if (change.deleted) {
+    return report.hasStatic
+      ? `${path} was deleted, and it has a static mutant`
+      : undefined;
+  }
+  const isKnown = report.known.has(path);
+  if (isKnown && !report.hasStatic) return undefined;
+  if (!doesImportInto(path, shard, context)) return undefined;
+  return report.hasStatic
+    ? `${path} imports its files, and it has a static mutant`
+    : `${path} imports its files, and its report does not know it`;
+}
+
+function testReasons(change: Change, context: Context): Reason[] {
+  return context.shards.flatMap((shard): Reason[] => {
+    const why = whyTestKeeps(change, shard, context);
+    return why === undefined ? [] : [[shard, why]];
+  });
 }
 
 /**
@@ -254,31 +329,46 @@ function importedBy(
   );
 }
 
-function reasonsFor(
-  change: Change,
-  context: {
-    readonly shards: readonly Shard[];
-    readonly graph: Graph;
-    readonly coverage: Coverage;
-    readonly importers: ReadonlyMap<string, readonly string[]>;
-  },
-): Reason[] {
-  const { shards, graph, coverage, importers } = context;
-  const { path } = change;
+function reasonsFor(change: Change, context: Context): Reason[] {
+  const { shards, graph, importers } = context;
+  const { path, reads } = change;
+  const what =
+    reads === undefined ? `${path} changed` : `${path} reads ${reads}`;
   const owners = shards
     .filter((shard) => isInScope(shard, path))
-    .map((shard): Reason => [shard, `${path} changed`]);
-  if (TEST.test(path)) return [...owners, ...coveredBy(shards, coverage, path)];
+    .map((shard): Reason => [shard, what]);
+  if (TEST.test(path)) return [...owners, ...testReasons(change, context)];
   if (change.deleted || owners.length > 0) return owners;
   return importedBy(shards, graph, importers, path);
 }
 
+/**
+(f): each changed file that is not code, followed by the files that name
+it in a string literal, as changes of their own.
+*/
+function withReaders(changes: readonly Change[], named: Named): Change[] {
+  return changes.flatMap((change) =>
+    CODE.test(change.path)
+      ? [change]
+      : [
+          change,
+          ...filesNaming(change.path, named).map((path): Change => ({
+            path,
+            deleted: false,
+            reads: change.path,
+          })),
+        ],
+  );
+}
+
 export function selectShards(
   shards: readonly Shard[],
-  changes: readonly Change[],
+  ownChanges: readonly Change[],
   graph: Graph,
   coverage: Coverage,
+  named: Named,
 ): Selection {
+  const changes = withReaders(ownChanges, named);
   for (const change of changes) {
     const reason = everyShardBecause(change, graph);
     if (reason !== undefined) return { kind: "all", reason };

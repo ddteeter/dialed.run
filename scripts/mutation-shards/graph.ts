@@ -96,16 +96,13 @@ export function pathLiterals(path: string, text: string): string[] {
 }
 
 /**
-The literals of every code file in the graph.
+The literals of every code file in the graph, by file.
 */
-export function readPathLiterals(graph: Graph): Set<string> {
-  const literals = new Set<string>();
+export function readPathLiterals(graph: Graph): Map<string, string[]> {
+  const literals = new Map<string, string[]>();
   for (const path of graph.imports.keys()) {
     if (!CODE.test(path)) continue;
-    const found = pathLiterals(path, readFileSync(path, "utf8"));
-    for (const literal of found) {
-      literals.add(literal);
-    }
+    literals.set(path, pathLiterals(path, readFileSync(path, "utf8")));
   }
   return literals;
 }

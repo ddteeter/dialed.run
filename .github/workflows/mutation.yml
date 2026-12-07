@@ -149,17 +149,19 @@ jobs:
       #
       # On a PR it keeps a shard when a changed file is in its scope, when
       # a changed test is one main's report for the shard lists as covering
-      # or killing a mutant (`coveredBy`, `killedBy`), or when a changed
-      # file outside every scope is imported by a file in its scope. Those
-      # are what the shard's `--incremental` run re-tests, plus the import
-      # a report cannot see. The reports are the ones a shard's seed reads,
-      # found by scripts/main-mutation-reports.sh in one download; a shard
-      # with no report to read runs. The changed files are the PR's and the
-      # ones main changed after the commit those reports measured, read
-      # with `-z` so git hands over every name as it is; if that commit
-      # cannot be read, every shard runs. It keeps every shard when the diff
-      # touches the toolchain or the test harness, or when the import graph
-      # cannot answer. An empty list skips `mutate`, and the `Mutation` job
+      # or killing a mutant (`coveredBy`, `killedBy`), when the shard has a
+      # static mutant and a changed test imports one of its files, when a
+      # changed test its report does not know imports one, or when a
+      # changed file outside every scope is imported by a file in its scope.
+      # A changed file a string literal names counts as a change to the
+      # file naming it (design 360). The reports are the ones a shard's
+      # seed reads, found by scripts/main-mutation-reports.sh in one
+      # download; a shard with no report to read runs. The changed files
+      # are the PR's own, read with `-z` so git hands over every name as it
+      # is. What main changed after its reports is not counted: main's push
+      # run measures it. It keeps every shard when the diff touches the
+      # toolchain or the test harness, or when the import graph cannot
+      # answer. An empty list skips `mutate`, and the `Mutation` job
       # passes as it does for a docs-only PR. This used to be a `paths:`
       # filter on the trigger, which cannot work once the job is required: a
       # workflow that does not run reports no context, and a required
@@ -194,10 +196,9 @@ jobs:
             changes="$RUNNER_TEMP/changes.txt"
             git diff -z --name-status --no-renames "origin/$BASE...HEAD" >"$changes"
             # A PR whose own diff is only docs that nothing imports or
-            # names runs no shard (design 360). Asked before main's changes
-            # since its reports are added below: those are main's, and its
-            # push run measures them. Anything but `true`, a failure
-            # included, chooses as below.
+            # names runs no shard (design 360), not even one with no report
+            # to read. Anything but `true`, a failure included, chooses as
+            # below.
             if docs=$(npx tsx scripts/mutation-shards.ts --docs-only "$changes") &&
               [ "$docs" = true ]; then
               echo "::notice::this PR changes only docs nothing reads; no shard runs"
@@ -209,18 +210,7 @@ jobs:
                 found=""
               fi
               printf '%s\n' "$found" | sed '/^$/d'
-              # What main changed after the commit its reports measured counts
-              # as changed too, up to the newest main commit in this PR's
-              # history: those files are newer than every report.
-              run=$(printf '%s\n' "$found" | sed -n '1s/^[^ ]* //p')
-              if [ -n "$run" ] && ! {
-                measured=$(gh run view "$run" --json headSha --jq .headSha) &&
-                  git diff -z --name-status --no-renames "$measured" \
-                    "$(git merge-base origin/main HEAD)" >>"$changes"
-              }; then
-                echo "::warning::could not read the commit main's reports measured; running every shard"
-                list=$(npx tsx scripts/mutation-shards.ts)
-              elif ! list=$(npx tsx scripts/mutation-shards.ts "$changes" "$reports"); then
+              if ! list=$(npx tsx scripts/mutation-shards.ts "$changes" "$reports"); then
                 echo "::warning::could not choose the shards from the diff; running every shard"
                 list=$(npx tsx scripts/mutation-shards.ts)
               fi

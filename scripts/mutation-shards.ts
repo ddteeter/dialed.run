@@ -3,7 +3,7 @@
  * the `scopes` job; design 259).
  *
  *   tsx scripts/mutation-shards.ts                      every shard (a push to main)
- *   tsx scripts/mutation-shards.ts <changes> <reports>  the shards a PR's diff can affect
+ *   tsx scripts/mutation-shards.ts <changes> <reports>  the shards a PR's own diff can affect
  *   tsx scripts/mutation-shards.ts --docs-only <changes> `true` when no shard runs
  *
  * `<changes>` holds `git diff -z --name-status --no-renames` output, and
@@ -22,6 +22,7 @@ import strykerConfig from "../stryker.conf.json";
 import { readCoverage } from "./mutation-shards/coverage";
 import { isDocsOnly } from "./mutation-shards/docs";
 import { readGraph, readPathLiterals } from "./mutation-shards/graph";
+import { namedPaths } from "./mutation-shards/literals";
 import {
   keptShards,
   parseNameStatus,
@@ -44,17 +45,19 @@ if (changesFile === undefined) {
   }
   const graph = await readGraph();
   const changes = parseNameStatus(readFileSync(ownChanges, "utf8"));
-  const literals = readPathLiterals(graph);
-  console.log(String(isDocsOnly(changes, graph, literals)));
+  const named = namedPaths(readPathLiterals(graph));
+  console.log(String(isDocsOnly(changes, graph, named)));
 } else if (reportsDirectory === undefined) {
   throw new Error("usage: tsx scripts/mutation-shards.ts <changes> <reports>");
 } else {
   const changes = parseNameStatus(readFileSync(changesFile, "utf8"));
+  const graph = await readGraph();
   const selection = selectShards(
     shards,
     changes,
-    await readGraph(),
+    graph,
     readCoverage(reportsDirectory, shards),
+    namedPaths(readPathLiterals(graph)),
   );
   if (selection.kind === "all") {
     console.error(`Every shard: ${selection.reason}.`);
