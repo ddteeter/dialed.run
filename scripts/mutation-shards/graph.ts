@@ -7,6 +7,9 @@
  *
  * Type-only imports are left out: they run nothing, so they cannot change
  * whether a mutant is killed.
+ *
+ * It also reads the string literals of those files, for the paths they
+ * read at runtime (design 360).
  */
 import { readFileSync } from "node:fs";
 
@@ -73,6 +76,38 @@ function doesHideImports(path: string): boolean {
     (fileSyntax(path, text).computedImports.length > 0 ||
       hasModuleGlob(path, text))
   );
+}
+
+/**
+A file's string literals and the text pieces of its template literals:
+where a path it reads at runtime is named (design 360).
+*/
+export function pathLiterals(path: string, text: string): string[] {
+  const file = parse(path, text);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      found.push(node.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/**
+The literals of every code file in the graph.
+*/
+export function readPathLiterals(graph: Graph): Set<string> {
+  const literals = new Set<string>();
+  for (const path of graph.imports.keys()) {
+    if (!CODE.test(path)) continue;
+    const found = pathLiterals(path, readFileSync(path, "utf8"));
+    for (const literal of found) {
+      literals.add(literal);
+    }
+  }
+  return literals;
 }
 
 export async function readGraph(): Promise<Graph> {

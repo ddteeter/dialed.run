@@ -17,7 +17,12 @@ import {
   coveringTests,
   readCoverage,
 } from "../../scripts/mutation-shards/coverage";
-import { hasModuleGlob, readGraph } from "../../scripts/mutation-shards/graph";
+import { isDocsOnly } from "../../scripts/mutation-shards/docs";
+import {
+  hasModuleGlob,
+  pathLiterals,
+  readGraph,
+} from "../../scripts/mutation-shards/graph";
 import {
   type Change,
   type Graph,
@@ -182,6 +187,83 @@ describe("a PR's shards", () => {
     expect(
       keptNames(changed("src/routes/x.tsx"), graphOf(["src/lib/b.ts"])),
     ).toStrictEqual(["lib/a (ts)"]);
+  });
+});
+
+describe("a docs-only PR (design 360)", () => {
+  /**
+  x's service reads the terms with `?raw`; a test reads the deployment
+  runbook and the legal folder at runtime.
+  */
+  const graph: Graph = {
+    imports: new Map([
+      ...Object.entries(IMPORTS),
+      ["src/modules/x/terms.ts", ["docs/legal/terms.md"]],
+    ]),
+    unseen: new Set(),
+  };
+  const LITERALS = [
+    "../../docs/deployment.md?raw",
+    "../../docs/legal/*.md",
+    "docs/design-deltas/",
+    "/docs/launch/plan/",
+    "**/",
+    "docs",
+    "src/lib/a.ts",
+  ];
+
+  function isSkipped(...paths: string[]): boolean {
+    return isDocsOnly(changed(...paths), graph, LITERALS);
+  }
+
+  it("skips a doc nothing imports or names, and a .md outside src and test", () => {
+    expect(isSkipped("docs/designs/360-x.md")).toBe(true);
+    expect(isSkipped("README.md", ".claude/skills/a/SKILL.md")).toBe(true);
+    expect(
+      isDocsOnly(
+        [{ path: "docs/designs/359-x.md", deleted: true }],
+        graph,
+        LITERALS,
+      ),
+    ).toBe(true);
+  });
+
+  it("runs for a doc an import reads (?raw)", () => {
+    expect(isSkipped("docs/legal/terms.md")).toBe(false);
+  });
+
+  it("runs for a doc a literal names: the path, a folder above it, a glob", () => {
+    expect(isSkipped("docs/deployment.md")).toBe(false);
+    expect(isSkipped("docs/design-deltas/359-x.md")).toBe(false);
+    expect(isSkipped("docs/legal/privacy-policy.md")).toBe(false);
+    expect(isSkipped("docs/launch/plan/x.md")).toBe(false);
+  });
+
+  it("runs for design/, which tests read, and for a .md under src or test", () => {
+    expect(isSkipped("design/tokens.js")).toBe(false);
+    expect(isSkipped("design/notes.md")).toBe(false);
+    expect(isSkipped("src/lib/notes.md")).toBe(false);
+    expect(isSkipped("test/notes.md")).toBe(false);
+  });
+
+  it("runs when a doc comes with anything else, and for an empty diff", () => {
+    expect(isSkipped("docs/designs/360-x.md", "src/lib/a.ts")).toBe(false);
+    expect(isSkipped("docs/designs/360-x.md", "docs/a.json")).toBe(true);
+    expect(isSkipped()).toBe(false);
+  });
+
+  it("reads a file's string literals and template pieces, not its comments", () => {
+    expect(
+      pathLiterals(
+        "a.ts",
+        [
+          "// docs/product.md",
+          'import x from "../docs/a.md?raw";',
+          "const b = `${root}/docs/b/${name}.md`;",
+          "const c = `docs/c.md`;",
+        ].join("\n"),
+      ),
+    ).toStrictEqual(["../docs/a.md?raw", "", "/docs/b/", ".md", "docs/c.md"]);
   });
 });
 
@@ -450,6 +532,33 @@ describe("this repository's graph", () => {
       }
     },
     CRUISE_MS,
+  );
+
+  it(
+    "answers --docs-only for this repository: a design doc skips, the terms do not",
+    () => {
+      const directory = mkdtempSync(path.join(tmpdir(), "mutation-shards-"));
+      // Assembled, so this file's own literals name neither path.
+      const designDoc = ["docs", "designs", "360-docs-only-mutation-skip.md"];
+      const terms = ["docs", "legal", "terms.md"];
+      try {
+        const answers = [designDoc, terms].map((parts) => {
+          const changes = path.join(directory, "changes.txt");
+          writeFileSync(changes, `M\0${parts.join("/")}\0`);
+          const run = spawnSync(
+            path.resolve("node_modules/.bin/tsx"),
+            ["scripts/mutation-shards.ts", "--docs-only", changes],
+            { encoding: "utf8", env: withoutGitEnv(process.env) },
+          );
+          expect(run.status).toBe(0);
+          return run.stdout.trim();
+        });
+        expect(answers).toStrictEqual(["true", "false"]);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    2 * CRUISE_MS,
   );
 
   it("prints every shard when given no changes, as a push to main is", () => {
