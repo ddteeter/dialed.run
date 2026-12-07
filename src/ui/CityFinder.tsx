@@ -56,11 +56,11 @@ function weatherFor(place: string): string {
  * (#967, Design 410 #1654; the owner's words, 2026-12-06).
  */
 function foundSaid(places: FoundPlaces, hasMore: boolean): string {
-  const [first, ...rest] = places;
+  const [first] = places;
   if (hasMore) {
     return `More than ${String(places.length)} places match. Pick yours, or add a state or country.`;
   }
-  return rest.length === 0
+  return places.length === 1
     ? weatherFor(chipPlaceName(first.address))
     : `${String(places.length)} places match. Pick yours.`;
 }
@@ -325,13 +325,13 @@ function ResolvedCard({
   Choosing & { found: Found; saying: string | undefined }
 >): JSX.Element {
   const { places, hasMore } = found;
-  const [first, ...rest] = places;
+  const [first] = places;
   return (
     <div
       data-part="resolved"
       className="flex flex-col gap-3 rounded-card border border-hairline bg-ground p-4"
     >
-      {rest.length === 0 ? (
+      {places.length === 1 ? (
         <FoundSentence
           found={first}
           using={using}
