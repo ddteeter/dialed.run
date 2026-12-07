@@ -40,6 +40,7 @@ import {
   sweepStatements,
   type SqlValue,
 } from "./load-cities/rows";
+import { downloadOnce } from "./download-once";
 import { cities, cityNames } from "../src/db/schema-weather";
 import { nowSeconds } from "../src/lib/now";
 
@@ -65,12 +66,7 @@ const ROWS_PER_FILE = 50_000;
 
 async function download(name: string): Promise<string> {
   const to = path.join(work, name);
-  if (existsSync(to)) return to;
-  const response = await fetch(`${GEONAMES}/${name}`, {
-    signal: AbortSignal.timeout(300_000),
-  });
-  if (!response.ok) throw new Error(`${name}: ${String(response.status)}`);
-  writeFileSync(to, new Uint8Array(await response.arrayBuffer()));
+  await downloadOnce(`${GEONAMES}/${name}`, to, 300_000);
   return to;
 }
 

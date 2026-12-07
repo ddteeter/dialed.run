@@ -40,6 +40,7 @@ import {
   sliceKey,
 } from "../src/modules/ops/public-web/og/card-assets";
 import { sliceCodepoints, type FaceRow } from "./card-fonts/slices";
+import { downloadOnce } from "./download-once";
 
 const NOTO_FONTS = "bfc31afe577504bc57290a92d067747a4331e3a3";
 const NOTO_CJK = "Sans2.004";
@@ -173,13 +174,6 @@ function subset(
   );
 }
 
-async function download(url: string, to: string): Promise<void> {
-  if (existsSync(to)) return;
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-  if (!response.ok) throw new Error(`${url}: ${String(response.status)}`);
-  writeFileSync(to, new Uint8Array(await response.arrayBuffer()));
-}
-
 interface Upload {
   key: string;
   file: string;
@@ -194,7 +188,7 @@ async function buildFace(
   mkdirSync(sources, { recursive: true });
   mkdirSync(path.join(work, CARD_ASSET_PREFIX, face.name), { recursive: true });
   const font = path.join(sources, `${face.name}${path.extname(face.url)}`);
-  await download(face.url, font);
+  await downloadOnce(face.url, font, 120_000);
   const spans = sliceCodepoints(codepointsOf(font));
   for (const [index, span] of spans.entries()) {
     const key = sliceKey(face.name, index);
