@@ -15,7 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   BulkPaste,
@@ -538,6 +538,15 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
   });
 
   it("offers to read them once their reads are back, and reads the list again", async () => {
+    // The clock held still, so the draft whose reads come back this very
+    // second is rendered in that same second: the offer starts at `until`
+    // itself, not a second after it. On a running clock a render that lands
+    // in the next second can't tell `<` from `<=` (#1666).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-12-07T12:00:00.500Z"));
     const readWaiting = vi.fn(() => Promise.resolve({ read: 2 }));
     const { list } = await renderBulk([waiting("w1", -1), waiting("w2", 0)], {
       answers: [READING],
