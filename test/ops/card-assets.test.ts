@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   CARD_ASSET_CACHE_LIMIT,
@@ -6,6 +6,7 @@ import {
   emojiKey,
   sliceKey,
   type AssetStore,
+  type CardAssetCache,
   type CardFace,
 } from "../../src/modules/ops/public-web/og/card-assets";
 
@@ -45,12 +46,23 @@ function storeOf(objects: Record<string, string> = {}): AssetStore & {
   };
 }
 
+type Report = (error: unknown, context: Record<string, string>) => void;
+
 function loaderFor(
   store: AssetStore,
-  faces: readonly CardFace[] = [],
-  timeoutMs = 1000,
+  {
+    faces = [],
+    timeoutMs = 1000,
+    cache = new Map(),
+    report = vi.fn<Report>(),
+  }: {
+    faces?: readonly CardFace[];
+    timeoutMs?: number;
+    cache?: CardAssetCache;
+    report?: Report;
+  } = {},
 ) {
-  return cardAssetLoader({ store, faces, timeoutMs, cache: new Map() });
+  return cardAssetLoader({ store, faces, timeoutMs, cache, report });
 }
 
 describe("the keys", () => {
@@ -105,7 +117,7 @@ function named(answer: Answer): unknown {
 describe("a face for a script", () => {
   it("reads the slice that holds a character, and names the font for it", async () => {
     const store = storeOf({ [sliceKey("kana", 1)]: "font" });
-    const fonts = await loaderFor(store, [KANA])("ja-JP", "ト");
+    const fonts = await loaderFor(store, { faces: [KANA] })("ja-JP", "ト");
 
     expect(store.asked).toStrictEqual(["fonts/kana/1.woff"]);
     expect(named(fonts)).toStrictEqual([
@@ -115,12 +127,13 @@ describe("a face for a script", () => {
 
   it("holds both ends of a slice's span, and nothing past them", async () => {
     const store = storeOf();
-    const load = loaderFor(store, [KANA]);
-    await load("ja-JP", String.fromCodePoint(0x30_a0));
-    await load("ja-JP", String.fromCodePoint(0x30_bf));
-    await load("ja-JP", String.fromCodePoint(0x30_ff));
-    await load("ja-JP", String.fromCodePoint(0x30_9f));
-    await load("ja-JP", String.fromCodePoint(0x31_00));
+    // A loader each, so no read is a miss the last one kept.
+    for (const codepoint of [0x30_a0, 0x30_bf, 0x30_ff, 0x30_9f, 0x31_00]) {
+      await loaderFor(store, { faces: [KANA] })(
+        "ja-JP",
+        String.fromCodePoint(codepoint),
+      );
+    }
 
     expect(store.asked).toStrictEqual([
       "fonts/kana/0.woff",
@@ -131,8 +144,8 @@ describe("a face for a script", () => {
 
   it("tries the face for the language satori saw before the table's order", async () => {
     const store = storeOf();
-    await loaderFor(store, [WIDE, KANA])("ja-JP", "ト");
-    await loaderFor(store, [WIDE, KANA])("unknown", "ト");
+    await loaderFor(store, { faces: [WIDE, KANA] })("ja-JP", "ト");
+    await loaderFor(store, { faces: [WIDE, KANA] })("unknown", "ト");
 
     expect(store.asked).toStrictEqual([
       "fonts/kana/1.woff",
@@ -142,7 +155,10 @@ describe("a face for a script", () => {
 
   it("reads each slice once, however many of its characters the text holds", async () => {
     const store = storeOf();
-    await loaderFor(store, [KANA, HANGUL])("unknown", "トトット재킷");
+    await loaderFor(store, { faces: [KANA, HANGUL] })(
+      "unknown",
+      "トトット재킷",
+    );
 
     expect(store.asked).toStrictEqual([
       "fonts/kana/1.woff",
@@ -152,7 +168,7 @@ describe("a face for a script", () => {
 
   it("reads nothing for a character no face holds", async () => {
     const store = storeOf();
-    const fonts = await loaderFor(store, [KANA])("unknown", "ա");
+    const fonts = await loaderFor(store, { faces: [KANA] })("unknown", "ա");
 
     expect(store.asked).toStrictEqual([]);
     expect(fonts).toStrictEqual([]);
@@ -160,7 +176,10 @@ describe("a face for a script", () => {
 
   it("answers only the slices it could read", async () => {
     const store = storeOf({ [sliceKey("hangul", 0)]: "font" });
-    const fonts = await loaderFor(store, [KANA, HANGUL])("unknown", "ト재");
+    const fonts = await loaderFor(store, { faces: [KANA, HANGUL] })(
+      "unknown",
+      "ト재",
+    );
 
     expect(named(fonts)).toStrictEqual([
       { name: "hangul-0", weight: 400, style: "normal", data: "font" },
@@ -184,22 +203,37 @@ describe("an emoji", () => {
 });
 
 describe("a store that fails (law 5)", () => {
-  it("answers nothing when the read throws", async () => {
-    const store: AssetStore = {
-      get: () => Promise.reject(new Error("bucket is down")),
-    };
-    expect(await loaderFor(store, [KANA])("ja-JP", "ト")).toStrictEqual([]);
-    expect(await loaderFor(store)("emoji", "🏃")).toStrictEqual([]);
+  it("answers nothing when the read throws, reports it, and keeps nothing", async () => {
+    const down = new Error("bucket is down");
+    const store: AssetStore = { get: () => Promise.reject(down) };
+    const report = vi.fn<Report>();
+    const cache: CardAssetCache = new Map();
+    const load = loaderFor(store, { faces: [KANA], cache, report });
+
+    expect(await load("ja-JP", "ト")).toStrictEqual([]);
+    expect(await load("emoji", "🏃")).toStrictEqual([]);
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenCalledWith(down, { surface: "og.cardAsset" });
+    expect(cache.size).toBe(0);
   });
 
-  it("answers nothing when the read outlasts the timeout", async () => {
+  it("answers nothing when the read outlasts the timeout, and neither reports nor keeps it", async () => {
     const store: AssetStore = {
       get: () =>
         new Promise(() => {
           // Never answers.
         }),
     };
-    expect(await loaderFor(store, [KANA], 5)("ja-JP", "ト")).toStrictEqual([]);
+    const report = vi.fn<Report>();
+    const cache: CardAssetCache = new Map();
+    expect(
+      await loaderFor(store, { faces: [KANA], timeoutMs: 5, cache, report })(
+        "ja-JP",
+        "ト",
+      ),
+    ).toStrictEqual([]);
+    expect(report).not.toHaveBeenCalled();
+    expect(cache.size).toBe(0);
   });
 
   it("asks again after a read that failed", async () => {
@@ -214,7 +248,7 @@ describe("a store that fails (law 5)", () => {
             });
       },
     };
-    const load = loaderFor(store, [KANA]);
+    const load = loaderFor(store, { faces: [KANA] });
     expect(await load("ja-JP", "ト")).toStrictEqual([]);
     expect(named(await load("ja-JP", "ト"))).toStrictEqual([
       { name: "kana-1", weight: 400, style: "normal", data: "font" },
@@ -223,9 +257,20 @@ describe("a store that fails (law 5)", () => {
 });
 
 describe("the isolate's cache", () => {
+  it("keeps a miss, so a key the store lacks is read once across cards", async () => {
+    const store = storeOf();
+    const cache: CardAssetCache = new Map();
+    const load = loaderFor(store, { faces: [KANA], cache });
+    expect(await load("emoji", "🏃")).toStrictEqual([]);
+    expect(await load("emoji", "🏃")).toStrictEqual([]);
+
+    expect(store.asked).toStrictEqual([emojiKey("🏃")]);
+    expect([...cache]).toStrictEqual([[emojiKey("🏃"), undefined]]);
+  });
+
   it("reads a slice once across cards", async () => {
     const store = storeOf({ [sliceKey("kana", 1)]: "font" });
-    const load = loaderFor(store, [KANA]);
+    const load = loaderFor(store, { faces: [KANA] });
     await load("ja-JP", "ト");
     await load("ja-JP", "ト");
 
@@ -241,13 +286,8 @@ describe("the isolate's cache", () => {
     const objects = Object.fromEntries(
       slices.map((_, index) => [sliceKey("han", index), "font"]),
     );
-    const cache = new Map<string, ArrayBuffer>();
-    const load = cardAssetLoader({
-      store: storeOf(objects),
-      faces: [face],
-      timeoutMs: 1000,
-      cache,
-    });
+    const cache: CardAssetCache = new Map();
+    const load = loaderFor(storeOf(objects), { faces: [face], cache });
     for (const [first] of slices.slice(0, CARD_ASSET_CACHE_LIMIT)) {
       await load("unknown", String.fromCodePoint(first));
     }

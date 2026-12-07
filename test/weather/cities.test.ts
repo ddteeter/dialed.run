@@ -388,6 +388,10 @@ describe("readTypedPlace", () => {
       country: "uk",
     });
   });
+
+  it("reads only commas as no city at all", () => {
+    expect(readTypedPlace(" , ")).toStrictEqual({ city: "" });
+  });
 });
 
 describe("cityName", () => {

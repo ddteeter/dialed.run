@@ -16,6 +16,11 @@ import {
 import type { FieldProps } from "./use-form-submit";
 
 /**
+ * What Find found: one place at least, read from the answer's own type.
+ */
+type FoundPlaces = Extract<CityLookup, { kind: "found" }>["places"];
+
+/**
  * The hint under the city field (round 26 #12): it asks for the part that
  * tells one Portland from another, and says nothing is used unseen.
  */
@@ -50,13 +55,13 @@ function weatherFor(place: string): string {
  * more than Find offers, that there are more and what narrows them
  * (#967, Design 410 #1654; the owner's words, 2026-12-06).
  */
-function foundSaid(places: readonly FoundPlace[], hasMore: boolean): string {
-  const [only] = places;
+function foundSaid(places: FoundPlaces, hasMore: boolean): string {
+  const [first, ...rest] = places;
   if (hasMore) {
     return `More than ${String(places.length)} places match. Pick yours, or add a state or country.`;
   }
-  return only !== undefined && places.length === 1
-    ? weatherFor(chipPlaceName(only.address))
+  return rest.length === 0
+    ? weatherFor(chipPlaceName(first.address))
     : `${String(places.length)} places match. Pick yours.`;
 }
 
@@ -290,7 +295,7 @@ export function CityFinder({
 What Find found: the cities it offers, and whether more matched.
 */
 interface Found {
-  readonly places: readonly FoundPlace[];
+  readonly places: FoundPlaces;
   readonly hasMore: boolean;
 }
 
@@ -320,15 +325,15 @@ function ResolvedCard({
   Choosing & { found: Found; saying: string | undefined }
 >): JSX.Element {
   const { places, hasMore } = found;
-  const [only] = places;
+  const [first, ...rest] = places;
   return (
     <div
       data-part="resolved"
       className="flex flex-col gap-3 rounded-card border border-hairline bg-ground p-4"
     >
-      {only !== undefined && places.length === 1 ? (
+      {rest.length === 0 ? (
         <FoundSentence
-          found={only}
+          found={first}
           using={using}
           onUse={onUse}
           saying={saying}

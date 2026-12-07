@@ -100,7 +100,8 @@ function sliceHolding(face: CardFace, codepoint: number): number | undefined {
 /**
  * The face and slice a codepoint is read from, for text satori saw as
  * `language`: the face for that language first, then every face in the
- * table's order.
+ * table's order. That second pass meets the language's face again, which
+ * changes nothing: the first face holding the codepoint is the answer.
  */
 function sliceFor(
   faces: readonly CardFace[],
@@ -109,7 +110,7 @@ function sliceFor(
 ): { face: string; index: number } | undefined {
   const ordered = [
     ...faces.filter((face) => face.locale === language),
-    ...faces.filter((face) => face.locale !== language),
+    ...faces,
   ];
   for (const face of ordered) {
     const index = sliceHolding(face, codepoint);
@@ -156,6 +157,12 @@ export interface AssetStore {
  */
 export const CARD_ASSET_CACHE_LIMIT = 64;
 
+/**
+ * The isolate's assets by key: the bytes read, or `undefined` for a key
+ * the store holds nothing under.
+ */
+export type CardAssetCache = Map<string, ArrayBuffer | undefined>;
+
 type Loader = NonNullable<SatoriOptions["loadAdditionalAsset"]>;
 
 interface LoaderDeps {
@@ -165,35 +172,42 @@ interface LoaderDeps {
   How long one read may take before the card is drawn without it.
   */
   readonly timeoutMs: number;
-  readonly cache: Map<string, ArrayBuffer>;
+  readonly cache: CardAssetCache;
+  /**
+  Where a store that fails is seen (law 7): the card still draws.
+  */
+  readonly report: (error: unknown, context: Record<string, string>) => void;
 }
 
 /**
  * One asset's bytes, from the cache or the store, or nothing: a miss, a
- * failure or a read past the timeout all answer `undefined`.
+ * failure or a read past the timeout all answer `undefined`. A miss is
+ * kept, so an emoji with no SVG costs one read an isolate, not one a card;
+ * a failure or a late read is not, so the next card asks again. A failure
+ * is reported; a late read is the timeout doing its job, and is not.
  */
 async function read(
   deps: LoaderDeps,
   key: string,
 ): Promise<ArrayBuffer | undefined> {
-  const cached = deps.cache.get(key);
-  if (cached !== undefined) return cached;
+  if (deps.cache.has(key)) return deps.cache.get(key);
   const late = new Promise<undefined>((resolve) => {
     AbortSignal.timeout(deps.timeoutMs).addEventListener("abort", () => {
       resolve(undefined);
     });
   });
-  const fetched = async (): Promise<ArrayBuffer | undefined> => {
+  const fetched = async (): Promise<{ bytes: ArrayBuffer | undefined }> => {
     const object = await deps.store.get(key);
-    return object?.arrayBuffer();
+    return { bytes: await object?.arrayBuffer() };
   };
   try {
-    const bytes = await Promise.race([fetched(), late]);
-    if (bytes === undefined) return undefined;
+    const answer = await Promise.race([fetched(), late]);
+    if (answer === undefined) return undefined;
     if (deps.cache.size >= CARD_ASSET_CACHE_LIMIT) deps.cache.clear();
-    deps.cache.set(key, bytes);
-    return bytes;
-  } catch {
+    deps.cache.set(key, answer.bytes);
+    return answer.bytes;
+  } catch (error) {
+    deps.report(error, { surface: "og.cardAsset" });
     return undefined;
   }
 }

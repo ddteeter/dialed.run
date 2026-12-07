@@ -145,13 +145,20 @@ export interface FoundCities {
 }
 
 /**
- * Whether a city is in the browser's zone, as 1 or 0. A city with no zone
- * compares as NULL, which would sort below 0, so it is 0. No zone sent is
- * the empty string, which no city's zone is (the load writes none as
- * NULL), so every city is 0 and population alone orders them.
+ * What a city's zone is compared with when the browser sent none: NULL,
+ * which equals no zone.
  */
-function inZone(timeZone = ""): SQL {
-  return sql`coalesce(${cities.timeZone} = ${timeZone}, 0)`;
+const NO_ZONE = sql`NULL`;
+
+/**
+ * Whether a city is in the browser's zone, as 1 or 0. A city with no zone
+ * compares as NULL, which would sort below 0, so it is 0. With no zone
+ * sent the comparison is with NULL, so every city is 0 and population
+ * alone orders them.
+ */
+function inZone(timeZone: string | undefined): SQL {
+  const sent = timeZone ?? NO_ZONE;
+  return sql`coalesce(${cities.timeZone} = ${sent}, 0)`;
 }
 
 /**
@@ -170,8 +177,9 @@ export async function findCities(
   label: string,
   timeZone?: string,
 ): Promise<FoundCities> {
+  // A label of only commas reads as the city "", which no city is named
+  // (the load keeps no empty key), so it finds nothing.
   const typed = readTypedPlace(label);
-  if (typed.city === "") return { cities: [], hasMore: false };
   const rows = await weatherDb()
     .select(FOUND_COLUMNS)
     .from(cityNames)

@@ -11,10 +11,12 @@
 import type { JSX } from "react";
 
 import { env } from "../../../../env";
+import { captureException } from "../../sentry";
 import {
   cardAssetLoader,
   cardFaces,
   type AssetStore,
+  type CardAssetCache,
   type CardFace,
 } from "./card-assets";
 import faceTable from "./card-faces.json";
@@ -58,13 +60,13 @@ export interface CardAssets {
  */
 const assetCaches = /*#__PURE__*/ new WeakMap<
   AssetStore,
-  Map<string, ArrayBuffer>
+  CardAssetCache
 >();
 
-function cacheFor(store: AssetStore): Map<string, ArrayBuffer> {
+function cacheFor(store: AssetStore): CardAssetCache {
   const cached = assetCaches.get(store);
   if (cached !== undefined) return cached;
-  const made = new Map<string, ArrayBuffer>();
+  const made: CardAssetCache = new Map();
   assetCaches.set(store, made);
   return made;
 }
@@ -89,6 +91,7 @@ function cardOptions(assets: CardAssets) {
       ...assets,
       timeoutMs: CARD_ASSET_TIMEOUT_MS,
       cache: cacheFor(assets.store),
+      report: captureException,
     }),
   };
 }
