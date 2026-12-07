@@ -341,6 +341,15 @@ interface GarmentPhoto {
   W3's blur, composed by the route — see `usePhotoPick`.
   */
   renderStep: PhotoStep;
+  /**
+   * Edit's band for a replacement photo that did not go up (round 28 #13,
+   * r13f: #20's band, not round 26 #4's saved page, which is Add's; round
+   * 70, Design 407: `PHOTO NOT CHANGED`, the server's reason, "Your old
+   * photo stays."). Given it, the fields stay and the band sits under the
+   * well; without it, the screen becomes the saved garment's. Handed in by
+   * the route because the band is safety's `NoticeBand`.
+   */
+  refusedBand?: ((refusal: PhotoRefusal) => ReactNode) | undefined;
 }
 
 /**
@@ -455,10 +464,12 @@ function useGarmentPhoto({
   const photoInFlight = useRef(false);
   const keyFor = useKeyPerFile();
   const heldUrl = useObjectUrl(held);
+  const kept = useKeptRefusal(announce);
   const pick = usePhotoPick({
     renderPhotoStep: photo.renderStep,
     onReady: (file) => {
       setHeld(file);
+      kept.clear();
       // Once saved, a new photo has no form to wait for: it goes to the
       // saved garment as soon as it is ready.
       if (refused !== undefined) void finishWithPhoto(refused.itemId, file);
@@ -495,6 +506,7 @@ function useGarmentPhoto({
    */
   async function didUploadPhoto(itemId: string, file: File): Promise<boolean> {
     setPhotoPending(true);
+    kept.clear();
     try {
       const data = new FormData();
       data.set("itemId", itemId);
@@ -502,10 +514,10 @@ function useGarmentPhoto({
       data.set("photo", file);
       const result = await photo.upload({ data });
       if (result.ok) return true;
-      keepSaved({ itemId, reason: result.error, canRetry: false });
+      refuse({ itemId, reason: result.error, canRetry: false });
       return false;
     } catch (error) {
-      keepSaved({
+      refuse({
         itemId,
         reason: causeLine(error),
         canRetry: classifyFailure(error).kind === "network",
@@ -514,6 +526,27 @@ function useGarmentPhoto({
     } finally {
       setPhotoPending(false);
     }
+  }
+
+  /**
+   * A photo that did not go up: Add becomes the saved garment's page, and
+   * Edit, given its band, keeps the fields.
+   */
+  function refuse(refusal: PhotoRefusal & { itemId: string }): void {
+    const { refusedBand } = photo;
+    if (refusedBand === undefined) keepSaved(refusal);
+    else keepEditing(refusal, refusedBand(refusal));
+  }
+
+  /**
+   * Edit stays Edit (round 28 #13): its changes are saved, and the band
+   * under the well says why the photo is not. A file refused for what it
+   * is would be refused again, so it is let go and the well shows the
+   * stored photo; one the connection lost is kept, and Save sends it again.
+   */
+  function keepEditing(refusal: PhotoRefusal, band: ReactNode): void {
+    kept.keep(band);
+    if (!refusal.canRetry) setHeld(undefined);
   }
 
   /**
@@ -571,6 +604,7 @@ function useGarmentPhoto({
     wellRef: pick.wellRef,
     nearby: reread ?? rail?.nearby,
     refused,
+    keptBand: kept.band,
     removal: photoRemoval,
     step: pick.step,
     onFiles: pickFrom,
@@ -586,6 +620,24 @@ function useGarmentPhoto({
           : { photoKey: photo.stored.photoKey },
       );
       setHeld(undefined);
+    },
+  };
+}
+
+/**
+ * Edit's refusal (`refusedBand`, round 28 #13): the band under the well,
+ * once a replacement did not go up, until another is tried.
+ */
+function useKeptRefusal(announce: (sentence: string) => void) {
+  const [band, setBand] = useState<ReactNode>();
+  return {
+    band,
+    keep: (next: ReactNode) => {
+      setBand(next);
+      announce(PHOTO_NOT_SAVED);
+    },
+    clear: () => {
+      setBand(undefined);
     },
   };
 }
@@ -1430,6 +1482,7 @@ function PhotoField({
         onRemove={well.remove}
         onFiles={well.onFiles}
       />
+      {well.keptBand}
       <ControlFailureBand
         failure={removal.failure}
         onRetry={removal.retry}

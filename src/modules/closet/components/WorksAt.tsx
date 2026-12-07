@@ -13,6 +13,7 @@ import {
 import { Bracketed, Mono, MONO_CASED_CLASS, Spoken } from "../../../ui";
 import type { ClosetSearch } from "../inputs";
 import { useIsHydrated } from "../../../ui/use-is-hydrated";
+import { HiddenSearch } from "./HiddenSearch";
 
 /**
  * Closet C's WORKS AT (R-94, design 174), in the two forms round 46 #109h
@@ -128,15 +129,7 @@ function WorksAtForm({
         Apply
       </button>
       <input type="hidden" name="unit" value={tempUnit} />
-      {search.group === undefined ? undefined : (
-        <input type="hidden" name="group" value={search.group} />
-      )}
-      {search.coverage === undefined ? undefined : (
-        <input type="hidden" name="coverage" value={search.coverage} />
-      )}
-      {search.retired === true ? (
-        <input type="hidden" name="retired" value="true" />
-      ) : undefined}
+      <HiddenSearch search={search} omit={["from", "to"]} />
     </form>
   );
 }

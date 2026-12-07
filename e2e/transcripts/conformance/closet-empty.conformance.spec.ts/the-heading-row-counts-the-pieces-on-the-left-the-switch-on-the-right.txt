@@ -9,6 +9,13 @@ of
 #
 pieces are still generic. Name the ones you reach for.
 end of paragraph
+form
+Sort:
+combobox, Sort:, has popup listbox, not expanded
+option, Group, selected, position 1, set size 2
+option, Most dialed, dialed, not selected, position 2, set size 2
+end of combobox, Sort:, has popup listbox, not expanded
+end of form
 navigation, Filter the closet
 list
 listitem, level 1, position 1, set size 3

@@ -11,8 +11,10 @@ import {
   type VerdictCoverage,
 } from "../../../lib/contracts";
 import { CoverageMark, Mono, Spoken } from "../../../ui";
+import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import type { RailCounts } from "../filters";
 import type { ClosetSearch } from "../inputs";
+import { garmentTypeLabels } from "../type-labels";
 import { useIsHydrated } from "../../../ui/use-is-hydrated";
 import { WorksAt, worksAtLabel } from "./WorksAt";
 
@@ -45,6 +47,10 @@ export interface ClosetFiltersProps {
   variant: FiltersVariant;
   search: ClosetSearch;
   counts: RailCounts;
+  /**
+  TYPE's counts under the chosen group (`typeCounts`); none while no group is.
+  */
+  types?: ReadonlyMap<GarmentType, number> | undefined;
   /**
   WORKS AT's bounds, from the closet's own pieces; none when no piece states a range.
   */
@@ -228,7 +234,8 @@ function groupOptions(
   search: ClosetSearch,
   counts: RailCounts,
 ): FilterOption[] {
-  const unset = { ...search, group: undefined };
+  // A type belongs to its group, so a new group starts with every type.
+  const unset = { ...search, group: undefined, type: undefined };
   return [
     {
       label: "All",
@@ -245,6 +252,72 @@ function groupOptions(
       }))
       .filter((option) => option.count > 0),
   ];
+}
+
+/**
+ * TYPE under the chosen group (R-33): All, then each type its pieces have,
+ * with its count. Design 409 (#1651, round 70): it sits directly under
+ * GROUP, before WORKS AT, and only once a group is chosen, since a type is
+ * a kind within a group; a group with no typed piece has no TYPE at all.
+ */
+function typeOptions(
+  search: ClosetSearch,
+  types: ReadonlyMap<GarmentType, number>,
+  /**
+  The group's pieces, typed or not: what All shows.
+  */
+  all: number,
+): FilterOption[] {
+  const unset = { ...search, type: undefined };
+  return [
+    {
+      label: "All",
+      count: all,
+      isCurrent: search.type === undefined,
+      search: unset,
+    },
+    ...Array.from(types, ([type, count]) => ({
+      label: garmentTypeLabels[type],
+      count,
+      isCurrent: search.type === type,
+      search: { ...unset, type },
+    })),
+  ];
+}
+
+/**
+GROUP, and TYPE under it once a group with typed pieces is chosen.
+*/
+function GroupControl({
+  variant,
+  search,
+  counts,
+  types,
+}: Readonly<
+  Pick<ClosetFiltersProps, "variant" | "search" | "counts" | "types">
+>): JSX.Element {
+  return (
+    <>
+      <FilterGroup
+        title="Group"
+        variant={variant}
+        options={groupOptions(search, counts)}
+      />
+      {types === undefined ||
+      search.group === undefined ||
+      types.size === 0 ? undefined : (
+        <FilterGroup
+          title="Type"
+          variant={variant}
+          options={typeOptions(
+            search,
+            types,
+            counts.groups.get(search.group) ?? 0,
+          )}
+        />
+      )}
+    </>
+  );
 }
 
 /**
@@ -281,13 +354,7 @@ function useControls(
   const { variant, search, counts, onSearch } = props;
   const isHydrated = useIsHydrated();
   return {
-    group: (
-      <FilterGroup
-        title="Group"
-        variant={variant}
-        options={groupOptions(search, counts)}
-      />
-    ),
+    group: <GroupControl {...props} />,
     worksAt: <WorksAt {...props} />,
     coverage: (
       <FilterGroup
@@ -298,6 +365,17 @@ function useControls(
       />
     ),
   };
+}
+
+/**
+GROUP's chip value: ALL, the group, or the group and its type.
+*/
+function groupWords(search: ClosetSearch): string {
+  if (search.group === undefined) return "All";
+  const group = uiGroupLabels[search.group];
+  return search.type === undefined
+    ? group
+    : `${group} · ${garmentTypeLabels[search.type]}`;
 }
 
 /**
@@ -317,9 +395,7 @@ export function chipValues(
   tempUnit: TempUnit,
 ): Readonly<Record<GroupKey, { shown: string; said: string }>> {
   return {
-    group: word(
-      search.group === undefined ? "All" : uiGroupLabels[search.group],
-    ),
+    group: word(groupWords(search)),
     worksAt: worksAtLabel(search, tempUnit) ?? word("Any"),
     coverage: word(
       search.coverage === undefined ? "All" : coverageWords[search.coverage],

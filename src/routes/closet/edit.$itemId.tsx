@@ -19,6 +19,7 @@ import {
 } from "../../modules/closet/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
+import { NoticeBand } from "../../modules/safety/notices/components/NoticeBand";
 import { searchBrandsFn } from "../../modules/products/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -97,6 +98,13 @@ function EditGarmentPage() {
           upload: uploadPhotoFn,
           remove: removePhotoFn,
           renderStep: photoBlurStep,
+          refusedBand: (refusal) => (
+            <NoticeBand
+              kicker="Photo not changed"
+              message={refusal.reason}
+              detail="Your old photo stays."
+            />
+          ),
         }}
       />
     </BelledLayout>

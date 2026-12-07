@@ -86,6 +86,8 @@ function performance(
       runCount: 0,
       verdictCount: 0,
       dialedCount: 0,
+      warmCount: 0,
+      coldCount: 0,
       lastWornAt: undefined,
       mileageM: 0,
       ...summary,

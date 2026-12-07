@@ -14,7 +14,10 @@
  * empty: the CSVs never point at a file the ZIP does not have.
  */
 import { audienceWord } from "../../../lib/contracts";
-import { garmentOriginalKey } from "../../../lib/garment-photo-key";
+import {
+  garmentOriginalKey,
+  garmentSizeKey,
+} from "../../../lib/garment-photo-key";
 import type { ExportData } from "./export";
 import {
   csvOf,
@@ -59,7 +62,7 @@ function garmentPhoto(
   if (garment.photoKey === null) return undefined;
   const candidates = [
     { key: garmentOriginalKey(garment.photoKey), extension: "jpg" },
-    { key: `${garment.photoKey}/full.webp`, extension: "webp" },
+    { key: garmentSizeKey(garment.photoKey, "full"), extension: "webp" },
   ];
   for (const candidate of candidates) {
     const size = stored.media.get(candidate.key);

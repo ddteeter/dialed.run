@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { BAND_COVERED_VERDICTS, type UiGroup } from "../../src/lib/contracts";
 import type { TempRange } from "../../src/lib/contracts/thermal";
@@ -6,6 +7,7 @@ import {
   coverageOf,
   filterViews,
   railCounts,
+  typeCounts,
   worksAtSpan,
   type RailView,
 } from "../../src/modules/closet/filters";
@@ -19,14 +21,20 @@ interface NamedView extends RailView {
   name: string;
 }
 
+// A stored type is `string | null`; `unicorn/no-null` forbids the literal, so
+// the "no type yet" value is parsed once (as `closet-fixtures.ts` does).
+const NOTHING = z.null().parse(JSON.parse("null"));
+
 function view(
   name: string,
   uiGroup: UiGroup,
   tempRange: TempRange | undefined,
   verdictCount: number | undefined,
+  type: string | null = NOTHING,
 ): NamedView {
   return {
     name,
+    item: { type },
     uiGroup,
     tempRange,
     performance:
@@ -75,15 +83,16 @@ describe("filterViews", () => {
   });
 
   it("narrows by coverage", () => {
-    expect(names(filterViews(closet, { coverage: "covered" }))).toStrictEqual(
-      ["harrier"],
-    );
-    expect(names(filterViews(closet, { coverage: "partial" }))).toStrictEqual(
-      ["tights"],
-    );
-    expect(names(filterViews(closet, { coverage: "unknown" }))).toStrictEqual(
-      ["singlet", "gloves"],
-    );
+    expect(names(filterViews(closet, { coverage: "covered" }))).toStrictEqual([
+      "harrier",
+    ]);
+    expect(names(filterViews(closet, { coverage: "partial" }))).toStrictEqual([
+      "tights",
+    ]);
+    expect(names(filterViews(closet, { coverage: "unknown" }))).toStrictEqual([
+      "singlet",
+      "gloves",
+    ]);
   });
 
   it("narrows WORKS AT by overlap, open ends included", () => {
@@ -150,5 +159,37 @@ describe("worksAtSpan", () => {
     expect(worksAtSpan([gloves])).toBeUndefined();
     expect(worksAtSpan([view("x", "tops", {}, 0)])).toBeUndefined();
     expect(worksAtSpan([])).toBeUndefined();
+  });
+});
+
+describe("TYPE under a group (R-33)", () => {
+  const halfZip = view("half-zip", "tops", undefined, 0, "halfZip");
+  const tee = view("tee", "tops", undefined, 0, "tee");
+  const secondTee = view("second tee", "tops", undefined, 0, "tee");
+  const shorts = view("shorts", "bottoms", undefined, 0, "shorts");
+  // A value the contract no longer has reads as no type at all.
+  const stale = view("stale", "tops", undefined, 0, "tunic");
+  const typed = [halfZip, tee, shorts, secondTee, harrier, stale];
+
+  it("counts the group's pieces by type, in the contract's order, and nothing else", () => {
+    expect([...typeCounts(typed, "tops")]).toStrictEqual([
+      ["tee", 2],
+      ["halfZip", 1],
+    ]);
+    expect([...typeCounts(typed, "bottoms")]).toStrictEqual([["shorts", 1]]);
+  });
+
+  it("has no chips for a group whose pieces have no type yet", () => {
+    expect(typeCounts(closet, "tops").size).toBe(0);
+  });
+
+  it("leaves only the pieces of the type asked", () => {
+    expect(names(filterViews(typed, { type: "tee" }))).toStrictEqual([
+      "tee",
+      "second tee",
+    ]);
+    expect(
+      names(filterViews(typed, { group: "tops", type: "halfZip" })),
+    ).toStrictEqual(["half-zip"]);
   });
 });

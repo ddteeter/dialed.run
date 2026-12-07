@@ -25,7 +25,13 @@ import {
   photoRefusal,
   withReleased,
 } from "../../lib/photo-pipeline";
-import { garmentOriginalKey, photoKeyFor } from "../../lib/garment-photo-key";
+import {
+  garmentOriginalKey,
+  garmentSizeKey,
+  photoKeyFor,
+  photoSizes,
+  type PhotoSize,
+} from "../../lib/garment-photo-key";
 import { nowSeconds } from "../../lib/now";
 import { fingerprintOf } from "../../lib/photo-fingerprint";
 import { ownedBy } from "../../lib/sql/owned";
@@ -57,9 +63,6 @@ import {
 } from "../safety/screening";
 
 type Db = ReturnType<typeof drizzle>;
-
-export const photoSizes = ["thumb", "card", "full"] as const;
-export type PhotoSize = (typeof photoSizes)[number];
 
 const SIZE_TARGETS: Record<PhotoSize, number> = {
   thumb: 200,
@@ -207,7 +210,7 @@ export async function uploadItemPhoto(
           resize(input, dims.width, dims.height, SamplingFilter.Lanczos3),
           async (resized) => {
             await env.MEDIA.put(
-              sizeKey(keyPrefix, size),
+              garmentSizeKey(keyPrefix, size),
               resized.get_bytes_webp(),
               {
                 httpMetadata: { contentType: "image/webp" },
@@ -379,12 +382,8 @@ Every object one upload stores under its version's prefix.
 function versionKeys(keyPrefix: string): string[] {
   return [
     garmentOriginalKey(keyPrefix),
-    ...photoSizes.map((size) => sizeKey(keyPrefix, size)),
+    ...photoSizes.map((size) => garmentSizeKey(keyPrefix, size)),
   ];
-}
-
-function sizeKey(keyPrefix: string, size: PhotoSize): string {
-  return `${keyPrefix}/${size}.webp`;
 }
 
 /**
@@ -620,7 +619,7 @@ export async function getItemPhotoObject(
 ): Promise<R2Object | R2ObjectBody | undefined> {
   const item = await getOwnedItem(db, userId, itemId);
   if (item.photoKey === null || !isPhotoSize(size)) return undefined;
-  const key = `${item.photoKey}/${size}.webp`;
+  const key = garmentSizeKey(item.photoKey, size);
   const conditionalEtag = unquoteEtag(ifNoneMatch);
   const object =
     // Equivalent mutant: R2 treats `etagDoesNotMatch: undefined` as no

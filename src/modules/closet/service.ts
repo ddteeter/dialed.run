@@ -598,6 +598,13 @@ export interface PerformanceSummary {
   runCount: number;
   verdictCount: number;
   dialedCount: number;
+  /**
+   * Judged runs off one way or the other — the kit ran warm (a verdict
+   * above dialed) or cold (below): board C's RETIRE? asks for three the
+   * same way (`badges.ts`).
+   */
+  warmCount: number;
+  coldCount: number;
   lastWornAt: number | undefined;
   mileageM: number;
 }
@@ -694,6 +701,18 @@ async function fetchUserEntryItemRows(
 }
 
 /**
+A judged run, into the piece's counts: dialed, or off warm or cold.
+*/
+function countVerdict(summary: PerformanceSummary, verdict: number): void {
+  summary.verdictCount += 1;
+  // Three checks, not an else-chain: each reads its own side of 0, so
+  // none rests on another having gone first.
+  if (verdict === 0) summary.dialedCount += 1;
+  if (verdict > 0) summary.warmCount += 1;
+  if (verdict < 0) summary.coldCount += 1;
+}
+
+/**
  * Groups the flat entry/item rows into per-item summaries and, alongside,
  * the per-entry item lists of the **dialed** runs, which is what
  * co-occurrence counts.
@@ -714,14 +733,13 @@ export function summarizeByItem(rows: EntryItemRow[]): {
       runCount: 0,
       verdictCount: 0,
       dialedCount: 0,
+      warmCount: 0,
+      coldCount: 0,
       lastWornAt: undefined,
       mileageM: 0,
     };
     summary.runCount += 1;
-    if (row.verdict !== null) {
-      summary.verdictCount += 1;
-      if (row.verdict === 0) summary.dialedCount += 1;
-    }
+    if (row.verdict !== null) countVerdict(summary, row.verdict);
     summary.lastWornAt =
       summary.lastWornAt === undefined
         ? row.createdAt

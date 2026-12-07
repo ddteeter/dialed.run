@@ -18,6 +18,10 @@ import {
   type UiGroup,
   type VerdictCoverage,
 } from "../../lib/contracts";
+import {
+  allGarmentTypes,
+  type GarmentType,
+} from "../../lib/contracts/garment-fields";
 import { unitToC } from "../../lib/contracts/temperature";
 import { ulidSchema } from "../../lib/ids";
 
@@ -45,7 +49,7 @@ export const itemIdInput = z.object({ itemId: ulidSchema });
  * its stored key, which names the version. A late copy after a Replace
  * would otherwise take the new photo off.
  */
-export const photoRemovalInput= itemIdInput.extend({
+export const photoRemovalInput = itemIdInput.extend({
   photoKey: z.string().min(1).max(200),
 });
 
@@ -65,6 +69,10 @@ export const nearbyInput = z
  * - `group`, `coverage`, `from` and `to` are the rail's filters (R-94).
  *   `from`/`to` are Celsius: the one unit the URL holds, so a link means
  *   the same thing whoever's unit wrote it.
+ * - `sort=dialed` is board C's SORT: MOST DIALED (R-185); without it the
+ *   grid is in group order.
+ * - `type` is the rail's TYPE chip (R-33), read only beside the `group`
+ *   it narrows.
  * - `lowest`, `highest` and `unit` are only ever *read*. WORKS AT works
  *   before hydration as a plain GET form, and a form cannot convert what
  *   the runner typed, so it sends its own fields and says which unit they
@@ -94,9 +102,19 @@ export interface ClosetSearch {
   coverage?: VerdictCoverage | undefined;
   from?: number | undefined;
   to?: number | undefined;
+  sort?: ClosetSort | undefined;
+  type?: GarmentType | undefined;
 }
 
+/**
+The orders the grid offers besides its own: board C's SORT: MOST DIALED.
+*/
+export const closetSorts = ["dialed"] as const;
+export type ClosetSort = (typeof closetSorts)[number];
+
 const groupParam = z.enum(uiGroups);
+const sortParam = z.enum(closetSorts);
+const typeParam = z.enum(allGarmentTypes);
 const coverageParam = z.enum(verdictCoverages);
 const degreesParam = z.number();
 
@@ -118,6 +136,8 @@ export function closetSearch(search: Record<string, unknown>): ClosetSearch {
   const unit = tempUnitSchema.catch("c").parse(search.unit);
   const group = groupParam.safeParse(search.group);
   const coverage = coverageParam.safeParse(search.coverage);
+  const sort = sortParam.safeParse(search.sort);
+  const type = typeParam.safeParse(search.type);
   const from = endC(search.lowest, search.from, unit);
   const to = endC(search.highest, search.to, unit);
   // An open end is no end: nothing is colder than it, or warmer.
@@ -128,6 +148,8 @@ export function closetSearch(search: Record<string, unknown>): ClosetSearch {
     ...(coverage.success && { coverage: coverage.data }),
     ...(from !== undefined && !isBackwards && { from }),
     ...(to !== undefined && !isBackwards && { to }),
+    ...(sort.success && { sort: sort.data }),
+    ...(group.success && type.success && { type: type.data }),
   };
 }
 

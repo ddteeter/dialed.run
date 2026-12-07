@@ -217,6 +217,108 @@ describe("ClosetFilters: GROUP", () => {
   });
 });
 
+function typeGroup(): HTMLElement {
+  const heading = screen.getByRole("heading", { name: "Type" });
+  const section = heading.closest("section");
+  if (section === null) throw new Error("no TYPE group");
+  return section;
+}
+
+describe("ClosetFilters: TYPE under a group (R-33)", () => {
+  const TOP_TYPES = new Map([
+    ["tee", 3],
+    ["halfZip", 2],
+  ] as const);
+
+  it("lists All and each type the group's pieces have, with counts, under GROUP", async () => {
+    // All counts the whole group, typed or not: it is what All shows.
+    await rail({ search: { group: "tops" }, types: TOP_TYPES });
+    const group = within(typeGroup());
+    const choices = group.getAllByRole("link");
+    expect(choices).toHaveLength(3);
+    expect(choices[0]).toHaveTextContent(/^All\s*All 14$/u);
+    expect(choices[1]).toHaveTextContent(/^Tee\s*Tee 3$/u);
+    expect(choices[2]).toHaveTextContent(/^Half-zip\s*Half-zip 2$/u);
+    expect(group.getByRole("link", { name: /^All/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    // Under GROUP, before WORKS AT.
+    const headings = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(headings.slice(0, 3)).toStrictEqual([
+      "Group",
+      "Type",
+      "Works at · °F",
+    ]);
+  });
+
+  it("links each type to the closet with it, and All without it", async () => {
+    await rail({
+      search: { group: "tops", type: "tee", coverage: "partial" },
+      types: TOP_TYPES,
+    });
+    const group = within(typeGroup());
+    expect(group.getByRole("link", { name: /^Tee/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    // Only the chosen one is current.
+    expect(
+      group
+        .getAllByRole("link")
+        .filter((choice) => choice.hasAttribute("aria-current")),
+    ).toHaveLength(1);
+    expect(group.getByRole("link", { name: /^Half-zip/ })).toHaveAttribute(
+      "href",
+      "/closet?group=tops&type=halfZip&coverage=partial",
+    );
+    expect(group.getByRole("link", { name: /^All/ })).toHaveAttribute(
+      "href",
+      "/closet?group=tops&coverage=partial",
+    );
+  });
+
+  it("lets a type go with its group: another group, or All, starts with every type", async () => {
+    await rail({ search: { group: "tops", type: "tee" }, types: TOP_TYPES });
+    expect(href(/^Shoes/)).toBe("/closet?group=shoes");
+    const groups = within(
+      screen.getByRole("heading", { name: "Group" }).closest("section") ??
+        document.body,
+    );
+    expect(groups.getByRole("link", { name: /^All/ })).toHaveAttribute(
+      "href",
+      "/closet",
+    );
+  });
+
+  it("is not there with no group, or a group none of whose pieces has a type", async () => {
+    await rail({ search: { group: "tops" }, types: new Map() });
+    expect(screen.queryByRole("heading", { name: "Type" })).toBeNull();
+  });
+
+  it("is not there before a group is chosen", async () => {
+    await rail();
+    expect(screen.queryByRole("heading", { name: "Type" })).toBeNull();
+  });
+
+  it("is not there when handed types without a group to read them under", async () => {
+    await rail({ types: TOP_TYPES });
+    expect(screen.queryByRole("heading", { name: "Type" })).toBeNull();
+  });
+
+  it("names the type in GROUP's chip", async () => {
+    await chips({
+      search: { group: "tops", type: "halfZip" },
+      types: TOP_TYPES,
+    });
+    expect(drawnText(screen.getByRole("button", { name: /^Group/ }))).toBe(
+      "Group · Tops · Half-zip",
+    );
+  });
+});
+
 describe("ClosetFilters: COVERAGE before a script", () => {
   it("names each level with its count and an ink swatch", async () => {
     await rail();
@@ -360,6 +462,19 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
       "group=outer",
       "coverage=covered",
       "retired=true",
+    ]);
+  });
+
+  it("carries the sort and the type through a submit, and never its own span", async () => {
+    const { container } = await rail({
+      search: { group: "tops", type: "tee", sort: "dialed", from: 1.1, to: 4 },
+      tempUnit: "c",
+    });
+    expect(hiddenFields(container)).toStrictEqual([
+      "unit=c",
+      "group=tops",
+      "type=tee",
+      "sort=dialed",
     ]);
   });
 

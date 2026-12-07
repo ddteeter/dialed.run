@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -17,6 +18,7 @@ import {
   closetHeading,
   closetScreen,
 } from "../../src/modules/closet/components/ClosetGrid";
+import { ClosetSortControl } from "../../src/modules/closet/components/ClosetSort";
 import {
   closetSearch,
   type ClosetSearch,
@@ -520,6 +522,8 @@ function performance(
       runCount: 9,
       verdictCount: 9,
       dialedCount: 8,
+      warmCount: 0,
+      coldCount: 0,
       lastWornAt: 1,
       mileageM: 228_526,
       ...summary,
@@ -1220,6 +1224,8 @@ const performed = (verdictCount: number) => ({
     runCount: verdictCount,
     verdictCount,
     dialedCount: 0,
+    warmCount: 0,
+    coldCount: 0,
     lastWornAt: undefined,
     mileageM: 0,
   },
@@ -1451,6 +1457,7 @@ describe("closetScreen", () => {
     );
     expect(closetScreen(one, false, { from: 0 }).isFiltered).toBe(true);
     expect(closetScreen(one, false, { to: 0 }).isFiltered).toBe(true);
+    expect(closetScreen(one, false, { type: "tee" }).isFiltered).toBe(true);
   });
 
   it("spans WORKS AT over what the switch admits", () => {
@@ -1516,5 +1523,351 @@ describe("ClosetGrid: the search the router hands it (design 174)", () => {
       "href",
       "/closet?from=4.4&to=10",
     );
+  });
+});
+
+/**
+A record for board C's badges: judged `total` times, dialed `dialed` of them, the rest warm.
+*/
+function judgedRecord(dialed: number, total: number) {
+  return {
+    summary: {
+      runCount: total,
+      verdictCount: total,
+      dialedCount: dialed,
+      warmCount: total - dialed,
+      coldCount: 0,
+      lastWornAt: 1,
+      mileageM: 0,
+    },
+    buckets: [],
+    pairsWith: [],
+  };
+}
+
+function badgeOf(name: string): Element | null {
+  return screen
+    .getByRole("link", { name: new RegExp(`^${name}`, "u") })
+    .querySelector("[data-part='tile-badge']");
+}
+
+describe("ClosetGrid: board C's badges and SORT: MOST DIALED (R-185)", () => {
+  const best = itemView({
+    item: wardrobeItem({ id: "01BEST", name: "Best tee" }),
+    isGeneric: false,
+    uiGroup: "tops",
+    performance: judgedRecord(9, 10),
+  });
+  const shoe = itemView({
+    item: wardrobeItem({ id: "01SHOE", name: "Race flats", category: "shoes" }),
+    isGeneric: false,
+    uiGroup: "shoes",
+    performance: judgedRecord(6, 10),
+  });
+  const shell = itemView({
+    item: wardrobeItem({ id: "01SHEL", name: "Rain shell", category: "top" }),
+    isGeneric: false,
+    uiGroup: "outer",
+    performance: judgedRecord(1, 5),
+  });
+  const closet = listing([shoe, shell, best]);
+
+  function grid(
+    search: ClosetSearch = {},
+    onSearch?: (s: ClosetSearch) => void,
+  ) {
+    return renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={closet}
+        search={search}
+        onSearch={onSearch}
+      />,
+    );
+  }
+
+  it("pins MOST DIALED on hi-viz and RETIRE? on pink, first among the tags", async () => {
+    await grid();
+    const most = badgeOf("Best tee");
+    expect(most).toHaveTextContent("Most dialed");
+    expect(most).toHaveClass("rounded-pill", "bg-hi-viz", "text-accent-ink");
+    expect(most?.parentElement?.firstElementChild).toBe(most);
+    const retire = badgeOf("Rain shell");
+    expect(retire).toHaveTextContent("Retire?");
+    expect(retire).toHaveClass("rounded-pill", "bg-action", "text-accent-ink");
+    expect(badgeOf("Race flats")).toBeNull();
+    // A badge is part of what the tile's link says.
+    expect(
+      screen.getByRole("link", { name: /^Best tee.*Most dialed/u }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives MOST DIALED to the best of what the filters leave", async () => {
+    await grid({ group: "shoes" });
+    expect(badgeOf("Race flats")).toHaveTextContent("Most dialed");
+  });
+
+  it("keeps group order until SORT asks for MOST DIALED", async () => {
+    await grid();
+    expect(cells()).toStrictEqual([
+      "Best tee",
+      "Rain shell",
+      "Race flats",
+      "Add a piece",
+    ]);
+  });
+
+  it("orders by dialed share under SORT: MOST DIALED", async () => {
+    await grid({ sort: "dialed" });
+    expect(cells()).toStrictEqual([
+      "Best tee",
+      "Race flats",
+      "Rain shell",
+      "Add a piece",
+    ]);
+    expect(screen.getByLabelText("Sort:")).toHaveValue("dialed");
+  });
+
+  // A closet rendered on the client reads "Group, not selected" in the
+  // transcripts: Guidepup reads the `selected` attribute, which React
+  // writes only into server HTML (#1464). The option itself is selected.
+  it("has Group selected when no sort is set", async () => {
+    await grid({});
+    const group = screen.getByRole("option", { name: "Group" });
+    expect(group).toHaveProperty("selected", true);
+    expect(screen.getByRole("option", { name: "Most dialed" })).toHaveProperty(
+      "selected",
+      false,
+    );
+    expect(screen.getByLabelText("Sort:")).toHaveValue("");
+  });
+
+  it("orders the retired pieces by dialed share among themselves", () => {
+    const screenOf = closetScreen(
+      listing([
+        retired("01RLOW", "Old low", 1),
+        retired("01RHIG", "Old high", 4),
+        shell,
+      ]),
+      true,
+      { sort: "dialed" },
+    );
+    expect(screenOf.visible.map((view) => view.item.name)).toStrictEqual([
+      "Rain shell",
+      "Old high",
+      "Old low",
+    ]);
+  });
+
+  it("puts a piece never worn after one judged, either way round", () => {
+    const first = unworn("01UNW1", "Unworn one");
+    const second = unworn("01UNW2", "Unworn two");
+    expect(order([first, second, shoe])).toStrictEqual([
+      "Race flats",
+      "Unworn one",
+      "Unworn two",
+    ]);
+    expect(order([shoe, second, first])).toStrictEqual([
+      "Race flats",
+      "Unworn two",
+      "Unworn one",
+    ]);
+  });
+
+  it("still puts every retired piece after the active ones", () => {
+    const retiredBest = itemView({
+      item: wardrobeItem({ id: "01RBST", name: "Old best", retired: true }),
+      uiGroup: "tops",
+      performance: judgedRecord(10, 10),
+    });
+    const screenOf = closetScreen(listing([retiredBest, shell, shoe]), true, {
+      sort: "dialed",
+    });
+    expect(screenOf.visible.map((view) => view.item.name)).toStrictEqual([
+      "Race flats",
+      "Rain shell",
+      "Old best",
+    ]);
+  });
+
+  it("asks for the new order the moment a script drives it, with the rest of the search", async () => {
+    const user = userEvent.setup();
+    const asked: ClosetSearch[] = [];
+    await grid({ group: "tops" }, (next) => {
+      asked.push(next);
+    });
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText("Sort:"), "Most dialed");
+    await user.selectOptions(screen.getByLabelText("Sort:"), "Group");
+
+    expect(asked).toStrictEqual([
+      { group: "tops", sort: "dialed" },
+      { group: "tops", sort: undefined },
+    ]);
+  });
+
+  it("is a GET form with Apply before a script, carrying the rest of the search", async () => {
+    await grid({ group: "tops", coverage: "covered" });
+    const form = screen.getByLabelText("Sort:").closest("form");
+    expect(form).toHaveAttribute("method", "get");
+    expect(form).toHaveAttribute("data-part", "sort");
+    expect(
+      within(form ?? document.body).getByRole("button", { name: "Apply" }),
+    ).toHaveAttribute("type", "submit");
+    expect(
+      [...(form?.querySelectorAll("input[type='hidden']") ?? [])].map(
+        (input) =>
+          `${input.getAttribute("name") ?? ""}=${input.getAttribute("value") ?? ""}`,
+      ),
+    ).toStrictEqual(["group=tops", "coverage=covered"]);
+    expect(
+      [...(form?.querySelectorAll("option") ?? [])].map((option) => [
+        option.value,
+        option.textContent,
+      ]),
+    ).toStrictEqual([
+      ["", "Group"],
+      ["dialed", "Most dialed"],
+    ]);
+  });
+
+  it("lets a choice stand without navigation, for Apply to send", async () => {
+    const user = userEvent.setup();
+    await grid({ group: "tops" });
+    const select = screen.getByLabelText("Sort:");
+    await user.selectOptions(select, "Most dialed");
+    expect(select).toHaveValue("dialed");
+    const form = select.closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect(new FormData(form).getAll("sort")).toStrictEqual(["dialed"]);
+  });
+
+  it("sends the sort once, from its select, and nothing for an unset filter", async () => {
+    await grid({ group: "tops", sort: "dialed", type: undefined });
+    const form = screen.getByLabelText("Sort:").closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect([...new FormData(form)]).toStrictEqual([
+      ["sort", "dialed"],
+      ["group", "tops"],
+    ]);
+  });
+
+  it("marks Group selected in the server's HTML when no sort is set", () => {
+    // What a page shows before hydration, and what the transcripts read.
+    const html = renderToString(
+      <ClosetSortControl search={{}} onSearch={undefined} />,
+    );
+    expect(html).toMatch(/<option value="" selected="">Group<\/option>/u);
+    expect(html).toMatch(/<option value="dialed">Most dialed<\/option>/u);
+  });
+
+  it("sends nothing for a filter the search holds as unset", () => {
+    render(
+      <ClosetSortControl
+        search={{ group: "tops", type: undefined, sort: "dialed" }}
+        onSearch={undefined}
+      />,
+    );
+    const form = screen.getByLabelText("Sort:").closest("form");
+    if (form === null) throw new Error("no sort form");
+    expect([...new FormData(form)]).toStrictEqual([
+      ["sort", "dialed"],
+      ["group", "tops"],
+    ]);
+  });
+
+  it("has no sort in an empty closet", async () => {
+    await renderWithRouter(
+      <ClosetGrid tempUnit="c" distanceUnit="km" listing={listing([])} />,
+    );
+    expect(screen.queryByLabelText("Sort:")).toBeNull();
+  });
+});
+
+function retired(id: string, name: string, dialed: number) {
+  return itemView({
+    item: wardrobeItem({ id, name, retired: true }),
+    uiGroup: "tops",
+    performance: judgedRecord(dialed, 5),
+  });
+}
+
+function unworn(id: string, name: string) {
+  return itemView({ item: wardrobeItem({ id, name }), uiGroup: "tops" });
+}
+
+function order(views: ClosetItemView[]): string[] {
+  return closetScreen(listing(views), true, { sort: "dialed" }).visible.map(
+    (view) => view.item.name,
+  );
+}
+
+function wordOf(name: string): string | null | undefined {
+  return screen
+    .getByRole("link", { name: new RegExp(`^${name}`, "u") })
+    .querySelector("[data-part='tile-word']")?.textContent;
+}
+
+describe("ClosetGrid: a piece's type (R-33)", () => {
+  const halfZip = itemView({
+    item: wardrobeItem({ id: "01HZIP", name: "Rover", type: "halfZip" }),
+    isGeneric: false,
+    uiGroup: "tops",
+  });
+  const tee = itemView({
+    item: wardrobeItem({ id: "01TEE", name: "Plain", type: "tee" }),
+    isGeneric: false,
+    uiGroup: "tops",
+  });
+  const untyped = itemView({
+    item: wardrobeItem({ id: "01NOT", name: "Mystery", type: "tunic" }),
+    isGeneric: false,
+    uiGroup: "tops",
+  });
+
+  it("names a photo-less tile by its type, and by its category until it has one", async () => {
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([halfZip, untyped])}
+      />,
+    );
+    expect(wordOf("Rover")).toBe("Half-zip");
+    expect(wordOf("Mystery")).toBe("Top");
+  });
+
+  it("narrows to the type, offers the group's types, and says the type in the heading", async () => {
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([halfZip, tee, untyped])}
+        search={{ group: "tops", type: "halfZip" }}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "1 · Half-zip",
+    );
+    expect(cells()).toStrictEqual(["Rover", "Add a piece"]);
+    expect(
+      within(rail()).getByRole("heading", { name: "Type" }),
+    ).toBeInTheDocument();
+  });
+
+  it("calls the screen filtered by a type", () => {
+    expect(
+      closetScreen(listing([tee]), false, { group: "tops", type: "tee" })
+        .isFiltered,
+    ).toBe(true);
+    expect(closetScreen(listing([tee]), false, {}).types).toBeUndefined();
+  });
+});
+
+describe("closetHeading with a type", () => {
+  it("names the type in place of the group", () => {
+    expect(closetHeading(3, "tops", "halfZip")).toBe("3 · Half-zip");
   });
 });

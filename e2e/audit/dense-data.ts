@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 
+import { photoSizes } from "../../src/lib/garment-photo-key";
 import { table } from "./table";
 
 import {
@@ -276,7 +277,9 @@ const artwork = z.strictObject({
 });
 const artworks = z.array(artwork).min(1);
 export const photoPlan = table(photosJson, {
-  sizes: z.record(text, int),
+  // Every size the closet writes, and only those: a record over the
+  // closed list is exhaustive in zod 4.
+  sizes: z.record(z.enum(photoSizes), int),
   garments: artworks,
   entries: artworks,
 });

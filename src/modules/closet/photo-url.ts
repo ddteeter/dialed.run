@@ -1,4 +1,4 @@
-import type { PhotoSize } from "./photos";
+import type { PhotoSize } from "../../lib/garment-photo-key";
 import type { WardrobeItemRow } from "./service";
 
 /**

@@ -1,5 +1,6 @@
 /**
- * Closet C's rail (R-94, design 174): GROUP, WORKS AT and COVERAGE, as
+ * Closet C's rail (R-94, design 174): GROUP, WORKS AT and COVERAGE, and
+ * TYPE under a group (R-33, design 342), as
  * pure functions over rows the loader already read.
  *
  * **No server imports, and none from `./service`.** The grid filters in
@@ -12,6 +13,11 @@ import {
   type UiGroup,
   type VerdictCoverage,
 } from "../../lib/contracts";
+import {
+  allGarmentTypes,
+  garmentTypeOf,
+  type GarmentType,
+} from "../../lib/contracts/garment-fields";
 import type { TempRange } from "../../lib/contracts/thermal";
 
 /**
@@ -22,12 +28,14 @@ export interface RailFilters {
   fromC?: number | undefined;
   toC?: number | undefined;
   coverage?: VerdictCoverage | undefined;
+  type?: GarmentType | undefined;
 }
 
 /**
 The parts of a closet row the rail reads.
 */
 export interface RailView {
+  item: { type: string | null };
   uiGroup: UiGroup;
   tempRange: TempRange | undefined;
   performance: { summary: { verdictCount: number } } | undefined;
@@ -82,6 +90,8 @@ export function filterViews<View extends RailView>(
   return views.filter(
     (view) =>
       (filters.group === undefined || view.uiGroup === filters.group) &&
+      (filters.type === undefined ||
+        garmentTypeOf(view.item.type) === filters.type) &&
       (filters.coverage === undefined ||
         coverageOf(view) === filters.coverage) &&
       shouldIncludeByTempFilter(view.tempRange, {
@@ -112,6 +122,28 @@ export function railCounts(views: readonly RailView[]): RailCounts {
     coverage.set(level, (coverage.get(level) ?? 0) + 1);
   }
   return { all: views.length, groups, coverage };
+}
+
+/**
+ * TYPE's chips under a group (R-33): each type the group's pieces have,
+ * with how many, in the contract's order. Built from what is there, so a
+ * group whose pieces have no type yet has no chips: none of them is
+ * missing anything, the product page has just not said. Not narrowed by
+ * the other filters, as the rail's other counts are not.
+ */
+export function typeCounts(
+  views: readonly RailView[],
+  group: UiGroup,
+): ReadonlyMap<GarmentType, number> {
+  const inGroup = views.filter((view) => view.uiGroup === group);
+  return new Map(
+    allGarmentTypes.flatMap((type) => {
+      const count = inGroup.filter(
+        (view) => garmentTypeOf(view.item.type) === type,
+      ).length;
+      return count === 0 ? [] : [[type, count] as const];
+    }),
+  );
 }
 
 /**

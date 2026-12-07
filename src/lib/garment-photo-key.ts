@@ -43,6 +43,30 @@ export function garmentOriginalKey(versionKey: string): string {
 }
 
 /**
+ * The three webp sizes the upload derives under every version, smallest
+ * first. In lib, beside the key they sit under, because closet writes and
+ * serves them while safety's review reads the card and the data export
+ * hands over the full size, and neither may import closet's internals.
+ */
+export const photoSizes = ["thumb", "card", "full"] as const;
+export type PhotoSize = (typeof photoSizes)[number];
+
+/**
+ * What follows a version's prefix to name one size, `/card.webp`: on its
+ * own for a SQL read that appends it to the stored `photo_key`.
+ */
+export function garmentSizeSuffix(size: PhotoSize): string {
+  return `/${size}.webp`;
+}
+
+/**
+One size of one version of a garment's photo: `items/u/i/01V…/card.webp`.
+*/
+export function garmentSizeKey(versionKey: string, size: PhotoSize): string {
+  return `${versionKey}${garmentSizeSuffix(size)}`;
+}
+
+/**
  * The id one version of a garment's photo was minted with — the last
  * segment of `wardrobe_items.photo_key`, a ULID the upload makes, so it
  * also says when the photo was uploaded (D-157, design 167). No column

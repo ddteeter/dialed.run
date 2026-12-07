@@ -41,6 +41,7 @@ import {
   wardrobeItems,
 } from "../../../db/schema-core";
 import { strangerAudiences } from "../../../lib/contracts";
+import { garmentSizeSuffix } from "../../../lib/garment-photo-key";
 import {
   FINGERPRINT_MATCH_DISTANCE,
   fingerprintSchema,
@@ -427,7 +428,7 @@ function garmentMatches(db: Db, probes: readonly Probe[]) {
       key: ranked.key,
       match: {
         id: wardrobeItems.id,
-        photoKey: sql<string>`${wardrobeItems.photoKey} || '/card.webp'`,
+        photoKey: sql<string>`${wardrobeItems.photoKey} || ${garmentSizeSuffix("card")}`,
         itemPhotoKey: sql<string>`${wardrobeItems.photoKey}`,
         ...ownerColumns(ranked, owner),
       },
