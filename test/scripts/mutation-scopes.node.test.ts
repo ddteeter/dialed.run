@@ -1,11 +1,11 @@
 /**
  * What `.github/workflows/mutation.yml`'s "Choose the shards" step hands
- * the shard selector on a PR: the PR's changed files, and the files main
- * changed after the commit its reports measured. Each case is a real git
- * history: a bare `origin` whose main is A, then M (the measured commit),
- * then B (a later merge), and a PR on top of B. A stub `gh` answers for
- * main's runs, and a stub `npx` stands in for the selector, keeping the
- * changes file it was given.
+ * the shard selector on a PR: the PR's own changed files, and not what
+ * main changed after the commit its reports measured (design 360). Each
+ * case is a real git history: a bare `origin` whose main is A, then M (the
+ * measured commit), then B (a later merge), and a PR on top of B. A stub
+ * `gh` answers for main's runs, and a stub `npx` stands in for the
+ * selector, keeping the changes file it was given.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -93,11 +93,16 @@ beforeEach(() => {
 });
 
 /**
-The selector's stand-in: given the changes and the reports, it keeps a copy
-of the changes and prints one shard; given nothing, every shard.
+The selector's stand-in. Asked `--docs-only`, it answers $DOCS (false
+unless a case sets it); given the changes and the reports, it keeps a
+copy of the changes and prints one shard, or fails when $FAIL is set;
+given nothing, every shard.
 */
 const NPX = `
-if [ "$#" -ge 4 ]; then
+if [ "$3" = "--docs-only" ]; then
+  echo "\${DOCS:-false}"
+elif [ "$#" -ge 4 ]; then
+  [ -z "\${FAIL:-}" ] || exit 1
   cp "$3" "$SEEN"
   echo '[{"name":"some"}]'
 else
@@ -124,7 +129,10 @@ function routes(): Record<string, unknown> {
   };
 }
 
-function chooseShards(answers: Record<string, unknown>) {
+function chooseShards(
+  answers: Record<string, unknown>,
+  stub: Record<string, string> = {},
+) {
   return runStep(scriptOf(WORKFLOW, STEP), {
     cwd: checkout,
     routes: answers,
@@ -136,6 +144,7 @@ function chooseShards(answers: Record<string, unknown>) {
       SEEN: seen,
       GH_TOKEN: "",
       GH_REPO: "owner/repo",
+      ...stub,
     },
   });
 }
@@ -154,14 +163,14 @@ describe("the shards a PR runs are chosen from", () => {
     });
   });
 
-  it("the files main changed after the commit its reports measured", () => {
+  it("the PR's own files, not what main changed after the commit its reports measured", () => {
     const run = chooseShards(routes());
     expect(run.status, run.stderr).toBe(0);
     expect(run.output).toContain('list=[{"name":"some"}]');
-    const paths = changes().map((change) => change.path);
-    expect(paths).toContain("src/later.ts");
-    expect(paths).not.toContain("src/measured.ts");
-    expect(paths).not.toContain("src/a.ts");
+    expect(changes().map((change) => change.path)).toStrictEqual([
+      'src/café "x".ts',
+    ]);
+    expect(run.calls.some((call) => call.startsWith("run view"))).toBe(false);
   });
 
   it("the PR's own files alone when main has no report to read", () => {
@@ -173,16 +182,31 @@ describe("the shards a PR runs are chosen from", () => {
     );
   });
 
-  it("every shard when the measured commit cannot be read", () => {
-    const run = chooseShards({
-      ...routes(),
-      [`run view ${String(RUN)}`]: FAILS,
-    });
+  it("no shard when the PR's own diff is docs nothing reads", () => {
+    const run = chooseShards(routes(), { DOCS: "true" });
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain(
-      "::warning::could not read the commit main's reports measured; running every shard",
+      "::notice::this PR changes only docs nothing reads; no shard runs",
+    );
+    expect(run.output).toContain("list=[]");
+    expect(run.output).toContain("relevant=false");
+    expect(existsSync(seen)).toBe(false);
+  });
+
+  it("every shard when the selector fails", () => {
+    const run = chooseShards(routes(), { FAIL: "1" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain(
+      "::warning::could not choose the shards from the diff; running every shard",
     );
     expect(run.output).toContain('list=[{"name":"every"}]');
-    expect(existsSync(seen)).toBe(false);
+  });
+
+  it("says so when main's runs cannot be listed, and the selector reads no report", () => {
+    const run = chooseShards({ ...routes(), "run list": FAILS });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain(
+      "::notice::could not list main's runs; every shard runs",
+    );
   });
 });
