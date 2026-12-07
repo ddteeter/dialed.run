@@ -91,6 +91,7 @@ const ID_NAMES: Readonly<Record<string, string>> = {
   action_id: "a moderation action",
   athlete_id: "a Strava athlete",
   brand_id: "a brand",
+  city_id: "a GeoNames city (#967)",
   claim_id: "an export build's claim",
   claimed_by: "the queue message working an import",
   code_id: "an invite code",
