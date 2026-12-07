@@ -37,6 +37,7 @@ function VerdictBacklogPage() {
     <BelledLayout {...bell}>
       <VerdictBacklog
         rows={backlog.rows}
+        runnerZone={backlog.runnerZone}
         units={units}
         saveRow={saveBacklogRowAction}
         judgeKit={judgeBacklogKitAction}

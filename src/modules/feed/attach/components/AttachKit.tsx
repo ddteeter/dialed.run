@@ -4,7 +4,7 @@ import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
-import { dayLabel } from "../../../../lib/dates";
+import { runDayOf } from "../../../../lib/dates";
 import { newUlid } from "../../../../lib/ids";
 import { nowSeconds } from "../../../../lib/now";
 import { measuredLine } from "../../../../lib/contracts/measures";
@@ -923,7 +923,11 @@ function SuggestionCard({
     >
       <Mono step="xs" id={fromId}>
         Most likely · from {from},{" "}
-        {dayLabel(suggestion.createdAt, suggestion.conditions.timeZone)}
+        {runDayOf(
+          suggestion.startedAt,
+          suggestion.conditions.timeZone,
+          suggestion.runnerZone,
+        )}
       </Mono>
       {/* The pieces as outlined mono pills, and Change as the outlined
           pill beside That's it (Round 55 · 240). */}

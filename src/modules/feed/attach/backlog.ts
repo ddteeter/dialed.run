@@ -17,6 +17,7 @@ import type {
   BacklogSuggestion,
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
+import { viewerZone } from "../../notifications";
 import { runsAwaitingVerdict } from "../../runs";
 
 /**
@@ -195,10 +196,13 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   // suggestion is drawn from. Two batched reads against DIALED_WEATHER,
   // assembled in code because it is a separate database from DIALED_CORE
   // and D1 cannot join across them (CLAUDE.md law 8c).
+  // The runner's saved zone is read beside them: a row with no observed
+  // zone is dated in it, as every other screen dates such a run (#1578).
   const history = await ownHistory(userId);
-  const [rowConditions, historyConditions] = await Promise.all([
+  const [rowConditions, historyConditions, home] = await Promise.all([
     observationsForRuns(unjudged),
     observationsForEntries(database, history),
+    viewerZone(database, userId),
   ]);
 
   const matched = unjudged.map((run) => {
@@ -244,6 +248,7 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
       kit: existingKit(owned.get(run.id), kits),
       suggestion: suggestionFrom(best, kits),
     })),
+    runnerZone: home.homeZone,
   };
 }
 

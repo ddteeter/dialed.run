@@ -27,12 +27,22 @@ import {
   recentOwnEntries,
 } from "../conditions";
 import { judgedFeelsLikeC } from "../judged-conditions";
+import { viewerZone } from "../../notifications";
 
 export interface PrefillCandidate {
   entryId: string;
   itemIds: string[];
   conditions: Conditions;
-  createdAt: number;
+  /**
+   * When the kit's run started: the card names the day it was worn, not
+   * the day its entry was saved.
+   */
+  startedAt: number;
+  /**
+   * The runner's saved zone, which that run is dated in when its
+   * observation names none (`runDayOf`; #925, #1578).
+   */
+  runnerZone: string | undefined;
   feelsLikeDeltaC: number;
 }
 
@@ -123,7 +133,10 @@ export async function nearestPriorEntry(
   // are separate databases and D1 cannot join across them (law 8c). Its
   // own comment names three call sites that had copy-pasted it; this was a
   // fourth, and the copy is what the clone detector found.
-  const observations = await observationsForEntries(database, own);
+  const [observations, home] = await Promise.all([
+    observationsForEntries(database, own),
+    viewerZone(database, userId),
+  ]);
   const best = nearestMatch(own, observations, currentConditions);
   if (!best) return undefined;
 
@@ -136,7 +149,8 @@ export async function nearestPriorEntry(
     entryId: best.entry.id,
     itemIds: items.map((i) => i.itemId),
     conditions: best.conditions,
-    createdAt: best.entry.createdAt,
+    startedAt: best.entry.startedAt,
+    runnerZone: home.homeZone,
     feelsLikeDeltaC: best.feelsLikeDeltaC,
   };
 }

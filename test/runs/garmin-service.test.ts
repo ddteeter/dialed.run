@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { imports, runs } from "../../src/db/schema-core";
+import { imports, runs, userProfiles } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -28,7 +28,7 @@ import { zipOf } from "./zip-file";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { deleteRun } from "../../src/modules/feed";
 import { createManualRun } from "../../src/modules/runs/service";
-import { addAccount, keyRowsOf } from "../feed/helpers";
+import { addAccount, keyRowsOf, makeUser } from "../feed/helpers";
 
 /**
  * "Import from Garmin" against a stubbed Personal API. Synthetic
@@ -248,6 +248,36 @@ describe("garminPicker", () => {
         .slice(0, GARMIN_PICKER_SIZE)
         .map((activity) => String(activity.activityId)),
     );
+  });
+
+  it("dates each run in its runner's saved zone, else UTC (#1578)", async () => {
+    // 02:00 UTC on Sunday 25 October is still Saturday in Chicago.
+    const late = {
+      activityId: 104,
+      startTimeGMT: "2026-10-25 02:00:00",
+      distance: 5000,
+      duration: 1800,
+    };
+    async function dayFor(userId: string): Promise<string | undefined> {
+      const picker = await garminPicker(
+        {
+          db: primaryCoreDb(),
+          config: configFor(userId),
+          report: reports().report,
+          fetchImpl: garminStub({ activities: [late] }).fetchImpl,
+        },
+        userId,
+      );
+      return picker?.status === "ready" ? picker.rows[0]?.day : undefined;
+    }
+    const chicago = await makeUser();
+    await primaryCoreDb()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, chicago));
+
+    expect(await dayFor(chicago)).toBe("Sat Oct 24");
+    expect(await dayFor(await makeUser())).toBe("Sun Oct 25");
   });
 
   it("lists nothing when Garmin has no runs", async () => {

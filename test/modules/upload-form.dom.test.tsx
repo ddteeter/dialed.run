@@ -956,6 +956,7 @@ function garmin(
           {
             activityId: "101",
             startedAt: SAT_MORNING,
+            day: "Sat Aug 29",
             distanceM: 9978,
             durationS: 3098,
             runId: undefined,

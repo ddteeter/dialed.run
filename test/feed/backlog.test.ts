@@ -6,6 +6,7 @@ import {
   entryTags,
   outfitEntries,
   outfitEntryItems,
+  userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
@@ -135,7 +136,27 @@ describe("which runs are in the backlog", () => {
   it("answers an empty table without asking the weather anything", async () => {
     const userId = await makeUser();
 
-    expect(await verdictBacklog(userId)).toStrictEqual({ rows: [] });
+    expect(await verdictBacklog(userId)).toStrictEqual({
+      rows: [],
+      runnerZone: undefined,
+    });
+  });
+
+  it("hands the table the runner's saved zone, for a run with none of its own (#1578)", async () => {
+    const userId = await makeUser();
+    await coreDb()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const other = await makeUser();
+    await coreDb()
+      .update(userProfiles)
+      .set({ timeZone: "Asia/Tokyo" })
+      .where(eq(userProfiles.userId, other));
+    await runAt(userId, NOW - DAY, 5);
+
+    const backlog = await verdictBacklog(userId);
+    expect(backlog.runnerZone).toBe("America/Chicago");
   });
 });
 

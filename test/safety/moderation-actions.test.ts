@@ -523,8 +523,17 @@ const owedDaySchema = z.object({ email: z.object({ template: dayTemplate }) });
 /**
 A posted photo removed, and the run day its email was owed with.
 */
-async function owedDay(report: Report = quiet): Promise<string> {
-  const { photoId } = await postedPhoto();
+async function owedDay(
+  report: Report = quiet,
+  homeZone?: string,
+): Promise<string> {
+  const { author, photoId } = await postedPhoto();
+  if (homeZone !== undefined) {
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: homeZone })
+      .where(eq(userProfiles.userId, author));
+  }
   await moderateContent(
     core(),
     {
@@ -572,6 +581,24 @@ describe("the removal email names the run's day (round 40 C3)", () => {
     expect(await owedDay()).toBe("Fri, Sep 5");
   });
 
+  it("dates it in the run's own zone over its runner's", async () => {
+    await makeObservation({
+      lat: 44.98,
+      lng: -93.27,
+      startedAt: NOW,
+      tempC: 10,
+      feelsLikeC: 9,
+      timeZone: "Pacific/Auckland",
+    });
+    expect(await owedDay(quiet, "America/Chicago")).toBe("Fri, Sep 5");
+  });
+
+  it("dates it in the runner's saved zone when the run has no observation (#1578)", async () => {
+    // 15:33 UTC on Thu Sep 4 is already Friday in Tokyo, where the runner
+    // lives; the runs list dates the run there, and so does the email.
+    expect(await owedDay(quiet, "Asia/Tokyo")).toBe("Fri, Sep 5");
+  });
+
   it("dates it in UTC, saying nothing, when the run has no observation", async () => {
     const report = vi.fn<Report>();
     expect(await owedDay(report)).toBe("Thu, Sep 4");
@@ -582,12 +609,12 @@ describe("the removal email names the run's day (round 40 C3)", () => {
     );
   });
 
-  it("reports a weather read that fails and still removes, dated in UTC (law 5)", async () => {
+  it("reports a weather read that fails and still removes, dated in the runner's zone (law 5)", async () => {
     vi.spyOn(env.DIALED_WEATHER, "prepare").mockImplementation(() => {
       throw new Error("weather down");
     });
     const report = vi.fn<Report>();
-    expect(await owedDay(report)).toBe("Thu, Sep 4");
+    expect(await owedDay(report, "Asia/Tokyo")).toBe("Fri, Sep 5");
     expect(contextsOf(report)).toContainEqual({
       surface: "removal-run-day",
       runId: ANY_STRING,
@@ -1002,6 +1029,16 @@ describe("quarantine: silent, preserved, admin-only (SAF-5, D-70)", () => {
 
 describe("takedown (SAF-6)", () => {
   beforeEach(freshState);
+  // Every takedown owes its author an email, and the sender is held down
+  // for all of them so the row stays owed where a test reads it. With the
+  // first test sending through the local binding for real, the notice
+  // tests below found their row already sent, depending on timing.
+  beforeEach(() => {
+    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("hides the object for 30 days and records the notice it answers (D-130)", async () => {
     const { photoId, key } = await postedPhoto();
@@ -1030,13 +1067,6 @@ describe("takedown (SAF-6)", () => {
   });
 
   describe("its notice (R-140)", () => {
-    beforeEach(() => {
-      vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
-    });
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it("tells the author it answered a notice, in the bell row and the email (R-140)", async () => {
       const { author, photoId } = await postedPhoto();
 

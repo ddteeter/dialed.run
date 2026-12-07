@@ -5,7 +5,7 @@ import { Fragment, useId, useState } from "react";
 import type { VerdictValue } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
 import type { Units } from "../../../lib/contracts";
-import { dayLabel, proseDayLabel } from "../../../lib/dates";
+import { proseDayLabel, runDayOf } from "../../../lib/dates";
 import { newUlid } from "../../../lib/ids";
 import { whileFresh } from "../../../lib/seen-revision";
 import {
@@ -82,14 +82,16 @@ function slotClass(value: VerdictValue, isChosen: boolean): string {
  * A late-evening Chicago run is the Monday it was run on, not the Tuesday
  * UTC had reached; the zone comes from the run's own observation. A run
  * with none — indoor, a typed temperature, an hour cached before zones
- * were stored — is dated in UTC, as every row was before.
+ * were stored — is dated in its runner's saved zone, as every other screen
+ * dates it (`runDayOf`; owner, 2026-11-20, #925, #1578), and in UTC only
+ * when the runner has no place saved either.
  *
  * Every date the row shows goes through here — the cell, the rail, and
  * what the live region says on save — so a row cannot be one day in the
  * table and another in the announcement.
  */
-function runDay(row: BacklogRow): string {
-  return dayLabel(row.startedAt, row.conditions?.timeZone);
+function runDay(row: BacklogRow, runnerZone: string | undefined): string {
+  return runDayOf(row.startedAt, row.conditions?.timeZone, runnerZone);
 }
 
 /**
@@ -387,6 +389,10 @@ interface SavedKit {
 
 export interface VerdictBacklogProps {
   rows: readonly BacklogRow[];
+  /**
+  The runner's saved zone, which a row with no observed zone is dated in.
+  */
+  runnerZone: string | undefined;
   units: Units;
   /**
    * A row with no kit yet: the kit and the verdict, with the row's own key
@@ -411,6 +417,7 @@ export interface VerdictBacklogProps {
 
 export function VerdictBacklog({
   rows,
+  runnerZone,
   units,
   saveRow,
   judgeKit,
@@ -438,6 +445,10 @@ export function VerdictBacklog({
 
   function choose(row: BacklogRow, value: VerdictValue): void {
     setVerdicts(new Map(verdicts).set(row.runId, value));
+  }
+
+  function dayOf(row: BacklogRow): string {
+    return runDay(row, runnerZone);
   }
 
   /**
@@ -474,7 +485,7 @@ export function VerdictBacklog({
       );
       const nowSaved = new Set(saved).add(row.runId);
       setSaved(nowSaved);
-      setSaid(`Saved ${runDay(row)}.`);
+      setSaid(`Saved ${dayOf(row)}.`);
       setSelected(rowAfterMove(here, 1, rows.length));
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
@@ -499,7 +510,7 @@ export function VerdictBacklog({
           message: classifyFailure(error).message,
         }),
       );
-      setSaid(`Could not save ${runDay(row)}. Try again.`);
+      setSaid(`Could not save ${dayOf(row)}. Try again.`);
     } finally {
       setSaving(undefined);
     }
@@ -520,7 +531,7 @@ export function VerdictBacklog({
     }
     if (action.kind === "verdict") {
       choose(row, action.slot.value);
-      setSaid(`${runDay(row)}: ${action.slot.label}.`);
+      setSaid(`${dayOf(row)}: ${action.slot.label}.`);
       return;
     }
     void save(row);
@@ -566,7 +577,7 @@ export function VerdictBacklog({
                 onKeyDown(event, current);
               },
             }}
-            rowState={{ saved, failures, kitOf, verdicts }}
+            rowState={{ saved, failures, kitOf, dayOf, verdicts }}
             rowActions={{
               onUse: use,
               onChoose: choose,
@@ -606,6 +617,10 @@ interface BacklogRowState {
   saved: ReadonlySet<string>;
   failures: ReadonlyMap<string, ControlFailure>;
   kitOf: (row: BacklogRow) => BacklogKit | undefined;
+  /**
+  The row's day, in `runDay`'s zone.
+  */
+  dayOf: (row: BacklogRow) => string;
   verdicts: ReadonlyMap<string, VerdictValue>;
 }
 
@@ -714,7 +729,7 @@ function BacklogTable({
   rowActions: Readonly<BacklogRowActions>;
 }>): JSX.Element {
   const { selected, onSelect, onKeyDown } = selection;
-  const { saved, failures, kitOf, verdicts } = rowState;
+  const { saved, failures, kitOf, dayOf, verdicts } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
   // Each row's day cell describes that row's controls.
@@ -745,7 +760,7 @@ function BacklogTable({
             {shown.map((row, index) => {
               const failure = failures.get(row.runId);
               const isHere = index === selected;
-              const day = runDay(row);
+              const day = dayOf(row);
               const dayId = `${dayIdPrefix}-day-${row.runId}`;
               const verdict = verdicts.get(row.runId);
               return (
