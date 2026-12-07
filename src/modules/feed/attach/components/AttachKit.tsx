@@ -19,6 +19,7 @@ import {
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
 import {
+  INK_HOVER_CLASS,
   ACTION_PRIMARY,
   ControlFailureBand,
   DeskSplit,
@@ -950,7 +951,7 @@ function SuggestionCard({
           // Described by the same line as Change (#1125): heard alone,
           // "That's it" did not say what it takes.
           aria-describedby={fromId}
-          className="target flex-1 rounded-pill bg-ink px-5 py-3 font-semibold text-ground"
+          className={`target flex-1 rounded-pill bg-ink px-5 py-3 font-semibold text-ground ${INK_HOVER_CLASS}`}
         >
           That&rsquo;s it
         </button>

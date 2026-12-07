@@ -68,6 +68,17 @@ Buttons outside `form.tsx` that fill with `--action` or `--ink` by hand
 are listed; those in files wave 27's tail or another lane holds become an
 issue.
 
+Built in two parts. The first PR tints the shared looks and the hand-drawn
+fills no other lane held. The second, once wave 27 closed and 28a merged,
+reaches the rest: the copied Copy link pill, a pressed verdict flag chip,
+the pieces card's That's it, a category chip holding picks, the verdict
+backlog card's Log it, a tapped chip on the tap list, the closet filters'
+open chip and chosen choice, and the verdict prompt's Did it work?. That
+last one is a pill drawn inside a link, so it tints on the link's hover
+and press (`group-hover:`, `group-active:`). A logged receipt's flag chips
+are off (`aria-disabled`) and do not tint. CalibrateForm's fill stays with
+lane 28b.
+
 **#821, which project.** Per file, by subject. A test about a screen's
 contract (tokens, motion, contrast, accessibility CSS) stays in `ui`,
 under the owner's 2026-11-16 note. A test about a surface that is not the
@@ -110,7 +121,8 @@ line that says so.
 ## Issues
 
 - Closes: #1168, #450, #821, #1164, #1659.
-- Opens: buttons #450 cannot reach in this wave, if any.
+- Opens: none. The second PR reaches every hand-drawn fill but
+  CalibrateForm's, which lane 28b holds.
 
 ## Open questions
 

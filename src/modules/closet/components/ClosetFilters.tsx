@@ -10,7 +10,12 @@ import {
   type UiGroup,
   type VerdictCoverage,
 } from "../../../lib/contracts";
-import { CoverageMark, Mono, Spoken } from "../../../ui";
+import {
+  CoverageMark,
+  Mono,
+  Spoken,
+  PRESSED_INK_HOVER_CLASS,
+} from "../../../ui";
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import type { RailCounts } from "../filters";
 import type { ClosetSearch } from "../inputs";
@@ -82,8 +87,7 @@ const CHOICE_BASE =
 
 const CHOICE_CLASS: Readonly<Record<FiltersVariant, string>> = {
   rail: "w-full justify-between text-body [&[aria-current]]:font-bold aria-pressed:font-bold",
-  chips:
-    "rounded-pill border border-hairline px-3 py-1 text-small [&[aria-current]]:border-ink [&[aria-current]]:bg-ink [&[aria-current]]:text-ground aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground",
+  chips: `rounded-pill border border-hairline px-3 py-1 text-small [&[aria-current]]:border-ink [&[aria-current]]:bg-ink [&[aria-current]]:text-ground [&[aria-current]]:hover:bg-ink-hover [&[aria-current]]:active:bg-ink-hover aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground ${PRESSED_INK_HOVER_CLASS}`,
 };
 
 /**
@@ -452,7 +456,7 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
                 onClick={() => {
                   setOpen(open === key ? undefined : key);
                 }}
-                className="target flex shrink-0 items-center whitespace-nowrap rounded-pill border border-hairline px-3 py-1 text-ink aria-expanded:border-ink aria-expanded:bg-ink aria-expanded:text-ground"
+                className="target flex shrink-0 items-center whitespace-nowrap rounded-pill border border-hairline px-3 py-1 text-ink aria-expanded:border-ink aria-expanded:bg-ink aria-expanded:text-ground aria-expanded:hover:bg-ink-hover aria-expanded:active:bg-ink-hover"
               >
                 <Mono step="xs">
                   <Spoken

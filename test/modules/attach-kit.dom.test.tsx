@@ -29,7 +29,12 @@ import type { PrefillCandidate } from "../../src/modules/feed/attach/prefill";
 import { TERMS_NOT_ACCEPTED_CODE } from "../../src/lib/auth-signal";
 import { maxPhotosPerEntry } from "../../src/lib/photo-constraints";
 import type { PhotoStep } from "../../src/ui";
-import { ACTION_PRIMARY, MONO_CLASS, TermsRefusalAnswer } from "../../src/ui";
+import {
+  ACTION_PRIMARY,
+  INK_HOVER_CLASS,
+  MONO_CLASS,
+  TermsRefusalAnswer,
+} from "../../src/ui";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 import { atWidth, expectBellEnding, withBell } from "./feed-fixtures";
@@ -852,6 +857,7 @@ describe("AttachKit: most likely", () => {
     // (#1125): heard alone it did not say what it takes.
     const accept = screen.getByRole("button", { name: "That’s it" });
     expect(accept).toHaveTextContent(/^That’s it$/u);
+    expect(accept).toHaveClass("bg-ink", ...INK_HOVER_CLASS.split(" "));
     expect(accept).toHaveAttribute("aria-describedby", from.id);
     expect(accept).toHaveAccessibleDescription(
       "Most likely · from feels 39° damp, Fri Aug 14",

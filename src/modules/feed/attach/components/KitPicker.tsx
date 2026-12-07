@@ -5,7 +5,14 @@ import { useState } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import { precipClassOf } from "../../../../lib/contracts/temperature";
-import { Bracketed, FieldMessage, Icon, Mono, Sheet } from "../../../../ui";
+import {
+  Bracketed,
+  FieldMessage,
+  Icon,
+  Mono,
+  Sheet,
+  INK_HOVER_CLASS,
+} from "../../../../ui";
 import type { Conditions } from "../../../../lib/contracts";
 import { kitChoice } from "../../attach-rules";
 import { uiGroupLabels } from "../../groups";
@@ -472,8 +479,7 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
 export const CATEGORY_CHIP_CLASS = {
   resting:
     "flex items-center gap-1 rounded-pill border border-hairline px-3 text-quiet",
-  picked:
-    "flex items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground",
+  picked: `flex items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground ${INK_HOVER_CLASS}`,
 } as const;
 
 /**

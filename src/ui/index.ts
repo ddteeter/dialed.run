@@ -74,6 +74,7 @@ export {
   FormStatus,
   ICON_BUTTON,
   inFlight,
+  INK_HOVER_CLASS,
   INK_PILL,
   INK_PILL_INLINE,
   LIST_PILL,

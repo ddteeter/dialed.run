@@ -181,12 +181,13 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
           data-part="verdict-prompt"
           to="/feed/verdict/$entryId"
           params={{ entryId }}
-          className="target flex flex-col items-start gap-3 rounded-none border border-teal bg-dialed-tint p-4 text-ink no-underline"
+          className="group target flex flex-col items-start gap-3 rounded-none border border-teal bg-dialed-tint p-4 text-ink no-underline"
         >
           <span className="text-body font-semibold">
             You didn&rsquo;t log a verdict for this run. Add one?
           </span>
-          <span className="rounded-pill bg-ink px-5 py-3 text-body font-bold text-ground">
+          {/* The pill is the link's button: it tints when the link is hovered or pressed (#450). */}
+          <span className="rounded-pill bg-ink px-5 py-3 text-body font-bold text-ground group-hover:bg-ink-hover group-active:bg-ink-hover">
             Did it work?
           </span>
         </Link>

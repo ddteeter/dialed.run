@@ -9,6 +9,7 @@ import { proseDayLabel, runDayOf } from "../../../lib/dates";
 import { newUlid } from "../../../lib/ids";
 import { whileFresh } from "../../../lib/seen-revision";
 import {
+  ACTION_HOVER_CLASS,
   Bracketed,
   classifyFailure,
   ControlFailureBand,
@@ -882,7 +883,7 @@ function BacklogTable({
                           onClick={() => {
                             onSave(row);
                           }}
-                          className="target mt-3 w-full rounded-card border-none bg-action px-4 font-display text-body uppercase text-accent-ink desk:hidden"
+                          className={`target mt-3 w-full rounded-card border-none bg-action px-4 font-display text-body uppercase text-accent-ink desk:hidden ${ACTION_HOVER_CLASS}`}
                         >
                           Log it
                         </button>
