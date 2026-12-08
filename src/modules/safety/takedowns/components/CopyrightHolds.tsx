@@ -233,7 +233,7 @@ function HoldRow({
           court: (
             <HoldAction
               values={{ holdId: held.id }}
-              schema={copyrightHoldInput}
+              schema={copyrightHoldInput()}
               label="Court action filed"
               sentences={COURT_ACTION}
               act={courtAction}
@@ -416,7 +416,7 @@ function CaseOver({
       <p className="m-0 text-body text-ink">{end.confirm}</p>
       <HoldAction
         values={{ holdId }}
-        schema={copyrightHoldInput}
+        schema={copyrightHoldInput()}
         label={end.yes}
         sentences={end.sentences}
         act={acts[asking]}

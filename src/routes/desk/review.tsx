@@ -42,7 +42,7 @@ import {
  * check `requireAdmin` besides.
  */
 export const Route = createFileRoute("/desk/review")({
-  validateSearch: removalRequestsSearch,
+  validateSearch: removalRequestsSearch(),
   // The page is the list's `after`.
   loaderDeps: afterOf,
   loader: async ({ deps }) => reviewQueueQuery({ data: deps }),

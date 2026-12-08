@@ -201,7 +201,7 @@ export function ReportSheet({
 
   const form = useFormSubmit({
     carry: "page",
-    schema: fileReportInput,
+    schema: fileReportInput(),
     action: (values) => fileReport({ data: values }),
     onSuccess: () => {
       if (reason === "intimate") setIsReceipt(true);

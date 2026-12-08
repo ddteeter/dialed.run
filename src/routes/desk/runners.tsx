@@ -19,7 +19,7 @@ import { runnersFilterInput } from "../../modules/safety/client";
  * gate like every page under it; the server functions check again.
  */
 export const Route = createFileRoute("/desk/runners")({
-  validateSearch: runnersFilterInput,
+  validateSearch: runnersFilterInput(),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => deskRunnersQuery({ data: deps }),
   component: RunnersPage,

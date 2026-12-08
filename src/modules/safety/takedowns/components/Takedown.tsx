@@ -54,7 +54,7 @@ export function Takedown({
   const [said, setSaid] = useState("");
   const form = useFormSubmit({
     carry: "page",
-    schema: takedownInput,
+    schema: takedownInput(),
     action: (values) => takeDown({ data: values }),
     onSuccess: ({ outcome }) => {
       setSaid(takedownMessage(outcome));
@@ -89,7 +89,7 @@ export function Takedown({
           label="What it is"
           options={["photo", "entry"]}
           optionLabels={SUBJECT_LABELS}
-          schema={takedownInput.shape.subjectType}
+          schema={takedownInput().shape.subjectType}
           value={subjectType}
           onChange={setSubjectType}
           field={form.field}

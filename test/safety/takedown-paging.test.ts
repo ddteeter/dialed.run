@@ -180,7 +180,7 @@ describe("Review's removal requests, page by page", () => {
 describe("the page's search", () => {
   it("keeps a cursor of the page's own shape", () => {
     const after = `1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0`;
-    expect(removalRequestsSearch.parse({ after })).toStrictEqual({ after });
+    expect(removalRequestsSearch().parse({ after })).toStrictEqual({ after });
   });
 
   it("drops anything else, so the list starts from the top", () => {
@@ -195,10 +195,10 @@ describe("the page's search", () => {
       7,
       undefined,
     ]) {
-      expect(removalRequestsSearch.parse({ after })).toStrictEqual({
+      expect(removalRequestsSearch().parse({ after })).toStrictEqual({
         after: undefined,
       });
     }
-    expect(removalRequestsSearch.parse({}).after).toBeUndefined();
+    expect(removalRequestsSearch().parse({}).after).toBeUndefined();
   });
 });
