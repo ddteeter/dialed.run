@@ -107,6 +107,10 @@ describe("Review · Blocked", () => {
       { timeout: SETTLED_MS },
     );
     expect(inRow.getByRole("status")).toHaveTextContent(/^Unblocked\.$/u);
+    // The question took the focused button with it, so focus goes to what
+    // it answered, out of the tab order (#1636 A41).
+    expect(inRow.getByRole("status")).toHaveFocus();
+    expect(inRow.getByRole("status")).toHaveAttribute("tabindex", "-1");
   });
 
   it("says the block changed since the page loaded, and reads the page again (#1405)", async () => {

@@ -13,6 +13,7 @@ import {
   RECORD_PANEL,
 } from "../../../../ui";
 import { whileFresh } from "../../../../lib/seen-revision";
+import { useFocusWhen } from "../../components/use-focus-when";
 import { unblockRequesterInput } from "../../inputs";
 import type { TakedownBlockListed, UnblockResult } from "../takedown-blocks";
 import { QuestionInPlace } from "./RemovalRequests";
@@ -75,6 +76,10 @@ function BlockRow({
   const [isAsking, setIsAsking] = useState(false);
   const [said, setSaid] = useState<string | undefined>();
   const askedFrom = useReturnFocus();
+  // The answered question leaves with the button that had focus, so focus
+  // goes to what it answered rather than to the page (#1636 A41). The line
+  // mounts only once answered, so it is focused as it mounts.
+  const focusSaid = useFocusWhen(true);
   return (
     <li data-part="takedown-block" className={RECORD_PANEL}>
       <span className="text-micro text-ink wrap-anywhere">
@@ -82,7 +87,12 @@ function BlockRow({
         <Mono step="xs">{blockNamed(block)}</Mono>
       </span>
       {said !== undefined && (
-        <p role="status" className="m-0 text-body">
+        <p
+          ref={focusSaid}
+          role="status"
+          tabIndex={-1}
+          className="m-0 text-body"
+        >
           {said}
         </p>
       )}

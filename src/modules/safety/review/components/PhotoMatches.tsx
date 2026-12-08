@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../../lib/dates";
-import { Bracketed, Mono, MONO_CASED_CLASS } from "../../../../ui";
+import { Bracketed, dotted, Mono, MONO_CASED_CLASS } from "../../../../ui";
 import {
   garmentMatchActionInput,
   type GarmentMatchActionValues,
@@ -129,10 +129,11 @@ function FoundMatches({
     <PhotoSection
       part="photo-matches"
       level={3}
+      // The dots are drawn, commas said (#1639 A9).
       title={
         removed.length + found.matches.length === 0
-          ? "Matching photos · any runner"
-          : `Matching photos · any runner · ${shown}`
+          ? dotted("Matching photos", "any runner")
+          : dotted("Matching photos", "any runner", shown)
       }
       titleRef={deciding.kickerRef}
     >

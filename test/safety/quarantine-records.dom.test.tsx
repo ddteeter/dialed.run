@@ -102,6 +102,8 @@ describe("QuarantineRecords", () => {
     expect(
       screen.queryByRole("button", { name: "Record the NCMEC report" }),
     ).toBeNull();
+    // Reported before the page loaded: focus stays where the page put it.
+    expect(part("ncmec")).not.toHaveFocus();
   });
 
   it("heads a record as a queue card heads its row (R55·199, R2-DESK-08)", () => {
@@ -186,6 +188,10 @@ describe("QuarantineRecords", () => {
       screen.queryByRole("button", { name: "Record the NCMEC report" }),
     ).toBeNull();
     expect(screen.getByText("Report recorded.")).toBeInTheDocument();
+    // The button that had focus has gone, so focus goes to the line that
+    // says it was reported, out of the tab order (#1636 A41).
+    expect(part("ncmec")).toHaveFocus();
+    expect(part("ncmec")).toHaveAttribute("tabindex", "-1");
   });
 
   it("says it is recording while the call is out", async () => {

@@ -92,14 +92,14 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     // its dot said as a comma (#1639 A10).
     await expect(line.locator(".sr-only")).toHaveText([
       /^,\s*$/u,
-      "Some values are from the page",
+      "Some values are from patagonia.com",
     ]);
     // The fabric the page lent is grey; the runner's own weight stays ink.
     await expect(
       page
         .locator("[data-part='composition']")
-        // Heard with where it came from (#1118).
-        .getByText("synthetic, from the page", { exact: true }),
+        // Heard with the site it came from (#1118, #1635 A32).
+        .getByText("synthetic, from patagonia.com", { exact: true }),
     ).toHaveClass(/text-quiet/);
     await expect(
       page

@@ -1,6 +1,6 @@
 import { counted } from "../../../../lib/counted";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { JSX } from "react";
 import { z } from "zod";
 
@@ -561,21 +561,46 @@ function CloseAccountPanel({
 }
 
 /**
+ * What Keep account says once it works (#1636 A5; owner, 2026-12-08): the
+ * panel goes with the flag, so nothing drawn says it. The runner by their
+ * handle, or by their email when they have none, as the pane names them.
+ */
+export function keptSaid(runner: DeskRunner): string {
+  const whose =
+    runner.username === undefined ? runner.email : `@${runner.username}`;
+  return `Kept ${whose}'s account. The flag is cleared.`;
+}
+
+/**
  * An open flag (D-161 1): an intimate-image removal of theirs, and no
  * decision on the account since. Keep account clears it; Close account,
  * below, is the other answer. Nothing closes the account by itself.
+ *
+ * Its sentences go to the page's region, which outlives the pane: a Keep
+ * in Flagged takes the runner off the list, and the pane with them
+ * (#1636 A5).
  */
 function FlaggedPanel({
   runner,
   flaggedAt,
   act,
   onDone,
-}: Readonly<PanelProps<OnFlag> & { flaggedAt: number }>): JSX.Element {
+  announce,
+}: Readonly<
+  PanelProps<OnFlag> & {
+    flaggedAt: number;
+    announce: (sentence: string) => void;
+  }
+>): JSX.Element {
   const control = useControlAction({
     action: () => act({ data: { userId: runner.userId, flaggedAt } }),
     kicker: "Still flagged",
+    succeeded: keptSaid(runner),
     onSuccess: onDone,
   });
+  useEffect(() => {
+    announce(control.status);
+  }, [announce, control.status]);
   return (
     <section className="flex flex-col gap-3 border border-hiviz-text p-4">
       <h2 className="m-0">
@@ -584,7 +609,6 @@ function FlaggedPanel({
         </Mono>
       </h2>
       <p className="text-body">{`A takedown of an image they posted was upheld on ${monthDayLabel(flaggedAt)}. Nothing has happened to the account. Keep it, or ban it below.`}</p>
-      <FormStatus>{control.status}</FormStatus>
       <button
         type="button"
         {...inFlight(control.pending)}
@@ -640,6 +664,7 @@ function RunnerPanels({
   now,
   onDone,
   onCleared,
+  announce,
 }: Readonly<{
   runner: DeskRunner;
   acts: Readonly<{
@@ -656,6 +681,10 @@ function RunnerPanels({
   flag (R47·124).
   */
   onCleared: (userId: string) => void;
+  /**
+  Puts a sentence in the page's region, which outlives this column.
+  */
+  announce: (sentence: string) => void;
 }>): JSX.Element {
   const { bannedAt } = runner;
   const isClosed = bannedAt !== undefined;
@@ -676,6 +705,7 @@ function RunnerPanels({
           flaggedAt={runner.flaggedAt}
           act={acts.keep}
           onDone={onDecided}
+          announce={announce}
         />
       )}
       <RenamePanel
@@ -707,6 +737,46 @@ function RunnerPanels({
   );
 }
 
+/**
+ * Where focus goes once a decision clears a runner's flag (R47·124): to
+ * their name, once, in the list it was cleared in. When the reload has
+ * taken them off the list, as Flagged does, there is no name to land on,
+ * so focus goes to the page's h1 (#1636 A5; owner, 2026-12-08). Each
+ * holds only for the list it was meant for, so a later list (another
+ * filter) that draws their row again, or leaves it out, does not take
+ * focus.
+ */
+function useClearedFocus(runners: readonly DeskRunner[]) {
+  const [cleared, setCleared] = useState<
+    | Readonly<{
+        userId: string;
+        among: readonly DeskRunner[];
+        reloaded?: readonly DeskRunner[];
+      }>
+    | undefined
+  >();
+  // The first list after the one it was cleared in is the reload's: held
+  // as it arrives, so the next list is not taken for it.
+  if (
+    cleared !== undefined &&
+    cleared.among !== runners &&
+    cleared.reloaded === undefined
+  ) {
+    setCleared({ ...cleared, reloaded: runners });
+  }
+  const clearedId = cleared?.among === runners ? cleared.userId : undefined;
+  const hasLeft =
+    cleared?.reloaded === runners &&
+    runners.every((runner) => runner.userId !== cleared.userId);
+  return {
+    clearedId,
+    focusHeading: useFocusWhen(hasLeft),
+    clear: (userId: string) => {
+      setCleared({ userId, among: runners });
+    },
+  };
+}
+
 export function DeskRunners({
   runners,
   counts,
@@ -732,14 +802,9 @@ export function DeskRunners({
 }>): JSX.Element {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | undefined>();
-  // The runner whose flag a decision just cleared: focus goes to their
-  // name (R47·124), once. It holds only for the list it was cleared in,
-  // so a later list (the reload, another filter) that draws their row
-  // again does not take focus back to it.
-  const [cleared, setCleared] = useState<
-    Readonly<{ userId: string; among: readonly DeskRunner[] }> | undefined
-  >();
-  const clearedId = cleared?.among === runners ? cleared.userId : undefined;
+  const { clearedId, focusHeading, clear } = useClearedFocus(runners);
+  // The page's region, for a panel whose result leaves with the pane.
+  const [said, setSaid] = useState("");
   const selected = runners.find((runner) => runner.userId === selectedId);
   const refresh = (): void => {
     void router.invalidate();
@@ -748,7 +813,12 @@ export function DeskRunners({
   return (
     <section aria-labelledby="desk-runners" className="flex flex-col gap-6">
       <span className="flex flex-wrap items-baseline gap-3">
-        <h1 id="desk-runners" className="m-0 font-display text-title uppercase">
+        <h1
+          id="desk-runners"
+          ref={focusHeading}
+          tabIndex={-1}
+          className="m-0 font-display text-title uppercase"
+        >
           Runners
         </h1>
         <Bracketed step="sm" className="text-muted">
@@ -778,9 +848,10 @@ export function DeskRunners({
                     now={now}
                     onDone={refresh}
                     onCleared={(userId) => {
-                      setCleared({ userId, among: runners });
+                      clear(userId);
                       refresh();
                     }}
+                    announce={setSaid}
                   />
                 ),
               }
@@ -814,6 +885,7 @@ export function DeskRunners({
           </tbody>
         </table>
       </DeskDetail>
+      <FormStatus>{said}</FormStatus>
     </section>
   );
 }

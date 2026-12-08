@@ -104,9 +104,11 @@ test("the empty closet says what ruling 16 says, and offers the dashed tile", as
     .locator('html[data-hydrated="true"]')
     .waitFor({ state: "attached" });
 
-  expect(tight(await page.getByRole("heading", { level: 1 }).innerText())).toBe(
-    tight(statement ?? ""),
-  );
+  // The drawn line, without the "Closet, " only a reader hears (#1635 A39).
+  const drawn = page
+    .getByRole("heading", { level: 1 })
+    .locator(":scope > :not(.sr-only)");
+  expect(tight(await drawn.innerText())).toBe(tight(statement ?? ""));
   await expect(page.getByText(invitation ?? "", { exact: true })).toBeVisible();
 
   // "+ the dashed Add tile" — the grid's only cell, and dashed.
@@ -155,7 +157,8 @@ test("the heading row counts the pieces on the left, the switch on the right", a
   // "47 pieces" is a shape: a number and the word. One active piece shows.
   const heading = page.getByRole("heading", { level: 1 });
   expect(count).toMatch(/^\d+ pieces$/u);
-  await expect(heading).toHaveText("1 piece");
+  // Heard as the Closet's, the count drawn alone (#1635 A39).
+  await expect(heading).toHaveText("Closet, 1 piece");
   const toggle = page.getByRole("switch", { name: switchLabel });
   await expect(toggle).toBeVisible();
 

@@ -376,7 +376,8 @@ function requestHeardId(requestId: string): string {
 /**
 The request's head as a screen reader hears it (D-150, #792): the drawn
 words in one line, with no brackets and a comma for each dot (#1639 A9),
-as the queue row's head is heard.
+as the queue row's head is heard. A bare link is said as an outside one,
+so its kind does not sound like a role (#1636 A43; owner, 2026-12-08).
 */
 function requestHeard({
   subject,
@@ -385,7 +386,7 @@ function requestHeard({
 }: PendingTakedownRequest): string {
   const named =
     subject === undefined
-      ? ["link"]
+      ? ["An outside link"]
       : [subject.subjectType, shortId(subject.subjectId)];
   const whose = owner === undefined ? [] : [`@${owner}`];
   const hold = holdState === undefined ? "" : ` ${SAID_HOLDS[holdState]}`;

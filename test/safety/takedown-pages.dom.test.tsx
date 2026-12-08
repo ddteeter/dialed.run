@@ -813,7 +813,7 @@ describe("Review · removal requests", () => {
         posterUsername: "a_b",
         holdState: "blocked" as const,
       },
-      heard: "link. From the takedown form. Blocked.",
+      heard: "An outside link. From the takedown form. Blocked.",
     },
     {
       name: "a subject whose sender has not confirmed",
@@ -823,7 +823,7 @@ describe("Review · removal requests", () => {
     {
       name: "a link alone",
       overrides: { subject: undefined, holdState: undefined },
-      heard: "link. From the takedown form.",
+      heard: "An outside link. From the takedown form.",
     },
   ])(
     "says the head in one line, as heard: $name",
@@ -1005,7 +1005,7 @@ describe("Review · removal requests", () => {
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
       `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form.`,
-      "link. From the takedown form.",
+      "An outside link. From the takedown form.",
     ];
     expect(bars).toHaveLength(heads.length);
     for (const [index, row] of bars.entries()) {

@@ -872,7 +872,7 @@ describe("GarmentDetail: composition", () => {
     );
     // Each dot is drawn, a comma said (#1639 A10).
     expect(saidText(line)).toBe(
-      "heavyweight, from the page, merino, from the page, wind resistant, from the page, water resistant, from the page, hi-viz",
+      "heavyweight, from the maker's page, merino, from the maker's page, wind resistant, from the maker's page, water resistant, from the maker's page, hi-viz",
     );
     expect(line).toBeVisible();
   });
@@ -978,7 +978,9 @@ describe("GarmentDetail: composition with nothing beside it", () => {
         },
       }),
     );
-    const wrong = screen.getByRole("button", { name: "Wrong?" });
+    const wrong = screen.getByRole("button", {
+      name: "Wrong? Suggest a correction",
+    });
     expect(wrong.closest("[data-part='wrong-alone']")).not.toBeNull();
     expect(part("composition").children).toHaveLength(1);
   });
