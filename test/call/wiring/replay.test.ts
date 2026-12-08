@@ -53,13 +53,24 @@ function viewOf(result: CallResult): B2View {
   return b2View(result, { unit: "c", names });
 }
 
-describe("a result below the threshold (owner, 2026-11-27, #1102)", () => {
+/**
+ * The scorer's answers over the seeded cases, and the ones below the
+ * threshold. Replayed inside each test (#1703): at the describe's top
+ * level it ran while the file was collected, so every scorer and replay
+ * mutant it reached was static, and one that threw crashed the collection,
+ * which Stryker records as a runtime error rather than a kill.
+ */
+function replayed() {
   const outcomes = replay(score, seededCases());
   const below = outcomes.filter(
     (outcome) => outcome.result.confidence === "below-threshold",
   );
+  return { outcomes, below };
+}
 
+describe("a result below the threshold (owner, 2026-11-27, #1102)", () => {
   it("is ranked by the scorer and offered no kit, on every seeded case", () => {
+    const { below } = replayed();
     expect(below.length).toBeGreaterThan(0);
     expect(below.flatMap((outcome) => outcome.result.kit)).toStrictEqual([]);
     expect(
@@ -68,6 +79,7 @@ describe("a result below the threshold (owner, 2026-11-27, #1102)", () => {
   });
 
   it("is the count alone in the evidence view", () => {
+    const { below } = replayed();
     const views = below.map((outcome) => viewOf(outcome.result));
 
     expect(new Set(views.map((view) => view.header.kind))).toStrictEqual(
@@ -84,6 +96,7 @@ describe("a result below the threshold (owner, 2026-11-27, #1102)", () => {
   });
 
   it("is what replay's coverage leaves out, and every other case has a kit", () => {
+    const { outcomes, below } = replayed();
     const offered = outcomes.filter((outcome) => !below.includes(outcome));
 
     expect(
