@@ -559,6 +559,44 @@ describe("02 · contrast floors, dark column", () => {
 });
 
 /**
+ * Round 19's state tints (#450): "a state, never a resting surface; text
+ * stays ink". A hovered or pressed button keeps its words, so the words
+ * must clear the floor on the tint as they do on the fill.
+ */
+describe("R-99 · text on the hover and press tints", () => {
+  it.each([
+    ["paper", paper],
+    ["ink", ink],
+  ] as const)(
+    "accent ink on --action-hover clears 4.5:1 on the %s column",
+    (_name, column) => {
+      expect(hexOf("--action-hover", column)).toBe("#ff57a2");
+      expect(
+        contrast(
+          hexOf("--accent-ink", column),
+          hexOf("--action-hover", column),
+        ),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each([
+    ["paper", paper, "#24242b"],
+    ["ink", ink, "#deddd6"],
+  ] as const)(
+    "--ground on --ink-hover clears 4.5:1 on the %s column",
+    (_name, column, tint) => {
+      // An ink button's words are `text-ground`; the tint is one step
+      // toward the ground, so it is the pair to measure.
+      expect(hexOf("--ink-hover", column)).toBe(tint);
+      expect(
+        contrast(hexOf("--ground", column), hexOf("--ink-hover", column)),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+/**
  * Every source file under `src/`, as text. Read through `node:fs` for the
  * reason the file header gives. The directory is a path string, not a
  * `URL`: happy-dom replaces the global `URL`, and `readdirSync` rejects

@@ -6,8 +6,9 @@ import { EMAIL_PALETTE } from "../../src/modules/email/palette";
 
 /**
  * An email's literal colours, pinned to the light-column tokens they copy
- * (`ops/public-web/og/palette`'s pattern). In the ui project because it reads
- * `tokens.css` off disk, which the workers pool cannot.
+ * (`ops/public-web/og/palette`'s pattern). In the node project because it
+ * reads `tokens.css` off disk, which the workers pool cannot, and renders
+ * nothing (#821).
  */
 const tokens = readFileSync("src/ui/tokens.css", "utf8");
 const light = tokens.slice(0, tokens.indexOf('[data-ground="ink"]'));

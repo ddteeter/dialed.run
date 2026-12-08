@@ -889,7 +889,7 @@ export function shouldIncludeByConditionFilters(
   );
 }
 
-function toItemView(
+export function toItemView(
   row: WardrobeItemRow,
   defaults: ProductAttributeDefaults | undefined,
   performance: ItemPerformance | undefined,
@@ -926,9 +926,7 @@ export async function viewsOf(
   userId: string,
   rows: readonly WardrobeItemRow[],
 ): Promise<ClosetItemView[]> {
-  // Stryker disable next-line MethodExpression
-  const linkedProductIds = rows.map((row) => row.productId).filter(isLinked);
-  const productIds = [...new Set(linkedProductIds)];
+  const productIds = linkedProductIdsOf(rows);
   const [defaultsByProduct, performanceByItem, reading] = await Promise.all([
     getProductAttributeDefaultsBulk(db, productIds),
     computeUserPerformance(db, userId),
@@ -937,15 +935,62 @@ export async function viewsOf(
   return rows.map((row) => ({
     ...toItemView(
       row,
-      // Equivalent mutant: `Map#get` of a null key answers undefined, so
-      // both arms agree. The check says the intent — an unlinked item has
-      // no defaults to look up — rather than relying on that.
-      // Stryker disable next-line ConditionalExpression
-      row.productId === null ? undefined : defaultsByProduct.get(row.productId),
+      defaultsOfRow(defaultsByProduct, row),
       performanceByItem.get(row.id),
     ),
     reading: reading.has(row.productId),
   }));
+}
+
+/**
+ * The products a closet's rows link to, each once.
+ */
+export function linkedProductIdsOf(rows: readonly WardrobeItemRow[]): string[] {
+  // Stryker disable next-line MethodExpression
+  const linked = rows.map((row) => row.productId).filter(isLinked);
+  return [...new Set(linked)];
+}
+
+export function defaultsOfRow(
+  defaultsByProduct: ReadonlyMap<string, ProductAttributeDefaults>,
+  row: WardrobeItemRow,
+): ProductAttributeDefaults | undefined {
+  // Equivalent mutant: `Map#get` of a null key answers undefined, so
+  // both arms agree. The check says the intent — an unlinked item has
+  // no defaults to look up — rather than relying on that.
+  // Stryker disable next-line ConditionalExpression
+  return row.productId === null
+    ? undefined
+    : defaultsByProduct.get(row.productId);
+}
+
+/**
+ * The runner's garments in the order they were added, unretired unless
+ * asked, of one category if asked.
+ */
+export function closetRows(
+  db: Db,
+  userId: string,
+  filters: Pick<ClosetFilters, "category" | "includeRetired">,
+): Promise<WardrobeItemRow[]> {
+  return (
+    db
+      .select()
+      .from(wardrobeItems)
+      .where(
+        and(
+          eq(wardrobeItems.userId, userId),
+          filters.includeRetired ? undefined : eq(wardrobeItems.retired, false),
+          filters.category
+            ? eq(wardrobeItems.category, filters.category)
+            : undefined,
+        ),
+      )
+      // The order they were added. Unsaid, it was whichever index the
+      // planner read: a tap list's keys (`<key>:<slug>`) listed its pieces
+      // alphabetically, and P2.5 offers them in this order.
+      .orderBy(sql`${wardrobeItems}.rowid`)
+  );
 }
 
 export async function listItems(
@@ -953,23 +998,7 @@ export async function listItems(
   userId: string,
   filters: ClosetFilters = {},
 ): Promise<ClosetListing> {
-  const rows = await db
-    .select()
-    .from(wardrobeItems)
-    .where(
-      and(
-        eq(wardrobeItems.userId, userId),
-        filters.includeRetired ? undefined : eq(wardrobeItems.retired, false),
-        filters.category
-          ? eq(wardrobeItems.category, filters.category)
-          : undefined,
-      ),
-    )
-    // The order they were added. Unsaid, it was whichever index the
-    // planner read: a tap list's keys (`<key>:<slug>`) listed its pieces
-    // alphabetically, and P2.5 offers them in this order.
-    .orderBy(sql`${wardrobeItems}.rowid`);
-
+  const rows = await closetRows(db, userId, filters);
   const all = await viewsOf(db, userId, rows);
   const views = all.filter(
     (view) =>

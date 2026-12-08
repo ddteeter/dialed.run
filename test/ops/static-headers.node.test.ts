@@ -10,8 +10,8 @@ import { securityHeaders } from "../../src/modules/ops/edge/security-headers";
  * the built JS without running the Worker, so `server.ts` never sees them.
  * A copy is a rival truth unless something pins it, and this is that.
  *
- * In the ui project because it reads the file off disk, from the repo root
- * where vitest runs.
+ * In the node project because it reads the file off disk, from the repo
+ * root where vitest runs, and renders nothing (#821).
  */
 
 const file = readFileSync("public/_headers", "utf8");

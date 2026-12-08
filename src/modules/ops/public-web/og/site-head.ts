@@ -29,7 +29,7 @@ export const SITE_META = [
   // the same for profiles, entries and photos.
   { name: "robots", content: "noindex" },
   // `--night-run`, the icon tile's ink. A meta tag cannot read a CSS
-  // variable; test/ops/theme-colour.dom.test.tsx pins this to tokens.css.
+  // variable; test/ops/theme-colour.node.test.ts pins this to tokens.css.
   { name: "theme-color", content: "#0B0B0E" },
   { property: "og:site_name", content: TITLE },
   { property: "og:title", content: TITLE },
