@@ -56,13 +56,6 @@ export function coverageReport(
 }
 
 /**
- * The one exclusion from the count (owner, 2026-12-01): no route mounts
- * the Call screen until #1322; #1322 removes this exclusion and its
- * journeys must hold the baseline with the screen counted.
- */
-const UNMOUNTED = /(?:^|\/)src\/modules\/call\/screen\//u;
-
-/**
  * Every component counts, loaded or not. Counting only what a run
  * loaded let the figure's denominator move: a component one run
  * preloaded and the next never fetched (`LinkLanding`) swung it by a
@@ -71,7 +64,7 @@ const UNMOUNTED = /(?:^|\/)src\/modules\/call\/screen\//u;
  */
 export function allComponents(
   isCounted: (filePath: string) => boolean = (filePath) =>
-    filePath.endsWith(".tsx") && !UNMOUNTED.test(filePath),
+    filePath.endsWith(".tsx"),
 ): NonNullable<CoverageReportOptions["all"]> {
   return {
     dir: ["./src/ui", "./src/modules"],

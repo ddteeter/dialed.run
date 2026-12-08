@@ -73,6 +73,7 @@ model {
       request = module 'call/request'
       scorer = module 'call/scorer'
       screen = module 'call/screen'
+      tab = module 'call/tab'
     }
     closet = module 'closet' {
       drafts = module 'closet/drafts'
@@ -224,6 +225,9 @@ model {
   cf.app.auth -[imports]-> cf.app.ops.outbox
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.call -[wiring]-> cf.app.auth
+  cf.app.call -[wiring]-> cf.app.ops.sentry
+  cf.app.call -[wiring]-> cf.app.weather
   cf.app.call.evidence -[imports]-> cf.app.call.contract
   cf.app.call.replay -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.call.contract
@@ -232,6 +236,17 @@ model {
   cf.app.call.scorer -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.evidence
+  cf.app.call.screen -[imports]-> cf.app.call.scorer
+  cf.app.call.screen -[imports]-> cf.app.feed.consensus
+  cf.app.call.tab -[imports]-> cf.app.call.contract
+  cf.app.call.tab -[imports]-> cf.app.call.evidence
+  cf.app.call.tab -[imports]-> cf.app.call.request
+  cf.app.call.tab -[imports]-> cf.app.call.scorer
+  cf.app.call.tab -[imports]-> cf.app.call.screen
+  cf.app.call.tab -[imports]-> cf.app.feed.conditions
+  cf.app.call.tab -[imports]-> cf.app.feed.consensus
+  cf.app.call.tab -[imports]-> cf.app.onboarding
+  cf.app.call.tab -[imports]-> cf.app.ops.sentry
   cf.app.closet -[imports]-> cf.app.account.verification
   cf.app.closet -[wiring]-> cf.app.auth
   cf.app.closet -[imports]-> cf.app.enrichment

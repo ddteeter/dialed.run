@@ -1,6 +1,6 @@
 /**
  * Covers: O1 (calibrate), O3 (the one list), P2.5 (make them real), P3 (now
- * go run), K (the Call teaser at 15, round 26 #15), U1/N (settings) — one journey, one video.
+ * go run), C0b (the Call's count at 15, Round 69 363.5), U1/N (settings) — one journey, one video.
  *
  * The journey is the packet's own done-criterion read literally: a fresh
  * account reaches "now go run" with a real closet, and the Call tab then
@@ -229,21 +229,17 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   ).toBeVisible();
   await expect(page.getByText("5 of 6 pieces are still generic")).toBeVisible();
 
-  // O6. The teaser with no verdicts behind it: it says it is listening, and
-  // it makes no call. A recommendation here would be the one thing this
-  // screen exists to avoid shipping.
-  await scene(page, "K · the meter at nothing, and one instruction");
+  // O6. The Call with no verdicts behind it: C0b's count toward the first
+  // one, and no Call. A recommendation here would be the one thing this
+  // screen exists to avoid shipping (Round 69, 363.5).
+  await scene(page, "C0b · fifteen verdicts to the first Call");
   await page.goto("/call");
   await hydrated(page);
   await expect(
-    page.getByText("Log 15 verdicts and the Call starts."),
+    page.getByRole("heading", { level: 1, name: "15 more verdicts" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: "0 of 15 verdicts logged" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Your first verdict is one run away."),
-  ).toBeVisible();
+  await expect(page.getByText("0 of 15 verdicts counted")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log a run" })).toBeVisible();
 
   // Settings as U1's index (round 22, item 20): rows that say their value,
   // and one small form per sub-page with its own Save.
