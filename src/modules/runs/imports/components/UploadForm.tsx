@@ -198,6 +198,11 @@ function focusWell(zone: HTMLElement | null): void {
  * The step's one status region, mounted outside everything A1 swaps in and
  * out — the well, the card, the receipt — so what each outcome says is
  * heard: a region that mounts with its words says nothing.
+ *
+ * After them, not before: reading down, what the step says comes after
+ * the well or card it is about, not before the h1 (#1639 A11, owner
+ * 2026-12-08). Second in both of `UploadFlow`'s branches, so the swap
+ * between them keeps this one mounted.
  */
 function Told({ said }: Readonly<{ said: string }>): JSX.Element {
   return <FormStatus>{said}</FormStatus>;
@@ -308,7 +313,6 @@ function UploadFlow({
   if (watching !== undefined) {
     return (
       <>
-        <Told said={said} />
         <ImportWatch
           // A new import is a new watch: its own poll, its own stall timer.
           key={watching.importId}
@@ -325,13 +329,13 @@ function UploadFlow({
             region: { told: said, say: setSaid },
           }}
         />
+        <Told said={said} />
       </>
     );
   }
 
   return (
     <>
-      <Told said={said} />
       <div className={BEFORE_THE_RUN} ref={hasLeft ? focusWell : undefined}>
         <DropZone
           filename={sending?.file.name ?? ""}
@@ -362,6 +366,7 @@ function UploadFlow({
           />
         )}
       </div>
+      <Told said={said} />
     </>
   );
 }

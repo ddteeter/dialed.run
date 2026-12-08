@@ -131,7 +131,6 @@ export function RunnerSearch({
   const region = status === "" ? said : status;
   return (
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>
-      <FormStatus>{region}</FormStatus>
       {/* A 44px row, centred as Feed's title row is: the two titles sit
           on one line, so the way in and back does not jump (P2b-12). */}
       <div className="flex min-h-11 items-center justify-between gap-3">
@@ -166,6 +165,10 @@ export function RunnerSearch({
           </span>
         ) : undefined}
       </div>
+      {/* The screen's region, where its answer is drawn: under the field
+          it answers, so reading down, the result is heard after the
+          search, not before the h1 (#1639 A11, owner 2026-12-08). */}
+      <FormStatus>{region}</FormStatus>
       {failed === undefined ? undefined : (
         <FailureBand
           kicker="Didn't load"

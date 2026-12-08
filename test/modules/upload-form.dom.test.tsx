@@ -901,6 +901,11 @@ describe("A1: a file that would not parse", () => {
     expectHeardOnce(
       "MORNING_RUN.GPX has no track in it. Export the run again.",
     );
+    // After the well it is about, not above the step (#1639 A11).
+    expect(
+      well().compareDocumentPosition(screen.getByRole("status")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("says it could not read one with no reason recorded", async () => {

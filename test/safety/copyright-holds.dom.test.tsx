@@ -16,6 +16,7 @@ import {
 import type { CopyrightHoldSummary } from "../../src/modules/safety/takedowns/copyright-holds";
 import { isoDayOf } from "../../src/lib/contracts/age";
 import { nowSeconds } from "../../src/lib/now";
+import { drawnText } from "../modules/spoken-text";
 import { carriedSince } from "../ui/carry-spy";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
@@ -117,8 +118,12 @@ describe("CopyrightHolds", () => {
     renderHolds(held());
 
     expect(
-      screen.getByRole("heading", { name: "Copyright holds · 1" }),
+      screen.getByRole("heading", { name: "Copyright holds, 1" }),
     ).toBeVisible();
+    // Drawn with its dot, said with a comma (#1639 A9).
+    expect(drawnText(screen.getByRole("heading"))).toContain(
+      "Copyright holds · 1",
+    );
     // R55·199: the queue's card, round, cards 12 apart (R2-DESK-08).
     expect(part("copyright-hold")).toHaveClass(
       "rounded-card",
@@ -405,9 +410,18 @@ describe("CopyrightHolds", () => {
       // The last hold settled: the list goes, and its answer stays under
       // the section's kicker, not loose on the page (G-22).
       const heading = screen.getByRole("heading", {
-        name: "Copyright holds · 0",
+        name: "Copyright holds, 0",
       });
       expect(heading.nextElementSibling).toBe(part("holds-said"));
+      // Heard where it is drawn: the region follows the section, after the
+      // kicker and the line it says, not above the heading (#1639 A11).
+      expect(
+        heading.compareDocumentPosition(screen.getByRole("status")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(part("copyright-holds")?.lastElementChild).toBe(
+        screen.getByRole("status"),
+      );
       // Drawn once, besides the region.
       expect(
         screen.getAllByText(sentence, { ignore: "[role='status']" }),
@@ -432,7 +446,7 @@ describe("CopyrightHolds", () => {
     await user.click(screen.getByRole("button", { name: "Delete it" }));
 
     const heading = await screen.findByRole("heading", {
-      name: "Copyright holds · 1",
+      name: "Copyright holds, 1",
     });
     const said = part("holds-said");
     expect(said?.textContent).toBe("Case over. It is deleted.");

@@ -797,6 +797,15 @@ describe("EntryDetail: Change pieces (Round 65 · 380, #1258)", () => {
     // Heard once, from the status region.
     expect(line).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status")).toHaveTextContent(/^Pieces saved\.$/u);
+    // Heard where it is drawn: the region sits after the kit it is about
+    // and just before its foot, not above the h1 (#1639 A11).
+    expect(screen.getByRole("status").nextElementSibling).toBe(foot);
+    expect(
+      screen
+        .getByRole("heading", { level: 1 })
+        .compareDocumentPosition(screen.getByRole("status")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 
