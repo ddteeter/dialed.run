@@ -1,7 +1,7 @@
 {
   "routes": {
     "/": {
-      "count": 12,
+      "count": 15,
       "statements": {
         "p50": 0,
         "max": 14
@@ -121,7 +121,7 @@
       }
     },
     "/account/terms": {
-      "count": 1,
+      "count": 4,
       "statements": {
         "p50": 6,
         "max": 6
@@ -1721,8 +1721,8 @@
         "max": 21
       },
       "rowsRead": {
-        "p50": 61,
-        "max": 61
+        "p50": 66,
+        "max": 66
       }
     },
     "serverFn:feed/decideReviewAction": {
@@ -2936,8 +2936,8 @@
         "max": 5
       },
       "rowsRead": {
-        "p50": 13,
-        "max": 13
+        "p50": 12,
+        "max": 12
       }
     },
     "serverFn:safety/deskRunnersQuery": {

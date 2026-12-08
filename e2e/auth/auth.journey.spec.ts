@@ -48,6 +48,13 @@ Not a secret: a throwaway account on the local dev database.
 */
 const PASSPHRASE = ["a", "long", "enough", "passphrase"].join("-");
 
+/**
+ * How often the journey asks for `/account/terms` (#1664). Even, because
+ * the gate's p50 is the nearest rank, the lower of the middle two: with
+ * four visits, three must come in high to move it.
+ */
+const QUERY_GATE_VISITS = 4;
+
 test("request access -> an invite from the Desk -> create an account -> sign out -> a guarded page -> a wrong password -> a deep link -> log in and back to it", async ({
   page,
 }, testInfo) => {
@@ -444,8 +451,15 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.goto("/closet");
   await expect(page).toHaveURL(/\/closet$/u, { timeout: 15_000 });
   // The prompt itself has nothing to ask, and sends the runner home.
-  await page.goto("/account/terms");
-  await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
+  // Asked QUERY_GATE_VISITS times, because this is the D1 query gate's
+  // only sample of the route (#1664): its redirect is answered as soon as
+  // its own loader throws, while the root loader's theme read may or may
+  // not have landed, so one visit counts 6 statements or, now and then, 7.
+  // Several visits give the gate a real median.
+  for (let visit = 0; visit < QUERY_GATE_VISITS; visit += 1) {
+    await page.goto("/account/terms");
+    await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
+  }
 
   // Au7 (D-155): the session lapses while a run is typed in. The save goes
   // to log-in carrying the form's noun and the way back, the notice says
