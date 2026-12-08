@@ -15,6 +15,9 @@ export function readIfPresent(file: string): string | undefined {
   }
 }
 
-function isMissing(error: unknown): boolean {
+/**
+ * Whether a file-system error says there is no such file.
+ */
+export function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }

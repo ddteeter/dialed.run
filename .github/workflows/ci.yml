@@ -333,6 +333,108 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Find reads GeoNames' cities from DIALED_WEATHER, and with an empty
+  # `cities` table every Find says "not found" (design 343, #967). So the
+  # deploy loads them itself when the table is empty, and this job decides
+  # whether it must before anything downloads GeoNames. It holds the
+  # deploy token and runs the same code as `deploy`: Wrangler, from the
+  # locked tree with no install script, and nothing else (SA-L10).
+  data-needs:
+    name: Decide what data to load
+    needs: [bundle]
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # `deploy`'s group, so no deploy changes the table between this
+    # answer and the load.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment: production
+    outputs:
+      cities: ${{ steps.cities.outputs.load }}
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies, scripts off
+        run: npm ci --ignore-scripts
+
+      # A whole load is one where every city has its names: the load
+      # writes every city before any name, and each city has one, so a load
+      # cut off part way reads as not loaded (scripts/load-cities.ts).
+      # Before the first deploy's migration there is no table, which is not
+      # loaded either; any other failure stops the run.
+      - name: Is a whole cities load there
+        id: cities
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/cities-loaded.json"
+          if npx --no-install wrangler d1 execute dialed-weather --remote --json \
+            --command "$LOADED" >"$out"; then
+            loaded=$(jq -er '.[0].results[0].loaded' "$out")
+          elif grep -q 'no such table: cities' "$out"; then
+            loaded=0
+          else
+            cat "$out"
+            exit 1
+          fi
+          case "$loaded" in
+            0) echo "load=true" >>"$GITHUB_OUTPUT" ;;
+            1) echo "load=false" >>"$GITHUB_OUTPUT" ;;
+            *) echo "::error::unexpected answer: $loaded"; exit 1 ;;
+          esac
+        env:
+          LOADED: "SELECT EXISTS (SELECT 1 FROM cities) AND (SELECT count(*) FROM cities) = (SELECT count(DISTINCT city_id) FROM city_names) AS loaded"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # The cities load's SQL, built from GeoNames' dump with no environment and
+  # no secret (SA-L10), only when `data-needs` found no whole load.
+  # harden-runner's audit shows download.geonames.org here.
+  cities-build:
+    name: Build the cities load
+    needs: [data-needs]
+    if: needs.data-needs.outputs.cities == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the SQL
+        run: npx tsx scripts/load-cities.ts "$RUNNER_TEMP/cities"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cities-sql
+          path: ${{ runner.temp }}/cities/cities-sql/
+          if-no-files-found: error
+          retention-days: 1
+
   # The gradual deploy (design 186, docs/ops/gradual-deploy.md) is three
   # jobs so that the token never shares a runner with any package code but
   # Wrangler's (SA-L10): `deploy` puts the new version up at 0%, `smoke`
@@ -342,8 +444,18 @@ jobs:
     name: Deploy to app.dialed.run at 0%
     # Both gates, both e2e legs: a merge whose browser journeys fail, on
     # dev or on the build, does not ship.
-    needs: [bundle]
-    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    # The cities build runs only when the table is empty, so a skipped one
+    # still deploys. The card assets' upload is waited for, whatever its
+    # result, so a new set is in dialed-static before a version reads it:
+    # an isolate keeps a miss. A failed one never holds the deploy back.
+    needs: [bundle, data-needs, cities-build, card-assets-upload]
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      vars.DEPLOY_ENABLED == 'true' &&
+      needs.bundle.result == 'success' &&
+      needs.data-needs.result == 'success' &&
+      (needs.cities-build.result == 'success' ||
+      needs.cities-build.result == 'skipped')
     runs-on: ubuntu-latest
     # `bundle`'s group, for the same reason.
     concurrency:
@@ -423,6 +535,52 @@ jobs:
           npx wrangler d1 migrations apply dialed-weather --remote
           npx wrangler d1 migrations apply dialed-ops --remote
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # The cities load, when `data-needs` found the table empty, into the
+      # runner's temp folder: outside the checkout the step above checked.
+      - if: needs.data-needs.outputs.cities == 'true'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: cities-sql
+          path: ${{ runner.temp }}/cities-sql
+
+      # The download is the load and nothing else: numbered SQL files, or
+      # the job stops before the step that holds the token.
+      - name: Check the cities load holds only its files
+        if: needs.data-needs.outputs.cities == 'true'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cities-sql"
+          extra=$(find . -mindepth 1 | cut -c3- | grep -vxE '[0-9]{3}\.sql' || true)
+          if [ -n "$extra" ]; then
+            echo "::error::the cities load holds other paths"
+            printf '%s\n' "$extra" | sed 's/^/  /'
+            exit 1
+          fi
+
+      # Asked again here, after the migrations and before the new version
+      # takes any traffic, with data-needs' question: a load runs only while
+      # there is no whole load, which is "empty" on the first deploy and
+      # finishes a load cut off part way when the run is re-run. Every file
+      # runs in order; re-running one is harmless (law 1). Run from the
+      # checkout, so npx finds the locked Wrangler and never fetches one.
+      - name: Load the cities
+        if: needs.data-needs.outputs.cities == 'true'
+        run: |
+          set -euo pipefail
+          loaded=$(npx --no-install wrangler d1 execute dialed-weather --remote --json \
+            --command "$LOADED" | jq -er '.[0].results[0].loaded')
+          if [ "$loaded" = 1 ]; then
+            echo "A whole cities load is already there."
+            exit 0
+          fi
+          for file in "$RUNNER_TEMP"/cities-sql/[0-9][0-9][0-9].sql; do
+            npx --no-install wrangler d1 execute dialed-weather --remote --yes --file "$file"
+          done
+        env:
+          LOADED: "SELECT EXISTS (SELECT 1 FROM cities) AND (SELECT count(*) FROM cities) = (SELECT count(DISTINCT city_id) FROM city_names) AS loaded"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -608,3 +766,152 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # The share cards' fallback faces and emoji (design 343, #966), built from
+  # Noto's pinned sources with no environment and no secret (SA-L10).
+  # harden-runner's audit shows raw.githubusercontent.com and github.com
+  # (Noto), and pypi.org and files.pythonhosted.org (uv, fontTools), here.
+  #
+  # Each set is named by the hash of the table and the two scripts that
+  # pin its sources. Once `card-assets-upload` has put a set in
+  # dialed-static it saves an empty cache entry under that hash, and a hit
+  # here only skips the build: it never stands in for the files, and the
+  # upload asks the bucket itself before it writes.
+  card-assets-build:
+    name: Build the card assets
+    needs: [test, e2e]
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.uploaded.outputs.cache-hit != 'true' }}
+      hash: ${{ steps.hash.outputs.hash }}
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the set
+        id: hash
+        run: echo "hash=$HASH" >>"$GITHUB_OUTPUT"
+        env:
+          HASH: ${{ hashFiles('src/modules/ops/public-web/og/card-faces.json', 'scripts/card-fonts.ts', 'scripts/card-fonts/slices.ts') }}
+
+      - name: Ask whether this set was uploaded
+        id: uploaded
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .card-assets-uploaded
+          key: card-assets-uploaded-${{ steps.hash.outputs.hash }}
+          lookup-only: true
+
+      - if: steps.uploaded.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.uploaded.outputs.cache-hit != 'true'
+        run: npm ci
+
+      # uv at a pinned version, where scripts/card-fonts.ts looks for it;
+      # the script pins fontTools.
+      - name: Install uv
+        if: steps.uploaded.outputs.cache-hit != 'true'
+        run: |
+          pipx install uv==0.11.7
+          sudo ln -sf "$HOME/.local/bin/uvx" /usr/local/bin/uvx
+
+      # The table the build writes must be the one committed, or the
+      # slices uploaded would not be the ones the Worker reads by.
+      - name: Build the faces and emoji
+        if: steps.uploaded.outputs.cache-hit != 'true'
+        run: |
+          npx tsx scripts/card-fonts.ts "$RUNNER_TEMP/card-assets"
+          git diff --exit-code -- src/modules/ops/public-web/og/card-faces.json
+
+      - if: steps.uploaded.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: card-assets
+          path: ${{ runner.temp }}/card-assets/fonts/
+          if-no-files-found: error
+          retention-days: 1
+
+  # dialed-static holds only assets CI builds from public, openly licensed
+  # sources (wrangler.jsonc). Its token is scoped to that bucket alone,
+  # through R2's S3 API (Wrangler's object commands need an account-wide
+  # token), and is in one step's env and nowhere else. harden-runner's
+  # audit shows the account's r2.cloudflarestorage.com host here.
+  card-assets-upload:
+    name: Upload the card assets
+    needs: [card-assets-build]
+    if: needs.card-assets-build.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: card-assets
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: card-assets
+          path: ${{ runner.temp }}/card-assets
+
+      # Slices and emoji under the keys og/card-assets.ts reads, and
+      # nothing else, or the job stops before the step that holds the token.
+      - name: Check the download holds only faces and emoji
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/card-assets"
+          extra=$(find . -type f | cut -c3- | grep -vxE '[a-z0-9-]+/[0-9]+\.woff|emoji/emoji_u[0-9a-f_]+\.svg' || true)
+          if [ -n "$extra" ]; then
+            echo "::error::the card assets hold other paths"
+            printf '%s\n' "$extra" | sed 's/^/  /'
+            exit 1
+          fi
+
+      # The runner's own aws CLI, so no package code runs beside the token.
+      # The marker is written last, so a cut-off upload is redone.
+      - name: Upload to dialed-static, unless this set is there
+        run: |
+          set -euo pipefail
+          marker="markers/card-assets-$HASH"
+          if aws s3api head-object --endpoint-url "$ENDPOINT" \
+            --bucket dialed-static --key "$marker" >/dev/null 2>&1; then
+            echo "This set is already in dialed-static."
+            exit 0
+          fi
+          aws s3 sync "$RUNNER_TEMP/card-assets" s3://dialed-static/fonts/ \
+            --endpoint-url "$ENDPOINT" --no-progress --only-show-errors
+          : >"$RUNNER_TEMP/empty"
+          aws s3api put-object --endpoint-url "$ENDPOINT" \
+            --bucket dialed-static --key "$marker" --body "$RUNNER_TEMP/empty" >/dev/null
+        env:
+          HASH: ${{ needs.card-assets-build.outputs.hash }}
+          ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATIC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATIC_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # Recent aws CLI v2 sends checksums R2 has refused on some calls.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+
+      - name: Remember the upload
+        run: mkdir -p .card-assets-uploaded && echo "$HASH" >.card-assets-uploaded/hash
+        env:
+          HASH: ${{ needs.card-assets-build.outputs.hash }}
+
+      - uses: actions/cache/save@v6.1.0
+        with:
+          path: .card-assets-uploaded
+          key: card-assets-uploaded-${{ needs.card-assets-build.outputs.hash }}

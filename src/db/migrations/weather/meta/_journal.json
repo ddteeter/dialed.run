@@ -15,6 +15,13 @@
       "when": 1796012967065,
       "tag": "0001_add_weather_forecasts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796592375960,
+      "tag": "0002_add_cities",
+      "breakpoints": true
     }
   ]
 }

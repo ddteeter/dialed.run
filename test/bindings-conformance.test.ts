@@ -326,7 +326,7 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     expect(photos).toBe(PUBLIC_PHOTOS_ORIGIN);
   });
 
-  it("binds the photo buckets, the public one by name, in the Worker and the test pool alike", () => {
+  it("binds the buckets, the public one by name, in the Worker and the test pool alike", () => {
     // Law 10 (design 163 step 8, D-153): PUBLIC_PHOTOS is the one bucket
     // anyone can read, so the binding is pinned to that bucket and no
     // other, and the test pool binds the same set.
@@ -338,6 +338,11 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
       // The photo backup (D-172, design 186): a bucket of its own, never
       // `dialed-media`, or the backup would be the thing it backs up.
       { binding: "MEDIA_BACKUP", bucket_name: "dialed-media-backup" },
+      // The share cards' faces and emoji (design 343, #966): a bucket of
+      // their own, never `dialed-media`, which holds runners' photos.
+      // test/architecture/static-bucket.test.ts pins what the Worker does
+      // with it.
+      { binding: "STATIC", bucket_name: "dialed-static" },
     ]);
     expect(r2Buckets(testConfig)).toStrictEqual(r2Buckets(config));
   });

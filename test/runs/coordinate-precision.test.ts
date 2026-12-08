@@ -22,6 +22,7 @@ import {
   inUtc,
   oweImportFileDeleteInCore,
   oweInCore,
+  unlogged,
   weatherLater,
 } from "../queue-fakes";
 
@@ -128,6 +129,7 @@ describe("a stored run carries the rounded point", () => {
       runnerTimeZone: inUtc,
       oweFileDelete: oweImportFileDeleteInCore,
       attachObservation: weatherLater,
+      logParse: unlogged,
     });
 
     expect(errors).toStrictEqual([]);

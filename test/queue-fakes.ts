@@ -73,3 +73,11 @@ export function weatherLater(): Promise<string> {
 export function inUtc(): Promise<string> {
   return Promise.resolve("UTC");
 }
+
+/**
+ * The imports consumer's parse log, for a test about something else: the
+ * line goes nowhere.
+ */
+export function unlogged(): void {
+  // Nothing to keep: the test is about something else.
+}

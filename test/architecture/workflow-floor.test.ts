@@ -774,22 +774,115 @@ describe("the deploy (SA-L10)", () => {
     expect(bundle).not.toMatch(/environment:|secrets\./u);
   });
 
-  it("names the Cloudflare token in `deploy` and `promote` only", () => {
-    const holders = Array.from(
-      ci.matchAll(/\n {2}([\w-]+):\n/gu),
-      (match) => match[1] ?? "",
-    ).filter((name) => job(name).includes("secrets.CLOUDFLARE_API_TOKEN"));
-    expect(holders).toStrictEqual(["deploy", "promote"]);
+  const jobNames = (): string[] =>
+    Array.from(ci.matchAll(/\n {2}([\w-]+):\n/gu), (match) => match[1] ?? "");
+
+  it("names the Cloudflare token in `data-needs`, `deploy` and `promote` only", () => {
+    // data-needs (design 343): the same Wrangler-only code as deploy,
+    // asking whether the cities table is empty (owner, 2026-12-07).
+    const holders = jobNames().filter((name) =>
+      job(name).includes("secrets.CLOUDFLARE_API_TOKEN"),
+    );
+    expect(holders).toStrictEqual(["data-needs", "deploy", "promote"]);
+  });
+
+  it("asks whether the cities are loaded with Wrangler alone, in deploy's group", () => {
+    const decide = job("data-needs");
+    expect(decide).toContain("needs: [bundle]");
+    expect(runsOf(decide)).toStrictEqual(["npm ci --ignore-scripts", "|"]);
+    expect(decide).toContain("environment: production");
+    expect(decide).toContain("group: deploy-production");
+    expect(secretsOf(decide)).toStrictEqual(TOKEN);
+    // Only a missing table reads as empty; any other failure stops the run.
+    const ask = stepText(decide, "Is a whole cities load there");
+    expect(ask).toContain("grep -q 'no such table: cities'");
+    expect(ask).toContain("exit 1");
+  });
+
+  it.each(["cities-build", "card-assets-build"])(
+    "builds data in `%s`, a job that holds no secret",
+    (name) => {
+      const section = job(name);
+      expect(section).not.toBe("");
+      expect(section).not.toMatch(/environment:|secrets\./u);
+    },
+  );
+
+  it("builds the cities only when the table is empty", () => {
+    expect(job("cities-build")).toContain(
+      "if: needs.data-needs.outputs.cities == 'true'",
+    );
+  });
+
+  it("rebuilds the card assets' table as committed, at pinned fontTools and uv", () => {
+    const build = stepText(
+      job("card-assets-build"),
+      "Build the faces and emoji",
+    );
+    expect(build).toContain(
+      "git diff --exit-code -- src/modules/ops/public-web/og/card-faces.json",
+    );
+    expect(stepText(job("card-assets-build"), "Install uv")).toMatch(
+      /pipx install uv==\d+\.\d+\.\d+/u,
+    );
+  });
+
+  it("gives dialed-static's token to one step, which runs only the aws CLI, after the check", () => {
+    const upload = job("card-assets-upload");
+    expect(upload).toContain("environment: production");
+    expect(secretsOf(upload)).toStrictEqual([
+      "CLOUDFLARE_ACCOUNT_ID",
+      "R2_STATIC_ACCESS_KEY_ID",
+      "R2_STATIC_SECRET_ACCESS_KEY",
+    ]);
+    const steps = upload.split(/\n(?= {6}- )/u);
+    const holders = steps.filter((step) => step.includes("secrets.R2_STATIC"));
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).toContain("- name: Upload to dialed-static");
+    expect(steps.findIndex((step) => step.includes("secrets."))).toBe(
+      steps.findIndex((step) =>
+        step.includes("- name: Check the download holds only faces and emoji"),
+      ) + 1,
+    );
+    // No package code: neither npm nor npx runs in this job.
+    expect(codeOf(upload)).not.toMatch(/\bnpm\b|\bnpx\b/u);
+    expect(
+      jobNames().filter((name) => job(name).includes("R2_STATIC")),
+    ).toStrictEqual(["card-assets-upload"]);
+  });
+
+  it("asks deploy's question about the cities in both jobs, with the locked Wrangler", () => {
+    const loaded = (name: string) =>
+      /LOADED: "(.+)"/u.exec(job(name))?.[1] ?? "";
+    expect(loaded("data-needs")).toContain("count(DISTINCT city_id)");
+    expect(loaded("deploy")).toBe(loaded("data-needs"));
+    const load = stepText(job("deploy"), "Load the cities");
+    expect(load).not.toMatch(/\bcd\b/u);
+    expect(load.match(/npx --no-install wrangler/gu)).toHaveLength(2);
+  });
+
+  it("checks the cities load before the step that loads it", () => {
+    const steps = job("deploy").split(/\n(?= {6}- )/u);
+    const check = steps.findIndex((step) =>
+      step.includes("- name: Check the cities load holds only its files"),
+    );
+    expect(check).toBeGreaterThan(-1);
+    expect(steps[check + 1]).toContain("- name: Load the cities");
   });
 
   it("deploys at 0% from that build, running no install script and no build", () => {
     const deploy = job("deploy");
-    expect(deploy).toContain("needs: [bundle]");
+    expect(deploy).toContain(
+      "needs: [bundle, data-needs, cities-build, card-assets-upload]",
+    );
     expect(deploy).toContain("name: worker-bundle");
     expect(runsOf(deploy)).toStrictEqual([
       "|",
       "|",
       "npm ci --ignore-scripts",
+      "|",
+      // The cities load (design 343): its check, then the load.
+      "|",
       "|",
       `npx sentry-cli sourcemaps upload --org dialedrun --project dialed-run --release "$GITHUB_SHA" dist/server`,
       "|",

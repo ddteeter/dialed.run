@@ -16,7 +16,6 @@ import type {
   SharingChoice,
   UnitsChoice,
 } from "./inputs";
-import { placeNameOf } from "./place";
 import type { PlaceStamps } from "./place-stamp";
 import { fillZoneInBackground, type SaveZoneDeps } from "./time-zone";
 
@@ -103,8 +102,8 @@ export class UnstampedPlaceError extends Error {
 }
 
 /**
- * The place a found label names, as stored: `placeNameOf` of the
- * provider's address, at its coordinates, once Find's stamp is checked.
+ * The place a found label names, as stored: Find's name for it, at its
+ * coordinates, once Find's stamp is checked.
  */
 async function stampedPlace(
   place: Readonly<{ cityLabel: string; lat: number; lng: number }>,
@@ -116,7 +115,7 @@ async function stampedPlace(
     throw new UnstampedPlaceError();
   }
   return {
-    cityLabel: placeNameOf(place.cityLabel),
+    cityLabel: place.cityLabel,
     lat: place.lat,
     lng: place.lng,
   };
@@ -124,7 +123,7 @@ async function stampedPlace(
 
 /**
  * Your conditions' Use this, as the server function calls it: only a
- * place Find stamped is stored, under the name `placeNameOf` keeps.
+ * place Find stamped is stored, under Find's name for it.
  * Answers with what it stored.
  */
 export async function saveFoundPlace(
@@ -139,8 +138,8 @@ export async function saveFoundPlace(
 
 /**
  * O1's write, as the server function calls it: a calibration with a
- * found city stores it only with Find's stamp, under the name
- * `placeNameOf` keeps. A calibration with no city is saved as it came
+ * found city stores it only with Find's stamp, under Find's name for
+ * it. A calibration with no city is saved as it came
  * (coordinates alone, or nothing).
  */
 export async function saveFoundCalibration(

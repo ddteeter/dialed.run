@@ -20,6 +20,7 @@ import {
   batchOf,
   fakeMessage,
   importMessageFor,
+  unlogged,
   weatherLater,
 } from "../queue-fakes";
 import { urlOf } from "./request-url";
@@ -382,6 +383,7 @@ describe("importGarminActivity", () => {
         runnerTimeZone: inUtc,
         oweFileDelete: oweImportFileDeleteInCore,
         attachObservation: weatherLater,
+        logParse: unlogged,
       },
     );
     const [run] = await primaryCoreDb()

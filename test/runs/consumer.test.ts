@@ -19,7 +19,7 @@ import {
   handleImportsDlqBatch,
   importFailureReason,
 } from "../../src/modules/runs/consumer";
-import type { ConsumerDeps } from "../../src/modules/runs/consumer";
+import type { ConsumerDeps, ParseLog } from "../../src/modules/runs/consumer";
 import { heldToTheClock } from "../../src/modules/runs/consumer";
 import type { StravaApi } from "../../src/modules/runs/strava/api";
 import { PARSE_FAILURE_MESSAGE } from "../../src/modules/runs/parsers";
@@ -34,6 +34,7 @@ import { attachObservation } from "../../src/modules/weather";
 import { mockVisualCrossing } from "../weather/fixtures/visual-crossing-observation";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { fitFile } from "./fit-file";
+import { nodesIn } from "./xml-nodes";
 import validTcx from "./fixtures/valid.tcx?raw";
 import malformedTcx from "./fixtures/malformed.tcx?raw";
 import treadmillTcx from "./fixtures/treadmill.tcx?raw";
@@ -135,8 +136,10 @@ async function owedEmailsTo(userId: string): Promise<unknown[]> {
 
 function makeDeps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps & {
   exceptions: { error: unknown; context: Record<string, string> }[];
+  parses: ParseLog[];
 } {
   const exceptions: { error: unknown; context: Record<string, string> }[] = [];
+  const parses: ParseLog[] = [];
   return {
     db: primaryCoreDb(),
     importBucket: env.IMPORTS,
@@ -147,7 +150,11 @@ function makeDeps(overrides: Partial<ConsumerDeps> = {}): ConsumerDeps & {
     runnerTimeZone: inUtc,
     oweFileDelete: oweImportFileDeleteInCore,
     attachObservation: weatherLater,
+    logParse: (line) => {
+      parses.push(line);
+    },
     exceptions,
+    parses,
     ...overrides,
   };
 }
@@ -175,6 +182,10 @@ function importFailedNotices(userId: string) {
         eq(notifications.kind, "import_failed"),
       ),
     );
+}
+
+function bytes(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
 }
 
 async function seedImport(
@@ -223,6 +234,66 @@ describe("handleImportsBatch (102 §4, §8)", () => {
     expect(runRow?.distanceM).toBe(5000);
 
     expect(await unreadNotificationCount(deps.db, userId)).toBe(1);
+  });
+
+  it("logs each parse's size, tags and outcome, and nothing from the file (#918)", async () => {
+    const deps = makeDeps();
+    const userId = newUlid();
+    const parsed = await seedImport(deps.db, userId, LOCATED_GPX, "gpx");
+    const refused = await seedImport(deps.db, userId, malformedTcx, "tcx");
+    const fit = fitFile({});
+    const watch = await seedImport(deps.db, userId, fit, "fit");
+
+    await handleImportsBatch(
+      fakeBatch([
+        { body: { type: "import", importId: parsed } },
+        { body: { type: "import", importId: refused } },
+        { body: { type: "import", importId: watch } },
+      ]).batch,
+      deps,
+    );
+
+    expect(deps.parses).toStrictEqual([
+      {
+        event: "import-parse",
+        importId: parsed,
+        format: "gpx",
+        bytes: bytes(LOCATED_GPX),
+        nodes: nodesIn(LOCATED_GPX),
+        outcome: "parsed",
+      },
+      {
+        event: "import-parse",
+        importId: refused,
+        format: "tcx",
+        bytes: bytes(malformedTcx),
+        nodes: nodesIn(malformedTcx),
+        outcome: "refused",
+      },
+      {
+        event: "import-parse",
+        importId: watch,
+        format: "fit",
+        bytes: fit.byteLength,
+        nodes: undefined,
+        outcome: "parsed",
+      },
+    ]);
+  });
+
+  it("logs no parse for a stored file it could not read", async () => {
+    const deps = makeDeps();
+    const importId = await seedImport(deps.db, newUlid(), LOCATED_GPX, "gpx");
+    const row = await importRowOf(importId);
+    await env.IMPORTS.delete(row?.r2Key ?? "");
+
+    await handleImportsBatch(
+      fakeBatch([{ body: { type: "import", importId } }]).batch,
+      deps,
+    );
+
+    expect(await statusOf(importId)).toBe("failed");
+    expect(deps.parses).toStrictEqual([]);
   });
 
   it("stores the file's moving time and climb on the run, and neither for a treadmill (D-111)", async () => {

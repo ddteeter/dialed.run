@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  imports,
   outbox,
   products,
   stravaConnections,
@@ -68,6 +69,35 @@ describe("handleQueueBatch routes by queue name", () => {
       expect.objectContaining({ queue: "dialed-imports", messageId: "m1" }),
       expect.objectContaining({ message: "invalid imports queue message" }),
     );
+  });
+
+  it("logs each import's parse to Workers Logs (#918)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(nothing);
+    const importId = newUlid();
+    const r2Key = `imports/${newUlid()}/${importId}.gpx`;
+    await env.IMPORTS.put(r2Key, "<gpx/>");
+    await drizzle(env.DIALED_CORE).insert(imports).values({
+      id: importId,
+      userId: newUlid(),
+      r2Key,
+      status: "pending",
+      createdAt: nowSeconds(),
+    });
+
+    await handleQueueBatch(
+      batchOf("dialed-imports", [
+        fakeMessage("m1", { type: "import", importId }),
+      ]),
+    );
+
+    expect(log).toHaveBeenCalledWith({
+      event: "import-parse",
+      importId,
+      format: "gpx",
+      bytes: 6,
+      nodes: 1,
+      outcome: "refused",
+    });
   });
 
   it("gives the imports consumer an outbox in dialed-core to owe its emails to", async () => {

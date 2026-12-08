@@ -10,6 +10,16 @@
  */
 import type { JSX } from "react";
 
+import { env } from "../../../../env";
+import { captureException } from "../../sentry";
+import {
+  cardAssetLoader,
+  cardFaces,
+  type AssetStore,
+  type CardAssetCache,
+  type CardFace,
+} from "./card-assets";
+import faceTable from "./card-faces.json";
 import archivo400 from "./fonts/archivo-400.woff.bin";
 import archivo600 from "./fonts/archivo-600.woff.bin";
 import archivoBlack from "./fonts/archivo-black-400.woff.bin";
@@ -29,22 +39,57 @@ const FONTS = [
 ] as const;
 
 /**
- * A card is drawn with the bundled fonts and nothing else: a character
- * none of them has (another script, an emoji) is drawn as the missing
- * glyph, and the render makes no request. An empty list, not nothing:
- * the library's own loader, which fetches, runs when this answers
- * `undefined`.
+ * How long one fallback asset's read may take before the card is drawn
+ * without it (law 4's timeout, for a binding read rather than a fetch).
  */
-function noAdditionalAssets(): [] {
-  return [];
+export const CARD_ASSET_TIMEOUT_MS = 2000;
+
+/**
+ * Where a card's fallback faces and emoji come from: `STATIC` and the
+ * generated table, or a test's own.
+ */
+export interface CardAssets {
+  readonly store: AssetStore;
+  readonly faces: readonly CardFace[];
 }
 
-function cardOptions() {
+/**
+ * The slices and emoji this isolate has read, kept across cards, one cache
+ * a store. A built-in, so nothing is kept in a route's bundle for it, and
+ * marked pure for the bundler (`.claude/rules/routes.md`).
+ */
+const assetCaches = /*#__PURE__*/ new WeakMap<AssetStore, CardAssetCache>();
+
+function cacheFor(store: AssetStore): CardAssetCache {
+  const cached = assetCaches.get(store);
+  if (cached !== undefined) return cached;
+  const made: CardAssetCache = new Map();
+  assetCaches.set(store, made);
+  return made;
+}
+
+function liveAssets(): CardAssets {
+  return { store: env.STATIC, faces: cardFaces(faceTable) };
+}
+
+/**
+ * A card is drawn with the bundled fonts, and a character none of them
+ * has (another script, an emoji) is drawn from `STATIC` (#966,
+ * `card-assets.ts`), with no request to anyone else. The loader always
+ * answers, `[]` at worst: when it answers `undefined`, the library's own
+ * loader runs, and that one fetches from a font CDN.
+ */
+function cardOptions(assets: CardAssets) {
   return {
     width: OG_WIDTH,
     height: OG_HEIGHT,
     fonts: [...FONTS],
-    loadAdditionalAsset: noAdditionalAssets,
+    loadAdditionalAsset: cardAssetLoader({
+      ...assets,
+      timeoutMs: CARD_ASSET_TIMEOUT_MS,
+      cache: cacheFor(assets.store),
+      report: captureException,
+    }),
   };
 }
 
@@ -54,16 +99,19 @@ function cardOptions() {
  */
 export async function renderCard(card: JSX.Element): Promise<Response> {
   const { ImageResponse } = await import("@cf-wasm/og/workerd");
-  return ImageResponse.async(card, cardOptions());
+  return ImageResponse.async(card, cardOptions(liveAssets()));
 }
 
 /**
  * The same card as SVG, for a test: satori's output before paint, which is
  * where every size, colour and gap is written down.
  */
-export async function renderCardSvg(card: JSX.Element): Promise<Response> {
+export async function renderCardSvg(
+  card: JSX.Element,
+  assets: CardAssets = liveAssets(),
+): Promise<Response> {
   const { ImageResponse } = await import("@cf-wasm/og/workerd");
-  return ImageResponse.async(card, { ...cardOptions(), format: "svg" });
+  return ImageResponse.async(card, { ...cardOptions(assets), format: "svg" });
 }
 
 /**

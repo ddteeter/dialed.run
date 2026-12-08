@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunDraft } from "../../src/lib/contracts";
+import type { ParseTally, RunDraft } from "../../src/lib/contracts";
 import { MAX_TCX_LAPS, tcxSource } from "../../src/modules/runs/parsers/tcx";
 import {
   NO_TRACK_MESSAGE,
@@ -10,6 +10,7 @@ import {
 import multiLapTcx from "./fixtures/multi-lap.tcx?raw";
 import pausedClimbTcx from "./fixtures/paused-climb.tcx?raw";
 import treadmillTcx from "./fixtures/treadmill.tcx?raw";
+import { nodesIn } from "./xml-nodes";
 
 /**
  * Every way a TCX file can be wrong, and the one way it is different from
@@ -109,6 +110,14 @@ describe("tcx: a well-formed lap", () => {
     expect(draft.lat).toBeCloseTo(44.98, 6);
     expect(draft.lng).toBeCloseTo(-93.27, 6);
     expect(draft.indoor).toBe(false);
+  });
+
+  it("tells the tally every tag and attribute it read", async () => {
+    const text = tcxWith(lap(OUTDOOR_LAP));
+    const tally: ParseTally = {};
+    await tcxSource.parse(bytesOf(text), tally);
+    expect(tally.nodes).toBe(nodesIn(text));
+    expect(tally.nodes).toBeGreaterThan(10);
   });
 
   it("rounds a fractional duration to whole seconds", async () => {

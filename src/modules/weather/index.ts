@@ -22,8 +22,9 @@ export {
 // Seasonal normals, for onboarding's starter list (O3). See ./normals for
 // why this one is not cached.
 export { climateNormalsFor } from "./normals";
-// A typed place, as coordinates — E2-lite's typed city. See ./place.
-export { resolvePlaceFor } from "./place";
+// The cities a typed place could be — E2-lite's typed city (#967). See
+// ./cities.
+export { findCities } from "./cities";
 // The zone a place is in, for the profile's cached zone (design 142).
 export { timeZoneAtFor } from "./zone";
 // Each runner's day's budget of provider calls (SA-M13): whether a refusal

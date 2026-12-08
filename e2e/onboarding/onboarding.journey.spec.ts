@@ -10,8 +10,9 @@
  *
  * The account is created by the `demo-setup` project and left *unfinished*
  * — every other demo is seeded past onboarding, this one is not, because
- * walking the flow is the journey. Nothing else is seeded: the only state
- * this depends on is what the runner types into it.
+ * walking the flow is the journey. Nothing else is seeded but the one city
+ * Find finds: the only other state this depends on is what the runner
+ * types into it.
  */
 import { eq, sql } from "drizzle-orm";
 
@@ -19,8 +20,8 @@ import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
 import { expect, scene, test } from "../support/demo";
-import { answerFind } from "../conformance/feed-support";
 import { userIdOf } from "../conformance/logging-fixtures";
+import { MINNEAPOLIS, seedCity } from "../support/cities";
 import { withLocalDb } from "../support/local-db";
 
 // Signed in already, and deliberately NOT past onboarding: the setup leaves
@@ -76,20 +77,17 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
     page.getByRole("radio", { name: "mi", exact: true }),
   ).toBeChecked();
   // Round 26 #12: the typed city is found before it is used. Next with a
-  // city nobody found says so on the field; Find shows the one place the
-  // provider found; Use this makes it the chip.
+  // city nobody found says so on the field; Find shows the one city the
+  // name matches (#967); Use this makes it the chip.
   await page.getByLabel("Where you run").fill("Minneapolis");
   await scene(page, "A typed city is found before it is used");
   await page.getByRole("button", { name: "Next" }).click();
   await expect(
     page.getByText("Press Find, or clear the field to skip."),
   ).toBeVisible();
-  await answerFind(page, {
-    kind: "found",
-    address: "Minneapolis, MN, United States",
-    lat: 44.98,
-    lng: -93.27,
-  });
+  // The real Find (#967): GeoNames' Minneapolis, in the local weather
+  // database, is the one city the typed name matches.
+  await seedCity(MINNEAPOLIS);
   await page.getByRole("button", { name: "Find" }).click();
   await expect(page.locator("[data-part='resolved']")).toContainText(
     "Weather for Minneapolis, MN, United States",

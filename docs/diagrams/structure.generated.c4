@@ -28,6 +28,9 @@ model {
     mediaBackupBucket = bucket 'R2: dialed-media-backup' {
       description 'The daily copy of garment and kit photos'
     }
+    staticBucket = bucket 'R2: dialed-static' {
+      description 'Share-card fonts and emoji CI builds from open sources'
+    }
     enrichmentQueue = queue 'Queue: dialed-enrichment' {
       description 'EnrichJob or read-link: a row id, not the work'
     }

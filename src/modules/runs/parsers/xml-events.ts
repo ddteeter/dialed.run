@@ -13,14 +13,17 @@
  */
 import sax from "sax";
 
+import type { ParseTally } from "../../../lib/contracts";
+
 import { RunParseError } from "./shared";
 
 /**
  * The most tags and attributes a GPX or TCX may hold (SA-M29, SA-L23): a
- * tag (`<`) and an attribute (`=`) each cost the reader an event or a
- * value. A thirty-hour run recorded every second, with elevation, time
- * and a few extensions on each point, is about 1.3 million tags and two
- * attributes a point more.
+ * tag and an attribute each cost the reader an event or a value. They are
+ * counted as the stream reads them (#918), so the count is real and a
+ * file over the budget is refused partway through. A thirty-hour run
+ * recorded every second, with elevation, time and a few extensions on
+ * each point, is about 1.3 million tags and two attributes a point more.
  */
 export const MAX_XML_NODES = 2_000_000;
 
@@ -52,22 +55,6 @@ export const MAX_XML_FAULTS = 1000;
 How many bytes are decoded and parsed at a time.
 */
 export const XML_CHUNK_BYTES = 64 * 1024;
-
-const TAG_OPEN = 0x3c; // "<"
-const ATTRIBUTE_MARK = 0x3d; // "="
-
-/**
- * Whether the bytes hold more tags and attributes than the budget,
- * counted before they are decoded or parsed. Every `=` counts, so one in
- * a text value counts too: the budget errs towards refusing.
- */
-function hasTooManyNodes(bytes: Uint8Array): boolean {
-  let nodes = 0;
-  for (const byte of bytes) {
-    if (byte === TAG_OPEN || byte === ATTRIBUTE_MARK) nodes += 1;
-  }
-  return nodes > MAX_XML_NODES;
-}
 
 /**
  * What a format reads a document with.
@@ -210,11 +197,16 @@ function closeFrame(
  * checking its buffers once it has read one. Every other slip is forgiven
  * up to `MAX_XML_FAULTS`.
  */
-function parserFor(kind: string, collector: XmlCollector): sax.SAXParser {
+function parserFor(
+  kind: string,
+  collector: XmlCollector,
+  tally: ParseTally,
+): sax.SAXParser {
   const parser = sax.parser(true, SAX_OPTIONS);
   const path: string[] = [];
   const building: Building = { frames: [], held: 0 };
   let faults = 0;
+  let nodes = 0;
 
   parser.onerror = (error) => {
     if (error.message.startsWith(BUFFER_OVERRUN)) {
@@ -232,6 +224,20 @@ function parserFor(kind: string, collector: XmlCollector): sax.SAXParser {
   parser.ondoctype = () => {
     throw new RunParseError(`${kind}: a DOCTYPE`);
   };
+  // Each tag as it starts and each attribute as it is read, so a tag with
+  // more attributes than the budget is refused part way through them, not
+  // once all of them are held.
+  const count = (): void => {
+    nodes += 1;
+    tally.nodes = nodes;
+    if (nodes > MAX_XML_NODES) {
+      throw new RunParseError(
+        `${kind}: more than ${String(MAX_XML_NODES)} tags and attributes`,
+      );
+    }
+  };
+  parser.onopentagstart = count;
+  parser.onattribute = count;
   parser.onopentag = (tag: sax.Tag) => {
     path.push(tag.name);
     if (path.length > MAX_XML_DEPTH) {
@@ -277,7 +283,8 @@ function decoded(
 }
 
 /**
- * Reads a document, telling `collector` what it holds. Throws a
+ * Reads a document, telling `collector` what it holds, and `tally` how
+ * many tags and attributes it has read so far. Throws a
  * `RunParseError` for bytes that are not UTF-8, a document over a budget,
  * a DOCTYPE, or a name or attribute value that outgrows `sax`'s buffer
  * (64 kB, checked between chunks, so one spanning several chunks is
@@ -294,14 +301,10 @@ export function readXml(
   bytes: ArrayBuffer,
   kind: string,
   collector: XmlCollector,
+  tally: ParseTally,
 ): void {
   const view = new Uint8Array(bytes);
-  if (hasTooManyNodes(view)) {
-    throw new RunParseError(
-      `${kind}: more than ${String(MAX_XML_NODES)} tags and attributes`,
-    );
-  }
-  const parser = parserFor(kind, collector);
+  const parser = parserFor(kind, collector, tally);
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const chunks = Array.from(
     { length: Math.ceil(view.length / XML_CHUNK_BYTES) },

@@ -22,7 +22,11 @@ import {
   stravaConnections,
   stravaRevocations,
 } from "../../db/schema-core";
-import { effortFromWatch, type RunDraft } from "../../lib/contracts";
+import {
+  effortFromWatch,
+  type ParseTally,
+  type RunDraft,
+} from "../../lib/contracts";
 import { GARMIN_DEVICE_NAME } from "./garmin";
 import { didClaim } from "../../lib/sql/claim";
 import type { GaveUpWrites } from "../../lib/sql/gave-up";
@@ -49,6 +53,7 @@ import {
   type RevokeJob,
 } from "./queue-messages";
 import type { StravaApi } from "./strava";
+import type { ImportExtension } from "./upload-limits";
 import { deauthorizeAthlete, type Owe } from "./strava";
 import { owedReminderEmail, reminderHistory } from "./strava";
 import {
@@ -107,6 +112,28 @@ export interface ConsumerDeps {
    * drain.
    */
   oweFileDelete: OweFileDelete;
+  /**
+   * Where each parse's measure goes (#918): `console.log` in the queue
+   * entry, so Workers Logs holds it beside the invocation's CPU time.
+   */
+  logParse: (line: ParseLog) => void;
+}
+
+/**
+ * One import's parse, measured: what the GPX and TCX caps are sized from
+ * (#918). Ids and counts only, never the file or what it says (law 7).
+ * `nodes` is how many tags and attributes were read before the parse
+ * ended, and is absent for a FIT. A parse that throws is `refused`
+ * whatever threw: what it cost is the measure, and Sentry already hears
+ * of anything that is not a parse error.
+ */
+export interface ParseLog {
+  readonly event: "import-parse";
+  readonly importId: string;
+  readonly format: ImportExtension;
+  readonly bytes: number;
+  readonly nodes: number | undefined;
+  readonly outcome: "parsed" | "refused";
 }
 
 /**
@@ -123,7 +150,7 @@ a run's weather.
 */
 type DeadLetterDeps = Omit<
   ConsumerDeps,
-  "attachObservation" | "oweFileDelete" | "runnerTimeZone"
+  "attachObservation" | "logParse" | "oweFileDelete" | "runnerTimeZone"
 >;
 
 /**
@@ -457,6 +484,39 @@ async function didSettle(
 }
 
 /**
+ * The stored file parsed, with one `ParseLog` for it whether the parse
+ * lands, is refused or throws. A key with no format we read is refused
+ * before there is anything to measure.
+ */
+async function measuredParse(
+  deps: ConsumerDeps,
+  importRow: typeof imports.$inferSelect,
+  object: R2ObjectBody,
+): Promise<RunDraft> {
+  const format = extensionFromKey(importRow.r2Key);
+  const bytes = await object.arrayBuffer();
+  const tally: ParseTally = {};
+  const log = (outcome: ParseLog["outcome"]): void => {
+    deps.logParse({
+      event: "import-parse",
+      importId: importRow.id,
+      format,
+      bytes: bytes.byteLength,
+      nodes: tally.nodes,
+      outcome,
+    });
+  };
+  try {
+    const draft = await sourceFor(format).parse(bytes, tally);
+    log("parsed");
+    return draft;
+  } catch (error) {
+    log("refused");
+    throw error;
+  }
+}
+
+/**
  * A claimed import: its file read, parsed and saved as a run, or failed
  * with the sentence the runner reads.
  */
@@ -473,9 +533,7 @@ async function parseAndSave(
 
   let draft;
   try {
-    const extension = extensionFromKey(importRow.r2Key);
-    const bytes = await object.arrayBuffer();
-    draft = heldToTheClock(await sourceFor(extension).parse(bytes));
+    draft = heldToTheClock(await measuredParse(deps, importRow, object));
   } catch (error) {
     if (!(error instanceof RunParseError)) {
       deps.captureException(error, {

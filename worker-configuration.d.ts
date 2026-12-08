@@ -6,6 +6,7 @@ interface __BaseEnv_Env {
 	IMPORTS: R2Bucket;
 	PUBLIC_PHOTOS: R2Bucket;
 	MEDIA_BACKUP: R2Bucket;
+	STATIC: R2Bucket;
 	DIALED_CORE: D1Database;
 	DIALED_WEATHER: D1Database;
 	DIALED_OPS: D1Database;

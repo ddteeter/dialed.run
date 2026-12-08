@@ -949,6 +949,12 @@
       "project": "https://eslint.org"
     },
     {
+      "name": "@fast-check/vitest",
+      "version": "0.6.0",
+      "licence": "MIT",
+      "project": "https://github.com/dubzzz/fast-check/tree/main/packages/vitest#readme"
+    },
+    {
       "name": "@guidepup/virtual-screen-reader",
       "version": "0.33.0",
       "licence": "MIT",
