@@ -132,11 +132,16 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
  * as a radio group in one joined track (A13: a choose-one set is a
  * radio group, not four pressed toggles). Its legend is heard, not
  * drawn: the board draws none.
+ *
+ * The pick shows at once, before the loader answers: a radio that does
+ * not move when pressed tells a screen reader nothing happened. The tab
+ * keys the header by what it was asked, so the answer replaces this.
  */
 function EffortSegment({
   effort,
   onPick,
 }: Readonly<{ effort: Effort; onPick: (effort: Effort) => void }>) {
+  const [picked, setPicked] = useState(effort);
   return (
     <div data-part="effort">
       <ChoiceList
@@ -147,9 +152,12 @@ function EffortSegment({
         optionLabels={effortWords}
         optionStep="xs"
         layout="segmented"
-        value={effort}
+        value={picked}
         field={choiceField}
-        onChange={onPick}
+        onChange={(option) => {
+          setPicked(option);
+          onPick(option);
+        }}
       />
     </div>
   );

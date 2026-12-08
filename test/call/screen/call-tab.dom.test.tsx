@@ -225,6 +225,18 @@ describe("over the threshold", () => {
     expect(document.querySelector('[data-part="call-conditions"]')).toBeNull();
   });
 
+  it("draws the effort the loader answers with, over a pick still waiting", () => {
+    const asked = callTabView({ effort: "steady" });
+    const { rerender } = render(<CallTab tab={asked} onAsk={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
+    rerender(
+      <CallTab tab={callTabView({ effort: "workout" })} onAsk={vi.fn()} />,
+    );
+
+    expect(screen.getByRole("radio", { name: "Workout" })).toBeChecked();
+  });
+
   it("hands a pick on the header to the route", async () => {
     const onAsk = vi.fn();
     await renderInRouter(<CallTab tab={callTabView()} onAsk={onAsk} />);
@@ -258,12 +270,14 @@ describe("C0's header", () => {
     ]);
   });
 
-  it("asks for an effort when one is picked", () => {
+  it("asks for an effort when one is picked, and shows the pick at once", () => {
     const onAsk = header();
 
     fireEvent.click(screen.getByRole("radio", { name: "Steady" }));
 
     expect(onAsk).toHaveBeenCalledExactlyOnceWith({ effort: "steady" });
+    expect(screen.getByRole("radio", { name: "Steady" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Easy" })).not.toBeChecked();
   });
 
   it("says how much lighter a workout dresses, in the runner's unit", () => {
