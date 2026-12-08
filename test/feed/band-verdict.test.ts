@@ -17,7 +17,6 @@ function band(counts: Partial<CoverageBand>): CoverageBand {
     bandFloorC: 0,
     label: "0–5°",
     said: "32 to 41 degrees",
-    floor: "0°",
     cold: 0,
     dialed: 0,
     warm: 0,

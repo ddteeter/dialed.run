@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { callRequestFor } from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
 import { NO_COHORT } from "../../../src/modules/call/request/cohort";
 import { score } from "../../../src/modules/call/scorer";
 import { coverageLadder } from "../../../src/modules/feed/consensus";

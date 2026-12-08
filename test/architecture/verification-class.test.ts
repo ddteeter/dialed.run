@@ -164,6 +164,10 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   // R-124: changing the password is the runner's own, and it trusts no
   // address — as Better Auth's endpoint, which it replaced, did not ask.
   "auth/functions.ts changeCredentialFn": "unconfirmed",
+  // ---- call
+  // The Call tab: the runner's own Call, which nobody else sees and which
+  // trusts no address (design 361).
+  "call/functions.ts callTabQuery": "unconfirmed",
   // ---- closet
   "closet/functions.ts listItemsFn": "unconfirmed",
   "closet/functions.ts closetNearbyFn": "unconfirmed",
@@ -231,7 +235,6 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   // the same read of their own conditions.
   "feed/functions.ts feedConditionsQuery": "unconfirmed",
   "feed/functions.ts compactConditionsQuery": "unconfirmed",
-  "feed/functions.ts callLadderQuery": "unconfirmed",
   "feed/functions.ts viewerUnitsQuery": "sessionless",
   "feed/functions.ts ownProfileQuery": "unconfirmed",
   "feed/functions.ts runnerHandleQuery": "unconfirmed",

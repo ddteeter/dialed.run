@@ -6,10 +6,8 @@ import { runDraftSchema } from "../../../src/lib/contracts/runs";
 import type { Garment, VerdictValue } from "../../../src/lib/contracts";
 import { newUlid, ulidSchema } from "../../../src/lib/ids";
 import type { ItemFlag } from "../../../src/modules/call/contract";
-import {
-  callRequestFor,
-  homeConditions,
-} from "../../../src/modules/call/request";
+import { homeConditions } from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
 import { score } from "../../../src/modules/call/scorer";
 import { createItem } from "../../../src/modules/closet/service";
 import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";

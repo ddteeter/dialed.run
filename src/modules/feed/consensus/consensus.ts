@@ -67,6 +67,13 @@ import { publiclyVisibleEntry } from "../../safety/rules";
 const DAY_S = 24 * 3600;
 
 /**
+ * What a match is made on: the feels-like and the precipitation, and
+ * nothing else of a reading. A Call's forecast for an hour to come is
+ * matched as a reading for now is (Round 69, 367.4; design 361).
+ */
+export type MatchedOn = Pick<Conditions, "feelsLikeC" | "precipMm">;
+
+/**
 The two windows, in days: the first look, and the one widening.
 */
 export const WINDOW_DAYS = [3, 14] as const;
@@ -168,7 +175,7 @@ export function bandBuckets(feelsLikeC: number): number[] {
  */
 export function matchingEntriesStatement(
   database: DrizzleD1Database,
-  viewer: Conditions,
+  viewer: MatchedOn,
   sinceEpochSeconds: number,
   viewerId?: string,
 ) {
@@ -280,7 +287,7 @@ export interface MatchTally {
 }
 
 export async function matchTally(
-  viewer: Conditions,
+  viewer: MatchedOn,
   sinceEpochSeconds: number,
   viewerId?: string,
 ): Promise<MatchTally> {
@@ -505,7 +512,7 @@ export function shownGroups(
 }
 
 export async function yourConditionsConsensus(
-  viewer: Conditions,
+  viewer: MatchedOn,
   nowEpochSeconds: number,
   viewerId?: string,
 ): Promise<ConsensusResult> {

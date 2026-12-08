@@ -3,4 +3,4 @@
  * group, working range and name, and no record (#1168, design 344). The
  * Call's request reads the closet here.
  */
-export { piecesOf, type PieceAtHand } from "./pieces";
+export { piecesOf } from "./pieces";

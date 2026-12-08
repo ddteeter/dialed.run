@@ -1,7 +1,7 @@
 import type { VerdictKind } from "../../../ui";
 
 import { bandForms } from "../../../lib/contracts/measures";
-import { bandFloorC, formatTemp } from "../../../lib/contracts/temperature";
+import { bandFloorC } from "../../../lib/contracts/temperature";
 import type { TempUnit } from "../../../lib/contracts";
 
 /**
@@ -19,13 +19,16 @@ export interface CoverageBand {
   */
   label: string;
   said: string;
-  /**
-  Its floor alone, "41°", for the Call's coverage axis.
-  */
-  floor: string;
   cold: number;
   dialed: number;
   warm: number;
+}
+
+/**
+A band's verdicts, every verdict counted in it.
+*/
+export function verdictsIn(band: CoverageBand): number {
+  return band.cold + band.dialed + band.warm;
 }
 
 export const BAND_STEP_C = 5;
@@ -39,7 +42,6 @@ function emptyBand(floor: number, unit: TempUnit): CoverageBand {
     bandFloorC: floor,
     label: shown,
     said,
-    floor: formatTemp(floor, unit),
     cold: 0,
     dialed: 0,
     warm: 0,

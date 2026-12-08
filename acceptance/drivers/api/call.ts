@@ -14,10 +14,10 @@
 import type { CallPort } from "../../dsl";
 import type { CallResult, PieceFact } from "../../../src/modules/call/contract";
 import {
-  callRequestFor,
   type ForecastFetch,
   homeConditions,
 } from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
 import { score } from "../../../src/modules/call/scorer";
 import { captureException } from "../../../src/modules/ops/sentry";
 

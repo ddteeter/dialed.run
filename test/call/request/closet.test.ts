@@ -5,7 +5,7 @@ import { products, wardrobeItems } from "../../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../../src/env";
 import { estimateTempRange } from "../../../src/lib/contracts/thermal";
 import { newUlid } from "../../../src/lib/ids";
-import { callRequestFor } from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
 import { createItem, retireItem } from "../../../src/modules/closet/service";
 import {
   aGarment,

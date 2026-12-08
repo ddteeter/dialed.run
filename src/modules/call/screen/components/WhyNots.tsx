@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { Mono, Spoken } from "../../../../ui";
 import type { WhyNotRow } from "../facts";
 import { moreWords, SCREEN_WORDS } from "../words";
+import { ListCaption } from "./ListCaption";
 
 /**
  * How many why-nots show before the fold (Round 62, 365: "up to three").
@@ -139,11 +140,7 @@ export function WhyNots({
   const shown = isUnfolded ? rows : rows.slice(0, SHOWN_FIRST);
   return rows.length === 0 ? undefined : (
     <section data-part="why-nots" className="flex flex-col">
-      <h2 className="m-0 pb-2 font-normal">
-        <Mono step="xs" className="text-label">
-          {SCREEN_WORDS.whyNot}
-        </Mono>
-      </h2>
+      <ListCaption>{SCREEN_WORDS.whyNot}</ListCaption>
       {/* `gap-2` between the rows and `mt-2` over "N more": the
           Accessibility Contract's rule 03 puts 8px between adjacent hit
           areas, as the feed's tabs do. Round 62's board draws the rows

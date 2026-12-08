@@ -42,10 +42,8 @@ import {
   compactConditions,
   conditionsHome,
   consensusAt,
-  coverageLadder,
   garmentBandCountOrNone,
   garmentBandsInput,
-  ladderFrom,
 } from "./consensus";
 import {
   attachKit,
@@ -315,14 +313,6 @@ export const feedConditionsQuery = createServerFn({ method: "GET" }).handler(
  */
 export const compactConditionsQuery = createServerFn({ method: "GET" }).handler(
   async () => compactConditions(await requireUserId(), nowSeconds()),
-);
-
-/**
- * O6, the Call tab's teaser: where the runner is on the ladder, from the
- * bands they have logged in.
- */
-export const callLadderQuery = createServerFn({ method: "GET" }).handler(
-  async () => ladderFrom(await coverageLadder(await requireUserId())),
 );
 
 // ---- Units (R-6) --------------------------------------------------------------

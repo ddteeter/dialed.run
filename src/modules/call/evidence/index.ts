@@ -8,7 +8,7 @@ export type { B2Header } from "./header";
 export type { Line } from "./lines";
 export type { CallReading } from "./reading";
 export { callReading } from "./reading";
-export type { B2Options, B2Piece, B2View } from "./view-model";
+export type { B2Piece, B2View } from "./view-model";
 export { b2View } from "./view-model";
 export type { WhyNot } from "./why-not";
 export { whyNot } from "./why-not";

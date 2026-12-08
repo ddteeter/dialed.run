@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   type Comparison,
-  type ConditionRead,
   type MetricVerdict,
   noWorse,
   RELEASE_METRICS,
-  type ReplayMetrics,
   sourceOf,
-} from "../../../src/modules/call/replay";
+} from "../../../src/modules/call/replay/compare";
+import { type ConditionRead } from "../../../src/modules/call/replay/case";
+import { type ReplayMetrics } from "../../../src/modules/call/replay/metrics";
 
 interface Shape {
   agreement?: [number, number];

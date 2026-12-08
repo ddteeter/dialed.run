@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { CallRequest, Scorer } from "../../../src/modules/call/contract";
+import { type ReplayCase } from "../../../src/modules/call/replay";
 import {
   CONDITION_READS,
   observedReads,
-  type ReplayCase,
-} from "../../../src/modules/call/replay";
+} from "../../../src/modules/call/replay/probe";
 import { PROBE } from "../../../src/modules/call/replay/probe";
 import { replayCase, request, result } from "./fixtures";
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Units } from "../../../src/lib/contracts";
 import type { CallResult } from "../../../src/modules/call/contract";
 import { callReading } from "../../../src/modules/call/evidence";
-import { CallScreen } from "../../../src/modules/call/screen";
+import { CallScreen } from "../../../src/modules/call/screen/components/CallScreen";
 import { drawnText, saidText } from "../../modules/spoken-text";
 import { violations } from "../../ui/axe";
 import {

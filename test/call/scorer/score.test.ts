@@ -9,7 +9,8 @@ import type {
   CallResult,
   PersonalRun,
 } from "../../../src/modules/call/contract";
-import { ENGINE_VERSION, score } from "../../../src/modules/call/scorer";
+import { score } from "../../../src/modules/call/scorer";
+import { ENGINE_VERSION } from "../../../src/modules/call/scorer/version";
 import {
   COHORT_STRENGTH_CAP,
   LEAN_STEP_C,

@@ -22,16 +22,16 @@ import { ScreenHeadline } from "./ScreenHeadline";
  * typed, so the heading is said "7 more verdicts". The meter's drawing is the Call tab's (K);
  * this draws its reading as a line (design 302, Q7).
  *
- * `verdictsLogged` is every verdict the runner has given, counted or not.
- * No result carries it, so the route passes it; without it the line for
- * verdicts that do not count never shows.
+ * `hasVerdicts` says whether the runner has given any verdict, counted or
+ * not. No result carries it, so the route passes it; without it the line
+ * for verdicts that do not count never shows.
  */
 export function CallCount({
   header,
-  verdictsLogged = 0,
+  hasVerdicts = false,
 }: Readonly<{
   header: Extract<B2Header, { kind: "count" }>;
-  verdictsLogged?: number | undefined;
+  hasVerdicts?: boolean | undefined;
 }>): JSX.Element {
   const counted = verdictsCounted(header);
   return (
@@ -47,7 +47,7 @@ export function CallCount({
         <span className="text-lead font-bold">{header.noun}</span>
       </ScreenHeadline>
       <Mono step="xs">{countedLine(counted)}</Mono>
-      <NoneCounted isShown={counted === 0 && verdictsLogged > 0} />
+      <NoneCounted isShown={counted === 0 && hasVerdicts} />
     </section>
   );
 }

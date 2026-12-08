@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  formatReport,
-  measure,
-  noWorse,
-  type ReplayOutcome,
-} from "../../../src/modules/call/replay";
+import { formatReport } from "../../../src/modules/call/replay/report";
+import { measure } from "../../../src/modules/call/replay/metrics";
+import { noWorse } from "../../../src/modules/call/replay/compare";
+import { type ReplayOutcome } from "../../../src/modules/call/replay/run";
 import { outcome } from "./fixtures";
 
 function logged(replayed: ReplayOutcome): ReplayOutcome {

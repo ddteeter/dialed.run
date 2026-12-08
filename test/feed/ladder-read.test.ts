@@ -95,9 +95,6 @@ describe("coverageLadder", () => {
     expect(gap?.label).toBe("41–50°");
     // Round 53 · 162.3: and said as a range.
     expect(gap?.said).toBe("41 to 50 degrees");
-    // Its floor for the Call's axis, from the door, not cut out of the
-    // label (#1581).
-    expect(gap?.floor).toBe("41°");
   });
 
   it("counts each verdict into the band its verdict was about", async () => {
@@ -114,7 +111,6 @@ describe("coverageLadder", () => {
     // 32-41F, and a band with no label is a row with nothing to read.
     expect(band?.label).toBe("32–41°");
     expect(band?.said).toBe("32 to 41 degrees");
-    expect(band?.floor).toBe("32°");
   });
 
   it("leaves an unrated entry out of the ladder entirely", async () => {
