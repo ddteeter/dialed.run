@@ -6,6 +6,7 @@ Read the linked doc **when its trigger applies** — not up front.
 
 - [`boundary-validation`](../docs/guardrails/boundary-validation.md) — Use when a fix touches an `as` cast on data crossing a trust boundary — parsed JSON from disk, a network response, an environment variable, or external tool output — especially when the only mechanical fix for a type error there would be adding one. Covers why no lint rule reliably gates this, the runtime-validator alternative, and what's deliberately left for the adopting repo to decide.
 - [`crushing-mutants`](../docs/guardrails/crushing-mutants.md) — Use when verify reports `stryker/survived` or `stryker/no-coverage` violations, or when working through mutants from a mutation-testing run. Covers triaging the list, writing tests that actually kill mutants, recognising vacuous assertions, proving a mutant equivalent, and the approval flow for the rare exemption.
+- [`removing-duplication`](../docs/guardrails/removing-duplication.md) — Use when verify reports `fallow/code-duplication` or the gate reports `guardrails/clone-reshaped`, or when deciding whether to extract duplicated code. Covers deciding whether the copies should change together, finding a home for the shared code, keeping the dependency direction legal, moving tests with the code, what does not count as a fix, and the sanction route for accidental similarity.
 
 ### Never satisfy a gate by weakening it
 

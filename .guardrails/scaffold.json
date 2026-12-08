@@ -1,26 +1,33 @@
 {
-  "guardrailsVersion": "0.18.2",
+  "guardrailsVersion": "0.23.0",
   "files": {
-    ".claude/agents/guardrail-fixer-thorough.md": "sha256-06c1ef6d8bfdbeb6264bf62745734fe6836261785fd52f461d214101c7e353de",
+    ".claude/agents/guardrail-fixer-thorough.md": "sha256-3b52f93bf47c2eac3031fd49c0ae8b84a1ba185934930142afbfe0a41ef776f3",
     ".claude/agents/guardrail-fixer.md": "sha256-4bc9cab1dd60f0da165a5acd8ed7afd5b81c8268a93706568e6e65296e532ead",
     ".claude/skills/boundary-validation/SKILL.md": "sha256-ef34efdc0a324d09084671dbe5aa43aca3150d7709fd2a2a86b06a8a78efa285",
     ".claude/skills/crushing-mutants/SKILL.md": "sha256-2789716512240232e3ecc422edec61c4e429ed2f3269ba003a08e1238e75e345",
-    ".codex/agents/guardrail-fixer-thorough.toml": "sha256-0466440cc635a89f23b32cd686af7136a76c18b3f11d68f84afe909214ec4a13",
-    ".codex/agents/guardrail-fixer.toml": "sha256-744dbe67efe0e5bdddfd55c9647863f9d0ac0580c41709ffa07521504efce83c",
+    ".claude/skills/removing-duplication/SKILL.md": "sha256-a802b2d19016b3601b34387aa73080bb04c84b6610ac4483db71c3e20694474b",
+    ".codex/agents/guardrail-fixer-thorough.toml": "sha256-64c550597d535b75f571d0335f1ce059df39081c6d45e64c8e6031a9cffd78a4",
+    ".codex/agents/guardrail-fixer.toml": "sha256-113ab999fe6a9c7894f091c1d4b96aedddde4b676ec667fd2add8081a1e117ae",
     ".githooks/pre-commit": "sha256-129ad55ea25c28920dec072731dcb7844e9fb5a7ab447c0302970a9af705ef8c",
     ".githooks/pre-push": "sha256-03005463ebb9636a0623aa6014e194d8b9b2bba5fab0c8916452d51eb3da283c",
-    ".github/agents/guardrail-fixer-thorough.agent.md": "sha256-a561e5168faaab80c49a22ab8673963966d64613fc8ae5ab393e7eb0e2500547",
-    ".github/agents/guardrail-fixer.agent.md": "sha256-82a2d0f3f4319812e7aa57bb02a9be1b2452f64239c2e39f906ffe9f8a2e89d8",
+    ".github/agents/guardrail-fixer-thorough.agent.md": "sha256-7d30a3fa5857f178901c48881b9e11dd14b384698af437277f1d07bc8717d0f9",
+    ".github/agents/guardrail-fixer.agent.md": "sha256-0845e94338defc8a1a6599e7b73bec5cbd01a486899aa331cb13d1e130ef759e",
     ".github/hooks/guardrails.json": "sha256-0ba400a9dfcb197cc4a2989e1c8f100bb5834b859212f44991b8efbbc8f5b000",
     ".github/workflows/guardrails.yml": "sha256-4fe0411fbef645d11eb2cf9c34e0ac3a3a87b88fe7822576774c4da2fb37a836",
     "docs/guardrails/boundary-validation.md": "sha256-48e286a6a7edc7385818bd66561abfdc35925aee1faf7ab58844ee6fa6ff0ecb",
-    "docs/guardrails/crushing-mutants.md": "sha256-4247fd512cecff411642e90eebfb15a1c3de12d8479e0c766dd58cf7d2461af7"
+    "docs/guardrails/crushing-mutants.md": "sha256-4247fd512cecff411642e90eebfb15a1c3de12d8479e0c766dd58cf7d2461af7",
+    "docs/guardrails/removing-duplication.md": "sha256-d907441a160811f1d0f9b942b131c2866fd4476ec7f4810562b7e4b7324281dd"
   },
   "fingerprints": {
+    ".claude/agents/guardrail-fixer-thorough.md": "words-sha256-9b0ad0f580766b7e49e467a2c987a30e974df1f508e7a4645e3d554c8329cf09",
     ".claude/skills/crushing-mutants/SKILL.md": "words-sha256-b8cd187ee358c5855af125da7d6fb3fb3af58b8dbca9f3e1139b510c3d02c1d6",
-    ".codex/agents/guardrail-fixer.toml": "words-sha256-36e2da6430090d208c960b406a15b6739e1fa667228bd6d047ce9c64732c1546",
+    ".claude/skills/removing-duplication/SKILL.md": "words-sha256-3b3ba01aaa1adbcf68458faf9d776b3fbdad70c2949923a0b2dd493e5de04742",
+    ".codex/agents/guardrail-fixer-thorough.toml": "words-sha256-035e530eca710a01bc3eb10c5cf85dddb1995ebbe31e093f3857b45b22f6821c",
+    ".codex/agents/guardrail-fixer.toml": "words-sha256-592cd4431be22e7d678d3a92866fe27b9cb24bc2ecabfca7f6eb1d393b83ed33",
     ".githooks/pre-commit": "words-sha256-84d7c0c5accd16392d9e2897f5327331002aeee8e2333a990e79df509746d732",
-    ".github/agents/guardrail-fixer.agent.md": "words-sha256-951300fd7f613583e4f10303344d0372af47937b3f16ff7f3bf81b2bd1ec163a",
-    "docs/guardrails/crushing-mutants.md": "words-sha256-e4919cc2b8ee3fd8d68e08d4038612ad64be0e8b827b5b924af312a7576be0e8"
+    ".github/agents/guardrail-fixer-thorough.agent.md": "words-sha256-1cc242edc353c3c4d40b8350bc2c5fb91884ca9ba5a7a8f3c3a1662cbeb857ac",
+    ".github/agents/guardrail-fixer.agent.md": "words-sha256-087f3c728d572b4ed8ac540e8f366f4137f056a1774a8045cefe3d1565018156",
+    "docs/guardrails/crushing-mutants.md": "words-sha256-e4919cc2b8ee3fd8d68e08d4038612ad64be0e8b827b5b924af312a7576be0e8",
+    "docs/guardrails/removing-duplication.md": "words-sha256-bb65825f96f7a9710fb3c4644ea0db3ca2e5693777e9a99a60d57c7541e1c404"
   }
 }

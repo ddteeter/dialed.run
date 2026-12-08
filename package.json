@@ -144,7 +144,7 @@
     "eslint-plugin-sonarjs": "^4.2.2",
     "eslint-plugin-unicorn": "^80.0.0",
     "fallow": "^3.46.0",
-    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.22.0/guardrails-core-0.22.0.tgz",
+    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.23.0/guardrails-core-0.23.0.tgz",
     "happy-dom": "^21.0.4",
     "knip": "^6.47.0",
     "likec4": "1.61.0",
@@ -182,12 +182,12 @@
       "postcss-selector-parser": "6.1.6"
     },
     "miniflare": {
-      "sharp": "0.35.5",
-      "undici": "7.30.1"
+      "sharp": "0.35.6",
+      "undici": "7.30.5"
     },
-    "minimatch": "11.0.9",
+    "minimatch": "11.0.11",
     "typed-rest-client": {
-      "qs": "6.16.2"
+      "qs": "6.17.1"
     },
     "vite-plus": {
       "@vitest/browser-playwright": "$@vitest/browser-playwright"
