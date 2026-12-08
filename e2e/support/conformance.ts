@@ -376,6 +376,20 @@ export async function fillsOf(
  * that did not load. Pointing the board at the app's own `/fonts` makes
  * both sides identical, and `document.fonts.ready` makes the wait
  * explicit rather than a timeout.
+ *
+ * **The frames are drawn after the page loads** (#1705). A board is a
+ * React app that `support.js` boots once React arrives from its CDN:
+ * until then the board's markup sits in a hidden `<x-dc>`, whose frames
+ * match `screen()` but draw no text, and the boot swaps it for
+ * `#dc-root`, where React's first render commits on a later task. `goto`
+ * resolves at the load event, so on a busy runner a read could meet the
+ * hidden copy or a `#dc-root` React has not filled yet, and find no text
+ * (Au1, Au7 and D0 each failed that way once). None
+ * of the boards loads a part of itself later, so a first frame inside
+ * `#dc-root` means the whole board has been committed, and every
+ * caller's frame is there.
+ * The fonts are checked only after that: before the frames exist there
+ * is no text asking for a face, so the status reads `loaded` at once.
  */
 export async function openBoard(
   page: Page,
@@ -397,12 +411,20 @@ export async function openBoard(
     .split('url("/fonts/')
     .join(`url("${appOrigin}/fonts/`);
   await page.addStyleTag({ content: faces });
+  await page
+    .locator("#dc-root [data-screen-label]")
+    .first()
+    .waitFor({ state: "attached" });
   // Not `page.evaluate(() => document.fonts.ready)`:
   // `unicorn/isolated-functions` rejects a callback that reaches
   // `document`, because the callback runs in the browser where this
   // file's scope does not exist. `waitForFunction` takes the same
-  // expression as a string.
-  await page.waitForFunction("document.fonts.status === 'loaded'");
+  // expression as a string. Reading `offsetHeight` lays the frames out
+  // first, which is what asks for their faces and makes the status
+  // `loading` until they arrive.
+  await page.waitForFunction(
+    "document.body.offsetHeight >= 0 && document.fonts.status === 'loaded'",
+  );
 }
 
 /**
