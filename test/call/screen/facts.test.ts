@@ -93,12 +93,12 @@ describe("the screen's facts", () => {
       {
         pieceId: "shorts",
         question: "Why not the shorts?",
-        answer: "The Winter tights ranked higher for this hour.",
+        answer: "The Winter tights ranked higher on your runs in this band.",
       },
       {
         pieceId: "vest",
         question: "Why not the vest?",
-        answer: "Nothing in your verdicts says you need the vest at this hour.",
+        answer: "Your runs in this band don't call for the vest.",
       },
       {
         pieceId: "gloves",
@@ -109,7 +109,7 @@ describe("the screen's facts", () => {
         pieceId: "racers",
         question: "Why not the racers?",
         answer:
-          "Nothing in your verdicts says you need the racers at this hour.",
+          "Your runs in this band don't call for the racers.",
       },
     ]);
   });
