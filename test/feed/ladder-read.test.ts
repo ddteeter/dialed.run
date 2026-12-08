@@ -67,14 +67,14 @@ async function ladderOfSettled(verdicts: number) {
   await syncRunConditions();
   let bands: Awaited<ReturnType<typeof coverageLadder>> = [];
   const counts = await queryCounts(async () => {
-    bands = await coverageLadder(userId);
+    bands = await coverageLadder(userId, "f");
   });
   return { counts, bands };
 }
 
 describe("coverageLadder", () => {
   it("answers with nothing for a runner who has logged nothing", async () => {
-    expect(await coverageLadder(await makeUser())).toStrictEqual([]);
+    expect(await coverageLadder(await makeUser(), "f")).toStrictEqual([]);
   });
 
   it("renders the gap between two logged bands as an empty band", async () => {
@@ -86,7 +86,7 @@ describe("coverageLadder", () => {
     await verdictAt(userId, item, 12, 0, 2);
     await syncRunConditions();
 
-    const bands = await coverageLadder(userId);
+    const bands = await coverageLadder(userId, "f");
 
     expect(bands.map((band) => band.bandFloorC)).toStrictEqual([0, 5, 10]);
     const gap = bands.find((band) => band.bandFloorC === 5);
@@ -104,13 +104,24 @@ describe("coverageLadder", () => {
     await verdictAt(userId, item, 3, 0, 2);
     await syncRunConditions();
 
-    const [band] = await coverageLadder(userId);
+    const [band] = await coverageLadder(userId, "f");
 
     expect(band).toMatchObject({ bandFloorC: 0, cold: 1, dialed: 1, warm: 0 });
     // The band carries its label in the reader's own unit — 0-5C is
     // 32-41F, and a band with no label is a row with nothing to read.
     expect(band?.label).toBe("32–41°");
     expect(band?.said).toBe("32 to 41 degrees");
+  });
+
+  it("labels each band in the unit it is handed", async () => {
+    const userId = await makeUser();
+    const item = await makeItem({ userId, category: "top" });
+    await verdictAt(userId, item, 2, 0, 1);
+    await syncRunConditions();
+
+    const [band] = await coverageLadder(userId, "c");
+
+    expect(band?.label).toBe("0–5°");
   });
 
   it("leaves an unrated entry out of the ladder entirely", async () => {
@@ -131,7 +142,7 @@ describe("coverageLadder", () => {
     await makeEntry({ userId, runId, createdAt: NOW, itemIds: [item] });
     await syncRunConditions();
 
-    expect(await coverageLadder(userId)).toStrictEqual([]);
+    expect(await coverageLadder(userId, "f")).toStrictEqual([]);
   });
 
   it("keeps one runner's ladder to their own entries", async () => {
@@ -141,7 +152,7 @@ describe("coverageLadder", () => {
     await verdictAt(theirs, item, 2, 0, 1);
     await syncRunConditions();
 
-    expect(await coverageLadder(mine)).toStrictEqual([]);
+    expect(await coverageLadder(mine, "f")).toStrictEqual([]);
   });
 
   it("counts a run once its weather has settled into core, not when its first hour is cached", async () => {
@@ -152,11 +163,11 @@ describe("coverageLadder", () => {
     // half comes when every hour of the run has settled (D-156).
     await entryHalfStatement(coreDb(), entryId);
 
-    expect(await coverageLadder(userId)).toStrictEqual([]);
+    expect(await coverageLadder(userId, "f")).toStrictEqual([]);
 
     await syncRunConditions();
 
-    expect(await coverageLadder(userId)).toMatchObject([
+    expect(await coverageLadder(userId, "f")).toMatchObject([
       { bandFloorC: 0, cold: 0, dialed: 1, warm: 0 },
     ]);
   });
@@ -165,22 +176,22 @@ describe("coverageLadder", () => {
     const userId = await makeUser();
 
     const counts = await queryCounts(async () => {
-      expect(await coverageLadder(userId)).toStrictEqual([]);
+      expect(await coverageLadder(userId, "f")).toStrictEqual([]);
     });
 
     expect(counts.core).toBe(1);
     expect(counts.weather).toBe(0);
   });
 
-  it("asks the same two statements for 1 settled verdict or 25, and never the weather", async () => {
+  it("asks the same one statement for 1 settled verdict or 25, and never the weather", async () => {
     const one = await ladderOfSettled(1);
     const twentyFive = await ladderOfSettled(25);
 
     expect(one.bands).toMatchObject([{ bandFloorC: 0, dialed: 1 }]);
     expect(twentyFive.bands).toMatchObject([{ bandFloorC: 0, dialed: 25 }]);
-    // The runner's counted copies, then their units.
-    expect(one.counts.core).toBe(2);
-    expect(twentyFive.counts.core).toBe(2);
+    // The runner's counted copies: the caller hands in the unit.
+    expect(one.counts.core).toBe(1);
+    expect(twentyFive.counts.core).toBe(1);
     expect(twentyFive.counts.weather).toBe(0);
   });
 });

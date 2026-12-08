@@ -10,22 +10,24 @@
  * forecast is asked for at all, since the screen shows no Call.
  */
 import { coreDb } from "../../../env";
+import type { TempUnit } from "../../../lib/contracts";
 import { homeZoneOf } from "../../../lib/dates";
 import {
   coverageLadder,
   verdictsIn,
   yourConditionsConsensus,
 } from "../../feed/consensus";
-import { unitsFor } from "../../feed/conditions";
+import { unitsOf } from "../../feed/conditions";
 import { runnerTimeZone } from "../../onboarding";
 import type { captureException } from "../../ops/sentry";
 import type { CallConditions } from "../contract";
 import { b2View, callReading } from "../evidence";
 import {
   callRequestFrom,
+  conditionsAtHome,
   type ForecastFetch,
   hasAnyVerdict,
-  homeConditions,
+  placeFrom,
   runnerHalfOf,
 } from "../request";
 import { score } from "../scorer";
@@ -55,8 +57,11 @@ const NO_FORECAST: CallConditions = { kind: "none" };
 /**
 YOUR COVERAGE's rungs: every band in the runner's range, gaps included.
 */
-async function coverageOf(userId: string): Promise<CoverageRung[]> {
-  const bands = await coverageLadder(userId);
+async function coverageOf(
+  userId: string,
+  unit: TempUnit,
+): Promise<CoverageRung[]> {
+  const bands = await coverageLadder(userId, unit);
   return bands.map((band) => ({
     bandFloorC: band.bandFloorC,
     label: band.label,
@@ -96,21 +101,20 @@ export async function callTab(
   ask: CallTabAsk,
   deps: CallTabDeps,
 ): Promise<CallTabView> {
-  const [{ half, names }, coverage, units, zone] = await Promise.all([
-    runnerHalfOf(userId, {
-      report: (dropped) => {
-        deps.report(new Error("A counted run's copy failed its parse"), {
-          userId,
-          surface: "call-history",
-          runId: dropped.runId,
-          fields: dropped.fields.join(","),
-        });
-      },
-    }),
-    coverageOf(userId),
-    unitsFor(coreDb(), userId),
-    runnerTimeZone(coreDb(), userId),
-  ]);
+  const { half, names, profile } = await runnerHalfOf(userId, {
+    report: (dropped) => {
+      deps.report(new Error("A counted run's copy failed its parse"), {
+        userId,
+        surface: "call-history",
+        runId: dropped.runId,
+        fields: dropped.fields.join(","),
+      });
+    },
+  });
+  // The profile row came with the runs, in one batch: the units, the
+  // clock and the home are read from it rather than asked for again.
+  const units = unitsOf(profile);
+  const coverage = await coverageOf(userId, units.temp);
   const options = { unit: units.temp, names };
 
   // Scored once with no forecast first: below the threshold the scorer
@@ -130,19 +134,25 @@ export async function callTab(
     };
   }
 
-  const { homeZone } = homeZoneOf(zone);
+  const { homeZone } = homeZoneOf(
+    profile?.timeZone ?? (await runnerTimeZone(coreDb(), userId)),
+  );
   const usual = usualStart(
     half.history.map((run) => run.startedAt),
     homeZone,
   );
   const hour = callHour(ask, usual, deps.now, homeZone);
   const effort = ask.effort ?? "easy";
-  const conditions = await homeConditions(userId, hour.hourStart, {
-    fetch: deps.forecast,
-    report: (error) => {
-      deps.report(error, { userId, surface: "call-forecast" });
+  const conditions = await conditionsAtHome(
+    placeFrom(profile),
+    hour.hourStart,
+    {
+      fetch: deps.forecast,
+      report: (error) => {
+        deps.report(error, { userId, surface: "call-forecast" });
+      },
     },
-  });
+  );
   const result = score(
     callRequestFrom(half, { hourStart: hour.hourStart, effort, conditions }),
   );

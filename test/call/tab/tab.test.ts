@@ -7,6 +7,7 @@ import { env } from "../../../src/env";
 import type { WeatherObservation } from "../../../src/lib/contracts";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { callTab } from "../../../src/modules/call/tab";
+import { queriesDuring } from "../../d1-spy";
 import type { CallTabDeps } from "../../../src/modules/call/tab/tab";
 import {
   aGarment,
@@ -266,5 +267,31 @@ describe("the runners in the hour's conditions", () => {
     const tab = await callTab(userId, {}, forecasting());
 
     expect(tab).toMatchObject({ state: "call", runners: undefined });
+  });
+});
+
+describe("what the read costs", () => {
+  it("asks the profile once, in the batch with the runs, for a runner with a saved zone", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    await othersInTheHour(5, 3);
+
+    const { statements } = await queriesDuring(() =>
+      callTab(userId, {}, forecasting()),
+    );
+
+    expect(
+      // A read of the profile row itself; the consensus's opt-out check
+      // names the table inside a subquery, and is not one.
+      statements.filter((sql) =>
+        /^select [^(]* from "user_profiles"/u.test(sql),
+      ),
+    ).toHaveLength(0);
+    // The batch (runs, pieces, profile), the closet, the counted copies
+    // for YOUR COVERAGE, and the runners matched in the first window.
+    expect(statements).toHaveLength(7);
   });
 });

@@ -34,16 +34,25 @@ export async function unitsFor(
 ): Promise<Units> {
   if (userId === undefined) return defaultUnits;
 
-  const [row] = await database
+  // By the profile's key: one row or none.
+  const rows = await database
     .select({
       temp: userProfiles.tempUnit,
       distance: userProfiles.distanceUnit,
     })
     .from(userProfiles)
-    .where(eq(userProfiles.userId, userId))
-    .limit(1);
-  if (row === undefined) return defaultUnits;
+    .where(eq(userProfiles.userId, userId));
+  return unitsOf(rows[0]);
+}
 
+/**
+ * The units a profile row holds, each defaulted when unset or unknown:
+ * for a caller that read the row with other columns, in one statement.
+ */
+export function unitsOf(
+  row: { temp: unknown; distance: unknown } | undefined,
+): Units {
+  if (row === undefined) return defaultUnits;
   const temp = tempUnitSchema.safeParse(row.temp);
   const distance = distanceUnitSchema.safeParse(row.distance);
   return {

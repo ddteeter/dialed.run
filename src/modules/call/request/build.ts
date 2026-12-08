@@ -15,7 +15,7 @@ import {
   historyFrom,
   wornPiecesOf,
 } from "./history";
-import { runnerFrom, runnerRowOf } from "./runner";
+import { runnerFrom, type RunnerRow, runnerRowOf } from "./runner";
 
 /**
 What a Call is asked: the hour (epoch seconds), the effort if the runner gave one, and the hour's conditions.
@@ -44,6 +44,10 @@ export interface RequestDeps {
 export interface RunnerHalf {
   half: Omit<CallRequest, keyof CallAsk>;
   names: ReadonlyMap<string, string>;
+  /**
+  The runner's profile row as the batch read it, or none without a profile.
+  */
+  profile: RunnerRow | undefined;
 }
 
 /**
@@ -74,6 +78,7 @@ export async function runnerHalfOf(
       cohort: NO_COHORT,
     },
     names,
+    profile: runnerRows[0],
   };
 }
 

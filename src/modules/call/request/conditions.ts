@@ -9,7 +9,7 @@
 import { coreDb } from "../../../env";
 import type { WeatherObservation } from "../../../lib/contracts";
 import type { CallConditions } from "../contract";
-import { placeFrom, runnerRowOf } from "./runner";
+import { type Place, placeFrom, runnerRowOf } from "./runner";
 
 /**
 A forecast for one place and hour: `weather`'s `forecast` has this shape.
@@ -56,7 +56,19 @@ export async function homeConditions(
   hourStart: number,
   forecast: ForecastDeps,
 ): Promise<CallConditions> {
-  const home = placeFrom(await runnerRowOf(coreDb(), runnerId));
+  const [row] = await runnerRowOf(coreDb(), runnerId);
+  return conditionsAtHome(placeFrom(row), hourStart, forecast);
+}
+
+/**
+ * The hour's conditions at a home already read, or none without one:
+ * `homeConditions` for a caller that has the runner's row.
+ */
+export async function conditionsAtHome(
+  home: Place | undefined,
+  hourStart: number,
+  forecast: ForecastDeps,
+): Promise<CallConditions> {
   if (home === undefined) return NO_FORECAST;
   try {
     const at = new Date(hourStart * 1000);
