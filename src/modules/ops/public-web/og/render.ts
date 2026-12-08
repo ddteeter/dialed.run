@@ -45,7 +45,7 @@ const FONTS = [
 export const CARD_ASSET_TIMEOUT_MS = 2000;
 
 /**
- * Where a card's fallback faces and emoji come from: `MEDIA` and the
+ * Where a card's fallback faces and emoji come from: `STATIC` and the
  * generated table, or a test's own.
  */
 export interface CardAssets {
@@ -58,10 +58,7 @@ export interface CardAssets {
  * a store. A built-in, so nothing is kept in a route's bundle for it, and
  * marked pure for the bundler (`.claude/rules/routes.md`).
  */
-const assetCaches = /*#__PURE__*/ new WeakMap<
-  AssetStore,
-  CardAssetCache
->();
+const assetCaches = /*#__PURE__*/ new WeakMap<AssetStore, CardAssetCache>();
 
 function cacheFor(store: AssetStore): CardAssetCache {
   const cached = assetCaches.get(store);
@@ -72,12 +69,12 @@ function cacheFor(store: AssetStore): CardAssetCache {
 }
 
 function liveAssets(): CardAssets {
-  return { store: env.MEDIA, faces: cardFaces(faceTable) };
+  return { store: env.STATIC, faces: cardFaces(faceTable) };
 }
 
 /**
  * A card is drawn with the bundled fonts, and a character none of them
- * has (another script, an emoji) is drawn from `MEDIA` (#966,
+ * has (another script, an emoji) is drawn from `STATIC` (#966,
  * `card-assets.ts`), with no request to anyone else. The loader always
  * answers, `[]` at worst: when it answers `undefined`, the library's own
  * loader runs, and that one fetches from a font CDN.

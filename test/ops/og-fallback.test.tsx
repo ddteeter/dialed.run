@@ -159,11 +159,11 @@ describe("a card in any script, with any emoji", () => {
 });
 
 describe("the live card's assets", () => {
-  it("are MEDIA and the generated table, read once an isolate", async () => {
-    // The emoji's SVG in the test MEDIA bucket: the live loader finds it
+  it("are STATIC and the generated table, read once an isolate", async () => {
+    // The emoji's SVG in the test STATIC bucket: the live loader finds it
     // there, and the card draws it.
-    await env.MEDIA.put(emojiKey("🏃"), runner);
-    const get = vi.spyOn(env.MEDIA, "get");
+    await env.STATIC.put(emojiKey("🏃"), runner);
+    const get = vi.spyOn(env.STATIC, "get");
     try {
       const response = await renderCardSvg(
         <EntryCard entry={{ ...ENTRY, kit: ["🏃"] }} />,
@@ -176,7 +176,7 @@ describe("the live card's assets", () => {
       expect(asked).toBe(1);
       expect(get).toHaveBeenCalledTimes(1);
     } finally {
-      await env.MEDIA.delete(emojiKey("🏃"));
+      await env.STATIC.delete(emojiKey("🏃"));
     }
   });
 });

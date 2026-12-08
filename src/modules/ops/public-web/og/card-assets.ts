@@ -5,8 +5,8 @@
  * The bundled faces (`render.ts`) draw the card's own words. When text
  * holds a character none of them has, satori asks `loadAdditionalAsset`
  * for it, naming the script it saw (`ja-JP`, `ar-AR`, … or `unknown`) or
- * `emoji`. This answers from the `MEDIA` bucket's `fonts/` prefix (owner,
- * 2026-11-22), never from a font CDN: a face is cut into slices of its
+ * `emoji`. This answers from the `STATIC` bucket's `fonts/` prefix (owner,
+ * 2026-11-22; its own bucket, 2026-12-07), never from a font CDN: a face is cut into slices of its
  * characters, and only the slices a card's text needs are read; an emoji
  * is one Noto Emoji SVG (owner, 2026-12-06).
  *
@@ -55,7 +55,7 @@ export function cardFaces(table: unknown): readonly CardFace[] {
 }
 
 /**
-Where every fallback asset lives in `MEDIA` (owner, 2026-11-22).
+Where every fallback asset lives in `STATIC` (owner, 2026-11-22 and 2026-12-07).
 */
 export const CARD_ASSET_PREFIX = "fonts/";
 
@@ -142,7 +142,7 @@ function slicesFor(
 }
 
 /**
- * Where the assets are read from: `MEDIA`, or a test's own. Only what the
+ * Where the assets are read from: `STATIC`, or a test's own. Only what the
  * loader reads of a bucket's `get`, so a test needs no whole bucket.
  */
 export interface AssetStore {

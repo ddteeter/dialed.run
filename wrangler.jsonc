@@ -146,6 +146,18 @@
       "binding": "MEDIA_BACKUP",
       "bucket_name": "dialed-media-backup",
     },
+    // STATIC (owner-approved, 2026-12-07; design 343, #966): the share
+    // cards' fallback faces and emoji, under fonts/. It holds only assets
+    // CI builds from public, openly licensed sources (Noto, OFL): nothing
+    // a user uploaded, nothing personal, nothing secret. The Worker only
+    // reads it (src/modules/ops/public-web/og/render.ts); CI's
+    // card-assets jobs write it, with a token scoped to this bucket
+    // alone. Private, no domain. Create it before the deploy that binds
+    // it (docs/launch/deployment-plan/343-runs-imports-cards-places.md).
+    {
+      "binding": "STATIC",
+      "bucket_name": "dialed-static",
+    },
   ],
   "queues": {
     "producers": [
