@@ -24,6 +24,11 @@ describe("VerdictChip", () => {
         ...verdictHue(step.value).split(" "),
       );
       expect(screen.getByText(step.label)).toHaveClass("text-mono-xs");
+      // Heard as a verdict, not the weather: "Verdict: A bit warm", with
+      // the lead said and never drawn (#1639 A1).
+      expect(chip?.textContent).toBe(`Verdict: ${step.label}`);
+      expect(screen.getByText("Verdict:")).toHaveClass("sr-only");
+      expect(chip?.firstElementChild).toBe(screen.getByText("Verdict:"));
       unmount();
     }
   });

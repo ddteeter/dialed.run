@@ -8,6 +8,7 @@ import {
   SlowLabel,
   Spoken,
   useTappedSlow,
+  VerdictLead,
   verdictTextHue,
 } from "../../../../ui";
 import { BOUND_SEPARATOR } from "../../posted";
@@ -97,7 +98,10 @@ function RunMeta({
       )}
       {verdict === undefined ? undefined : (
         <>
-          <span className={verdictTextHue(verdict.value)}>{verdict.label}</span>
+          <span className={verdictTextHue(verdict.value)}>
+            <VerdictLead />
+            {verdict.label}
+          </span>
           <Separator />
         </>
       )}

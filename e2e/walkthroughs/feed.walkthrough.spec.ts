@@ -97,7 +97,7 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
       `@${handle}`,
     );
     await expect(card.locator('[data-part="verdict-badge"]')).toHaveText(
-      "Dialed",
+      "Verdict: Dialed",
     );
     await expect(card.locator('[data-part="run-strip"]')).toContainText(/\d°/u);
     await card.scrollIntoViewIfNeeded();
@@ -116,7 +116,7 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
     const strip = page.locator('[data-part="run-strip"]');
     await expect(strip).toContainText(/\d°/u);
     await expect(strip.locator('[data-part="verdict-badge"]')).toHaveText(
-      "Dialed",
+      "Verdict: Dialed",
     );
     await expect(page.getByText("Merino half-zip")).toBeVisible();
     await scene(page, "Their Kit · beside the conditions and the Verdict", {

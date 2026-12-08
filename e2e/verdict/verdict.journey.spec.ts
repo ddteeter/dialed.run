@@ -353,7 +353,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // D's badge, by the part lane 123's D names it.
   const badge = page.locator('[data-part="verdict-badge"]');
   await expect(badge).toBeVisible({ timeout: 15_000 });
-  await expect(badge).toHaveText("A bit cold");
+  await expect(badge).toHaveText("Verdict: A bit cold");
 
   // Re-opening it shows what was saved, which is not what it used to do.
   //
@@ -409,5 +409,5 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   await expect(kit.getByText("Janji Wind shell")).toBeVisible();
   await expect(kit.getByText("Patagonia Houdini Jacket")).toHaveCount(0);
   // The verdict stays.
-  await expect(badge).toHaveText("A bit cold");
+  await expect(badge).toHaveText("Verdict: A bit cold");
 });
