@@ -77,7 +77,11 @@ async function problemOf(response: Response, code: ApiProblemCode) {
   expect(response.status).toBe(API_PROBLEMS[code].status);
   expect(response.headers.get("content-type")).toBe("application/problem+json");
   expect(response.headers.get("cache-control")).toBe(NEVER_STORED);
-  const problem = apiProblemSchema.parse(await response.json());
+  const body: unknown = await response.json();
+  const problem = apiProblemSchema.parse(body);
+  // The schema drops what it does not name, so this says the server sent
+  // nothing beyond the contract.
+  expect(body).toStrictEqual(problem);
   expect(problem).toMatchObject({
     type: problemType(code),
     title: API_PROBLEMS[code].title,

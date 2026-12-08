@@ -421,6 +421,13 @@ gate for the `apiToken` scheme, and `modules/api` is its one caller.
    hour across every isolate, and one Sentry issue per token. The claim is
    not `last_used_at`: a token used at 10:00 and revoked at 10:05 must
    still report a try at 10:10 (second-model review, PR 1).
+   **A known limit (second-model review, PR 2):** the claim commits before
+   the report is sent, so a report the isolate never sends (it stops, or
+   Sentry is unreachable) is lost, and the next try in that hour reports
+   nothing. A try after the hour reports again, so only a token tried
+   within one hour and never again goes unseen. PR 4 decides whether that
+   is worth an outbox row (law 8c) written in the claim's batch; the
+   owner is the only user until launch.
 7. **After the gate:** `READ_API_LIMITER.limit({ key: tokenId })` (60 a
    minute, per token), then the operation, then `last_used_at` through
    `waitUntil`, for every request that passed the gate whatever it

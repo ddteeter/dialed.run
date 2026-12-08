@@ -74,7 +74,9 @@ describe("problemResponse", () => {
         "application/problem+json",
       );
       expect(response.headers.get("cache-control")).toBe("private, no-store");
-      expect(apiProblemSchema.parse(await response.json())).toStrictEqual({
+      const body: unknown = await response.json();
+      expect(apiProblemSchema.parse(body)).toStrictEqual(body);
+      expect(body).toStrictEqual({
         type: problemType(code),
         title: API_PROBLEMS[code].title,
         status: API_PROBLEMS[code].status,
@@ -121,7 +123,7 @@ describe("jsonResponse", () => {
 });
 
 describe("apiProblemSchema", () => {
-  it("refuses a body with a member the contract does not name, or an unknown code", () => {
+  it("drops a member the contract does not name, and refuses an unknown code", () => {
     const valid = {
       type: problemType("NOT_FOUND"),
       title: "Nothing here.",
@@ -129,16 +131,20 @@ describe("apiProblemSchema", () => {
       code: "NOT_FOUND",
     };
     expect(apiProblemSchema.safeParse(valid).success).toBe(true);
-    expect(apiProblemSchema.safeParse({ ...valid, extra: 1 }).success).toBe(
-      false,
-    );
+    expect(apiProblemSchema.parse({ ...valid, extra: 1 })).toStrictEqual(valid);
     expect(apiProblemSchema.safeParse({ ...valid, code: "NOPE" }).success).toBe(
       false,
     );
     expect(
-      apiProblemSchema.safeParse({
+      apiProblemSchema.parse({
         ...valid,
         issues: [{ path: ["a"], code: "x", message: "m" }],
+      }),
+    ).toStrictEqual({ ...valid, issues: [{ path: ["a"], code: "x" }] });
+    expect(
+      apiProblemSchema.safeParse({
+        ...valid,
+        issues: [{ path: [1], code: "x" }],
       }).success,
     ).toBe(false);
   });

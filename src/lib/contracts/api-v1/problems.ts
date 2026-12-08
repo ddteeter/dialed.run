@@ -37,9 +37,9 @@ Each code's status and title.
 export const API_PROBLEMS = {
   INVALID_REQUEST: {
     status: 400,
-    // A marked guess (asked of the owner, 2026-12-07): Round 70 #10 words
-    // this "{name} isn’t a value we can read.", but a title is fixed per
-    // code, so the name goes in `detail`.
+    // Owner, 2026-12-07 (#1655): Round 70 #10 words this "{name} isn’t a
+    // value we can read.", but a title is fixed per code, so the name goes
+    // in `detail`, and only for a parameter the operation declares.
     title: "That isn’t a value we can read.",
   },
   INVALID_TOKEN: { status: 401, title: "No token, or one we don’t know." },
@@ -57,10 +57,7 @@ export const API_PROBLEMS = {
     status: 503,
     title: "Conditions aren’t available right now.",
   },
-} as const satisfies Record<
-  ApiProblemCode,
-  { status: number; title: string }
->;
+} as const satisfies Record<ApiProblemCode, { status: number; title: string }>;
 
 /**
 `NOT_FOUND` → `https://api.dialed.run/problems/not-found`.
@@ -72,17 +69,19 @@ export function problemType(code: ApiProblemCode): string {
 /**
  * A problem body as a caller parses it. Each of `issues` is a path and
  * zod's issue code (`invalid_type`, `unrecognized_keys`, …), never a
- * value the caller sent.
+ * value the caller sent. A member it does not name is dropped, not
+ * refused: RFC 9457 lets a problem carry more, and a client built today
+ * must still read a body a later deploy extends.
  */
 /**
 One parameter that failed: where, and zod's code for why.
 */
-const apiIssueSchema = z.strictObject({
+const apiIssueSchema = z.object({
   path: z.array(z.string()),
   code: z.string(),
 });
 
-export const apiProblemSchema = z.strictObject({
+export const apiProblemSchema = z.object({
   type: z.url(),
   title: z.string(),
   status: z.number().int(),

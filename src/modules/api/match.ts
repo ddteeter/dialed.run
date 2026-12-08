@@ -35,11 +35,14 @@ export function matchOperation(
 export function rawQueryOf(search: URLSearchParams): RawQuery {
   // A Map, not an object: a parameter named `constructor` or `__proto__`
   // is a caller's word, never a property the object already has.
-  const query = new Map<string, string | readonly string[]>();
+  // A repeat is pushed onto its name's array, never copied: a name
+  // repeated n times costs n, not n² (second-model review, PR 2).
+  const query = new Map<string, string | string[]>();
   for (const [name, value] of search) {
     const seen = query.get(name);
     if (seen === undefined) query.set(name, value);
-    else query.set(name, typeof seen === "string" ? [seen, value] : [...seen, value]);
+    else if (typeof seen === "string") query.set(name, [seen, value]);
+    else seen.push(value);
   }
   return Object.fromEntries(query);
 }

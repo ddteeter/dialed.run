@@ -26,11 +26,17 @@ describe("the operation table", () => {
   it("answers meta as its contract says", async () => {
     const meta = OPERATIONS.find(({ id }) => id === "meta");
     const result = await meta?.handle({ params: {}, query: {} });
+    expect(result).toStrictEqual({ ok: true, body: { apiVersion: 1 } });
     expect(
       result?.ok === true && apiMetaSchema.parse(result.body),
-    ).toStrictEqual({
-      apiVersion: 1,
-    });
+    ).toStrictEqual({ apiVersion: 1 });
+  });
+
+  it("reads a later meta with a member it does not name, but no other version", () => {
+    expect(
+      apiMetaSchema.parse({ apiVersion: 1, minimumAppVersion: "2.0.0" }),
+    ).toStrictEqual({ apiVersion: 1 });
+    expect(apiMetaSchema.safeParse({ apiVersion: 2 }).success).toBe(false);
   });
 
   it("refuses a query its row's schema refuses, with each path and code", async () => {
