@@ -224,6 +224,19 @@ export default defineConfig(async () => {
             testTimeout: TEST_TIMEOUT_MS,
             hookTimeout: TEST_TIMEOUT_MS,
             include: [BROWSER_TESTS],
+            // Under Stryker, after every other project (#1668, design 363).
+            // Stryker runs with bail, so the first failing test cancels the
+            // run. When that was a browser test, the cancel could reach
+            // @cloudflare/vitest-pool-workers before it had started, which
+            // asserts "Message sent to Worker before initialisation" and
+            // takes the test runner down: a mutant a test failed on came
+            // out RuntimeError instead of Killed, on a race. Run second,
+            // the workerd tests have started and finished before a browser
+            // test can fail. Not under `npm test`, where it would only make
+            // the browser tests wait. The lasting fix is #502.
+            ...(process.env.STRYKER_MUTATOR_WORKER !== undefined && {
+              sequence: { groupOrder: 1 },
+            }),
             browser: {
               enabled: true,
               headless: true,

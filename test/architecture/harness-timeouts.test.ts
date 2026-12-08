@@ -45,3 +45,12 @@ describe("the harness timeouts", () => {
     expect(typed).toStrictEqual([]);
   });
 });
+
+describe("the browser project under Stryker (#1668)", () => {
+  it("runs after the workerd tests, so a bail cannot meet a pool still starting", () => {
+    const browser = config.slice(config.indexOf('name: "browser"'));
+    expect(browser.slice(0, browser.indexOf("browser: {"))).toContain(
+      "...(process.env.STRYKER_MUTATOR_WORKER !== undefined && {\n              sequence: { groupOrder: 1 },\n            }),",
+    );
+  });
+});
