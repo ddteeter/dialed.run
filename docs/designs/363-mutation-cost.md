@@ -88,15 +88,27 @@ vitest test loads.
 
 ## 4. #1668 and #1679
 
-- **#1668:** apply each flipping mutant by hand, run its related
-  vitest projects, and find what errors outside a test. The likely
-  cause is the `browser` project, where a crash beats a node test's
-  kill. Make the test fail cleanly.
+- **#1668, measured:** every flip is the Stryker test runner
+  crashing, not a test. Its reason, in both main runs, is
+  `@cloudflare/vitest-pool-workers`' "Message sent to Worker before
+  initialisation", thrown from vitest's `cancelCurrentRun`. Stryker runs
+  with bail, so when a mutant's covering tests span the workerd pool and
+  the `browser` project and the browser fails first, the cancel reaches
+  the pool before it has started. The race decides `Killed` or
+  `RuntimeError`. By hand, `detect.ts:74`'s mutant crashed 3 of 3 runs
+  under `--bail 1` and failed cleanly without bail. **The fix** is
+  `sequence: { groupOrder: 1 }` on the `browser` project, only under
+  Stryker: the workerd tests run first, so a bail never meets a
+  half-started pool (5 of 5 clean kills). It goes in the tooling PR,
+  because it changes what every shard runs on. `lib/zone-cookie.ts`
+  flips the same way. The lasting fix is #502, the pool's successor.
 - **#1679 lint half:** the 23 findings on #1647's CI run: 2
   `noWaitAfter` (`gaps.audit.spec.ts:377`, `:623`), 2 fixed waits
   (`e2e/support/demo.ts:94`, `scripts/diagram-record.ts:100`), and 19
   zod `message` → `error` in 9 src files and `eval/call/run.ts`.
-  Re-checked against the new versions before pushing. **The bundle
+  The two fixed waits hold a recorded video for its narration, so the
+  rule is off for exactly those two files (owner's grant, 2026-12-07,
+  on #1679). With #1647's versions, lint reports no problems. **The bundle
   half waits** for the coordinator (#1647 needs a human review).
 
 ## Contract touches
@@ -122,8 +134,10 @@ behaviour.
 - Closes: #1341, #570, #905, #1668; #1665 when the tooling PR merges
   (part 2 decided, part 3 done).
   #1679 stays open for its bundle half.
-- Opens: `nav-types.ts` (211 min) and `contracts/access.ts` (191 min)
-  are the next static costs. Pinned by the budget, not in this lane.
+- Opens: #1701 (`nav-types.ts`, 211 min) and #1702
+  (`contracts/access.ts`, 191 min), the next static costs, pinned by the
+  budget; #1703, 39 `synthetic.ts` mutants that crash the replay
+  test's collection and are never measured.
 
 ## Open questions
 
