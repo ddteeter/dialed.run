@@ -16,7 +16,7 @@ export const thermalLevelSchema = z
     // load-bearing: O1 submits `Number(undefined)` when nobody has picked,
     // so without a message a runner who taps straight past the question is
     // told "expected number, received nan".
-    message: "Pick the one that sounds most like you.",
+    error: "Pick the one that sounds most like you.",
   })
   .int()
   .min(-2)
@@ -199,7 +199,7 @@ export const tapListSelectionSchema = z.object({
   // sentence does the job the grey button was drawn to do, out loud.
   keys: z
     .array(z.string())
-    .min(1, { message: "Tap what you own, or skip for now." }),
+    .min(1, { error: "Tap what you own, or skip for now." }),
   // One per press (law 8b; #1407, design 325), each tapped piece keyed by
   // it and its own tap key, so a late copy makes no piece twice.
   idempotencyKey: ulidSchema,

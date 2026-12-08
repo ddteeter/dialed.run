@@ -374,10 +374,13 @@ test.describe("as the dense runner", () => {
       await page.getByLabel("Minutes").fill("52");
       await page.getByLabel(/^Distance \((km|mi)\)$/u).fill("11.2");
       const release = await holdPosts(page, "fail");
-      await next.click({ noWaitAfter: true });
+      // Held, not awaited: the POST it sends waits on `release`, so the
+      // click settles after it.
+      const submitting = next.click();
       await expect(page.locator("form").first()).toBeVisible();
       await shoot(page, "manual: submitting");
       release();
+      await submitting;
       await expect(
         page.locator("[data-part='failure-band']").first(),
       ).toBeVisible({ timeout: 15_000 });
@@ -613,14 +616,16 @@ async function findCity(
 }
 
 /**
-Opens the Closet from the feed's tab bar, which loads a route.
+Opens the Closet from the feed's tab bar, which loads a route. Settles
+once the click has, which a held route's loader can delay: hold the
+promise and await it after releasing the route.
 */
-async function tabToCloset(page: Page): Promise<void> {
-  await page
+function tabToCloset(page: Page): Promise<void> {
+  return page
     .locator("[data-slot='tab-bar']")
     .getByRole("link", { name: "Closet" })
     .first()
-    .click({ noWaitAfter: true, timeout: 5000 });
+    .click({ timeout: 5000 });
 }
 
 const EMPTY_PATHS = [
@@ -712,12 +717,13 @@ test.describe("a brand-new runner, location refused", () => {
         await gate.promise;
         await route.fallback();
       });
-      await tabToCloset(page);
+      const tapping = tabToCloset(page);
       await expect(page.locator("[data-part='tab-bar']").first()).toBeVisible({
         timeout: 5000,
       });
       await shoot(page, "X3 slow route");
       gate.resolve(undefined);
+      await tapping;
       await page.unroute(SERVER_FN);
     });
     await attempt("X2 loader failed", async () => {

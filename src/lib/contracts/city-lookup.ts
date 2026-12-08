@@ -39,7 +39,7 @@ export const cityLookupInput = z.object({
   label: z
     .string()
     .trim()
-    .min(1, { message: "Type the city you run in." })
+    .min(1, { error: "Type the city you run in." })
     .max(120),
 });
 

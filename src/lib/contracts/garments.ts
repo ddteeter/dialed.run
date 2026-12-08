@@ -572,12 +572,12 @@ const storedUsername = z
   .string()
   .check(
     z.regex(USERNAME_SHAPE, {
-      message: USERNAME_SHAPE_REFUSAL.shown,
+      error: USERNAME_SHAPE_REFUSAL.shown,
       abort: true,
     }),
   )
   .refine((handle) => !handle.startsWith("_"), {
-    message: USERNAME_UNDERSCORE_REFUSAL.shown,
+    error: USERNAME_UNDERSCORE_REFUSAL.shown,
   });
 
 export const usernameSchema = z

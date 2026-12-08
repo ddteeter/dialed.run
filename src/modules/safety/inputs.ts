@@ -246,7 +246,7 @@ export const counterNoticeInput = z.object({
 export function counterNoticeInputFor(hiddenAt: number) {
   return counterNoticeInput.refine(
     (values) => values.receivedOn >= isoDayOf(hiddenAt),
-    { path: ["receivedOn"], message: RECEIVED_ON_COPY.beforeHidden },
+    { path: ["receivedOn"], error: RECEIVED_ON_COPY.beforeHidden },
   );
 }
 
@@ -256,7 +256,7 @@ export function counterNoticeInputFor(hiddenAt: number) {
  */
 export const takedownInput = z.object({
   subjectType: z.enum(["entry", "photo"], {
-    message: "Pick a photo or an entry.",
+    error: "Pick a photo or an entry.",
   }),
   subjectId: ulidSchema,
   notice: z
