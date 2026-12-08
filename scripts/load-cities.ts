@@ -7,12 +7,13 @@
  * first-level divisions and its countries, and writes
  * `<work-dir>/cities-sql/NNN.sql`: every city and each of its names
  * (`load-cities/rows.ts`) as `INSERT OR REPLACE`, stamped with this load's
- * time, then a last file that deletes every row an earlier load left.
+ * time, then a last file that deletes every row an earlier load left,
+ * and `counts.json`, how many cities and names a whole load holds.
  *
- * The upload is a deploy step
- * (`docs/launch/deployment-plan/343-runs-imports-cards-places.md`): run
- * each file, in order, with the command it prints. Re-running a file, or
- * the whole load, is harmless (law 1), and a load cut off part way is
+ * CI builds it when the production `cities` table is empty, and the deploy
+ * runs each file, in order, before the new version takes traffic (the
+ * cities jobs in `.github/workflows/ci.yml`). Re-running a file, or the
+ * whole load, is harmless (law 1), and a load cut off part way is
  * finished by running it again: nothing is swept until the last file.
  *
  * Needs `unzip` at one of the paths below.
@@ -142,6 +143,12 @@ const afterCities = writeFiles(1, cities, cityRows);
 const last = writeFiles(afterCities, cityNames, nameRows);
 const sweep = path.join(into, `${String(last).padStart(3, "0")}.sql`);
 writeFileSync(sweep, `${sweepStatements(loadedAt).join("\n")}\n`);
+// What a whole load leaves, for the deploy to tell a finished load from
+// one cut off part way, which it runs again.
+writeFileSync(
+  path.join(into, "counts.json"),
+  JSON.stringify({ cities: cityRows.length, names: nameRows.length }),
+);
 
 console.log(
   `${String(cityRows.length)} cities and ${String(nameRows.length)} names in ${String(last)} files. Run each, in order:\n` +

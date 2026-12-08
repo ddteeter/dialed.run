@@ -10,15 +10,16 @@
  *
  * - `<work-dir>/fonts/…`, every file to upload, under the keys
  *   `og/card-assets.ts` names;
- * - `<work-dir>/upload.json`, the key and file pairs `wrangler r2 bulk put`
- *   reads;
+ * - `<work-dir>/upload.json`, the key and file pairs, for a look at what
+ *   one run cut;
  * - `src/modules/ops/public-web/og/card-faces.json`, which slice holds
  *   which characters, committed so a card reads nothing to find one.
  *
- * The upload is a deploy step
- * (`docs/launch/deployment-plan/343-runs-imports-cards-places.md`), once
- * per change to the faces. Re-running is harmless: a key is the same file
- * each time, and a put replaces it.
+ * CI runs it and uploads `<work-dir>/fonts/` to `dialed-static` (the
+ * card-assets jobs in `.github/workflows/ci.yml`), once per change to the
+ * faces: it fails if the table it writes differs from the committed one.
+ * Re-running is harmless: a key is the same file each time, and a put
+ * replaces it.
  *
  * Needs `uv` (for `uvx`) and `git` at one of the paths below.
  */
@@ -45,6 +46,13 @@ import { downloadOnce } from "./download-once";
 const NOTO_FONTS = "bfc31afe577504bc57290a92d067747a4331e3a3";
 const NOTO_CJK = "Sans2.004";
 const NOTO_EMOJI = "v2026-09-24-unicode18_0";
+
+/**
+ * fontTools at the version that cut the committed slices, so a rebuild in
+ * CI reads the same characters and the table it writes is the one
+ * committed.
+ */
+const FONTTOOLS = "fonttools==4.69.1";
 
 function notoFont(family: string): string {
   return `https://raw.githubusercontent.com/notofonts/notofonts.github.io/${NOTO_FONTS}/fonts/${family}/unhinted/ttf/${family}-Regular.ttf`;
@@ -92,7 +100,7 @@ interface FaceSource {
 }
 
 /**
- * A face's name in `MEDIA`, from its family's: `Symbols2` is
+ * A face's name in `STATIC`, from its family's: `Symbols2` is
  * `noto-sans-symbols-2`.
  */
 function faceName(family: string): string {
@@ -145,7 +153,7 @@ const CMAP_READER =
 function codepointsOf(font: string): number[] {
   const printed = execFileSync(
     tool("uvx"),
-    ["--from", "fonttools", "python", "-c", CMAP_READER, font],
+    ["--from", FONTTOOLS, "python", "-c", CMAP_READER, font],
     { encoding: "utf8" },
   );
   return cmapSchema.parse(JSON.parse(printed));
@@ -161,7 +169,7 @@ function subset(
     tool("uvx"),
     [
       "--from",
-      "fonttools",
+      FONTTOOLS,
       "pyftsubset",
       font,
       `--unicodes=U+${first.toString(16)}-${last.toString(16)}`,
@@ -278,5 +286,5 @@ writeTable(table);
 const list = path.join(work, "upload.json");
 writeFileSync(list, JSON.stringify([...uploads, ...emoji]));
 console.log(
-  `${String(uploads.length)} slices and ${String(emoji.length)} emoji. Upload: npx wrangler r2 bulk put dialed-media --remote --filename ${list}`,
+  `${String(uploads.length)} slices and ${String(emoji.length)} emoji, listed in ${list}.`,
 );
