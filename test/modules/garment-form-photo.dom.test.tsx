@@ -988,7 +988,10 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
       );
     });
     // The refused file is let go: the well shows the stored photo again.
-    expect(well().querySelector("img")).toHaveAttribute("src", STORED.url);
+    // The reset can land a render after the status, so it is waited for too.
+    await waitFor(() => {
+      expect(well().querySelector("img")).toHaveAttribute("src", STORED.url);
+    });
     expect(onSaved).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(1);
   });
