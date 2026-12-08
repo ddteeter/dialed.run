@@ -8,10 +8,11 @@ import {
   type TempUnit,
 } from "../../../../lib/contracts";
 import {
+  ChoiceList,
+  type FieldProps,
   FormField,
   INK_PILL,
   Mono,
-  PRESSED_INK_HOVER_CLASS,
   Select,
   Sheet,
   Spoken,
@@ -41,11 +42,27 @@ const QUARTER_HOURS: readonly string[] = Array.from(
 );
 
 /**
- * A chosen thing is the ink fill and an unchosen one the hairline, as
- * A3's effort chips draw them; the tint is on press only (Round 20).
+ * The header's choices are radio groups outside a form: a pick asks at
+ * once, so nothing is in flight, invalid or described.
  */
-const PICKED_CLASS = `bg-ink text-ground ${PRESSED_INK_HOVER_CLASS}`;
-const UNPICKED_CLASS = "bg-transparent text-ink";
+function choiceField(name: string): FieldProps {
+  return {
+    name,
+    readOnly: false,
+    "aria-invalid": undefined,
+    "aria-describedby": undefined,
+    onInput: ignoreInput,
+  };
+}
+
+function ignoreInput(): void {
+  // A radio's change is handled by `onChange`; there is no text to keep.
+}
+
+/**
+The sheet's two times by name: NOW, and the runner's usual start.
+*/
+type TimeChoice = "now" | "usual";
 
 export interface CallHeaderProps {
   day: CallDay;
@@ -111,56 +128,30 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
 }
 
 /**
- * The effort segment: four parts of one pill, the chosen one filled. A
- * group of toggles named "Effort", each saying whether it is pressed.
+ * The effort segment: one choice of four, EASY · STEADY · WORKOUT · RACE,
+ * as a radio group in one joined track (A13: a choose-one set is a
+ * radio group, not four pressed toggles). Its legend is heard, not
+ * drawn: the board draws none.
  */
 function EffortSegment({
   effort,
   onPick,
 }: Readonly<{ effort: Effort; onPick: (effort: Effort) => void }>) {
   return (
-    <div
-      role="group"
-      aria-label={SCREEN_WORDS.effort}
-      data-part="effort"
-      className="grid grid-cols-4 overflow-hidden rounded-pill border border-ink"
-    >
-      {effortSchema.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={option === effort}
-          onClick={() => {
-            onPick(option);
-          }}
-          className={`target-seam min-h-target cursor-pointer border-none ${option === effort ? PICKED_CLASS : UNPICKED_CLASS}`}
-        >
-          <Mono step="xs" className="font-semibold">
-            {effortWords[option]}
-          </Mono>
-        </button>
-      ))}
+    <div data-part="effort">
+      <ChoiceList
+        name="call-effort"
+        legend={SCREEN_WORDS.effort}
+        isLegendHeading
+        options={effortSchema.options}
+        optionLabels={effortWords}
+        optionStep="xs"
+        layout="segmented"
+        value={effort}
+        field={choiceField}
+        onChange={onPick}
+      />
     </div>
-  );
-}
-
-/**
- * A toggle in the sheet: TODAY, TOMORROW, NOW or USUAL.
- */
-function Choice({
-  isPicked,
-  onPick,
-  children,
-}: Readonly<{ isPicked: boolean; onPick: () => void; children: string }>) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isPicked}
-      onClick={onPick}
-      className={`target min-h-target cursor-pointer rounded-pill border border-ink px-4 ${isPicked ? PICKED_CLASS : UNPICKED_CLASS}`}
-    >
-      <Mono step="sm">{children}</Mono>
-    </button>
   );
 }
 
@@ -187,52 +178,47 @@ function HourSheet({
   return (
     <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
       <div className="flex flex-col gap-6">
-        <div role="group" aria-label={SCREEN_WORDS.day} className="flex gap-2">
-          {CALL_DAYS.map((option) => (
-            <Choice
-              key={option}
-              isPicked={picked.day === option}
-              onPick={() => {
-                pick({
-                  day: option,
-                  at:
-                    option === "tomorrow" && picked.at === "now"
-                      ? (usual ?? at)
-                      : picked.at,
-                });
-              }}
-            >
-              {DAY_WORDS[option]}
-            </Choice>
-          ))}
-        </div>
+        <ChoiceList
+          name="call-day"
+          legend={SCREEN_WORDS.day}
+          options={CALL_DAYS}
+          optionLabels={DAY_WORDS}
+          optionStep="sm"
+          layout="chips"
+          value={picked.day}
+          field={choiceField}
+          onChange={(option) => {
+            pick({
+              day: option,
+              at:
+                option === "tomorrow" && picked.at === "now"
+                  ? (usual ?? at)
+                  : picked.at,
+            });
+          }}
+        />
         <div className="flex flex-col gap-3">
-          <div
-            role="group"
-            aria-label={SCREEN_WORDS.time}
-            className="flex flex-wrap gap-2"
-          >
-            {isToday ? (
-              <Choice
-                isPicked={picked.at === "now"}
-                onPick={() => {
-                  pick({ day: "today", at: "now" });
-                }}
-              >
-                {SCREEN_WORDS.now}
-              </Choice>
-            ) : undefined}
-            {usual === undefined ? undefined : (
-              <Choice
-                isPicked={picked.at === usual}
-                onPick={() => {
-                  pick({ ...picked, at: usual });
-                }}
-              >
-                {`${SCREEN_WORDS.usual} · ${clockWords(usual, isUtc)}`}
-              </Choice>
-            )}
-          </div>
+          <ChoiceList<TimeChoice>
+            name="call-time-choice"
+            legend={SCREEN_WORDS.time}
+            options={timeChoices(isToday, usual)}
+            optionLabels={{
+              now: SCREEN_WORDS.now,
+              // Listed only with a usual start; `at` stands in for the type.
+              usual: `${SCREEN_WORDS.usual} · ${clockWords(usual ?? at, isUtc)}`,
+            }}
+            optionStep="sm"
+            layout="chips"
+            value={timeChoiceOf(picked.at, usual)}
+            field={choiceField}
+            onChange={(option) => {
+              pick(
+                option === "now"
+                  ? { day: "today", at: "now" }
+                  : { ...picked, at: usual ?? picked.at },
+              );
+            }}
+          />
           <FormField name="call-time" label={SCREEN_WORDS.otherTime}>
             <Select
               id="call-time"
@@ -266,4 +252,28 @@ function HourSheet({
       </div>
     </Sheet>
   );
+}
+
+/**
+NOW on today only, and USUAL for a runner with a usual start.
+*/
+function timeChoices(
+  isToday: boolean,
+  usual: string | undefined,
+): readonly TimeChoice[] {
+  return [
+    ...(isToday ? (["now"] as const) : []),
+    ...(usual === undefined ? [] : (["usual"] as const)),
+  ];
+}
+
+/**
+Which named time is picked, or neither for another quarter hour.
+*/
+function timeChoiceOf(
+  at: CallTime,
+  usual: string | undefined,
+): TimeChoice | "" {
+  if (at === "now") return "now";
+  return at === usual ? "usual" : "";
 }

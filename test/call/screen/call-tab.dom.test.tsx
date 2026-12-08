@@ -119,6 +119,20 @@ function openSheet(): HTMLElement {
 /**
 The sheet's "Other time" list, narrowed to a select by a real check.
 */
+/**
+Each radio in a group by its label's text, and whether it is checked.
+*/
+function choices(group: HTMLElement): [string, boolean][] {
+  return within(group)
+    .getAllByRole("radio")
+    .map((radio) => {
+      if (!(radio instanceof HTMLInputElement)) {
+        throw new TypeError("a radio is not an input");
+      }
+      return [radio.labels?.[0]?.textContent ?? "", radio.checked];
+    });
+}
+
 function otherTime(sheet: HTMLElement): HTMLSelectElement {
   const other = within(sheet).getByLabelText("Other time");
   if (!(other instanceof HTMLSelectElement)) {
@@ -215,7 +229,7 @@ describe("over the threshold", () => {
     const onAsk = vi.fn();
     await renderInRouter(<CallTab tab={callTabView()} onAsk={onAsk} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Race" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
 
     expect(onAsk).toHaveBeenCalledExactlyOnceWith({ effort: "race" });
   });
@@ -231,37 +245,23 @@ describe("C0's header", () => {
     expect(drawnText(pill)).toBe("Today · 6:30 PM UTC▾");
   });
 
-  it("marks the effort asked as the one pressed, in a group named Effort", () => {
+  it("checks the effort asked, in a radio group named Effort", () => {
     header({ effort: "workout" });
 
-    const group = screen.getByRole("group", { name: "Effort" });
-    const pressed = within(group)
-      .getAllByRole("button")
-      .map((button) => [
-        button.textContent,
-        button.getAttribute("aria-pressed"),
-      ]);
-
-    expect(pressed).toStrictEqual([
-      ["Easy", "false"],
-      ["Steady", "false"],
-      ["Workout", "true"],
-      ["Race", "false"],
+    expect(
+      choices(screen.getByRole("group", { name: "Effort" })),
+    ).toStrictEqual([
+      ["Easy", false],
+      ["Steady", false],
+      ["Workout", true],
+      ["Race", false],
     ]);
-    expect(within(group).getByRole("button", { name: "Workout" })).toHaveClass(
-      "bg-ink",
-      "text-ground",
-    );
-    expect(within(group).getByRole("button", { name: "Easy" })).toHaveClass(
-      "bg-transparent",
-      "text-ink",
-    );
   });
 
   it("asks for an effort when one is picked", () => {
     const onAsk = header();
 
-    fireEvent.click(screen.getByRole("button", { name: "Steady" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Steady" }));
 
     expect(onAsk).toHaveBeenCalledExactlyOnceWith({ effort: "steady" });
   });
@@ -287,17 +287,15 @@ describe("C0's header", () => {
 });
 
 describe("the hour sheet", () => {
-  it("offers the two days, with the one showing pressed", () => {
+  it("offers the two days, with the one showing checked", () => {
     header({ day: "tomorrow" });
     const sheet = openSheet();
 
-    const days = within(within(sheet).getByRole("group", { name: "Day" }))
-      .getAllByRole("button")
-      .map((day) => [day.textContent, day.getAttribute("aria-pressed")]);
-
-    expect(days).toStrictEqual([
-      ["Today", "false"],
-      ["Tomorrow", "true"],
+    expect(
+      choices(within(sheet).getByRole("group", { name: "Day" })),
+    ).toStrictEqual([
+      ["Today", false],
+      ["Tomorrow", true],
     ]);
   });
 
@@ -305,17 +303,15 @@ describe("the hour sheet", () => {
     header({ day: "tomorrow", at: "07:00", usual: "06:15" });
     const sheet = openSheet();
     const times = () =>
-      within(within(sheet).getByRole("group", { name: "Time" }))
-        .getAllByRole("button")
-        .map((time) => [time.textContent, time.getAttribute("aria-pressed")]);
+      choices(within(sheet).getByRole("group", { name: "Time" }));
 
-    expect(times()).toStrictEqual([["Usual · 6:15 AM", "false"]]);
+    expect(times()).toStrictEqual([["Usual · 6:15 AM", false]]);
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Today" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Today" }));
 
     expect(times()).toStrictEqual([
-      ["Now", "false"],
-      ["Usual · 6:15 AM", "false"],
+      ["Now", false],
+      ["Usual · 6:15 AM", false],
     ]);
   });
 
@@ -324,23 +320,18 @@ describe("the hour sheet", () => {
     const sheet = openSheet();
 
     expect(
-      within(within(sheet).getByRole("group", { name: "Time" }))
-        .getAllByRole("button")
-        .map((time) => time.textContent),
-    ).toStrictEqual(["Now"]);
+      choices(within(sheet).getByRole("group", { name: "Time" })),
+    ).toStrictEqual([["Now", false]]);
   });
 
   it("asks for nothing until Make the call, then asks for the picks and closes", () => {
     const onAsk = header({ day: "tomorrow", at: "06:15", usual: "06:15" });
     const sheet = openSheet();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Today" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Now" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Today" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
     expect(onAsk).not.toHaveBeenCalled();
-    expect(within(sheet).getByRole("button", { name: "Now" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(within(sheet).getByRole("radio", { name: "Now" })).toBeChecked();
 
     fireEvent.click(
       within(sheet).getByRole("button", { name: "Make the call" }),
@@ -354,8 +345,8 @@ describe("the hour sheet", () => {
     const onAsk = header({ day: "today", at: "09:00", usual: "06:15" });
     const sheet = openSheet();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Now" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Tomorrow" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
     fireEvent.click(
       within(sheet).getByRole("button", { name: "Make the call" }),
     );
@@ -370,8 +361,8 @@ describe("the hour sheet", () => {
     const onAsk = header({ day: "today", at: "09:00", usual: undefined });
     const sheet = openSheet();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Now" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Tomorrow" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
     fireEvent.click(
       within(sheet).getByRole("button", { name: "Make the call" }),
     );
@@ -386,7 +377,7 @@ describe("the hour sheet", () => {
     const onAsk = header({ day: "today", at: "09:00", usual: "06:15" });
     const sheet = openSheet();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Tomorrow" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
     fireEvent.click(
       within(sheet).getByRole("button", { name: "Make the call" }),
     );
@@ -423,8 +414,8 @@ describe("the hour sheet", () => {
     fireEvent.change(other, { target: { value: "17:45" } });
     expect(other.value).toBe("17:45");
     expect(
-      within(sheet).getByRole("button", { name: /^Usual/ }),
-    ).toHaveAttribute("aria-pressed", "false");
+      within(sheet).getByRole("radio", { name: /^Usual/ }),
+    ).not.toBeChecked();
     fireEvent.click(
       within(sheet).getByRole("button", { name: "Make the call" }),
     );
@@ -441,12 +432,10 @@ describe("the hour sheet", () => {
     const other = otherTime(sheet);
 
     expect(other.value).toBe("07:30");
-    fireEvent.click(within(sheet).getByRole("button", { name: /^Usual/ }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: /^Usual/ }));
 
     expect(other.value).toBe("");
-    expect(
-      within(sheet).getByRole("button", { name: /^Usual/ }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(within(sheet).getByRole("radio", { name: /^Usual/ })).toBeChecked();
   });
 
   it("ignores a value off the list", () => {
