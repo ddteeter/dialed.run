@@ -7,6 +7,9 @@
  *
  * Type-only imports are left out: they run nothing, so they cannot change
  * whether a mutant is killed.
+ *
+ * It also reads the string literals of those files, for the paths they
+ * read at runtime (design 360).
  */
 import { readFileSync } from "node:fs";
 
@@ -40,8 +43,45 @@ async function cruiseOurFiles(): Promise<readonly IModule[]> {
 }
 
 /**
-Whether a file calls `import.meta.glob` for modules, not for `?raw` text.
-Its keys are files the resolver never sees, loaded and run.
+A glob that ends in an extension code does not have, such as
+`**\/*.txt`: it matches data, never a module that runs (design 360).
+*/
+const DATA_GLOB = /\.[A-Za-z0-9]+$/u;
+
+/**
+The patterns an `import.meta.glob` call is given, when they are written
+as string literals, one or an array of them.
+*/
+function globPatterns(call: ts.CallExpression): string[] | undefined {
+  const [first] = call.arguments;
+  if (first === undefined) return undefined;
+  if (ts.isStringLiteralLike(first)) return [first.text];
+  if (!ts.isArrayLiteralExpression(first)) return undefined;
+  const patterns = first.elements.filter((element) =>
+    ts.isStringLiteralLike(element),
+  );
+  return patterns.length === first.elements.length
+    ? patterns.map((element) => element.text)
+    : undefined;
+}
+
+/**
+Whether every pattern of the call matches only data files.
+*/
+function isDataOnly(call: ts.CallExpression): boolean {
+  const patterns = globPatterns(call);
+  return (
+    patterns
+      ?.filter((pattern) => !pattern.startsWith("!"))
+      .every((pattern) => DATA_GLOB.test(pattern) && !CODE.test(pattern)) ===
+    true
+  );
+}
+
+/**
+Whether a file calls `import.meta.glob` for modules, not for `?raw` text
+or for data files. Its keys are files the resolver never sees, loaded and
+run.
 */
 export function hasModuleGlob(path: string, text: string): boolean {
   const file = parse(path, text);
@@ -50,7 +90,8 @@ export function hasModuleGlob(path: string, text: string): boolean {
     if (
       ts.isCallExpression(node) &&
       node.expression.getText(file) === "import.meta.glob" &&
-      !node.getText(file).includes('"?raw"')
+      !node.getText(file).includes('"?raw"') &&
+      !isDataOnly(node)
     ) {
       isFound = true;
     }
@@ -73,6 +114,35 @@ function doesHideImports(path: string): boolean {
     (fileSyntax(path, text).computedImports.length > 0 ||
       hasModuleGlob(path, text))
   );
+}
+
+/**
+A file's string literals and the text pieces of its template literals:
+where a path it reads at runtime is named (design 360).
+*/
+export function pathLiterals(path: string, text: string): string[] {
+  const file = parse(path, text);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      found.push(node.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/**
+The literals of every code file in the graph, by file.
+*/
+export function readPathLiterals(graph: Graph): Map<string, string[]> {
+  const literals = new Map<string, string[]>();
+  for (const path of graph.imports.keys()) {
+    if (!CODE.test(path)) continue;
+    literals.set(path, pathLiterals(path, readFileSync(path, "utf8")));
+  }
+  return literals;
 }
 
 export async function readGraph(): Promise<Graph> {

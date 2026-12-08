@@ -1,9 +1,11 @@
 /**
- * Which test files cover each shard's mutants, from main's reports
- * (design 259): the ones `scripts/main-mutation-reports.sh` leaves at
- * `<dir>/<slug>/stryker-incremental.json`, the same reports a PR shard's
- * seed reads. A test file counts when any mutant lists one of its tests in
- * `coveredBy` or `killedBy`.
+ * What main's report for each shard says about its tests (designs 259
+ * and 360): the reports `scripts/main-mutation-reports.sh` leaves at
+ * `<dir>/<slug>/stryker-incremental.json`, the same ones a PR shard's
+ * seed reads. A test file covers the shard when any mutant lists one of
+ * its tests in `coveredBy` or `killedBy`. The report also says whether
+ * the shard has a static mutant (Stryker's own `static` flag), and which
+ * test files it knows.
  *
  * A report is an artifact a run uploaded, so it is `unknown` until parsed.
  * One that is missing or does not parse leaves its shard out of the
@@ -14,10 +16,14 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import type { Coverage, Shard } from "./select";
+import type { Coverage, Shard, ShardCoverage } from "./select";
 
 const testIds = z.array(z.string()).optional();
-const mutantSchema = z.object({ coveredBy: testIds, killedBy: testIds });
+const mutantSchema = z.object({
+  coveredBy: testIds,
+  killedBy: testIds,
+  static: z.boolean().optional(),
+});
 const sourceSchema = z.object({ mutants: z.array(mutantSchema) });
 const testSchema = z.object({ id: z.string() });
 const testFileSchema = z.object({ tests: z.array(testSchema) });
@@ -28,26 +34,28 @@ const reportSchema = z.object({
 });
 
 /**
-The test files whose tests cover or kill any mutant in the report, or
-undefined when it is not a report.
+What a report says about a shard's tests, or undefined when it is not a
+report.
 */
-export function coveringTests(report: unknown): Set<string> | undefined {
+export function shardCoverage(report: unknown): ShardCoverage | undefined {
   const parsed = reportSchema.safeParse(report);
   if (!parsed.success) return undefined;
   const fileOf = new Map<string, string>();
   for (const [file, { tests }] of Object.entries(parsed.data.testFiles)) {
     for (const { id } of tests) fileOf.set(id, file);
   }
-  const files = new Set<string>();
+  const tests = new Set<string>();
+  let hasStatic = false;
   for (const { mutants } of Object.values(parsed.data.files)) {
-    for (const { coveredBy = [], killedBy = [] } of mutants) {
+    for (const { coveredBy = [], killedBy = [], static: isStatic } of mutants) {
+      hasStatic ||= isStatic === true;
       for (const id of [...coveredBy, ...killedBy]) {
         const file = fileOf.get(id);
-        if (file !== undefined) files.add(file);
+        if (file !== undefined) tests.add(file);
       }
     }
   }
-  return files;
+  return { tests, known: new Set(fileOf.values()), hasStatic };
 }
 
 function readReport(file: string): unknown {
@@ -62,11 +70,11 @@ export function readCoverage(
   directory: string,
   shards: readonly Shard[],
 ): Coverage {
-  const coverage = new Map<string, Set<string>>();
+  const coverage = new Map<string, ShardCoverage>();
   for (const shard of shards) {
     const file = path.join(directory, shard.slug, "stryker-incremental.json");
-    const tests = coveringTests(readReport(file));
-    if (tests !== undefined) coverage.set(shard.name, tests);
+    const found = shardCoverage(readReport(file));
+    if (found !== undefined) coverage.set(shard.name, found);
   }
   return coverage;
 }

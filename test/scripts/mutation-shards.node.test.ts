@@ -14,14 +14,21 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
-  coveringTests,
   readCoverage,
+  shardCoverage,
 } from "../../scripts/mutation-shards/coverage";
-import { hasModuleGlob, readGraph } from "../../scripts/mutation-shards/graph";
+import { isDocsOnly } from "../../scripts/mutation-shards/docs";
+import {
+  hasModuleGlob,
+  pathLiterals,
+  readGraph,
+} from "../../scripts/mutation-shards/graph";
+import { type Named, namedPaths } from "../../scripts/mutation-shards/literals";
 import {
   type Change,
   type Graph,
   isInScope,
+  type ShardCoverage,
   keptShards,
   parseNameStatus,
   selectShards,
@@ -56,6 +63,8 @@ const IMPORTS: Record<string, string[]> = {
   "test/x/service.test.ts": ["src/modules/x/index.ts", "test/support.ts"],
   "test/lib/a.test.ts": ["src/lib/a.ts"],
   "test/ui/button.dom.test.tsx": ["src/ui/Button.tsx"],
+  "test/y/service.test.ts": ["src/modules/y/service.ts"],
+  "test/x/newer.test.ts": ["src/modules/x/service.ts"],
   "test/support.ts": [],
 };
 
@@ -74,25 +83,63 @@ function graphOf(unseen: readonly string[] = []): Graph {
   return { imports: new Map(Object.entries(IMPORTS)), unseen: new Set(unseen) };
 }
 
-function coverageOf(without: readonly string[] = []): Map<string, Set<string>> {
+/**
+The test files main's reports know: every one but the newer test, which
+main added after them.
+*/
+const KNOWN = new Set([
+  "test/x/service.test.ts",
+  "test/lib/a.test.ts",
+  "test/ui/button.dom.test.tsx",
+  "test/y/service.test.ts",
+]);
+
+function coverageOf(
+  without: readonly string[] = [],
+  statics: readonly string[] = [],
+): Map<string, ShardCoverage> {
   return new Map(
     Object.entries(COVERAGE)
       .filter(([name]) => !without.includes(name))
-      .map(([name, tests]) => [name, new Set(tests)]),
+      .map(([name, tests]) => [
+        name,
+        {
+          tests: new Set(tests),
+          known: KNOWN,
+          hasStatic: statics.includes(name),
+        },
+      ]),
   );
 }
+
+const NAMED: Named = new Map();
 
 function changed(...paths: string[]): Change[] {
   return paths.map((file) => ({ path: file, deleted: false }));
 }
 
-function keptNames(changes: readonly Change[], graph = graphOf()): string[] {
-  const selection = selectShards(SHARDS, changes, graph, coverageOf());
+interface Inputs {
+  readonly graph?: Graph;
+  readonly coverage?: Map<string, ShardCoverage>;
+  readonly named?: Named;
+}
+
+function keptNames(
+  changes: readonly Change[],
+  { graph = graphOf(), coverage = coverageOf(), named = NAMED }: Inputs = {},
+): string[] {
+  const selection = selectShards(SHARDS, changes, graph, coverage, named);
   return keptShards(SHARDS, selection).map((shard) => shard.name);
 }
 
-function everyShardReason(changes: readonly Change[]) {
-  const selection = selectShards(SHARDS, changes, graphOf(), coverageOf());
+function everyShardReason(changes: readonly Change[], named = NAMED) {
+  const selection = selectShards(
+    SHARDS,
+    changes,
+    graphOf(),
+    coverageOf(),
+    named,
+  );
   return selection.kind === "all" ? selection.reason : undefined;
 }
 
@@ -120,7 +167,7 @@ describe("a PR's shards", () => {
     ).toStrictEqual(["lib/a (ts)", "modules/x (ts)"]);
   });
 
-  it("keep none for a new test no report lists, which can only add kills", () => {
+  it("keep none for a test no report lists that imports no scope file", () => {
     expect(keptNames(changed("test/x/new.test.ts"))).toStrictEqual([]);
   });
 
@@ -137,6 +184,7 @@ describe("a PR's shards", () => {
       changed("src/env/index.ts", "test/lib/a.test.ts"),
       graphOf(),
       coverageOf(),
+      NAMED,
     );
     expect(selection).toStrictEqual({
       kind: "some",
@@ -154,6 +202,7 @@ describe("a PR's shards", () => {
       changed("docs/a.md"),
       graphOf(),
       coverageOf(["ui (tsx)"]),
+      NAMED,
     );
     expect(selection).toStrictEqual({
       kind: "some",
@@ -180,8 +229,229 @@ describe("a PR's shards", () => {
 
   it("keep the shards of a file whose imports the graph cannot see, for a change outside every scope", () => {
     expect(
-      keptNames(changed("src/routes/x.tsx"), graphOf(["src/lib/b.ts"])),
+      keptNames(changed("src/routes/x.tsx"), {
+        graph: graphOf(["src/lib/b.ts"]),
+      }),
     ).toStrictEqual(["lib/a (ts)"]);
+  });
+});
+
+describe("a shard with a static mutant (design 360)", () => {
+  const STATIC = coverageOf([], ["lib/a (ts)"]);
+
+  it("is kept for a changed test that imports one of its files, through any chain", () => {
+    expect(
+      keptNames(changed("test/y/service.test.ts"), { coverage: STATIC }),
+    ).toStrictEqual(["lib/a (ts)", "modules/y (ts)"]);
+  });
+
+  it("is not kept for that test when it has no static mutant", () => {
+    expect(keptNames(changed("test/y/service.test.ts"))).toStrictEqual([
+      "modules/y (ts)",
+    ]);
+  });
+
+  it("is not kept for a test that reaches none of its files", () => {
+    expect(
+      keptNames(changed("test/ui/button.dom.test.tsx"), { coverage: STATIC }),
+    ).toStrictEqual(["ui (tsx)"]);
+  });
+
+  it("is kept for a test whose imports the graph cannot see, or a deleted test", () => {
+    const button = "test/ui/button.dom.test.tsx";
+    expect(
+      keptNames(changed(button), {
+        graph: graphOf([button]),
+        coverage: STATIC,
+      }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
+    expect(
+      keptNames([{ path: button, deleted: true }], { coverage: STATIC }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
+  });
+
+  it("says why", () => {
+    expect(
+      selectShards(
+        SHARDS,
+        changed("test/y/service.test.ts"),
+        graphOf(),
+        STATIC,
+        NAMED,
+      ),
+    ).toStrictEqual({
+      kind: "some",
+      kept: new Map([
+        [
+          "lib/a (ts)",
+          "test/y/service.test.ts imports its files, and it has a static mutant",
+        ],
+        ["modules/y (ts)", "test/y/service.test.ts covers its mutants"],
+      ]),
+    });
+  });
+});
+
+describe("a changed test main's reports do not know (design 360)", () => {
+  it("keeps the shards its imports reach, and no others", () => {
+    expect(keptNames(changed("test/x/newer.test.ts"))).toStrictEqual([
+      "lib/a (ts)",
+      "modules/x (ts)",
+    ]);
+  });
+
+  it("says why", () => {
+    expect(
+      selectShards(
+        SHARDS,
+        changed("test/x/newer.test.ts"),
+        graphOf(),
+        coverageOf(),
+        NAMED,
+      ),
+    ).toStrictEqual({
+      kind: "some",
+      kept: new Map([
+        [
+          "lib/a (ts)",
+          "test/x/newer.test.ts imports its files, and its report does not know it",
+        ],
+        [
+          "modules/x (ts)",
+          "test/x/newer.test.ts imports its files, and its report does not know it",
+        ],
+      ]),
+    });
+  });
+});
+
+describe("a changed file a literal names (design 360)", () => {
+  const named = namedPaths(
+    new Map([
+      ["test/y/service.test.ts", ["../../docs/y.md?raw"]],
+      ["src/modules/x/service.ts", ["docs/x/"]],
+      ["test/support.ts", ["fixtures/data.json"]],
+      ["test/lib/a.test.ts", ["src/ui/Button.tsx"]],
+    ]),
+  );
+
+  it("counts as a change to the test that names it", () => {
+    expect(keptNames(changed("docs/y.md"), { named })).toStrictEqual([
+      "modules/y (ts)",
+    ]);
+  });
+
+  it("counts as a change to the scope file that names it", () => {
+    expect(
+      selectShards(
+        SHARDS,
+        changed("docs/x/a.md"),
+        graphOf(),
+        coverageOf(),
+        named,
+      ),
+    ).toStrictEqual({
+      kind: "some",
+      kept: new Map([
+        ["modules/x (ts)", "src/modules/x/service.ts reads docs/x/a.md"],
+      ]),
+    });
+  });
+
+  it("runs every shard when a test helper names it", () => {
+    expect(everyShardReason(changed("fixtures/data.json"), named)).toBe(
+      "test/support.ts supports the tests, outside the import graph",
+    );
+  });
+
+  it("is not asked of code, which is read by import", () => {
+    expect(keptNames(changed("src/ui/Button.tsx"), { named })).toStrictEqual([
+      "ui (tsx)",
+    ]);
+  });
+});
+
+describe("a docs-only PR (design 360)", () => {
+  /**
+  x's service reads the terms with `?raw`; a test reads the deployment
+  runbook and the legal folder at runtime.
+  */
+  const graph: Graph = {
+    imports: new Map([
+      ...Object.entries(IMPORTS),
+      ["src/modules/x/terms.ts", ["docs/legal/terms.md"]],
+    ]),
+    unseen: new Set(),
+  };
+  const LITERALS = namedPaths(
+    new Map([
+      [
+        "test/x/service.test.ts",
+        [
+          "../../docs/deployment.md?raw",
+          "../../docs/legal/*.md",
+          "docs/design-deltas/",
+          "/docs/launch/plan/",
+          "**/",
+          "docs",
+          "src/lib/a.ts",
+        ],
+      ],
+    ]),
+  );
+
+  function isSkipped(...paths: string[]): boolean {
+    return isDocsOnly(changed(...paths), graph, LITERALS);
+  }
+
+  it("skips a doc nothing imports or names, and a .md outside src and test", () => {
+    expect(isSkipped("docs/designs/360-x.md")).toBe(true);
+    expect(isSkipped("README.md", ".claude/skills/a/SKILL.md")).toBe(true);
+    expect(
+      isDocsOnly(
+        [{ path: "docs/designs/359-x.md", deleted: true }],
+        graph,
+        LITERALS,
+      ),
+    ).toBe(true);
+  });
+
+  it("runs for a doc an import reads (?raw)", () => {
+    expect(isSkipped("docs/legal/terms.md")).toBe(false);
+  });
+
+  it("runs for a doc a literal names: the path, a folder above it, a glob", () => {
+    expect(isSkipped("docs/deployment.md")).toBe(false);
+    expect(isSkipped("docs/design-deltas/359-x.md")).toBe(false);
+    expect(isSkipped("docs/legal/privacy-policy.md")).toBe(false);
+    expect(isSkipped("docs/launch/plan/x.md")).toBe(false);
+  });
+
+  it("runs for design/, which tests read, and for a .md under src or test", () => {
+    expect(isSkipped("design/tokens.js")).toBe(false);
+    expect(isSkipped("design/notes.md")).toBe(false);
+    expect(isSkipped("src/lib/notes.md")).toBe(false);
+    expect(isSkipped("test/notes.md")).toBe(false);
+  });
+
+  it("runs when a doc comes with anything else, and for an empty diff", () => {
+    expect(isSkipped("docs/designs/360-x.md", "src/lib/a.ts")).toBe(false);
+    expect(isSkipped("docs/designs/360-x.md", "docs/a.json")).toBe(true);
+    expect(isSkipped()).toBe(false);
+  });
+
+  it("reads a file's string literals and template pieces, not its comments", () => {
+    expect(
+      pathLiterals(
+        "a.ts",
+        [
+          "// docs/product.md",
+          'import x from "../docs/a.md?raw";',
+          "const b = `${root}/docs/b/${name}.md`;",
+          "const c = `docs/c.md`;",
+        ].join("\n"),
+      ),
+    ).toStrictEqual(["../docs/a.md?raw", "", "/docs/b/", ".md", "docs/c.md"]);
   });
 });
 
@@ -263,16 +533,40 @@ describe("main's report for a shard", () => {
       "test/c.test.ts": { tests: [{ id: "3" }] },
     },
   };
+  const known = new Set(["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"]);
+  const read = {
+    tests: new Set(["test/a.test.ts", "test/b.test.ts"]),
+    known,
+    hasStatic: false,
+  };
 
-  it("names the test files any of whose tests cover or kill a mutant", () => {
-    expect(coveringTests(report)).toStrictEqual(
-      new Set(["test/a.test.ts", "test/b.test.ts"]),
-    );
+  it("names the test files any of whose tests cover or kill a mutant, and every test file it knows", () => {
+    expect(shardCoverage(report)).toStrictEqual(read);
+  });
+
+  it("says whether a mutant is static, by Stryker's own flag", () => {
+    const withStatic = {
+      ...report,
+      files: {
+        "src/a.ts": { mutants: [{ static: false }, { static: true }] },
+      },
+    };
+    expect(shardCoverage(withStatic)).toStrictEqual({
+      tests: new Set(),
+      known,
+      hasStatic: true,
+    });
+    expect(
+      shardCoverage({
+        ...report,
+        files: { "src/a.ts": { mutants: [{ static: false }] } },
+      }),
+    ).toStrictEqual({ tests: new Set(), known, hasStatic: false });
   });
 
   it("is not read when it is not a report", () => {
-    expect(coveringTests({ files: {} })).toBeUndefined();
-    expect(coveringTests("text")).toBeUndefined();
+    expect(shardCoverage({ files: {} })).toBeUndefined();
+    expect(shardCoverage("text")).toBeUndefined();
   });
 
   it("is read from its slug's folder; one missing or broken leaves its shard out", () => {
@@ -290,9 +584,7 @@ describe("main's report for a shard", () => {
       write(x?.slug ?? "", "{ not json");
       write(y?.slug ?? "", JSON.stringify({ files: [] }));
       expect(readCoverage(directory, SHARDS)).toStrictEqual(
-        new Map([
-          ["lib/a (ts)", new Set(["test/a.test.ts", "test/b.test.ts"])],
-        ]),
+        new Map([["lib/a (ts)", read]]),
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -373,7 +665,9 @@ describe("a path git would print quoted", () => {
       imports: new Map([...Object.entries(IMPORTS), [file, []]]),
       unseen: new Set(),
     };
-    expect(keptNames(changed(file), graph)).toStrictEqual(["modules/x (ts)"]);
+    expect(keptNames(changed(file), { graph })).toStrictEqual([
+      "modules/x (ts)",
+    ]);
   });
 });
 
@@ -389,6 +683,31 @@ describe("an import.meta.glob", () => {
       ),
     ).toBe(false);
     expect(hasModuleGlob("a.ts", 'import x from "./x";')).toBe(false);
+  });
+
+  it("hides none when every pattern matches only data files (design 360)", () => {
+    expect(
+      hasModuleGlob("a.ts", 'const m = import.meta.glob("../e2e/**/*.txt");'),
+    ).toBe(false);
+    expect(
+      hasModuleGlob(
+        "a.ts",
+        'const m = import.meta.glob(["../a/*.json", "!../a/x.json"]);',
+      ),
+    ).toBe(false);
+  });
+
+  it("hides imports when any pattern can match code, or cannot be read", () => {
+    for (const call of [
+      'import.meta.glob(["../a/*.txt", "../b/*.ts"])',
+      'import.meta.glob("../a/*.{ts,tsx}")',
+      'import.meta.glob("../a/**")',
+      "import.meta.glob(patterns)",
+      'import.meta.glob(["../a/*.txt", pattern])',
+      "import.meta.glob()",
+    ]) {
+      expect(hasModuleGlob("a.ts", `const m = ${call};`)).toBe(true);
+    }
   });
 });
 
@@ -450,6 +769,33 @@ describe("this repository's graph", () => {
       }
     },
     CRUISE_MS,
+  );
+
+  it(
+    "answers --docs-only for this repository: a design doc skips, the terms do not",
+    () => {
+      const directory = mkdtempSync(path.join(tmpdir(), "mutation-shards-"));
+      // Assembled, so this file's own literals name neither path.
+      const designDoc = ["docs", "designs", "360-mutation-shard-skip.md"];
+      const terms = ["docs", "legal", "terms.md"];
+      try {
+        const answers = [designDoc, terms].map((parts) => {
+          const changes = path.join(directory, "changes.txt");
+          writeFileSync(changes, `M\0${parts.join("/")}\0`);
+          const run = spawnSync(
+            path.resolve("node_modules/.bin/tsx"),
+            ["scripts/mutation-shards.ts", "--docs-only", changes],
+            { encoding: "utf8", env: withoutGitEnv(process.env) },
+          );
+          expect(run.status).toBe(0);
+          return run.stdout.trim();
+        });
+        expect(answers).toStrictEqual(["true", "false"]);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+    2 * CRUISE_MS,
   );
 
   it("prints every shard when given no changes, as a push to main is", () => {
