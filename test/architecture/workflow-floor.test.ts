@@ -794,7 +794,7 @@ describe("the deploy (SA-L10)", () => {
     expect(decide).toContain("group: deploy-production");
     expect(secretsOf(decide)).toStrictEqual(TOKEN);
     // Only a missing table reads as empty; any other failure stops the run.
-    const ask = stepText(decide, "Is the cities table empty");
+    const ask = stepText(decide, "Is a whole cities load there");
     expect(ask).toContain("grep -q 'no such table: cities'");
     expect(ask).toContain("exit 1");
   });
@@ -849,6 +849,16 @@ describe("the deploy (SA-L10)", () => {
     expect(
       jobNames().filter((name) => job(name).includes("R2_STATIC")),
     ).toStrictEqual(["card-assets-upload"]);
+  });
+
+  it("asks deploy's question about the cities in both jobs, with the locked Wrangler", () => {
+    const loaded = (name: string) =>
+      /LOADED: "(.+)"/u.exec(job(name))?.[1] ?? "";
+    expect(loaded("data-needs")).toContain("count(DISTINCT city_id)");
+    expect(loaded("deploy")).toBe(loaded("data-needs"));
+    const load = stepText(job("deploy"), "Load the cities");
+    expect(load).not.toMatch(/\bcd\b/u);
+    expect(load.match(/npx --no-install wrangler/gu)).toHaveLength(2);
   });
 
   it("checks the cities load before the step that loads it", () => {

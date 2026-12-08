@@ -14,31 +14,44 @@ const MADISON = {
 
 const stamps = placeStamps("test-secret");
 
+/**
+ * Madison's stamp under a purpose label, signed here by hand.
+ */
+async function signedUnder(label: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode("test-secret"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signed = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(
+      `${label}|["Madison, WI, United States",43.07,-89.38]`,
+    ),
+  );
+  return Array.from(new Uint8Array(signed), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 describe("placeStamps", () => {
   it("stamps a place with 64 lowercase hex characters", async () => {
     expect(await stamps.stamp(MADISON)).toMatch(/^[\da-f]{64}$/u);
   });
 
   it("signs the place's address and coordinates under its purpose label", async () => {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode("test-secret"),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"],
+    expect(await stamps.stamp(MADISON)).toBe(
+      await signedUnder("dialed.run place stamp v2"),
     );
-    const signed = await crypto.subtle.sign(
-      "HMAC",
-      key,
-      new TextEncoder().encode(
-        'dialed.run place stamp v1|["Madison, WI, United States",43.07,-89.38]',
-      ),
-    );
-    const hex = Array.from(new Uint8Array(signed), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
+  });
 
-    expect(await stamps.stamp(MADISON)).toBe(hex);
+  it("refuses a stamp signed under v1, which signed a provider's whole address (#967)", async () => {
+    const v1 = await signedUnder("dialed.run place stamp v1");
+
+    expect(await stamps.verifyStamp(MADISON, v1)).toBe(false);
   });
 
   it("takes a stamp back for its own place", async () => {

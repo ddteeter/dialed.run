@@ -68,15 +68,17 @@ file that deletes every row an earlier load left, so re-running is harmless
 
 The deploy loads them itself (owner, 2026-12-07): merging deploys, and with
 an empty table every Find in production says "not found". A job with the
-deploy token, which runs only Wrangler, asks whether `cities` is empty
-before anything downloads GeoNames. A missing table counts as empty, and
-any other failure stops the run. Only then does a job with no secret build
-the SQL. The deploy job runs each file after the migrations and before
-the new version takes traffic. Before it does, it asks again and loads
-only while the tables hold fewer rows than a whole load leaves
-(`counts.json`). That is "empty" on the first deploy, and it finishes a
-load that was cut off when the run is re-run. A refresh of GeoNames' data
-stays a manual run of the script. `weather`'s `findCities(label, timeZone)` reads `city, region,
+deploy token, which runs only Wrangler, asks whether a whole load is there
+before anything downloads GeoNames. A load is whole when every city has
+its names: the load writes every city before any name, and the reader
+keeps only cities with a name and real numbers, so a load cut off part way
+is not whole. A missing table counts as no load, and any other failure
+stops the run. Only then does a job with no secret build the SQL. The
+deploy job asks the same question again, after the migrations and before
+the new version takes traffic, and runs each file only if the answer is
+still no. That is "empty" on the first deploy, and a cut-off load is
+finished by the next deploy, or by re-running the run. A refresh of
+GeoNames' data stays a manual run of the script. `weather`'s `findCities(label, timeZone)` reads `city, region,
 country` from the typed text and filters in SQL through `weatherDb()`: the
 name key exactly, and the region or country (by name, or by code) when
 typed. It returns five at most, and whether a sixth matched. The cities

@@ -88,9 +88,39 @@ export function nameKeys(
 }
 
 /**
+ * A field's number, or nothing for an empty or unreadable one: `Number("")`
+ * is 0, which is a real latitude, so an empty field must not read as one.
+ */
+function numberIn(field: string | undefined): number | undefined {
+  if (field === undefined || field.trim() === "") return undefined;
+  const value = Number(field);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * A line's id, coordinates and population, or nothing when any is missing.
+ */
+function measuresOf(
+  fields: readonly string[],
+): { id: number; lat: number; lng: number; population: number } | undefined {
+  const [id, lat, lng, population] = [0, 4, 5, 14].map((at) =>
+    numberIn(fields[at]),
+  );
+  return id === undefined ||
+    lat === undefined ||
+    lng === undefined ||
+    population === undefined
+    ? undefined
+    : { id, lat, lng, population };
+}
+
+/**
  * One line of `cities1000.txt` (GeoNames' tab-separated `geoname` table),
- * or nothing for a line that is not a city in a known country. The
- * region is the place's first-level division, when GeoNames names it.
+ * or nothing for a line that is not a city in a known country, or one with
+ * a number missing or no name to find it by. Every city read has at least
+ * one name, which is how the deploy tells a whole load from a cut-off one
+ * (`.github/workflows/ci.yml`). The region is the place's first-level
+ * division, when GeoNames names it.
  */
 export function readCityLine(
   line: string,
@@ -98,14 +128,14 @@ export function readCityLine(
   countries: ReadonlyMap<string, Country>,
 ): CityLine | undefined {
   const fields = line.split("\t");
-  const [id, name, asciiName, alternates, lat, lng] = fields;
+  const [, name, asciiName, alternates] = fields;
   const countryCode = fields[8];
   const regionCode = fields[10];
-  const population = fields[14];
   const timeZone = fields[17];
   const country = countries.get(countryCode ?? "");
+  const measures = measuresOf(fields);
   if (
-    id === undefined ||
+    measures === undefined ||
     !name ||
     asciiName === undefined ||
     alternates === undefined ||
@@ -114,10 +144,12 @@ export function readCityLine(
   ) {
     return undefined;
   }
+  const keys = nameKeys(name, asciiName, alternates);
+  if (keys.size === 0) return undefined;
   const region = regions.get(`${countryCode}.${regionCode ?? ""}`);
   return {
     city: {
-      id: Number(id),
+      id: measures.id,
       name,
       regionCode: region === undefined ? undefined : regionCode,
       region,
@@ -126,12 +158,12 @@ export function readCityLine(
       countryCode3: country.code3,
       country: country.name,
       countryKey: normalizeIdentity(country.name),
-      lat: Number(lat),
-      lng: Number(lng),
-      population: Number(population),
+      lat: measures.lat,
+      lng: measures.lng,
+      population: measures.population,
       timeZone: timeZone === "" ? undefined : timeZone,
     },
-    keys: nameKeys(name, asciiName, alternates),
+    keys,
   };
 }
 

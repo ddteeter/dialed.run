@@ -370,15 +370,18 @@ jobs:
       - name: Install dependencies, scripts off
         run: npm ci --ignore-scripts
 
-      # One row read. Before the first deploy's migration there is no
-      # table, which is empty too; any other failure stops the run.
-      - name: Is the cities table empty
+      # A whole load is one where every city has its names: the load
+      # writes every city before any name, and each city has one, so a load
+      # cut off part way reads as not loaded (scripts/load-cities.ts).
+      # Before the first deploy's migration there is no table, which is not
+      # loaded either; any other failure stops the run.
+      - name: Is a whole cities load there
         id: cities
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/cities-loaded.json"
-          if npx wrangler d1 execute dialed-weather --remote --json \
-            --command "SELECT EXISTS (SELECT 1 FROM cities) AS loaded" >"$out"; then
+          if npx --no-install wrangler d1 execute dialed-weather --remote --json \
+            --command "$LOADED" >"$out"; then
             loaded=$(jq -er '.[0].results[0].loaded' "$out")
           elif grep -q 'no such table: cities' "$out"; then
             loaded=0
@@ -392,11 +395,12 @@ jobs:
             *) echo "::error::unexpected answer: $loaded"; exit 1 ;;
           esac
         env:
+          LOADED: "SELECT EXISTS (SELECT 1 FROM cities) AND (SELECT count(*) FROM cities) = (SELECT count(DISTINCT city_id) FROM city_names) AS loaded"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # The cities load's SQL, built from GeoNames' dump with no environment and
-  # no secret (SA-L10), only when `data-needs` found the table empty.
+  # no secret (SA-L10), only when `data-needs` found no whole load.
   # harden-runner's audit shows download.geonames.org here.
   cities-build:
     name: Build the cities load
@@ -542,44 +546,41 @@ jobs:
           name: cities-sql
           path: ${{ runner.temp }}/cities-sql
 
-      # The download is the load and nothing else: numbered SQL files and
-      # the counts, or the job stops before the step that holds the token.
+      # The download is the load and nothing else: numbered SQL files, or
+      # the job stops before the step that holds the token.
       - name: Check the cities load holds only its files
         if: needs.data-needs.outputs.cities == 'true'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/cities-sql"
-          extra=$(find . -mindepth 1 | cut -c3- | grep -vxE '[0-9]{3}\.sql|counts\.json' || true)
+          extra=$(find . -mindepth 1 | cut -c3- | grep -vxE '[0-9]{3}\.sql' || true)
           if [ -n "$extra" ]; then
             echo "::error::the cities load holds other paths"
             printf '%s\n' "$extra" | sed 's/^/  /'
             exit 1
           fi
-          jq -e '(.cities | type == "number" and . > 0) and (.names | type == "number" and . > 0)' counts.json >/dev/null
 
       # Asked again here, after the migrations and before the new version
-      # takes any traffic: a load runs only while the tables hold fewer rows
-      # than a whole load leaves, which is "empty" on the first deploy and
+      # takes any traffic, with data-needs' question: a load runs only while
+      # there is no whole load, which is "empty" on the first deploy and
       # finishes a load cut off part way when the run is re-run. Every file
-      # runs in order; re-running one is harmless (law 1).
+      # runs in order; re-running one is harmless (law 1). Run from the
+      # checkout, so npx finds the locked Wrangler and never fetches one.
       - name: Load the cities
         if: needs.data-needs.outputs.cities == 'true'
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/cities-sql"
-          npx wrangler d1 execute dialed-weather --remote --json \
-            --command "SELECT (SELECT count(*) FROM cities) AS cities, (SELECT count(*) FROM city_names) AS names" \
-            >"$RUNNER_TEMP/cities-count.json"
-          if jq -e --slurpfile want counts.json \
-            '.[0].results[0] | .cities >= $want[0].cities and .names >= $want[0].names' \
-            "$RUNNER_TEMP/cities-count.json" >/dev/null; then
-            echo "The cities are already loaded."
+          loaded=$(npx --no-install wrangler d1 execute dialed-weather --remote --json \
+            --command "$LOADED" | jq -er '.[0].results[0].loaded')
+          if [ "$loaded" = 1 ]; then
+            echo "A whole cities load is already there."
             exit 0
           fi
-          for file in [0-9][0-9][0-9].sql; do
-            npx wrangler d1 execute dialed-weather --remote --yes --file "$file"
+          for file in "$RUNNER_TEMP"/cities-sql/[0-9][0-9][0-9].sql; do
+            npx --no-install wrangler d1 execute dialed-weather --remote --yes --file "$file"
           done
         env:
+          LOADED: "SELECT EXISTS (SELECT 1 FROM cities) AND (SELECT count(*) FROM cities) = (SELECT count(DISTINCT city_id) FROM city_names) AS loaded"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 

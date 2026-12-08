@@ -7,10 +7,10 @@
  * first-level divisions and its countries, and writes
  * `<work-dir>/cities-sql/NNN.sql`: every city and each of its names
  * (`load-cities/rows.ts`) as `INSERT OR REPLACE`, stamped with this load's
- * time, then a last file that deletes every row an earlier load left,
- * and `counts.json`, how many cities and names a whole load holds.
+ * time, then a last file that deletes every row an earlier load left.
+ * Every city's rows come before any name's, and every city has a name.
  *
- * CI builds it when the production `cities` table is empty, and the deploy
+ * CI builds it when the production tables hold no whole load, and the deploy
  * runs each file, in order, before the new version takes traffic (the
  * cities jobs in `.github/workflows/ci.yml`). Re-running a file, or the
  * whole load, is harmless (law 1), and a load cut off part way is
@@ -119,10 +119,11 @@ const regions = readRegions(
 const countries = readCountries(
   readFileSync(await download("countryInfo.txt"), "utf8"),
 );
+// Extracted on every run, never taken from an earlier one: an extraction
+// cut off part way leaves a short table, and the last file would sweep
+// every city it lacks.
 const table = path.join(work, "cities1000.txt");
-if (!existsSync(table)) {
-  execFileSync(unzipTool(), ["-o", zip, "-d", work], { stdio: "inherit" });
-}
+execFileSync(unzipTool(), ["-o", zip, "-d", work], { stdio: "inherit" });
 
 const loadedAt = nowSeconds();
 const cityRows: (typeof cities.$inferInsert)[] = [];
@@ -143,12 +144,6 @@ const afterCities = writeFiles(1, cities, cityRows);
 const last = writeFiles(afterCities, cityNames, nameRows);
 const sweep = path.join(into, `${String(last).padStart(3, "0")}.sql`);
 writeFileSync(sweep, `${sweepStatements(loadedAt).join("\n")}\n`);
-// What a whole load leaves, for the deploy to tell a finished load from
-// one cut off part way, which it runs again.
-writeFileSync(
-  path.join(into, "counts.json"),
-  JSON.stringify({ cities: cityRows.length, names: nameRows.length }),
-);
 
 console.log(
   `${String(cityRows.length)} cities and ${String(nameRows.length)} names in ${String(last)} files. Run each, in order:\n` +

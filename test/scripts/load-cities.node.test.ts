@@ -158,6 +158,44 @@ describe("readCityLine", () => {
     });
   });
 
+  it.each([
+    ["latitude", "\t45.52345\t", "\t\t"],
+    ["longitude", "\t-122.67621\t", "\t \t"],
+    ["population", "\t652503\t", "\tmany\t"],
+    ["id", "5746545\t", "\t"],
+  ])(
+    "reads nothing from a line with no %s, never a zero",
+    (_field, from, to) => {
+      expect(
+        readCityLine(
+          PORTLAND.replace(from, () => to),
+          REGIONS,
+          COUNTRIES,
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it("reads nothing from a city no name finds", () => {
+    const unnamed = line({
+      id: "1",
+      name: "!!",
+      ascii: "",
+      alternates: "",
+      lat: "1",
+      lng: "2",
+      country: "US",
+      region: "OR",
+      population: "1000",
+    });
+    expect(readCityLine(unnamed, REGIONS, COUNTRIES)).toBeUndefined();
+  });
+
+  it("reads a city at a real zero", () => {
+    const equator = PORTLAND.replace("\t45.52345\t", "\t0\t");
+    expect(readCityLine(equator, REGIONS, COUNTRIES)?.city.lat).toBe(0);
+  });
+
   it("reads nothing from a line in an unknown country, or a short one", () => {
     expect(
       readCityLine(PORTLAND.replace("\tUS\t", "\tZZ\t"), REGIONS, COUNTRIES),
