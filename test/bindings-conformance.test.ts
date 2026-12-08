@@ -8,6 +8,7 @@ import testWranglerJsonc from "./wrangler.test.jsonc?raw";
 
 import { PUBLIC_PHOTOS_ORIGIN } from "../src/lib/public-photos";
 import { cronSchedules } from "../src/modules/ops/desk/crons";
+import { API_ORIGIN } from "../src/lib/api-origin";
 import { PUBLIC_ORIGIN } from "../src/lib/public-origin";
 import {
   consumedQueueNames,
@@ -194,19 +195,26 @@ function opsBinding(bound: unknown): unknown {
 describe("wrangler.jsonc matches the code that depends on it", () => {
   const config: unknown = JSON.parse(stripJsonc(wranglerJsonc));
 
-  it("answers on the app's host alone (SA-L08, D-99)", () => {
+  it("answers on the app's host and the API's alone (SA-L08, D-99, design 346)", () => {
     // Written out, so nothing is left to Cloudflare's default, and only
-    // app.dialed.run: dialed.run is the marketing site's.
+    // the two origins the code names: dialed.run is the marketing site's.
+    const hosts = [PUBLIC_ORIGIN, API_ORIGIN].map((origin) => ({
+      pattern: new URL(origin).host,
+      custom_domain: true,
+    }));
+    expect(hosts.map(({ pattern }) => pattern)).toStrictEqual([
+      "app.dialed.run",
+      "api.dialed.run",
+    ]);
     expect(config).toMatchObject({
       preview_urls: false,
       workers_dev: false,
-      routes: [{ pattern: "app.dialed.run", custom_domain: true }],
     });
     expect(
       typeof config === "object" && config !== null && "routes" in config
         ? config.routes
         : undefined,
-    ).toStrictEqual([{ pattern: "app.dialed.run", custom_domain: true }]);
+    ).toStrictEqual(hosts);
   });
 
   it("keeps request query strings out of the Worker's logs and traces (SA-L21)", () => {

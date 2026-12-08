@@ -15,15 +15,20 @@
     "redact_query_string": true,
   },
   "upload_source_maps": true,
-  // One origin, written out (SA-L08), never left to a default: the app's
-  // host, app.dialed.run (D-99; owner, 2026-11-16), as a Custom Domain,
-  // which Cloudflare gives its DNS record and certificate on deploy. No
+  // Two origins, written out (SA-L08), never left to a default, each a
+  // Custom Domain, which Cloudflare gives its DNS record and certificate on
+  // deploy: the app's host, app.dialed.run (D-99; owner, 2026-11-16), and
+  // the read API's, api.dialed.run (design 346, owner on #438), which the
+  // Worker answers on /v1/ alone (src/modules/api/dispatch.ts). No
   // workers.dev host, and no version preview URLs, since each would serve
   // an old version against the live bindings; the gradual-deploy smoke
   // test uses the version-override header on the real host instead.
   // dialed.run itself is the marketing site, served from elsewhere: no
   // route here names it.
-  "routes": [{ "pattern": "app.dialed.run", "custom_domain": true }],
+  "routes": [
+    { "pattern": "app.dialed.run", "custom_domain": true },
+    { "pattern": "api.dialed.run", "custom_domain": true },
+  ],
   "preview_urls": false,
   "workers_dev": false,
   // Workers Caching (owner-approved, 2026-10-28; design 163, D-154): the

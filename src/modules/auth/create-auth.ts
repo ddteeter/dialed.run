@@ -15,6 +15,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import * as authSchema from "../../db/schema-auth";
 import { newUlid } from "../../lib/ids";
+import { isLocalHttpOrigin } from "../../lib/local-hosts";
 import { changeLinkWithdrawal, type AuthMail } from "../account/verification";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../lib/contracts";
 import { outboxInsertWhere, oweOutbox } from "../ops/outbox";
@@ -173,11 +174,6 @@ export function deploymentPosture(baseUrl: string | undefined): {
 }
 
 /**
-The hosts a plain http origin may name: local dev and CI's own machine.
-*/
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
-
-/**
  * An origin auth may run on: an https one, spelled as `deploymentPosture`
  * reads it, or plain http on this machine. An origin and nothing else,
  * spelled as the URL standard spells it: every email link is built on it,
@@ -187,9 +183,7 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
 function isServedOrigin(origin: string): boolean {
   if (!URL.canParse(origin) || new URL(origin).origin !== origin) return false;
   if (deploymentPosture(origin).secureCookies) return true;
-  return (
-    origin.startsWith("http://") && LOCAL_HOSTS.has(new URL(origin).hostname)
-  );
+  return isLocalHttpOrigin(origin);
 }
 
 /**
