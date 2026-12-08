@@ -151,6 +151,13 @@ describe("NamePieces", () => {
     expect(screen.getByLabelText("Brand")).toBeVisible();
     expect(screen.getByLabelText("Model")).toBeVisible();
     expect(screen.getByText("Brand alone is enough.")).toBeVisible();
+    // Heard with Model, before Save, not after it (#1638 A59).
+    expect(screen.getByLabelText("Model")).toHaveAccessibleDescription(
+      "Brand alone is enough.",
+    );
+    expect(screen.getByLabelText("Brand")).not.toHaveAccessibleDescription(
+      /alone/u,
+    );
     // Still a list of six offers, one of which is open.
     expect(
       screen.getByText("Merino base layer", { ignore: ".sr-only" }),
@@ -368,6 +375,10 @@ describe("NamePieces", () => {
       await screen.findByText("Which brand? That alone is enough."),
     ).toBeVisible();
     expect(screen.queryByText("Brand alone is enough.")).toBeNull();
+    // Gone with the note: Model points at nothing that is not there.
+    expect(screen.getByLabelText("Model")).not.toHaveAttribute(
+      "aria-describedby",
+    );
   });
 
   it("edges a named row in teal, its MATCHED line teal too (AC3a, R55·229)", async () => {

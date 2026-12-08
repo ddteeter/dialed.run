@@ -1,7 +1,8 @@
 import type { JSX } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
+  alsoDescribedBy,
   CHIP,
   FormFailureBand,
   FormStatus,
@@ -90,6 +91,7 @@ export function NameRowForm({
 }: NameRowFormProps): JSX.Element {
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
+  const noteId = useId();
 
   const form = useFormSubmit({
     carry: "page",
@@ -105,6 +107,8 @@ export function NameRowForm({
     successMessage: `${label} named.`,
     labels: LABELS,
   });
+
+  const isNoteShown = form.fieldErrors.brand === undefined;
 
   return (
     <form
@@ -148,7 +152,15 @@ export function NameRowForm({
         label={LABELS.model}
         value={model}
         onChange={setModel}
-        field={form.field}
+        // The note after Save says Model is optional; read with the field
+        // it is about, it is heard before Save rather than after it, and
+        // only while it shows (#1638 A59).
+        field={(name, id) =>
+          alsoDescribedBy(
+            form.field(name, id),
+            isNoteShown ? noteId : undefined,
+          )
+        }
         error={form.fieldErrors.model}
         autoComplete="off"
       />
@@ -174,8 +186,10 @@ export function NameRowForm({
           pending={form.pending}
           tone="hugging"
         />
-        {form.fieldErrors.brand === undefined ? (
-          <span className="text-small text-quiet">Brand alone is enough.</span>
+        {isNoteShown ? (
+          <span id={noteId} className="text-small text-quiet">
+            Brand alone is enough.
+          </span>
         ) : undefined}
       </div>
     </form>

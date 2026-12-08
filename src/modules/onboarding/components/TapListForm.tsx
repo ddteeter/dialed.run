@@ -32,6 +32,18 @@ import { MoreDisclosure } from "./MoreDisclosure";
 const ENOUGH_TO_START = 6;
 
 /**
+What the status region says when a tap reaches six: the drawn words, as a sentence.
+*/
+const ENOUGH_SAID = "Enough to start.";
+
+/**
+Whether going from `before` ticked to `after` is the tap that reaches six.
+*/
+function isCrossingEnough(before: number, after: number): boolean {
+  return before < ENOUGH_TO_START && after >= ENOUGH_TO_START;
+}
+
+/**
  * The ink inversion a tapped row wears, and the outline an untapped one
  * does.
  *
@@ -164,7 +176,19 @@ export function TapListForm({
               isOn={ticked.has(entry.key)}
               field={form.field}
               onToggle={() => {
-                setTicked((previous) => toggledIn(previous, entry.key));
+                const next = toggledIn(ticked, entry.key);
+                setTicked(next);
+                // The tap that crosses the line says so, once: a sighted
+                // runner sees "Enough to start" appear (#1638 A60).
+                if (isCrossingEnough(ticked.size, next.size)) {
+                  form.announce(ENOUGH_SAID);
+                } else if (
+                  next.size < ENOUGH_TO_START &&
+                  form.status === ENOUGH_SAID
+                ) {
+                  // Back under six, the region no longer says it either.
+                  form.announce("");
+                }
               }}
             />
           ))}

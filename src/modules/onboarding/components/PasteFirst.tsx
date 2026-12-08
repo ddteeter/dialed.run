@@ -83,7 +83,11 @@ function ByHand({
   }
   return (
     <div className="flex flex-col gap-3">
-      <Mono step="xs">Or name them</Mono>
+      {/* A heading, drawn as the kicker it was: the second way in is what
+          moving by heading should reach (#1638 A58; EntryDetail's Kit). */}
+      <h2 className="m-0">
+        <Mono step="xs">Or name them</Mono>
+      </h2>
       <NamePieces {...naming} firstRef={focusOnMount} />
     </div>
   );

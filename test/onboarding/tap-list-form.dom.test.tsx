@@ -257,6 +257,30 @@ describe("TapListForm", () => {
     expect(screen.queryByText("Tap what you own")).toBeNull();
   });
 
+  it("says Enough to start once, at the tap that reaches six, and takes it back under six (#1638 A60)", async () => {
+    const user = userEvent.setup();
+    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
+    renderForm({ entries: seven, fold: seven.length });
+    const status = screen.getByRole("status");
+    const tap = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name }));
+
+    for (const row of seven.slice(0, 5)) await tap(row.garment.name);
+    expect(status.textContent).toBe("");
+
+    await tap("Buff");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // The seventh crosses nothing.
+    await tap("Visor");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // Back to six: still enough, still said.
+    await tap("Visor");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // Under six, the region stops saying it.
+    await tap("Buff");
+    expect(status.textContent).toBe("");
+  });
+
   it("submits from the first tap", async () => {
     // "Next is live from the first tap." One tap is a complete answer.
     const user = userEvent.setup();
