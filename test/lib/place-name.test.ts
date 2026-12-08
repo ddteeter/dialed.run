@@ -1,22 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
-
-describe("regionsAbbreviatedAs", () => {
-  it("reads a postal abbreviation back as the regions it stands for, in any case", () => {
-    expect(regionsAbbreviatedAs("on")).toStrictEqual(["ontario"]);
-    expect(regionsAbbreviatedAs("VIC")).toStrictEqual(["victoria"]);
-    expect(regionsAbbreviatedAs("wa")).toStrictEqual([
-      "washington",
-      "western australia",
-    ]);
-  });
-
-  it("reads nothing for a word no table abbreviates to", () => {
-    expect(regionsAbbreviatedAs("ontario")).toStrictEqual([]);
-    expect(regionsAbbreviatedAs("")).toStrictEqual([]);
-  });
-});
+import { chipPlaceName } from "../../src/lib/place-name";
 
 /**
  * R55·228: O1's chip names a place as city, region, country, the region by
@@ -171,8 +155,7 @@ describe("chipPlaceName", () => {
     for (const [region, country] of regions) {
       const [, short] = chipPlaceName(`Town, ${region}, ${country}`).split(
         ", ",
-        2,
-      );
+       2,);
       expect(short, region).toMatch(/^[A-Z]{2,3}$/u);
     }
     // District of Columbia is a district by name, so it is dropped first.

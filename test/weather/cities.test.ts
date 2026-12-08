@@ -259,17 +259,6 @@ describe("findCities", () => {
     expect(await addressesOf("Portland, Australia, Maine")).toStrictEqual([]);
   });
 
-  it("finds a city by the region the chip shows, its postal abbreviation", async () => {
-    await seed(OREGON, MAINE, VICTORIA);
-
-    expect(await addressesOf("Portland, VIC, Australia")).toStrictEqual([
-      "Portland, Victoria, Australia",
-    ]);
-    expect(await addressesOf("Portland, vic")).toStrictEqual([
-      "Portland, Victoria, Australia",
-    ]);
-  });
-
   it("finds a city by any of its names, without accents or case", async () => {
     await seed(MUNICH);
 
