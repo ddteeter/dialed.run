@@ -40,6 +40,11 @@ the rulings come back, then land in the last PR.
    without their Design items). This includes A9's and A10's dots wherever
    they are, since they share one pattern. It ships first, because 29a
    rebases on `SignOutButton` (A8) and on Settings.tsx's Password row.
+   Four dots wait for the PR whose area they sit in, because each needs a
+   shared label prop to take a drawn and a said form: a correction's note
+   label (`TextField`) and the posted line's `SlowLabel` go in PR 2; the
+   Desk's reason label and the photo matches heading (`PhotoSection`) go
+   in PR 3.
 2. **Feed, attach, verdict, runs** (#1633, #1634).
 3. **Closet and the Desk** (#1635, #1636). This overlaps 29d's schema-builder
    PR in the six Desk files; whoever lands second rebases.
