@@ -232,18 +232,31 @@ reason; the challenge has no `error_description`.
 
 ### Header-taking gates (API-03)
 
-`src/modules/auth/request-gates.ts` exports `gatesFor(headers)`, which
+`src/modules/auth/request-gates.ts` exports `gatesFor(headersNow)`, which
 returns each session gate (`requireUserId`, `verifiedUserId`,
 `optionalVerifiedUserId`, `requireUserIdBeforeTerms`,
 `requireUserIdWhileLeaving`, `optionalUserId`, `currentSessionId`,
 `requireSignedInSince`, and the password check and change) over
-`requestSession(headers)` and the decisions already in `terms-gate.ts`,
-`leaving-gate.ts` and `session-user.ts`. `require-user.ts` becomes one line
-per gate over `getRequestHeaders()`. No behaviour changes; the gates
+`requestSession(headersNow())` and the decisions already in `terms-gate.ts`,
+`leaving-gate.ts` and `session-user.ts`. `require-user.ts` becomes one
+statement, `export const { requireUserId, … } = gatesFor(getRequestHeaders)`
+(a gate reads the headers when asked, so the gates are made once; one
+wrapper per gate read as a clone to `dupes`). No behaviour changes; the gates
 become reachable from a `Headers` value and mutation-tested. Nothing in
 this slice calls them from the API (no operation takes a session); #765's
 session rows will. `gatesFor` is not added to auth's `index.ts`, whose
 parent door is pinned at 14.
+
+**Found while building PR 1, for #765:** the session is read through the
+app's instance, whose `tanstackStartCookies` plugin clears a cookie that
+names a session no longer there, and that clearing needs TanStack's server
+context. So a gate asked outside a server function with such a cookie
+throws "Missing #tanstack-router-entry" rather than refusing. Nothing in
+this slice does that (the API side never receives a `Cookie`), and the
+test's unknown session is a cookie whose signature is not the app's,
+which Better Auth refuses before any read. A bearer session (#765) reads
+through the same instance, so #765 decides whether it gets an instance
+without that plugin.
 
 ### Tokens
 
@@ -526,7 +539,7 @@ and merges with no open finding of medium or higher. Labels as granted
 above.
 
 1. **Header-taking gates (API-03).** _Builds_ `auth/request-gates.ts`;
-   `require-user.ts` becomes one line per gate. _Tested by_
+   `require-user.ts` becomes one statement over it. _Tested by_
    `test/auth/request-gates.test.ts`: each gate against no session, an
    unknown one, unconfirmed, confirmed, behind on the terms and leaving.
    _Done when_ every gate is reachable from `Headers`, no existing
