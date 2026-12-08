@@ -1,5 +1,11 @@
 import { entryTags, verdictScale } from "../../../../lib/contracts";
-import { ChoiceList, Mono, SECONDARY_PILL, Sheet } from "../../../../ui";
+import {
+  ChoiceList,
+  Dotted,
+  Mono,
+  SECONDARY_PILL,
+  Sheet,
+} from "../../../../ui";
 import type { FieldProps } from "../../../../ui";
 import { ITEM_FLAG_LABELS, ITEM_FLAG_OPTIONS, tagLabel } from "../chips";
 import type { EntryTag, ItemFlagChoice } from "../chips";
@@ -63,7 +69,7 @@ export function SpecificsSheet({
       <div className="flex flex-col gap-6">
         {/* The sheet's label is its title (#643); this is the line under it. */}
         <Mono step="xs" className="text-muted">
-          {specificsLine(verdict)}
+          <Dotted parts={specificsLine(verdict)} />
         </Mono>
 
         <SpecificsBody items={items} answer={answer} field={field} />
@@ -84,10 +90,12 @@ export function SpecificsSheet({
  * The line under A3b's title: the verdict these specifics qualify, or the
  * "optional" alone before one. Looked up directly rather than through
  * `verdictLabel`, which takes a number: no verdict simply finds no step.
+ * Its facts, for `Dotted`: drawn "A bit warm · optional", said "A bit
+ * warm, optional" (#1639 A10).
  */
-export function specificsLine(verdict: number | undefined): string {
+export function specificsLine(verdict: number | undefined): readonly string[] {
   const label = verdictScale.find((step) => step.value === verdict)?.label;
-  return label === undefined ? "Optional" : `${label} · optional`;
+  return label === undefined ? ["Optional"] : [label, "optional"];
 }
 
 /**

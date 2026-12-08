@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 
+import { Dotted } from "./dotted";
 import { Mono } from "./Mono";
 
 /**
@@ -38,6 +39,7 @@ export function OnboardingProgress({
   const isOptional = ONBOARDING_STEPS.some(
     (entry) => entry.step === at && entry.isOptional,
   );
+  const step = `Step ${String(index + 1)} of ${String(ONBOARDING_STEPS.length)}`;
   return (
     <div data-part="onboarding-progress" className="flex flex-col gap-6">
       {/* Each segment is a 2px rule, the only widths under SPACE[1] the
@@ -57,7 +59,8 @@ export function OnboardingProgress({
         ))}
       </div>
       <Mono step="xs" className="text-muted">
-        {`Step ${String(index + 1)} of ${String(ONBOARDING_STEPS.length)}${isOptional ? " · Optional" : ""}`}
+        {/* The dot is drawn, the comma said (#1639 A10). */}
+        <Dotted parts={isOptional ? [step, "Optional"] : [step]} />
       </Mono>
     </div>
   );

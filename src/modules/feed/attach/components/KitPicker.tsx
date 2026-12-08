@@ -7,10 +7,12 @@ import { measuredLine } from "../../../../lib/contracts/measures";
 import { precipClassOf } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
+  dotted,
   FieldMessage,
   Icon,
   Mono,
   Sheet,
+  Spoken,
   INK_HOVER_CLASS,
 } from "../../../../ui";
 import type { Conditions } from "../../../../lib/contracts";
@@ -81,14 +83,23 @@ function useMatchingOrKept(selected: ReadonlySet<string>): {
 /**
  * "Tops · 4 of 14 match" with the filter on; "Tops · 14" with it off or
  * with nothing to match against — the count is the sentence, and it says
- * how much the filter is hiding.
+ * how much the filter is hiding. The dot is drawn and said as a comma,
+ * "Tops, 4 of 14 match" (#1639 A9).
  */
-function matchLine(group: PickerGroup): string {
-  return `${uiGroupLabels[group.group]} · ${String(group.matchCount)} of ${String(group.items.length)} match`;
+interface CountLine {
+  readonly shown: string;
+  readonly said: string;
 }
 
-function totalLine(group: PickerGroup): string {
-  return `${uiGroupLabels[group.group]} · ${String(group.items.length)}`;
+function matchLine(group: PickerGroup): CountLine {
+  return dotted(
+    uiGroupLabels[group.group],
+    `${String(group.matchCount)} of ${String(group.items.length)} match`,
+  );
+}
+
+function totalLine(group: PickerGroup): CountLine {
+  return dotted(uiGroupLabels[group.group], String(group.items.length));
 }
 
 /**
@@ -403,7 +414,7 @@ interface PieceRowProps {
   The outside row's label, while the filter is on; nothing while it is off.
   */
   outside: string | undefined;
-  countLine: string;
+  countLine: CountLine;
   opens: "dialog" | undefined;
   /**
   The kit so far, and what a tile's press does to it.
@@ -444,7 +455,7 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
             tile (#1127, the owner's call: no visual change). */}
         <h3 className="m-0 font-normal">
           <Mono step="xs" className="text-muted">
-            {props.countLine}
+            <Spoken {...props.countLine} />
           </Mono>
         </h3>
         <button

@@ -351,7 +351,7 @@ test.describe("as the dense runner", () => {
     page,
   }) => {
     const gaps = readGaps();
-    const next = page.getByRole("button", { name: "Next · pick the outfit" });
+    const next = page.getByRole("button", { name: "Next, pick the outfit" });
     await asMaya(page);
     await see(page, "/runs/manual");
     await press(page, next, "manual: empty submit, field errors");

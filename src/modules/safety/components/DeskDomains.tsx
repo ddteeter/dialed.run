@@ -7,11 +7,13 @@ import { typedSite } from "../../../lib/domain";
 import {
   ControlFailureBand,
   DeskForm,
+  dotted,
   FormStatus,
   inFlight,
   Mono,
   PendingLabel,
   SECONDARY_PILL,
+  Spoken,
   TextField,
   useControlAction,
   useFormSubmit,
@@ -156,18 +158,20 @@ function DenyDomainForm({
 
 /**
  * A row's foot (Design 379, #1310): "DENIED {date} · @operator", the day
- * it was denied and who denied it, when known.
+ * it was denied and who denied it, when known. The dot is drawn and said
+ * as a comma (#1639 A10).
  */
-export function addedLine(row: DeniedDomain): string {
+export function addedLine(row: DeniedDomain): { shown: string; said: string } {
   const denied = `Denied ${monthDayLabel(row.createdAt)}`;
-  return row.who === undefined ? denied : `${denied} · ${row.who}`;
+  return row.who === undefined ? dotted(denied) : dotted(denied, row.who);
 }
 
 /**
-The list's heading (Design 379): "DENIED · 3".
-*/
-export function deniedHeading(count: number): string {
-  return `Denied · ${String(count)}`;
+ * The list's heading (Design 379): "DENIED · 3", said "Denied, 3", which
+ * names the list too (#1639 A9).
+ */
+export function deniedHeading(count: number): { shown: string; said: string } {
+  return dotted("Denied", String(count));
 }
 
 /**
@@ -189,6 +193,7 @@ function DomainRow({
       undeny({ data: { domain: row.domain, createdAt: row.createdAt } }),
     onSuccess: () => onUndenied(row.domain),
   });
+  const foot = addedLine(row);
   return (
     <li
       data-part="denied-domain"
@@ -217,7 +222,7 @@ function DomainRow({
         <span className="wrap-anywhere">{row.reason}</span>
       )}
       <Mono step="xs" className="text-muted">
-        {addedLine(row)}
+        {foot.shown === foot.said ? foot.shown : <Spoken {...foot} />}
       </Mono>
       <ControlFailureBand
         failure={control.failure}
@@ -275,7 +280,7 @@ export function DeskDomains({
           Access's "Requests · N" is. */}
       <h2 id="desk-denied" className="m-0">
         <Mono step="xs" className="text-muted">
-          {deniedHeading(domains.length)}
+          <Spoken {...deniedHeading(domains.length)} />
         </Mono>
       </h2>
       <ul

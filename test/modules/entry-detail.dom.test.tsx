@@ -26,6 +26,7 @@ import {
 import { useUnconfirmedRefusal } from "../../src/ui/unconfirmed-refusal";
 import { bracketed } from "../ui/bracketed";
 import { expectTheColumn } from "../ui/the-column";
+import { drawnText, saidText } from "./spoken-text";
 
 type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
 type Item = Entry["items"][number];
@@ -247,8 +248,14 @@ describe("EntryDetail: the run strip", () => {
     await renderFeedScreen(detail());
 
     const strip = part("run-strip");
-    expect(strip).toHaveTextContent(
-      "Tue Aug 12 · 6:30 AM5.0mi5.0 miles8:40 /mi8 minutes 40 seconds per mile",
+    expect(drawnText(strip)).toBe("Tue Aug 12 · 6:30 AM5.0mi8:40 /mi");
+    // The dot is drawn, the comma said (#1639 A10).
+    expect(saidText(strip)).toBe(
+      "Tue Aug 12, 6:30 AM5.0 miles8 minutes 40 seconds per mile",
+    );
+    expect(screen.getByText("Tue Aug 12 · 6:30 AM")).toHaveAttribute(
+      "aria-hidden",
+      "true",
     );
     // The distance is drawn "5.0mi" and said "5.0 miles" (round 52 #158).
     const distance = screen.getByText("5.0mi");

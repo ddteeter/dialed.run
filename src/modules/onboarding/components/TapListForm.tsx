@@ -166,7 +166,13 @@ export function TapListForm({
 
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
         <legend className="mb-2 p-0 text-label">
-          <Mono step="sm">Common in your climate · tap to add</Mono>
+          <Mono step="sm">
+            {/* The dot is drawn, the comma said (#1639 A9). */}
+            <Spoken
+              shown="Common in your climate · tap to add"
+              said="Common in your climate, tap to add"
+            />
+          </Mono>
         </legend>
         <div className="flex flex-wrap gap-2">
           {shown.map((entry) => (

@@ -7,6 +7,7 @@ import { ulidSchema } from "../../src/lib/ids";
 import type { TapListEntry } from "../../src/modules/closet";
 import { TapListForm } from "../../src/modules/onboarding/components/TapListForm";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -121,7 +122,9 @@ describe("TapListForm", () => {
       screen.getByRole("checkbox", { name: "Running gloves" }),
     ).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: "Singlet" })).toBeNull();
-    expect(disclosure()).toHaveTextContent(/^Everything else · 2 more$/u);
+    // The dot is drawn, the comma said (#1639 A9).
+    expect(drawnText(disclosure())).toBe("Everything else · 2 more");
+    expect(disclosure()).toHaveAccessibleName("Everything else, 2 more");
     expect(disclosure()).toHaveAttribute("aria-expanded", "false");
     // R61·334.2: not a pill. An underlined text button, the pack's
     // forward glyph after its words, pointing on while the fold is shut.
@@ -166,7 +169,7 @@ describe("TapListForm", () => {
 
     // And closes again from there.
     await user.click(fewer);
-    expect(disclosure()).toHaveTextContent("Everything else · 2 more");
+    expect(drawnText(disclosure())).toBe("Everything else · 2 more");
     expect(disclosure()).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -492,5 +495,20 @@ describe("TapListForm: a lapsed session (Au7, D-155)", () => {
     renderForm();
 
     expect(carriedSince()).toEqual(["page"]);
+  });
+});
+
+describe("TapListForm: the legend", () => {
+  it("draws its dot and says a comma (#1639 A9)", () => {
+    renderForm();
+
+    const group = screen.getByRole("group", {
+      name: "Common in your climate, tap to add",
+    });
+    const legend = group.querySelector("legend");
+    expect(drawnText(legend)).toBe("Common in your climate · tap to add");
+    expect(legend?.querySelector("[aria-hidden='true']")).toHaveTextContent(
+      "Common in your climate · tap to add",
+    );
   });
 });

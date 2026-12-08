@@ -17,6 +17,7 @@ import {
   NotificationSettings,
 } from "../../src/modules/onboarding/components/Settings";
 import { PickedSubPage } from "../../src/modules/onboarding/components/SettingsSubPage";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * Settings › Account (ACC-7, ACC-8) and Settings › Notifications (ACC-11;
@@ -133,9 +134,11 @@ describe("AccountIndex (U1 Account)", () => {
         deletion={undefined}
       />,
     );
-    expect(screen.getByRole("link", { name: /^Email/u })).toHaveTextContent(
-      "maya@example.com · not confirmed yet",
-    );
+    // The dot is drawn, the comma said (#1639 A9).
+    const email = screen.getByRole("link", {
+      name: "Email maya@example.com, not confirmed yet Change",
+    });
+    expect(drawnText(email)).toContain("maya@example.com · not confirmed yet");
     expect(screen.getByRole("link", { name: /^Username/u })).toHaveTextContent(
       "Not picked",
     );

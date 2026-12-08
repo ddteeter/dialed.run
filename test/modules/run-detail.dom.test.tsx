@@ -70,7 +70,10 @@ describe("R: a run before its kit", () => {
     await renderWithRouter(detail(runSummary()));
 
     const strip = region("run-strip");
-    expect(strip).toHaveTextContent("Sat Aug 29 · 6:04 AM · File");
+    const when = within(strip).getByText("Sat Aug 29 · 6:04 AM · File");
+    // Each dot is drawn, a comma said (#1639 A10).
+    expect(when).toHaveAttribute("aria-hidden", "true");
+    expect(saidText(when.parentElement)).toBe("Sat Aug 29, 6:04 AM, File");
     expect(within(strip).getByText("6.2 mi")).toBeVisible();
     expect(within(strip).getByText("8:20 /mi")).toBeVisible();
     // Said in words: "8:20 /mi" is read as "slash m i".
@@ -105,11 +108,11 @@ describe("R: a run before its kit", () => {
     const strip = region("run-strip");
     expect(within(strip).queryByText(/\/mi/u)).toBeNull();
     expect(within(strip).queryByText(/per mile/u)).toBeNull();
-    // Not even an empty said half for a reader to land on: the one said
-    // half is the distance's.
+    // Not even an empty said half for a reader to land on: the said
+    // halves are the when line's and the distance's.
     expect(
       [...strip.querySelectorAll(".sr-only")].map((said) => said.textContent),
-    ).toStrictEqual(["0.0 miles"]);
+    ).toStrictEqual(["Sat Aug 29, 6:04 AM, File", "0.0 miles"]);
   });
 
   it("names a run entered by hand as the board does, and marks UTC when there is no zone", async () => {
@@ -118,8 +121,11 @@ describe("R: a run before its kit", () => {
     );
 
     // Never an unmarked UTC time (P2a-02).
-    expect(region("run-strip")).toHaveTextContent(
+    expect(drawnText(region("run-strip"))).toContain(
       "Sat Aug 29 · 11:04 AM UTC · By hand",
+    );
+    expect(saidText(region("run-strip"))).toContain(
+      "Sat Aug 29, 11:04 AM UTC, By hand",
     );
   });
 

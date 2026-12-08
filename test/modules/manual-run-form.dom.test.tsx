@@ -17,6 +17,7 @@ import {
   startedFrom,
 } from "../../src/modules/runs/components/ManualRunForm";
 import { SessionLapseAnswer } from "../../src/ui";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * Screen R2, the run you type in yourself.
@@ -65,6 +66,23 @@ function submitted(fake: ReturnType<typeof fakeSubmit>) {
   return fake.mock.calls[0]?.[0]?.data;
 }
 
+describe("ManualRunForm: Next", () => {
+  it("draws its dot and says a comma (#1639 A9)", async () => {
+    await renderWithRouter(
+      <ManualRunForm distanceUnit="km" submitRun={fakeSubmit()} />,
+    );
+
+    const next = screen.getByRole("button", { name: "Next, pick the outfit" });
+    expect(drawnText(next)).toContain("Next · pick the outfit");
+    expect(saidText(next)).not.toContain("·");
+    expect(
+      [...next.querySelectorAll("[aria-hidden='true']")].map(
+        (part) => part.textContent,
+      ),
+    ).toContain("Next · pick the outfit");
+  });
+});
+
 describe("ManualRunForm: what it sends", () => {
   it("converts minutes to seconds and kilometres to metres", async () => {
     // The labels are in input units and the keys are the schema's, on
@@ -85,7 +103,7 @@ describe("ManualRunForm: what it sends", () => {
     await user.clear(distance);
     await user.type(distance, "7.5");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -113,7 +131,7 @@ describe("ManualRunForm: what it sends", () => {
     await user.clear(distance);
     await user.type(distance, "5");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -135,7 +153,7 @@ describe("ManualRunForm: what it sends", () => {
     await user.clear(minutes);
     await user.type(minutes, "30.51");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -153,7 +171,7 @@ describe("ManualRunForm: what it sends", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -176,7 +194,7 @@ describe("ManualRunForm: what it sends", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -200,7 +218,7 @@ describe("ManualRunForm: what it sends", () => {
     expect(box).toHaveAttribute("name", "indoor");
     await user.click(screen.getByLabelText(/Indoor/));
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -247,7 +265,7 @@ describe("ManualRunForm: effort is optional", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -267,7 +285,7 @@ describe("ManualRunForm: effort is optional", () => {
     await fillValid(user);
     await user.selectOptions(screen.getByLabelText(/Effort/), "workout");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -290,7 +308,7 @@ describe("ManualRunForm: effort is optional", () => {
     await user.selectOptions(effort, "race");
     await user.selectOptions(effort, "");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -327,7 +345,7 @@ describe("ManualRunForm: after it lands", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -351,7 +369,7 @@ describe("ManualRunForm: after it lands", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
     await screen.findByRole("button", { name: /try again/i });
 
@@ -375,7 +393,7 @@ describe("ManualRunForm: what it refuses", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -394,7 +412,7 @@ describe("ManualRunForm: what it refuses", () => {
     // Years ahead of any clock this suite runs on.
     await user.type(screen.getByLabelText("Started"), "2999-08-15T07:30");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     expect(
@@ -422,7 +440,7 @@ describe("ManualRunForm: what it refuses", () => {
     await user.clear(minutes);
     await user.type(minutes, "0");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await waitFor(() => {
@@ -480,7 +498,7 @@ describe("ManualRunForm: what it refuses", () => {
     document.addEventListener("submit", watch);
     try {
       await user.click(
-        screen.getByRole("button", { name: "Next · pick the outfit" }),
+        screen.getByRole("button", { name: "Next, pick the outfit" }),
       );
     } finally {
       document.removeEventListener("submit", watch);
@@ -501,7 +519,7 @@ describe("ManualRunForm: what it refuses", () => {
     await user.clear(minutes);
     await user.type(minutes, "0");
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -521,7 +539,7 @@ describe("ManualRunForm: what it refuses", () => {
     );
     expect(
       screen
-        .getByRole("button", { name: "Next · pick the outfit" })
+        .getByRole("button", { name: "Next, pick the outfit" })
         .closest("form"),
     ).toHaveAttribute("novalidate");
   });
@@ -595,7 +613,7 @@ describe("ManualRunForm: a lapsed session (Au7, D-155)", () => {
 
     await fillValid(user);
     await user.click(
-      screen.getByRole("button", { name: "Next · pick the outfit" }),
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
 
     await screen.findByRole("heading", { name: "Log in" });

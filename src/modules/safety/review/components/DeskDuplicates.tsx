@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 
 import { counted } from "../../../../lib/counted";
-import { Bracketed, Mono } from "../../../../ui";
+import { Bracketed, dotted, Mono, Spoken } from "../../../../ui";
 import type { DuplicateVariant } from "../duplicates";
 import type { DuplicateGroup, DuplicatesReport } from "../duplicates-report";
 
@@ -71,18 +71,24 @@ export function DeskDuplicates({
  * takes the arrow's place (Round 46, 110a).
  */
 function HeaderCount({ report }: Readonly<{ report: DuplicatesReport }>) {
-  const names = `${counted(report.names, "name", "names")} `;
-  const rest = `${counted(report.groups.length, "probable product", "probable products")} · ${counted(report.pieces, "piece", "pieces")} affected`;
+  const names = counted(report.names, "name", "names");
+  const products = counted(
+    report.groups.length,
+    "probable product",
+    "probable products",
+  );
+  const pieces = `${counted(report.pieces, "piece", "pieces")} affected`;
+  // Each dot is drawn and said as a comma (#1639 A10).
   return (
     <Bracketed step="xs" className="text-muted">
       {report.groups.length === 0 ? (
-        `${names}· ${rest}`
+        <Spoken {...dotted(names, products, pieces)} />
       ) : (
         <>
-          {names}
+          {`${names} `}
           <span aria-hidden="true">→ </span>
           <span className="sr-only">become </span>
-          {rest}
+          <Spoken {...dotted(products, pieces)} />
         </>
       )}
     </Bracketed>

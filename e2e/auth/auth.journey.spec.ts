@@ -469,7 +469,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await hydrated(page);
   await page.getByLabel("Started").fill("2026-10-30T07:30");
   await page.context().clearCookies();
-  await page.getByRole("button", { name: "Next · pick the outfit" }).click();
+  await page.getByRole("button", { name: "Next, pick the outfit" }).click();
   await expect(page).toHaveURL(/\/auth\/login\?.*carried=run/u, {
     timeout: 15_000,
   });

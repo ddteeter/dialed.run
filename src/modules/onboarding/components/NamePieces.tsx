@@ -1,7 +1,7 @@
 import type { JSX, Ref } from "react";
 import { useId, useState } from "react";
 
-import { CHIP, Mono } from "../../../ui";
+import { CHIP, Dotted, Mono } from "../../../ui";
 import type { NameableItem, NamedResult, NamingOffer } from "../naming";
 import type { ShownName } from "../../../lib/contracts";
 import type { NameIdentity } from "../inputs";
@@ -205,7 +205,7 @@ function PieceRow({
             step="xs"
             className={isFinished ? "text-dialed-text" : "text-muted"}
           >
-            {subtitle}
+            <Dotted parts={subtitle} />
           </Mono>
         </div>
         {isNaming || isFinished ? undefined : (

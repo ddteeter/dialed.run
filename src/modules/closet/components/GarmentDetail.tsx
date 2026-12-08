@@ -17,6 +17,7 @@ import {
   Bracketed,
   COLUMN,
   ControlFailureBand,
+  Dot,
   FileWell,
   FormStatus,
   GarmentWords,
@@ -247,7 +248,8 @@ function ShopPage({
           <Bracketed step="xs">{parts.statement}</Bracketed>
           {parts.clause === undefined ? undefined : (
             <Mono step="xs">
-              {" · "}
+              {/* The dot is drawn, the comma said (#1639 A10). */}
+              <Dot />
               {parts.clause}
             </Mono>
           )}
@@ -281,9 +283,12 @@ function IdentityKicker({
       <Mono step="xs">
         <GarmentWords drawn={words} />
       </Mono>
+      {/* Each dot is drawn, a comma said (#1639 A10). */}
       {isGeneric ? (
         <>
-          <Mono step="xs"> · </Mono>
+          <Mono step="xs">
+            <Dot />
+          </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
             Generic
           </Bracketed>
@@ -291,7 +296,9 @@ function IdentityKicker({
       ) : undefined}
       {item.retired ? (
         <>
-          <Mono step="xs"> · </Mono>
+          <Mono step="xs">
+            <Dot />
+          </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
             {retiredLabel(item.retiredAt, zone)}
           </Bracketed>
@@ -382,7 +389,8 @@ function RecordLine({
           a screen reader the sentence. */}
       {verdicts > 0 ? (
         <>
-          {logged === undefined ? undefined : " · "}
+          {/* The dot is drawn, the comma said (#1639 A10). */}
+          {logged === undefined ? undefined : <Dot />}
           <span aria-hidden="true">{`${dialed}/${String(verdicts)} dialed`}</span>
           <span className="sr-only">{`${dialed} of ${runsLabel(verdicts)} dialed`}</span>
         </>
@@ -777,7 +785,8 @@ function CompositionSection({
         <p data-part="words" className="m-0 mt-2 text-body">
           {words.map(({ word, isLent }, index) => (
             <span key={word}>
-              {index > 0 ? " · " : undefined}
+              {/* The dot is drawn, the comma said (#1639 A10). */}
+              {index > 0 ? <Dot /> : undefined}
               <span className={isLent ? "text-quiet" : "text-ink"}>
                 {word}
                 {/* Grey is not the only channel (#1118): a lent word is

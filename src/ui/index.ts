@@ -51,6 +51,7 @@ export { Skeleton } from "./Skeleton";
 export { Drawn } from "./heard-once";
 export { GarmentWords } from "./GarmentWords";
 export { Spoken } from "./Spoken";
+export { Dot, Dotted, dotted } from "./dotted";
 export { StravaConsent } from "./StravaConsent";
 export {
   alsoDescribedBy,

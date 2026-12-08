@@ -105,10 +105,9 @@ test("an operator reads the Desk's duplicates report", async ({ page }) => {
     await expect(
       page.getByRole("heading", { name: "Duplicates", level: 1 }),
     ).toBeVisible();
+    // The dot is drawn and said as a comma (#1639 A10): the drawn half.
     await expect(
-      page.getByText(
-        /^\[\d+ names? → become \d+ probable products? · \d+ pieces? affected\]$/u,
-      ),
+      page.getByText(/^\d+ probable products? · \d+ pieces? affected$/u),
     ).toBeVisible();
     await expect(
       page.getByText(/^Nothing here does anything\./u),

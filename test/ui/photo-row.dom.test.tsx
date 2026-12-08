@@ -5,6 +5,7 @@ import type { Ref } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PhotoRow } from "../../src/ui/PhotoRow";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * A2's photos as thumbnails with the add box last (Round 56 · 249.2–.4):
@@ -186,17 +187,21 @@ describe("PhotoRow", () => {
 
   it("is a group named by its kicker, which counts against the cap (Round 57 · 252)", () => {
     render(<Host />);
-    expect(
-      screen.getByRole("group", { name: "Photos · 3 of 4" }),
-    ).toContainElement(screen.getByRole("list"));
-    expect(screen.getByText("Photos · 3 of 4")).toHaveClass(
-      "text-mono-xs",
-      "text-muted",
-    );
+    // Drawn with its dot, said with a comma (#1639 A9).
+    const group = screen.getByRole("group", { name: "Photos, 3 of 4" });
+    expect(group).toContainElement(screen.getByRole("list"));
+    const kicker = screen.getByText("Photos · 3 of 4");
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
+    expect(kicker.parentElement).toHaveClass("text-mono-xs", "text-muted");
+    expect(drawnText(kicker.parentElement)).toBe("Photos · 3 of 4");
+    expect(saidText(kicker.parentElement)).toBe("Photos, 3 of 4");
   });
 
   it("counts none as 0 of the cap", () => {
     render(<Host start={[]} max={4} />);
+    expect(
+      screen.getByRole("group", { name: "Photos, 0 of 4" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Photos · 0 of 4")).toBeInTheDocument();
   });
 

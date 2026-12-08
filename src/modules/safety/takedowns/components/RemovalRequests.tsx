@@ -6,6 +6,7 @@ import { z } from "zod";
 import { declineReasonField } from "../../rules/contracts";
 import {
   Bracketed,
+  dotted,
   FormElement,
   FormFailureBand,
   ListSection,
@@ -198,6 +199,8 @@ export function RemovalRequests({
     <>
       <ListSection
         title={`Removal requests · ${String(waiting)}`}
+        // The dot is drawn, never read aloud (#1126; #1639 A9).
+        said={`Removal requests, ${String(waiting)}`}
         items={remaining}
         hasCards
       >
@@ -372,7 +375,8 @@ function requestHeardId(requestId: string): string {
 
 /**
 The request's head as a screen reader hears it (D-150, #792): the drawn
-words in one line, with no brackets, as the queue row's head is heard.
+words in one line, with no brackets and a comma for each dot (#1639 A9),
+as the queue row's head is heard.
 */
 function requestHeard({
   subject,
@@ -381,12 +385,12 @@ function requestHeard({
 }: PendingTakedownRequest): string {
   const named =
     subject === undefined
-      ? "link"
-      : `${subject.subjectType} · ${shortId(subject.subjectId)}`;
-  const whose = owner === undefined ? "" : ` · @${owner}`;
+      ? ["link"]
+      : [subject.subjectType, shortId(subject.subjectId)];
+  const whose = owner === undefined ? [] : [`@${owner}`];
   const hold = holdState === undefined ? "" : ` ${SAID_HOLDS[holdState]}`;
   // #1128 (owner, 2026-12-03): the source is a phrase of its own.
-  return `${named}${whose}. From the takedown form.${hold}`;
+  return `${dotted(...named, ...whose).said}. From the takedown form.${hold}`;
 }
 
 /**

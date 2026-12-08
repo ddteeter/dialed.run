@@ -14,12 +14,14 @@ import { thermalOffsetSaid } from "../../../lib/contracts/measures";
 import {
   AUDIENCE_LABELS,
   ChoiceList,
+  dotted,
   FormErrorSummary,
   FormFailureBand,
   Icon,
   Mono,
   PICKED_AUDIENCES,
   SlowLabel,
+  Spoken,
   SubmitButton,
   useFormSubmit,
   useTappedSlow,
@@ -60,17 +62,18 @@ const DISTANCE_WORDS: Readonly<Record<DistanceUnit, string>> = {
  * reads them without opening it (round 38 #61b): "New runs shared ·
  * Counted in totals", with "private" or "public" (round 41 #86a) and "Not
  * counted" when those apply — the audience in the word files write
- * (`audienceWord`), which is the screen's word lowercased.
+ * (`audienceWord`), which is the screen's word lowercased. Said with a
+ * comma for its dot.
  */
 export function privacyRowValue(
   current: Pick<CurrentSettings, "defaultAudience" | "countInTotals">,
-): string {
+): { shown: string; said: string } {
   const share = audienceWord[current.defaultAudience];
   // Both halves say what they are about (owner, 2026-12-03, #1128).
   const totals = current.countInTotals
     ? "Counted in totals"
     : "Not counted in totals";
-  return `New runs ${share} · ${totals}`;
+  return dotted(`New runs ${share}`, totals);
 }
 
 /**
@@ -205,8 +208,12 @@ function SettingsGroup({
  * The Connections row states its value, as its neighbours do (R58·296):
  * "Strava · connected", or "Not connected".
  */
-function connectionsRowValue(isStravaConnected: boolean): string {
-  return isStravaConnected ? "Strava · connected" : "Not connected";
+function connectionsRowValue(isStravaConnected: boolean): ReactNode {
+  return isStravaConnected ? (
+    <Spoken {...dotted("Strava", "connected")} />
+  ) : (
+    "Not connected"
+  );
 }
 
 /**
@@ -269,9 +276,11 @@ export function SettingsIndex(
           params={{ section: "sign-in" }}
           label="Account"
           value={
-            username === undefined
-              ? "Email, password"
-              : `@${username} · email, password`
+            username === undefined ? (
+              "Email, password"
+            ) : (
+              <Spoken {...dotted(`@${username}`, "email, password")} />
+            )
           }
         />
 
@@ -293,7 +302,7 @@ export function SettingsIndex(
           to="/onboarding/settings/$section"
           params={{ section: "sharing" }}
           label="Privacy"
-          value={privacyRowValue(current)}
+          value={<Spoken {...privacyRowValue(current)} />}
           tag={isPrivacyReviewDue ? "Review" : undefined}
         />
         <SettingsRow
@@ -867,9 +876,11 @@ export function AccountIndex({
           params={{ section: "email" }}
           label="Email"
           value={
-            account.isVerified
-              ? account.email
-              : `${account.email} · not confirmed yet`
+            account.isVerified ? (
+              account.email
+            ) : (
+              <Spoken {...dotted(account.email, "not confirmed yet")} />
+            )
           }
           verb="Change"
         />

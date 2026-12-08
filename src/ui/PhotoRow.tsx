@@ -4,6 +4,7 @@ import type { JSX, Ref, RefObject } from "react";
 import { FieldMessage, inFlight, PendingLabel } from "./form";
 import { Mono } from "./Mono";
 import { PhotoViewer } from "./PhotoViewer";
+import { Spoken } from "./Spoken";
 import type { ViewedPhoto } from "./PhotoViewer";
 import { useFileDrop } from "./use-file-drop";
 import { messageIdFor } from "./use-form-submit";
@@ -55,6 +56,7 @@ export function PhotoRow({
   const [openAt, setOpenAt] = useState<number | undefined>();
   const kickerId = useId();
   const hintId = `${kickerId}-hint`;
+  const count = `${String(photos.length)} of ${String(max)}`;
 
   return (
     <div
@@ -63,7 +65,9 @@ export function PhotoRow({
       className="flex flex-col gap-2"
     >
       <Mono id={kickerId} step="xs" className="text-muted">
-        {`${kicker} · ${String(photos.length)} of ${String(max)}`}
+        {/* The dot is drawn, never read aloud: the group is "Photos,
+            0 of 4" (#1126; #1639 A9). */}
+        <Spoken shown={`${kicker} · ${count}`} said={`${kicker}, ${count}`} />
       </Mono>
       <ul
         role="list"

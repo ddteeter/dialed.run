@@ -263,9 +263,10 @@ describe("GarmentDetail: identity", () => {
       }),
     );
 
-    expect(part("identity").querySelector("p")).toHaveTextContent(
-      "Top · [Generic] · [Retired]",
-    );
+    // Each dot is drawn, a comma said (#1639 A10).
+    const kicker = part("identity").querySelector("p");
+    expect(drawnText(kicker)).toBe("Top · [Generic] · [Retired]");
+    expect(saidText(kicker)).toBe("Top, Generic, Retired");
   });
 
   it("dates the retired tag, month first, in the runner's zone", async () => {
@@ -284,9 +285,9 @@ describe("GarmentDetail: identity", () => {
           },
         }),
       );
-      expect(part("identity").querySelector("p")).toHaveTextContent(
-        "Top · [Retired Sep 13]",
-      );
+      const kicker = part("identity").querySelector("p");
+      expect(drawnText(kicker)).toBe("Top · [Retired Sep 13]");
+      expect(saidText(kicker)).toBe("Top, Retired Sep 13");
     } finally {
       zone.mockRestore();
     }
@@ -725,7 +726,7 @@ describe("GarmentDetail: stats", () => {
     const record = part("stats").firstElementChild;
     expect(drawnText(record)).toBe("1 km logged · 3/5 dialed");
     // One kilometre, said in the singular (#1581).
-    expect(saidText(record)).toBe("1 kilometre logged · 3 of 5 runs dialed");
+    expect(saidText(record)).toBe("1 kilometre logged, 3 of 5 runs dialed");
     expect(screen.getByText("3/5 dialed")).toHaveAttribute(
       "aria-hidden",
       "true",
@@ -868,6 +869,10 @@ describe("GarmentDetail: composition", () => {
     for (const said of drawn.querySelectorAll(".sr-only")) said.remove();
     expect(drawn.textContent).toBe(
       "heavyweight · merino · wind resistant · water resistant · hi-viz",
+    );
+    // Each dot is drawn, a comma said (#1639 A10).
+    expect(saidText(line)).toBe(
+      "heavyweight, from the page, merino, from the page, wind resistant, from the page, water resistant, from the page, hi-viz",
     );
     expect(line).toBeVisible();
   });

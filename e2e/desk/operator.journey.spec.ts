@@ -343,8 +343,9 @@ test("an operator opens the Desk and reads Today", async ({
       ink.getByRole("heading", { name: "Review", exact: true, level: 1 }),
     ).toBeVisible();
     // Round 44 #106: how the page stands, beside the heading, even at zero.
+    // Drawn with its dot, said with a comma (#1639 A10): the drawn half.
     await expect(
-      ink.getByText(/^\[\d+ waiting · \d+ decided today\]$/iu),
+      ink.getByText(/^\d+ waiting · \d+ decided today$/iu),
     ).toBeVisible();
     // R2-DESK-02: night is dark for everyone (T3), so a light-theme
     // operator's field takes the dark edge, `--hairline-2` (R55·179).
@@ -410,7 +411,7 @@ test("an operator opens the Desk and reads Today", async ({
     await page
       .locator('html[data-hydrated="true"]')
       .waitFor({ state: "attached" });
-    const standing = ink.getByText(/^\[\d+ waiting · \d+ decided today\]$/iu);
+    const standing = ink.getByText(/^\d+ waiting · \d+ decided today$/iu);
     await expect(standing).toBeVisible();
     const decided = Number(
       ((await standing.textContent()) ?? "")

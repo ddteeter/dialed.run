@@ -676,10 +676,13 @@ describe("VerdictForm: A3b, every garment's triple", () => {
     );
 
     await openSpecifics(user);
-    // "Anything specific?" is the board's question for this block.
-    expect(
-      screen.getByRole("heading", { name: "Anything specific? · optional" }),
-    ).toBeVisible();
+    // "Anything specific?" is the board's question for this block, its
+    // dot drawn and said as a comma (#1639 A9).
+    const question = screen.getByRole("heading", {
+      name: "Anything specific?, optional",
+    });
+    expect(question).toBeVisible();
+    expect(drawnText(question)).toBe("Anything specific? · optional");
     const groups = flagGroups();
     expect(groups).toHaveLength(2);
     // Legended with the garment, so a reader entering the group hears
@@ -705,7 +708,7 @@ describe("VerdictForm: A3b, every garment's triple", () => {
     await renderWithRouter(form({ entry: { items: [] } }));
 
     expect(
-      screen.getByRole("heading", { name: "Anything specific? · optional" }),
+      screen.getByRole("heading", { name: "Anything specific?, optional" }),
     ).toBeVisible();
     await openSpecifics(user);
     // `flagGroups()`, not every group on the screen: the verdict row is
@@ -1588,6 +1591,11 @@ describe("VerdictForm: what happens after saving", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /^Noted\. Houdini is now 3 of 5 in 41 to 50 degrees\.$/u,
     );
+    // Heard once, in the receipt's place: the region follows the drawn
+    // block, which is hidden while it says it (#1639 A11).
+    const receipt = sentence.closest("[data-slot='noted']");
+    expect(receipt).toHaveAttribute("aria-hidden", "true");
+    expect(receipt?.nextElementSibling).toBe(screen.getByRole("status"));
     expect(itemBandWearStat).toHaveBeenCalledWith({
       data: { itemId: "01JTEMA0000000000000000000", bandFloorC: 5 },
     });
@@ -2285,7 +2293,8 @@ describe("VerdictChips and A3b: the 32px chip (round 21)", () => {
     await renderWithRouter(form());
 
     let sheet = await openSpecifics(user);
-    expect(within(sheet).getByText("Optional")).toBeVisible();
+    // One fact, drawn once.
+    expect(within(sheet).getByText("Optional").getHTML()).toBe("Optional");
     await user.click(within(sheet).getByRole("button", { name: "Done" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -2293,7 +2302,11 @@ describe("VerdictChips and A3b: the 32px chip (round 21)", () => {
 
     await user.click(screen.getByRole("radio", { name: "A bit warm" }));
     sheet = await openSpecifics(user);
-    expect(within(sheet).getByText("A bit warm · optional")).toBeVisible();
+    const line = within(sheet).getByText("A bit warm · optional");
+    expect(line).toBeVisible();
+    // The dot is drawn, the comma said (#1639 A10).
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(saidText(line.parentElement)).toBe("A bit warm, optional");
     // A3b's tags are the same 32px chips, in the same seam-gapped row.
     const tag = within(sheet).getByRole("button", { name: "chafed" });
     expect(tag).toHaveClass("target-seam", "h-8");
@@ -2387,7 +2400,7 @@ describe("VerdictForm: effort from the watch (G5)", () => {
     const group = effortGroup();
     expect(group).not.toHaveTextContent("From your watch");
     expect(group).not.toHaveAttribute("aria-describedby");
-    expect(group).toHaveAccessibleName("Effort · optional");
+    expect(group).toHaveAccessibleName("Effort, optional");
     expect(
       within(group).getByRole("button", { name: "Steady" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -2440,7 +2453,11 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       );
     }
     expect(group).not.toHaveTextContent("From your watch");
-    expect(group).toHaveAccessibleName("Effort · optional");
+    // The dot is drawn and said as a comma (#1639 A9).
+    expect(group).toHaveAccessibleName("Effort, optional");
+    expect(drawnText(document.querySelector("#verdict-effort"))).toBe(
+      "Effort · optional",
+    );
     expect(group).toHaveTextContent(EFFORT_LINE);
   });
 
@@ -2804,7 +2821,10 @@ describe("VerdictForm: A3b at the desk is a push (Round 54 · 164.3)", () => {
     expect(title).toHaveClass("font-display", "text-title");
     // Rule 04: the page's h1 is the only one exposed; A3's is hidden under it.
     expect(screen.getAllByRole("heading", { level: 1 })).toStrictEqual([title]);
-    expect(within(page).getByText("A bit warm · optional")).toBeVisible();
+    const line = within(page).getByText("A bit warm · optional");
+    expect(line).toBeVisible();
+    // The dot is drawn, the comma said (#1639 A10).
+    expect(saidText(line.parentElement)).toBe("A bit warm, optional");
     expect(within(page).getByRole("group", { name: "Shell" })).toBeVisible();
     expect(within(page).getByRole("group", { name: "Cap" })).toBeVisible();
     for (const tag of entryTags) {

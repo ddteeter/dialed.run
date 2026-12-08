@@ -39,6 +39,24 @@ import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
 import { atWidth, expectBellEnding, withBell } from "./feed-fixtures";
 import { keepAsPicked } from "../photo-steps";
+import { drawnText, saidText } from "./spoken-text";
+
+const FROM_DRAWN = "Most likely · from feels 39° damp, Fri Aug 14";
+const FROM_SAID = "Most likely, from feels 39° damp, Fri Aug 14";
+
+/**
+ * The suggestion card's "Most likely · from …" line, found by what it
+ * draws: its dot is drawn and its comma said (#1639 A9), so its text
+ * holds both.
+ */
+function fromLine(): Promise<HTMLElement> {
+  return screen.findByText(
+    (_content, element) =>
+      element !== null &&
+      element.id !== "" &&
+      drawnText(element).startsWith("Most likely · from"),
+  );
+}
 
 /**
  * Any law 8b key (design 321). `expect.any` is typed `any`; `unknown`
@@ -743,9 +761,15 @@ describe("AttachKit: most likely", () => {
       attach({ prefillFor: () => Promise.resolve(candidate()) }),
     );
 
-    const card = await screen.findByText(
-      "Most likely · from feels 39° damp, Fri Aug 14",
-    );
+    const card = await fromLine();
+    // The dot is drawn, the comma said (#1639 A9).
+    expect(drawnText(card)).toBe(FROM_DRAWN);
+    expect(saidText(card)).toBe(FROM_SAID);
+    expect(
+      [...card.querySelectorAll("[aria-hidden='true']")].map(
+        (dot) => dot.textContent,
+      ),
+    ).toStrictEqual(["Most likely · from"]);
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "suggestion");
     expect(block).toContainElement(card);
@@ -772,9 +796,7 @@ describe("AttachKit: most likely", () => {
       }),
     );
 
-    expect(
-      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
-    ).toBeVisible();
+    expect(drawnText(await fromLine())).toBe(FROM_DRAWN);
   });
 
   it("dates a suggested kit's run with no zone of its own in its runner's (#1578)", async () => {
@@ -803,9 +825,7 @@ describe("AttachKit: most likely", () => {
       }),
     );
 
-    expect(
-      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
-    ).toBeVisible();
+    expect(drawnText(await fromLine())).toBe(FROM_DRAWN);
   });
 
   it("leaves out a suggested piece the closet no longer has", async () => {
@@ -817,7 +837,7 @@ describe("AttachKit: most likely", () => {
       }),
     );
 
-    await screen.findByText(/Most likely · from/);
+    await fromLine();
     expect(
       within(region("most-likely"))
         .getAllByRole("listitem")
@@ -848,20 +868,16 @@ describe("AttachKit: most likely", () => {
     const change = await screen.findByRole("button", { name: "Change" });
     expect(change).toHaveTextContent(/^Change$/u);
     expect(change.querySelector(".sr-only")).toBeNull();
-    const from = screen.getByText(/Most likely · from/);
+    const from = await fromLine();
     expect(change).toHaveAttribute("aria-describedby", from.id);
-    expect(change).toHaveAccessibleDescription(
-      "Most likely · from feels 39° damp, Fri Aug 14",
-    );
+    expect(change).toHaveAccessibleDescription(FROM_SAID);
     // That's it, the card's primary, is described by the same line
     // (#1125): heard alone it did not say what it takes.
     const accept = screen.getByRole("button", { name: "That’s it" });
     expect(accept).toHaveTextContent(/^That’s it$/u);
     expect(accept).toHaveClass("bg-ink", ...INK_HOVER_CLASS.split(" "));
     expect(accept).toHaveAttribute("aria-describedby", from.id);
-    expect(accept).toHaveAccessibleDescription(
-      "Most likely · from feels 39° damp, Fri Aug 14",
-    );
+    expect(accept).toHaveAccessibleDescription(FROM_SAID);
     await user.click(change);
     expect(screen.getByText("6.2 mi · 41°F damp · 1 piece")).toBeVisible();
   });
@@ -941,14 +957,19 @@ describe("AttachKit: the closet picker", () => {
     // Each category's count line is an h3 under "From the closet" (#1127,
     // the owner's call: no visual change), so a reader moves by heading
     // from one category to the next instead of walking every tile.
-    expect(
-      within(list)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toStrictEqual(["Tops · 2 of 3 match", "Bottoms · 1 of 1 match"]);
+    // Drawn with its dot, said with a comma (#1639 A9).
+    const headings = within(list).getAllByRole("heading", { level: 3 });
+    expect(headings.map((heading) => drawnText(heading))).toStrictEqual([
+      "Tops · 2 of 3 match",
+      "Bottoms · 1 of 1 match",
+    ]);
+    expect(headings.map((heading) => saidText(heading))).toStrictEqual([
+      "Tops, 2 of 3 match",
+      "Bottoms, 1 of 1 match",
+    ]);
     const tops = within(list).getByRole("heading", {
       level: 3,
-      name: "Tops · 2 of 3 match",
+      name: "Tops, 2 of 3 match",
     });
     expect(tops).toHaveClass("m-0", "font-normal");
     expect(tops.firstElementChild).toHaveClass(...MONO_CLASS.xs.split(" "));
@@ -993,6 +1014,9 @@ describe("AttachKit: the closet picker", () => {
     expect(filter).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Singlet" })).toBeVisible();
     expect(screen.getByText("Tops · 3")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Tops, 3" }),
+    ).toBeVisible();
     expect(
       screen.getByText("Showing 5 of 5", { selector: ".text-muted" }),
     ).toBeVisible();
@@ -1847,7 +1871,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     // Round 57 · 253 (#669): no dashed well, so no drop title, and the
     // well's hint is the row's line until a photo is held. 252 (#668):
     // the kicker counts against the cap.
-    const row = screen.getByRole("group", { name: "Photos · 0 of 4" });
+    const row = screen.getByRole("group", { name: "Photos, 0 of 4" });
     expect(row).toContainElement(addBox());
     expect(photoInput()).toHaveAccessibleName("Add photo");
     expect(photoInput()).toHaveAccessibleDescription(
@@ -2754,9 +2778,7 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
     await waitFor(() => {
       expect(prefillFor).toHaveBeenCalledWith({ data: { runId: "01RUN" } });
     });
-    expect(
-      await screen.findByText("Most likely · from feels 39° damp, Fri Aug 14"),
-    ).toBeVisible();
+    expect(drawnText(await fromLine())).toBe(FROM_DRAWN);
     // And it stops asking: the weather is in.
     await vi.advanceTimersByTimeAsync(30_000);
     expect(contextFor).toHaveBeenCalledTimes(2);

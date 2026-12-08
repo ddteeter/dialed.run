@@ -9,14 +9,14 @@ import { SECONDARY_PILL } from "../../src/ui";
 const tights: NameableItem = {
   itemId: "running-tights",
   label: "Running tights",
-  subtitle: "Bottom · Generic",
+  subtitle: ["Bottom", "Generic"],
   shown: { brand: "Plain", name: "Running tights" },
 };
 
 const shell: NameableItem = {
   itemId: "rain-shell",
   label: "Rain shell",
-  subtitle: "Top · Generic",
+  subtitle: ["Top", "Generic"],
   shown: { brand: "Plain", name: "Rain shell" },
 };
 
