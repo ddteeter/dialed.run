@@ -1,6 +1,5 @@
 document
 main
-status
 link, Back to feed
 heading, Your run, level 1
 link, Notifications, # new
@@ -8,7 +7,7 @@ link, Notifications, # new
 end of link, Notifications, # new
 Seen by
 Private
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
 link, You didn’t log a verdict for this run. Add one? Did it work?
@@ -25,6 +24,7 @@ Generic
 long-sleeve crew
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 link, Change pieces
 Yours
 button, Delete this entry

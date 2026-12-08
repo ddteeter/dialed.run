@@ -10,9 +10,6 @@ paragraph
 #.# miles
 end of paragraph
 heading, Did it work?, level 1
-status
-Noted. Logged. No weather came with this run, so no temperature record moved.
-end of status
 radiogroup, Did it work?
 radio, Way cold, not checked, disabled, position 1, set size 5
 Way cold
@@ -25,16 +22,16 @@ A bit warm
 radio, Way warm, not checked, disabled, position 5, set size 5
 Way warm
 end of radiogroup, Did it work?
-heading, Anything specific? · optional, level 2
-Anything specific? · optional
-end of heading, Anything specific? · optional, level 2
+heading, Anything specific?, optional, level 2
+Anything specific?, optional
+end of heading, Anything specific?, optional, level 2
 button, cold first mile, disabled, not pressed
 button, cold throughout, disabled, not pressed
 button, overheated late, disabled, not pressed
 button, sleeves damp, disabled, not pressed
 button, chafed, disabled, not pressed
-group, Effort · optional
-Effort · optional
+group, Effort, optional
+Effort, optional
 button, Easy, disabled, not pressed
 button, Steady, disabled, not pressed
 button, Workout, disabled, not pressed
@@ -42,11 +39,10 @@ button, Race, disabled, not pressed
 paragraph
 You run warmer the harder you go. Next time, the Call allows for it.
 end of paragraph
-end of group, Effort · optional
-Noted
-paragraph
-Logged. No weather came with this run, so no temperature record moved.
-end of paragraph
+end of group, Effort, optional
+status
+Noted. Logged. No weather came with this run, so no temperature record moved.
+end of status
 end of form
 end of main
 navigation, Main

@@ -9,14 +9,14 @@ import { SECONDARY_PILL } from "../../src/ui";
 const tights: NameableItem = {
   itemId: "running-tights",
   label: "Running tights",
-  subtitle: "Bottom · Generic",
+  subtitle: ["Bottom", "Generic"],
   shown: { brand: "Plain", name: "Running tights" },
 };
 
 const shell: NameableItem = {
   itemId: "rain-shell",
   label: "Rain shell",
-  subtitle: "Top · Generic",
+  subtitle: ["Top", "Generic"],
   shown: { brand: "Plain", name: "Rain shell" },
 };
 
@@ -77,7 +77,11 @@ describe("PasteFirst (P2.5, Design 390.5, Round 67)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add by hand" }));
     expect(screen.getByText("Running tights")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add by hand" })).toBeNull();
-    const kicker = screen.getByText("Or name them");
+    // A heading, so moving by heading reaches the second way in (#1638 A58).
+    const kicker = screen.getByRole("heading", {
+      level: 2,
+      name: "Or name them",
+    });
     // The first piece's, not the last's.
     const nameIt = within(
       screen.getByText("Running tights").closest("li") ?? document.body,

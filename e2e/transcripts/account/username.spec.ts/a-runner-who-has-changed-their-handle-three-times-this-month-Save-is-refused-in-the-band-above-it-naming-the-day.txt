@@ -36,8 +36,6 @@ Username
 textbox, Username, cap_fourth, # to # letters, numbers or underscores. It's on everything you share.
 # to # letters, numbers or underscores.
 It's on everything you share.
-Not changed
-You've changed your handle # times in # days. You can change it again on :day, :month #.
 button, Save
 Save
 end of button, Save

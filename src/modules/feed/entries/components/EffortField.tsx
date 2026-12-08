@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { effortSchema } from "../../../../lib/contracts";
 import type { Effort } from "../../../../lib/contracts";
-import { Mono } from "../../../../ui";
+import { Mono, Spoken } from "../../../../ui";
 import type { RunEffort } from "../entries";
 import { ChipToggle } from "./VerdictChips";
 
@@ -73,7 +73,13 @@ export function EffortField({
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <span id={LABEL_ID}>
           <Mono step="xs" className="text-muted">
-            {watchRpe === undefined ? "Effort · optional" : "Effort"}
+            {/* The dot is drawn, never read aloud (#1126): "Effort,
+                optional" (#1639 A9). */}
+            {watchRpe === undefined ? (
+              <Spoken shown="Effort · optional" said="Effort, optional" />
+            ) : (
+              "Effort"
+            )}
           </Mono>
         </span>
         {watchRpe === undefined ? undefined : (

@@ -13,6 +13,7 @@ import {
   stravaConsentText,
 } from "../../src/lib/copy";
 import { StravaConsent } from "../../src/ui";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { expectConsentBeforeButton } from "./strava-consent";
 
 /**
@@ -47,8 +48,12 @@ describe("StravaConsent", () => {
 
     const block = document.querySelector("[data-slot='strava-consent']");
     expect(
-      [...(block?.querySelectorAll("p") ?? [])].map((p) => p.textContent),
+      [...(block?.querySelectorAll("p") ?? [])].map((p) => drawnText(p)),
     ).toEqual(STRAVA_CONSENT.map((paragraph) => stravaConsentText(paragraph)));
+    // Strava's path is drawn with "›" and said with "then" (#1639 A20).
+    expect(saidText(block?.querySelectorAll("p")[2])).toBe(
+      "To stop: Disconnect in Settings, or remove dialed.run under Strava, then Settings, then My Apps. Either deletes what we hold from Strava, apart from what we need to finish disconnecting, and we email you to confirm it.",
+    );
   });
 
   it("runs each lead-in in, semibold, at the paragraph's own size (round 39 #66)", async () => {

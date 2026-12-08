@@ -24,16 +24,14 @@ link, Notifications, # new
 button, Log a run
 end of banner
 main
-status
-Pieces saved.
-end of status
 link, Back to feed
 heading, Your run, level 1
 Seen by
 Shared
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 A bit cold
 # degrees, clear
 link, Weather data provided by Visual Crossing
@@ -46,6 +44,9 @@ Janji Wind shell
 Top
 end of listitem, level 1, position 1, set size 1
 end of list
+status
+Pieces saved.
+end of status
 link, Change pieces
 list, Tags
 listitem, level 1, position 1, set size 1

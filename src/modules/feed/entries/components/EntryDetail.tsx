@@ -143,7 +143,6 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
 
   return (
     <div className={`${COLUMN} flex flex-col gap-4 px-5 pt-6 wide:px-0`}>
-      <FormStatus>{status}</FormStatus>
       <div className="flex items-center gap-3">
         <BackToFeed />
         <h1 className="m-0 min-w-0 flex-1 font-display text-heading wrap-anywhere">
@@ -196,6 +195,11 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
       {/* YOURS follows the kit on your own entry with no tags: Useful
           and Report are other runners' (R58·284). */}
       <Kit items={entry.items} isYoursNext={isOwn && tags.length === 0} />
+
+      {/* The screen's region, where "Pieces saved." is drawn: after the
+          kit it is about, so reading down it is heard there and not
+          before the h1 (#1639 A11, owner 2026-12-08). */}
+      <FormStatus>{status}</FormStatus>
 
       {isOwn ? (
         <KitFoot entryId={entryId} isSaved={props.piecesSaved === true} />
@@ -285,10 +289,12 @@ function RunStrip({
       className="flex flex-col gap-2 border-b border-hairline pb-4"
     >
       <Mono step="xs" className="text-muted">
-        {runWhenLabel(
-          entry.startedAt,
-          runZoneOf(entry.conditions?.timeZone, entry.runnerZone),
-        )}
+        <Spoken
+          {...runWhenLabel(
+            entry.startedAt,
+            runZoneOf(entry.conditions?.timeZone, entry.runnerZone),
+          )}
+        />
       </Mono>
       <div className="flex flex-wrap items-baseline gap-3">
         {/* Drawn as "8.2mi", said "8.2 miles" (round 52 #158). */}

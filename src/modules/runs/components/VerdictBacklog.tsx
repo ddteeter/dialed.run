@@ -12,6 +12,7 @@ import {
   ACTION_HOVER_CLASS,
   Bracketed,
   classifyFailure,
+  dotted,
   ControlFailureBand,
   Mono,
   MONO_CLASS,
@@ -225,7 +226,9 @@ function OutfitCell({
           than leaving Pick on its own to explain itself. */}
       {suggestion === undefined ? (
         <span className="shrink-0 text-small text-quiet">
-          No usual kit here ·
+          {/* The dot is drawn, not said: Pick is its own stop after it
+              (#1639 A10). */}
+          No usual kit here <span aria-hidden="true">·</span>
         </span>
       ) : (
         <>
@@ -557,7 +560,10 @@ export function VerdictBacklog({
           <h1 className="m-0 font-display text-display uppercase">Verdicts</h1>
           {current === undefined ? undefined : (
             <Mono step="sm" className="text-muted">
-              {rows.length} need one · oldest first
+              {/* The dot is drawn, the comma said (#1639 A10). */}
+              <Spoken
+                {...dotted(`${String(rows.length)} need one`, "oldest first")}
+              />
             </Mono>
           )}
         </div>

@@ -20,9 +20,10 @@ export interface NameableItem {
   /**
    * `TOP · GENERIC`, the Z language verbatim. Design §AC rule Q5: a named
    * row's subtitle becomes the product's type; until then it says what the
-   * category is and that nothing more is known.
+   * category is and that nothing more is known. Its facts, which `Dotted`
+   * draws with the dot and says with a comma (#1639 A10).
    */
-  subtitle: string;
+  subtitle: readonly string[];
   /**
   The brand and name as stored, which a naming is held to (#1407).
   */
@@ -73,7 +74,7 @@ export async function namingOffer(
 }
 
 /**
- * The Z language verbatim — `categoryLabel + " · GENERIC"`.
+ * The Z language verbatim — `categoryLabel + " · GENERIC"`, as its facts.
  *
  * One function because two places say it: the offer list, and a row that
  * has not been named. A row must read identically wherever it appears, and
@@ -82,8 +83,10 @@ export async function namingOffer(
  * Normal case because it renders in mono, which uppercases in CSS and
  * leaves the accessible name readable.
  */
-function genericSubtitle(category: WardrobeItemRow["category"]): string {
-  return `${garmentCategoryLabels[category]} · Generic`;
+function genericSubtitle(
+  category: WardrobeItemRow["category"],
+): readonly string[] {
+  return [garmentCategoryLabels[category], "Generic"];
 }
 
 function toNameable(view: ClosetItemView): NameableItem {
@@ -109,7 +112,10 @@ function toNameable(view: ClosetItemView): NameableItem {
  */
 export interface NamedResult {
   label: string;
-  subtitle: string;
+  /**
+  Its facts, drawn with a dot and said with a comma (#1639 A10).
+  */
+  subtitle: readonly string[];
   isNamed: boolean;
   /**
   The brand and name the piece now has, which its next naming holds.
@@ -143,11 +149,11 @@ function namedLines(row: WardrobeItemRow): Omit<NamedResult, "shown"> {
     };
   }
   if (row.productId === null && isTapListPlaceholder(row)) {
-    return { label: row.name, subtitle: `${brand} · No model`, isNamed: false };
+    return { label: row.name, subtitle: [brand, "No model"], isNamed: false };
   }
   return {
     label: `${brand} ${row.name}`,
-    subtitle: `${garmentCategoryLabels[row.category]} · Matched`,
+    subtitle: [garmentCategoryLabels[row.category], "Matched"],
     isNamed: true,
   };
 }

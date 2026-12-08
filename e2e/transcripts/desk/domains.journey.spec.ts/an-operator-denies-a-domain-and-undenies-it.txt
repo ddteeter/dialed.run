@@ -74,17 +74,17 @@ end of paragraph
 status
 shop.journey-deny.example undenied.
 end of status
-heading, Denied · #, level 2
-Denied · #
-end of heading, Denied · #, level 2
-list, Denied · #
+heading, Denied, #, level 2
+Denied, #
+end of heading, Denied, #, level 2
+list, Denied, #
 listitem, level 1, position 1, set size 31
 adf.ly
 button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 1, set size 31
 listitem, level 1, position 2, set size 31
 anon.to
@@ -92,7 +92,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 2, set size 31
 listitem, level 1, position 3, set size 31
 bit.ly
@@ -100,7 +100,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 3, set size 31
 listitem, level 1, position 4, set size 31
 bitly.com
@@ -108,7 +108,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 4, set size 31
 listitem, level 1, position 5, set size 31
 bl.ink
@@ -116,7 +116,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 5, set size 31
 listitem, level 1, position 6, set size 31
 buff.ly
@@ -124,7 +124,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 6, set size 31
 listitem, level 1, position 7, set size 31
 cutt.ly
@@ -132,7 +132,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 7, set size 31
 listitem, level 1, position 8, set size 31
 dereferer.org
@@ -140,7 +140,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 8, set size 31
 listitem, level 1, position 9, set size 31
 fb.me
@@ -148,7 +148,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 9, set size 31
 listitem, level 1, position 10, set size 31
 goo.gl
@@ -156,7 +156,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 10, set size 31
 listitem, level 1, position 11, set size 31
 href.li
@@ -164,7 +164,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 11, set size 31
 listitem, level 1, position 12, set size 31
 is.gd
@@ -172,7 +172,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 12, set size 31
 listitem, level 1, position 13, set size 31
 l.facebook.com
@@ -180,7 +180,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 13, set size 31
 listitem, level 1, position 14, set size 31
 l.instagram.com
@@ -188,7 +188,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 14, set size 31
 listitem, level 1, position 15, set size 31
 l.messenger.com
@@ -196,7 +196,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 15, set size 31
 listitem, level 1, position 16, set size 31
 lm.facebook.com
@@ -204,7 +204,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 16, set size 31
 listitem, level 1, position 17, set size 31
 lnkd.in
@@ -212,7 +212,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 17, set size 31
 listitem, level 1, position 18, set size 31
 nullrefer.com
@@ -220,7 +220,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 18, set size 31
 listitem, level 1, position 19, set size 31
 out.reddit.com
@@ -228,7 +228,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link redirector (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 19, set size 31
 listitem, level 1, position 20, set size 31
 ow.ly
@@ -236,7 +236,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 20, set size 31
 listitem, level 1, position 21, set size 31
 qr.ae
@@ -244,7 +244,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 21, set size 31
 listitem, level 1, position 22, set size 31
 rb.gy
@@ -252,7 +252,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 22, set size 31
 listitem, level 1, position 23, set size 31
 rebrand.ly
@@ -260,7 +260,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 23, set size 31
 listitem, level 1, position 24, set size 31
 s.id
@@ -268,7 +268,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 24, set size 31
 listitem, level 1, position 25, set size 31
 shorte.st
@@ -276,7 +276,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 25, set size 31
 listitem, level 1, position 26, set size 31
 shorturl.at
@@ -284,7 +284,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 26, set size 31
 listitem, level 1, position 27, set size 31
 t.co
@@ -292,7 +292,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 27, set size 31
 listitem, level 1, position 28, set size 31
 t.ly
@@ -300,7 +300,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 28, set size 31
 listitem, level 1, position 29, set size 31
 tiny.cc
@@ -308,7 +308,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 29, set size 31
 listitem, level 1, position 30, set size 31
 tinyurl.com
@@ -316,7 +316,7 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 30, set size 31
 listitem, level 1, position 31, set size 31
 v.gd
@@ -324,9 +324,9 @@ button, Undeny
 Undeny
 end of button, Undeny
 link shortener (R-#)
-Denied :month # · seed
+Denied :month #, seed
 end of listitem, level 1, position 31, set size 31
-end of list, Denied · #
+end of list, Denied, #
 end of region, Denied domains
 end of main
 end of document

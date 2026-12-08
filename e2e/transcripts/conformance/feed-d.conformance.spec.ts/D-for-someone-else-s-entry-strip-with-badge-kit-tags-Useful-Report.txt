@@ -1,14 +1,14 @@
 document
 main
-status
 link, Back to feed
 heading, @d_runner_#, level 1
 @d_runner_#
 end of heading, @d_runner_#, level 1
 link, Notifications
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 A bit warm
 # degrees, clear
 link, Weather data provided by Visual Crossing
@@ -22,6 +22,7 @@ Generic
 long-sleeve crew
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 list, Tags
 listitem, level 1, position 1, set size 2
 chafed

@@ -86,13 +86,14 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     await page.goto(`/closet/${piece.itemId}`);
     await hydrated(page);
     const line = page.locator("[data-part='shop-page'] p");
-    await expect(line).toContainText(
-      "[Specs from patagonia.com] · Grey values are from the page",
-    );
-    // #1118: said without naming the grey, which a listener cannot see.
-    await expect(line.locator(".sr-only")).toHaveText(
+    await expect(line).toContainText("[Specs from patagonia.com] · ");
+    await expect(line).toContainText("Grey values are from the page");
+    // #1118: said without naming the grey, which a listener cannot see;
+    // its dot said as a comma (#1639 A10).
+    await expect(line.locator(".sr-only")).toHaveText([
+      /^,\s*$/u,
       "Some values are from the page",
-    );
+    ]);
     // The fabric the page lent is grey; the runner's own weight stays ink.
     await expect(
       page

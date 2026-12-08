@@ -923,7 +923,9 @@ function SuggestionCard({
       className="flex flex-col gap-3 rounded-card bg-hi-viz p-4 text-accent-ink"
     >
       <Mono step="xs" id={fromId}>
-        Most likely · from {from},{" "}
+        {/* The dot is drawn, the comma said: That's it and Change are
+            described "Most likely, from …" (#1639 A9). */}
+        <Spoken shown="Most likely · from" said="Most likely, from" /> {from},{" "}
         {runDayOf(
           suggestion.startedAt,
           suggestion.conditions.timeZone,

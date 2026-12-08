@@ -77,7 +77,7 @@ paragraph
 The typefaces you read everything in.
 end of paragraph
 group
-Read the licence text
+Read the licence text, Projects under the SIL Open Font License #.#
 paragraph
 SIL OPEN FONT LICENSE Version #.# - # :month #
 end of paragraph
@@ -158,7 +158,7 @@ region, Projects under the MIT License
 heading, Projects under the MIT License, level 2
 # packages
 group
-Read the MIT licence
+Read the MIT licence, Projects under the MIT License
 paragraph
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 end of paragraph
@@ -798,7 +798,7 @@ region, Projects under the BSD #-Clause License
 heading, Projects under the BSD #-Clause License, level 2
 # packages
 group
-Read the BSD-#-Clause licence
+Read the BSD-#-Clause licence, Projects under the BSD #-Clause License
 paragraph
 All rights reserved.
 end of paragraph
@@ -838,7 +838,7 @@ region, Projects under the Apache License #.#
 heading, Projects under the Apache License #.#, level 2
 # packages
 group
-Read the Apache #.# licence
+Read the Apache #.# licence, Projects under the Apache License #.#
 paragraph
 Version #.#, :month # http://www.apache.org/licenses/
 end of paragraph
@@ -958,7 +958,7 @@ region, Projects under the Mozilla Public License #.#
 heading, Projects under the Mozilla Public License #.#, level 2
 # packages
 group
-Read the MPL-#.# licence
+Read the MPL-#.# licence, Projects under the Mozilla Public License #.#
 paragraph
 #. Definitions
 end of paragraph
@@ -1231,7 +1231,7 @@ region, Projects under the FIT Protocol License Agreement
 heading, Projects under the FIT Protocol License Agreement, level 2
 # package
 group
-Read the licence text
+Read the licence text, Projects under the FIT Protocol License Agreement
 paragraph
 This Flexible and Interoperable Data Transfer (FIT) Protocol License Agreement (this "Agreement") is a binding agreement between Garmin International, Inc. and its affiliates (collectively, "Garmin") and the person or entity using the Licensed Technology (each, a "Licensee" or "you"). As used in this Agreement, the "Licensed Technology" means Garmin's Flexible and Interoperable Data Transfer ("FIT") software development kit ("SDK") that includes documentation describing the FIT protocol and related source code files.
 end of paragraph
@@ -1395,7 +1395,7 @@ region, Projects under the Blue Oak Model License #.#.#
 heading, Projects under the Blue Oak Model License #.#.#, level 2
 # package
 group
-Read the BlueOak-#.#.# licence
+Read the BlueOak-#.#.# licence, Projects under the Blue Oak Model License #.#.#
 paragraph
 Version #.#.#
 end of paragraph
@@ -1460,7 +1460,7 @@ region, Projects under the BSD #-Clause License
 heading, Projects under the BSD #-Clause License, level 2
 # package
 group
-Read the BSD-#-Clause licence
+Read the BSD-#-Clause licence, Projects under the BSD #-Clause License
 paragraph
 All rights reserved.
 end of paragraph
@@ -1492,7 +1492,7 @@ region, Projects under the ISC License
 heading, Projects under the ISC License, level 2
 # package
 group
-Read the ISC licence
+Read the ISC licence, Projects under the ISC License
 paragraph
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 end of paragraph

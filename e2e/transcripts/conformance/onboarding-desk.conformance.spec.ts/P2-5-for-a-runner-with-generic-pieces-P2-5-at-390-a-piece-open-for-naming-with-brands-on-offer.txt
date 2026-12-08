@@ -3,7 +3,7 @@ banner
 dialed.run
 end of banner
 main
-Step # of # · Optional
+Step # of #, Optional
 heading, What do you run in?, level 1
 form
 status
@@ -17,14 +17,16 @@ button, Read links
 Read links
 end of button, Read links
 end of form
+heading, Or name them, level 2
 Or name them
+end of heading, Or name them, level 2
 paragraph
 Name those. A category can’t remember — a product can.
 end of paragraph
 list
 listitem, level 1, position 1, set size 2
 Merino base layer
-Top · Generic
+Top, Generic
 form
 status
 Brand
@@ -33,7 +35,7 @@ group, Suggested brands
 button, Smartwool, not pressed
 end of group, Suggested brands
 Model
-textbox, Model
+textbox, Model, Brand alone is enough.
 button, Save
 Save
 end of button, Save
@@ -42,7 +44,7 @@ end of form
 end of listitem, level 1, position 1, set size 2
 listitem, level 1, position 2, set size 2
 Running tights
-Bottom · Generic
+Bottom, Generic
 button, Name it, Running tights
 end of listitem, level 1, position 2, set size 2
 end of list

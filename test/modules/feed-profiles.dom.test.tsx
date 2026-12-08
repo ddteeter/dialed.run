@@ -551,7 +551,9 @@ describe("OwnProfile (G): past day one", () => {
       "41° · Overcast\u{A0}· A bit cold\u{A0}· 8.2 mi",
     );
     // The dots are drawn, not said.
-    expect(saidText(meta)).toBe("41 degrees, OvercastA bit cold8.2 miles");
+    expect(saidText(meta)).toBe(
+      "41 degrees, OvercastVerdict: A bit cold8.2 miles",
+    );
     expect(meta?.firstElementChild).toHaveClass("text-mono-sm", "text-quiet");
     expect(within(row).getByText("A bit cold")).toHaveClass(
       "font-semibold",
@@ -1340,6 +1342,18 @@ describe("RunnerSearch", () => {
     // once (the owner's rule, 2026-12-03).
     expect(drawn).toHaveAttribute("aria-hidden", "true");
     expect(drawn.closest("p")).toHaveClass("m-0", "text-body", "text-quiet");
+    // Heard in reading order: the region follows the field it answers,
+    // not the top of the screen (#1639 A11).
+    expect(
+      box.compareDocumentPosition(screen.getByRole("status")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("heading", { level: 1 })
+        .compareDocumentPosition(screen.getByRole("status")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // The region moves on to "Searching" while the old answer still
     // shows, so the paragraph is the only place it is, and is heard again.

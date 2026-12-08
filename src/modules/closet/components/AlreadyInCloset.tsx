@@ -11,7 +11,7 @@ import {
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { worksAtForms } from "../../../lib/contracts/measures";
-import { GarmentWords, Mono, RailCard, Spoken } from "../../../ui";
+import { Dot, dotted, GarmentWords, Mono, RailCard, Spoken } from "../../../ui";
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
@@ -60,7 +60,8 @@ function RecordLine({
   // defined for the rest of the function, so `summary.dialedCount` below
   // needs no `?.` of its own.
   if (summary === undefined || summary.verdictCount === 0) {
-    return <>{`${worn} · No verdict yet`}</>;
+    // The dot is drawn, the comma said (#1639 A10).
+    return <Spoken {...dotted(worn, "No verdict yet")} />;
   }
   const dialed = String(summary.dialedCount);
   const range =
@@ -69,7 +70,8 @@ function RecordLine({
       : worksAtForms(view.tempRange, tempUnit);
   return (
     <>
-      {`${worn} · `}
+      {worn}
+      <Dot />
       <span aria-hidden="true">
         {`${dialed}/${String(summary.verdictCount)} dialed`}
       </span>

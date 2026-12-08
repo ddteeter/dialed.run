@@ -301,7 +301,13 @@ function GroupSection({
         </p>
       )}
       {group.text === undefined ? undefined : (
-        <TextDisclosure label={readLabel(group)} text={group.text} />
+        // Described by the group's h2, so three "Read the licence text"s
+        // say which licence each opens, with no new words (#1639 A19).
+        <TextDisclosure
+          label={readLabel(group)}
+          describedBy={group.id}
+          text={group.text}
+        />
       )}
       {/* R61·331: no "Projects" heading of its own. The group's h2 says
           it ("Projects under the MIT License"), so each link is named by
@@ -448,9 +454,14 @@ function PieceName({ piece }: Readonly<{ piece: OpenSourcePiece }>) {
 function TextDisclosure({
   label,
   of,
+  describedBy,
   text,
 }: Readonly<{
   label: string;
+  /**
+  The id of the heading a group's disclosure is read with.
+  */
+  describedBy?: string | undefined;
   /**
    * The package a row's Notice or Licence belongs to, said after the word
    * so a list of summaries is not a hundred "Licence"s. The drawn word
@@ -463,6 +474,7 @@ function TextDisclosure({
     <details className="group">
       <summary
         aria-label={of === undefined ? undefined : `${label}: ${of}`}
+        aria-describedby={describedBy}
         className="target-line inline-flex cursor-pointer list-none items-center gap-1 text-small text-ink underline underline-offset-4 [&::-webkit-details-marker]:hidden"
       >
         {label}

@@ -5,6 +5,8 @@ import type { JSX } from "react";
 import { spanLabel, spanSaid } from "../../../../lib/dates";
 import {
   Bracketed,
+  Dotted,
+  dotted,
   ListSection,
   Mono,
   MONO_CASED_CLASS,
@@ -258,17 +260,24 @@ function ReportedFor({ row }: Readonly<{ row: QueueRow }>): JSX.Element {
  * What the reporters said, one line. Sorted so two rows carrying the same
  * set read the same way, which is what makes a queue scannable.
  */
-function reasonsLine(reasons: readonly ReportReason[]): string {
+function reasonsLine(reasons: readonly ReportReason[]): readonly string[] {
   const labels = reasons
     .map((reason) => reportReasonLabels[reason])
     .toSorted((one, other) => one.localeCompare(other));
-  return labels.length === 0 ? "Nobody reported this." : labels.join(" · ");
+  return labels.length === 0 ? ["Nobody reported this."] : labels;
 }
 
+/**
+The reasons, their dots drawn and said as commas (#1639 A10).
+*/
 function ListOfReasons({
   reasons,
 }: Readonly<{ reasons: readonly ReportReason[] }>): JSX.Element {
-  return <span className="text-quiet">{reasonsLine(reasons)}</span>;
+  return (
+    <span className="text-quiet">
+      <Dotted parts={reasonsLine(reasons)} />
+    </span>
+  );
 }
 
 type Decide = (input: {
@@ -485,10 +494,10 @@ function OpenTheKit({
   );
 }
 
-function rowKind(row: QueueRow): string {
+function rowKind(row: QueueRow): { shown: string; said: string } {
   return row.subject.handleFlagged === true
-    ? "handle · re-check"
-    : subjectWord(row.subjectType);
+    ? dotted("handle", "re-check")
+    : dotted(subjectWord(row.subjectType));
 }
 
 /**
@@ -537,7 +546,7 @@ function RowHead({
         title={label}
         className={`block ${MONO_CASED_CLASS.sm} wrap-anywhere desk:truncate`}
       >
-        <span className="uppercase">{rowKind(row)}</span>
+        <span className="uppercase">{rowKind(row).shown}</span>
         {` · ${headName(row, label)} `}
         <br data-part="head-break" className="desk:hidden" />
         {owner === undefined ? undefined : (
@@ -559,12 +568,13 @@ function RowHead({
 
 /**
 The row's head as a screen reader hears it: the drawn words, with no
-brackets and no break.
+brackets and no break, and a comma for each drawn dot (#1639 A9).
 */
 function rowHeard(row: QueueRow, label: string): string {
   const { owner } = row.subject;
-  const whose = owner === undefined ? "" : ` · @${owner}`;
-  return `${rowKind(row)} · ${headName(row, label)}${whose}. ${SAID_SOURCES[row.source]}`;
+  const whose = owner === undefined ? [] : [`@${owner}`];
+  const { said } = dotted(rowKind(row).said, headName(row, label), ...whose);
+  return `${said}. ${SAID_SOURCES[row.source]}`;
 }
 
 const NO_BREAK_SPACE = String.fromCodePoint(0xa0);
@@ -582,10 +592,10 @@ function wholeTag(tag: string): string {
  * wrote its own (recorded in design-deltas): the open row's sentence, cut
  * to the line.
  */
-function rowSummary(row: QueueRow): string {
-  if (row.subject.handleFlagged === true) return HANDLE_FLAGGED_LINE;
+function rowSummary(row: QueueRow): readonly string[] {
+  if (row.subject.handleFlagged === true) return [HANDLE_FLAGGED_LINE];
   const stuck = STUCK_LINES[row.source];
-  if (stuck !== undefined) return stuck;
+  if (stuck !== undefined) return [stuck];
   const people =
     row.reporterCount === 0
       ? []
@@ -594,7 +604,7 @@ function rowSummary(row: QueueRow): string {
             ? "1 person"
             : `${String(row.reporterCount)} people`,
         ];
-  return [...people, reasonsLine(row.reasons)].join(" · ");
+  return [...people, ...reasonsLine(row.reasons)];
 }
 
 /**
@@ -707,7 +717,7 @@ function ReviewRow({
                 data-part="row-summary"
                 className="truncate text-small text-quiet"
               >
-                {rowSummary(row)}
+                <Dotted parts={rowSummary(row)} />
               </span>
             )}
           </span>

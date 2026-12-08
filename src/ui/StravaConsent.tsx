@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { STRAVA_CONSENT, stravaConsentText } from "../lib/copy";
 import type { ConsentRun } from "../lib/copy";
 import type { StravaOrigin } from "../lib/strava-origin";
+import { PathWords } from "./PathWords";
 import { StravaButton } from "./StravaButton";
 
 /**
@@ -57,13 +58,13 @@ export function StravaConsent({
  * fragments where round 39 wants it *"read as sentences"*.
  */
 function Run({ run }: Readonly<{ run: ConsentRun }>): JSX.Element {
-  if (run.lead === undefined) return <>{run.text}</>;
+  if (run.lead === undefined) return <PathWords text={run.text} />;
   return (
     <>
       <span data-part="consent-lead" className="font-semibold">
         {run.lead}
       </span>{" "}
-      {run.text}
+      <PathWords text={run.text} />
     </>
   );
 }

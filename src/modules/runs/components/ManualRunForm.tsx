@@ -13,6 +13,7 @@ import {
   FormStatus,
   LOG_FLOW,
   Select,
+  Spoken,
   SubmitButton,
   TextField,
   ToggleField,
@@ -292,7 +293,13 @@ export function ManualRunForm({
           retryRef={form.retryRef}
         />
         <SubmitButton
-          label="Next · pick the outfit"
+          // The dot is drawn, the comma said (#1639 A9).
+          label={
+            <Spoken
+              shown="Next · pick the outfit"
+              said="Next, pick the outfit"
+            />
+          }
           pendingLabel="Logging"
           pending={form.pending}
         />

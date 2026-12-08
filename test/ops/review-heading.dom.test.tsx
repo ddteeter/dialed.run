@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ReviewHeading } from "../../src/modules/ops/desk/components/ReviewHeading";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * Review's header on the Desk (round 44 #106): the rail's word, and D1's
@@ -18,8 +19,12 @@ describe("ReviewHeading", () => {
       "text-title",
       "uppercase",
     );
-    const counts = screen.getByText("4 waiting · 2 decided today");
-    expect(counts).toHaveTextContent(/^\[4 waiting · 2 decided today\]$/u);
+    const drawn = screen.getByText("4 waiting · 2 decided today");
+    const counts = drawn.parentElement;
+    expect(drawnText(counts)).toBe("[4 waiting · 2 decided today]");
+    // The dot is drawn, the comma said (#1639 A10).
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(saidText(counts)).toBe("4 waiting, 2 decided today");
     expect(counts).toHaveClass("text-muted", "uppercase");
     expect(heading.parentElement).toHaveClass(
       "flex",

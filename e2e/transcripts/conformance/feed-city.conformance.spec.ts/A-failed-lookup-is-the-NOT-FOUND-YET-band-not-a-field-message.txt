@@ -18,7 +18,7 @@ button, Find
 Find
 end of button, Find
 Add the state or country. We'll show you the place we found before we use it.
-button, Try again
+button, Try again, Couldn't look that up.
 end of main
 navigation, Main
 list

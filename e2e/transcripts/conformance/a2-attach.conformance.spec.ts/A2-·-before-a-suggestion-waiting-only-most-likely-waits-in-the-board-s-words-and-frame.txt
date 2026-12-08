@@ -20,18 +20,18 @@ button, feels #° damp, matches conditions, pressed
 feels #° damp
 end of button, feels #° damp, matches conditions, pressed
 Showing # of #
-heading, Tops · # of # match, level 3
-Tops · # of # match
-end of heading, Tops · # of # match, level 3
+heading, Tops, # of # match, level 3
+Tops, # of # match
+end of heading, Tops, # of # match, level 3
 button, All Tops, has popup dialog
 All ›
 end of button, All Tops, has popup dialog
 button, Conformance top, not pressed
 Conformance top
 end of button, Conformance top, not pressed
-heading, Bottoms · # of # match, level 3
-Bottoms · # of # match
-end of heading, Bottoms · # of # match, level 3
+heading, Bottoms, # of # match, level 3
+Bottoms, # of # match
+end of heading, Bottoms, # of # match, level 3
 button, All Bottoms, has popup dialog
 All ›
 end of button, All Bottoms, has popup dialog
@@ -39,8 +39,8 @@ button, Conformance tights, not pressed
 Conformance tights
 end of button, Conformance tights, not pressed
 end of region, Or pick from the closet
-group, Photos · # of #
-Photos · # of #
+group, Photos, # of #
+Photos, # of #
 list
 listitem, level 1, position 1, set size 1
 Add photo
@@ -50,7 +50,7 @@ end of list
 paragraph
 Flat on the floor works best.
 end of paragraph
-end of group, Photos · # of #
+end of group, Photos, # of #
 button, Next — did it work?
 Next — did it work?
 end of button, Next — did it work?

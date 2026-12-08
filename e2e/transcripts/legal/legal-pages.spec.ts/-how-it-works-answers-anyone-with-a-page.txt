@@ -122,7 +122,11 @@ term
 Turning it off
 end of term
 definition
-Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, within a month.
+Settings
+, then
+Privacy
+, then
+"Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, within a month.
 end of definition
 end of region, How the guides are made
 region, Questions
@@ -145,7 +149,11 @@ Not yet. Connecting Garmin is coming. Until then, export the run from Garmin Con
 end of paragraph
 heading, How do I delete my account?, level 3
 paragraph
-Settings › Account › Delete account. You have # days to change your mind, then it is gone, and from our backups within # days. You can export your data first, from the same screen. The
+Settings
+, then
+Account
+, then
+Delete account. You have # days to change your mind, then it is gone, and from our backups within # days. You can export your data first, from the same screen. The
 link, privacy policy
 has the details.
 end of paragraph

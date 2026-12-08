@@ -31,9 +31,10 @@ Change
 end of link, Password Change the password you log in with Change
 end of listitem, level 1, position 3, set size 4
 listitem, level 1, position 4, set size 4
-button, Sign out, Every device Signs out your phone and other browsers
+button, Sign out every device, Every device Signs out your phone and other browsers
 Sign out
-end of button, Sign out, Every device Signs out your phone and other browsers
+every device
+end of button, Sign out every device, Every device Signs out your phone and other browsers
 end of listitem, level 1, position 4, set size 4
 end of list
 heading, Your data, level 2
@@ -65,7 +66,7 @@ to keep everything.
 end of paragraph
 Current password
 Current password
-button, Show, # control
+button, Show, Current password, # control
 button, Delete my account
 Delete my account
 end of button, Delete my account

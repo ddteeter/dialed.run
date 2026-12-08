@@ -598,6 +598,10 @@ describe("Review · removal requests", () => {
     expect(row).toHaveAttribute("id", "request-01JREQUEST0000000000000001");
     expect(open).toHaveClass("target");
     expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
+    // The dot is drawn, never read aloud (#1639 A9).
+    expect(
+      screen.getByRole("heading", { name: "Removal requests, 1" }),
+    ).toBeInTheDocument();
   });
 
   it("focuses the request a kit was opened from, back from it (round 52 #155.5)", async () => {
@@ -780,27 +784,27 @@ describe("Review · removal requests", () => {
     {
       name: "a subject, an owner and a hold",
       overrides: { owner: "tomasz_k", holdState: "held" as const },
-      heard: `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form. Hidden.`,
+      heard: `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form. Hidden.`,
     },
     {
       name: "a subject and a hold, no owner",
       overrides: { holdState: "valve" as const },
-      heard: `entry · ${shortId(ENTRY)}. From the takedown form. Valve shut.`,
+      heard: `entry, ${shortId(ENTRY)}. From the takedown form. Valve shut.`,
     },
     {
       name: "a subject and an owner, no hold",
       overrides: { owner: "tomasz_k", holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form.`,
+      heard: `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form.`,
     },
     {
       name: "a subject whose requester typed a handle, which the head never says",
       overrides: { posterUsername: "someone_else", holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)}. From the takedown form.`,
+      heard: `entry, ${shortId(ENTRY)}. From the takedown form.`,
     },
     {
       name: "a subject alone",
       overrides: { holdState: undefined },
-      heard: `entry · ${shortId(ENTRY)}. From the takedown form.`,
+      heard: `entry, ${shortId(ENTRY)}. From the takedown form.`,
     },
     {
       name: "a link with a typed handle and a hold",
@@ -814,7 +818,7 @@ describe("Review · removal requests", () => {
     {
       name: "a subject whose sender has not confirmed",
       overrides: { holdState: "confirm" as const },
-      heard: `entry · ${shortId(ENTRY)}. From the takedown form. Unconfirmed.`,
+      heard: `entry, ${shortId(ENTRY)}. From the takedown form. Unconfirmed.`,
     },
     {
       name: "a link alone",
@@ -1000,7 +1004,7 @@ describe("Review · removal requests", () => {
       .getAllByRole("listitem")
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
-      `entry · ${shortId(ENTRY)} · @tomasz_k. From the takedown form.`,
+      `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form.`,
       "link. From the takedown form.",
     ];
     expect(bars).toHaveLength(heads.length);

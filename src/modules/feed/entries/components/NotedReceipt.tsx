@@ -33,6 +33,9 @@ export interface NotedSentence {
  * Not a status region of its own: A3 has one (rule 08), and the form's
  * says `notedAnnouncement` when this lands, so the save is reported once,
  * with the sentence, rather than as "Verdict saved." and then again here.
+ * The region sits right after this block and keeps saying it while the
+ * receipt shows, so the block is drawn only: read too, it was heard twice
+ * (#1639 A11; #1123).
  *
  * With no sentence — the verdict saved, and only the record's count failed
  * to come back — the receipt is "Noted" alone. The save is what it
@@ -44,6 +47,7 @@ export function NotedReceipt({
   return (
     <div
       data-slot="noted"
+      aria-hidden="true"
       className="flex flex-col gap-2 rounded-card bg-teal p-4 text-accent-ink"
     >
       <Mono step="xs">Noted</Mono>

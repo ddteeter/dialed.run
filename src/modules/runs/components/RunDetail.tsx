@@ -6,7 +6,7 @@ import type { Units } from "../../../lib/contracts";
 import { dayLabel } from "../../../lib/dates";
 import { runClockLabel } from "../run-clock";
 import { distanceForms, paceForms } from "../../../lib/contracts/measures";
-import { ACTION_PRIMARY, Mono, Spoken } from "../../../ui";
+import { ACTION_PRIMARY, dotted, Mono, Spoken } from "../../../ui";
 import type { RunSummary } from "../service";
 import { ConditionsRow } from "./ConditionsBlock";
 import { SetConditionsSheet } from "./SetConditionsSheet";
@@ -56,7 +56,15 @@ export function RunDetail({
         className="flex flex-col gap-2 border-b border-hairline pb-4"
       >
         <Mono step="xs" className="text-muted">
-          {`${dayLabel(run.startedAt, zone)} · ${runClockLabel(run.startedAt, zone)} · ${SOURCE_WORDS[run.source]}`}
+          {/* Each dot is drawn, a comma said, as VerdictForm's header
+              says its own (#1639 A10). */}
+          <Spoken
+            {...dotted(
+              dayLabel(run.startedAt, zone),
+              runClockLabel(run.startedAt, zone),
+              SOURCE_WORDS[run.source],
+            )}
+          />
         </Mono>
         <p className="m-0 flex items-baseline gap-3">
           <span className="font-display text-display uppercase">

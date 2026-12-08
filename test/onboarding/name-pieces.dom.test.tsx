@@ -11,6 +11,7 @@ import type {
   NamedResult,
 } from "../../src/modules/onboarding/naming";
 import { carriedSince } from "../ui/carry-spy";
+import { saidText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -38,7 +39,7 @@ function piece(name: string, category = "Top"): NameableItem {
     // way that looked like a test-harness quirk rather than a bad fixture.
     itemId: name.toLowerCase().replaceAll(" ", "-"),
     label: name,
-    subtitle: `${category} · Generic`,
+    subtitle: [category, "Generic"],
     shown: { brand: NOTHING, name },
   };
 }
@@ -71,7 +72,7 @@ function renderScreen(
       ? Promise.resolve(
           overrides.result ?? {
             label: "Smartwool Intraknit 200",
-            subtitle: "Top · Matched",
+            subtitle: ["Top", "Matched"],
             isNamed: true,
             shown: { brand: "Smartwool", name: "Intraknit 200" },
           },
@@ -127,8 +128,8 @@ describe("NamePieces", () => {
 
     expect(screen.getAllByRole("button", { name: "Name it" })).toHaveLength(5);
     expect(
-      screen.getByRole("button", { name: /Everything else/ }),
-    ).toHaveTextContent("Everything else · 1 more");
+      screen.getByRole("button", { name: "Everything else, 1 more" }),
+    ).toBeVisible();
   });
 
   it("never gates: it brings no Next or Skip of its own, the step's are live", () => {
@@ -151,6 +152,13 @@ describe("NamePieces", () => {
     expect(screen.getByLabelText("Brand")).toBeVisible();
     expect(screen.getByLabelText("Model")).toBeVisible();
     expect(screen.getByText("Brand alone is enough.")).toBeVisible();
+    // Heard with Model, before Save, not after it (#1638 A59).
+    expect(screen.getByLabelText("Model")).toHaveAccessibleDescription(
+      "Brand alone is enough.",
+    );
+    expect(screen.getByLabelText("Brand")).not.toHaveAccessibleDescription(
+      /alone/u,
+    );
     // Still a list of six offers, one of which is open.
     expect(
       screen.getByText("Merino base layer", { ignore: ".sr-only" }),
@@ -213,7 +221,7 @@ describe("NamePieces", () => {
     const { nameGarment } = renderScreen({
       result: {
         label: "Running tights",
-        subtitle: "Smartwool · No model",
+        subtitle: ["Smartwool", "No model"],
         isNamed: false,
         shown: { brand: "Smartwool", name: "Running tights" },
       },
@@ -242,7 +250,7 @@ describe("NamePieces", () => {
     renderScreen({
       result: {
         label: "Running tights",
-        subtitle: "Smartwool · No model",
+        subtitle: ["Smartwool", "No model"],
         isNamed: false,
         shown: { brand: "Smartwool", name: "Running tights" },
       },
@@ -267,7 +275,7 @@ describe("NamePieces", () => {
     const { nameGarment } = renderScreen({
       result: {
         label: "Running tights",
-        subtitle: "Smartwool · No model",
+        subtitle: ["Smartwool", "No model"],
         isNamed: false,
         shown: { brand: "Smartwool", name: "Running tights" },
       },
@@ -368,6 +376,10 @@ describe("NamePieces", () => {
       await screen.findByText("Which brand? That alone is enough."),
     ).toBeVisible();
     expect(screen.queryByText("Brand alone is enough.")).toBeNull();
+    // Gone with the note: Model points at nothing that is not there.
+    expect(screen.getByLabelText("Model")).not.toHaveAttribute(
+      "aria-describedby",
+    );
   });
 
   it("edges a named row in teal, its MATCHED line teal too (AC3a, R55·229)", async () => {
@@ -377,10 +389,14 @@ describe("NamePieces", () => {
     await user.type(screen.getByLabelText("Brand"), "Smartwool");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const subtitle = await screen.findByText("Top · Matched");
+    // The dot is drawn, the comma said (#1639 A10).
+    const drawn = await screen.findByText("Top · Matched");
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    const subtitle = drawn.parentElement;
+    expect(saidText(subtitle)).toBe("Top, Matched");
     expect(subtitle).toHaveClass("text-dialed-text");
     expect(subtitle).not.toHaveClass("text-muted");
-    const row = subtitle.closest("[data-part='piece-row']");
+    const row = subtitle?.closest("[data-part='piece-row']");
     expect(row).toHaveClass("border", "border-teal");
     expect(row).not.toHaveClass("border-ink", "border-hairline");
   });
@@ -390,7 +406,7 @@ describe("NamePieces", () => {
     renderScreen({
       result: {
         label: "Running tights",
-        subtitle: "Smartwool · No model",
+        subtitle: ["Smartwool", "No model"],
         isNamed: false,
         shown: { brand: "Smartwool", name: "Running tights" },
       },
@@ -399,9 +415,11 @@ describe("NamePieces", () => {
     await user.type(screen.getByLabelText("Brand"), "Smartwool");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const subtitle = await screen.findByText("Smartwool · No model");
+    const drawn = await screen.findByText("Smartwool · No model");
+    const subtitle = drawn.parentElement;
+    expect(saidText(subtitle)).toBe("Smartwool, No model");
     expect(subtitle).toHaveClass("text-muted");
-    expect(subtitle.closest("[data-part='piece-row']")).toHaveClass(
+    expect(subtitle?.closest("[data-part='piece-row']")).toHaveClass(
       "border-hairline",
     );
   });
@@ -603,7 +621,7 @@ describe("NamePieces", () => {
     renderScreen({
       result: {
         label: "Running tights",
-        subtitle: "Smartwool · No model",
+        subtitle: ["Smartwool", "No model"],
         isNamed: false,
         shown: { brand: "Smartwool", name: "Running tights" },
       },

@@ -1,11 +1,8 @@
 document
 main
 heading, Closet didn't load, level 1
-paragraph
-Closet
-end of paragraph
 Our end failed. Your closet is fine.
-button, Try again
+button, Try again, Our end failed. Your closet is fine.
 end of main
 navigation, Main
 list

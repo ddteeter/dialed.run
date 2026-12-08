@@ -32,6 +32,7 @@ import {
   stravaRevocations,
 } from "../../src/db/schema-core";
 import { STRAVA_CONSENT, stravaConsentText } from "../../src/lib/copy";
+import { drawnTextsOf } from "../support/drawn-text";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { hydrated, userIdOf } from "../conformance/logging-fixtures";
@@ -60,9 +61,11 @@ const WEBHOOK_KEY = "ci-placeholder-not-a-secret";
 async function expectConsent(page: Page): Promise<void> {
   const consent = page.locator('[data-slot="strava-consent"]');
   await expect(consent).toBeVisible();
-  await expect(consent.locator("p")).toHaveText(
-    STRAVA_CONSENT.map((paragraph) => stravaConsentText(paragraph)),
-  );
+  // As drawn: the path's "›" is said "then" (#1639 A20), and toHaveText
+  // would read both.
+  await expect
+    .poll(() => drawnTextsOf(consent.locator("p")))
+    .toEqual(STRAVA_CONSENT.map((paragraph) => stravaConsentText(paragraph)));
   // Round 39 #66: the lead-ins run in, semibold.
   await expect(consent.locator("p [data-part='consent-lead']")).toHaveText([
     "What we collect:",

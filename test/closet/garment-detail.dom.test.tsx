@@ -14,6 +14,7 @@ import type { LinkDetail } from "../../src/modules/closet/garment-link";
 import type { WardrobeItemRow } from "../../src/modules/closet/service";
 import { expectTheColumn } from "../ui/the-column";
 import { keepAsPicked } from "../photo-steps";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * Garment detail against a fully populated row — every column carrying a
@@ -166,8 +167,19 @@ function unset(): null {
 }
 const FOUND = { kind: "found", source: "janji.com" } as const;
 
-function outcomeLine(): string | null | undefined {
-  return document.querySelector('[data-part="shop-page"] p')?.textContent;
+/**
+The shop page's one line as drawn: its dot drawn, its comma not (#1639 A10).
+*/
+function outcomeLine(): string | undefined {
+  const line = document.querySelector('[data-part="shop-page"] p');
+  return line === null ? undefined : drawnText(line);
+}
+
+/**
+The shop page's one line as said: no brackets, and a comma for the dot.
+*/
+function outcomeSaid(): string {
+  return saidText(document.querySelector('[data-part="shop-page"] p'));
 }
 
 describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () => {
@@ -202,25 +214,45 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
   });
 
   it.each([
-    [{ kind: "reading" }, "[Reading the page] · Usually under a minute"],
-    [{ kind: "nothing", source: "janji.com" }, "[No specs on janji.com]"],
+    [
+      { kind: "reading" },
+      "[Reading the page] · Usually under a minute",
+      "Reading the page, Usually under a minute",
+    ],
+    [
+      { kind: "nothing", source: "janji.com" },
+      "[No specs on janji.com]",
+      "No specs on janji.com",
+    ],
     [
       { kind: "unread", source: "janji.com", isRetrying: true },
       "[Couldn't read janji.com] · Trying again today",
+      "Couldn't read janji.com, Trying again today",
     ],
     [
       { kind: "unread", source: "janji.com", isRetrying: false },
       "[Couldn't read janji.com]",
+      "Couldn't read janji.com",
     ],
-    [{ kind: "noIdentity" }, "[Not read] · Add a brand and model"],
-    [{ kind: "unconfirmed" }, "[Not read yet] · Confirm your email to read it"],
-  ] as const)("says %o as round 43 words it", async (outcome, words) => {
+    [
+      { kind: "noIdentity" },
+      "[Not read] · Add a brand and model",
+      "Not read, Add a brand and model",
+    ],
+    [
+      { kind: "unconfirmed" },
+      "[Not read yet] · Confirm your email to read it",
+      "Not read yet, Confirm your email to read it",
+    ],
+  ] as const)("says %o as round 43 words it", async (outcome, words, said) => {
     await renderWithRouter(
       linked({ link: LINK, outcome, specSource: undefined }),
     );
 
-    // Sentence case in the DOM; the uppercase is CSS (Mono xs).
+    // Sentence case in the DOM; the uppercase is CSS (Mono xs). The dot
+    // is drawn and said as a comma (#1639 A10).
     expect(outcomeLine()).toBe(words);
+    expect(outcomeSaid()).toBe(said);
   });
 
   it("names no site it was denied", async () => {
@@ -285,7 +317,9 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     );
     // #1118: drawn as before; said without naming a colour (owner,
     // 2026-12-03), until Design draws a mark (Design 400).
-    const said = document.querySelector('[data-part="shop-page"] p .sr-only');
+    const said = [
+      ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
+    ].at(-1);
     expect(said).toHaveTextContent(/^Some values are from the page$/u);
     expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     expect(said?.previousElementSibling).toHaveTextContent(

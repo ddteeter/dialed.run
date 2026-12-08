@@ -263,7 +263,16 @@ export function HandleForm({
       </FormField>
       {/* No Try again: Save is refused again until the date (R60). */}
       {capped === undefined ? undefined : (
-        <FailureBand kicker={HANDLE_COPY.notChanged} message={capped} />
+        <FailureBand
+          kicker={HANDLE_COPY.notChanged}
+          message={capped}
+          // Said once, by the status region: drawn here too, it was heard
+          // twice, the first time before its field (#1637 A25; #1123).
+          // Always, not "while the region says it": the band is drawn only
+          // after the cap's refusal, which is what put `capSaid` in the
+          // region, and the next submit clears both.
+          isHeard
+        />
       )}
       <FormFailureBand
         failure={form.failure}

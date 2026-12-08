@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Icon, Mono, INK_HOVER_CLASS } from "../../../../ui";
+import { Icon, Mono, INK_HOVER_CLASS, Spoken } from "../../../../ui";
 import { chipLabel } from "../chips";
 import type { Chip } from "../chips";
 import { useIsAtDesk } from "../../kit-push";
@@ -115,7 +115,13 @@ export function VerdictChips({
   return (
     <div className="flex flex-col gap-3">
       <h2>
-        <Mono step="xs">Anything specific? · optional</Mono>
+        <Mono step="xs">
+          {/* Drawn with its dot, said with a comma (#1639 A9). */}
+          <Spoken
+            shown="Anything specific? · optional"
+            said="Anything specific?, optional"
+          />
+        </Mono>
       </h2>
       {/* The name design's board gives this region, so the conformance
           run can diff the two directly. */}

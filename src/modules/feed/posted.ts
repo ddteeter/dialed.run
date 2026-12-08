@@ -126,11 +126,18 @@ export function postedLabel(
 
 /**
  * When a run was, absolutely — D's run strip: `Tue 22 Sep · 6:30 AM`.
- * The day as every other date in the app reads, the time as E1's.
+ * The day as every other date in the app reads, the time as E1's. The
+ * dot is drawn and said as a comma, "Tue 22 Sep, 6:30 AM" (#1639 A10),
+ * as VerdictForm's header says its own.
  */
-export function runWhenLabel(epochSeconds: number, timeZone?: string): string {
+export function runWhenLabel(
+  epochSeconds: number,
+  timeZone?: string,
+): { shown: string; said: string } {
   const zone = zoneOf(timeZone);
-  return `${dayLabel(epochSeconds, zone)} · ${clockIn(epochSeconds, zone)}`;
+  const day = dayLabel(epochSeconds, zone);
+  const time = clockIn(epochSeconds, zone);
+  return { shown: `${day} · ${time}`, said: `${day}, ${time}` };
 }
 
 /**

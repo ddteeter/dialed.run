@@ -7,6 +7,7 @@ import { ulidSchema } from "../../src/lib/ids";
 import type { TapListEntry } from "../../src/modules/closet";
 import { TapListForm } from "../../src/modules/onboarding/components/TapListForm";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -121,7 +122,9 @@ describe("TapListForm", () => {
       screen.getByRole("checkbox", { name: "Running gloves" }),
     ).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: "Singlet" })).toBeNull();
-    expect(disclosure()).toHaveTextContent(/^Everything else · 2 more$/u);
+    // The dot is drawn, the comma said (#1639 A9).
+    expect(drawnText(disclosure())).toBe("Everything else · 2 more");
+    expect(disclosure()).toHaveAccessibleName("Everything else, 2 more");
     expect(disclosure()).toHaveAttribute("aria-expanded", "false");
     // R61·334.2: not a pill. An underlined text button, the pack's
     // forward glyph after its words, pointing on while the fold is shut.
@@ -166,7 +169,7 @@ describe("TapListForm", () => {
 
     // And closes again from there.
     await user.click(fewer);
-    expect(disclosure()).toHaveTextContent("Everything else · 2 more");
+    expect(drawnText(disclosure())).toBe("Everything else · 2 more");
     expect(disclosure()).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -255,6 +258,56 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Buff" }));
     expect(screen.getByText("Enough to start")).toBeVisible();
     expect(screen.queryByText("Tap what you own")).toBeNull();
+  });
+
+  it("says Enough to start once, at the tap that reaches six, and takes it back under six (#1638 A60)", async () => {
+    const user = userEvent.setup();
+    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
+    renderForm({ entries: seven, fold: seven.length });
+    const status = screen.getByRole("status");
+    const tap = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name }));
+
+    for (const row of seven.slice(0, 5)) await tap(row.garment.name);
+    expect(status.textContent).toBe("");
+
+    await tap("Buff");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // The seventh crosses nothing.
+    await tap("Visor");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // Back to six: still enough, still said.
+    await tap("Visor");
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // Under six, the region stops saying it.
+    await tap("Buff");
+    expect(status.textContent).toBe("");
+  });
+
+  it("says Enough to start only at the crossing, not on a later tap after a failed save (#1638 A60)", async () => {
+    const user = userEvent.setup();
+    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
+    renderForm({
+      entries: seven,
+      fold: seven.length,
+      saveTapList: vi.fn(() => Promise.reject(new Error("D1 is down"))),
+    });
+    const status = screen.getByRole("status");
+    const tap = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name }));
+    for (const name of ["Running tights", "Beanie", "Running gloves"]) {
+      await tap(name);
+    }
+    for (const name of ["Singlet", "Running cap", "Buff"]) {
+      await tap(name);
+    }
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // A failed save takes the region, and the next tap clears it.
+    await user.click(next());
+    expect(status).toHaveTextContent(/^Nothing saved\./u);
+    // From six to seven crosses nothing, so it is not said again.
+    await tap("Visor");
+    expect(status.textContent).toBe("");
   });
 
   it("submits from the first tap", async () => {
@@ -468,5 +521,20 @@ describe("TapListForm: a lapsed session (Au7, D-155)", () => {
     renderForm();
 
     expect(carriedSince()).toEqual(["page"]);
+  });
+});
+
+describe("TapListForm: the legend", () => {
+  it("draws its dot and says a comma (#1639 A9)", () => {
+    renderForm();
+
+    const group = screen.getByRole("group", {
+      name: "Common in your climate, tap to add",
+    });
+    const legend = group.querySelector("legend");
+    expect(drawnText(legend)).toBe("Common in your climate · tap to add");
+    expect(legend?.querySelector("[aria-hidden='true']")).toHaveTextContent(
+      "Common in your climate · tap to add",
+    );
   });
 });

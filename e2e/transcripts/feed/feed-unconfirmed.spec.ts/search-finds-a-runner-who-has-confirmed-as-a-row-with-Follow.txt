@@ -1,11 +1,11 @@
 document
 main
-status
-# runner found.
-end of status
 heading, Find a runner, level 1
 link, Notifications
 searchbox, Search by name, found_#
+status
+# runner found.
+end of status
 list
 listitem, level 1, position 1, set size 1
 link, @found_#

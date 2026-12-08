@@ -18,17 +18,31 @@ import { signedInAs } from "../signed-in-as";
 function rowLines(
   isEverywhere: boolean,
   username: string | undefined,
-): { title: string; subtitle: string } {
+): RowLines {
   if (isEverywhere) {
     return {
       title: "Every device",
       subtitle: "Signs out your phone and other browsers",
+      scope: "every device",
     };
   }
   return {
     title: signedInAs(username),
     subtitle: "On this device",
+    scope: "on this device",
   };
+}
+
+/**
+ * A row's two drawn lines, and what its verb signs out, said after the
+ * drawn "Sign out" so the button's name tells the two apart in a buttons
+ * list, where a description is skipped (#1637 A8, owner, 2026-12-06 and
+ * 2026-12-08): "Sign out every device", "Sign out on this device".
+ */
+interface RowLines {
+  title: string;
+  subtitle: string;
+  scope: string;
 }
 
 /**
@@ -117,7 +131,7 @@ function SignOutRow({
   lines,
 }: Readonly<{
   control: SignOutControl;
-  lines: { title: string; subtitle: string };
+  lines: RowLines;
 }>): JSX.Element {
   const linesId = useId();
   return (
@@ -148,6 +162,8 @@ function SignOutRow({
           // Flush right, the row's edge, as the export row's verb.
           align="end"
         />
+        {/* Heard only: the drawn verb stays "Sign out" (R55·182). */}
+        <span className="sr-only">{` ${lines.scope}`}</span>
       </button>
     </div>
   );

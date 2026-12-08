@@ -352,13 +352,20 @@ function Inlines({
  * it, so neither is left hanging at a line's end or starts the next. A
  * space is where the line may break, so only what touches it moves.
  *
- * `addressParts` has already cut the text word by word, each part after
- * the first led by its space (" (" , " app"). So a name's next part is
- * the word that touches it, whole (`).`, or "" when a space follows),
- * and its part before touches it from that part's last space on.
+ * So a name's next part touches it up to that part's first space (`).`,
+ * or "" when a space follows), and its part before touches it from that
+ * part's last space on.
  */
 function lastWord(text: string): string {
   return text.slice(text.lastIndexOf(" ") + 1);
+}
+
+/**
+What starts a text up to its first space: all of it when there is none.
+*/
+function firstWord(text: string): string {
+  const space = text.indexOf(" ");
+  return space === -1 ? text : text.slice(0, space);
 }
 
 /**
@@ -379,8 +386,11 @@ function textLeft(
 ): string {
   const item = drawn[index];
   if (item?.kind !== "text") return "";
-  // A name before it took this whole part: it is the word touching it.
-  const head = drawn[index - 1]?.kind === "code" ? "" : item.text;
+  // A name before it took the word touching it.
+  const head =
+    drawn[index - 1]?.kind === "code"
+      ? item.text.slice(firstWord(item.text).length)
+      : item.text;
   return isEndTrimmed && drawn[index + 1]?.kind === "code"
     ? head.slice(0, head.length - lastWord(head).length)
     : head;
@@ -395,11 +405,11 @@ function touchingEnd(drawn: readonly Drawn[], index: number): string {
 }
 
 /**
- * What touches a name from after it: the word there, whole.
+ * What touches a name from after it: the text there up to its first space.
  */
 function touchingStart(drawn: readonly Drawn[], index: number): string {
   const item = drawn[index];
-  return item?.kind === "text" ? item.text : "";
+  return item?.kind === "text" ? firstWord(item.text) : "";
 }
 
 /**
@@ -504,13 +514,33 @@ interface ProsePart {
  * each note says at the odd places, between the runs of text.
  */
 function proseParts(text: string): readonly ProsePart[] {
-  return named(text)
-    .split(OWNER_NOTE)
-    .flatMap((piece, index) =>
-      index % 2 === 0
-        ? addressParts(piece)
-        : { kind: "owner" as const, text: piece.trim() },
-    );
+  return joinedText(
+    named(text)
+      .split(OWNER_NOTE)
+      .flatMap((piece, index) =>
+        index % 2 === 0
+          ? addressParts(piece)
+          : { kind: "owner" as const, text: piece.trim() },
+      ),
+  );
+}
+
+/**
+ * Runs of plain text side by side joined into one: drawn as a text node
+ * a word, the browser exposed each word as its own piece of text, which a
+ * reader stepping through the page said one word at a time (#1639 A65).
+ */
+function joinedText(parts: readonly ProsePart[]): readonly ProsePart[] {
+  const joined: ProsePart[] = [];
+  for (const part of parts) {
+    const last = joined.at(-1);
+    if (part.kind === "text" && last?.kind === "text") {
+      joined[joined.length - 1] = { kind: "text", text: last.text + part.text };
+    } else {
+      joined.push(part);
+    }
+  }
+  return joined;
 }
 
 /**

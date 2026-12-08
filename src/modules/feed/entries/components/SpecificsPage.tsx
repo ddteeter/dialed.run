@@ -1,6 +1,6 @@
 import type { ComponentProps, JSX } from "react";
 
-import { Mono } from "../../../../ui";
+import { Dotted, Mono } from "../../../../ui";
 import {
   PushBack,
   PushDone,
@@ -36,7 +36,7 @@ export function SpecificsPage({
       <div className="flex flex-col gap-1">
         <PushTitle>Anything specific?</PushTitle>
         <Mono step="xs" className="text-muted">
-          {specificsLine(verdict)}
+          <Dotted parts={specificsLine(verdict)} />
         </Mono>
       </div>
       <SpecificsBody {...body} />

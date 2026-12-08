@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
 import type { ComponentType, JSX } from "react";
 
-import { ACTION_PILL, Mono, Wordmark } from "../../../../ui";
+import { ACTION_PILL, Mono, PathWords, Wordmark } from "../../../../ui";
 import type { BellState } from "../../../notifications";
 import {
   COMING_NEXT,
@@ -124,7 +124,9 @@ function Guides(): JSX.Element {
               {entry.term}
             </Mono>
           </dt>
-          <dd className="m-0">{entry.definition}</dd>
+          <dd className="m-0">
+            <PathWords text={entry.definition} />
+          </dd>
         </div>
       ))}
     </dl>
@@ -214,7 +216,7 @@ function WithWordmarks({ text }: Readonly<{ text: string }>): JSX.Element {
       {text.split(WORDMARK).map((part, index) => (
         <Fragment key={index}>
           {index > 0 && <Wordmark />}
-          {part}
+          <PathWords text={part} />
         </Fragment>
       ))}
     </>

@@ -21,7 +21,7 @@ import {
   CREDENTIAL_LABELS,
   CredentialFields,
   LoginCrossLink,
-  SESSION_NOTICE_ID,
+  SESSION_NOTICE_IDS,
   SessionNotice,
   TOTALS_LINE,
   useAuthForm,
@@ -215,6 +215,10 @@ describe("Au2 · at rest", () => {
       data: {},
       error: undefined,
     });
+    // At rest the primary is its own word, read with nothing (#1639 A12).
+    expect(screen.getByRole("button", { name: "Log in" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
     const form = screen.getByRole("button", { name: "Log in" }).closest("form");
     expect(form).toHaveAttribute("novalidate");
 
@@ -352,6 +356,12 @@ describe("Au4 · form failure", () => {
     expect(within(band ?? document.body).queryByRole("button")).toBeNull();
     const primary = screen.getByRole("button", { name: "Try again" });
     expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
+    // Read with what failed, which the band hides while the status region
+    // says it (#1639 A12).
+    expect(primary).toHaveAttribute("aria-describedby", "auth-band-message");
+    expect(primary).toHaveAccessibleDescription(
+      band?.querySelector("#auth-band-message")?.textContent ?? "missing",
+    );
     await waitFor(() => {
       expect(primary).toHaveFocus();
     });
@@ -987,15 +997,21 @@ describe("Au7 · signed out arrival", () => {
     });
   });
 
-  it("reads Password with the notice that its arrival focus skips", async () => {
+  it("reads Password with the notice that its arrival focus skips, kicker first (#1637 A49)", async () => {
     await logIn({ carried: "run" });
     const password = screen.getByLabelText("Password");
     expect(password).toHaveAccessibleDescription(
-      "Log in and you're back on your run. What you typed wasn't kept.",
+      "You were signed out Log in and you're back on your run. What you typed wasn't kept.",
     );
-    expect(password).toHaveAttribute("aria-describedby", SESSION_NOTICE_ID);
-    expect(document.querySelector(`#${SESSION_NOTICE_ID}`)).toBe(
+    expect(password).toHaveAttribute(
+      "aria-describedby",
+      "session-notice-kicker session-notice",
+    );
+    expect(document.querySelector(`#${SESSION_NOTICE_IDS.sentence}`)).toBe(
       part("session-notice")?.lastElementChild,
+    );
+    expect(document.querySelector(`#${SESSION_NOTICE_IDS.kicker}`)).toBe(
+      part("session-notice")?.firstElementChild,
     );
   });
 
@@ -1118,6 +1134,13 @@ describe("PasswordField", () => {
     expect(toggle.querySelector(".sr-only")).toBeNull();
     expect(toggle).toHaveAttribute("type", "button");
     expect(toggle).toHaveAttribute("aria-controls", "password");
+    // Said with the field it shows, "Show, Password", in a buttons list
+    // where aria-controls is not spoken (#1637 A18).
+    expect(toggle).toHaveAccessibleDescription("Password");
+    expect(screen.getByText("Password").closest("label")).toHaveAttribute(
+      "id",
+      "password-label",
+    );
     await user.click(toggle);
     expect(input).toHaveAttribute("type", "text");
     await user.click(screen.getByRole("button", { name: "Hide" }));
@@ -1358,7 +1381,10 @@ describe("CredentialFields (round 26 #7, #18)", () => {
     expect(password).toHaveAttribute("autocomplete", "current-password");
     expect(password).toHaveFocus();
     // Arrival focus skips Au7's notice, so the field points at it.
-    expect(password).toHaveAttribute("aria-describedby", SESSION_NOTICE_ID);
+    expect(password).toHaveAttribute(
+      "aria-describedby",
+      "session-notice-kicker session-notice",
+    );
     expect(screen.queryByText(/characters/u)).toBeNull();
   });
 });

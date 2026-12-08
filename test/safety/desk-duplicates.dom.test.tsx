@@ -1,10 +1,26 @@
 import { render, screen, within } from "@testing-library/react";
+import type { MatcherFunction } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { DeskDuplicates } from "../../src/modules/safety/review/components/DeskDuplicates";
 import type { DuplicateCandidate } from "../../src/modules/safety/review/duplicates";
 import { duplicatesReport } from "../../src/modules/safety/review/duplicates-report";
 import { bracketed } from "../ui/bracketed";
+import { drawnText, saidText } from "../modules/spoken-text";
+
+/**
+ * The header's counts, by what they draw and what they say: the arrow
+ * is drawn and said "become", each dot drawn and said as a comma (#1639
+ * A10). The innermost element that draws them all.
+ */
+function counts(drawn: string, said: string): MatcherFunction {
+  const whole = `[${drawn}]`;
+  return (_content, element) =>
+    element !== null &&
+    drawnText(element) === whole &&
+    saidText(element) === said &&
+    [...element.children].every((child) => drawnText(child) !== whole);
+}
 
 /**
  * Operator Screens D2 (task 110): a heading and its variants per probable
@@ -60,7 +76,10 @@ describe("the header", () => {
     renderReport();
     expect(
       screen.getByText(
-        bracketed("5 names → become 2 probable products · 57 pieces affected"),
+        counts(
+          "5 names → 2 probable products · 57 pieces affected",
+          "5 names become 2 probable products, 57 pieces affected",
+        ),
       ),
     ).toBeTruthy();
   });
@@ -89,7 +108,10 @@ describe("the header", () => {
     renderReport(duplicatesReport([candidate("Ciele", [["GoCap", 1]])]));
     expect(
       screen.getByText(
-        bracketed("1 name → become 1 probable product · 1 piece affected"),
+        counts(
+          "1 name → 1 probable product · 1 piece affected",
+          "1 name become 1 probable product, 1 piece affected",
+        ),
       ),
     ).toBeTruthy();
     expect(screen.getByText(bracketed("1 piece"))).toBeTruthy();
@@ -179,7 +201,10 @@ describe("a clean catalogue", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        bracketed("0 names · 0 probable products · 0 pieces affected"),
+        counts(
+          "0 names · 0 probable products · 0 pieces affected",
+          "0 names, 0 probable products, 0 pieces affected",
+        ),
       ),
     ).toBeTruthy();
     // Round 46, 110a: nothing becomes anything at zero, so no arrow.

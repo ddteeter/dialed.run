@@ -37,6 +37,7 @@ end of button, Following
 list
 listitem, level 1, position 1, set size 1
 link, :day, :month #
+Verdict:
 Dialed
 #.# miles
 end of listitem, level 1, position 1, set size 1

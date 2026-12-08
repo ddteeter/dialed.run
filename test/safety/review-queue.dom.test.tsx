@@ -16,6 +16,7 @@ import type {
 } from "../../src/modules/safety/review/review";
 import { bracketed, sourceTag } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { renderWithRouter } from "../modules/run-fixtures";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
@@ -78,6 +79,17 @@ function renderQueue(
 /**
 Every row's head, as its text reads.
 */
+/**
+The reasons lines that name "It's an ad": every drawn one, then every said
+one (#1639 A10).
+*/
+function adLines(): HTMLElement[] {
+  return [
+    ...screen.getAllByText(/It's an ad/, { selector: "[aria-hidden='true']" }),
+    ...screen.getAllByText(/It's an ad/, { selector: ".sr-only" }),
+  ];
+}
+
 function heads(): (string | null)[] {
   return [...document.querySelectorAll("[data-part='row-head']")].map(
     (head) => head.textContent,
@@ -105,11 +117,11 @@ describe("back from a kit", () => {
       ]);
 
       const second = screen.getByRole("button", {
-        name: rowNamed("entry · e-2"),
+        name: rowNamed("entry, e-2"),
       });
       expect(second).toHaveAttribute("aria-expanded", "true");
       expect(
-        screen.getByRole("button", { name: rowNamed("entry · e-1") }),
+        screen.getByRole("button", { name: rowNamed("entry, e-1") }),
       ).toHaveAttribute("aria-expanded", "false");
       expect(second.closest("li")).toHaveFocus();
       expect(second.closest("li")).toHaveAttribute("tabindex", "-1");
@@ -122,7 +134,7 @@ describe("back from a kit", () => {
     renderQueue([row(), row({ id: "b", subjectId: "e-2" })]);
 
     expect(
-      screen.getByRole("button", { name: rowNamed("entry · e-1") }),
+      screen.getByRole("button", { name: rowNamed("entry, e-1") }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(document.body).toHaveFocus();
   });
@@ -522,7 +534,7 @@ describe("deciding", () => {
     ]);
 
     expect(
-      screen.getByRole("button", { name: rowNamed("garment photo · g-1") }),
+      screen.getByRole("button", { name: rowNamed("garment photo, g-1") }),
     ).toBeVisible();
     expect(document.querySelector("[data-part='garment-line']")).toBeNull();
   });
@@ -797,9 +809,9 @@ describe("deciding", () => {
       screen.queryByRole("button", { name: "Decide this one" }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
-    const first = screen.getByRole("button", { name: rowNamed("entry · e-1") });
+    const first = screen.getByRole("button", { name: rowNamed("entry, e-1") });
     const second = screen.getByRole("button", {
-      name: rowNamed("entry · e-2"),
+      name: rowNamed("entry, e-2"),
     });
     expect(first).toHaveAttribute("aria-expanded", "true");
     expect(second).toHaveAttribute("aria-expanded", "false");
@@ -835,7 +847,7 @@ describe("deciding", () => {
       row(),
       row({ id: "01HYYYYYYYYYYYYYYYYYYYYYYY", subjectId: "e-2" }),
     ]);
-    const next = screen.getByRole("button", { name: rowNamed("entry · e-2") });
+    const next = screen.getByRole("button", { name: rowNamed("entry, e-2") });
 
     // Arriving on the page moves nothing.
     expect(document.body).toHaveFocus();
@@ -859,14 +871,14 @@ describe("deciding", () => {
     await user.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: rowNamed("entry · e-2") }),
+        screen.getByRole("button", { name: rowNamed("entry, e-2") }),
       ).toHaveFocus();
     });
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: rowNamed("entry · e-3") }),
+        screen.getByRole("button", { name: rowNamed("entry, e-3") }),
       ).toHaveFocus();
     });
     expect(waitingRows()).toBe(1);
@@ -879,7 +891,7 @@ describe("deciding", () => {
       row({ id: "01HYYYYYYYYYYYYYYYYYYYYYYY", subjectId: "e-2" }),
     ]);
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    const next = screen.getByRole("button", { name: rowNamed("entry · e-2") });
+    const next = screen.getByRole("button", { name: rowNamed("entry, e-2") });
     await waitFor(() => {
       expect(next).toHaveFocus();
     });
@@ -899,19 +911,19 @@ describe("deciding", () => {
       row({ id: "01HXXXXXXXXXXXXXXXXXXXXXXX", subjectId: "e-3" }),
     ]);
     await user.click(
-      screen.getByRole("button", { name: rowNamed("entry · e-2") }),
+      screen.getByRole("button", { name: rowNamed("entry, e-2") }),
     );
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
     // A reviewer working down from the middle keeps their place.
-    const third = screen.getByRole("button", { name: rowNamed("entry · e-3") });
+    const third = screen.getByRole("button", { name: rowNamed("entry, e-3") });
     await waitFor(() => {
       expect(third).toHaveFocus();
     });
     expect(third).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.getByRole("button", { name: rowNamed("entry · e-1") }),
+      screen.getByRole("button", { name: rowNamed("entry, e-1") }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -923,13 +935,13 @@ describe("deciding", () => {
       row({ id: "01HXXXXXXXXXXXXXXXXXXXXXXX", subjectId: "e-3" }),
     ]);
     await user.click(
-      screen.getByRole("button", { name: rowNamed("entry · e-3") }),
+      screen.getByRole("button", { name: rowNamed("entry, e-3") }),
     );
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
     const second = screen.getByRole("button", {
-      name: rowNamed("entry · e-2"),
+      name: rowNamed("entry, e-2"),
     });
     await waitFor(() => {
       expect(second).toHaveFocus();
@@ -1003,12 +1015,15 @@ describe("what a row tells the reviewer", () => {
     // judgement about anything.
     expect(screen.getByText(bracketed("3 people"))).toBeInTheDocument();
     // The whole line, separator included. Two reasons run together read
-    // as one sentence nobody wrote.
-    expect(
-      screen.getByText(
-        "Harassment aimed at someone · The photo shows someone inappropriately",
-      ),
-    ).toBeInTheDocument();
+    // as one sentence nobody wrote: the dot is drawn, and said as a comma
+    // (#1639 A10).
+    const reasons = screen.getByText(
+      "Harassment aimed at someone · The photo shows someone inappropriately",
+    );
+    expect(reasons).toHaveAttribute("aria-hidden", "true");
+    expect(saidText(reasons.parentElement)).toBe(
+      "Harassment aimed at someone, The photo shows someone inappropriately",
+    );
   });
 
   it("counts one person as a person", () => {
@@ -1071,9 +1086,7 @@ describe("what a row tells the reviewer", () => {
     (source, said) => {
       renderQueue([row({ subjectType: "photo", subjectId: "p-1", source })]);
       const head = document.querySelector("[data-part='row-head']");
-      expect(head?.nextElementSibling?.textContent).toBe(
-        `photo · p-1. ${said}`,
-      );
+      expect(head?.nextElementSibling?.textContent).toBe(`photo, p-1. ${said}`);
     },
   );
 
@@ -1094,8 +1107,9 @@ describe("what a row tells the reviewer", () => {
     // reader hears one spaced line, with no brackets, from its copy.
     expect(head).toHaveAttribute("aria-hidden", "true");
     expect(head?.nextElementSibling).toHaveClass("sr-only");
+    // Its dots are said as commas (#1639 A9).
     expect(head?.nextElementSibling?.textContent).toBe(
-      "photo · p-1 · @nightrun_nico_ferreira. From the classifier.",
+      "photo, p-1, @nightrun_nico_ferreira. From the classifier.",
     );
     expect(head).toHaveClass("block", "wrap-anywhere", "desk:truncate");
     // One run of inline text: below desk a break drawn only there parts
@@ -1170,12 +1184,20 @@ describe("what a row tells the reviewer", () => {
     ]);
     const summaries = [
       ...document.querySelectorAll("[data-part='row-summary']"),
-    ].map((summary) => summary.textContent);
-    expect(summaries).toStrictEqual([
+    ];
+    // One fact is drawn once; two are drawn with a dot and said with a
+    // comma (#1639 A10).
+    expect(summaries.map((summary) => drawnText(summary))).toStrictEqual([
       "Nobody reported this.",
       "Uploaded over a day ago and still not screened: the classifier has not answered for it. Nobody but its owner sees it while it waits.",
       "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.",
       "1 person · The photo shows someone inappropriately",
+    ]);
+    expect(summaries.map((summary) => saidText(summary))).toStrictEqual([
+      "Nobody reported this.",
+      "Uploaded over a day ago and still not screened: the classifier has not answered for it. Nobody but its owner sees it while it waits.",
+      "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.",
+      "1 person, The photo shows someone inappropriately",
     ]);
   });
 
@@ -1183,7 +1205,7 @@ describe("what a row tells the reviewer", () => {
     renderQueue([row(), row({ id: "b", subjectId: "e-2" })]);
     const closed = screen.getByRole("button", { expanded: false });
     expect(closed).toHaveAccessibleName(
-      "entry · e-2. From reports. 3 people · The photo shows someone inappropriately waiting 0 minutes",
+      "entry, e-2. From reports. 3 people, The photo shows someone inappropriately waiting 0 minutes",
     );
     // The fold's mark is drawn, not said (R56·244.2): ▸ closed, ▾ open.
     const open = screen.getByRole("button", { expanded: true });
@@ -1269,7 +1291,7 @@ describe("what a row tells the reviewer", () => {
     // A closed row is its head, a one-line summary and the fold's mark.
     expect(closed?.querySelector("[data-part='row-body']")).toBeNull();
     const summary = closed?.querySelector("[data-part='row-summary']");
-    expect(summary).toHaveTextContent(
+    expect(drawnText(summary)).toBe(
       "3 people · The photo shows someone inappropriately",
     );
     expect(summary).toHaveClass("truncate");
@@ -1333,12 +1355,16 @@ describe("what a row tells the reviewer", () => {
 
   it("reads the same set the same way whatever order it arrives in", () => {
     renderQueue([row({ reasons: ["spam", "explicit"] })]);
-    const first = screen.getByText(/It's an ad/).textContent;
+    const [drawn, said] = adLines().map((line) => line.textContent);
     renderQueue([row({ reasons: ["explicit", "spam"] })]);
 
     // A queue is scanned, not read, and two rows carrying the same set
     // should look identical.
-    expect(screen.getAllByText(/It's an ad/)[1]?.textContent).toBe(first);
+    const [, drawnAgain, , saidAgain] = adLines().map(
+      (line) => line.textContent,
+    );
+    expect(drawnAgain).toBe(drawn);
+    expect(saidAgain).toBe(said);
   });
 });
 
@@ -1671,9 +1697,13 @@ describe("a handle the re-ask flagged (D-97)", () => {
     // content row lists what the reporters said.
     expect(
       screen.getByRole("button", {
-        name: rowNamed("handle · re-check · @quadzilla_69"),
+        name: rowNamed("handle, re-check, @quadzilla_69"),
       }),
     ).toBeInTheDocument();
+    // Drawn with its dot, said with a comma (#1639 A9).
+    expect(heads()).toStrictEqual([
+      "handle · re-check · @quadzilla_69 [classifier]",
+    ]);
     expect(document.querySelector("[data-part='why-here']")).toHaveTextContent(
       /^The hourly re-check flagged a handle this runner already has\. Nothing is hidden while it waits\.$/u,
     );
@@ -1857,7 +1887,7 @@ describe("a handle the re-ask flagged (D-97)", () => {
     );
     expect(
       screen.getByRole("button", {
-        name: rowNamed("handle · re-check · @quadzilla_69"),
+        name: rowNamed("handle, re-check, @quadzilla_69"),
       }),
     ).toBeInTheDocument();
 
@@ -1876,7 +1906,7 @@ describe("a handle the re-ask flagged (D-97)", () => {
     expect(waitingRows()).toBe(1);
     expect(
       screen.getByRole("button", {
-        name: rowNamed("handle · re-check · @dunk_runs"),
+        name: rowNamed("handle, re-check, @dunk_runs"),
       }),
     ).toBeInTheDocument();
     // Still open, with its decision, for Keep or another Rename.
@@ -1910,7 +1940,7 @@ describe("a handle the re-ask flagged (D-97)", () => {
     ]);
 
     expect(
-      screen.getByRole("button", { name: rowNamed("handle · re-check · u-1") }),
+      screen.getByRole("button", { name: rowNamed("handle, re-check, u-1") }),
     ).toBeInTheDocument();
   });
 
@@ -1926,7 +1956,7 @@ describe("a handle the re-ask flagged (D-97)", () => {
     expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
     // Its kind is its own, and the reporters speak for it.
     expect(
-      screen.getByRole("button", { name: rowNamed("profile · @dee") }),
+      screen.getByRole("button", { name: rowNamed("profile, @dee") }),
     ).toBeInTheDocument();
     expect(document.querySelector("[data-part='why-here']")).toBeNull();
   });

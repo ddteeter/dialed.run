@@ -54,10 +54,10 @@ Not yet
 end of navigation, Desk
 main
 heading, Review, level 1
-# waiting · # decided today
-heading, Removal requests · #, level 2
-Removal requests · #
-end of heading, Removal requests · #, level 2
+# waiting, # decided today
+heading, Removal requests, #, level 2
+Removal requests, #
+end of heading, Removal requests, #, level 2
 list
 listitem, level 1, position 1, set size 1
 link. From the takedown form.

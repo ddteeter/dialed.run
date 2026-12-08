@@ -32,7 +32,18 @@ export function VerdictChip({
       data-part={part}
       className={`shrink-0 rounded-pill border px-2 py-1 ${verdictHue(step.value)}`}
     >
+      <VerdictLead />
       <Mono step="xs">{step.label}</Mono>
     </span>
   );
+}
+
+/**
+ * Said before a verdict's word, never drawn: the chip's pill and hue are
+ * what mark "A bit warm" as the runner's verdict on their kit, and heard
+ * beside the temperature it sounded like the weather (#1639 A1, owner
+ * 2026-12-08). RunRow's bare word takes it too.
+ */
+export function VerdictLead(): JSX.Element {
+  return <span className="sr-only">Verdict: </span>;
 }

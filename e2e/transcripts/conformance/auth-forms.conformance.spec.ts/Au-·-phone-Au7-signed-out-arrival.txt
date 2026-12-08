@@ -13,9 +13,9 @@ status
 Email
 textbox, Email, closet-#@example.com
 Password
-link, Forgot it?
-Password, Log in and you're back on your run. What you typed wasn't kept.
-button, Show, # control
+link, Forgot it?, Password
+Password, You were signed out Log in and you're back on your run. What you typed wasn't kept.
+button, Show, Password, # control
 button, Log in
 Log in
 end of button, Log in

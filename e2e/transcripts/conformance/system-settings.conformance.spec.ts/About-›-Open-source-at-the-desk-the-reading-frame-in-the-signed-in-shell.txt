@@ -94,7 +94,7 @@ paragraph
 The typefaces you read everything in.
 end of paragraph
 group
-Read the licence text
+Read the licence text, Projects under the SIL Open Font License #.#
 paragraph
 SIL OPEN FONT LICENSE Version #.# - # :month #
 end of paragraph
@@ -175,7 +175,7 @@ region, Projects under the MIT License
 heading, Projects under the MIT License, level 2
 # packages
 group
-Read the MIT licence
+Read the MIT licence, Projects under the MIT License
 paragraph
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 end of paragraph
@@ -209,7 +209,7 @@ region, Projects under the BSD #-Clause License
 heading, Projects under the BSD #-Clause License, level 2
 # packages
 group
-Read the BSD-#-Clause licence
+Read the BSD-#-Clause licence, Projects under the BSD #-Clause License
 paragraph
 All rights reserved.
 end of paragraph
@@ -249,7 +249,7 @@ region, Projects under the Apache License #.#
 heading, Projects under the Apache License #.#, level 2
 # packages
 group
-Read the Apache #.# licence
+Read the Apache #.# licence, Projects under the Apache License #.#
 paragraph
 Version #.#, :month # http://www.apache.org/licenses/
 end of paragraph
@@ -369,7 +369,7 @@ region, Projects under the Mozilla Public License #.#
 heading, Projects under the Mozilla Public License #.#, level 2
 # packages
 group
-Read the MPL-#.# licence
+Read the MPL-#.# licence, Projects under the Mozilla Public License #.#
 paragraph
 #. Definitions
 end of paragraph
@@ -642,7 +642,7 @@ region, Projects under the FIT Protocol License Agreement
 heading, Projects under the FIT Protocol License Agreement, level 2
 # package
 group
-Read the licence text
+Read the licence text, Projects under the FIT Protocol License Agreement
 paragraph
 This Flexible and Interoperable Data Transfer (FIT) Protocol License Agreement (this "Agreement") is a binding agreement between Garmin International, Inc. and its affiliates (collectively, "Garmin") and the person or entity using the Licensed Technology (each, a "Licensee" or "you"). As used in this Agreement, the "Licensed Technology" means Garmin's Flexible and Interoperable Data Transfer ("FIT") software development kit ("SDK") that includes documentation describing the FIT protocol and related source code files.
 end of paragraph
@@ -806,7 +806,7 @@ region, Projects under the Blue Oak Model License #.#.#
 heading, Projects under the Blue Oak Model License #.#.#, level 2
 # package
 group
-Read the BlueOak-#.#.# licence
+Read the BlueOak-#.#.# licence, Projects under the Blue Oak Model License #.#.#
 paragraph
 Version #.#.#
 end of paragraph
@@ -871,7 +871,7 @@ region, Projects under the BSD #-Clause License
 heading, Projects under the BSD #-Clause License, level 2
 # package
 group
-Read the BSD-#-Clause licence
+Read the BSD-#-Clause licence, Projects under the BSD #-Clause License
 paragraph
 All rights reserved.
 end of paragraph
@@ -903,7 +903,7 @@ region, Projects under the ISC License
 heading, Projects under the ISC License, level 2
 # package
 group
-Read the ISC licence
+Read the ISC licence, Projects under the ISC License
 paragraph
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 end of paragraph
@@ -923,7 +923,7 @@ region, Projects under the Unlicense
 heading, Projects under the Unlicense, level 2
 # package
 group
-Read the licence text
+Read the licence text, Projects under the Unlicense
 paragraph
 This is free and unencumbered software released into the public domain.
 end of paragraph
@@ -961,103 +961,40 @@ code
 src/lib/contracts/profanity-words.txt
 end of code
 ,
-one
-entry
-per
-line
-as
-upstream
-publishes
-it,
-read
-by
+one entry per line as upstream publishes it, read by
 code
 src/lib/contracts/profanity.ts
 end of code
-(the
-instant
-half
-of
-a
-handle's
-word
-check,
-task
-#).
+(the instant half of a handle's word check, task #).
 end of listitem, level 2, position 1, set size 5
 listitem, level 2, position 2, set size 5
 strong
 Source:
 end of strong
-github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words,
-file
+github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words, file
 code
 en
 end of code
 ,
-fetched
-#-#-#.
+fetched #-#-#.
 end of listitem, level 2, position 2, set size 5
 listitem, level 2, position 3, set size 5
 strong
 Copyright:
 end of strong
-©
-Shutterstock,
-Inc.
-and
-contributors.
+© Shutterstock, Inc. and contributors.
 end of listitem, level 2, position 3, set size 5
 listitem, level 2, position 4, set size 5
 strong
 Licence:
 end of strong
-Creative
-Commons
-Attribution
-#.#
-International
-(CC
-BY
-#.#),
-https://creativecommons.org/licenses/by/#.#/.
+Creative Commons Attribution #.# International (CC BY #.#), https://creativecommons.org/licenses/by/#.#/.
 end of listitem, level 2, position 4, set size 5
 listitem, level 2, position 5, set size 5
 strong
 Changes:
 end of strong
-the
-one
-entry
-with
-no
-letter
-or
-digit
-(an
-emoji,
-which
-no
-handle
-can
-contain)
-is
-left
-out.
-The
-list
-is
-otherwise
-unedited.
-Which
-entries
-the
-app
-actually
-refuses
-is
-decided
-in
+the one entry with no letter or digit (an emoji, which no handle can contain) is left out. The list is otherwise unedited. Which entries the app actually refuses is decided in
 code
 src/lib/contracts/profanity.ts
 end of code
@@ -1065,18 +1002,7 @@ end of code
 code
 INNOCENT_IN_HANDLES
 end of code
-names
-the
-listed
-words
-it
-lets
-through),
-not
-by
-editing
-the
-list.
+names the listed words it lets through), not by editing the list.
 end of listitem, level 2, position 5, set size 5
 end of list
 end of listitem, level 1, position 1, set size 4
@@ -1087,56 +1013,19 @@ listitem, level 2, position 1, set size 2
 strong
 Source:
 end of strong
-Visual
-Crossing
-Corporation.
+Visual Crossing Corporation.
 end of listitem, level 2, position 1, set size 2
 listitem, level 2, position 2, set size 2
 strong
 Attribution:
 end of strong
-"Weather
-data
-provided
-by
-Visual
-Crossing",
-linked
-to
-https://www.visualcrossing.com/,
-beside
-the
-conditions
-in
-the
-app
+"Weather data provided by Visual Crossing", linked to https://www.visualcrossing.com/, beside the conditions in the app
 (
 code
 src/ui/WeatherAttribution.tsx
 end of code
 )
-and
-under
-every
-guide
-or
-report
-built
-from
-them,
-as
-Visual
-Crossing's
-licence
-requires
-(D-#).
-This
-list
-is
-not
-its
-primary
-location.
+and under every guide or report built from them, as Visual Crossing's licence requires (D-#). This list is not its primary location.
 end of listitem, level 2, position 2, set size 2
 end of list
 end of listitem, level 1, position 2, set size 4
@@ -1147,23 +1036,7 @@ listitem, level 2, position 1, set size 2
 strong
 What:
 end of strong
-the
-MediaPipe
-face
-detection
-model
-and
-runtime,
-served
-from
-our
-own
-site
-to
-run
-in
-your
-browser.
+the MediaPipe face detection model and runtime, served from our own site to run in your browser.
 end of listitem, level 2, position 1, set size 2
 listitem, level 2, position 2, set size 2
 strong
@@ -1173,40 +1046,13 @@ the
 code
 @mediapipe/tasks-vision
 end of code
-package
-is
-Apache
-License
-#.#
-and
-ships
-no
-separate
-NOTICE
-file.
-The
-BlazeFace
-short-range
-model
+package is Apache License #.# and ships no separate NOTICE file. The BlazeFace short-range model
 (
 code
 blaze_face_short_range.tflite
 end of code
 )
-is
-Apache
-License
-#.#,
-per
-Google's
-MediaPipe
-BlazeFace
-model
-card
-(short
-range),
-read
-#-#-#.
+is Apache License #.#, per Google's MediaPipe BlazeFace model card (short range), read #-#-#.
 end of listitem, level 2, position 2, set size 2
 end of list
 end of listitem, level 1, position 3, set size 4
@@ -1217,118 +1063,19 @@ listitem, level 2, position 1, set size 3
 strong
 What:
 end of strong
-Köppen-Geiger
-climate
-classification
-maps,
-used
-to
-place
-runs
-in
-broad
-climate
-zones
-when
-anonymous
-totals
-are
-built
-(D-#).
+Köppen-Geiger climate classification maps, used to place runs in broad climate zones when anonymous totals are built (D-#).
 end of listitem, level 2, position 1, set size 3
 listitem, level 2, position 2, set size 3
 strong
 Source:
 end of strong
-the
-#–#,
-#.#°
-(about
-#
-km)
-map
-from
-Beck,
-H.
-E.,
-McVicar,
-T.
-R.,
-Vergopolan,
-N.,
-Berg,
-A.,
-Lutsko,
-N.
-J.,
-Dufour,
-A.,
-Zeng,
-Z.,
-Jiang,
-X.,
-van
-Dijk,
-A.
-I.
-J.
-M.,
-and
-Miralles,
-D.
-G.
-(#).
-High-resolution
-(#
-km)
-Köppen-Geiger
-maps
-for
-#–#
-based
-on
-constrained
-CMIP#
-projections.
-Scientific
-Data
-#,
-#.
-https://doi.org/#.#/s#-#-#-#.
-Data:
-https://doi.org/#.#/m#.figshare.#.
+the #–#, #.#° (about # km) map from Beck, H. E., McVicar, T. R., Vergopolan, N., Berg, A., Lutsko, N. J., Dufour, A., Zeng, Z., Jiang, X., van Dijk, A. I. J. M., and Miralles, D. G. (#). High-resolution (# km) Köppen-Geiger maps for #–# based on constrained CMIP# projections. Scientific Data #, #. https://doi.org/#.#/s#-#-#-#. Data: https://doi.org/#.#/m#.figshare.#.
 end of listitem, level 2, position 2, set size 3
 listitem, level 2, position 3, set size 3
 strong
 Licence:
 end of strong
-Creative
-Commons
-Attribution
-#.#
-International
-(CC
-BY
-#.#),
-https://creativecommons.org/licenses/by/#.#/.
-We
-use
-the
-map
-unmodified
-as
-a
-point
-lookup;
-the
-zone
-labels
-on
-dialed.run
-are
-derived
-from
-it.
+Creative Commons Attribution #.# International (CC BY #.#), https://creativecommons.org/licenses/by/#.#/. We use the map unmodified as a point lookup; the zone labels on dialed.run are derived from it.
 end of listitem, level 2, position 3, set size 3
 end of list
 end of listitem, level 1, position 4, set size 4

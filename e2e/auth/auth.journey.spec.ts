@@ -337,7 +337,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await scene(page, "Sign out, from the foot of settings");
   await page.goto("/onboarding/settings");
   await hydrated(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out on this device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   // One per view: the bar's from 720, the hero's below it (R55·175).
   await expect(
@@ -469,7 +469,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await hydrated(page);
   await page.getByLabel("Started").fill("2026-10-30T07:30");
   await page.context().clearCookies();
-  await page.getByRole("button", { name: "Next · pick the outfit" }).click();
+  await page.getByRole("button", { name: "Next, pick the outfit" }).click();
   await expect(page).toHaveURL(/\/auth\/login\?.*carried=run/u, {
     timeout: 15_000,
   });

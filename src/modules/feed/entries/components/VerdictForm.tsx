@@ -560,11 +560,6 @@ export function VerdictForm({
               units={units}
               clockZone={clockOf(entry, homeZone)}
             />
-            <FormStatus>
-              {noted === undefined
-                ? form.status
-                : notedAnnouncement(noted.sentence)}
-            </FormStatus>
             <FormErrorSummary
               rows={form.summaryRows}
               onFocusField={form.focusField}
@@ -656,6 +651,15 @@ export function VerdictForm({
                 />
               </>
             )}
+            {/* The screen's region, where Noted is drawn: reading down, the
+                receipt is heard in its place, after the answer it is for,
+                and not before the verdict row (#1639 A11, owner
+                2026-12-08). */}
+            <FormStatus>
+              {noted === undefined
+                ? form.status
+                : notedAnnouncement(noted.sentence)}
+            </FormStatus>
           </PushFrame>
         </form>
       </DeskSplit>

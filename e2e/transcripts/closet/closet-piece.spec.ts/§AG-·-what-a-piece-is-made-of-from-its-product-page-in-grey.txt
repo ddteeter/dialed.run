@@ -35,7 +35,7 @@ patagonia.com
 paragraph
 Specs from
 patagonia.com
-·
+,
 Some values are from the page
 end of paragraph
 No runs yet
@@ -68,7 +68,7 @@ Wrong?
 end of button, Wrong?, Patagonia Houdini Jacket
 paragraph
 lightweight
-·
+,
 synthetic
 , from the page
 end of paragraph

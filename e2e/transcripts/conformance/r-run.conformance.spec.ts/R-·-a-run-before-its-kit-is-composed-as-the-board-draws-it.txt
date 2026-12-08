@@ -4,7 +4,7 @@ heading, Run, level 1
 link, Notifications, # new
 #
 end of link, Notifications, # new
-:day :month # · #:# UTC · File
+:day :month #, #:# UTC, File
 paragraph
 #.# miles
 # minutes # seconds per mile

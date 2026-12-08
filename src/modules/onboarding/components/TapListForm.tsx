@@ -32,6 +32,18 @@ import { MoreDisclosure } from "./MoreDisclosure";
 const ENOUGH_TO_START = 6;
 
 /**
+What the status region says when a tap reaches six: the drawn words, as a sentence.
+*/
+const ENOUGH_SAID = "Enough to start.";
+
+/**
+Whether going from `before` ticked to `after` is the tap that reaches six.
+*/
+function isCrossingEnough(before: number, after: number): boolean {
+  return before < ENOUGH_TO_START && after >= ENOUGH_TO_START;
+}
+
+/**
  * The ink inversion a tapped row wears, and the outline an untapped one
  * does.
  *
@@ -154,7 +166,13 @@ export function TapListForm({
 
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
         <legend className="mb-2 p-0 text-label">
-          <Mono step="sm">Common in your climate · tap to add</Mono>
+          <Mono step="sm">
+            {/* The dot is drawn, the comma said (#1639 A9). */}
+            <Spoken
+              shown="Common in your climate · tap to add"
+              said="Common in your climate, tap to add"
+            />
+          </Mono>
         </legend>
         <div className="flex flex-wrap gap-2">
           {shown.map((entry) => (
@@ -164,7 +182,18 @@ export function TapListForm({
               isOn={ticked.has(entry.key)}
               field={form.field}
               onToggle={() => {
-                setTicked((previous) => toggledIn(previous, entry.key));
+                const next = toggledIn(ticked, entry.key);
+                setTicked(next);
+                // The tap that crosses the line says so, once: a sighted
+                // runner sees "Enough to start" appear (#1638 A60).
+                if (isCrossingEnough(ticked.size, next.size)) {
+                  form.announce(ENOUGH_SAID);
+                } else if (next.size < ENOUGH_TO_START) {
+                  // Under six, the region no longer says it either. It can
+                  // hold nothing else here: a tap clears a failed save's
+                  // words, and a save that worked has moved on.
+                  form.announce("");
+                }
               }}
             />
           ))}

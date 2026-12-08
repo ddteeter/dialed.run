@@ -36,7 +36,11 @@ your activity details, route, pace or anything else about the run.
 end of paragraph
 paragraph
 To stop:
-Disconnect in Settings, or remove dialed.run under Strava › Settings › My Apps. Either deletes what we hold from Strava, apart from what we need to finish disconnecting, and we email you to confirm it.
+Disconnect in Settings, or remove dialed.run under Strava
+, then
+Settings
+, then
+My Apps. Either deletes what we hold from Strava, apart from what we need to finish disconnecting, and we email you to confirm it.
 end of paragraph
 link, Connect with Strava
 image, Connect with Strava

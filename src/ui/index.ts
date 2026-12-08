@@ -51,6 +51,7 @@ export { Skeleton } from "./Skeleton";
 export { Drawn } from "./heard-once";
 export { GarmentWords } from "./GarmentWords";
 export { Spoken } from "./Spoken";
+export { Dot, Dotted, dotted } from "./dotted";
 export { StravaConsent } from "./StravaConsent";
 export {
   alsoDescribedBy,
@@ -77,6 +78,7 @@ export {
   INK_HOVER_CLASS,
   INK_PILL,
   INK_PILL_INLINE,
+  labelIdFor,
   LIST_PILL,
   PRESSED_INK_HOVER_CLASS,
   NO_CHOICE,
@@ -126,7 +128,8 @@ export { useListMotion } from "./use-list-motion";
 export { GarminAttribution } from "./GarminAttribution";
 export { CREDIT_LABEL, WeatherAttribution } from "./WeatherAttribution";
 export { verdictHue, verdictTextHue } from "./verdict-hue";
-export { VerdictChip } from "./VerdictChip";
+export { PathWords } from "./PathWords";
+export { VerdictChip, VerdictLead } from "./VerdictChip";
 export { Wordmark } from "./Wordmark";
 export { CITY_HINT, CityFinder } from "./CityFinder";
 export { useTurnstileToken } from "./use-turnstile-token";

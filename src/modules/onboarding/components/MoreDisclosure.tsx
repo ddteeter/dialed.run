@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { Icon } from "../../../ui";
+import { Icon, Spoken } from "../../../ui";
 
 /**
  * "Everything else · N more" — the fold O3 and P2.5 both use.
@@ -40,7 +40,15 @@ export function MoreDisclosure({
       onClick={onToggle}
       className="target inline-flex cursor-pointer items-center gap-1 self-start border-none bg-transparent p-0 text-small text-ink underline underline-offset-4"
     >
-      {expanded ? "Fewer" : `Everything else · ${String(remaining)} more`}
+      {/* The dot is drawn, the comma said (#1639 A9). */}
+      {expanded ? (
+        "Fewer"
+      ) : (
+        <Spoken
+          shown={`Everything else · ${String(remaining)} more`}
+          said={`Everything else, ${String(remaining)} more`}
+        />
+      )}
       <Icon
         name="forward"
         size={16}

@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import { Bracketed } from "../../../../ui";
+import { Bracketed, dotted, Spoken } from "../../../../ui";
 import type { TodayCounts } from "../desk";
 
 /**
@@ -22,7 +22,13 @@ export function ReviewHeading({
         Review
       </h1>
       <Bracketed step="xs" className="text-muted">
-        {`${String(counts.waiting)} waiting · ${String(counts.decidedToday)} decided today`}
+        {/* The dot is drawn, the comma said (#1639 A10). */}
+        <Spoken
+          {...dotted(
+            `${String(counts.waiting)} waiting`,
+            `${String(counts.decidedToday)} decided today`,
+          )}
+        />
       </Bracketed>
     </div>
   );

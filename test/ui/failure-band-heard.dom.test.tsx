@@ -47,6 +47,45 @@ describe("FailureBand's isHeard (#1123)", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
+  it("reads Try again with the message it retries, hidden or not (#1639 A12)", () => {
+    render(
+      <FailureBand
+        kicker="Not found yet"
+        message="Couldn't look that up."
+        onRetry={vi.fn()}
+        isHeard
+      />,
+    );
+    const retry = screen.getByRole("button", { name: "Try again" });
+
+    expect(retry).toHaveAccessibleDescription("Couldn't look that up.");
+    expect(retry.getAttribute("aria-describedby")).toBe(
+      bandParts().message?.id,
+    );
+  });
+
+  it("names its message by the id it is given, for a retry outside the band", () => {
+    render(
+      <>
+        <FailureBand
+          kicker="Not signed in"
+          message="Couldn't reach us."
+          messageId="band-message"
+          onRetry={vi.fn()}
+        />
+        <button type="submit" aria-describedby="band-message">
+          Try again
+        </button>
+      </>,
+    );
+
+    expect(bandParts().message).toHaveAttribute("id", "band-message");
+    const retries = screen.getAllByRole("button", { name: "Try again" });
+    for (const retry of retries) {
+      expect(retry).toHaveAccessibleDescription("Couldn't reach us.");
+    }
+  });
+
   it("is read as drawn when nothing says it", () => {
     render(<FailureBand kicker="Didn't load" message="Our end failed." />);
     const { kicker, message } = bandParts();

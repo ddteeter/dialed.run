@@ -128,7 +128,7 @@ describe("namingOffer", () => {
 
     expect(offer.items[0]).toMatchObject({
       label: "Beanie",
-      subtitle: "Headwear · Generic",
+      subtitle: ["Headwear", "Generic"],
     });
   });
 
@@ -425,7 +425,7 @@ describe("namedResult", () => {
 
     expect(namedResult(named)).toEqual({
       label: "Smartwool Intraknit 200",
-      subtitle: "Top · Matched",
+      subtitle: ["Top", "Matched"],
       isNamed: true,
       // What its next naming is held to (#1407).
       shown: { brand: "Smartwool", name: "Intraknit 200" },
@@ -443,7 +443,7 @@ describe("namedResult", () => {
 
     expect(namedResult(named)).toEqual({
       label: "Merino base layer",
-      subtitle: "Smartwool · No model",
+      subtitle: ["Smartwool", "No model"],
       isNamed: false,
       shown: { brand: "Smartwool", name: "Merino base layer" },
     });
@@ -462,7 +462,7 @@ describe("namedResult", () => {
 
     const result = namedResult(named);
 
-    expect(`${result.label} ${result.subtitle}`).not.toMatch(
+    expect(`${result.label} ${result.subtitle.join(" ")}`).not.toMatch(
       /runners|filter|tagged/i,
     );
   });
@@ -483,7 +483,7 @@ describe("namedResult on a row nobody has named", () => {
       shown: offered?.shown,
     });
     expect(offered?.shown).toStrictEqual({ brand: NOTHING, name: "Beanie" });
-    expect(offered?.subtitle).toBe("Headwear · Generic");
+    expect(offered?.subtitle).toStrictEqual(["Headwear", "Generic"]);
   });
 
   it("says a brand-only row's brand on the offer list, as its answer did (#1509)", async () => {
@@ -495,7 +495,7 @@ describe("namedResult on a row nobody has named", () => {
       brand: "Smartwool",
     });
     const offered = await firstOffer(userId);
-    expect(offered?.subtitle).toBe("Smartwool · No model");
+    expect(offered?.subtitle).toStrictEqual(["Smartwool", "No model"]);
     expect(offered?.label).toBe(namedResult(named).label);
   });
 });
@@ -523,7 +523,7 @@ describe("naming before the address is confirmed (design 133, D-113 Q1)", () => 
     expect(named.productId).toBeNull();
     expect(namedResult(named)).toStrictEqual({
       label: `Smartwool ${model}`,
-      subtitle: "Top · Matched",
+      subtitle: ["Top", "Matched"],
       isNamed: true,
       shown: { brand: "Smartwool", name: model },
     });
@@ -556,7 +556,7 @@ describe("naming before the address is confirmed (design 133, D-113 Q1)", () => 
 
     expect(namedResult(named)).toStrictEqual({
       label: "Merino base layer",
-      subtitle: "Smartwool · No model",
+      subtitle: ["Smartwool", "No model"],
       isNamed: false,
       shown: { brand: "Smartwool", name: "Merino base layer" },
     });

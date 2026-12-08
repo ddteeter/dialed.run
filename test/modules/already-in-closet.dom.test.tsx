@@ -195,7 +195,7 @@ describe("AlreadyInCloset", () => {
   it("gives the record's range in the runner's unit", () => {
     card([harrier], NOTHING_TYPED, "f");
     expect(saidText(rows()[0])).toContain(
-      "41 runs · 8 of 9 runs dialed 37 to 46 degrees",
+      "41 runs, 8 of 9 runs dialed 37 to 46 degrees",
     );
   });
 
@@ -208,8 +208,9 @@ describe("AlreadyInCloset", () => {
     // ratio as words, and the range said as one.
     expect(drawnText(first)).toContain("41 runs · 8/9 dialed 3–8°");
     // Round 53 · 162.3: the range is said as one, "3 to 8 degrees".
+    // The dot is drawn, the comma said (#1639 A10).
     expect(saidText(first)).toContain(
-      "41 runs · 8 of 9 runs dialed 3 to 8 degrees",
+      "41 runs, 8 of 9 runs dialed 3 to 8 degrees",
     );
     expect(
       within(first ?? document.body).getByText("8/9 dialed"),
@@ -217,19 +218,24 @@ describe("AlreadyInCloset", () => {
     expect(
       within(first ?? document.body).getByText("8 of 9 runs dialed"),
     ).toHaveClass("sr-only");
-    // R59·323: hidden text voices what is drawn and adds nothing.
+    // R59·323: hidden text voices what is drawn and adds nothing but the
+    // comma its dot is said as (#1639 A10).
     expect(
       [...(first?.querySelectorAll(".sr-only") ?? [])].map(
         (said) => said.textContent,
       ),
-    ).toStrictEqual(["8 of 9 runs dialed", "3 to 8 degrees"]);
+    ).toStrictEqual([", ", "8 of 9 runs dialed", "3 to 8 degrees"]);
     expect(second).toHaveTextContent("Janji Rover Half-zip");
     // Round 55 · 193: RETIRED once, as the tag; the line is any piece's.
-    expect(second).toHaveTextContent(
-      /^Janji Rover Half-zip12 runs · 2\/4 dialed2 of 4 runs dialedRetired$/,
+    expect(drawnText(second)).toMatch(
+      /^Janji Rover Half-zip12 runs · 2\/4 dialedRetired$/,
+    );
+    expect(saidText(second)).toMatch(
+      /^Janji Rover Half-zip12 runs, 2 of 4 runs dialedRetired$/,
     );
     expect(third).toHaveTextContent("Uniqlo quarter-zip");
-    expect(third).toHaveTextContent("3 runs · No verdict yet");
+    expect(drawnText(third)).toContain("3 runs · No verdict yet");
+    expect(saidText(third)).toContain("3 runs, No verdict yet");
   });
 
   it("says dialed without a range when the piece has none", () => {
@@ -241,10 +247,8 @@ describe("AlreadyInCloset", () => {
     ]);
 
     const [only] = rows();
-    expect(only).toHaveTextContent(
-      "Mystery1 run · 1/1 dialed1 of 1 run dialed",
-    );
-    expect(only?.textContent).toMatch(/dialed$/);
+    expect(drawnText(only)).toBe("Mystery1 run · 1/1 dialed");
+    expect(saidText(only)).toBe("Mystery1 run, 1 of 1 run dialed");
   });
 
   it("counts a piece never worn as none", () => {

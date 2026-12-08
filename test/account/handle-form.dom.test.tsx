@@ -232,6 +232,9 @@ describe("Next", () => {
     expect(screen.getByRole("status").textContent).toBe(
       `Not changed. ${message}`,
     );
+    // Said once, by the status region: the band's copy is hidden while it
+    // says it (#1637 A25).
+    expect(band).toHaveAttribute("aria-hidden", "true");
     expect(field()).not.toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByText("Handle saved.")).toBeNull();

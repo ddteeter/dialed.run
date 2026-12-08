@@ -21,6 +21,7 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { VerdictBacklog } from "../../src/modules/runs/components/VerdictBacklog";
 import type { VerdictBacklogProps } from "../../src/modules/runs/components/VerdictBacklog";
 import { bracketed } from "../ui/bracketed";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * Any law 8b key (design 321). `expect.any` is typed `any`; `unknown`
@@ -288,7 +289,12 @@ describe("VerdictBacklog: what a row offers", () => {
     expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
     expect(screen.queryByText(/^Same as/)).toBeNull();
     // Round 20: "No usual kit here · Pick" — the cell names the gap.
-    expect(screen.getByText("No usual kit here ·")).toBeVisible();
+    const gap = screen.getByText("No usual kit here");
+    expect(gap).toBeVisible();
+    expect(drawnText(gap)).toBe("No usual kit here ·");
+    // The dot is drawn, not said: Pick is its own stop (#1639 A10).
+    expect(saidText(gap)).toBe("No usual kit here ");
+    expect(gap.querySelector("[aria-hidden='true']")).toHaveTextContent("·");
     expect(screen.getByRole("link", { name: "Pick" })).toHaveAttribute(
       "href",
       "/feed/attach/01RUN2",
@@ -343,7 +349,7 @@ describe("VerdictBacklog: a run that already has a kit", () => {
     expect(screen.getByText("Houdini")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Pick" })).toBeNull();
-    expect(screen.queryByText("No usual kit here ·")).toBeNull();
+    expect(screen.queryByText("No usual kit here")).toBeNull();
   });
 
   it("judges the kit it showed, held to the revision the table loaded", async () => {
@@ -1353,9 +1359,11 @@ describe("VerdictBacklog: the head", () => {
       "text-display",
       "uppercase",
     );
-    expect(screen.getByText(/^2 need one · oldest first$/u)).toHaveClass(
-      "text-muted",
-    );
+    // The dot is drawn, the comma said (#1639 A10).
+    const count = screen.getByText(/^2 need one · oldest first$/u);
+    expect(count).toHaveAttribute("aria-hidden", "true");
+    expect(count.parentElement).toHaveClass("text-muted");
+    expect(saidText(count.parentElement)).toBe("2 need one, oldest first");
   });
 
   it("says the status flush left, not centred", async () => {

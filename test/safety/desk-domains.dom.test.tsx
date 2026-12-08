@@ -11,6 +11,7 @@ import {
 import type { DeniedDomain } from "../../src/modules/safety/rules";
 import { renderWithRouter } from "../modules/run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -434,9 +435,17 @@ describe("the list of denied domains", () => {
   it("heads the list DENIED · N, naming the list by it (Design 379)", async () => {
     await renderDomains();
     const heading = screen.getByRole("heading", { level: 2 });
-    expect(heading).toHaveTextContent("Denied · 2");
-    expect(within(heading).getByText("Denied · 2")).toHaveClass("text-muted");
-    expect(screen.getByRole("list", { name: "Denied · 2" })).toBe(
+    // The dot is drawn, the comma said (#1639 A9).
+    expect(drawnText(heading)).toBe("Denied · 2");
+    expect(heading).toHaveAccessibleName("Denied, 2");
+    expect(within(heading).getByText("Denied · 2")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(heading).getByText("Denied · 2").parentElement).toHaveClass(
+      "text-muted",
+    );
+    expect(screen.getByRole("list", { name: "Denied, 2" })).toBe(
       rowAt(0).parentElement,
     );
   });
@@ -448,9 +457,15 @@ describe("the list of denied domains", () => {
     const second = rowAt(1);
     expect(within(first).getByText("spam.example")).toBeVisible();
     expect(within(first).getByText("counterfeit")).toBeVisible();
-    expect(
-      within(first).getByText(`Denied ${monthDayLabel(DAY)} · @ops`),
-    ).toBeVisible();
+    const firstFoot = within(first).getByText(
+      `Denied ${monthDayLabel(DAY)} · @ops`,
+    );
+    expect(firstFoot).toBeVisible();
+    // The dot is drawn, the comma said (#1639 A10).
+    expect(firstFoot).toHaveAttribute("aria-hidden", "true");
+    expect(saidText(firstFoot.parentElement)).toBe(
+      `Denied ${monthDayLabel(DAY)}, @ops`,
+    );
     expect(within(second).getByText("bit.ly")).toBeVisible();
     expect(
       within(second).getByText(`Denied ${monthDayLabel(DAY - 86_400)}`),
@@ -461,12 +476,19 @@ describe("the list of denied domains", () => {
   });
 
   it("reads DENIED {date} · @operator, and just the day with no operator (Design 379)", () => {
-    expect(addedLine(SPAM)).toBe(`Denied ${monthDayLabel(DAY)} · @ops`);
-    expect(addedLine(SHORTENER)).toBe(`Denied ${monthDayLabel(DAY - 86_400)}`);
+    expect(addedLine(SPAM)).toStrictEqual({
+      shown: `Denied ${monthDayLabel(DAY)} · @ops`,
+      said: `Denied ${monthDayLabel(DAY)}, @ops`,
+    });
+    const day = `Denied ${monthDayLabel(DAY - 86_400)}`;
+    expect(addedLine(SHORTENER)).toStrictEqual({ shown: day, said: day });
   });
 
   it("counts an empty list as DENIED · 0", () => {
-    expect(deniedHeading(0)).toBe("Denied · 0");
+    expect(deniedHeading(0)).toStrictEqual({
+      shown: "Denied · 0",
+      said: "Denied, 0",
+    });
   });
 
   it("undenies a row without asking, says so, and puts focus on the heading", async () => {

@@ -80,12 +80,13 @@ export function CopyrightHolds({
     );
   return (
     <div data-part="copyright-holds" className="flex flex-col gap-2">
-      <FormStatus>{said}</FormStatus>
       {remaining.length === 0 ? undefined : saidLine}
       {/* Once the last hold settles, the section keeps its kicker over what
           it did, rather than leaving the line loose under Takedown (G-22). */}
       <ListSection
         title={`Copyright holds · ${String(remaining.length)}`}
+        // The dot is drawn, never read aloud (#1126; #1639 A9).
+        said={`Copyright holds, ${String(remaining.length)}`}
         items={remaining}
         hasCards
         whenEmpty={saidLine}
@@ -102,6 +103,12 @@ export function CopyrightHolds({
           />
         )}
       </ListSection>
+      {/* The region after the section, not above it: with the last hold
+          settled, what it did is drawn under the kicker, so reading down
+          it is heard there rather than before the heading (#1639 A11,
+          owner 2026-12-08). Last in the block, so it stays mounted as the
+          rows go and says each sentence it is given. */}
+      <FormStatus>{said}</FormStatus>
     </div>
   );
 }

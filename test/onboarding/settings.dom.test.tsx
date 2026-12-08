@@ -24,6 +24,7 @@ import {
 } from "../../src/modules/onboarding/components/SettingsSubPage";
 import type { CurrentSettings } from "../../src/modules/onboarding/profile";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 import {
   ONLY_TIMERS,
   renderWithSlowRoute,
@@ -94,8 +95,12 @@ describe("the index (U1/N)", () => {
       />,
     );
 
-    expect(row(/^Connections/u)).toHaveTextContent(
-      /^ConnectionsStrava · connected$/u,
+    // The dot is drawn, the comma said (#1639 A9).
+    expect(drawnText(row(/^Connections/u))).toBe(
+      "ConnectionsStrava · connected",
+    );
+    expect(row(/^Connections/u)).toHaveAccessibleName(
+      "Connections Strava, connected",
     );
   });
 
@@ -150,8 +155,11 @@ describe("the index (U1/N)", () => {
     // U1's Account row (ACC-7/8): the handle, "@" included as everywhere,
     // and what else lives behind it.
     expect(row(/^Account/u)).toHaveAttribute("href", "/account/sign-in");
-    expect(row(/^Account/u)).toHaveTextContent(
-      /^Account@maya_runs · email, password$/u,
+    expect(drawnText(row(/^Account/u))).toBe(
+      "Account@maya_runs · email, password",
+    );
+    expect(row(/^Account/u)).toHaveAccessibleName(
+      "Account @maya_runs, email, password",
     );
     // ACC-11: the one email a runner can switch.
     expect(row(/^Notifications/u)).toHaveAttribute(
@@ -175,8 +183,11 @@ describe("the index (U1/N)", () => {
       "href",
       "/onboarding/settings/sharing",
     );
-    expect(row(/^Privacy New/u)).toHaveTextContent(
-      /^PrivacyNew runs shared · Counted in totals$/u,
+    expect(drawnText(row(/^Privacy New/u))).toBe(
+      "PrivacyNew runs shared · Counted in totals",
+    );
+    expect(row(/^Privacy New/u)).toHaveAccessibleName(
+      "Privacy New runs shared, Counted in totals",
     );
     // Settings › About (ACC-13, D-52; round 28 #7): the legal texts.
     expect(row(/^Privacy policy/u)).toHaveAttribute("href", "/privacy");
@@ -294,8 +305,8 @@ describe("the index (U1/N)", () => {
     expect(row(/^Notifications/u)).toHaveTextContent(
       "Run reminders in the app only",
     );
-    expect(row(/^Privacy New/u)).toHaveTextContent(
-      /^PrivacyNew runs private · Not counted in totals$/u,
+    expect(drawnText(row(/^Privacy New/u))).toBe(
+      "PrivacyNew runs private · Not counted in totals",
     );
     expect(row(/^How you run/u)).toHaveTextContent(
       "Currently very warm, −4° offset",
@@ -308,14 +319,23 @@ describe("the index (U1/N)", () => {
   it("states both Privacy settings on its row, each its own way (round 38 #61b)", () => {
     expect(
       privacyRowValue({ defaultAudience: "runners", countInTotals: false }),
-    ).toBe("New runs shared · Not counted in totals");
+    ).toStrictEqual({
+      shown: "New runs shared · Not counted in totals",
+      said: "New runs shared, Not counted in totals",
+    });
     expect(
       privacyRowValue({ defaultAudience: "private", countInTotals: true }),
-    ).toBe("New runs private · Counted in totals");
+    ).toStrictEqual({
+      shown: "New runs private · Counted in totals",
+      said: "New runs private, Counted in totals",
+    });
     // PUBLIC, in the screen's word lowercased (round 41 #86a).
     expect(
       privacyRowValue({ defaultAudience: "world", countInTotals: true }),
-    ).toBe("New runs public · Counted in totals");
+    ).toStrictEqual({
+      shown: "New runs public · Counted in totals",
+      said: "New runs public, Counted in totals",
+    });
   });
 
   it("ends every row in a chevron and no verb, the unanswered state in the subtitle (R55·182.1)", async () => {
@@ -366,7 +386,7 @@ describe("the index (U1/N)", () => {
     expect(tag).toHaveClass("font-mono", "uppercase", "text-cold-text");
     expect(tag.nextElementSibling?.tagName).toBe("svg");
     expect(privacy).toHaveAccessibleName(
-      "Privacy New runs shared · Counted in totals Review",
+      "Privacy New runs shared, Counted in totals Review",
     );
     // One row carries it, and no other.
     expect(screen.getAllByText("Review")).toHaveLength(1);

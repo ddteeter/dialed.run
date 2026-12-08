@@ -9,6 +9,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { HowItWorksPage } from "../../src/modules/account/terms/components/HowItWorksPage";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * `/how-it-works` (M4; Round 53 · 163a–e; #523): the owner's copy on the
@@ -123,8 +124,13 @@ describe("HowItWorksPage", () => {
       "The floor",
       "Turning it off",
     ]);
-    expect(guides?.querySelectorAll("dd")[3]).toHaveTextContent(
+    const off = guides?.querySelectorAll("dd")[3];
+    expect(drawnText(off)).toBe(
       'Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, within a month.',
+    );
+    // The path is said as a way to go, not by the glyph's name (#1639 A20).
+    expect(saidText(off)).toBe(
+      'Settings, then Privacy, then "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, within a month.',
     );
     expect(guides?.querySelector("div")).toHaveClass(
       "desk:grid-cols-[160px_minmax(0,1fr)]",
@@ -146,15 +152,19 @@ describe("HowItWorksPage", () => {
     }
     const answers = screen
       .getAllByRole("heading", { level: 3 })
-      .map((question) => question.nextElementSibling?.textContent);
-    expect(answers[0]).toBe(
+      .map((question) => question.nextElementSibling);
+    expect(answers[0]?.textContent).toBe(
       `A private run is seen by you alone. A shared run is seen by runners signed in to ${LOCKUP}. A kit you make public can be seen by anyone, even people without an account, and it never shows when or where you ran. Where you ran is never shown to anyone.`,
     );
-    expect(answers[1]).toBe(
+    expect(answers[1]?.textContent).toBe(
       "Only to remind you to log your kit after a run. Strava's API agreement limits what apps like ours may keep, so we never store the activity: not your route, your pace or anything else about it. Disconnect in Settings.",
     );
-    expect(answers[3]).toBe(
+    // The path's "›" drawn, its "then" said (#1639 A20).
+    expect(drawnText(answers[3])).toBe(
       "Settings › Account › Delete account. You have 7 days to change your mind, then it is gone, and from our backups within 30 days. You can export your data first, from the same screen. The privacy policy has the details.",
+    );
+    expect(saidText(answers[3])).toMatch(
+      /^Settings, then Account, then Delete account\. /u,
     );
   });
 

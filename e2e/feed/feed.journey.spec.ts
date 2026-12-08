@@ -262,7 +262,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
       `@${otherUsername}`,
     );
     await expect(card.locator('[data-part="verdict-badge"]')).toHaveText(
-      "Dialed",
+      "Verdict: Dialed",
     );
     // The strip: distance, then the range the run covered and the
     // weather it started in. 6C -> 43F and 14C -> 57F (R-5).
@@ -281,7 +281,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     // appear in feeds or consensus aggregates).
     await expect(theirs).toHaveCount(1);
     await expect(card.locator('[data-part="verdict-badge"]')).toHaveText(
-      "Dialed",
+      "Verdict: Dialed",
     );
 
     // Open the entry detail (D): the strip with its badge, then the kit
@@ -294,7 +294,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     ).toBeVisible();
     await expect(
       page.locator('[data-part="run-strip"] [data-part="verdict-badge"]'),
-    ).toHaveText("Dialed");
+    ).toHaveText("Verdict: Dialed");
     await expect(page.getByText("43–57° · light rain")).toBeVisible();
     await expect(
       page.locator('[data-part="run-strip"]').getByRole("link", {

@@ -218,7 +218,7 @@ describe("the public profile, signed out", () => {
     const first = within(rows[0] ?? document.body).getByRole("link");
     expect(first).toHaveAttribute("href", `/kit/${IDS[0]}`);
     expect(first).toHaveTextContent(
-      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miSat Oct 18 · 6\.2 milesA bit cold$/u,
+      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miSat Oct 18 · 6\.2 milesVerdict: A bit cold$/u,
     );
     // Round 52 #158: the conditions drawn for the eye, said in words.
     expect(within(first).getByText("38 degrees, damp")).toHaveClass("sr-only");
@@ -365,7 +365,7 @@ describe("the public profile, signed out", () => {
       "desk:w-full",
     );
     expect(link(/Sun Oct 12/u)).toHaveAccessibleName(
-      "Indoor Sun Oct 12 · 13.1 miles Dialed",
+      "Indoor Sun Oct 12 · 13.1 miles Verdict: Dialed",
     );
   });
 

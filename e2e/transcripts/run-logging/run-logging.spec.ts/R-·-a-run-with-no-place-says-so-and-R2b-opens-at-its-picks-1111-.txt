@@ -27,7 +27,7 @@ button, Log a run
 end of banner
 main
 heading, Run, level 1
-:day :month # · #:# UTC · By hand
+:day :month #, #:# UTC, By hand
 paragraph
 #.# miles
 # minutes # seconds per mile
