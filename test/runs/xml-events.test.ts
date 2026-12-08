@@ -318,6 +318,34 @@ describe("readXml: its budgets", () => {
     expect(tallyOf(over)).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
   });
 
+  it("refuses one tag holding more attributes than the budget part way through them, before it opens", () => {
+    const attributes = Array.from(
+      { length: MAX_XML_NODES + 5 },
+      (_, index) => ` a${String(index)}="1"`,
+    ).join("");
+    const over = `<a${attributes}/>`;
+    const opened: string[] = [];
+    const collector = {
+      open(path: readonly string[]): boolean {
+        opened.push(path.join("/"));
+        return false;
+      },
+      value: () => 0,
+    };
+    let refusal: unknown;
+    try {
+      readXml(bytesOf(over), "xml", collector, {});
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(RunParseError);
+    expect(failureOf(over).reason).toBe(
+      "xml: more than 2000000 tags and attributes",
+    );
+    expect(opened).toStrictEqual([]);
+    expect(tallyOf(over)).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
+  });
+
   it("reads a document nested to the depth budget, and refuses one deeper", () => {
     expect(read(nested(MAX_XML_DEPTH)).opened).toHaveLength(MAX_XML_DEPTH);
     expect(failureOf(nested(MAX_XML_DEPTH + 1)).reason).toBe(

@@ -10,6 +10,7 @@ import { cities, cityNames } from "../../db/schema-weather";
 import { weatherDb } from "../../env";
 import type { CityParts, FoundCity } from "../../lib/contracts/city-lookup";
 import { normalizeIdentity } from "../../lib/normalize";
+import { regionsAbbreviatedAs } from "../../lib/place-name";
 
 /**
 The most cities Find offers for one typed place.
@@ -42,10 +43,18 @@ export function readTypedPlace(label: string): TypedPlace {
     : { city, region: second, country };
 }
 
+/**
+ * A typed region: by name, by GeoNames' code, or by the postal
+ * abbreviation the chip shows ("Toronto, ON, Canada"), which GeoNames
+ * does not keep outside the US.
+ */
 function regionIs(key: string): SQL | undefined {
   return or(
     eq(cities.regionKey, key),
     eq(sql`lower(${cities.regionCode})`, key),
+    ...regionsAbbreviatedAs(key).map((name) =>
+      eq(cities.regionKey, normalizeIdentity(name)),
+    ),
   );
 }
 

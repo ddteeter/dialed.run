@@ -224,14 +224,21 @@ function parserFor(
   parser.ondoctype = () => {
     throw new RunParseError(`${kind}: a DOCTYPE`);
   };
-  parser.onopentag = (tag: sax.Tag) => {
-    nodes += 1 + Object.keys(tag.attributes).length;
+  // Each tag as it starts and each attribute as it is read, so a tag with
+  // more attributes than the budget is refused part way through them, not
+  // once all of them are held.
+  const count = (): void => {
+    nodes += 1;
     tally.nodes = nodes;
     if (nodes > MAX_XML_NODES) {
       throw new RunParseError(
         `${kind}: more than ${String(MAX_XML_NODES)} tags and attributes`,
       );
     }
+  };
+  parser.onopentagstart = count;
+  parser.onattribute = count;
+  parser.onopentag = (tag: sax.Tag) => {
     path.push(tag.name);
     if (path.length > MAX_XML_DEPTH) {
       throw new RunParseError(
