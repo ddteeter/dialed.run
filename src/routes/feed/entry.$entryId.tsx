@@ -102,7 +102,8 @@ function EntryDetailPage() {
         viewerId={viewerId}
         retract={retractEntryAction}
         onRetracted={async () => {
-          await navigate({ to: "/feed" });
+          // The feed says "Entry deleted." (#1633 A3).
+          await navigate({ to: "/feed", search: { deleted: true } });
         }}
       />
     </BelledLayout>

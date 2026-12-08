@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 
 import type { Units } from "../../../../lib/contracts";
@@ -27,6 +27,12 @@ import type { LoadFeedPage } from "./ShowMore";
 import type { SetUsefulFn } from "../../entries/components/useful-reaction";
 
 type FeedTab = "following" | "conditions";
+
+/**
+ * What the feed says when its runner lands on it from an entry they just
+ * deleted (#1633 A3, owner 2026-12-08), the way D says "Pieces saved.".
+ */
+const ENTRY_DELETED = "Entry deleted.";
 
 /**
  * Which tab the feed opens on (round 22): *"Zero follows lands on Your
@@ -82,9 +88,14 @@ export interface FeedProps {
   setUseful: SetUsefulFn;
   /**
   Everything Your conditions needs, handed through untouched — its own
-  props, read off it, less the units this screen already passes.
+  props, read off it, less the units and the notice this screen passes.
   */
-  conditions: Omit<ComponentProps<typeof ConditionsTab>, "units">;
+  conditions: Omit<ComponentProps<typeof ConditionsTab>, "units" | "notice">;
+  /**
+  Arrived from an entry its owner just deleted: "Entry deleted." in the
+  screen's region (#1633 A3).
+  */
+  entryDeleted?: boolean | undefined;
   /**
   Round 26 #11's nag, composed by the route: `account`'s band, which draws
   nothing once the address is confirmed. It sits at the top of the screen.
@@ -116,6 +127,10 @@ export function Feed(props: Readonly<FeedProps>) {
   // after — and a tab fixed at first render would keep the stale answer.
   const [chosen, setTab] = useState<FeedTab | undefined>();
   const tab = chosen ?? defaultFeedTab(followeeCount);
+  // Said by whichever tab the screen opens on, and not again once the
+  // runner switches.
+  const notice =
+    chosen === undefined && props.entryDeleted === true ? ENTRY_DELETED : "";
   // Held here rather than in the tab, so switching tabs keeps what this
   // load decided about the late line (R65·383).
   const list = useRef<HTMLDivElement>(null);
@@ -199,12 +214,13 @@ export function Feed(props: Readonly<FeedProps>) {
           now={now}
           units={units}
           setUseful={setUseful}
+          notice={notice}
           onConditions={() => {
             setTab("conditions");
           }}
         />
       ) : (
-        <ConditionsTab {...conditions} units={units} />
+        <ConditionsTab {...conditions} units={units} notice={notice} />
       )}
     </div>
   );
@@ -219,6 +235,7 @@ function FollowingTab({
   now,
   units,
   setUseful,
+  notice,
   onConditions,
 }: Readonly<{
   /**
@@ -241,6 +258,10 @@ function FollowingTab({
   now: number;
   units: Units;
   setUseful: SetUsefulFn;
+  /**
+  What the screen opens saying: "Entry deleted.", or nothing.
+  */
+  notice: string;
   onConditions: () => void;
 }>) {
   // One status region for the screen, however many cards (Accessibility
@@ -248,6 +269,7 @@ function FollowingTab({
   // so does Show more.
   const [status, setStatus] = useState("");
   const pages = useFeedPages({ ...page, onStatus: setStatus });
+  useNotice(notice, setStatus);
   const { items } = pages;
   // Visual Crossing's credit is heard once per feed (R-179): on the first
   // card with a provider's reading, and every later credit is drawn,
@@ -261,6 +283,7 @@ function FollowingTab({
     return (
       <FollowingEmpty
         followsAnyone={followeeCount > 0}
+        notice={notice}
         onConditions={onConditions}
       />
     );
@@ -304,6 +327,18 @@ function FollowingTab({
 }
 
 /**
+ * What the screen opens saying ("Entry deleted.", #1633 A3), put in its
+ * region once the region is on the page: one that mounts already saying
+ * something is not heard. Called after the screen's other reporters, whose
+ * effects say "" as they mount and would otherwise talk over it.
+ */
+function useNotice(notice: string, say: (status: string) => void): void {
+  useEffect(() => {
+    say(notice);
+  }, [notice, say]);
+}
+
+/**
  * Following with nothing on it (round 22, "E1v1 Following empty").
  *
  * Reached by switching tabs with no follows, or when follows exist and
@@ -312,14 +347,24 @@ function FollowingTab({
  */
 function FollowingEmpty({
   followsAnyone,
+  notice,
   onConditions,
-}: Readonly<{ followsAnyone: boolean; onConditions: () => void }>) {
+}: Readonly<{
+  followsAnyone: boolean;
+  notice: string;
+  onConditions: () => void;
+}>) {
+  const [status, setStatus] = useState("");
+  useNotice(notice, setStatus);
   return (
     <div
       data-part="feed"
       data-state="empty"
       className="flex flex-col items-start gap-4 pt-8"
     >
+      {/* The screen's region: nothing here acts, so it says only what the
+          screen opened with — "Entry deleted." after the last one went. */}
+      <FormStatus>{status}</FormStatus>
       <BracketHeadline>Nobody yet</BracketHeadline>
       <p className="m-0 text-lead">Nobody you follow has posted yet.</p>
       <p className="m-0 text-body text-quiet">

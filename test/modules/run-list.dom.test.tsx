@@ -596,6 +596,54 @@ describe("R: the one line, and badges only for exceptions", () => {
     expect(control.closest("a")).toBeNull();
   });
 
+  it("says which run each SET CONDITIONS sets, by its row's link (#1634 A38)", async () => {
+    const missing = {
+      weatherStatus: "failed" as const,
+      conditions: undefined,
+      canSetConditions: true,
+    };
+    const day = 24 * 60 * 60;
+    const { startedAt } = runSummary();
+    await renderWithRouter(
+      list([
+        runSummary({ ...missing, id: "01A" }),
+        runSummary({
+          ...missing,
+          id: "01B",
+          startedAt: startedAt - day,
+          distanceM: 5000,
+          entryId: "01ENTRY",
+        }),
+        runSummary({
+          ...missing,
+          id: "01C",
+          startedAt: startedAt - 2 * day,
+          entryId: "01DONE",
+          hasVerdict: true,
+          verdict: 0,
+        }),
+      ]),
+    );
+
+    const described = rows().map((row) => {
+      const control = within(row).getByRole("button", {
+        name: "Set conditions",
+      });
+      const link = within(row).getByRole("link");
+      expect(control).toHaveAttribute("aria-describedby", link.id);
+      return control;
+    });
+    expect(described[0]).toHaveAccessibleDescription("Sat Aug 29, 6.2 miles");
+    expect(described[1]).toHaveAccessibleDescription("Fri Aug 28, 3.1 miles");
+    expect(described[2]).toHaveAccessibleDescription("Thu Aug 27, 6.2 miles");
+    // Each row's own id, so no two rows point at one link.
+    expect(
+      new Set(
+        described.map((control) => control.getAttribute("aria-describedby")),
+      ).size,
+    ).toBe(3);
+  });
+
   it("says what is missing, with no control, for a run that cannot take a band", async () => {
     await renderWithRouter(
       list([runSummary({ weatherStatus: "failed", conditions: undefined })]),

@@ -73,6 +73,11 @@ export function NotificationBell({
     <Link
       to="/notifications"
       aria-label={name[mark]}
+      // On Notifications itself the screen gives the count, and the bell's
+      // "N new" counted something else (verdicts waiting): there it is
+      // heard "Notifications, current page", drawn as ever (#1633 A55,
+      // owner 2026-12-08).
+      activeProps={{ "aria-label": name.quiet }}
       data-state={mark}
       // Centred in its 44 target, as the search glyph beside it is, so the
       // desk bar's right-hand three share one line (#632) and the phone

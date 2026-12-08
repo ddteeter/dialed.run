@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { COLUMN, FormStatus, Mono, PhoneBell } from "../../../../ui";
@@ -43,6 +43,8 @@ export function OtherProfile({
 }>) {
   const [status, setStatus] = useState("");
   const name = handleText(profile.username);
+  // Whose the pill is, from the h1 that names them (#1633 A2).
+  const handleId = useId();
   const toggle = useFollowToggle({
     runner: { userId: profile.userId, name },
     isFollowing,
@@ -62,7 +64,7 @@ export function OtherProfile({
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={profile.username ?? name} size="large" />
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="m-0 text-heading wrap-anywhere">
+            <h1 id={handleId} className="m-0 text-heading wrap-anywhere">
               <Handle username={profile.username} />
             </h1>
             {profile.cityLabel === null ? undefined : (
@@ -72,7 +74,7 @@ export function OtherProfile({
             )}
           </div>
         </div>
-        <FollowPill toggle={toggle} />
+        <FollowPill toggle={toggle} where="header" describedBy={handleId} />
         <FollowBand toggle={toggle} />
       </div>
 

@@ -68,6 +68,8 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
     ).toStrictEqual(["Delete this entry"]);
     const kicker = screen.getByText("Yours");
     expect(kicker).toHaveClass("text-mono-xs");
+    // Drawn, not heard: the button says "this entry" (#1633 A16).
+    expect(kicker).toHaveAttribute("aria-hidden", "true");
     expect(kicker.nextElementSibling).toBe(
       screen.getByRole("button", { name: "Delete this entry" }),
     );
@@ -155,12 +157,16 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
   });
 });
 
-function deletePhotoButton(deletePhoto: () => Promise<unknown>) {
+function deletePhotoButton(
+  deletePhoto: () => Promise<unknown>,
+  onDeleted: () => void = vi.fn(),
+) {
   return (
     <DeletePhoto
       photoKey={`entries/${OWNER}/01ENTRY/${PHOTO_ID}`}
       index={1}
       deletePhoto={deletePhoto}
+      onDeleted={onDeleted}
     />
   );
 }
@@ -186,7 +192,8 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
 
   it("deletes the photo it was opened for, by the id its key ends in, in the board's words", async () => {
     const deletePhoto = vi.fn(() => Promise.resolve());
-    await renderWithRouter(deletePhotoButton(deletePhoto));
+    const onDeleted = vi.fn();
+    await renderWithRouter(deletePhotoButton(deletePhoto, onDeleted));
 
     fireEvent.click(screen.getByRole("button", { name: "Delete photo 2" }));
     expect(
@@ -206,17 +213,23 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
       ).toBeNull();
     });
     expect(deletePhoto).toHaveBeenCalledWith({ data: { photoId: PHOTO_ID } });
+    // The host says it, in its own region: this sheet's leaves with the
+    // photo, and says nothing on the way out (#1633 A3).
+    expect(onDeleted).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says PHOTO STILL ON and stays open when the delete fails, and the next ask starts clean", async () => {
     const deletePhoto = vi.fn(() => Promise.reject(new Error("offline")));
-    await renderWithRouter(deletePhotoButton(deletePhoto));
+    const onDeleted = vi.fn();
+    await renderWithRouter(deletePhotoButton(deletePhoto, onDeleted));
     fireEvent.click(screen.getByRole("button", { name: "Delete photo 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete photo" }));
     await waitFor(() => {
       expect(screen.getAllByText(/Photo still on/).length).toBeGreaterThan(0);
     });
     expect(screen.queryByText(/Photo kept/)).toBeNull();
+    expect(onDeleted).not.toHaveBeenCalled();
     expect(
       screen.getByRole("heading", { name: "Delete photo 2?" }),
     ).toBeTruthy();

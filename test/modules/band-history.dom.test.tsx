@@ -1,7 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BandHistory } from "../../src/modules/feed/entries/components/BandHistory";
+import {
+  BandHistory,
+  withThisRun,
+} from "../../src/modules/feed/entries/components/BandHistory";
 import { drawnText, saidText } from "./spoken-text";
 
 /**
@@ -58,8 +61,9 @@ describe("BandHistory", () => {
     // Round 53 · 162.3: the band is said as a range, its brackets not at
     // all. "Five states." is drawn only (#1128, the owner's call,
     // 2026-12-03): heard after the five radios it added nothing.
+    // Each dot is drawn and said as a comma (#1634, A10's pattern).
     expect(saidText(line)).toBe(
-      "Your history in this band: 41 to 50 degrees · 4 cold · 7 dialed · 2 warm",
+      "Your history in this band: 41 to 50 degrees, 4 cold, 7 dialed, 2 warm",
     );
   });
 
@@ -164,5 +168,45 @@ describe("BandHistory", () => {
     expect(
       screen.getByText(wholeText("[41–50°] · 0 cold · 3 dialed · 0 warm")),
     ).toBeVisible();
+  });
+});
+
+describe("withThisRun (#1634 A4)", () => {
+  const conditions = {
+    tempC: 8,
+    feelsLikeC: 7,
+    precipMm: 0,
+    condition: "clear",
+    windKph: 5,
+    source: "visualcrossing" as const,
+    timeZone: "America/Chicago",
+    span: { minTempC: 3, maxTempC: 13, minFeelsLikeC: 2, maxFeelsLikeC: 12 },
+  };
+
+  it("adds this run's verdict to the band it is judged into", () => {
+    expect(
+      withThisRun({ "0": 2 }, 5, { conditions, verdict: 0 }),
+    ).toStrictEqual({ "0": 3 });
+    expect(withThisRun({}, 10, { conditions, verdict: 2 })).toStrictEqual({
+      "2": 1,
+    });
+    expect(withThisRun({}, 0, { conditions, verdict: -1 })).toStrictEqual({
+      "-1": 1,
+    });
+  });
+
+  it("leaves another band's counts as read", () => {
+    const counts = { "0": 2 };
+    expect(withThisRun(counts, 5, { conditions, verdict: -2 })).toBe(counts);
+  });
+
+  it("leaves the counts as read with no verdict or no conditions", () => {
+    const counts = { "0": 2 };
+    expect(withThisRun(counts, 5, { conditions, verdict: undefined })).toBe(
+      counts,
+    );
+    expect(withThisRun(counts, 5, { conditions: undefined, verdict: 0 })).toBe(
+      counts,
+    );
   });
 });

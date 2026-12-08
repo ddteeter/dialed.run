@@ -154,6 +154,9 @@ describe("RunnerAtHandle", () => {
 
     expectTheColumn();
     expect(screen.getByText("This runner changed their name.")).toBeVisible();
+    // The sentence is the page's one heading, its h1, in the lead it was
+    // drawn in (#1633 A33).
+    expectOneH1("This runner changed their name.");
     expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute(
       "href",
       "/feed",
@@ -163,7 +166,6 @@ describe("RunnerAtHandle", () => {
       screen.getByRole("link", { name: "Back to feed" }),
     ).not.toHaveAttribute("aria-current");
     // Nobody to follow, report or name.
-    expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(reportFor).not.toHaveBeenCalled();
   });
@@ -180,16 +182,28 @@ describe("RunnerAtHandle", () => {
     );
 
     expect(screen.getByText("This runner isn't here.")).toBeVisible();
+    expectOneH1("This runner isn't here.");
     expect(screen.queryByText(/changed their name/u)).toBeNull();
     expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute(
       "href",
       "/feed",
     );
-    expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(reportFor).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A missing runner's page: exactly one heading, the h1, and it is the
+ * sentence, drawn as the lead (#1633 A33).
+ */
+function expectOneH1(sentence: string): void {
+  const [h1, ...others] = screen.getAllByRole("heading");
+  expect(others).toHaveLength(0);
+  expect(h1).toHaveProperty("tagName", "H1");
+  expect(h1).toHaveAccessibleName(sentence);
+  expect(h1).toHaveClass("m-0", "text-lead");
+}
 
 type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
 

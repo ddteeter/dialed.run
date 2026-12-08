@@ -2,6 +2,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
 } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
@@ -26,6 +27,24 @@ async function renderWithRouter(element: ReactElement) {
   const router = createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
+  return render(<RouterProvider router={router} />);
+}
+
+/**
+The bell on the Notifications screen itself, where its link is current.
+*/
+async function renderOnNotifications(element: ReactElement) {
+  const rootRoute = createRootRoute();
+  const notificationsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/notifications",
+    component: () => element,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([notificationsRoute]),
+    history: createMemoryHistory({ initialEntries: ["/notifications"] }),
   });
   await router.load();
   return render(<RouterProvider router={router} />);
@@ -154,6 +173,34 @@ describe("NotificationBell", () => {
     );
     expect(bell()).toHaveTextContent(/^9\+$/u);
     expect(bell()).toHaveAccessibleName("Notifications, more than 9 new");
+  });
+
+  it.each([
+    ["a number", 3, 3, "number"],
+    ["a dot", 4, 0, "dot"],
+  ])(
+    "on Notifications itself drops %s from its name, and still draws it (#1633 A55)",
+    async (_, unreadCount, verdictsWaiting, mark) => {
+      await renderOnNotifications(
+        <NotificationBell
+          unreadCount={unreadCount}
+          verdictsWaiting={verdictsWaiting}
+        />,
+      );
+      // Heard "Notifications, current page": the screen gives the count.
+      expect(bell()).toHaveAccessibleName("Notifications");
+      expect(bell()).toHaveAttribute("aria-current", "page");
+      expect(bell()).toHaveAttribute("data-state", mark);
+      expect(glyph().children).toHaveLength(2);
+    },
+  );
+
+  it("keeps its count everywhere else", async () => {
+    await renderWithRouter(
+      <NotificationBell unreadCount={0} verdictsWaiting={3} />,
+    );
+    expect(bell()).not.toHaveAttribute("aria-current");
+    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
   });
 
   it("draws the pack's bell glyph, never an emoji, and never animates", async () => {

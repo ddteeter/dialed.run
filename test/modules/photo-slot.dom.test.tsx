@@ -5,6 +5,7 @@ import {
   PhotoCounter,
   PhotoSlot,
 } from "../../src/modules/feed/entries/components/PhotoSlot";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * R55·206–207: a photo's slot is `--photo` at its ratio while it loads,
@@ -115,6 +116,25 @@ describe("PhotoSlot", () => {
     expect(screen.queryByText("counter")).toBeNull();
     // The owner's delete stays: a failed photo is still theirs to remove.
     expect(screen.getByRole("button", { name: "Delete" })).toBeVisible();
+    // A card's photo says nothing (`alt=""`), so neither does its failure.
+    expect(slot().querySelector(".sr-only")).toBeNull();
+  });
+
+  it("says a photo that says itself didn't load, drawn as before (#1633 A23)", () => {
+    render(
+      <PhotoSlot
+        src="/a.jpg"
+        alt="Photo 2 of 3"
+        shape="portrait"
+        overlay={<span>counter</span>}
+      />,
+    );
+    expect(screen.queryByText(/didn't load/u)).toBeNull();
+    fireEvent.error(img());
+
+    expect(drawnText(slot())).toBe("Photo didn't load");
+    expect(saidText(slot())).toBe("Photo 2 of 3 didn't load");
+    expect(screen.getByText("Photo 2 of 3 didn't load")).toHaveClass("sr-only");
   });
 
   it("asks again on mount only for a photo that finished with nothing", () => {

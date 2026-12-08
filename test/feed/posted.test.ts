@@ -26,32 +26,37 @@ function dayAt(day: string, time: string): string {
   return `${day}\u{A0}· ${time}`;
 }
 
+/**
+The line as drawn.
+*/
+function drawn(...args: Parameters<typeof postedLabel>): string {
+  return postedLabel(...args).shown;
+}
+
 describe("postedLabel", () => {
   it("counts whole hours earlier today, and drops the clock (R55·204)", () => {
-    expect(postedLabel(NOON - 2 * HOUR - 30 * 60, NOON)).toBe("2h ago");
+    expect(drawn(NOON - 2 * HOUR - 30 * 60, NOON)).toBe("2h ago");
   });
 
   it("counts minutes inside the first hour, and never says zero", () => {
-    expect(postedLabel(NOON - 59 * 60, NOON)).toBe("59m ago");
-    expect(postedLabel(NOON - 10, NOON)).toBe("1m ago");
-    expect(postedLabel(NOON - HOUR, NOON)).toBe("1h ago");
+    expect(drawn(NOON - 59 * 60, NOON)).toBe("59m ago");
+    expect(drawn(NOON - 10, NOON)).toBe("1m ago");
+    expect(drawn(NOON - HOUR, NOON)).toBe("1h ago");
   });
 
   it("says Yesterday by the calendar, not by twenty-four hours, with its time", () => {
     // 11pm the night before, seen at 7am: eight hours, and yesterday.
     const sevenAm = NOON - 5 * HOUR;
-    expect(postedLabel(sevenAm - 8 * HOUR, sevenAm)).toBe(
+    expect(drawn(sevenAm - 8 * HOUR, sevenAm)).toBe(
       dayAt("Yesterday", "11:00 PM"),
     );
-    expect(postedLabel(NOON - DAY, NOON)).toBe(dayAt("Yesterday", "12:00 PM"));
+    expect(drawn(NOON - DAY, NOON)).toBe(dayAt("Yesterday", "12:00 PM"));
   });
 
   it("names the weekday inside a week, and the date past it", () => {
-    expect(postedLabel(NOON - 2 * DAY, NOON)).toBe(dayAt("Sun", "12:00 PM"));
-    expect(postedLabel(NOON - 6 * DAY, NOON)).toBe(dayAt("Wed", "12:00 PM"));
-    expect(postedLabel(NOON - 7 * DAY, NOON)).toBe(
-      dayAt("Tue Aug 26", "12:00 PM"),
-    );
+    expect(drawn(NOON - 2 * DAY, NOON)).toBe(dayAt("Sun", "12:00 PM"));
+    expect(drawn(NOON - 6 * DAY, NOON)).toBe(dayAt("Wed", "12:00 PM"));
+    expect(drawn(NOON - 7 * DAY, NOON)).toBe(dayAt("Tue Aug 26", "12:00 PM"));
   });
 
   it("counts days and prints the time in the run's own zone", () => {
@@ -59,28 +64,54 @@ describe("postedLabel", () => {
     // run happened, eleven hours ago in UTC.
     const lateChicago = Date.UTC(2025, 8, 2, 4, 0) / 1000;
     const morningChicago = Date.UTC(2025, 8, 2, 15, 0) / 1000;
-    expect(postedLabel(lateChicago, morningChicago, "America/Chicago")).toBe(
+    expect(drawn(lateChicago, morningChicago, "America/Chicago")).toBe(
       dayAt("Yesterday", "11:00 PM"),
     );
-    expect(postedLabel(lateChicago, morningChicago)).toBe("11h ago");
+    expect(drawn(lateChicago, morningChicago)).toBe("11h ago");
   });
 
   it("falls back to UTC for a zone Intl will not accept", () => {
     // 22:00 UTC on the 1st is Yesterday in UTC, with UTC's clock.
     const lateUtc = Date.UTC(2025, 8, 1, 22, 0) / 1000;
-    expect(postedLabel(lateUtc, NOON, "Not/AZone")).toBe(
+    expect(drawn(lateUtc, NOON, "Not/AZone")).toBe(
       dayAt("Yesterday", "10:00 PM"),
     );
     // A zone Intl accepts moves the clock: 3pm in Los Angeles.
-    expect(postedLabel(lateUtc, NOON, "America/Los_Angeles")).toBe(
+    expect(drawn(lateUtc, NOON, "America/Los_Angeles")).toBe(
       dayAt("Yesterday", "3:00 PM"),
     );
   });
 
   it("binds the separator and uses no other unusual space", () => {
-    const label = postedLabel(NOON - DAY, NOON);
+    const label = drawn(NOON - DAY, NOON);
     expect(label.replace("\u{A0}·", " ·")).not.toMatch(/[\u{202F}\u{A0}]/u);
     expect(label).toContain("\u{A0}· ");
+  });
+
+  it("says how long ago in words, the singular for one (#1633 A53)", () => {
+    expect(postedLabel(NOON - 2 * HOUR - 30 * 60, NOON)).toStrictEqual({
+      shown: "2h ago",
+      said: "2 hours ago",
+    });
+    expect(postedLabel(NOON - HOUR, NOON)).toStrictEqual({
+      shown: "1h ago",
+      said: "1 hour ago",
+    });
+    expect(postedLabel(NOON - 5 * 60, NOON)).toStrictEqual({
+      shown: "5m ago",
+      said: "5 minutes ago",
+    });
+    expect(postedLabel(NOON - 10, NOON)).toStrictEqual({
+      shown: "1m ago",
+      said: "1 minute ago",
+    });
+  });
+
+  it("says a day's dot as a comma (#1639 A10)", () => {
+    expect(postedLabel(NOON - DAY, NOON)).toStrictEqual({
+      shown: dayAt("Yesterday", "12:00 PM"),
+      said: "Yesterday, 12:00 PM",
+    });
   });
 });
 

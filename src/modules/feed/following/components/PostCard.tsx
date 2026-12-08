@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { Units } from "../../../../lib/contracts";
 import {
   CREDIT_LABEL,
+  Dot,
   GarminAttribution,
   Mono,
   SlowLabel,
@@ -51,14 +52,6 @@ export interface PostCardProps {
    */
   isCreditRepeated?: boolean;
 }
-
-/**
- * The viewer's own post says so after its time (the Feed board's "E1 Card
- * states": `SAT · 6:30 AM · YOU`), since Following carries the viewer's
- * own shared entries among everyone else's. Its "·" is bound to "You"
- * (R55·204), so "You" never sits alone on a line.
- */
-const OWN_SUFFIX = `${BOUND_SEPARATOR}You`;
 
 /**
  * Whose run a card's Useful is about, said after "Useful": twenty cards
@@ -119,6 +112,7 @@ export function PostCard(props: Readonly<PostCardProps>) {
                 <Handle username={item.authorUsername} />
               </span>
               <Mono step="xs" className="text-muted">
+                {/* Drawn "2h ago", said "2 hours ago" (#1633 A53). */}
                 <SlowLabel
                   label={postedLabel(
                     item.startedAt,
@@ -127,7 +121,18 @@ export function PostCard(props: Readonly<PostCardProps>) {
                   )}
                   isWaiting={isWaiting}
                 />
-                {item.isOwn ? OWN_SUFFIX : undefined}
+                {/* The viewer's own post says so after its time (the Feed
+                    board's "E1 Card states": `SAT · 6:30 AM · YOU`), since
+                    Following carries the viewer's own shared entries among
+                    everyone else's. Its "·" is bound to "You" (R55·204), so
+                    "You" never sits alone on a line; drawn, and said as a
+                    comma (#1639 A10). */}
+                {item.isOwn ? (
+                  <>
+                    <Dot shown={BOUND_SEPARATOR} />
+                    You
+                  </>
+                ) : undefined}
               </Mono>
               {/* Its own line, "Garmin {model}" in sentence case (Garmin
                   Rulings 77), not R55·205's caps meta line: Design 254

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { JSX, UIEvent } from "react";
 
+import { counted } from "../lib/counted";
 import { SECONDARY_PILL } from "./form";
 import { Icon } from "./icons";
 import { Mono } from "./Mono";
@@ -21,7 +22,9 @@ export interface ViewedPhoto {
  * **On a phone** it is the whole screen in the theme's ground: a 56 head
  * with "PHOTO 1 OF 2" and the ✕ in its 44, the photo at its own ratio on
  * `--tint`, and a row a thumb swipes between photos: a `ScrollRegion`
- * named "Photos, 2" (D-189), so a keyboard and a screen reader's swipe reach it. **From 720** it is
+ * named "2 photos" (D-189), so a keyboard and a screen reader's swipe
+ * reach it; "Photos, 1" right after "Photo 1 of 1" sounded like a photo's
+ * number, not a count (#1633 A23). **From 720** it is
  * the centred panel at MEASURE.column and RADIUS.sheet, on `--panel`
  * with its hairline (`ground-drawer`) and `shadow-lift`, over the scrim, with
  * 44 pager arrows and the ← → keys.
@@ -88,7 +91,7 @@ export function PhotoViewer({
       </div>
       <div className="relative flex min-h-0 flex-1">
         <ScrollRegion
-          label={`Photos, ${String(photos.length)}`}
+          label={counted(photos.length, "photo", "photos")}
           part="viewer-photos"
           ref={pager.rowRef}
           onScroll={pager.onScroll}

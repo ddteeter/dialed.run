@@ -200,9 +200,12 @@ function NextStep({
       data-part="next-step"
       className="flex flex-col items-stretch gap-3 border-t border-hairline pt-4"
     >
+      {/* Drawn "Next", heard "Next step": alone in a list of headings
+          it sounded like a pager's control (#1633 A35, owner
+          2026-12-08). */}
       <h2 className="m-0">
         <Mono step="xs" className="text-muted">
-          Next
+          Next<span className="sr-only normal-case"> step</span>
         </Mono>
       </h2>
       {/* One string, so a reader hears one sentence, not three pieces. */}

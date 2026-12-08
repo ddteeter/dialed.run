@@ -401,7 +401,7 @@ function FieldCaption({
   end,
 }: Readonly<{
   controlId: string;
-  label: string;
+  label: ReactNode;
   end: ReactNode;
 }>): JSX.Element {
   const caption = (
@@ -474,7 +474,10 @@ export function FormField({
      * (R-165). `TextField` and `ChoiceField` pass a `useId()`.
      */
     id?: string | undefined;
-    label: string;
+    /**
+    Words, or `Spoken`'s drawn and said halves (`TextField`'s).
+    */
+    label: ReactNode;
     /**
     A button that belongs beside the box — see `BesideTheBox`.
     */
@@ -616,7 +619,11 @@ export function TextField({
   onBlur,
 }: Readonly<{
   name: string;
-  label: string;
+  /**
+  Words, or `Spoken`'s drawn and said halves: a correction's "How do you
+  know? · optional", said with a comma (#1639 A9).
+  */
+  label: ReactNode;
   value: string;
   onChange: (value: string) => void;
   field: FieldOf;
@@ -767,7 +774,12 @@ export function FormErrorSummary({
               // and a step's leading is not overridden (#653).
               className="target -my-3 cursor-pointer border-none bg-transparent px-0 py-3 text-left text-body underline underline-offset-4"
             >
-              {row.label} — <ErrorWords message={row.message} />
+              {typeof row.label === "string" ? (
+                row.label
+              ) : (
+                <Spoken {...row.label} />
+              )}{" "}
+              — <ErrorWords message={row.message} />
             </button>
           </li>
         ))}
@@ -1056,7 +1068,11 @@ export function PendingLabel({
   isReserved = true,
 }: Readonly<{
   label: ReactNode;
-  pendingLabel: string;
+  /**
+  The words in flight, inside the breathing brackets: text, or `Spoken`'s
+  drawn and said halves (`SlowLabel`'s posted line, #1633 A53).
+  */
+  pendingLabel: ReactNode;
   pending: boolean;
   /**
   Whether the resting word holds the in-flight label's width, so nothing
@@ -1104,7 +1120,7 @@ export function PendingLabel({
 /**
 The in-flight verb between its breathing brackets.
 */
-function PendingWords({ label }: Readonly<{ label: string }>): JSX.Element {
+function PendingWords({ label }: Readonly<{ label: ReactNode }>): JSX.Element {
   return (
     <>
       <span className="breathe mr-1" aria-hidden="true">
@@ -1609,7 +1625,10 @@ export function ToggleField({
   tag,
 }: Readonly<{
   name: string;
-  label: string;
+  /**
+  Words, or `Spoken`'s drawn and said halves (#1634 A31).
+  */
+  label: ReactNode;
   field: (name: string) => FieldProps;
   isOn: boolean;
   onChange: (isOn: boolean) => void;

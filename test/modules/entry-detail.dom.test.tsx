@@ -219,9 +219,13 @@ describe("EntryDetail: the heading", () => {
     expect(screen.getByRole("heading", { name: "Your run" })).toBeVisible();
   });
 
-  it("is the author's name to anyone else, or A runner", async () => {
+  it("is the author's name to anyone else, heard as their run", async () => {
     await renderFeedScreen(detail());
-    expect(screen.getByRole("heading", { name: "@mark_t" })).toBeVisible();
+    // Drawn "@mark_t", heard "@mark_t’s run", so it is not their
+    // profile's h1 again (#1633 A54).
+    const heading = screen.getByRole("heading", { name: "@mark_t’s run" });
+    expect(heading).toBeVisible();
+    expect(drawnText(heading)).toBe("@mark_t");
   });
 
   it("falls back to A runner, and never calls a signed-out viewer the author", async () => {
@@ -231,7 +235,8 @@ describe("EntryDetail: the heading", () => {
         options: { viewerId: undefined },
       }),
     );
-    expect(screen.getByRole("heading", { name: "A runner" })).toBeVisible();
+    const heading = screen.getByRole("heading", { name: "A runner’s run" });
+    expect(drawnText(heading)).toBe("A runner");
   });
 
   it("goes back to the feed from the header's own slot", async () => {
@@ -473,6 +478,35 @@ describe("EntryDetail: the owner's verdict prompt", () => {
   });
 });
 
+/**
+ * D after the delete: the loader's page drops the photo a turn later,
+ * as `router.invalidate` brings it.
+ */
+function AfterDelete({
+  initial = ["e/01/a", "e/01/b"],
+}: Readonly<{ initial?: string[] }>) {
+  const [photoKeys, setPhotoKeys] = useState(initial);
+  return (
+    <EntryDetail
+      noticeBand={NoticeBand}
+      deletePhoto={({ data }) => {
+        setTimeout(() => {
+          setPhotoKeys((keys) =>
+            keys.filter((key) => !key.endsWith(data.photoId)),
+          );
+        });
+        return Promise.resolve();
+      }}
+      units={MILES}
+      entry={entry({ photoKeys })}
+      viewerId={OWNER}
+      shouldPromptVerdict={false}
+      recordPrompted={nothing}
+      setUseful={marked}
+    />
+  );
+}
+
 describe("EntryDetail: the photos", () => {
   it("pages them one at a time, each with its own counter", async () => {
     await renderFeedScreen(
@@ -524,6 +558,46 @@ describe("EntryDetail: the photos", () => {
       "right-2",
       "size-11",
     );
+  });
+
+  it("says a photo's delete in its own region, and lands on the photo left (#1633 A3)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(<AfterDelete />);
+
+    await user.click(screen.getByRole("button", { name: "Delete photo 1" }));
+    await user.click(screen.getByRole("button", { name: "Delete photo" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Delete photo 1" }),
+      ).toHaveFocus();
+    });
+    expect(document.querySelectorAll("img")).toHaveLength(1);
+    // One region, the screen's, after the kit (#1639 A11): the sheet's
+    // left with its photo.
+    const [region, ...others] = screen.getAllByRole("status");
+    expect(others).toHaveLength(0);
+    expect(region).toHaveTextContent(/^Photo deleted\.$/u);
+    // Heard, not drawn.
+    expect(screen.getByText("Photo deleted.")).toHaveClass("sr-only");
+  });
+
+  it("lands on the h1 once the last photo is deleted, and says so (#1633 A3)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(<AfterDelete initial={["e/01/a"]} />);
+
+    await user.click(screen.getByRole("button", { name: "Delete photo 1" }));
+    await user.click(screen.getByRole("button", { name: "Delete photo" }));
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(heading);
+    });
+    expect(document.querySelectorAll("img")).toHaveLength(0);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Photo deleted\.$/u);
+    // Focusable from script only: Tab does not stop on it.
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heading).toHaveTextContent(/^Your run$/u);
   });
 
   it("offers a stranger no photo delete", async () => {

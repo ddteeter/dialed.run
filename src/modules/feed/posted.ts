@@ -1,4 +1,5 @@
 import { measuredLine } from "../../lib/contracts/measures";
+import { counted } from "../../lib/counted";
 import type { Units } from "../../lib/contracts/profile";
 import { dayLabel, isTimeZone } from "../../lib/dates";
 
@@ -49,12 +50,23 @@ function dayNumber(epochSeconds: number, timeZone: string): number {
 }
 
 /**
-How long ago a run of today was: minutes inside the first hour, else hours.
-*/
-function agoLabel(ago: number): string {
-  return ago < HOUR
-    ? `${String(Math.max(1, Math.floor(ago / 60)))}m ago`
-    : `${String(Math.floor(ago / HOUR))}h ago`;
+ * How long ago a run of today was: minutes inside the first hour, else
+ * hours. Drawn "5m ago", said "5 minutes ago", where "5m" was read letter
+ * by letter or as "5 meters" (#1633 A53, owner 2026-12-08).
+ */
+function agoLabel(ago: number): Posted {
+  if (ago < HOUR) {
+    const minutes = Math.max(1, Math.floor(ago / 60));
+    return {
+      shown: `${String(minutes)}m ago`,
+      said: `${counted(minutes, "minute", "minutes")} ago`,
+    };
+  }
+  const hours = Math.floor(ago / HOUR);
+  return {
+    shown: `${String(hours)}h ago`,
+    said: `${counted(hours, "hour", "hours")} ago`,
+  };
 }
 
 /**
@@ -107,6 +119,16 @@ export function plainSpaces(text: string): string {
 export const BOUND_SEPARATOR = "\u{A0}· ";
 
 /**
+ * The posted line, drawn and said: "2h ago" said "2 hours ago", and
+ * "Yesterday · 5:40 PM" said "Yesterday, 5:40 PM", its dot drawn and said
+ * as a comma (#1639 A10).
+ */
+export interface Posted {
+  shown: string;
+  said: string;
+}
+
+/**
  * Today's runs say how long ago and nothing else (R55·204: "1H AGO ·
  * YOU"): the hours already place the run, and the clock was what pushed
  * the line onto a third row. Every other day keeps its time.
@@ -115,13 +137,14 @@ export function postedLabel(
   epochSeconds: number,
   nowEpochSeconds: number,
   timeZone?: string,
-): string {
+): Posted {
   const zone = zoneOf(timeZone);
   const daysBack =
     dayNumber(nowEpochSeconds, zone) - dayNumber(epochSeconds, zone);
-  return daysBack === 0
-    ? agoLabel(nowEpochSeconds - epochSeconds)
-    : `${dayPart(epochSeconds, daysBack, zone)}${BOUND_SEPARATOR}${clockIn(epochSeconds, zone)}`;
+  if (daysBack === 0) return agoLabel(nowEpochSeconds - epochSeconds);
+  const day = dayPart(epochSeconds, daysBack, zone);
+  const time = clockIn(epochSeconds, zone);
+  return { shown: `${day}${BOUND_SEPARATOR}${time}`, said: `${day}, ${time}` };
 }
 
 /**

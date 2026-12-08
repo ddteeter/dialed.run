@@ -17,6 +17,7 @@ import type { BandRun } from "../../src/modules/feed/entries/band-runs";
 import type { BandSignals } from "../../src/modules/feed/entries/band-signals";
 import type { Units } from "../../src/lib/contracts";
 import { PUBLIC_PREVIEW_LINE } from "../../src/ui/audience";
+import { INK_HOVER_CLASS } from "../../src/ui/form";
 import { DURATION } from "../../src/ui/motion";
 import { verdictHue } from "../../src/ui/verdict-hue";
 import { VerdictForm } from "../../src/modules/feed/entries/components/VerdictForm";
@@ -1554,6 +1555,122 @@ describe("VerdictForm: the history line beneath the row (R-97)", () => {
   });
 });
 
+/**
+The history line beneath the row, as drawn.
+*/
+function historyLine(): string {
+  const line = screen.getByText(/^Five states\./u).closest("p");
+  return drawnText(line);
+}
+
+/**
+Picks a verdict and logs it, until Noted lands.
+*/
+async function logIt(
+  user: ReturnType<typeof userEvent.setup>,
+  verdict: string,
+): Promise<void> {
+  await user.click(screen.getByRole("radio", { name: verdict }));
+  await user.click(screen.getByRole("button", { name: "Log it" }));
+  await screen.findByText("Noted");
+}
+
+describe("VerdictForm: the history line counts this run once it saves (#1634 A4)", () => {
+  // Felt 7°C at the start, 2°C at its coldest, 12°C at its warmest: the
+  // start is in the 5°C band, the coldest hour below it, the warmest above.
+  const spread = {
+    tempC: 8,
+    feelsLikeC: 7,
+    precipMm: 0,
+    condition: "clear",
+    windKph: 5,
+    source: "visualcrossing" as const,
+    timeZone: "America/Chicago",
+    span: { minTempC: 3, maxTempC: 13, minFeelsLikeC: 2, maxFeelsLikeC: 12 },
+  };
+
+  it("counts a dialed run into its band once Noted lands, and not before", async () => {
+    // The owner, 2026-12-08: the line is stale data, not "before this
+    // run". Noted said "1 of 1" and the line said there were none.
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({ entry: { conditions: spread }, bandFloor: 5, bandCounts: {} }),
+    );
+
+    await user.click(screen.getByRole("radio", { name: "Dialed" }));
+    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    await screen.findByText("Noted");
+
+    expect(historyLine()).toBe(
+      "Five states. Your history in this band: [41–50°] · 0 cold · 1 dialed · 0 warm",
+    );
+  });
+
+  it("adds this run to the runs already there", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({
+        entry: { conditions: spread },
+        bandFloor: 5,
+        bandCounts: { "-1": 2, "0": 3 },
+      }),
+    );
+
+    await logIt(user, "Dialed");
+
+    expect(historyLine()).toBe(
+      "Five states. Your history in this band: [41–50°] · 2 cold · 4 dialed · 0 warm",
+    );
+  });
+
+  it("leaves the band as read when the verdict judges the run into another", async () => {
+    // Cold is judged at the coldest hour, 2°C, a band below this one:
+    // Noted counts it there too, so this band has nothing new.
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({ entry: { conditions: spread }, bandFloor: 5, bandCounts: {} }),
+    );
+
+    await logIt(user, "A bit cold");
+
+    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+  });
+
+  it("counts a warm run judged at its warmest hour when that is in the band", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({
+        entry: {
+          conditions: {
+            ...spread,
+            span: { ...spread.span, maxFeelsLikeC: 9 },
+          },
+        },
+        bandFloor: 5,
+        bandCounts: {},
+      }),
+    );
+
+    await logIt(user, "Way warm");
+
+    expect(historyLine()).toBe(
+      "Five states. Your history in this band: [41–50°] · 0 cold · 0 dialed · 1 warm",
+    );
+  });
+
+  it("leaves the counts as read with no conditions to judge the run by", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({ entry: { conditions: undefined }, bandFloor: 5, bandCounts: {} }),
+    );
+
+    await logIt(user, "Dialed");
+
+    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+  });
+});
+
 describe("VerdictForm: what happens after saving", () => {
   it("tells them what the run just did to a piece's record", async () => {
     // The point of the whole screen: a verdict is data about a garment in
@@ -1580,8 +1697,9 @@ describe("VerdictForm: what happens after saving", () => {
     );
     // Round 53 · 162.3: drawn as the board writes it, said as a range.
     expect(sentence).toHaveAttribute("aria-hidden", "true");
+    // Said, it says what it is 3 of (#1634 A40).
     expect(
-      screen.getByText("Houdini is now 3 of 5 in 41 to 50 degrees."),
+      screen.getByText("Houdini is now on 3 of 5 runs in 41 to 50 degrees."),
     ).toHaveClass("sr-only");
     expect(sentence).toBeVisible();
     // Announced when it lands, in the screen's one region (rule 08): the
@@ -1589,7 +1707,7 @@ describe("VerdictForm: what happens after saving", () => {
     expect(sentence.closest("[data-slot='noted']")).toHaveTextContent(/^Noted/);
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^Noted\. Houdini is now 3 of 5 in 41 to 50 degrees\.$/u,
+      /^Noted\. Houdini is now on 3 of 5 runs in 41 to 50 degrees\.$/u,
     );
     // Heard once, in the receipt's place: the region follows the drawn
     // block, which is hidden while it says it (#1639 A11).
@@ -1930,7 +2048,7 @@ describe("VerdictForm: the details that go missing silently", () => {
     ).toBeVisible();
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^Noted\. Houdini is now 3 of 7/u,
+      /^Noted\. Houdini is now on 3 of 7 runs/u,
     );
   });
 });
@@ -2026,7 +2144,7 @@ describe("VerdictForm: the run header (round 21)", () => {
     const credit = queryWeatherCredit(header);
     // "← Back" above it all, at both widths, sharing its row with the
     // phone's bell (Round 55 · 242; Design 169.1).
-    const back = within(header).getByRole("link", { name: "Back" });
+    const back = within(header).getByRole("link", { name: "Back to run" });
     expect([...header.children]).toEqual([
       back.parentElement,
       phoneWhen,
@@ -2334,7 +2452,11 @@ function submitSpy() {
 }
 
 function effortGroup(): HTMLElement {
-  return screen.getByRole("group", { name: /^Effort/u });
+  return screen.getByRole("radiogroup", { name: /^Effort/u });
+}
+
+function effortRadio(name: string): HTMLElement {
+  return within(effortGroup()).getByRole("radio", { name });
 }
 
 const EFFORT_LINE =
@@ -2347,13 +2469,12 @@ describe("VerdictForm: effort from the watch (G5)", () => {
     );
 
     const group = effortGroup();
-    expect(
-      within(group).getByRole("button", { name: "Steady" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(within(group).getByRole("button", { name: "Easy" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    // One of a set, heard as one: four radios in a radiogroup labelled by
+    // the kicker (#1634 A13), the watch's prefill the checked one.
+    expect(group).toHaveAttribute("aria-labelledby", "verdict-effort");
+    expect(within(group).getAllByRole("radio")).toHaveLength(4);
+    expect(effortRadio("Steady")).toBeChecked();
+    expect(effortRadio("Easy")).not.toBeChecked();
     expect(group).toHaveTextContent("From your watch · rated 6 of 10");
     expect(group).toHaveAccessibleDescription("From your watch, rated 6 of 10");
     // Rated, the watch line takes the kicker's OPTIONAL slot (round 41 #87).
@@ -2393,17 +2514,14 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       }),
     );
 
-    await user.click(
-      within(effortGroup()).getByRole("button", { name: "Steady" }),
-    );
+    // The chosen radio: a click that changes nothing, and still counts.
+    await user.click(effortRadio("Steady"));
 
     const group = effortGroup();
     expect(group).not.toHaveTextContent("From your watch");
     expect(group).not.toHaveAttribute("aria-describedby");
     expect(group).toHaveAccessibleName("Effort, optional");
-    expect(
-      within(group).getByRole("button", { name: "Steady" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(effortRadio("Steady")).toBeChecked();
 
     await user.click(screen.getByRole("radio", { name: "Dialed" }));
     await user.click(screen.getByRole("button", { name: "Log it" }));
@@ -2425,12 +2543,9 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       }),
     );
 
-    await user.click(
-      within(effortGroup()).getByRole("button", { name: "Workout" }),
-    );
-    expect(
-      within(effortGroup()).getByRole("button", { name: "Steady" }),
-    ).toHaveAttribute("aria-pressed", "false");
+    await user.click(effortRadio("Workout"));
+    expect(effortRadio("Workout")).toBeChecked();
+    expect(effortRadio("Steady")).not.toBeChecked();
 
     await user.click(screen.getByRole("radio", { name: "Dialed" }));
     await user.click(screen.getByRole("button", { name: "Log it" }));
@@ -2447,10 +2562,7 @@ describe("VerdictForm: effort from the watch (G5)", () => {
 
     const group = effortGroup();
     for (const name of ["Easy", "Steady", "Workout", "Race"]) {
-      expect(within(group).getByRole("button", { name })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
+      expect(effortRadio(name)).not.toBeChecked();
     }
     expect(group).not.toHaveTextContent("From your watch");
     // The dot is drawn and said as a comma (#1639 A9).
@@ -2466,12 +2578,8 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       form({ entry: { effort: { chosen: "race", watchRpe: undefined } } }),
     );
 
-    const group = effortGroup();
-    expect(within(group).getByRole("button", { name: "Race" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(group).not.toHaveTextContent("From your watch");
+    expect(effortRadio("Race")).toBeChecked();
+    expect(effortGroup()).not.toHaveTextContent("From your watch");
   });
 
   it("is read-only once logged", async () => {
@@ -2487,28 +2595,76 @@ describe("VerdictForm: effort from the watch (G5)", () => {
     await user.click(screen.getByRole("button", { name: "Log it" }));
 
     const race = await waitFor(() => {
-      const button = within(effortGroup()).getByRole("button", {
-        name: "Race",
-      });
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      return button;
+      const radio = effortRadio("Race");
+      expect(radio).toHaveAttribute("aria-disabled", "true");
+      return radio;
     });
     await user.click(race);
-    expect(race).toHaveAttribute("aria-pressed", "false");
+    expect(race).not.toBeChecked();
+    expect(effortRadio("Easy")).toBeChecked();
     expect(effortGroup()).toHaveTextContent("rated 2 of 10");
   });
 
-  it("draws the pick chips centred and without the ✕", async () => {
+  it("is open to a choice before it is logged", async () => {
     await renderWithRouter(
       form({ entry: { effort: { chosen: "easy", watchRpe: 2 } } }),
     );
 
-    const easy = within(effortGroup()).getByRole("button", { name: "Easy" });
-    expect(easy).toHaveClass("justify-center", "bg-ink");
-    expect(easy.querySelector("svg")).toBeNull();
-    expect(
-      within(effortGroup()).getByRole("button", { name: "Race" }),
-    ).toHaveClass("justify-center", "border-hairline");
+    for (const name of ["Easy", "Steady", "Workout", "Race"]) {
+      expect(effortRadio(name)).not.toHaveAttribute("aria-disabled");
+    }
+  });
+
+  it("draws the chips as A3's chips, centred, the chosen one inked", async () => {
+    await renderWithRouter(
+      form({ entry: { effort: { chosen: "easy", watchRpe: 2 } } }),
+    );
+
+    // The chip is the radio's label, and the radio fills it.
+    const easy = effortRadio("Easy");
+    const chip = easy.closest("label");
+    expect(chip).toHaveClass(
+      "target-seam",
+      "h-8",
+      "rounded-pill",
+      "justify-center",
+      "border-ink",
+      "bg-ink",
+      "text-ground",
+      ...INK_HOVER_CLASS.split(" "),
+    );
+    expect(easy).toHaveClass("absolute", "inset-0", "opacity-0");
+    expect(easy).toHaveAttribute("name", "effort");
+    expect(easy).toHaveAttribute("value", "easy");
+    expect(chip?.querySelector("svg")).toBeNull();
+    expect(within(chip ?? document.body).getByText("Easy")).toHaveClass(
+      "font-mono",
+    );
+    const race = effortRadio("Race").closest("label");
+    expect(race).toHaveClass("justify-center", "border-hairline", "text-quiet");
+    expect(race).not.toHaveClass("bg-ink");
+    // The radio holds focus, so the ring is drawn on the chip.
+    expect(race).toHaveClass("has-[:focus-visible]:outline");
+  });
+
+  it("keeps the chosen chip inked, without the press tint, once logged", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      form({
+        submitVerdict: submitSpy(),
+        entry: { effort: { chosen: "easy", watchRpe: 2 } },
+      }),
+    );
+
+    await user.click(screen.getByRole("radio", { name: "Dialed" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+
+    await waitFor(() => {
+      expect(effortRadio("Easy")).toHaveAttribute("aria-disabled", "true");
+    });
+    const chip = effortRadio("Easy").closest("label");
+    expect(chip).toHaveClass("bg-ink", "text-ground");
+    expect(chip).not.toHaveClass(INK_HOVER_CLASS.split(" ", 1)[0] ?? "");
   });
 });
 
@@ -2708,7 +2864,9 @@ describe("VerdictForm: the way back, the Garmin credit and the foot (Round 55 ·
     await renderWithRouter(
       form({ entry: { runId: "01JRAN00000000000000000009" } }),
     );
-    const back = screen.getByRole("link", { name: "Back" });
+    // Drawn "Back", heard "Back to run" (#1634 A17).
+    const back = screen.getByRole("link", { name: "Back to run" });
+    expect(drawnText(back)).toBe("Back");
     expect(back).toHaveAttribute("href", "/runs/01JRAN00000000000000000009");
     expect(back).toHaveClass("target", "inline-flex", "text-ink");
   });
@@ -2753,7 +2911,7 @@ describe("VerdictForm: the phone's bell (Design 169.1)", () => {
     expect(row?.parentElement).toHaveAttribute("data-slot", "header");
     expect(row?.parentElement?.firstElementChild).toBe(row);
     expect(row).not.toHaveClass("wide:hidden");
-    expect(row?.firstElementChild).toHaveAccessibleName("Back");
+    expect(row?.firstElementChild).toHaveAccessibleName("Back to run");
     expect(row?.lastElementChild).toBe(seat);
   });
 });

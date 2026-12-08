@@ -337,7 +337,8 @@ test("A2 · an empty closet offers + Add a piece: F in a sheet, and the save pic
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
     // The one way on, in place of the chooser.
-    await page.getByRole("button", { name: "+ Add a piece" }).click();
+    // The "+" is drawn only (#1634 A37).
+    await page.getByRole("button", { name: "Add a piece" }).click();
     const sheet = page.getByRole("dialog", { name: "Add a piece" });
     await expect(sheet.getByLabel("Paste a product link")).toBeVisible();
     await sheet.getByRole("button", { name: "Add by hand" }).click();
@@ -392,7 +393,8 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
         precipMm: 0,
       }),
     );
-    await expect(page.getByText(/^No usual kit at feels/u)).toBeVisible({
+    // The drawn line: the status region says it too, in words (#1634 A7).
+    await expect(page.getByText(/^No usual kit at feels \d+°/u)).toBeVisible({
       timeout: 25_000,
     });
   } finally {

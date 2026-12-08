@@ -93,14 +93,12 @@ test("import a run from Garmin: the picker, the credit, the watch's effort", asy
     await expect(
       page.locator('[data-slot="header"] [data-part="garmin-attribution"]'),
     ).toBeVisible();
-    const effort = page.getByRole("group", { name: "Effort" });
+    // One of a set: radios in a radiogroup (#1634 A13).
+    const effort = page.getByRole("radiogroup", { name: "Effort" });
     await expect(effort).toHaveAccessibleDescription(
       "From your watch, rated 2 of 10",
     );
-    await expect(effort.getByRole("button", { name: "Easy" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(effort.getByRole("radio", { name: "Easy" })).toBeChecked();
     await page.getByRole("radio", { name: "Dialed", exact: true }).click();
     await page.getByRole("button", { name: "Log it" }).click();
     await expect(page.locator('[data-slot="noted"]')).toBeVisible({

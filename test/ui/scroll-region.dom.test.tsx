@@ -25,6 +25,17 @@ describe("ScrollRegion", () => {
     expect(region).toHaveFocus();
   });
 
+  it("names nothing when a group around it already does (#1633 A23)", () => {
+    render(
+      <ScrollRegion label={undefined} part="strip" className="overflow-x-auto">
+        <p>one</p>
+      </ScrollRegion>,
+    );
+    const region = screen.getByRole("region");
+    expect(region).not.toHaveAttribute("aria-label");
+    expect(region).toHaveAttribute("tabindex", "0");
+  });
+
   it("draws the contract's ring inside its edge, beside the owner's classes", () => {
     render(
       <ScrollRegion label="Photos" part="strip" className="overflow-x-auto">

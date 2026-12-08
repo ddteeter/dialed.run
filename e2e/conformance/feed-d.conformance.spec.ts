@@ -171,7 +171,8 @@ test("D for someone else's entry with two photos: the row is a region a keyboard
   page,
 }) => {
   // #694, D-189: with two photos the row scrolls, and a stranger has no
-  // Delete in it, so the row itself takes focus, named "Photos, 2". The
+  // Delete in it, so the row itself takes focus, named only by its
+  // "Photos" group, and each photo says its place (#1633 A23). The
   // fixture's axe pass (scrollable-region-focusable) and Tab walk are
   // the check; this case is what brings them here.
   const rows = seeded();
@@ -193,10 +194,16 @@ test("D for someone else's entry with two photos: the row is a region a keyboard
     await page.setViewportSize(PHONE);
     await page.goto(`/feed/entry/${entryId}`);
     await hydrated(page);
-    const region = page.getByRole("region", { name: "Photos, 2" });
+    const photos = page.getByRole("group", { name: "Photos" });
+    const region = photos.locator('[data-part="photo"]');
+    await expect(region).toHaveAttribute("role", "region");
+    await expect(region).not.toHaveAttribute("aria-label");
     await expect(region.getByRole("listitem")).toHaveCount(2);
     await expect(
-      page.getByRole("group", { name: "Photos" }).getByRole("button", {
+      region.getByRole("img", { name: "Photo 2 of 2" }),
+    ).toBeAttached();
+    await expect(
+      photos.getByRole("button", {
         name: /Delete/u,
       }),
     ).toHaveCount(0);

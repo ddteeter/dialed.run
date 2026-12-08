@@ -64,12 +64,22 @@ const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
   mi: "Distance (mi)",
 };
 
+/**
+ * The distance box's name as it is said, the drawn label's words first:
+ * "(mi)" is read as letters, "m i" (#1634 A31). The drawn label stays the
+ * box's `<label>`, and the error summary's drawn row, which says this.
+ */
+const DISTANCE_SAID: Readonly<Record<DistanceUnit, string>> = {
+  km: "Distance in kilometres",
+  mi: "Distance in miles",
+};
+
 function labelsFor(unit: DistanceUnit) {
   return {
     title: "Title",
     startedAt: "Started",
     durationS: "Minutes",
-    distanceM: DISTANCE_LABELS[unit],
+    distanceM: { shown: DISTANCE_LABELS[unit], said: DISTANCE_SAID[unit] },
   };
 }
 
@@ -234,12 +244,13 @@ export function ManualRunForm({
           <div className="flex-1">
             <FormField
               name="distanceM"
-              label={labels.distanceM}
+              label={labels.distanceM.shown}
               error={form.fieldErrors.distanceM}
             >
               <input
                 {...form.field("distanceM")}
                 id="distanceM"
+                aria-label={labels.distanceM.said}
                 type="number"
                 min="0.1"
                 step="0.01"
@@ -256,7 +267,10 @@ export function ManualRunForm({
             shared set. */}
         <ToggleField
           name="indoor"
-          label="Indoor / treadmill"
+          // Drawn with its slash, said "or": "/" is read "slash" (#1634 A31).
+          label={
+            <Spoken shown="Indoor / treadmill" said="Indoor or treadmill" />
+          }
           field={form.field}
           isOn={indoor}
           onChange={setIndoor}

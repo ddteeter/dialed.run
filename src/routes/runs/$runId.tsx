@@ -7,7 +7,7 @@ import { RunNotFoundPage } from "../../named-not-found";
 import { DeleteRun } from "../../modules/runs/components/DeleteRun";
 import { RunRemovals } from "../../modules/safety/takedowns/components/RunRemovals";
 import { runRemovalsQuery } from "../../modules/safety/functions";
-import { RunDetail } from "../../modules/runs/components/RunDetail";
+import { RunDetail, RunTitle } from "../../modules/runs/components/RunDetail";
 import {
   deleteRunFn,
   getRunSummaryFn,
@@ -43,7 +43,8 @@ function RunDetailPage() {
 
   return (
     <BelledLayout {...bell}>
-      <Page title="Run">
+      {/* Heard with its day, drawn as the board draws it (#1634 A21). */}
+      <Page title={<RunTitle run={run} />}>
         {/* R-140: an entry the Desk removed, in its place. */}
         <RunRemovals removals={removals} />
         <RunDetail

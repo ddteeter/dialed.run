@@ -14,14 +14,51 @@ import type { ConditionsActions } from "./SetConditionsSheet";
 
 /**
  * Where a run came from, as the run strip names it — R1 calls hand entry
- * "BY HAND".
+ * "BY HAND" — and as it is said: a bare "File" at the end of the line
+ * does not say the run came from one (#1634 A56).
  */
-const SOURCE_WORDS: Readonly<Record<RunSummary["source"], string>> = {
-  file: "File",
-  manual: "By hand",
+const SOURCE_WORDS: Readonly<
+  Record<RunSummary["source"], { shown: string; said: string }>
+> = {
+  file: { shown: "File", said: "from a file" },
+  manual: { shown: "By hand", said: "entered by hand" },
   // Plan 160: fetched through Garmin's API, so Garmin is credited (G1).
-  garmin: "Garmin",
+  garmin: { shown: "Garmin", said: "from Garmin" },
 };
+
+/**
+ * The strip's when line: its day, its time and where it came from, each
+ * dot drawn and a comma said, as VerdictForm's header says its own
+ * (#1639 A10), with the source said in words.
+ */
+function whenLine(run: RunSummary): { shown: string; said: string } {
+  const day = dayLabel(run.startedAt, run.clockZone);
+  const time = runClockLabel(run.startedAt, run.clockZone);
+  const source = SOURCE_WORDS[run.source];
+  return {
+    shown: dotted(day, time, source.shown).shown,
+    said: dotted(day, time, source.said).said,
+  };
+}
+
+/**
+ * Run detail's heading: drawn "Run", as the board draws it, and heard
+ * "Run, Sat Aug 29", so moving by heading tells one run from another
+ * (#1634 A21). The route hands it to `Page` as the title.
+ */
+export function RunTitle({
+  run,
+}: Readonly<{
+  run: Pick<RunSummary, "startedAt" | "clockZone">;
+}>): JSX.Element {
+  // Both halves whole, so no reader joins "Run" and ", Sat" with a space.
+  return (
+    <Spoken
+      shown="Run"
+      said={`Run, ${dayLabel(run.startedAt, run.clockZone)}`}
+    />
+  );
+}
 
 export interface RunDetailProps {
   run: RunSummary;
@@ -46,7 +83,6 @@ export function RunDetail({
 }: Readonly<RunDetailProps>): JSX.Element {
   const router = useRouter();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const zone = run.clockZone;
   const pace = paceForms(run.durationS, run.distanceM, units.distance);
 
   return (
@@ -56,15 +92,7 @@ export function RunDetail({
         className="flex flex-col gap-2 border-b border-hairline pb-4"
       >
         <Mono step="xs" className="text-muted">
-          {/* Each dot is drawn, a comma said, as VerdictForm's header
-              says its own (#1639 A10). */}
-          <Spoken
-            {...dotted(
-              dayLabel(run.startedAt, zone),
-              runClockLabel(run.startedAt, zone),
-              SOURCE_WORDS[run.source],
-            )}
-          />
+          <Spoken {...whenLine(run)} />
         </Mono>
         <p className="m-0 flex items-baseline gap-3">
           <span className="font-display text-display uppercase">
@@ -86,9 +114,13 @@ export function RunDetail({
       />
 
       <div data-slot="kit" data-state="empty" className="flex flex-col gap-1">
-        <Mono step="xs" className="text-muted">
-          Kit
-        </Mono>
+        {/* A heading, drawn as the label it was, as EntryDetail's Kit
+            (#1127): moving by heading reaches it (#1634 A21). */}
+        <h2 className="m-0 flex">
+          <Mono step="xs" className="text-muted">
+            Kit
+          </Mono>
+        </h2>
         <p className="m-0 text-body">
           No kit yet. Without one, this run can&rsquo;t teach your closet
           anything.

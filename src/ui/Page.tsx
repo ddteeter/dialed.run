@@ -89,10 +89,11 @@ export function Page({
   children,
 }: Readonly<{
   /**
-   * Omitted by a page whose own content owns the heading — run detail is
-   * the one, where `RunDetail` renders it.
+   * Omitted by a page whose own content owns the heading. Words, or a
+   * drawn word with more said behind it: run detail's "Run" is heard
+   * with its day (`RunTitle`, #1634 A21).
    */
-  title?: string | undefined;
+  title?: ReactNode;
   /**
    * Sits above the heading in one group with it, as an onboarding step's
    * progress does (`OnboardingProgress`, round 47 #120).

@@ -42,7 +42,8 @@ import { keepAsPicked } from "../photo-steps";
 import { drawnText, saidText } from "./spoken-text";
 
 const FROM_DRAWN = "Most likely · from feels 39° damp, Fri Aug 14";
-const FROM_SAID = "Most likely, from feels 39° damp, Fri Aug 14";
+// Its reading in words, as the header's is (#1634 A45).
+const FROM_SAID = "Most likely, from feels like 39 degrees, damp, Fri Aug 14";
 
 /**
  * The suggestion card's "Most likely · from …" line, found by what it
@@ -659,7 +660,11 @@ describe("AttachKit: most likely", () => {
       }),
     );
 
-    expect(screen.getByText("Checking what you wore")).toBeVisible();
+    // Nothing to say in words: drawn and said once, as it is.
+    const waiting = region("most-likely");
+    expect(within(waiting).getByText("Checking what you wore")).toBeVisible();
+    expect(waiting.querySelector(".sr-only")).toBeNull();
+    expect(saidText(waiting)).toBe("Most likelyChecking what you wore");
   });
 
   it("asks for the suggestion by the run, once", async () => {
@@ -739,9 +744,15 @@ describe("AttachKit: most likely", () => {
       attach({ context: context({ conditions: undefined }) }),
     );
 
-    expect(
-      await screen.findByText("No weather on this run, so no suggestion."),
-    ).toBeVisible();
+    await waitFor(() => {
+      expect(region("most-likely")).toHaveAttribute("data-state", "none");
+    });
+    const none = within(region("most-likely")).getByText(
+      "No weather on this run, so no suggestion.",
+    );
+    expect(none).toBeVisible();
+    // Said once, by the region; with no measure in it, drawn once too.
+    expect(none.textContent).toBe("No weather on this run, so no suggestion.");
     expect(screen.queryByText(/After a few runs here/)).toBeNull();
   });
 
@@ -769,7 +780,7 @@ describe("AttachKit: most likely", () => {
       [...card.querySelectorAll("[aria-hidden='true']")].map(
         (dot) => dot.textContent,
       ),
-    ).toStrictEqual(["Most likely · from"]);
+    ).toStrictEqual(["Most likely · from", "feels 39° damp,"]);
     const block = region("most-likely");
     expect(block).toHaveAttribute("data-state", "suggestion");
     expect(block).toContainElement(card);
@@ -1006,7 +1017,7 @@ describe("AttachKit: the closet picker", () => {
 
     // The drawn conditions first, then the sheet's own words for it.
     const filter = screen.getByRole("button", {
-      name: "feels 37° damp, matches conditions",
+      name: "feels like 37 degrees, damp, matches conditions",
     });
     expect(filter).toHaveAttribute("aria-pressed", "true");
     await user.click(filter);
@@ -1234,22 +1245,38 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     // The hairline pill, control-height, as the pushed page's Done is
     // (R58·302): one Done for both.
     expect(done).toHaveClass("min-h-control");
-    expect(
-      within(sheet).getByText("2 of 3 match feels 37° damp"),
-    ).toBeVisible();
+    const count = within(sheet).getByText("2 of 3 match feels 37° damp");
+    expect(count).toBeVisible();
+    // Its reading said in words, as the header's is (#1634 A45).
+    expect(saidText(count.parentElement)).toBe(
+      "2 of 3 match feels like 37 degrees, damp",
+    );
     expect(within(sheet).getByText("0 selected")).toBeVisible();
-    expect(within(sheet).getByText("Hidden by the filter · 1")).toBeVisible();
+    const hidden = within(sheet).getByText("Hidden by the filter · 1");
+    expect(hidden).toBeVisible();
+    // The dot drawn, the comma said (#1639 A9).
+    expect(saidText(hidden.parentElement)).toBe("Hidden by the filter, 1");
     expect(
       within(sheet).getByRole("checkbox", { name: "Patagonia Houdini" }),
     ).not.toBeChecked();
     expect(
       within(sheet).queryByRole("checkbox", { name: "Singlet" }),
     ).toBeNull();
-    // An untested piece is shown and said to be untested.
-    const harrier = within(sheet).getByRole("checkbox", {
-      name: /Harrier/,
-    });
-    expect(harrier.closest("label")).toHaveTextContent(/untested/i);
+    // An untested piece is drawn [UNTESTED], and heard named alone and
+    // described by what the mark means (#1634 A46, the owner, 2026-12-08).
+    const harrier = within(sheet).getByRole("checkbox", { name: "Harrier" });
+    expect(harrier).toHaveAccessibleDescription("no runs yet");
+    const label = within(sheet).getByText("Harrier").closest("label");
+    const mark = within(label ?? document.body).getByText("untested");
+    expect(mark).toBeVisible();
+    expect(mark.closest("[aria-hidden='true']")).not.toBeNull();
+    expect(
+      within(label ?? document.body).getByText("no runs yet"),
+    ).not.toBeVisible();
+    // A tested piece has no mark to describe.
+    expect(
+      within(sheet).getByRole("checkbox", { name: "Patagonia Houdini" }),
+    ).not.toHaveAttribute("aria-describedby");
   });
 
   it("edits the same kit the screen does", async () => {
@@ -1453,17 +1480,21 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
       ),
     ).toStrictEqual(["TopPatagonia Houdini", "TopHarrier"]);
     const outside = region("outside-row");
-    expect(outside.textContent).toBe("Picked · outside feels 37°TopSinglet");
-    expect(within(outside).getByText("Picked · outside feels 37°")).toHaveClass(
-      "text-quiet",
+    expect(drawnText(outside)).toBe("Picked · outside feels 37°TopSinglet");
+    // The dot said as a comma, the reading in words (#1634 A45).
+    expect(saidText(outside)).toBe(
+      "Picked, outside feels like 37 degreesSinglet",
     );
+    expect(
+      within(outside).getByText("Picked · outside feels 37°").parentElement,
+    ).toHaveClass("text-quiet");
     // The tile carries nothing the matches' tiles do not.
     expect(singlet.textContent).toBe("TopSinglet");
     // After the matches' row, in the same group.
     expect(houdini.parentElement?.nextElementSibling).toBe(outside);
     expect(
       screen.getByRole("button", {
-        name: "feels 37° damp, matches conditions",
+        name: "feels like 37 degrees, damp, matches conditions",
       }),
     ).toHaveAttribute("aria-pressed", "true");
     // The row still says what matches; the count of what shows grows.
@@ -1489,7 +1520,7 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "feels 37° damp, matches conditions",
+        name: "feels like 37 degrees, damp, matches conditions",
       }),
     );
 
@@ -1551,7 +1582,7 @@ describe("AttachKit: a piece in the kit always shows on A2 (#1257)", () => {
     await pickTheSingletUnderAll(user);
 
     const filter = screen.getByRole("button", {
-      name: "feels 37° damp, matches conditions",
+      name: "feels like 37 degrees, damp, matches conditions",
     });
     await user.click(filter);
     expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
@@ -2458,7 +2489,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
 describe("AttachKit: the phone's bell (Design 169.1)", () => {
   it("ends the row of the way back, above the title", async () => {
     await renderWithRouter(withBell(attach()));
-    const back = screen.getByRole("link", { name: "Back" });
+    const back = screen.getByRole("link", { name: "Back to run" });
     expectBellEnding(back);
     expect(back.parentElement?.nextElementSibling).toBe(
       screen.getByRole("heading", { name: "What did you wear?" }),
@@ -2475,7 +2506,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
     await renderWithRouter(attach());
 
     const chip = screen.getByRole("button", {
-      name: "feels 37° damp, matches conditions",
+      name: "feels like 37 degrees, damp, matches conditions",
     });
     // A pill sized to its words, hit at 44 by the seam.
     expect(chip).toHaveClass("target-seam", "h-8", "rounded-pill");
@@ -2495,7 +2526,7 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
       name: "Or pick from the closet",
     });
     const chip = screen.getByRole("button", {
-      name: "feels 37° damp, matches conditions",
+      name: "feels like 37 degrees, damp, matches conditions",
     });
     expect(heading.nextElementSibling).toBe(chip.parentElement);
     expect(chip.parentElement?.firstElementChild).toBe(chip);
@@ -2523,7 +2554,9 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
 describe("AttachKit: the way back and the Garmin credit (Round 55 · 242, D2-12)", () => {
   it("goes back to the run the kit is for", async () => {
     await renderWithRouter(attach());
-    const back = screen.getByRole("link", { name: "Back" });
+    // Drawn "Back", heard "Back to run" (#1634 A17).
+    const back = screen.getByRole("link", { name: "Back to run" });
+    expect(drawnText(back)).toBe("Back");
     expect(back).toHaveAttribute("href", "/runs/01RUN");
     expect(screen.getByRole("banner")).toContainElement(back);
   });
@@ -2570,7 +2603,14 @@ describe("AttachKit: the suggestion and waiting cards (Round 55 · 240)", () => 
     );
     const label = words.parentElement;
     expect(label).toHaveClass("justify-items-start");
-    expect(label?.parentElement).toHaveClass("[&_.breathe]:text-action");
+    // Drawn only: the reading is said in words beside it (#1634 A45).
+    const drawn = label?.parentElement;
+    expect(drawn).toHaveAttribute("aria-hidden", "true");
+    expect(drawn?.nextElementSibling).toHaveClass("sr-only");
+    expect(drawn?.nextElementSibling).toHaveTextContent(
+      /^Checking what you wore at feels like 37 degrees$/u,
+    );
+    expect(drawn?.parentElement).toHaveClass("[&_.breathe]:text-action");
   });
 });
 
@@ -2742,11 +2782,17 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
       "p-4",
     );
     expect(within(pending).getByText("Most likely")).toHaveClass("text-muted");
-    expect(
-      within(pending).getByText(
-        "Suggestion comes with the weather · usually under a minute.",
-      ),
-    ).toHaveClass("text-body", "font-semibold");
+    const waiting = within(pending).getByText(
+      /^Suggestion comes with the weather/u,
+    );
+    expect(waiting).toHaveClass("text-body", "font-semibold");
+    // The dot drawn, said as a comma (#1634, A10's pattern).
+    expect(drawnText(waiting)).toBe(
+      "Suggestion comes with the weather · usually under a minute.",
+    );
+    expect(saidText(waiting)).toBe(
+      "Suggestion comes with the weather, usually under a minute.",
+    );
     // Not asked: with no conditions it could only say none.
     expect(prefillFor).not.toHaveBeenCalled();
     expect(screen.queryByText(/No weather on this run/u)).toBeNull();
@@ -2803,8 +2849,13 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
 
     await vi.advanceTimersByTimeAsync(10_000);
 
+    await waitFor(() => {
+      expect(region("most-likely")).toHaveAttribute("data-state", "none");
+    });
     expect(
-      await screen.findByText("No weather on this run, so no suggestion."),
+      within(region("most-likely")).getByText(
+        "No weather on this run, so no suggestion.",
+      ),
     ).toBeVisible();
   });
 
@@ -2966,7 +3017,10 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
       within(picker).getByRole("heading", { name: "From the closet" }),
     ).toBeVisible();
     const add = within(picker).getByRole("button");
-    expect(add).toHaveAccessibleName("+ Add a piece");
+    // The "+" is drawn only, as the closet's tile draws its glyph (#1634
+    // A37).
+    expect(add).toHaveAccessibleName("Add a piece");
+    expect(drawnText(add)).toBe("+ Add a piece");
     expect(add).toHaveAttribute("aria-haspopup", "dialog");
     expect(add).toHaveClass(
       "target",
@@ -2976,7 +3030,11 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
       "px-3",
       "text-quiet",
     );
-    expect(within(add).getByText("+ Add a piece")).toHaveClass("font-mono");
+    expect(add.firstElementChild).toHaveClass("font-mono");
+    expect(add.firstElementChild?.firstElementChild).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     // Nothing to filter and nothing else to open.
     expect(
       within(picker).queryByRole("button", { name: /matches/u }),
@@ -2998,7 +3056,7 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
       expect.objectContaining({ open: false }),
     );
 
-    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add a piece" }));
     expect(renderAddPiece).toHaveBeenLastCalledWith(
       expect.objectContaining({ open: true }),
     );
@@ -3015,7 +3073,7 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
     const { router } = await renderWithRouter(<GrowingCloset />);
     const invalidate = vi.spyOn(router, "invalidate");
 
-    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add a piece" }));
     await user.click(screen.getByRole("button", { name: "Add to closet" }));
 
     await waitFor(() => {
@@ -3049,7 +3107,7 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
     );
     await renderWithRouter(attach({ context: context(EMPTY), renderAddPiece }));
 
-    await user.click(screen.getByRole("button", { name: "+ Add a piece" }));
+    await user.click(screen.getByRole("button", { name: "Add a piece" }));
     await user.click(screen.getByRole("button", { name: "Add to closet" }));
 
     expect(renderAddPiece).toHaveBeenLastCalledWith(
@@ -3062,6 +3120,229 @@ describe("AttachKit: an empty closet (Round 22 Coverage, #1106)", () => {
     await renderWithRouter(attach());
 
     expect(region("closet-picker")).not.toHaveAttribute("data-state");
-    expect(screen.queryByRole("button", { name: "+ Add a piece" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a piece" })).toBeNull();
+  });
+});
+
+describe("AttachKit: the suggestion is said when it comes (#1634 A7)", () => {
+  it("says nothing while it waits", async () => {
+    await renderWithRouter(attach({ prefillFor: neverSettles }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
+  });
+
+  it("says the suggestion: its pieces, where it is from and its day", async () => {
+    await renderWithRouter(
+      attach({ prefillFor: () => Promise.resolve(candidate()) }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Most likely: Houdini, Tights, from feels like 39 degrees, damp, Fri Aug 14\.$/u,
+      );
+    });
+    // The card stays as drawn, and is still read: it holds the buttons.
+    expect(region("most-likely")).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("names only the pieces the card shows", async () => {
+    await renderWithRouter(
+      attach({
+        prefillFor: () =>
+          Promise.resolve(candidate({ itemIds: [HOUDINI, "01GONE"] })),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Most likely: Houdini, from /u,
+      );
+    });
+  });
+
+  it("says the none line, drawn only while the region says it", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach());
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^No usual kit at feels like 37 degrees yet\.$/u,
+      );
+    });
+    const line = within(region("most-likely")).getByText(
+      "No usual kit at feels 37° yet.",
+    ).parentElement;
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(line).toHaveClass("text-body", "font-semibold");
+    expect(saidText(region("most-likely"))).toBe(
+      "Pick what you wore. After a few runs here, we’ll suggest it.",
+    );
+
+    // Said once: the filter's count takes the region, and the line is
+    // read again where it is drawn.
+    await user.click(
+      screen.getByRole("button", {
+        name: "feels like 37 degrees, damp, matches conditions",
+      }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/^Showing 5 of 5$/u);
+    expect(line).not.toHaveAttribute("aria-hidden");
+    expect(saidText(line)).toBe("No usual kit at feels like 37 degrees yet.");
+  });
+
+  it("says why there is none when the run has no weather", async () => {
+    await renderWithRouter(
+      attach({ context: context({ conditions: undefined }) }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^No weather on this run, so no suggestion\.$/u,
+      );
+    });
+  });
+
+  it("leaves a failed attach's words to the region", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      attach({
+        prefillFor: () => Promise.resolve(candidate()),
+        attachKit: () => Promise.reject(new Error("D1 down")),
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/^Most likely:/u);
+    });
+
+    await user.click(screen.getByRole("button", { name: "That’s it" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).not.toHaveTextContent(
+        /^Most likely:/u,
+      );
+    });
+  });
+});
+
+/**
+A2b's Tops sheet, opened from ALL ›.
+*/
+async function openTops(): Promise<HTMLElement> {
+  const user = userEvent.setup();
+  await renderWithRouter(attach());
+  await user.click(screen.getByRole("button", { name: "All Tops" }));
+  return screen.findByRole("dialog", { name: "Tops" });
+}
+
+/**
+The sheet's own status region.
+*/
+function sheetStatus(sheet: HTMLElement): HTMLElement {
+  return within(sheet).getByRole("status");
+}
+
+/**
+Types a whole search at once.
+*/
+function search(sheet: HTMLElement, query: string): void {
+  fireEvent.change(within(sheet).getByRole("searchbox"), {
+    target: { value: query },
+  });
+}
+
+describe("AttachKit: A2b says what it shows (#1634 A44)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("has a region of its own, since A2's is behind the sheet, and says nothing yet", async () => {
+    const sheet = await openTops();
+
+    const status = sheetStatus(sheet);
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveClass("sr-only");
+    expect(status).toHaveTextContent(/^$/u);
+  });
+
+  it("says the count when the filter toggles, in A2's chip's words", async () => {
+    const user = userEvent.setup();
+    const sheet = await openTops();
+    const chip = within(sheet).getByRole("button", {
+      name: "Matches conditions",
+    });
+
+    await user.click(chip);
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 3 of 3$/u);
+    await user.click(chip);
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 2 of 3$/u);
+  });
+
+  it("counts what the search leaves when the filter toggles", async () => {
+    const user = userEvent.setup();
+    const sheet = await openTops();
+    search(sheet, "singlet");
+
+    await user.click(
+      within(sheet).getByRole("button", { name: "Matches conditions" }),
+    );
+
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 1 of 3$/u);
+  });
+
+  it("says the search's count once the typing stops, not on every letter", async () => {
+    const sheet = await openTops();
+    vi.useFakeTimers();
+
+    search(sheet, "h");
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    search(sheet, "ha");
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    // The first letter's count was dropped for the second's.
+    expect(sheetStatus(sheet)).toHaveTextContent(/^$/u);
+
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    // "ha" finds Harrier, under the filter that is on.
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 1 of 3$/u);
+  });
+
+  it("drops a search's pending count when the filter toggles", async () => {
+    const sheet = await openTops();
+    vi.useFakeTimers();
+
+    // Filtered, "singlet" finds nothing; unfiltered, the Singlet.
+    search(sheet, "singlet");
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Matches conditions" }),
+    );
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 1 of 3$/u);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(sheetStatus(sheet)).toHaveTextContent(/^Showing 1 of 3$/u);
+  });
+
+  it("says its count on the pushed page too, where A2's region is hidden", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(attach({ pushed: "tops" }));
+
+    const page = region("kit-page");
+    await user.click(
+      within(page).getByRole("button", { name: "Matches conditions" }),
+    );
+
+    // One region heard: A2's is hidden with A2 under the push.
+    expect(screen.getAllByRole("status")).toStrictEqual([
+      within(page).getByRole("status"),
+    ]);
+    expect(within(page).getByRole("status")).toHaveTextContent(
+      /^Showing 3 of 3$/u,
+    );
   });
 });

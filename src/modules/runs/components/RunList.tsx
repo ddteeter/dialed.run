@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { JSX } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { verdictScale } from "../../../lib/contracts";
 import type { Units } from "../../../lib/contracts";
@@ -215,6 +215,8 @@ function RunRow({
   onSet: () => void;
 }>): JSX.Element {
   const badge = badgeOf(run);
+  // The row's link names the run, so the badge's control points at it.
+  const linkId = useId();
   return (
     <li
       data-slot="run-row"
@@ -222,7 +224,7 @@ function RunRow({
       className={badge === undefined ? ROW : BADGED_ROW}
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <RunLink run={run} units={units} />
+        <RunLink id={linkId} run={run} units={units} />
         {/* Wraps rather than shrinks (R2-RUNS-02): the distance and the
             badge are never cut, and neither is the Garmin credit (Garmin
             Rulings 77), so on a row too narrow for all three the credit
@@ -242,7 +244,7 @@ function RunRow({
         {badge === undefined ? undefined : (
           <div data-part="run-badge" className={BADGE_LINE}>
             {badge.conditions === undefined ? (
-              <SetConditionsBadge onSet={onSet} />
+              <SetConditionsBadge runLinkId={linkId} onSet={onSet} />
             ) : (
               <SetBadge conditions={badge.conditions} units={units} />
             )}
@@ -263,9 +265,10 @@ const ROW_LINK =
   "target-line inline-block self-start text-body font-semibold text-ink underline underline-offset-4";
 
 function RunLink({
+  id,
   run,
   units,
-}: Readonly<{ run: RunSummary; units: Units }>): JSX.Element {
+}: Readonly<{ id: string; run: RunSummary; units: Units }>): JSX.Element {
   const { entryId } = run;
   const day = dayLabel(run.startedAt, run.clockZone);
   // Said with its distance, so two runs on one day are two different
@@ -277,17 +280,32 @@ function RunLink({
   const name = <Spoken shown={day} said={`${day}, ${distance}`} />;
   if (entryId === undefined) {
     return (
-      <Link to="/runs/$runId" params={{ runId: run.id }} className={ROW_LINK}>
+      <Link
+        id={id}
+        to="/runs/$runId"
+        params={{ runId: run.id }}
+        className={ROW_LINK}
+      >
         {name}
       </Link>
     );
   }
   return run.hasVerdict ? (
-    <Link to="/feed/entry/$entryId" params={{ entryId }} className={ROW_LINK}>
+    <Link
+      id={id}
+      to="/feed/entry/$entryId"
+      params={{ entryId }}
+      className={ROW_LINK}
+    >
       {name}
     </Link>
   ) : (
-    <Link to="/feed/verdict/$entryId" params={{ entryId }} className={ROW_LINK}>
+    <Link
+      id={id}
+      to="/feed/verdict/$entryId"
+      params={{ entryId }}
+      className={ROW_LINK}
+    >
       {name}
     </Link>
   );
@@ -416,12 +434,16 @@ function SetBadge({
  * it.
  */
 function SetConditionsBadge({
+  runLinkId,
   onSet,
-}: Readonly<{ onSet: () => void }>): JSX.Element {
+}: Readonly<{ runLinkId: string; onSet: () => void }>): JSX.Element {
   return (
     <button
       type="button"
       aria-haspopup="dialog"
+      // Described by its row's link, so a list of buttons says which
+      // run each sets: "Set conditions, Sat Aug 29, 6.2 miles" (#1634 A38).
+      aria-describedby={runLinkId}
       onClick={onSet}
       className="target-line inline-flex shrink-0 items-center border-none bg-transparent p-0"
     >

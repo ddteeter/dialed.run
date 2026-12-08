@@ -6,6 +6,7 @@ import { PostCard } from "../../src/modules/feed/following/components/PostCard";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
 import type { FeedItem } from "../../src/modules/feed/following/feed";
 import { pointConditions } from "../feed/conditions-fixture";
+import { drawnText, saidText } from "./spoken-text";
 import { WEATHER_CREDIT } from "../ui/weather-credit";
 import {
   feedItem,
@@ -148,6 +149,8 @@ describe("PostCard: order and absence", () => {
       "src",
       "/feed/photo/user/01/a.jpg",
     );
+    // Decorative on the card: its counter says which, and the link the run.
+    expect(post.querySelector("img")).toHaveAttribute("alt", "");
     // It carries only the counter, in mono, saying how many D has.
     const counter = within(post).getByText("1 / 2").parentElement;
     expect(counter).toHaveClass("text-mono-xs");
@@ -193,8 +196,10 @@ describe("PostCard: the author row", () => {
 
     const author = post.querySelector('[data-part="author"]');
     // Today's run drops the clock (R55·204).
-    expect(author).toHaveTextContent("D@dana_k2h ago");
-    expect(screen.getByText("2h ago")).toHaveClass("font-mono");
+    expect(drawnText(author)).toBe("D@dana_k2h ago");
+    expect(screen.getByText("2h ago").closest(".font-mono")).not.toBeNull();
+    // Said in words, where "2h" was read letter by letter (#1633 A53).
+    expect(saidText(author?.querySelector(".font-mono"))).toBe("2 hours ago");
   });
 
   it("says A runner for someone with no handle", async () => {
@@ -573,7 +578,12 @@ describe("PostCard: the viewer's own post says so (the Feed board)", () => {
     const post = await card({ isOwn: true });
     const author = post.querySelector('[data-part="author"]');
 
-    expect(author?.textContent).toMatch(/^AA runner2h ago\u{A0}· You$/u);
+    // The "·" is bound to "You" (R55·204): the raw text, unnormalised.
+    expect(drawnText(author)).toMatch(/^AA runner2h ago\u{A0}· You$/u);
+    // Drawn, and said as a comma (#1639 A10).
+    expect(saidText(author?.querySelector(".font-mono"))).toBe(
+      "2 hours ago, You",
+    );
   });
 
   it("says nothing of the kind on anyone else's", async () => {

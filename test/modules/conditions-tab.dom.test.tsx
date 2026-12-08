@@ -66,6 +66,7 @@ function tab(
       lookUpCity={overrides.lookUpCity ?? (() => Promise.resolve(FOUND))}
       saveCity={overrides.saveCity ?? (() => Promise.resolve(SAVED))}
       units={MILES}
+      notice=""
     />
   );
 }

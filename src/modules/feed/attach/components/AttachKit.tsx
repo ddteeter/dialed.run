@@ -23,6 +23,8 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   DeskSplit,
+  Dot,
+  Drawn,
   FlowStep,
   FormStatus,
   GarminAttribution,
@@ -54,6 +56,7 @@ import {
   KitChooser,
   KitPage,
   conditionsWords,
+  midSentence,
   useKitChoice,
 } from "./KitPicker";
 import { PushBack, PushFrame } from "./PushPage";
@@ -439,6 +442,17 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
   const held = useHeldPhoto(props);
+  const names = new Map(
+    context.groups.flatMap((group) =>
+      group.items.map((item) => [item.id, item.name] as const),
+    ),
+  );
+  useSuggestionSaid(
+    suggestion,
+    (found) =>
+      suggestionSaid(found, { conditions: context.conditions, units, names }),
+    setSaid,
+  );
   // The entry the attach made, once it has. From then on Next only sends
   // the photo and goes on: attaching again would be answered with this same
   // entry and the kit it already has.
@@ -499,11 +513,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const pushedGroup = context.groups.find(
     (group) => group.group === props.pushed,
   );
-  const names = new Map(
-    context.groups.flatMap((group) =>
-      group.items.map((item) => [item.id, item.name] as const),
-    ),
-  );
+  const status = attach.status === "" ? said : attach.status;
 
   return (
     <FlowStep step={LOG_FLOW.attach}>
@@ -542,12 +552,11 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               units={units}
               count={selected.size}
             />
-            <FormStatus>
-              {attach.status === "" ? said : attach.status}
-            </FormStatus>
+            <FormStatus>{status}</FormStatus>
 
             <MostLikely
               suggestion={suggestion}
+              status={status}
               isWeatherPending={context.isWeatherPending}
               isOpen={isCardOpen}
               conditions={conditions}
@@ -793,7 +802,9 @@ function WeatherOnItsWay(): JSX.Element {
         Most likely
       </Mono>
       <span className="text-body font-semibold">
-        Suggestion comes with the weather · usually under a minute.
+        Suggestion comes with the weather
+        <Dot />
+        usually under a minute.
       </span>
     </div>
   );
@@ -815,24 +826,137 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
   const { suggestion, isWeatherPending, isOpen, conditions, units } = props;
   // No suggestion is asked for while the weather is on its way.
   if (isWeatherPending) return <WeatherOnItsWay />;
-  // Feels-like, the number the suggestion is matched on (#1256; the
-  // owner's words, 2026-11-29): "No usual kit at feels 37° yet."
-  const temp =
-    conditions === undefined
-      ? undefined
-      : measuredLine(
-          [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
-          units,
-        ).shown;
+  const temp = feelsOf(conditions, units);
 
   if (suggestion === undefined) return <WaitingCard temp={temp} />;
-  if (suggestion === "none") return <NoUsualKit temp={temp} />;
-  if (!isOpen) return undefined;
-  return <SuggestionCard {...props} suggestion={suggestion} />;
+  if (suggestion === "none") {
+    const line = noUsualKitLine(temp);
+    return (
+      <NoUsualKit
+        line={line}
+        isTempKnown={temp !== undefined}
+        isHeard={props.status === line.said}
+      />
+    );
+  }
+  return isOpen ? (
+    <SuggestionCard {...props} suggestion={suggestion} />
+  ) : undefined;
+}
+
+/**
+ * Feels-like, the number the suggestion is matched on (#1256; the owner's
+ * words, 2026-11-29): "No usual kit at feels 37° yet.", drawn, and said in
+ * words, as the header's reading is (#1634 A45).
+ */
+function feelsOf(
+  conditions: AttachContext["conditions"],
+  units: Units,
+): MeasureForms | undefined {
+  return conditions === undefined
+    ? undefined
+    : midSentence(
+        measuredLine(
+          [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
+          units,
+        ),
+      );
+}
+
+interface MeasureForms {
+  shown: string;
+  said: string;
+}
+
+/**
+ * The none state's line, drawn and said: the screen's status region says
+ * it too when it comes (#1634 A7).
+ */
+function noUsualKitLine(temp: MeasureForms | undefined): MeasureForms {
+  const noWeather = "No weather on this run, so no suggestion.";
+  return temp === undefined
+    ? { shown: noWeather, said: noWeather }
+    : {
+        shown: `No usual kit at ${temp.shown} yet.`,
+        said: `No usual kit at ${temp.said} yet.`,
+      };
+}
+
+/**
+ * The pieces a suggestion's card shows: a piece the picker no longer has
+ * — retired since, or gone — is not drawn, so it is not sent either. The
+ * server refuses a retired one regardless.
+ */
+function piecesShown(
+  suggestion: PrefillCandidate,
+  names: ReadonlyMap<string, string>,
+): string[] {
+  return suggestion.itemIds.filter((itemId) => names.has(itemId));
+}
+
+/**
+The card's day: the day its run was run, on that run's clock.
+*/
+function suggestionDay(suggestion: PrefillCandidate): string {
+  return runDayOf(
+    suggestion.startedAt,
+    suggestion.conditions.timeZone,
+    suggestion.runnerZone,
+  );
+}
+
+/**
+ * What the screen's status region says when the suggestion comes (#1634
+ * A7, the owner, 2026-12-08): the card is outside the region, and a
+ * runner already in the picker was never told a one-tap kit was waiting.
+ * "Most likely: Houdini, Tights, from feels like 39 degrees, damp, Fri
+ * Aug 14.", or with none, the none state's own line.
+ */
+function suggestionSaid(
+  suggestion: Exclude<Suggestion, undefined>,
+  {
+    conditions,
+    units,
+    names,
+  }: Readonly<{
+    conditions: AttachContext["conditions"];
+    units: Units;
+    names: ReadonlyMap<string, string>;
+  }>,
+): string {
+  if (suggestion === "none") {
+    return noUsualKitLine(feelsOf(conditions, units)).said;
+  }
+  const pieces = piecesShown(suggestion, names).map((itemId) =>
+    String(names.get(itemId)),
+  );
+  const from = conditionsWords(suggestion.conditions, units).said;
+  return `Most likely: ${pieces.join(", ")}, from ${from}, ${suggestionDay(suggestion)}.`;
+}
+
+/**
+ * Says the suggestion once, when it comes: the one read the screen waits
+ * on lands outside the region, so the region says it (#1634 A7). Set
+ * while rendering, React's way of following a value that changed, so it
+ * is said in the render that draws the card.
+ */
+function useSuggestionSaid(
+  suggestion: Suggestion,
+  sentenceOf: (found: Exclude<Suggestion, undefined>) => string,
+  say: (sentence: string) => void,
+): void {
+  const [isSaid, setIsSaid] = useState(false);
+  if (isSaid || suggestion === undefined) return;
+  setIsSaid(true);
+  say(sentenceOf(suggestion));
 }
 
 type MostLikelyProps = Readonly<{
   suggestion: Suggestion;
+  /**
+  What the screen's status region says now, so a line it says is drawn only.
+  */
+  status: string;
   isWeatherPending: boolean;
   isOpen: boolean;
   conditions: AttachContext["conditions"];
@@ -844,7 +968,8 @@ type MostLikelyProps = Readonly<{
 
 function WaitingCard({
   temp,
-}: Readonly<{ temp: string | undefined }>): JSX.Element {
+}: Readonly<{ temp: MeasureForms | undefined }>): JSX.Element {
+  const checking = "Checking what you wore";
   return (
     <div
       data-slot="most-likely"
@@ -855,42 +980,58 @@ function WaitingCard({
       <Mono step="xs" className="text-muted">
         Most likely
       </Mono>
-      {/* Left-aligned, with the board's pink brackets (Round 55 · 240). */}
+      {/* Left-aligned, with the board's pink brackets (Round 55 · 240).
+          Its reading drawn, and said in words (#1634 A45). */}
       <span className="text-body font-semibold [&_.breathe]:text-action">
-        <PendingLabel
-          align="start"
-          label=""
-          pendingLabel={
-            temp === undefined
-              ? "Checking what you wore"
-              : `Checking what you wore at ${temp}`
-          }
-          pending
-        />
+        {temp === undefined ? (
+          <Checking words={checking} />
+        ) : (
+          <>
+            <span aria-hidden="true">
+              <Checking words={`${checking} at ${temp.shown}`} />
+            </span>
+            <span className="sr-only">{`${checking} at ${temp.said}`}</span>
+          </>
+        )}
       </span>
     </div>
   );
 }
 
+/**
+The waiting line's words, between the breathing brackets.
+*/
+function Checking({ words }: Readonly<{ words: string }>): JSX.Element {
+  return <PendingLabel align="start" label="" pendingLabel={words} pending />;
+}
+
+/**
+ * The none state's line is drawn only while the screen's status region
+ * says it (#1123): heard once, where it came (#1634 A7).
+ */
 function NoUsualKit({
-  temp,
-}: Readonly<{ temp: string | undefined }>): JSX.Element {
+  line,
+  isTempKnown,
+  isHeard,
+}: Readonly<{
+  line: MeasureForms;
+  isTempKnown: boolean;
+  isHeard: boolean;
+}>): JSX.Element {
   return (
     <div
       data-slot="most-likely"
       data-state="none"
       className="flex flex-col gap-1 border-b border-hairline pb-4"
     >
-      <span className="text-body font-semibold">
-        {temp === undefined
-          ? "No weather on this run, so no suggestion."
-          : `No usual kit at ${temp} yet.`}
-      </span>
-      {temp === undefined ? undefined : (
+      <Drawn isHeard={isHeard} className="text-body font-semibold">
+        {line.shown === line.said ? line.shown : <Spoken {...line} />}
+      </Drawn>
+      {isTempKnown ? (
         <span className="text-small text-label">
           Pick what you wore. After a few runs here, we&rsquo;ll suggest it.
         </span>
-      )}
+      ) : undefined}
     </div>
   );
 }
@@ -907,10 +1048,7 @@ function SuggestionCard({
   }
 >): JSX.Element {
   const fromId = useId();
-  // Only what the card shows: a piece the picker no longer has — retired
-  // since, or gone — is not drawn, so it is not sent either. The server
-  // refuses a retired one regardless.
-  const shown = suggestion.itemIds.filter((itemId) => names.has(itemId));
+  const shown = piecesShown(suggestion, names);
   const from = conditionsWords(suggestion.conditions, units);
 
   return (
@@ -925,12 +1063,11 @@ function SuggestionCard({
       <Mono step="xs" id={fromId}>
         {/* The dot is drawn, the comma said: That's it and Change are
             described "Most likely, from …" (#1639 A9). */}
-        <Spoken shown="Most likely · from" said="Most likely, from" /> {from},{" "}
-        {runDayOf(
-          suggestion.startedAt,
-          suggestion.conditions.timeZone,
-          suggestion.runnerZone,
-        )}
+        <Spoken shown="Most likely · from" said="Most likely, from" />{" "}
+        {/* The reading in words, as the header's is (#1634 A45), with
+            its comma, so no reader puts a space before it. */}
+        <Spoken shown={`${from.shown},`} said={`${from.said},`} />{" "}
+        {suggestionDay(suggestion)}
       </Mono>
       {/* The pieces as outlined mono pills, and Change as the outlined
           pill beside That's it (Round 55 · 240). */}

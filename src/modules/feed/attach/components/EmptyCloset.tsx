@@ -20,9 +20,10 @@ export type RenderAddPiece = (
 
 /**
  * The chip's words (the owner, 2026-12-05: as the closet's add tile and
- * F's heading say it).
+ * F's heading say it). The "+" before them is drawn only, as the closet's
+ * tile draws its glyph: heard "Add a piece" (#1634 A37).
  */
-const ADD_A_PIECE = "+ Add a piece";
+const ADD_A_PIECE = "Add a piece";
 
 /**
  * A2 with an empty closet (Round 22 Coverage, #1106): "A runner with an
@@ -71,7 +72,10 @@ export function EmptyCloset({
           }}
           className={`target ${CATEGORY_CHIP_CLASS.resting}`}
         >
-          <Mono step="xs">{ADD_A_PIECE}</Mono>
+          <Mono step="xs">
+            <span aria-hidden="true">+ </span>
+            {ADD_A_PIECE}
+          </Mono>
         </button>
       </div>
       {renderAddPiece({

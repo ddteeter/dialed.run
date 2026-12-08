@@ -9,6 +9,7 @@ import {
   DESK_MEDIA_QUERY,
   attachSearch,
   entrySearch,
+  feedSearch,
   isAtDesk,
   useIsAtDesk,
   verdictSearch,
@@ -51,6 +52,17 @@ describe("entrySearch", () => {
   it("reads anything else as nothing to say, rather than refusing the page", () => {
     expect(entrySearch.parse({ saved: "yes" })).toEqual({});
     expect(entrySearch.parse({})).toEqual({});
+  });
+});
+
+describe("feedSearch", () => {
+  it("reads the feed's arrival from an entry its owner deleted (#1633 A3)", () => {
+    expect(feedSearch.parse({ deleted: true })).toEqual({ deleted: true });
+  });
+
+  it("reads anything else as nothing to say, rather than refusing the page", () => {
+    expect(feedSearch.parse({ deleted: "yes" })).toEqual({});
+    expect(feedSearch.parse({})).toEqual({});
   });
 });
 
