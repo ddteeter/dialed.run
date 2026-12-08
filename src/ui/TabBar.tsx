@@ -144,6 +144,7 @@ export function TabBar({
               key={tab.to}
               to={tab.to}
               active={index === active}
+              isSlow={isSlow}
               itemClass="text-center"
               activeClass={ACTIVE_LABEL_CLASS}
               restingClass={RESTING_LABEL_CLASS}

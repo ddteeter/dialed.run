@@ -165,6 +165,7 @@ export function TopBar({
                   // the filter: `tabToLight` answers in seats, and the
                   // launcher holds one.
                   active={index === active}
+                  isSlow={isSlow}
                   itemClass="flex"
                   activeClass={ACTIVE_LINK_CLASS}
                   restingClass={RESTING_LINK_CLASS}

@@ -575,6 +575,8 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       "text-display",
       "uppercase",
     );
+    // Drawn, not said: the h1 has already said "Closet didn't load" (#1639 A62).
+    expect(title).toHaveAttribute("aria-hidden", "true");
     expect(row?.firstElementChild).toBe(title);
     expect(row).toHaveClass("flex", "items-center", "justify-end", "gap-3");
     await waitFor(() => {

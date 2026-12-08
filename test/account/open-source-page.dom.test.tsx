@@ -324,11 +324,19 @@ describe("OpenSourcePage", () => {
     // Above the rows.
     // The licence text, then the rows, with no heading between (R61·331).
     expect(details?.nextElementSibling?.tagName).toBe("UL");
-    expect(
-      within(section("SIL Open Font License 1.1")).getByText(
-        "Read the licence text",
-      ),
-    ).toBeInTheDocument();
+    const ofl = within(section("SIL Open Font License 1.1")).getByText(
+      "Read the licence text",
+    );
+    // Told apart from the other "Read the licence text"s by its group's
+    // heading, which it is described by (#1639 A19).
+    const oflHeading = section("SIL Open Font License 1.1").querySelector("h2");
+    expect(ofl).toHaveAccessibleDescription(
+      oflHeading?.textContent ?? "missing",
+    );
+    expect(ofl).toHaveAttribute("aria-describedby", oflHeading?.id);
+    expect(read).toHaveAccessibleDescription(
+      mit.querySelector("h2")?.textContent ?? "missing",
+    );
     expect(within(section("Apache 2.0")).queryByText(/^Read the/u)).toBeNull();
   });
 

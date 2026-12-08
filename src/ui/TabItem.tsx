@@ -35,10 +35,17 @@ export function TabLabel({
  * `"true"` and never `"page"`, per the Accessibility Contract's round-12 row:
  * the held tab is the current item in the set, and the runner is not on it.
  * Claiming the page would send somebody to the wrong screen.
+ *
+ * **Not while it waits.** Over 300ms the old screen stays up (X3) and the
+ * router still marks its tab the page, so a lit tab that also said
+ * "current" left a listener two answers to which screen is in front of
+ * them (#1639 A61). The waiting tab is heard by its label and the status
+ * region's "Loading …", and says current again once its screen is up.
  */
 export function TabItem({
   to,
   active,
+  isSlow = false,
   itemClass,
   activeClass,
   restingClass,
@@ -49,6 +56,10 @@ export function TabItem({
   Lit: the runner is on this tab's page, beneath it, or in a flow over it.
   */
   active: boolean;
+  /**
+  The route under way has taken over 300ms (`useSlowRoute`): a lit tab is then waiting for its screen.
+  */
+  isSlow?: boolean | undefined;
   itemClass: string;
   activeClass: string;
   restingClass: string;
@@ -59,7 +70,7 @@ export function TabItem({
       <Link
         to={to}
         activeOptions={PAGE_ONLY}
-        aria-current={active ? "true" : undefined}
+        aria-current={active && !isSlow ? "true" : undefined}
         className={`tab-label target ${active ? activeClass : restingClass}`}
       >
         {children}

@@ -405,7 +405,11 @@ export function LoaderFailedState({
           className="flex items-center justify-end gap-3"
         >
           {title === undefined ? undefined : (
-            <p className="m-0 mr-auto font-display text-display uppercase">
+            // Drawn only: the h1 above already said it (#1639 A62).
+            <p
+              aria-hidden="true"
+              className="m-0 mr-auto font-display text-display uppercase"
+            >
               {title}
             </p>
           )}
