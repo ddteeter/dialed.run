@@ -45,7 +45,9 @@ account's two secrets:
    signal to watch (owner, 2026-11-10): with nothing watching, ten minutes
    at 10% only delayed a bad version reaching everyone.
 5. **`wrangler triggers deploy`**: `versions upload` does not apply cron
-   triggers
+   triggers, routes or custom domains, and this step applies all three: a
+   custom domain added in `wrangler.jsonc` (`api.dialed.run`, design 346)
+   is attached here, once its version serves 100%
    ([deployment management](https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/)).
 
 Checked against Wrangler 4.154's source: `WRANGLER_OUTPUT_FILE_PATH`

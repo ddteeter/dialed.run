@@ -23,6 +23,15 @@ model {
     }
   }
 
+  // The read API (design 346): api.dialed.run's GET /v1/…, which the
+  // Worker's entry sends here (dispatchOf) before the app sees anything.
+  extend cf.app.api {
+    serve = inRequest 'serveApi' {
+      technology 'in the request: one attempt, the caller is waiting'
+      description 'GET /v1/… on the API\'s host: a row of the operation table, answered as JSON or a problem, never stored'
+    }
+  }
+
   // Run import: an uploaded file becomes a run.
   extend cf.app.runs {
     upload = inRequest 'startFileImport / startFileUpload' {

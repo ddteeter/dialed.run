@@ -6,6 +6,26 @@
 > is built. When it is, this doc gets an "as built" section, the way 126's
 > did.
 
+> **Amended (owner, #438, 2026-12-06; iOS plan S-06).** Design 346 builds
+> this as the first slice of the iOS API, and records where it differs
+> (346 §Where design 130 and the iOS plan differ from main). Three
+> amendments, written here:
+>
+> 1. **Error codes are upper case** (`INVALID_TOKEN`, `TOKEN_REVOKED`, …),
+>    and errors are RFC 9457 problems (`application/problem+json`), not
+>    `{ "error": … }` (§Errors below; the table is
+>    `lib/contracts/api-v1/problems.ts`).
+> 2. **Better Auth's `bearer` plugin**, when #765 turns it on, is accepted
+>    on the API host alone, and only with all three of the iOS plan's S-03
+>    strips: `Authorization` from app-host requests and `Cookie` from
+>    API-host requests (both built in 346's PR 2,
+>    `modules/api/dispatch.ts`), and `set-auth-token` from app-host
+>    responses (#765's); and with a journey step proving that a session
+>    bearer sent to an app-host server function is refused as signed out.
+> 3. **"Read-only is structural"** applies to `drn_` tokens only: a
+>    `drn_` token is read on the API host alone, by its `GET` operations
+>    alone. #765's bearer sessions are not read-only.
+
 ## Problem
 
 The owner's blog, biglongrun.com, shows a "Real-World Usage Stats" footer
@@ -306,7 +326,8 @@ no preference row and no switch. Its copy says how to revoke.
 
 **Read-only is structural.** The bearer is read in one place, and only the
 API host's `GET` routes call it. Server functions read the session cookie,
-and Better Auth's `bearer` plugin stays off.
+and Better Auth's `bearer` plugin stays off. (Amended: for `drn_` tokens only,
+and the plugin's conditions are amendment 2 above.)
 
 ### Endpoints (`https://api.dialed.run/v1/…`, `GET`, JSON)
 
@@ -541,7 +562,8 @@ after enabling it.**
 ### Errors
 
 One shape: `{ "error": { "code": "…", "message": "…" } }`, with the codes
-in the v1 contract.
+in the v1 contract. (Amended: RFC 9457 problems with upper-case
+codes, amendment 1 above.)
 
 | status | code                   | when                                                                                         |
 | ------ | ---------------------- | -------------------------------------------------------------------------------------------- |
