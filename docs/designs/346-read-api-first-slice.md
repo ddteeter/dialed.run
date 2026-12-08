@@ -249,23 +249,26 @@ this slice calls them from the API (no operation takes a session); #765's
 session rows will. `gatesFor` is not added to auth's `index.ts`, whose
 parent door is pinned at 14.
 
-**Found while building PR 1, for #765:** the session is read through the
-app's instance, whose `tanstackStartCookies` plugin clears a cookie that
-names a session no longer there, and that clearing needs TanStack's server
-context. So a gate asked outside a server function with such a cookie
-throws "Missing #tanstack-router-entry" rather than refusing. Nothing in
-this slice does that (the API side never receives a `Cookie`), and the
-test's unknown session is a cookie whose signature is not the app's,
-which Better Auth refuses before any read. A bearer session (#765) reads
-through the same instance, so #765 decides whether it gets an instance
-without that plugin. The same plugin carries the one gate that writes a
-session: `changeCurrentPassword` ends every session and Better Auth makes
-a new one, whose cookie the plugin sets through TanStack. Outside a
-TanStack request that write fails silently (the plugin catches it), so
-the runner gets `changed` and is signed out on their next request
-(second-model review, PR 1). Only `require-user.ts` calls `gatesFor`
-today; #765 returns the new session to a bearer caller before any other
-caller changes a password.
+**Found while building PR 1, for #765 (corrected by the security read of
+PR 1):** the session is read through the app's instance, whose
+`tanstackStartCookies` plugin writes any cookie Better Auth sets through
+TanStack's `setCookie`, inside a `try` that swallows the failure. So
+outside a TanStack request a cookie write is lost, silently, and the gate
+still decides: a cookie naming a session no longer there is refused as
+signed out (its clearing is lost); a valid session past its refresh age
+reads, and its refreshed cookie is lost; and `changeCurrentPassword`
+ends every session while the new session's cookie is lost, so the runner
+gets `changed` and is signed out on their next request (second-model
+review, PR 1). Under vitest the plugin's import of
+`@tanstack/react-start/server` itself fails, before that `try`, which is
+why the test's unknown session is a cookie whose signature is not the
+app's, refused before any read. Nothing in this slice reads a cookie
+outside TanStack (the API side never receives a `Cookie`). A bearer
+session (#765) reads through the same instance, so #765 decides, from
+that production behaviour, whether it gets an instance without the
+plugin and how it returns a new session to a bearer caller. Until then
+only `require-user.ts` calls `gatesFor`
+(`test/architecture/request-gates.test.ts`).
 
 ### Tokens
 
