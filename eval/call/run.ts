@@ -35,7 +35,7 @@ import { SCORER_READS, score } from "../../src/modules/call/scorer";
 
 const scorerModule = z.object({
   default: z.custom<Scorer>((value) => typeof value === "function", {
-    message: "the default export must be a Scorer function",
+    error: "the default export must be a Scorer function",
   }),
 });
 

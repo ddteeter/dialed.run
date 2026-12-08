@@ -51,7 +51,7 @@ export const calibrationInput = z
     cityLabel: z
       .string()
       .trim()
-      .min(1, { message: "Tell us where you run, or skip this." })
+      .min(1, { error: "Tell us where you run, or skip this." })
       .max(200)
       .optional(),
     lat: profileLatitude.optional(),
@@ -71,7 +71,7 @@ export const calibrationInput = z
   .refine(
     ({ cityLabel, lat, lng }) =>
       cityLabel === undefined || (lat !== undefined && lng !== undefined),
-    { path: ["cityLabel"], message: CITY_UNCONFIRMED },
+    { path: ["cityLabel"], error: CITY_UNCONFIRMED },
   );
 export type Calibration = z.infer<typeof calibrationInput>;
 
@@ -150,7 +150,7 @@ export const sharingDefaultRule = z
   .refine(
     ({ defaultAudience, publicProfile }) =>
       defaultAudience !== "world" || publicProfile,
-    { path: ["defaultAudience"], message: PUBLIC_DEFAULT_NEEDS_PROFILE },
+    { path: ["defaultAudience"], error: PUBLIC_DEFAULT_NEEDS_PROFILE },
   );
 
 /**
@@ -187,7 +187,7 @@ export const nameIdentityInput = z.object({
     .string()
     .overwrite(withoutHiddenControls)
     .trim()
-    .min(1, { message: "Which brand? That alone is enough." })
+    .min(1, { error: "Which brand? That alone is enough." })
     .max(GARMENT_BRAND_MAX),
   model: z
     .string()

@@ -33,10 +33,22 @@ import {
 } from "../../../src/modules/call/replay/synthetic";
 import { CLOSET, result } from "./fixtures";
 
-const personas = syntheticPersonas(1);
+/**
+ * Seed 1's personas, built inside each test that reads them (#1703). Built
+ * at the file's top level, they ran while the file was collected: every
+ * mutant in `synthetic.ts` was then static, and one that threw crashed the
+ * collection, which Stryker records as a runtime error, never a kill.
+ */
+function seeded(): Persona[] {
+  return syntheticPersonas(1);
+}
+
+function cohortCells(): Persona["cohort"] {
+  return seeded().flatMap((p) => p.cohort);
+}
 
 function persona(name: string): Persona {
-  const found = personas.find((p) => p.name === name);
+  const found = seeded().find((p) => p.name === name);
   if (found === undefined) throw new Error(`no persona ${name}`);
   return found;
 }
@@ -102,12 +114,12 @@ describe("seededRandom", () => {
 
 describe("syntheticPersonas", () => {
   it("gives deep-equal personas for one seed and different ones for two", () => {
-    expect(syntheticPersonas(1)).toEqual(personas);
-    expect(syntheticPersonas(2)).not.toEqual(personas);
+    expect(syntheticPersonas(1)).toEqual(seeded());
+    expect(syntheticPersonas(2)).not.toEqual(seeded());
   });
 
   it("is pinned for seed 1", () => {
-    expect(personas.map((p) => p.name)).toEqual([
+    expect(seeded().map((p) => p.name)).toEqual([
       "runs-cold",
       "runs-warm",
       "sparse",
@@ -129,11 +141,12 @@ describe("syntheticPersonas", () => {
         { pieceId: "shoes", group: "shoes" },
       ],
     });
-    expect(hash(JSON.stringify(personas))).toBe(648_106_896);
+    const json = JSON.stringify(seeded());
+    expect(hash(json)).toBe(648_106_896);
   });
 
   it("gives every runner a pseudonym, the home zone and one run a day", () => {
-    for (const p of personas) {
+    for (const p of seeded()) {
       expect(p.history.runnerId).toBe(`synthetic-${p.name}`);
       expect(p.history.runner.climateZone).toBe("Cfb");
       expect(p.history.closet).toEqual(syntheticCloset());
@@ -152,7 +165,7 @@ describe("syntheticPersonas", () => {
 
   it("starts runs on the hour, between 06:00 and 19:00", () => {
     const hours = new Set(
-      personas.flatMap((p) =>
+      seeded().flatMap((p) =>
         p.history.runs.map((r) => (r.startedAt % 86_400) / 3600),
       ),
     );
@@ -162,7 +175,7 @@ describe("syntheticPersonas", () => {
   });
 
   it("dresses each run for its feel and gives the verdict the gap earns", () => {
-    for (const p of personas) {
+    for (const p of seeded()) {
       for (const run of p.history.runs) {
         const ids = run.worn.map((w) => w.pieceId);
         expect(ids).toContain("shoes");
@@ -306,10 +319,8 @@ describe("the personas' truths", () => {
 });
 
 describe("the cohort cells", () => {
-  const cells = personas.flatMap((p) => p.cohort);
-
   it("count five or more runners, and no more in a group than in its band", () => {
-    for (const cell of cells) {
+    for (const cell of cohortCells()) {
       expect(cell.groupRunners).toBeGreaterThanOrEqual(MIN_RUNNERS);
       expect(cell.groupRunners).toBeLessThanOrEqual(cell.bandRunners);
       expect(cell.verdicts[0]).toBeGreaterThanOrEqual(cell.groupRunners);
@@ -319,7 +330,7 @@ describe("the cohort cells", () => {
       expect(cell.verdicts[1]).toBeLessThanOrEqual(6);
       expect(cell.verdicts[2]).toBeLessThanOrEqual(3);
     }
-    const bandRunners = new Set(cells.map((c) => c.bandRunners));
+    const bandRunners = new Set(cohortCells().map((c) => c.bandRunners));
     expect(Math.min(...bandRunners)).toBe(MIN_RUNNERS);
     expect(Math.max(...bandRunners)).toBe(MIN_RUNNERS + 40);
     expect(bandRunners.size).toBe(41);

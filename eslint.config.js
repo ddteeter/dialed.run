@@ -706,6 +706,21 @@ export default tseslint.config(
   },
   {
     /**
+     * The two recorders, named rather than a blanket. Each holds a recorded
+     * video still while its narration plays (`scene()` in the PR demos,
+     * `show()` in the diagram walkthroughs), so a span of time is the
+     * condition, not a stand-in for one. Rewriting the hold as a
+     * `setTimeout` would only hide it from the rule. It stays on everywhere
+     * else, where a fixed wait in a test means a missing synchronisation
+     * (owner's grant, 2026-12-07, #1679).
+     */
+    files: ["e2e/support/demo.ts", "scripts/diagram-record.ts"],
+    rules: {
+      "sonarjs/no-fixed-wait-in-tests": "off",
+    },
+  },
+  {
+    /**
      * Two test files, named rather than a `test/**` blanket, because the
      * exemption is about one specific fact and should not spread quietly.
      *

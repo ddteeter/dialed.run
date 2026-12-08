@@ -296,7 +296,7 @@ export const closureRules = [
 export type ClosureRule = (typeof closureRules)[number];
 
 export const closureRuleSchema = z.enum(closureRules, {
-  message: "Pick the rule it breaks.",
+  error: "Pick the rule it breaks.",
 });
 
 /**
@@ -338,7 +338,7 @@ The reasons in the Desk's order, read from the table above.
 export const removalReasons = nonEmpty(keysOf(removalStatements));
 
 export const removalReasonSchema = z.enum(removalReasons, {
-  message: "Pick why it's coming down.",
+  error: "Pick why it's coming down.",
 });
 
 /**
@@ -427,7 +427,7 @@ export const renameReasons = [
 export type RenameReason = (typeof renameReasons)[number];
 
 export const renameReasonSchema = z.enum(renameReasons, {
-  message: "Pick why the name has to go.",
+  error: "Pick why the name has to go.",
 });
 
 /**

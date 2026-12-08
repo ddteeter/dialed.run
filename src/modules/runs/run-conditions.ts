@@ -59,7 +59,7 @@ export const conditionsPickSchema = z.object({
   bandFloorC: z
     .string()
     .refine((value) => BAND_OPTIONS.includes(value), {
-      message: "Pick how warm it was.",
+      error: "Pick how warm it was.",
     })
     .transform(Number),
   sky: z.enum(manualSkies, { error: "Pick the sky." }),

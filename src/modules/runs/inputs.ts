@@ -81,7 +81,7 @@ export const conditionsBandInput = z.object({
   bandFloorC: z
     .number()
     .refine((floor) => SET_CONDITION_BANDS.includes(floor), {
-      message: "Pick one of the bands.",
+      error: "Pick one of the bands.",
     }),
   // Round 26, item 2: the sky is required, as the band is.
   sky: manualSkySchema,

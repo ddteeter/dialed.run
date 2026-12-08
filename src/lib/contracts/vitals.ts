@@ -116,13 +116,13 @@ export const vitalMetricSchema = z
     parts: z.array(measurement).default([]),
   })
   .refine(({ name, value }) => value <= VITAL_METRICS[name].max, {
-    message: "value out of range",
+    error: "value out of range",
   })
   .refine(
     ({ name, parts }) =>
       parts.length === VITAL_METRICS[name].parts.length &&
       parts.every((part) => part <= VITAL_METRICS[name].max),
-    { message: "parts do not match the metric" },
+    { error: "parts do not match the metric" },
   );
 
 export const vitalsPayloadSchema = z.strictObject({
