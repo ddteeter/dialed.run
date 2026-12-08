@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
 import { ACTION_PRIMARY, PhoneBell, Spoken } from "../../../../ui";
-import type { CallTabAsk } from "../ask";
+import type { CallTabAsk } from "../../ask";
 import type { CallTabView } from "../view";
 import { SCREEN_WORDS, whenWords } from "../words";
 import { CallConditions } from "./CallConditions";

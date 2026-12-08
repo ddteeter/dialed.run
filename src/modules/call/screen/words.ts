@@ -6,7 +6,7 @@ import {
 import { differenceForms } from "../../../lib/contracts/measures";
 import { EFFORT_WARMTH_C } from "../scorer";
 import type { WindowDays } from "../../feed/consensus";
-import type { CallDay } from "./ask";
+import type { CallDay } from "../ask";
 import type { RunnersMatched } from "./view";
 
 /**

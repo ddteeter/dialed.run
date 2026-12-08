@@ -5,10 +5,4 @@
  * module scope.
  */
 export { screenFacts } from "./facts";
-export {
-  callAskSchema,
-  type CallTabAsk,
-  type CallDay,
-  type CallTime,
-} from "./ask";
 export type { CallTabView, CoverageRung, RunnersMatched } from "./view";

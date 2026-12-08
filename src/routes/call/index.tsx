@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { requireSession } from "../../modules/auth/functions";
 import { callTabQuery } from "../../modules/call/functions";
-import { callAskSchema, type CallTabAsk } from "../../modules/call/screen";
+import { callAskSchema, type CallTabAsk } from "../../modules/call/ask";
 import { CallTab } from "../../modules/call/screen/components/CallTab";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";

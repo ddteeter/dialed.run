@@ -10,7 +10,7 @@ import { nowSeconds } from "../../lib/now";
 import { requireUserId } from "../auth";
 import { captureException } from "../ops/sentry";
 import { forecastFor } from "../weather";
-import { callAskSchema } from "./screen";
+import { callAskSchema } from "./ask";
 import { callTab } from "./tab";
 
 /**

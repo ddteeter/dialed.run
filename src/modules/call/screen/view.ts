@@ -6,7 +6,7 @@
 import type { Effort, TempUnit } from "../../../lib/contracts";
 import type { WindowDays } from "../../feed/consensus";
 import type { B2View, CallReading } from "../evidence";
-import type { CallDay } from "./ask";
+import type { CallDay } from "../ask";
 import type { ScreenFacts } from "./facts";
 
 /**

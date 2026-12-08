@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { callAskSchema } from "../../../src/modules/call/screen/ask";
+import { callAskSchema } from "../../../src/modules/call/ask";
 
 /**
  * `/call`'s search params (design 361): a param that parses is kept, and

@@ -19,7 +19,7 @@ COVERAGE.
 deps)`) composes the parts, behind its own door: call's parent door has
 a budget of 0 (the module ratchet), so the read cannot sit in a file
 beside it. `call/functions.ts`'s `callTabQuery` (GET, `requireUserId`,
-input parsed by `call/screen/ask.ts`'s `callAskSchema`) calls it. In
+input parsed by `call/ask`'s `callAskSchema`, a sub-module of its own so the route's search schema brings nothing of the screen into the client's entry chunk) calls it. In
 order:
 
 1. In parallel: the request's runner half (`call/request`'s
@@ -102,7 +102,7 @@ from `EFFORT_WARMTH_C` in the runner's unit (5° C, 9° F) through the new
   - `test/call/tab/hour.test.ts`: the median, the quarter-hour rounding,
     the latest 20, now, today against tomorrow, the night the clocks go
     forward, a half-hour zone.
-  - `test/call/screen/ask.test.ts` and `tab-words.test.ts`.
+  - `test/call/ask/ask.test.ts` and `test/call/screen/tab-words.test.ts`.
 - ui: `test/call/screen/call-tab.dom.test.tsx`: the plain title and the
   one h1 in both states, each state's order, the pill, the segment's
   pressed effort, the °C/°F line, the hour sheet's picks, the rungs and

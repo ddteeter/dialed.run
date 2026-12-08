@@ -32,12 +32,12 @@ import {
 } from "../request";
 import { score } from "../scorer";
 import {
-  type CallTabAsk,
   type CallTabView,
   type CoverageRung,
   type RunnersMatched,
   screenFacts,
 } from "../screen";
+import type { CallTabAsk } from "../ask";
 import { callHour, usualStart } from "./hour";
 
 export interface CallTabDeps {

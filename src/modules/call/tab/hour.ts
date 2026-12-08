@@ -9,7 +9,7 @@
  * is read on the runner's own clock, in their home zone.
  */
 import { calendarDay, startAtTimeOfDay, timeOfDay } from "../../../lib/dates";
-import type { CallDay, CallTime } from "../screen";
+import type { CallDay, CallTime } from "../ask";
 
 /**
 How many of the latest runs the usual start is the median of (the Call Epic).

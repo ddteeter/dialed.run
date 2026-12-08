@@ -22,7 +22,7 @@ import {
   type CallDay,
   type CallTabAsk,
   type CallTime,
-} from "../ask";
+} from "../../ask";
 import {
   clockWords,
   DAY_WORDS,

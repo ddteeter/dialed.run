@@ -67,6 +67,7 @@ model {
       expiredRows = module 'auth/expired-rows'
     }
     call = module 'call' {
+      ask = module 'call/ask'
       contract = module 'call/contract'
       evidence = module 'call/evidence'
       replay = module 'call/replay'
@@ -234,10 +235,12 @@ model {
   cf.app.call.request -[imports]-> cf.app.closet.pieces
   cf.app.call.request -[imports]-> cf.app.feed.conditions
   cf.app.call.scorer -[imports]-> cf.app.call.contract
+  cf.app.call.screen -[imports]-> cf.app.call.ask
   cf.app.call.screen -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.evidence
   cf.app.call.screen -[imports]-> cf.app.call.scorer
   cf.app.call.screen -[imports]-> cf.app.feed.consensus
+  cf.app.call.tab -[imports]-> cf.app.call.ask
   cf.app.call.tab -[imports]-> cf.app.call.contract
   cf.app.call.tab -[imports]-> cf.app.call.evidence
   cf.app.call.tab -[imports]-> cf.app.call.request
