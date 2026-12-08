@@ -127,6 +127,7 @@ export { useListMotion } from "./use-list-motion";
 export { GarminAttribution } from "./GarminAttribution";
 export { CREDIT_LABEL, WeatherAttribution } from "./WeatherAttribution";
 export { verdictHue, verdictTextHue } from "./verdict-hue";
+export { PathWords } from "./PathWords";
 export { VerdictChip, VerdictLead } from "./VerdictChip";
 export { Wordmark } from "./Wordmark";
 export { CITY_HINT, CityFinder } from "./CityFinder";

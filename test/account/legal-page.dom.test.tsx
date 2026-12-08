@@ -372,6 +372,28 @@ describe("LegalPage, drawing the owner's text (R55 · 220–224)", () => {
     expect(runOf("f")?.parentElement?.textContent).toBe("f opens.");
   });
 
+  it("draws a run of plain text as one piece of text, not a node a word (#1639 A65)", async () => {
+    await renderDraft("privacy");
+    const paragraph = screen.getByText(/is run by us/u);
+    // One run between each address or bold word, none of them split.
+    const texts = [...paragraph.childNodes].filter(
+      (node) => node.nodeType === Node.TEXT_NODE,
+    );
+    expect(texts.map((node) => node.textContent)).toEqual([
+      "dialed.run is run by us. Write to ",
+      ", or (",
+      "). Also ",
+      "; ",
+      ": ",
+      ". Not @x.run, d@.run or e@run. Plain ",
+      " in a paragraph.",
+    ]);
+    for (const node of paragraph.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      expect(node.nextSibling?.nodeType).not.toBe(Node.TEXT_NODE);
+    }
+  });
+
   it("draws no notice for a text without the banner", async () => {
     await renderWithRouter(
       <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
