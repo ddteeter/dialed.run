@@ -46,9 +46,9 @@ entry landing is not built, because the API links only public runs
   the board's name for it (a design delta).
 - **Copy the boards don't give goes to Design** (Design 411, #1655). The
   lane builds on marked placeholders.
-- **Migrations:** core `0013_add_api_tokens` and
-  `0014_add_entry_items_item_index`, renumbered at build if wave 28 leaves
-  0011 or 0012 unused (law 11).
+- **Migrations:** core `0011_add_api_tokens` and
+  `0012_add_entry_items_item_index`, the two numbers wave 28 left unused
+  (law 11; coordinator, 2026-12-07).
 - **The `api.dialed.run` route** goes in `wrangler.jsonc` under the
   `owner-approved` label. The deploy pipeline attaches the custom domain
   (§Deploy steps).
@@ -270,7 +270,7 @@ parent door is pinned at 14.
   or a Sentry event. Only its SHA-256, lowercase hex, is stored (the hash
   `lib/confirm-token.ts` already computes, shared, not restated). The
   platform's own request logs are a deploy-step check (§Deploy steps).
-- **`api_tokens`** (core, `0013_add_api_tokens`): `id` (ULID; the limiter
+- **`api_tokens`** (core, `0011_add_api_tokens`): `id` (ULID; the limiter
   key and what logs name), `user_id`, `name` (1–40, schema in
   `lib/contracts/api-tokens.ts` so the form reads it too), `token_hash`,
   `scope` (`everything` or `shared_and_public`, fixed at creation; the
@@ -461,7 +461,7 @@ later is given to a scope deliberately.
   entry, a `private` or `groups` audience, or an entry hidden or removed.
   Both rules are `safety`'s, read as SQL.
 - **A piece** carries `onSharedRun` and `onPublicRun` (whether it is on
-  at least one run of that visibility, each an `EXISTS` on 0014's index)
+  at least one run of that visibility, each an `EXISTS` on 0012's index)
   and `closetPublic`, the open web's own rule for showing the closet
   (public profile on, closet on, the runner in standing). The build lifts
   that condition out of `feed/public-web/public-profile.ts`'s
@@ -549,7 +549,7 @@ above.
    `test/bindings-conformance.test.ts`. _Done when_ `/v1/meta` serves on
    the local mount, every dispatch case is green, and both new globs are
    in `stryker.conf.json`'s array at 100%.
-3. **Tokens in Settings.** _Builds_ migration 0013 and `apiTokens`;
+3. **Tokens in Settings.** _Builds_ migration 0011 and `apiTokens`;
    `API_TOKEN_SECRET` (env, test configs, deployment config, the §2 row);
    `auth/api-tokens/` (format and signature, hash, create with its proof
    and day count, list, revoke); the three server functions;
@@ -567,7 +567,7 @@ above.
    in a day is refused; demo video attached.
 4. **The gate and the closet.** _Builds_ `tokenHolder`; `READ_API_LIMITER`
    in both wrangler configs and `api/rate-limit.ts`, its one reader;
-   migration 0014; `/v1/pieces` and `/v1/pieces/{pieceId}` with both
+   migration 0012; `/v1/pieces` and `/v1/pieces/{pieceId}` with both
    scopes and the piece indicators (and the `feed/public-web` predicate);
    `last_used_at` and the revoked-token report; the recovery screens' token
    lists and the `reset_password` email's; `lib/contracts/api-v1/reads.ts`.
@@ -593,9 +593,9 @@ above.
 
 ## Contract touches
 
-- **Schema (additive, proceed):** `0013_add_api_tokens` (the columns
+- **Schema (additive, proceed):** `0011_add_api_tokens` (the columns
   above, `scope` and `expires_at` among them),
-  `0014_add_entry_items_item_index` (an index on `outfit_entry_items`,
+  `0012_add_entry_items_item_index` (an index on `outfit_entry_items`,
   `item_id` then `entry_id`); `idempotency_keys.kind` gains `api_token`
   and the rate-limit kinds gain `api-token-runner` (TS only).
 - **Bindings (owner-approved label):** the `api.dialed.run` custom-domain
@@ -838,7 +838,7 @@ Still open:
 - **130:** no signed-out entry landing; `bandFloorC` and `bandLabel`
   already live in `lib/contracts/temperature.ts`; D-103 and D-104 are
   already written; `/v1/bands` is not cached until a guide artifact
-  exists; migrations are 0013 and 0014, not "past 0043".
+  exists; migrations are 0011 and 0012, not "past 0043".
 - **130 and the iOS plan:** the host registry is `lib/api-origin.ts`, not
   "beside `ops/crons.ts`" (now `ops/desk/crons.ts`) or `ops/hosts.ts`.
 - **iOS plan:** `require-user.ts` already reads `requestSession(headers)`
