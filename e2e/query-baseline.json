@@ -483,12 +483,12 @@
     "/feed/me": {
       "count": 3,
       "statements": {
-        "p50": 21,
-        "max": 25
+        "p50": 22,
+        "max": 26
       },
       "roundTrips": {
-        "p50": 19,
-        "max": 23
+        "p50": 20,
+        "max": 24
       },
       "rowsRead": {
         "p50": 9,
@@ -1848,12 +1848,12 @@
     "serverFn:feed/ownProfileQuery": {
       "count": 2,
       "statements": {
-        "p50": 12,
-        "max": 13
+        "p50": 13,
+        "max": 14
       },
       "roundTrips": {
-        "p50": 10,
-        "max": 11
+        "p50": 11,
+        "max": 12
       },
       "rowsRead": {
         "p50": 6,
