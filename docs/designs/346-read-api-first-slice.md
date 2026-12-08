@@ -195,8 +195,10 @@ no-store` and a request carrying `Authorization` bypasses the cache. A
   redirect at the edge, before the Worker, on every host in the zone; the
   deploy steps check it on `api.dialed.run`.
 - **The operation table** (`modules/api/operations.ts`) is the iOS plan's
-  row cut to what this slice uses: `id`, `path` (`URLPattern`, `{camelCase}`
-  parameters), `scheme` (`none` or `apiToken`), `query` (a zod schema;
+  row cut to what this slice uses: `id`, `path` (a `URLPattern`
+  pathname with `:camelCase` parameters, `/v1/pieces/:pieceId`; this doc
+  and the contract write them OpenAPI's way, `{pieceId}`, which
+  `URLPattern` would read as literal text), `scheme` (`none` or `apiToken`), `query` (a zod schema;
   unknown parameters are refused) and `run`. #765 adds the other fields.
   A test holds every row's scheme: only `meta` is `none`.
 - **`GET /v1/meta`** answers `{ "apiVersion": 1 }`, with no token.
@@ -256,7 +258,14 @@ this slice does that (the API side never receives a `Cookie`), and the
 test's unknown session is a cookie whose signature is not the app's,
 which Better Auth refuses before any read. A bearer session (#765) reads
 through the same instance, so #765 decides whether it gets an instance
-without that plugin.
+without that plugin. The same plugin carries the one gate that writes a
+session: `changeCurrentPassword` ends every session and Better Auth makes
+a new one, whose cookie the plugin sets through TanStack. Outside a
+TanStack request that write fails silently (the plugin catches it), so
+the runner gets `changed` and is signed out on their next request
+(second-model review, PR 1). Only `require-user.ts` calls `gatesFor`
+today; #765 returns the new session to a bearer caller before any other
+caller changes a password.
 
 ### Tokens
 
@@ -288,7 +297,9 @@ without that plugin.
   `lib/contracts/api-tokens.ts` so the form reads it too), `token_hash`,
   `scope` (`everything` or `shared_and_public`, fixed at creation; the
   tuple `apiTokenScopes` in `lib/contracts/api-tokens.ts`), `created_at`,
-  `last_used_at`, `expires_at` (nullable), `revoked_at` (nullable).
+  `last_used_at`, `expires_at` (nullable), `revoked_at` (nullable),
+  `revoked_reported_at` (nullable; the revoked-token report's own claim,
+  gate step 6).
   Indexes: `UNIQUE api_tokens_hash (token_hash)`,
   `api_tokens_user_created (user_id, created_at)`. The row outlives a
   revoke, which is what makes `TOKEN_REVOKED`; the purge removes it.
@@ -401,13 +412,15 @@ gate for the `apiToken` scheme, and `modules/api` is its one caller.
    `ACCOUNT_UNAVAILABLE`. The terms are not asked (D-103). Otherwise the
    holder: `{ userId, tokenId, scope, lastUsedAt }`.
 6. **A revoked token in use is reported once an hour.** On
-   `TOKEN_REVOKED`, when the row's `last_used_at` is null or more than an
-   hour old, `waitUntil` runs the same conditional `UPDATE` step 7 uses,
-   and only when it changed the row does it report, through
+   `TOKEN_REVOKED`, when the row's `revoked_reported_at` is null or more
+   than an hour old, `waitUntil` runs a conditional `UPDATE` of that
+   column alone (the same condition in its `WHERE`), and only when it
+   changed the row does it report, through
    `reportException`, with `fingerprint: ["api-token-revoked", tokenId]`,
    the token id and the user id. That is one report per revoked token per
-   hour across every isolate, one Sentry issue per token, and the runner's
-   list shows when a revoked token was last tried.
+   hour across every isolate, and one Sentry issue per token. The claim is
+   not `last_used_at`: a token used at 10:00 and revoked at 10:05 must
+   still report a try at 10:10 (second-model review, PR 1).
 7. **After the gate:** `READ_API_LIMITER.limit({ key: tokenId })` (60 a
    minute, per token), then the operation, then `last_used_at` through
    `waitUntil`, for every request that passed the gate whatever it
@@ -686,7 +699,8 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   challenge, and a missing header the bare one.
 - **Revoked-token report:** two uses of one revoked token within the
   hour report once, whichever isolate each runs in (the claim is the
-  row's); its fingerprint names the token; an expired token never
+  row's); a token used, then revoked, then tried within the hour of that
+  use reports; its fingerprint names the token; an expired token never
   reports.
 - **`last_used_at`:** a 200, 304, 400, 404 and 429 under a stale value
   each move it; a failed write leaves the response intact.
