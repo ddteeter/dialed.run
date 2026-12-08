@@ -1,14 +1,14 @@
-# Design: 363 mutation cost: the lockfile rule, a static-mutant budget, lazy schemas
+# Design: 363 mutation cost: a static-mutant budget, lazy schemas
 
 > Wave 29, lane 29d. #1665 parts 2 and 3 (#1341, #570, #905), #1668, and
-> the lint half of #1679. Two PRs: **src/test** (the schemas, the flips,
-> the lint) ships in order; **tooling** (workflow, selector, budget,
-> `stryker.conf.json`, `dependabot.yml`) merges last in the wave.
+> the lint half of #1679. Three PRs: **PR 1** (the lint, place-name, the
+> flips) and **PR 2** (the safety and garments builders) ship in order;
+> **tooling** (workflow, budget, `stryker.conf.json`, `dependabot.yml`)
+> merges last in the wave.
 
 ## Problem
 
-Static mutants set a cold run's cost, and the selector still runs every
-shard for any lockfile change. Measured on main's run 47865530250 (the
+Static mutants set a cold run's cost. Measured on main's run 47865530250 (the
 newest green, 46 shard reports, each mutant's own `static` flag):
 5,113 of 43,515 mutants are static. In the slow shards that is
 nearly all the time: summed `duration` of static mutants is 267 of 268
@@ -23,48 +23,23 @@ worker-minutes in `lib/contracts/garments`, 242 of 243 in
 | `src/lib/contracts/access.ts`   | 22     | 191               |
 | `src/modules/safety/inputs.ts`  | 130    | 69                |
 
-## 1. The lockfile rule (#1665 part 2)
+## 1. The lockfile rule (#1665 part 2): unchanged
 
-**Recommended: only the shards whose code loads a changed package.**
+**Owner, 2026-12-07: a change to `package.json` or `package-lock.json`
+keeps running every shard.** No new code. The alternative was a rule
+that runs only the shards whose code loads a changed package. It would
+hide nothing, but it would save little. Of the last 11 Dependabot group
+PRs, the development, cloudflare and tanstack groups (9) each held a
+package every test loads (vite, a vite plugin, `@playwright/test`,
+`@testing-library/*`). Those PRs would still run every shard, and the
+rule would cost about 150 lines to maintain. The table is on #1665.
 
-- `graph.ts` keeps each file's package imports (today :153-159 drops
-  every `node_modules/` edge), type-only ones still left out. A literal
-  `import("@mediapipe/tasks-vision")` (`detect.ts:182`) is an edge like
-  any other.
-- New `deps.ts` reads both lockfiles (zod-parsed) and calls a package
-  changed when anything in its resolved closure changed: version,
-  integrity, an entry added or dropped. It walks `dependencies`,
-  `optionalDependencies` and `peerDependencies`, nested
-  `node_modules/` first, as node resolves.
-- A changed package counts as a change to every file that imports it,
-  and rules (a) to (f) of design 360 then decide, as they do for a
-  changed file. A test helper or setup file that imports it keeps every
-  shard, as today.
-- **Every shard runs** when a changed package is in the harness's
-  closure: what `vitest*.config*`, `vite.config.ts` and the setup files
-  import, `@stryker-mutator/*`, and the digest's test stack. That keeps
-  vite, playwright (Chromium for the `browser` project) and
-  `@cloudflare/vitest-pool-workers`. Also when `package.json` changes
-  anything but its dependency fields (`scripts.stage:mediapipe`,
-  `imports`), or `deps.ts` cannot read a lockfile.
-- **The digest.** The inline script (`mutation.yml:107-130`) moves to
-  `scripts/mutation-shards.ts --digest <package.json> <lock>`, and a
-  test pins that it gives the same value for the same inputs, so main's
-  stored reports stay valid. Selection reads reports under the
-  **merge base's** digest. A shard it keeps still seeds under the
-  head's digest, so after a runtime bump it runs cold, as today.
-  Today a bump finds no report under the new digest, so the selector
-  keeps every shard. The new rule fixes that.
-
-**Why it is safe.** A package can change a mutant's result only through
-code that loads it, or through the harness that runs every test. Both
-are covered above. Main's push run stays the backstop.
-
-**The gap #1665's follow-up named.** The browser tests fetch
-`/mediapipe/wasm`, which `stage:mediapipe` copies out of the package.
-The graph cannot see that read. The package edge from `detect.ts`
-covers it. Without that edge, only the digest covered it, because the
-package is in `dependencies`.
+**The gap #1665's follow-up named** is covered by the same rule. The
+browser tests fetch `/mediapipe/wasm`, which `stage:mediapipe` copies
+out of `@mediapipe/tasks-vision`, and the import graph cannot see that
+read. A bump of the package changes the lockfile, so every shard runs.
+The package is in `dependencies`, so the bump also changes the digest,
+and every shard runs cold.
 
 ## 2. The static budget (#1341, #1665 part 3)
 
@@ -106,7 +81,7 @@ vitest test loads.
 - `garments.ts`: the form and garment schemas become builders. 13 src
   files compose them at load (account, closet, enrichment, feed,
   onboarding, safety, three `lib/contracts` files). The list goes to
-  the coordinator before any edit. Types become
+  the coordinator before any edit (cleared 2026-12-07). Types become
   `z.infer<ReturnType<typeof x>>`. The tuples and `as const` tables
   stay: Stryker makes no mutants of them at all.
 - `stryker.conf.json`'s comments say so (tooling PR).
@@ -132,12 +107,10 @@ behaviour.
 
 ## Test plan
 
-- node: `test/scripts/mutation-shards.node.test.ts` gets the package
-  edges, the closure diff, the harness fallback, the digest pin, and
-  the budget checker on hand-built reports.
+- node: `test/scripts/mutation-shards.node.test.ts` gets the budget
+  checker on hand-built reports.
 - node: `test/architecture/static-budget.node.test.ts`;
-  `workflow-floor.test.ts` pins the budget step and the merge-base
-  digest.
+  `workflow-floor.test.ts` pins the budget step.
 - worker/ui: the existing tests call the builders. New tests for
   `place-name.ts`'s tables and each builder's refusals where the static
   mutants had none. Each converted file's mutants are re-measured with
@@ -146,7 +119,8 @@ behaviour.
 
 ## Issues
 
-- Closes: #1341, #570, #905, #1668; #1665 when the tooling PR merges.
+- Closes: #1341, #570, #905, #1668; #1665 when the tooling PR merges
+  (part 2 decided, part 3 done).
   #1679 stays open for its bundle half.
 - Opens: `nav-types.ts` (211 min) and `contracts/access.ts` (191 min)
   are the next static costs. Pinned by the budget, not in this lane.
