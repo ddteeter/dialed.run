@@ -17,6 +17,7 @@ import type { JSX, ReactNode } from "react";
  */
 export function Drawn({
   isHeard,
+  id,
   className,
   children,
 }: Readonly<{
@@ -24,11 +25,21 @@ export function Drawn({
   Whether the screen's status region is saying this copy now.
   */
   isHeard: boolean;
+  /**
+   * For a control read with this copy, such as a band's Try again: a
+   * description reaches hidden text it points at, so the control keeps it
+   * while the copy is hidden (#1639 A12).
+   */
+  id?: string | undefined;
   className?: string | undefined;
   children: ReactNode;
 }>): JSX.Element {
   return (
-    <span aria-hidden={isHeard ? true : undefined} className={className}>
+    <span
+      id={id}
+      aria-hidden={isHeard ? true : undefined}
+      className={className}
+    >
       {children}
     </span>
   );

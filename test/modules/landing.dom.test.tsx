@@ -170,7 +170,9 @@ describe("SignOutButton", () => {
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton signOut={signOut} />);
 
-    const button = screen.getByRole("button", { name: "Sign out" });
+    const button = screen.getByRole("button", {
+      name: "Sign out on this device",
+    });
     await user.click(button);
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(button).toHaveAttribute("aria-busy", "true");
@@ -190,7 +192,9 @@ describe("SignOutButton", () => {
       .mockResolvedValueOnce(undefined);
     await renderWithRouter(<SignOutButton signOut={signOut} />);
 
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(
+      screen.getByRole("button", { name: "Sign out on this device" }),
+    );
     const band = await screen.findByText("Still signed in");
     expect(band.closest("[data-part='failure-band']")).not.toBeNull();
 
@@ -205,7 +209,9 @@ describe("SignOutButton", () => {
     await renderWithRouter(
       <SignOutButton username="maya_runs" signOut={vi.fn()} />,
     );
-    const button = screen.getByRole("button", { name: "Sign out" });
+    const button = screen.getByRole("button", {
+      name: "Sign out on this device",
+    });
     expect(button).toHaveAccessibleDescription(
       "Signed in as @maya_runs On this device",
     );
@@ -234,7 +240,7 @@ describe("SignOutButton", () => {
   it("says only Signed in for an account with no handle yet", async () => {
     await renderWithRouter(<SignOutButton signOut={vi.fn()} />);
     expect(
-      screen.getByRole("button", { name: "Sign out" }),
+      screen.getByRole("button", { name: "Sign out on this device" }),
     ).toHaveAccessibleDescription("Signed in On this device");
   });
 
@@ -295,7 +301,7 @@ describe("SignOutButton", () => {
       <SignOutButton isEverywhere username="maya_runs" signOut={vi.fn()} />,
     );
     expect(
-      screen.getByRole("button", { name: "Sign out" }),
+      screen.getByRole("button", { name: "Sign out every device" }),
     ).toHaveAccessibleDescription(
       "Every device Signs out your phone and other browsers",
     );

@@ -219,6 +219,7 @@ export function HandleForm({
 
   const error = form.fieldErrors.username;
   const capped = limited === undefined ? undefined : capRefusal(limited);
+  const cappedSaid = limited === undefined ? undefined : capSaid(limited);
   const hint = (
     <HandleHint isRuleOnly={isRuleOnly} isSettings={carry === "settings"} />
   );
@@ -263,7 +264,14 @@ export function HandleForm({
       </FormField>
       {/* No Try again: Save is refused again until the date (R60). */}
       {capped === undefined ? undefined : (
-        <FailureBand kicker={HANDLE_COPY.notChanged} message={capped} />
+        <FailureBand
+          kicker={HANDLE_COPY.notChanged}
+          message={capped}
+          // Said once, by the status region, while it says the cap: drawn
+          // here too, it was heard twice, the first time before its field
+          // (#1637 A25; #1123).
+          isHeard={form.status === cappedSaid}
+        />
       )}
       <FormFailureBand
         failure={form.failure}

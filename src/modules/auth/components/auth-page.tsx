@@ -7,6 +7,7 @@ import {
   CHALK_PILL,
   FailureBand,
   FormErrorSummary,
+  labelIdFor,
   FormStatus,
   Mono,
   SubmitButton,
@@ -165,6 +166,7 @@ export function AuthPage(
               kicker={band.kicker}
               message={band.message}
               isHeard={said === bandSaid(band)}
+              messageId={BAND_MESSAGE_ID}
             />
           )}
           {props.turnstile}
@@ -174,6 +176,9 @@ export function AuthPage(
             pending={form.pending}
             tone="ink"
             ref={isRetry ? form.retryRef : undefined}
+            // Au4's retry is read with what failed, which the band hides
+            // while the status region says it (#1639 A12).
+            describedBy={isRetry ? BAND_MESSAGE_ID : undefined}
           />
         </form>
         <OrDivider />
@@ -185,6 +190,11 @@ export function AuthPage(
     </SignedOutPanel>
   );
 }
+
+/**
+The form band's message, which Au4's Try again is described by.
+*/
+const BAND_MESSAGE_ID = "auth-band-message";
 
 /**
  * Round 55 · 177: one band at a time. The newest failure replaces the
@@ -436,10 +446,15 @@ function backTo(carried: CarriedForm): string {
  * shows no notice at all — just Au2."*
  */
 /**
- * The id of Au7's sentence, which the Password field is described by: focus
- * lands in Password on arrival and skips the notice above the heading.
+ * The ids of Au7's kicker and sentence, which the Password field is
+ * described by, kicker first: focus lands in Password on arrival and skips
+ * the notice above the heading, so it is heard "You were signed out. Log
+ * in and you're back on your run…" (#1637 A49).
  */
-export const SESSION_NOTICE_ID = "session-notice";
+export const SESSION_NOTICE_IDS = {
+  kicker: "session-notice-kicker",
+  sentence: "session-notice",
+} as const;
 
 export function SessionNotice({
   carried,
@@ -452,11 +467,15 @@ export function SessionNotice({
       data-ground="ink"
       className="flex flex-col gap-2 bg-ground p-4 text-ink"
     >
-      <Mono step="xs" className="text-hiviz-text">
+      <Mono
+        id={SESSION_NOTICE_IDS.kicker}
+        step="xs"
+        className="text-hiviz-text"
+      >
         You were signed out
       </Mono>
       {/* One string, so the sentence is one run of text and not three. */}
-      <span id={SESSION_NOTICE_ID} className="text-body">
+      <span id={SESSION_NOTICE_IDS.sentence} className="text-body">
         {`Log in and you're ${backTo(carried)}. What you typed wasn't kept.`}
       </span>
     </div>
@@ -638,7 +657,11 @@ export function CredentialFields({
         focusOnArrival={focusPasswordOnArrival}
         // Arrival focus is Au7's alone, and it skips Au7's notice, so the
         // field it lands in is read with the sentence it skipped.
-        describedBy={focusPasswordOnArrival ? SESSION_NOTICE_ID : undefined}
+        describedBy={
+          focusPasswordOnArrival
+            ? `${SESSION_NOTICE_IDS.kicker} ${SESSION_NOTICE_IDS.sentence}`
+            : undefined
+        }
         labelEnd={hasForgotLink ? <ForgotLink /> : undefined}
       />
     </>
@@ -647,12 +670,14 @@ export function CredentialFields({
 
 /**
  * "Forgot it?", on the Password label row (A-06). Its name is its words
- * (R57·255, D-187): the page it opens says what it is for.
+ * (R57·255, D-187), and it is described by the label it sits beside, so a
+ * links list says what "it" is: "Forgot it?, Password" (#1637 A18).
  */
 function ForgotLink(): JSX.Element {
   return (
     <Link
       to="/account/forgot"
+      aria-describedby={labelIdFor("password")}
       className="target inline-flex items-center text-small font-semibold text-ink underline underline-offset-4"
     >
       Forgot it?

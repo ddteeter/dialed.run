@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { PASSWORD_MIN_LENGTH } from "../lib/contracts";
-import { FormField } from "./form";
+import { FormField, labelIdFor } from "./form";
 import { describedByFor } from "./use-form-submit";
 import type { FieldProps } from "./use-form-submit";
 
@@ -100,14 +100,17 @@ export function PasswordField({
       <button
         type="button"
         aria-controls={name}
+        // Read with the field it shows: "Show, Password" in a buttons
+        // list, where `aria-controls` is not spoken (#1637 A18).
+        aria-describedby={labelIdFor(name)}
         onClick={() => {
           setIsShown((shown) => !shown);
         }}
         className="target shrink-0 cursor-pointer self-stretch border-none bg-transparent p-0 text-small font-semibold text-ink"
       >
         {/* The visible word and nothing more (R57·255): the name holds
-            only what is on screen, and `aria-controls` ties it to the
-            field it shows. */}
+            only what is on screen; the label it is described by says
+            which field it shows. */}
         {isShown ? "Hide" : "Show"}
       </button>
     </FormField>

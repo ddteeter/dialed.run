@@ -386,6 +386,15 @@ function FieldGroup({
  * (the contract's Forms row says so in as many words), and T1's round-13
  * row bans --muted from being a control's only label on paper.
  */
+/**
+ * The id of a field's label, for a control beside the field that is read
+ * with it: the password field's Show and log-in's Forgot it?, heard
+ * "Show, Password" (#1637 A18; #1125's pattern, no new words).
+ */
+export function labelIdFor(controlId: string): string {
+  return `${controlId}-label`;
+}
+
 function FieldCaption({
   controlId,
   label,
@@ -396,7 +405,11 @@ function FieldCaption({
   end: ReactNode;
 }>): JSX.Element {
   const caption = (
-    <label htmlFor={controlId} className="text-label">
+    <label
+      htmlFor={controlId}
+      id={labelIdFor(controlId)}
+      className="text-label"
+    >
       <Mono step="sm">{label}</Mono>
     </label>
   );
@@ -834,6 +847,7 @@ export function FailureBand({
   children,
   isHeard = false,
   isKickerUnheard = false,
+  messageId,
 }: Readonly<{
   kicker: string;
   message: string;
@@ -875,7 +889,15 @@ export function FailureBand({
    * didn't load" does (#1121): drawn, and not said twice.
    */
   isKickerUnheard?: boolean | undefined;
+  /**
+   * The message's id, for a retry outside the band that is read with it:
+   * Au4's primary, which becomes Try again (#1639 A12). The band's own Try
+   * again points at it either way.
+   */
+  messageId?: string | undefined;
 }>): JSX.Element {
+  const ownId = useId();
+  const id = messageId ?? ownId;
   return (
     <div
       data-part={part}
@@ -885,13 +907,17 @@ export function FailureBand({
       <Mono step="xs" isUnheard={isHeard || isKickerUnheard}>
         {kicker}
       </Mono>
-      <Drawn isHeard={isHeard} className="text-body">
+      <Drawn id={id} isHeard={isHeard} className="text-body">
         {message}
       </Drawn>
       {onRetry === undefined ? undefined : (
         <button
           ref={retryRef}
           type="button"
+          // What it retries, while the status region says the message and
+          // the band's copy is hidden (#1123): "Try again, Couldn't look
+          // that up." (#1639 A12; CityFinder's Use this does the same).
+          aria-describedby={id}
           onClick={onRetry}
           className={`target ${BAND_PILL}`}
         >

@@ -99,6 +99,9 @@ describe("Au1's Forgot it?", () => {
     const link = screen.getByRole("link", { name: "Forgot it?" });
     expect(link).toHaveTextContent(/^Forgot it\?$/u);
     expect(link).toHaveAttribute("href", "/account/forgot");
+    // Read with the label it sits beside: "Forgot it?, Password" (#1637 A18).
+    expect(link).toHaveAccessibleDescription("Password");
+    expect(link).toHaveAttribute("aria-describedby", "password-label");
     expect(link).toHaveClass("target");
     // A-06: right of the PASSWORD label, on its row, not under the field.
     const row = link.parentElement;
@@ -438,14 +441,17 @@ describe("Sign out everywhere (ACC-7)", () => {
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton isEverywhere signOut={signOut} />);
 
-    // R55·182.2: the last SIGN-IN row, "Every device", its verb Sign out.
-    const button = screen.getByRole("button", { name: "Sign out" });
+    // R55·182.2: the last SIGN-IN row, "Every device", its verb Sign out,
+    // named for what it signs out (#1637 A8).
+    const button = screen.getByRole("button", {
+      name: "Sign out every device",
+    });
     expect(button).toHaveAccessibleDescription(
       "Every device Signs out your phone and other browsers",
     );
     await user.click(button);
     expect(signOut).toHaveBeenCalledTimes(1);
-    expect(button).toHaveTextContent("Signing out");
+    expect(button).toHaveAccessibleName("Signing out every device");
     done.resolve(undefined);
     await waitFor(() => {
       expect(button).not.toHaveAttribute("aria-busy");
