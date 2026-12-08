@@ -364,6 +364,20 @@ jobs:
         env:
           MUTATE: ${{ matrix.mutate }}
 
+      # The static-mutant budget (#1341, design 363). A static mutant runs
+      # at module load, so Stryker re-runs every test related to its file
+      # for each one: the shard's cost. Counted from the report's own
+      # `static` flag, against scripts/mutation-shards/static-budget.json:
+      # a default per file and per shard, and pins that only fall. Over
+      # budget fails the shard. It reads the report whether stryker passed
+      # or failed, so a red score still shows its cost; a dry-run crash
+      # writes no report, and then it has nothing to read.
+      - name: Hold the shard to its static-mutant budget
+        if: "!cancelled() && hashFiles('reports/stryker-incremental.json') != ''"
+        env:
+          SHARD: ${{ matrix.name }}
+        run: npx tsx scripts/mutation-shards.ts --static-budget reports/stryker-incremental.json "$SHARD" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Local seeding (guardrails-core 0.14.0, #543). A fresh worktree's
       # gate fetches these through scripts/fetch-mutation-seed.sh
       # (guardrails.config.json `mutationCache.seedFrom`) instead of running
