@@ -1,0 +1,111 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call, current page
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+button, Log a run
+end of banner
+main
+paragraph
+The Call
+end of paragraph
+button, Tomorrow, #:#, has popup dialog
+Tomorrow, #:#
+end of button, Tomorrow, #:#, has popup dialog
+group, Effort
+Effort
+Effort
+end, Effort
+radio, Easy, not checked, position 1, set size 4
+Easy
+radio, Steady, not checked, position 2, set size 4
+Steady
+radio, Workout, checked, position 3, set size 4
+Workout
+radio, Race, not checked, position 4, set size 4
+Race
+end of group, Effort
+paragraph
+Harder runs dress lighter: a workout reads about # degrees warmer.
+end of paragraph
+Tomorrow, #:#, workout
+heading, No forecast, Probably wear, level 1
+No forecast,
+Probably wear
+end of heading, No forecast, Probably wear, level 1
+paragraph
+There's no forecast for this hour, so this Call comes from all your runs.
+end of paragraph
+Probable, # runs
+list
+listitem, level 1, position 1, set size 4
+Race singlet
+Dialed # of #, # to # degrees
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+Split shorts
+Dialed # of #, # to # degrees
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+Road flats
+Dialed # of #, # to # degrees
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+Thin socks
+Dialed # of #, # to # degrees
+end of listitem, level 1, position 4, set size 4
+end of list
+heading, Why not, level 2
+Why not
+end of heading, Why not, level 2
+list
+listitem, level 1, position 1, set size 3
+button, Why not the Cotton tee?, # control, not expanded
+Why not the Cotton tee?
+end of button, Why not the Cotton tee?, # control, not expanded
+end of listitem, level 1, position 1, set size 3
+listitem, level 1, position 2, set size 3
+button, Why not the Half tights?, # control, not expanded
+Why not the Half tights?
+end of button, Why not the Half tights?, # control, not expanded
+end of listitem, level 1, position 2, set size 3
+listitem, level 1, position 3, set size 3
+button, Why not the Trail shoes?, # control, not expanded
+Why not the Trail shoes?
+end of button, Why not the Trail shoes?, # control, not expanded
+end of listitem, level 1, position 3, set size 3
+end of list
+button, # more why-not
+# more why-not
+end of button, # more why-not
+heading, Your coverage, level 2
+Your coverage
+end of heading, Your coverage, level 2
+list
+listitem, level 1, position 1, set size 1
+# to # degrees
+# verdicts
+end of listitem, level 1, position 1, set size 1
+end of list
+link, Weather data provided by Visual Crossing
+end of main
+status
+end of document
