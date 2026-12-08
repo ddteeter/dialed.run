@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bandsAscending,
+  bandsAscendingWithGaps,
   tallyJudged,
 } from "../../src/modules/feed/consensus/coverage";
 
@@ -32,5 +33,11 @@ describe("tallyJudged", () => {
       bands: new Map(),
       range: undefined,
     });
+  });
+
+  it("draws no rung, not even an empty one, for no verdicts", () => {
+    expect(bandsAscendingWithGaps(tallyJudged([], "c"), "c")).toStrictEqual(
+      [],
+    );
   });
 });
