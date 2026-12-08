@@ -8,7 +8,7 @@ import type { PiecesContext } from "../../src/modules/feed/attach/pieces";
 import type { PickerGroup } from "../../src/modules/feed/attach/picker";
 import type { UiGroup } from "../../src/modules/feed/groups";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import { CHALK_PILL, QUIET_CANCEL } from "../../src/ui";
+import { CHALK_PILL, INK_HOVER_CLASS, QUIET_CANCEL } from "../../src/ui";
 import { expectTheColumn } from "../ui/the-column";
 import { expectAvailable, expectBusy } from "../ui/unavailable";
 import { renderFeedScreen } from "./feed-fixtures";
@@ -234,6 +234,10 @@ describe("ChangePieces: the save bar names what a save loses", () => {
     const user = userEvent.setup();
     await renderFeedScreen(changing());
 
+    // A chip holding picks is ink, and takes --ink-hover (#450).
+    expect(
+      screen.getByRole("button", { name: "Socks / extras, 1 piece, 1 picked" }),
+    ).toHaveClass("bg-ink", ...INK_HOVER_CLASS.split(" "));
     // The socks come off, but carry no flag.
     await user.click(
       screen.getByRole("button", { name: "Socks / extras, 1 piece, 1 picked" }),

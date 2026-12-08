@@ -16,7 +16,6 @@ import {
   verdictBandCounts,
 } from "../../src/modules/feed/entries/entries";
 import { garmentBandCountOrNone } from "../../src/modules/feed/consensus/garment-bands";
-import { coverageLadder } from "../../src/modules/feed/consensus/ladder-read";
 import { queryCounts } from "../d1-spy";
 import type { QueryCounts } from "../d1-spy";
 import { makeItem, makeRun, makeUser, NOW, resetTables } from "./helpers";
@@ -200,21 +199,6 @@ describe("verdictedEntriesInBand's readers (entries.ts:402)", () => {
       twentyFive.counts,
       1 + walk + 2 * observationWalk(1).core,
     );
-  });
-});
-
-describe("coverageLadder (ladder-read.ts:18)", () => {
-  it("asks the same queries for 1 entry or 25", async () => {
-    const { one, twentyFive } = await oneThenTwentyFive(
-      (world) => coverageLadder(world.userId),
-      seedWorld,
-    );
-    expect(one.result).toMatchObject([{ bandFloorC: BAND_FLOOR_C, dialed: 1 }]);
-    expect(twentyFive.result).toMatchObject([
-      { bandFloorC: BAND_FLOOR_C, dialed: 25 },
-    ]);
-    // The last 200 entries, the walk's run chunk, the runner's units.
-    expectFlat(one.counts, twentyFive.counts, 1 + observationWalk(1).core + 1);
   });
 });
 

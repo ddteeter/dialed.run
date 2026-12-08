@@ -390,11 +390,16 @@ describe("TapListForm", () => {
 
     expect(chip()).toHaveClass("border");
     expect(chip()).not.toHaveClass("bg-ink");
+    expect(chip()).not.toHaveClass("not-aria-disabled:hover:bg-ink-hover");
 
     await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
 
     expect(chip()).toHaveClass("bg-ink");
     expect(chip()).toHaveClass("text-ground");
+    expect(chip()).toHaveClass(
+      "not-aria-disabled:hover:bg-ink-hover",
+      "not-aria-disabled:active:bg-ink-hover",
+    );
     // The same 1px edge either way, so a tap does not change its width
     // (#630 P1-07).
     expect(chip()).toHaveClass("border", "border-ink");

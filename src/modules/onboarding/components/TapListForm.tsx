@@ -7,6 +7,7 @@ import type { TapListSelection } from "../../../lib/contracts";
 import { saidGarmentWords } from "../../../lib/garment-words";
 import { toggledIn } from "../../../lib/toggled-in";
 import {
+  INK_HOVER_CLASS,
   FieldMessage,
   FormFailureBand,
   FormStatus,
@@ -45,8 +46,7 @@ const ENOUGH_TO_START = 6;
  * chip keeps its width and its neighbours do not creep left under the
  * finger, nor a chip near a line's end change rows.
  */
-const CHIP_ON =
-  "target relative flex items-center justify-center rounded-pill border border-ink bg-ink px-3 py-2 text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+const CHIP_ON = `target relative flex items-center justify-center rounded-pill border border-ink bg-ink px-3 py-2 text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${INK_HOVER_CLASS}`;
 const CHIP_OFF =
   "target relative flex items-center justify-center rounded-pill border border-hairline px-3 py-2 text-quiet has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 

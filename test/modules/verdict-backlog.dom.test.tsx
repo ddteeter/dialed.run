@@ -1539,6 +1539,8 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
       "font-display",
       "uppercase",
       "desk:hidden",
+      "not-aria-disabled:hover:bg-action-hover",
+      "not-aria-disabled:active:bg-action-hover",
     );
   });
 

@@ -1006,10 +1006,16 @@ describe("VerdictForm: the generated chips (round 20)", () => {
 
     const shell = screen.getByRole("button", { name: "Shell too much" });
     expect(shell).toHaveAttribute("aria-pressed", "false");
+    expect(shell).not.toHaveClass("not-aria-disabled:hover:bg-ink-hover");
     await user.click(shell);
     expect(
       screen.getByRole("button", { name: "Shell too much" }),
     ).toHaveAttribute("aria-pressed", "true");
+    // A chosen chip's ink fill takes --ink-hover on hover and press (#450).
+    expect(screen.getByRole("button", { name: "Shell too much" })).toHaveClass(
+      "not-aria-disabled:hover:bg-ink-hover",
+      "not-aria-disabled:active:bg-ink-hover",
+    );
 
     // "Chosen chips stay": a cold verdict would suggest "Shell not
     // enough", but the runner already said too much.

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { EntryDetail } from "../../src/modules/feed/entries/components/EntryDetail";
-import { QUIET_PILL } from "../../src/ui";
+import { INK_HOVER_CLASS, QUIET_PILL } from "../../src/ui";
 import {
   COPY_HOLD_MS,
   LINK_COPIED,
@@ -396,7 +396,19 @@ describe("EntryDetail: the owner's verdict prompt", () => {
     expect(prompt).toHaveTextContent(
       "You didn’t log a verdict for this run. Add one?Did it work?",
     );
-    expect(prompt).toHaveClass("bg-dialed-tint", "border-teal", "rounded-none");
+    expect(prompt).toHaveClass(
+      "group",
+      "bg-dialed-tint",
+      "border-teal",
+      "rounded-none",
+    );
+    // Its pill is the link's button, and tints when the link is hovered or
+    // pressed (#450).
+    expect(within(prompt).getByText("Did it work?")).toHaveClass(
+      "bg-ink",
+      "group-hover:bg-ink-hover",
+      "group-active:bg-ink-hover",
+    );
     expect(part("run-strip")?.nextElementSibling).toBe(prompt);
     // In the badge's place: not both.
     expect(part("verdict-badge")).toBeNull();
@@ -1082,7 +1094,12 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
         expect(pill).toHaveAttribute("data-state", "copied");
       });
       expect(shownWord(pill)).toBe("Copied");
-      expect(pill).toHaveClass("bg-ink", "text-ground", "border-ink");
+      expect(pill).toHaveClass(
+        "bg-ink",
+        "text-ground",
+        "border-ink",
+        ...INK_HOVER_CLASS.split(" "),
+      );
       expect(pill).toHaveAccessibleName("Copy link");
       vi.advanceTimersByTime(COPY_HOLD_MS - 50);
       expect(pill).toHaveAttribute("data-state", "copied");

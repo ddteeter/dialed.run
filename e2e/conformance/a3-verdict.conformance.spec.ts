@@ -218,6 +218,9 @@ test("A3's verdict row and chips are composed as the board draws them", async ({
     expect(builtChips).toHaveLength(drawnChips.length);
     expect(builtChips.at(-1)).toBe(drawnChips.at(-1));
     await page.locator('[data-slot="flag-chips"] > button').first().click();
+    // The board draws the chosen chip at rest. Under the pointer it wears
+    // `--ink-hover` (#450), so move the pointer off before reading it.
+    await page.mouse.move(0, 0);
     expect(await fillsOf(page, '[data-slot="flag-chips"]')).toEqual(
       drawnChipFills,
     );

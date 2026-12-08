@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { writableAudienceOf } from "../../../../lib/contracts";
 import type { Audience, WritableAudience } from "../../../../lib/contracts";
 import {
+  INK_HOVER_CLASS,
   AUDIENCE_LABELS,
   Bracketed,
   Mono,
@@ -64,8 +65,7 @@ const PILL_STATES: readonly PillState[] = ["rest", "copied", "refused"];
 // edge is a hairline with no fill, as R55·171 draws both.
 const OUTLINE_PILL_CLASS =
   "target inline-grid cursor-pointer items-center rounded-pill border border-hairline bg-transparent px-5 text-body font-bold text-ink";
-const FILLED_PILL_CLASS =
-  "target inline-grid cursor-pointer items-center rounded-pill border border-ink bg-ink px-5 text-body font-bold text-ground";
+const FILLED_PILL_CLASS = `target inline-grid cursor-pointer items-center rounded-pill border border-ink bg-ink px-5 text-body font-bold text-ground ${INK_HOVER_CLASS}`;
 
 const CHANGE_CLASS =
   "target inline-flex items-center text-body font-semibold text-ink underline underline-offset-4";

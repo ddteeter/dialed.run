@@ -8,14 +8,14 @@
  * `judged_feels_like_c` is the schema's own column: `judgedFeelsLikeC` in
  * SQL, pinned to the function by `test/feed/run-conditions-pin.test.ts`.
  * The copy holds a run's weather once every hour of it has settled
- * (D-156), which is later than the ladder first counts it (design 303,
- * Q1).
+ * (D-156). The Call tab's ladder counts the same runs through the same
+ * clause, `countedConditionsOf` (#1164).
  *
  * The runner's own layer: typed-weather runs count (owner, 2026-11-26,
  * #1103), private runs count, and nothing here reads an audience or a
  * moderation state. The cohort is counted elsewhere.
  */
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { coreDb } from "../../../env";
@@ -32,6 +32,7 @@ import {
   verdictScale,
 } from "../../../lib/contracts";
 import { PRECIP_LEVELS } from "../../../lib/contracts/temperature";
+import { countedConditionsOf } from "../../feed/conditions";
 import type { PersonalRun, WornPiece } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
@@ -46,14 +47,6 @@ const countedColumns = {
   verdict: runConditions.verdict,
 };
 
-function countedBy(runnerId: string) {
-  return and(
-    eq(runConditions.userId, runnerId),
-    isNotNull(runConditions.verdict),
-    isNotNull(runConditions.judgedFeelsLikeC),
-  );
-}
-
 const wornColumns = {
   runId: outfitEntries.runId,
   pieceId: wardrobeItems.id,
@@ -64,7 +57,7 @@ const wornColumns = {
 
 /**
  * The runs that count, newest first: the copy holds a verdict and a judged
- * feel. A verdict with no settled weather has no band to be counted in,
+ * feel (`countedConditionsOf`). A verdict with no settled weather has no band to be counted in,
  * and settled weather with no verdict has told the Call nothing.
  *
  * `source` is the copy's: where the conditions came from. `runs.source`
@@ -75,7 +68,7 @@ export function countedRunsOf(db: CoreDb, runnerId: string) {
     .select(countedColumns)
     .from(runConditions)
     .innerJoin(runs, eq(runs.id, runConditions.runId))
-    .where(countedBy(runnerId))
+    .where(countedConditionsOf(runnerId))
     .orderBy(desc(runs.startedAt), asc(runConditions.runId));
 }
 

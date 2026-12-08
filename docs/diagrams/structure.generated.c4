@@ -225,6 +225,7 @@ model {
   cf.app.call.replay -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.closet.pieces
+  cf.app.call.request -[imports]-> cf.app.feed.conditions
   cf.app.call.scorer -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.evidence

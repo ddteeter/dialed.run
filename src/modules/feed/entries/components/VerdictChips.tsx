@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Icon, Mono } from "../../../../ui";
+import { Icon, Mono, INK_HOVER_CLASS } from "../../../../ui";
 import { chipLabel } from "../chips";
 import type { Chip } from "../chips";
 import { useIsAtDesk } from "../../kit-push";
@@ -52,7 +52,7 @@ export function ChipToggle({
       }}
       className={`${
         pressed
-          ? "target-seam flex h-8 items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground"
+          ? `target-seam flex h-8 items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground ${INK_HOVER_CLASS}`
           : "target-seam flex h-8 items-center gap-1 rounded-pill border border-hairline px-3 text-quiet"
       }${pick ? " justify-center" : ""}`}
     >

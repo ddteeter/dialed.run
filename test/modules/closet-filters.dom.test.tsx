@@ -1078,6 +1078,20 @@ describe("ClosetFilters: the phone's chip row (#109b)", () => {
     await user.click(button(/^Group/));
     expect(button(/^Group/)).toHaveAttribute("aria-expanded", "true");
     expect(link(/^Tops/)).toBeVisible();
+    // An open chip and a chosen choice are ink, and take --ink-hover only
+    // in that state (#450).
+    expect(button(/^Group/)).toHaveClass(
+      "aria-expanded:bg-ink",
+      "aria-expanded:hover:bg-ink-hover",
+      "aria-expanded:active:bg-ink-hover",
+    );
+    expect(link(/^Tops/)).toHaveClass(
+      "[&[aria-current]]:bg-ink",
+      "[&[aria-current]]:hover:bg-ink-hover",
+      "[&[aria-current]]:active:bg-ink-hover",
+      "aria-pressed:hover:bg-ink-hover",
+      "aria-pressed:active:bg-ink-hover",
+    );
 
     await user.click(button(/^Coverage/));
     expect(button(/^Group/)).toHaveAttribute("aria-expanded", "false");

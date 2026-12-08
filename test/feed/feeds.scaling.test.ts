@@ -149,7 +149,7 @@ describe("followingFeed scales by page, not by entry", () => {
 });
 
 describe("ownProfile walks its history in chunks", () => {
-  it("asks core the same, and weather only by the observation walk's chunks", async () => {
+  it("asks core the same, and weather only for the entries it shows", async () => {
     const one = await measured(1, seedOwnHistory);
     const many = await measured(25, seedOwnHistory);
 
@@ -162,10 +162,11 @@ describe("ownProfile walks its history in chunks", () => {
     // same statements for one entry as for twenty-five.
     expect(many.counts.core).toBe(one.counts.core);
     expect(many.counts.coreRowsRead).toBeGreaterThan(one.counts.coreRowsRead);
-    // Weather: coverage needs every entry's conditions, so the cells grow
-    // twenty to a statement (`observationWalk`, scaling-fixture.ts).
+    // Weather: only the recent entries it shows carry conditions, so the
+    // walk stops at a page however long the history (#1659). Coverage
+    // counts the settled copies in core instead.
     expect(one.counts.weather).toBe(observationWalk(1).weather);
-    expect(many.counts.weather).toBe(observationWalk(25).weather);
+    expect(many.counts.weather).toBe(observationWalk(PAGE).weather);
   });
 });
 

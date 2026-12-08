@@ -23,6 +23,7 @@ import {
   makeVerifiedUser,
   resetTables,
   NOW,
+  syncRunConditions,
 } from "./helpers";
 import type { Audience } from "../../src/lib/contracts";
 
@@ -115,6 +116,7 @@ describe("ownProfile: coverage bands", () => {
   it("counts a verdict into the band its conditions fall in", async () => {
     const userId = await makeVerifiedUser();
     await ratedEntry({ userId, lat: 41.11, feelsLikeC: 3, verdict: 0 });
+    await syncRunConditions();
 
     const profile = await ownProfile(userId);
     const [band] = profile.coverage;
@@ -130,6 +132,7 @@ describe("ownProfile: coverage bands", () => {
     await ratedEntry({ userId, lat: 42.11, feelsLikeC: 3, verdict: -2 });
     await ratedEntry({ userId, lat: 42.12, feelsLikeC: 3, verdict: 0 });
     await ratedEntry({ userId, lat: 42.13, feelsLikeC: 3, verdict: 2 });
+    await syncRunConditions();
 
     const profile = await ownProfile(userId);
     const [band] = profile.coverage;
@@ -148,6 +151,7 @@ describe("ownProfile: coverage bands", () => {
       feelsLikeC: 3,
     });
     await makeEntry({ userId, runId });
+    await syncRunConditions();
 
     const profile = await ownProfile(userId);
 
@@ -160,6 +164,7 @@ describe("ownProfile: coverage bands", () => {
     const userId = await makeVerifiedUser();
     await ratedEntry({ userId, lat: 44.11, feelsLikeC: 18, verdict: 0 });
     await ratedEntry({ userId, lat: 44.12, feelsLikeC: -8, verdict: 0 });
+    await syncRunConditions();
 
     const profile = await ownProfile(userId);
     const floors = profile.coverage.map((band) => band.bandFloorC);
@@ -169,6 +174,25 @@ describe("ownProfile: coverage bands", () => {
       const next = floors[index + 1];
       if (next !== undefined) expect(floor).toBeLessThan(next);
     }
+  });
+
+  it("counts a verdict once its weather has settled into core, as the ladder and the Call do (#1659)", async () => {
+    const userId = await makeVerifiedUser();
+    await ratedEntry({ userId, lat: 45.11, feelsLikeC: 3, verdict: 0 });
+
+    const before = await ownProfile(userId);
+
+    // The entry is on the profile at once; its band waits for the copy.
+    expect(before.entryCount).toBe(1);
+    expect(before.recentEntries).toHaveLength(1);
+    expect(before.coverage).toStrictEqual([]);
+
+    await syncRunConditions();
+    const after = await ownProfile(userId);
+
+    expect(after.coverage).toMatchObject([
+      { bandFloorC: 0, cold: 0, dialed: 1, warm: 0 },
+    ]);
   });
 });
 
@@ -547,6 +571,7 @@ describe("ownProfile: what it leaves out", () => {
     // unlabelled band is a bar with no axis.
     const userId = await makeVerifiedUser();
     await ratedEntry({ userId, lat: 52.11, feelsLikeC: 0, verdict: 0 });
+    await syncRunConditions();
 
     const profile = await ownProfile(userId);
     const [band] = profile.coverage;
