@@ -188,11 +188,10 @@ export function TapListForm({
                 // runner sees "Enough to start" appear (#1638 A60).
                 if (isCrossingEnough(ticked.size, next.size)) {
                   form.announce(ENOUGH_SAID);
-                } else if (
-                  next.size < ENOUGH_TO_START &&
-                  form.status === ENOUGH_SAID
-                ) {
-                  // Back under six, the region no longer says it either.
+                } else if (next.size < ENOUGH_TO_START) {
+                  // Under six, the region no longer says it either. It can
+                  // hold nothing else here: a tap clears a failed save's
+                  // words, and a save that worked has moved on.
                   form.announce("");
                 }
               }}

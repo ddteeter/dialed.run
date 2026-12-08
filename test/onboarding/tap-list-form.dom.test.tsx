@@ -284,6 +284,32 @@ describe("TapListForm", () => {
     expect(status.textContent).toBe("");
   });
 
+  it("says Enough to start only at the crossing, not on a later tap after a failed save (#1638 A60)", async () => {
+    const user = userEvent.setup();
+    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
+    renderForm({
+      entries: seven,
+      fold: seven.length,
+      saveTapList: vi.fn(() => Promise.reject(new Error("D1 is down"))),
+    });
+    const status = screen.getByRole("status");
+    const tap = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name }));
+    for (const name of ["Running tights", "Beanie", "Running gloves"]) {
+      await tap(name);
+    }
+    for (const name of ["Singlet", "Running cap", "Buff"]) {
+      await tap(name);
+    }
+    expect(status).toHaveTextContent(/^Enough to start\.$/u);
+    // A failed save takes the region, and the next tap clears it.
+    await user.click(next());
+    expect(status).toHaveTextContent(/^Nothing saved\./u);
+    // From six to seven crosses nothing, so it is not said again.
+    await tap("Visor");
+    expect(status.textContent).toBe("");
+  });
+
   it("submits from the first tap", async () => {
     // "Next is live from the first tap." One tap is a complete answer.
     const user = userEvent.setup();

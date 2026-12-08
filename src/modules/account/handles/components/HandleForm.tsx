@@ -219,7 +219,6 @@ export function HandleForm({
 
   const error = form.fieldErrors.username;
   const capped = limited === undefined ? undefined : capRefusal(limited);
-  const cappedSaid = limited === undefined ? undefined : capSaid(limited);
   const hint = (
     <HandleHint isRuleOnly={isRuleOnly} isSettings={carry === "settings"} />
   );
@@ -267,10 +266,12 @@ export function HandleForm({
         <FailureBand
           kicker={HANDLE_COPY.notChanged}
           message={capped}
-          // Said once, by the status region, while it says the cap: drawn
-          // here too, it was heard twice, the first time before its field
-          // (#1637 A25; #1123).
-          isHeard={form.status === cappedSaid}
+          // Said once, by the status region: drawn here too, it was heard
+          // twice, the first time before its field (#1637 A25; #1123).
+          // Always, not "while the region says it": the band is drawn only
+          // after the cap's refusal, which is what put `capSaid` in the
+          // region, and the next submit clears both.
+          isHeard
         />
       )}
       <FormFailureBand
