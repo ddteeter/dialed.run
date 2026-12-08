@@ -2,13 +2,13 @@ document
 main
 heading, Add a run, level 1
 link, Notifications
-status
-MORNING_RUN.GPX has no track in it. Export the run again.
-end of status
 GPX / TCX / FIT
 Drop a file, or browse
 From your watch export or any tracking app.
 Drop a file, or browse, GPX / TCX / FIT From your watch export or any tracking app. MORNING_RUN.GPX has no track in it. Export the run again.
+status
+MORNING_RUN.GPX has no track in it. Export the run again.
+end of status
 paragraph
 No file?
 link, Enter the run by hand

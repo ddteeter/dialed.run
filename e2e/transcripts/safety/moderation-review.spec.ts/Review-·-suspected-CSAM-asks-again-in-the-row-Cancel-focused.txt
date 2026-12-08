@@ -55,16 +55,16 @@ Not yet
 end of navigation, Desk
 main
 heading, Review, level 1
-# waiting · # decided today
+# waiting, # decided today
 heading, waiting, level 2
 waiting
 end of heading, waiting, level 2
 list
 listitem, level 1, position 1, set size 1
-button, entry · :id · @rude_#. From reports. waiting # minutes, expanded
-entry · :id · @rude_#. From reports.
+button, entry, :id, @rude_#. From reports. waiting # minutes, expanded
+entry, :id, @rude_#. From reports.
 waiting # minutes
-end of button, entry · :id · @rude_#. From reports. waiting # minutes, expanded
+end of button, entry, :id, @rude_#. From reports. waiting # minutes, expanded
 Nobody reported this.
 link, Open the kit
 form

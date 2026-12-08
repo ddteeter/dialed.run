@@ -1,6 +1,5 @@
 document
 main
-status
 link, Back to feed
 heading, Your run, level 1
 link, Notifications
@@ -9,9 +8,10 @@ Other runners can't see this while we look at it.
 You can still delete it.
 Seen by
 Shared
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 Dialed
 heading, Kit, level 2
 Kit
@@ -23,6 +23,7 @@ Generic
 long-sleeve crew
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 link, Change pieces
 Yours
 button, Delete this entry

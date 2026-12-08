@@ -1,9 +1,9 @@
 document
 main
-status
 heading, Find a runner, level 1
 link, Notifications
 searchbox, Search by name, placeholder Search by name
+status
 end of main
 navigation, Main
 list

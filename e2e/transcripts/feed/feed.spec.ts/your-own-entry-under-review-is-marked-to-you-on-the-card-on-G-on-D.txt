@@ -24,7 +24,6 @@ link, Notifications
 button, Log a run
 end of banner
 main
-status
 link, Back to feed
 heading, Your run, level 1
 Hidden while we check
@@ -45,9 +44,10 @@ end of listitem, level 1, position 2, set size 2
 end of list
 end of region, Photos, #
 end of group, Photos
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 Dialed
 heading, Kit, level 2
 Kit
@@ -59,6 +59,7 @@ Generic
 long-sleeve crew
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 link, Change pieces
 Yours
 button, Delete this entry

@@ -161,7 +161,11 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
 
   // "Enough to start" is advice and appears at six. Next has been live
   // since the first tap, which is why this is a caption and not a gate.
-  await expect(page.getByText("Enough to start")).toBeVisible();
+  // The drawn caption, not the status region's "Enough to start." (#1638
+  // A60).
+  await expect(
+    page.getByText("Enough to start", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Closet: 6 pieces")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
 
@@ -379,5 +383,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await page.getByRole("link", { name: "Settings" }).first().click();
   await expect(
     page.getByRole("link", { name: /^Privacy New runs/u }),
-  ).toContainText("New runs shared · Not counted in totals", { timeout: 15_000 });
+  ).toContainText("New runs shared · Not counted in totals", {
+    timeout: 15_000,
+  });
 });

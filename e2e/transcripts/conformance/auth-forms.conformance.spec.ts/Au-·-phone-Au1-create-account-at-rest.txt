@@ -20,7 +20,7 @@ Email
 textbox, Email
 Password
 Password, At least # characters.
-button, Show, # control
+button, Show, Password, # control
 At least # characters.
 button, Create account
 Create account

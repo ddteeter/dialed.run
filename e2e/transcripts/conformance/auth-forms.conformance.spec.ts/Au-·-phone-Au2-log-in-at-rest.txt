@@ -11,9 +11,9 @@ status
 Email
 textbox, Email
 Password
-link, Forgot it?
+link, Forgot it?, Password
 Password
-button, Show, # control
+button, Show, Password, # control
 button, Log in
 Log in
 end of button, Log in

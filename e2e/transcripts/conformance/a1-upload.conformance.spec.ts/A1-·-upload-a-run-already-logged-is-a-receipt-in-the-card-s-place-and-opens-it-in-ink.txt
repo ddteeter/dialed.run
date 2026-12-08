@@ -4,9 +4,6 @@ heading, Add a run, level 1
 link, Notifications, # new
 #
 end of link, Notifications, # new
-status
-Already logged.
-end of status
 MORNING_RUN_#.GPX
 button, Replace, MORNING_RUN_#.GPX
 paragraph
@@ -27,6 +24,9 @@ Wrong file? Tap
 Replace
 above.
 end of paragraph
+status
+Already logged.
+end of status
 paragraph
 No file?
 link, Enter the run by hand

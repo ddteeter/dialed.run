@@ -24,7 +24,6 @@ link, Notifications, # new
 button, Log a run
 end of banner
 main
-status
 link, Back to feed
 heading, Your run, level 1
 paragraph
@@ -32,9 +31,10 @@ Garmin
 end of paragraph
 Seen by
 Shared
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 Dialed
 Indoor
 heading, Kit, level 2
@@ -47,6 +47,7 @@ Generic
 Top
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 link, Change pieces
 Yours
 button, Delete this entry

@@ -32,6 +32,7 @@
 import { storageStateFor } from "../support/accounts";
 import { bar } from "../support/bars";
 import { expect, hydrated, scene, test } from "../support/demo";
+import { drawnTextsOf } from "../support/drawn-text";
 import { PNG_1X1 } from "./closet-support";
 
 // Signed in already: the account is created by the `demo-setup` project, so
@@ -193,9 +194,10 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await expect(well).toHaveAttribute("data-state", "filled");
   await expect(well.locator('img[src^="/closet/photo/"]')).toBeVisible();
   await expect(page.getByText("Replace")).toBeVisible();
-  await expect(
-    page.getByText("lightweight · wind resistant · reflective trim"),
-  ).toBeVisible();
+  // As drawn: each dot is said as a comma (#1639 A10).
+  await expect
+    .poll(() => drawnTextsOf(page.locator("[data-part='words']")))
+    .toEqual(["lightweight · wind resistant · reflective trim"]);
   // Round 43 #95: the shop page under the name, its domain beside it.
   const shopPage = page.getByRole("link", { name: "Shop page" });
   await expect(shopPage).toHaveAttribute(

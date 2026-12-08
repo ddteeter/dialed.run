@@ -31,9 +31,6 @@ link, Back
 heading, Did it work?, level 1
 :day :month #, #:#, #.# miles at # degrees
 link, Weather data provided by Visual Crossing
-status
-Noted. Merino half-zip is now # of # in # to # degrees.
-end of status
 radiogroup, Did it work?
 radio, Way cold, not checked, disabled, position 1, set size 5
 Way cold
@@ -49,16 +46,16 @@ end of radiogroup, Did it work?
 paragraph
 No runs in # to # degrees yet.
 end of paragraph
-heading, Anything specific? · optional, level 2
-Anything specific? · optional
-end of heading, Anything specific? · optional, level 2
+heading, Anything specific?, optional, level 2
+Anything specific?, optional
+end of heading, Anything specific?, optional, level 2
 button, cold first mile, disabled, not pressed
 button, cold throughout, disabled, not pressed
 button, overheated late, disabled, not pressed
 button, sleeves damp, disabled, not pressed
 button, chafed, disabled, not pressed
-group, Effort · optional
-Effort · optional
+group, Effort, optional
+Effort, optional
 button, Easy, disabled, not pressed
 button, Steady, disabled, not pressed
 button, Workout, disabled, not pressed
@@ -66,11 +63,10 @@ button, Race, disabled, not pressed
 paragraph
 You run warmer the harder you go. Next time, the Call allows for it.
 end of paragraph
-end of group, Effort · optional
-Noted
-paragraph
-Merino half-zip is now # of # in # to # degrees.
-end of paragraph
+end of group, Effort, optional
+status
+Noted. Merino half-zip is now # of # in # to # degrees.
+end of status
 end of form
 heading, This run · :day :month # · #:#, level 2
 This run · :day :month # · #:#

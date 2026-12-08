@@ -2,9 +2,6 @@ document
 main
 heading, Add a run, level 1
 link, Notifications, # new
-status
-Parsed morning_run.gpx. Weather found.
-end of status
 button, Replace, Parsed · morning_run.gpx
 paragraph
 #.# miles, # minutes
@@ -31,6 +28,9 @@ Never typed by hand. Wrong time? Press Change beside the start time and we’ll 
 end of paragraph
 link, Weather data provided by Visual Crossing
 link, What did you wear?
+status
+Parsed morning_run.gpx. Weather found.
+end of status
 paragraph
 No file?
 link, Enter the run by hand

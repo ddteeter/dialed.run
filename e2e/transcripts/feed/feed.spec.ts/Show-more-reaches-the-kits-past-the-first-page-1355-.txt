@@ -30,232 +30,253 @@ button, Following, pressed
 button, Your conditions, not pressed
 status
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed
 end of article
 article
-link, @pages_# :when Dialed #.# miles
+link, @pages_# :when Verdict: Dialed #.# miles
 @pages_#
 :when
+Verdict:
 Dialed
 #.# miles
-end of link, @pages_# :when Dialed #.# miles
+end of link, @pages_# :when Verdict: Dialed #.# miles
 button, Useful, @pages_#’s run, not pressed
 Useful
 end of button, Useful, @pages_#’s run, not pressed

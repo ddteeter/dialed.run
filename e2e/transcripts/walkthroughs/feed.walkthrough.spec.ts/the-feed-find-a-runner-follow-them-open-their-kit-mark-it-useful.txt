@@ -24,14 +24,14 @@ link, Notifications
 button, Log a run
 end of banner
 main
-status
 link, Back to feed
 heading, @trail_#, level 1
 @trail_#
 end of heading, @trail_#, level 1
-:day :month # · #:#
+:day :month #, #:#
 #.# miles
 # minutes # seconds per mile
+Verdict:
 Dialed
 # degrees, clear
 link, Weather data provided by Visual Crossing
@@ -45,6 +45,7 @@ Generic
 long-sleeve crew
 end of listitem, level 1, position 1, set size 1
 end of list
+status
 button, # Useful, pressed
 #
 Useful

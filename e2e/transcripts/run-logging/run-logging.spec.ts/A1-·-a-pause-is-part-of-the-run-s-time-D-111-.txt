@@ -25,9 +25,6 @@ button, Log a run
 end of banner
 main
 heading, Add a run, level 1
-status
-Parsed paused_at_the_light.tcx. Fetching weather.
-end of status
 button, Replace, Parsed · paused_at_the_light.tcx
 paragraph
 #.# miles, # minutes
@@ -43,6 +40,9 @@ end of paragraph
 Fetching weather
 Usually under a minute. You can go on without it.
 link, What did you wear?
+status
+Parsed paused_at_the_light.tcx. Fetching weather.
+end of status
 paragraph
 No file?
 link, Enter the run by hand

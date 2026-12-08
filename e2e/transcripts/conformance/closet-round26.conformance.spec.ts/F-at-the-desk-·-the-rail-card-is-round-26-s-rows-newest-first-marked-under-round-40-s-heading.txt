@@ -159,17 +159,19 @@ heading, Already in your closet · Tops, level 2
 list
 listitem, level 1, position 1, set size 3
 Tracksmith Harrier
-# runs ·
+# runs
+,
 # of # runs dialed
 # to # degrees
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
 Uniqlo quarter-zip
-# runs · No verdict yet
+# runs, No verdict yet
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 Janji Rover Half-zip
-# runs ·
+# runs
+,
 # of # runs dialed
 Same name · Retired
 end of listitem, level 1, position 3, set size 3

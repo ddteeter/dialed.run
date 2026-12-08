@@ -24,11 +24,11 @@ link, Notifications
 button, Log a run
 end of banner
 main
+heading, Find a runner, level 1
+searchbox, Search by name, wait_#
 status
 No runner called @wait_#.
 end of status
-heading, Find a runner, level 1
-searchbox, Search by name, wait_#
 paragraph
 end of main
 status

@@ -13,12 +13,12 @@ end of status
 Email
 textbox, Email, closet-#@example.com
 Password
-link, Forgot it?
+link, Forgot it?, Password
 Password, any-password-at-all
-button, Show, # control
-button, Try again
+button, Show, Password, # control
+button, Try again, Our end failed. Try again in a moment.
 Try again
-end of button, Try again
+end of button, Try again, Our end failed. Try again in a moment.
 end of form
 or
 button, Continue with Google

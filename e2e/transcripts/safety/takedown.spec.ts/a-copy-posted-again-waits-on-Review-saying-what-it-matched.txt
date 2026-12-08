@@ -55,16 +55,16 @@ Not yet
 end of navigation, Desk
 main
 heading, Review, level 1
-# waiting · # decided today
+# waiting, # decided today
 heading, waiting, level 2
 waiting
 end of heading, waiting, level 2
 list
 listitem, level 1, position 1, set size 1
-button, photo · :id · @poster_#. Held on upload. waiting # minutes, expanded
-photo · :id · @poster_#. Held on upload.
+button, photo, :id, @poster_#. Held on upload. waiting # minutes, expanded
+photo, :id, @poster_#. Held on upload.
 waiting # minutes
-end of button, photo · :id · @poster_#. Held on upload. waiting # minutes, expanded
+end of button, photo, :id, @poster_#. Held on upload. waiting # minutes, expanded
 image, Under review
 paragraph
 A close match to an image removed as intimate on

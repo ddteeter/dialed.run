@@ -28,9 +28,9 @@ Feed
 end of link, Feed, current page
 end of listitem, level 1, position 1, set size 5
 listitem, level 1, position 2, set size 5
-link, Closet, current item
+link, Closet
 Closet
-end of link, Closet, current item
+end of link, Closet
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
 button, Add a run

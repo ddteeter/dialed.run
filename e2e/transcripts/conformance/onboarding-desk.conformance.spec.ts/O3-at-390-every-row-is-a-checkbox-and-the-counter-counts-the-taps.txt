@@ -3,14 +3,14 @@ banner
 dialed.run
 end of banner
 main
-Step # of # · Optional
+Step # of #, Optional
 heading, Start your closet, level 1
 form
 status
-group, Common in your climate · tap to add
-Common in your climate · tap to add
-Common in your climate · tap to add
-end, Common in your climate · tap to add
+group, Common in your climate, tap to add
+Common in your climate, tap to add
+Common in your climate, tap to add
+end, Common in your climate, tap to add
 checkbox, Short sleeve tee, not checked
 Short sleeve tee
 checkbox, #-inch shorts, not checked
@@ -39,8 +39,10 @@ checkbox, Buff, not checked
 Buff
 checkbox, Long sleeve quarter-zip, not checked
 Long sleeve quarter-zip
-button, Everything else · # more, not expanded
-end of group, Common in your climate · tap to add
+button, Everything else, # more, not expanded
+Everything else, # more
+end of button, Everything else, # more, not expanded
+end of group, Common in your climate, tap to add
 Closet:
 # pieces
 Tap what you own

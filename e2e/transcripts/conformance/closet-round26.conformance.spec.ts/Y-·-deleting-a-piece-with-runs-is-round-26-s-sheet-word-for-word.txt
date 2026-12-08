@@ -5,12 +5,12 @@ link, Closet
 link, Notifications
 paragraph
 Shoes
-·
+,
 Generic
 end of paragraph
 heading, Pegasus #, level 1
 # miles logged
-·
+,
 # of # runs dialed
 link, Edit, Pegasus #
 button, Retire, Pegasus #

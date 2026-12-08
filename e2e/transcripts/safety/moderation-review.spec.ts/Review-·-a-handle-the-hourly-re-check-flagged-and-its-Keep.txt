@@ -54,7 +54,7 @@ Not yet
 end of navigation, Desk
 main
 heading, Review, level 1
-# waiting · # decided today
+# waiting, # decided today
 heading, waiting, level 2
 waiting
 end of heading, waiting, level 2

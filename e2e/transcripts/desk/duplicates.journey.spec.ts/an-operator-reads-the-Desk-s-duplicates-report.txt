@@ -57,7 +57,7 @@ region, Duplicates
 heading, Duplicates, level 1
 # names
 become
-# probable products · # pieces affected
+# probable products, # pieces affected
 paragraph
 Nothing here does anything. This is how much dirt has built up, so “some dirt is accepted” stays a decision instead of a hope. Sorted by pieces affected.
 end of paragraph
