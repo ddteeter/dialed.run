@@ -274,6 +274,7 @@ model {
   cf.app.ops -> cf.vitalsDataset 'writes the speed beacon, reads the daily rollup'
   cf.app.ops -> cf.opsDb 'writes the daily speed rollup'
   cf.app.ops -> cf.mediaBackupBucket 'copies new and changed photos daily'
+  cf.app.ops.publicWeb -> cf.staticBucket 'reads share-card fonts and emoji'
   cf.app.safety.screening -> openai 'screens photos'
   cf.app.email -> cf.emailSending 'sends every message'
 
