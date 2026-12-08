@@ -47,7 +47,9 @@ which a bucket-scoped token cannot use. A set is named by the hash of the
 table and the two scripts that pin its sources. The bucket's marker for
 that hash, written after the upload, is what decides an upload. An Actions
 cache entry saved after it only lets later pushes skip the build. It is
-never taken for the files.
+never taken for the files. The deploy waits for the upload, whatever its
+result, so a new set is in the bucket before a version reads it (an
+isolate keeps a miss). A failed upload never holds a deploy back.
 
 **#967, cities from GeoNames.** Two new weather-DB tables (migration
 `weather 0002_add_cities`, coordinator-assigned) hold GeoNames' `cities1000`

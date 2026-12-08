@@ -862,7 +862,9 @@ describe("the deploy (SA-L10)", () => {
 
   it("deploys at 0% from that build, running no install script and no build", () => {
     const deploy = job("deploy");
-    expect(deploy).toContain("needs: [bundle, data-needs, cities-build]");
+    expect(deploy).toContain(
+      "needs: [bundle, data-needs, cities-build, card-assets-upload]",
+    );
     expect(deploy).toContain("name: worker-bundle");
     expect(runsOf(deploy)).toStrictEqual([
       "|",

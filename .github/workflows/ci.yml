@@ -441,8 +441,10 @@ jobs:
     # Both gates, both e2e legs: a merge whose browser journeys fail, on
     # dev or on the build, does not ship.
     # The cities build runs only when the table is empty, so a skipped one
-    # still deploys.
-    needs: [bundle, data-needs, cities-build]
+    # still deploys. The card assets' upload is waited for, whatever its
+    # result, so a new set is in dialed-static before a version reads it:
+    # an isolate keeps a miss. A failed one never holds the deploy back.
+    needs: [bundle, data-needs, cities-build, card-assets-upload]
     if: >-
       !cancelled() && github.event_name == 'push' &&
       vars.DEPLOY_ENABLED == 'true' &&
