@@ -27,10 +27,12 @@ import { requestAccess } from "./access";
  * draws email alone, and round 31 leaves sending it to the marketing repo.
  * The token is Turnstile's own field name.
  */
-const formSchema = requestAccessSchema.extend({
-  note: requestAccessSchema.shape.note.default(""),
-  "cf-turnstile-response": z.string().optional(),
-});
+function formSchema() {
+  return requestAccessSchema().extend({
+    note: requestAccessSchema().shape.note.default(""),
+    "cf-turnstile-response": z.string().optional(),
+  });
+}
 
 /**
  * The error codes the marketing site's `/invite` draws: round 31's three,
@@ -70,14 +72,14 @@ function inviteError(code: InviteError): Response {
  */
 async function formOf(
   request: Request,
-): Promise<z.infer<typeof formSchema> | InviteError> {
+): Promise<z.infer<ReturnType<typeof formSchema>> | InviteError> {
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
     return "invalid_email";
   }
-  const parsed = formSchema.safeParse(Object.fromEntries(form));
+  const parsed = formSchema().safeParse(Object.fromEntries(form));
   if (parsed.success) return parsed.data;
   return parsed.error.issues.every((issue) => isNoteTooLong(issue))
     ? "note_too_long"

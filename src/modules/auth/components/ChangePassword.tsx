@@ -65,7 +65,7 @@ export function ChangePassword({
   const [password, setPassword] = useState("");
   const form = useFormSubmit({
     carry: "settings",
-    schema: changePasswordSchema,
+    schema: changePasswordSchema(),
     action: async (values) => {
       const refusal = refusalOf(await change({ data: values }), viewer);
       if (refusal !== undefined) throw refusal;

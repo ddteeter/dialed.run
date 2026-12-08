@@ -39,41 +39,45 @@ export const CITY_UNCONFIRMED = "Press Find, or clear the field to skip.";
  * Error copy lives here rather than in the form, per the Forms & failure
  * contract: one schema, run on both sides.
  */
-export const calibrationInput = z
-  .object({
-    thermalLevel: thermalLevelSchema,
-    /**
-     * The provider's name for the place the runner found and confirmed
-     * (round 26 #12) — a label for a human, never parsed into coordinates.
-     * Up to 200, because it is Visual Crossing's `resolvedAddress`, which
-     * the weather module caps there.
-     */
-    cityLabel: z
-      .string()
-      .trim()
-      .min(1, { error: "Tell us where you run, or skip this." })
-      .max(200)
-      .optional(),
-    lat: profileLatitude.optional(),
-    lng: profileLongitude.optional(),
-    /**
-     * Find's stamp on the city (`place-stamp.ts`), handed back with it.
-     */
-    stamp: placeStampSchema.optional(),
-    tempUnit: tempUnitSchema.optional(),
-    distanceUnit: distanceUnitSchema.optional(),
-  })
-  // A label with no coordinates is only ever typed text nobody found: a
-  // found city arrives with where it is (Use this made it the chip), the
-  // browser's location arrives as coordinates alone, and a blank field is
-  // no answer. Here rather than in the form, so the server refuses it too
-  // (FEED-5 review).
-  .refine(
-    ({ cityLabel, lat, lng }) =>
-      cityLabel === undefined || (lat !== undefined && lng !== undefined),
-    { path: ["cityLabel"], error: CITY_UNCONFIRMED },
+export function calibrationInput() {
+  return (
+    z
+      .object({
+        thermalLevel: thermalLevelSchema,
+        /**
+         * The provider's name for the place the runner found and confirmed
+         * (round 26 #12) — a label for a human, never parsed into coordinates.
+         * Up to 200, because it is Visual Crossing's `resolvedAddress`, which
+         * the weather module caps there.
+         */
+        cityLabel: z
+          .string()
+          .trim()
+          .min(1, { error: "Tell us where you run, or skip this." })
+          .max(200)
+          .optional(),
+        lat: profileLatitude().optional(),
+        lng: profileLongitude().optional(),
+        /**
+         * Find's stamp on the city (`place-stamp.ts`), handed back with it.
+         */
+        stamp: placeStampSchema.optional(),
+        tempUnit: tempUnitSchema.optional(),
+        distanceUnit: distanceUnitSchema.optional(),
+      })
+      // A label with no coordinates is only ever typed text nobody found: a
+      // found city arrives with where it is (Use this made it the chip), the
+      // browser's location arrives as coordinates alone, and a blank field is
+      // no answer. Here rather than in the form, so the server refuses it too
+      // (FEED-5 review).
+      .refine(
+        ({ cityLabel, lat, lng }) =>
+          cityLabel === undefined || (lat !== undefined && lng !== undefined),
+        { path: ["cityLabel"], error: CITY_UNCONFIRMED },
+      )
   );
-export type Calibration = z.infer<typeof calibrationInput>;
+}
+export type Calibration = z.infer<ReturnType<typeof calibrationInput>>;
 
 /**
  * What the units sub-page writes: the two display units.
@@ -202,16 +206,18 @@ export type NameIdentity = z.infer<typeof nameIdentityInput>;
 /**
 Which garment to name, alongside the identity to give it.
 */
-export const nameGarmentInput = nameIdentityInput.extend({
-  // A ULID, not any non-empty string. Wardrobe item ids are ULIDs and
-  // `closet/inputs.ts` already validates them that way — this is a trust
-  // boundary, and `min(1)` would wave through anything a client sent.
-  itemId: ulidSchema,
-  // The brand and name the page showed the piece with, as stored, so the
-  // naming is held to them (#1407, design 325): a late copy after a rename
-  // is refused. A tab open across the deploy sends none; a reload does.
-  shown: shownNameSchema,
-});
+export function nameGarmentInput() {
+  return nameIdentityInput.extend({
+    // A ULID, not any non-empty string. Wardrobe item ids are ULIDs and
+    // `closet/inputs.ts` already validates them that way — this is a trust
+    // boundary, and `min(1)` would wave through anything a client sent.
+    itemId: ulidSchema,
+    // The brand and name the page showed the piece with, as stored, so the
+    // naming is held to them (#1407, design 325): a late copy after a rename
+    // is refused. A tab open across the deploy sends none; a reload does.
+    shown: shownNameSchema(),
+  });
+}
 
 /**
 What the brand field has been typed so far.

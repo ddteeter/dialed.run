@@ -92,7 +92,7 @@ function toMetres(distance: string, unit: DistanceUnit): number {
  */
 export interface ManualRunFormProps {
   submitRun: (input: {
-    data: z.infer<typeof manualRunInput>;
+    data: z.infer<ReturnType<typeof manualRunInput>>;
   }) => Promise<{ id: string }>;
   /**
    * The day to start from, when the runner came from a Strava reminder
@@ -131,7 +131,7 @@ export function ManualRunForm({
 
   const form = useFormSubmit({
     carry: "run",
-    schema: manualRunInput,
+    schema: manualRunInput(),
     action: async (values) => submitRun({ data: values }),
     // Equivalent mutant on the sentence, and a finding rather than a gap:
     // `onSuccess` navigates to the new run, which unmounts the live region

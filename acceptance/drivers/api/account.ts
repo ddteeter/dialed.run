@@ -121,7 +121,7 @@ export async function signUp(): Promise<Account> {
   if (landing.state !== "confirmed") {
     throw new Error(`the confirm link landed ${landing.state}`);
   }
-  const { username } = usernameInput.parse({ username: handle });
+  const { username } = usernameInput().parse({ username: handle });
   const claim = await claimUsername(
     db,
     user.id,

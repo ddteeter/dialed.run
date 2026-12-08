@@ -5,6 +5,15 @@
  * The account forms (sign-in, sign-up, the handle) sit here because they
  * sat under this section heading in the one file this was split from, and
  * the split moved code without rearranging it.
+ *
+ * **The account forms' schemas, the coordinates and the group tables are
+ * built on every call, never cached** (design 283, design 363, #570):
+ * built at module scope, every mutant in them was static. A caller builds
+ * one where it parses. **The garment union is still built at load**, with
+ * the parts it is made of: `garment-fields` derives the lookups the closet
+ * calls per field and per row from it, and one build of the union costs
+ * about half a millisecond, which per call would cost a form render or a
+ * closet page tens of milliseconds.
  */
 import { z } from "zod";
 
@@ -187,11 +196,13 @@ export const GARMENT_BRAND_MAX = 60;
  * design 325). Not trimmed or capped beyond the stored bounds: it is
  * compared with the row exactly.
  */
-export const shownNameSchema = z.object({
-  brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
-  name: z.string().max(GARMENT_NAME_MAX),
-});
-export type ShownName = z.infer<typeof shownNameSchema>;
+export function shownNameSchema() {
+  return z.object({
+    brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
+    name: z.string().max(GARMENT_NAME_MAX),
+  });
+}
+export type ShownName = z.infer<ReturnType<typeof shownNameSchema>>;
 
 /**
  * The sentences are part of the schema, not of whatever renders it.
@@ -281,11 +292,13 @@ export const EMAIL_MAX_LENGTH = 254;
 
 const EMAIL_FORMAT_REFUSAL = "That does not look like an email address.";
 
-const emailField = z
-  .string()
-  .min(1, "Enter your email address.")
-  .max(EMAIL_MAX_LENGTH, { error: EMAIL_FORMAT_REFUSAL, abort: true })
-  .check(z.email(EMAIL_FORMAT_REFUSAL));
+function emailField() {
+  return z
+    .string()
+    .min(1, "Enter your email address.")
+    .max(EMAIL_MAX_LENGTH, { error: EMAIL_FORMAT_REFUSAL, abort: true })
+    .check(z.email(EMAIL_FORMAT_REFUSAL));
+}
 
 /**
  * The longest password any field takes: Better Auth's own maximum,
@@ -296,13 +309,15 @@ export const PASSWORD_MAX_LENGTH = 128;
 
 const PASSWORD_TOO_LONG = `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`;
 
-export const signInSchema = z.object({
-  email: emailField,
-  password: z
-    .string()
-    .min(1, "Enter your password.")
-    .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG),
-});
+export function signInSchema() {
+  return z.object({
+    email: emailField(),
+    password: z
+      .string()
+      .min(1, "Enter your password.")
+      .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG),
+  });
+}
 
 /**
  * The shortest password an account may have (owner, 2026-09-24: ten, as
@@ -319,13 +334,15 @@ export const PASSWORD_MIN_LENGTH = 10;
  * path and a taken handle never shares a screen with "is this email
  * registered?".
  */
-const newPasswordField = z
-  .string()
-  .min(
-    PASSWORD_MIN_LENGTH,
-    `Use at least ${String(PASSWORD_MIN_LENGTH)} characters.`,
-  )
-  .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG);
+function newPasswordField() {
+  return z
+    .string()
+    .min(
+      PASSWORD_MIN_LENGTH,
+      `Use at least ${String(PASSWORD_MIN_LENGTH)} characters.`,
+    )
+    .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG);
+}
 
 /**
  * With invite-only on (D-39), the code is the form's first field; off, it
@@ -338,38 +355,46 @@ export function signUpSchemaFor(isInviteOnly: boolean) {
   return z.object({
     inviteCode: isInviteOnly ? inviteCodeField : z.string().optional(),
     birthDate: birthDateField,
-    email: emailField,
-    password: newPasswordField,
+    email: emailField(),
+    password: newPasswordField(),
   });
 }
 
-export const signUpSchema = signUpSchemaFor(IS_INVITE_ONLY);
+export function signUpSchema() {
+  return signUpSchemaFor(IS_INVITE_ONLY);
+}
 
 /**
  * Au5 · Request access (round 26 #20): an address, and a note if they
  * want to say why. The Turnstile token rides alongside, checked by the
  * server.
  */
-export const requestAccessSchema = z.object({
-  email: emailField,
-  note: z
-    .string()
-    .max(
-      ACCESS_NOTE_MAX,
-      `Keep the note under ${String(ACCESS_NOTE_MAX)} characters.`,
-    ),
-});
+export function requestAccessSchema() {
+  return z.object({
+    email: emailField(),
+    note: z
+      .string()
+      .max(
+        ACCESS_NOTE_MAX,
+        `Keep the note under ${String(ACCESS_NOTE_MAX)} characters.`,
+      ),
+  });
+}
 
 /**
  * ACC-4's first step: "Forgot it?" asks for the address the link goes to.
  * The same answer follows whether or not it has an account.
  */
-export const resetRequestSchema = z.object({ email: emailField });
+export function resetRequestSchema() {
+  return z.object({ email: emailField() });
+}
 
 /**
 ACC-4's second step: the new password, on the same floor as sign-up's.
 */
-export const newPasswordSchema = z.object({ password: newPasswordField });
+export function newPasswordSchema() {
+  return z.object({ password: newPasswordField() });
+}
 
 /**
  * ACC-7: the current password proves it is the runner, and the new one
@@ -380,10 +405,12 @@ export const newPasswordSchema = z.object({ password: newPasswordField });
  * (ACC-7, ACC-8). Only present: whether it matches is the server's to say,
  * in `CURRENT_PASSWORD_WRONG`'s words.
  */
-const currentPasswordField = z
-  .string()
-  .min(1, "Enter your current password.")
-  .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG);
+function currentPasswordField() {
+  return z
+    .string()
+    .min(1, "Enter your current password.")
+    .max(PASSWORD_MAX_LENGTH, PASSWORD_TOO_LONG);
+}
 
 /**
  * The server's refusal of a current password, on that field (ACC-7,
@@ -407,10 +434,12 @@ export function currentPasswordLimited(clock: string): string {
   return `That's ${String(PASSWORD_ATTEMPTS_PER_WINDOW)} wrong tries. You can try again at ${clock}.`;
 }
 
-export const changePasswordSchema = z.object({
-  currentPassword: currentPasswordField,
-  password: newPasswordField,
-});
+export function changePasswordSchema() {
+  return z.object({
+    currentPassword: currentPasswordField(),
+    password: newPasswordField(),
+  });
+}
 
 /**
  * ACC-9 (round 27 #14): deleting the account asks for the current
@@ -418,9 +447,11 @@ export const changePasswordSchema = z.object({
  * password proves itself with a fresh Google sign-in instead, and sends
  * none — so the server takes it as optional.
  */
-export const accountDeletionInput = z.object({
-  currentPassword: z.string().max(PASSWORD_MAX_LENGTH).optional(),
-});
+export function accountDeletionInput() {
+  return z.object({
+    currentPassword: z.string().max(PASSWORD_MAX_LENGTH).optional(),
+  });
+}
 
 /**
  * `accountDeletionInput`, with the field required — an account with a
@@ -429,9 +460,11 @@ export const accountDeletionInput = z.object({
  * ("derive, don't mirror"): the two floors for one field are the
  * server-side "at most this long" and the client-side "you must type one".
  */
-export const accountDeletionSchema = accountDeletionInput.extend({
-  currentPassword: currentPasswordField,
-});
+export function accountDeletionSchema() {
+  return accountDeletionInput().extend({
+    currentPassword: currentPasswordField(),
+  });
+}
 
 /**
  * How long a deleted account waits before it is purged (ACC-9; round 27
@@ -466,10 +499,12 @@ export const DELETION_NEEDS_GOOGLE =
  * ACC-8: the address the account moves to, once its link is opened, and
  * the current password that proves it is the runner asking.
  */
-export const changeEmailSchema = z.object({
-  email: emailField,
-  currentPassword: currentPasswordField,
-});
+export function changeEmailSchema() {
+  return z.object({
+    email: emailField(),
+    currentPassword: currentPasswordField(),
+  });
+}
 
 /**
  * The handle's length bounds (round 26 #7: "3–20 letters, numbers or _").
@@ -513,17 +548,19 @@ export function normalizeUsername(typed: string): string {
  * or `i`, so the flag changes no match — and an inert argument is a
  * mutant no input can kill.
  */
-const USERNAME_SHAPE = new RegExp(
-  `^${HANDLE_CHARACTER}{${String(USERNAME_MIN_LENGTH)},${String(USERNAME_MAX_LENGTH)}}$`,
-);
+function usernameShape() {
+  return new RegExp(
+    `^${HANDLE_CHARACTER}{${String(USERNAME_MIN_LENGTH)},${String(USERNAME_MAX_LENGTH)}}$`,
+  );
+}
 
 /**
  * The start of some handle: up to `USERNAME_MAX_LENGTH` of the characters
  * a handle is made of. Anything else finds no runner by its handle.
  */
-const HANDLE_PREFIX = new RegExp(
-  `^${HANDLE_CHARACTER}{1,${String(USERNAME_MAX_LENGTH)}}$`,
-);
+function handlePrefix() {
+  return new RegExp(`^${HANDLE_CHARACTER}{1,${String(USERNAME_MAX_LENGTH)}}$`);
+}
 
 /**
  * Whether a normalized search (`normalizeUsername`) could begin a handle,
@@ -532,7 +569,7 @@ const HANDLE_PREFIX = new RegExp(
  * escaped at most once, and the `%`, so 41 bytes, under D1's 50.
  */
 export function canStartAHandle(typed: string): boolean {
-  return HANDLE_PREFIX.test(typed);
+  return handlePrefix().test(typed);
 }
 
 /**
@@ -555,37 +592,39 @@ export const USERNAME_UNDERSCORE_REFUSAL = {
   said: "Handles can't start with an underscore.",
 } as const;
 
-const SPOKEN_REFUSALS: readonly { shown: string; said: string }[] = [
-  USERNAME_SHAPE_REFUSAL,
-  USERNAME_UNDERSCORE_REFUSAL,
-];
+function spokenRefusals(): readonly { shown: string; said: string }[] {
+  return [USERNAME_SHAPE_REFUSAL, USERNAME_UNDERSCORE_REFUSAL];
+}
 
 /**
  * How a schema's message is said, when it is drawn in marks a screen
  * reader would read out; `undefined` for a message said as it is shown.
  */
 export function spokenFormOf(message: string): string | undefined {
-  return SPOKEN_REFUSALS.find((refusal) => refusal.shown === message)?.said;
+  return spokenRefusals().find((refusal) => refusal.shown === message)?.said;
 }
 
-const storedUsername = z
-  .string()
-  .check(
-    z.regex(USERNAME_SHAPE, {
-      error: USERNAME_SHAPE_REFUSAL.shown,
-      abort: true,
-    }),
-  )
-  .refine((handle) => !handle.startsWith("_"), {
-    error: USERNAME_UNDERSCORE_REFUSAL.shown,
-  });
+function storedUsername() {
+  return z
+    .string()
+    .check(
+      z.regex(usernameShape(), {
+        error: USERNAME_SHAPE_REFUSAL.shown,
+        abort: true,
+      }),
+    )
+    .refine((handle) => !handle.startsWith("_"), {
+      error: USERNAME_UNDERSCORE_REFUSAL.shown,
+    });
+}
 
-export const usernameSchema = z
-  .string()
-  .transform(normalizeUsername)
-  .pipe(storedUsername);
+export function usernameSchema() {
+  return z.string().transform(normalizeUsername).pipe(storedUsername());
+}
 
-export const usernameInput = z.object({ username: usernameSchema });
+export function usernameInput() {
+  return z.object({ username: usernameSchema() });
+}
 
 /**
  * What the moderation check said about a claimed handle (task 126 PR B),
@@ -606,8 +645,12 @@ export const HANDLE_SCREEN_STATES = [
  * places to get a sign or a bound wrong, and no way for them to disagree
  * loudly.
  */
-export const latitudeSchema = z.number().min(-90).max(90);
-export const longitudeSchema = z.number().min(-180).max(180);
+export function latitudeSchema() {
+  return z.number().min(-90).max(90);
+}
+export function longitudeSchema() {
+  return z.number().min(-180).max(180);
+}
 
 /**
  * The specific thing a garment *is*, within its category. A `top` is a
@@ -729,14 +772,16 @@ export type UiGroup = (typeof uiGroups)[number];
  * same headings over the same rows — a second copy would let one screen
  * rename a group and the other not.
  */
-export const uiGroupLabels: Record<UiGroup, string> = {
-  tops: "Tops",
-  bottoms: "Bottoms",
-  outer: "Outer",
-  hands_head: "Hands / head",
-  shoes: "Shoes",
-  socks_extras: "Socks / extras",
-};
+export function uiGroupLabels(): Record<UiGroup, string> {
+  return {
+    tops: "Tops",
+    bottoms: "Bottoms",
+    outer: "Outer",
+    hands_head: "Hands / head",
+    shoes: "Shoes",
+    socks_extras: "Socks / extras",
+  };
+}
 
 /**
  * Whether a group's pieces set how warm a kit is (Round 62 · 352): tops,
@@ -744,14 +789,16 @@ export const uiGroupLabels: Record<UiGroup, string> = {
  * never suggests a warm or cold flag on them. A table over every group,
  * so a new group cannot be added without deciding.
  */
-export const uiGroupSetsWarmth: Readonly<Record<UiGroup, boolean>> = {
-  tops: true,
-  bottoms: true,
-  outer: true,
-  hands_head: true,
-  shoes: false,
-  socks_extras: false,
-};
+export function uiGroupSetsWarmth(): Readonly<Record<UiGroup, boolean>> {
+  return {
+    tops: true,
+    bottoms: true,
+    outer: true,
+    hands_head: true,
+    shoes: false,
+    socks_extras: false,
+  };
+}
 
 /**
  * Which group an item falls in. A product judgement keyed by category, not

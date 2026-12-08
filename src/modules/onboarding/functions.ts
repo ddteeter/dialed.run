@@ -64,7 +64,7 @@ export const localeUnitsQuery = createServerFn({ method: "GET" }).handler(() =>
 );
 
 export const saveCalibrationFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => calibrationInput.parse(data))
+  .validator((data: unknown) => calibrationInput().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return saveFoundCalibration(db(), userId, data, {
@@ -80,7 +80,7 @@ export const saveCalibrationFn = createServerFn({ method: "POST" })
  * asks again.
  */
 export const saveConditionsCityAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => placeInput.parse(input))
+  .validator((input: unknown) => placeInput().parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return saveFoundPlace(db(), userId, data, {
@@ -238,7 +238,7 @@ export const namingOfferQuery = createServerFn({ method: "GET" }).handler(
 );
 
 export const nameGarmentFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => nameGarmentInput.parse(data))
+  .validator((data: unknown) => nameGarmentInput().parse(data))
   .handler(async ({ data }) =>
     namedResult(
       await nameItem(

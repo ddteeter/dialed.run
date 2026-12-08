@@ -292,7 +292,7 @@ export const followingFeedQuery = createServerFn({ method: "GET" })
 // ---- Your conditions (E2-lite) -----------------------------------------------
 
 export const yourConditionsQuery = createServerFn({ method: "GET" })
-  .validator((input: unknown) => coordinatesInput.parse(input))
+  .validator((input: unknown) => coordinatesInput().parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return consensusAt(data.lat, data.lng, nowSeconds(), userId);

@@ -369,7 +369,7 @@ describe("AlreadyInCloset", () => {
       );
       expect(
         screen.getByRole("heading", {
-          name: `Already in your closet · ${uiGroupLabels[group]}`,
+          name: `Already in your closet · ${uiGroupLabels()[group]}`,
         }),
       ).toBeVisible();
     }

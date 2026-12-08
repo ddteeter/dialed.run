@@ -34,7 +34,7 @@ describe("resendInput", () => {
 describe("requestAccessInput", () => {
   it("keeps the turnstile token and the form's key alongside the request's own fields", () => {
     expect(
-      requestAccessInput.parse({
+      requestAccessInput().parse({
         email: "a@b.com",
         note: "",
         turnstileToken: "tok",
@@ -49,14 +49,14 @@ describe("requestAccessInput", () => {
   });
 
   it("is optional, and accepts a token far short of the 2048 cap", () => {
-    const parsed = requestAccessInput.parse({
+    const parsed = requestAccessInput().parse({
       email: "a@b.com",
       note: "",
       idempotencyKey: "k",
     });
     expect(parsed.turnstileToken).toBeUndefined();
     expect(
-      requestAccessInput.safeParse({
+      requestAccessInput().safeParse({
         email: "a@b.com",
         note: "",
         turnstileToken: "short-token",
@@ -68,7 +68,7 @@ describe("requestAccessInput", () => {
   it("refuses a request with no key, or an empty one (law 8b, #1280)", () => {
     for (const keyed of [{}, { idempotencyKey: "" }]) {
       expect(
-        requestAccessInput.safeParse({ email: "a@b.com", note: "", ...keyed })
+        requestAccessInput().safeParse({ email: "a@b.com", note: "", ...keyed })
           .success,
       ).toBe(false);
     }
@@ -221,7 +221,7 @@ describe("claimUsernamePress (#1408)", () => {
 
   it("takes the handle typed, the one the page showed, and the press's key, stored as typed is", () => {
     expect(
-      claimUsernamePress.parse({
+      claimUsernamePress().parse({
         username: "Next_One",
         shown: "First_One",
         idempotencyKey,
@@ -235,30 +235,32 @@ describe("claimUsernamePress (#1408)", () => {
 
   it("takes a first pick, which showed no handle", () => {
     expect(
-      claimUsernamePress.parse({ username: "first_one", idempotencyKey }),
+      claimUsernamePress().parse({ username: "first_one", idempotencyKey }),
     ).toStrictEqual({ username: "first_one", idempotencyKey });
   });
 
   it("refuses a shown handle that is not one, and a press with no key", () => {
     expect(
-      claimUsernamePress.safeParse({
+      claimUsernamePress().safeParse({
         username: "first_one",
         shown: "x",
         idempotencyKey,
       }).success,
     ).toBe(false);
     expect(
-      claimUsernamePress.safeParse({ username: "first_one" }).success,
+      claimUsernamePress().safeParse({ username: "first_one" }).success,
     ).toBe(false);
   });
 });
 
 describe("keepPlaceholderInput (#1408)", () => {
   it("takes the placeholder shown, and refuses a Keep that names none", () => {
-    expect(keepPlaceholderInput.parse({ shown: "runner_4821" })).toStrictEqual({
+    expect(
+      keepPlaceholderInput().parse({ shown: "runner_4821" }),
+    ).toStrictEqual({
       shown: "runner_4821",
     });
-    expect(keepPlaceholderInput.safeParse({}).success).toBe(false);
+    expect(keepPlaceholderInput().safeParse({}).success).toBe(false);
   });
 });
 
@@ -276,7 +278,7 @@ describe("keepMyAccountInput (#1408)", () => {
 describe("accountDeletionPress (#1409)", () => {
   it("takes the sheet's password and the press's key", () => {
     expect(
-      accountDeletionPress.parse({
+      accountDeletionPress().parse({
         currentPassword: "typed-one",
         idempotencyKey: "press-1",
       }),
@@ -288,17 +290,18 @@ describe("accountDeletionPress (#1409)", () => {
 
   it("takes a key alone, for an account with no password", () => {
     expect(
-      accountDeletionPress.parse({ idempotencyKey: "press-1" }),
+      accountDeletionPress().parse({ idempotencyKey: "press-1" }),
     ).toStrictEqual({ idempotencyKey: "press-1" });
   });
 
   it("refuses a press that carries no key", () => {
     expect(
-      accountDeletionPress.safeParse({ currentPassword: "typed-one" }).success,
+      accountDeletionPress().safeParse({ currentPassword: "typed-one" })
+        .success,
     ).toBe(false);
-    expect(accountDeletionPress.safeParse({ idempotencyKey: "" }).success).toBe(
-      false,
-    );
+    expect(
+      accountDeletionPress().safeParse({ idempotencyKey: "" }).success,
+    ).toBe(false);
   });
 });
 
@@ -307,14 +310,14 @@ describe("changeEmailPress (#1408)", () => {
 
   it("takes the form's fields and the press's key", () => {
     expect(
-      changeEmailPress.parse({ ...fields, idempotencyKey: "press-1" }),
+      changeEmailPress().parse({ ...fields, idempotencyKey: "press-1" }),
     ).toStrictEqual({ ...fields, idempotencyKey: "press-1" });
   });
 
   it("refuses a change that carries no key", () => {
-    expect(changeEmailPress.safeParse(fields).success).toBe(false);
+    expect(changeEmailPress().safeParse(fields).success).toBe(false);
     expect(
-      changeEmailPress.safeParse({ ...fields, idempotencyKey: "" }).success,
+      changeEmailPress().safeParse({ ...fields, idempotencyKey: "" }).success,
     ).toBe(false);
   });
 });

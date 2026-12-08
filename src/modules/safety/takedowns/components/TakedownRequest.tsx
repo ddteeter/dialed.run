@@ -98,7 +98,7 @@ export function TakedownRequest({
   // A token works once: each request takes it, and the widget answers again.
   const turnstile = useTurnstileToken();
   const form = useFormSubmit({
-    schema: takedownRequestSchema,
+    schema: takedownRequestSchema(),
     successMessage: "Request sent.",
     labels: LABELS,
     action: (values) =>

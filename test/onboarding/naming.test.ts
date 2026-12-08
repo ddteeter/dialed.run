@@ -644,16 +644,17 @@ describe("the naming schemas", () => {
   });
 
   it("needs to know which garment is being named", () => {
-    expect(nameGarmentInput.safeParse({ brand: "Smartwool" }).success).toBe(
+    expect(nameGarmentInput().safeParse({ brand: "Smartwool" }).success).toBe(
       false,
     );
     // A ULID, not any non-empty string: item ids are ULIDs everywhere else
     // and this is a trust boundary.
     expect(
-      nameGarmentInput.safeParse({ brand: "Smartwool", itemId: "abc" }).success,
+      nameGarmentInput().safeParse({ brand: "Smartwool", itemId: "abc" })
+        .success,
     ).toBe(false);
     expect(
-      nameGarmentInput.safeParse({
+      nameGarmentInput().safeParse({
         brand: "Smartwool",
         itemId: newUlid(),
         shown: { brand: NOTHING, name: "Merino base layer" },
@@ -665,24 +666,24 @@ describe("the naming schemas", () => {
     const itemId = newUlid();
     // A tab open across the deploy sends none; a reload does.
     expect(
-      nameGarmentInput.safeParse({ brand: "Smartwool", itemId }).success,
+      nameGarmentInput().safeParse({ brand: "Smartwool", itemId }).success,
     ).toBe(false);
     expect(
-      nameGarmentInput.parse({
+      nameGarmentInput().parse({
         brand: "Smartwool",
         itemId,
         shown: { brand: "Plain", name: " As stored " },
       }).shown,
     ).toStrictEqual({ brand: "Plain", name: " As stored " });
     expect(
-      nameGarmentInput.safeParse({
+      nameGarmentInput().safeParse({
         brand: "Smartwool",
         itemId,
         shown: { brand: "b".repeat(GARMENT_BRAND_MAX + 1), name: "x" },
       }).success,
     ).toBe(false);
     expect(
-      nameGarmentInput.safeParse({
+      nameGarmentInput().safeParse({
         brand: "Smartwool",
         itemId,
         shown: { brand: NOTHING, name: "n".repeat(GARMENT_NAME_MAX + 1) },

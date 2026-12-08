@@ -219,7 +219,7 @@ export const fitSource: RunSource = {
         : undefined;
 
     const isIndoor = startPosition === undefined;
-    const parsed = runDraftSchema.safeParse({
+    const parsed = runDraftSchema().safeParse({
       startedAt: Math.floor(toDate(session.startTime).getTime() / 1000),
       // Elapsed: it keeps running through a pause (D-111).
       durationS: Math.round(session.totalElapsedTime),

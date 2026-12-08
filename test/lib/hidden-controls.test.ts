@@ -104,8 +104,7 @@ describe("the fields that strip them", () => {
       nameIdentityInput.safeParse({ brand: `${brand}b`, model }).success,
     ).toBe(false);
     expect(
-      nameIdentityInput.parse({ brand, model: `${model}${at(0x20_0b)}` })
-        .model,
+      nameIdentityInput.parse({ brand, model: `${model}${at(0x20_0b)}` }).model,
     ).toHaveLength(GARMENT_NAME_MAX);
   });
 
@@ -133,7 +132,7 @@ describe("the fields that strip them", () => {
   });
 
   it("a removal request's signature", () => {
-    const parsed = takedownRequestSchema.parse({
+    const parsed = takedownRequestSchema().parse({
       email: "sam@example.com",
       signature: `${at(0x20_2e)} Sam Runner `,
       location: "https://dialed.run/feed/entry/01JABCDEFGHJKMNPQRSTVWXYZ0",

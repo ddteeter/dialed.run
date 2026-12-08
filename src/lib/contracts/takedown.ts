@@ -34,34 +34,36 @@ export const TAKEDOWN_COPY = {
   attest: "Confirm the statement to send the request.",
 } as const;
 
-export const takedownRequestSchema = z.object({
-  email: z
-    .string()
-    .min(1, TAKEDOWN_COPY.email)
-    // The longest address a mail path carries; past it the pattern never
-    // runs, since a pipe stops at an issue on its left.
-    .max(EMAIL_MAX_LENGTH, TAKEDOWN_COPY.emailShape)
-    .pipe(z.email(TAKEDOWN_COPY.emailShape)),
-  signature: z
-    .string()
-    .overwrite(withoutHiddenControls)
-    .trim()
-    .min(1, TAKEDOWN_COPY.signature)
-    .max(SIGNATURE_MAX, TAKEDOWN_COPY.signatureLong),
-  location: z
-    .string()
-    .trim()
-    .min(1, TAKEDOWN_COPY.location)
-    .max(LOCATION_MAX, TAKEDOWN_COPY.locationLong),
-  description: z.string().max(DESCRIPTION_MAX, TAKEDOWN_COPY.descriptionLong),
-  // Round 37 #59g: who posted it, when the requester knows. A handle's
-  // shape, with its "@" and case forgiven; one nobody holds is kept as
-  // written, since the requester may have it slightly wrong. Absent when
-  // the field is left empty; the form sends nothing then.
-  posterUsername: usernameSchema.optional(),
-  isAttested: z.literal(true, TAKEDOWN_COPY.attest),
-  idempotencyKey: ulidSchema,
-});
+export function takedownRequestSchema() {
+  return z.object({
+    email: z
+      .string()
+      .min(1, TAKEDOWN_COPY.email)
+      // The longest address a mail path carries; past it the pattern never
+      // runs, since a pipe stops at an issue on its left.
+      .max(EMAIL_MAX_LENGTH, TAKEDOWN_COPY.emailShape)
+      .pipe(z.email(TAKEDOWN_COPY.emailShape)),
+    signature: z
+      .string()
+      .overwrite(withoutHiddenControls)
+      .trim()
+      .min(1, TAKEDOWN_COPY.signature)
+      .max(SIGNATURE_MAX, TAKEDOWN_COPY.signatureLong),
+    location: z
+      .string()
+      .trim()
+      .min(1, TAKEDOWN_COPY.location)
+      .max(LOCATION_MAX, TAKEDOWN_COPY.locationLong),
+    description: z.string().max(DESCRIPTION_MAX, TAKEDOWN_COPY.descriptionLong),
+    // Round 37 #59g: who posted it, when the requester knows. A handle's
+    // shape, with its "@" and case forgiven; one nobody holds is kept as
+    // written, since the requester may have it slightly wrong. Absent when
+    // the field is left empty; the form sends nothing then.
+    posterUsername: usernameSchema().optional(),
+    isAttested: z.literal(true, TAKEDOWN_COPY.attest),
+    idempotencyKey: ulidSchema,
+  });
+}
 
 /**
  * The notice a removal request's Take it down records on its audit row
@@ -72,7 +74,9 @@ export function removalRequestNotice(requestId: string): string {
   return `removal request ${requestId}`;
 }
 
-export type TakedownRequestValues = z.infer<typeof takedownRequestSchema>;
+export type TakedownRequestValues = z.infer<
+  ReturnType<typeof takedownRequestSchema>
+>;
 
 /**
  * What a pasted link points at, when it is one of ours: a shared kit

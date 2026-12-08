@@ -223,7 +223,7 @@ export function handleReviewInput() {
       queueId: ulidSchema,
       shown: shownRowSchema(),
       // The handle the row showed: a Rename takes away only that one.
-      handle: usernameSchema,
+      handle: usernameSchema(),
       action: z.literal("rename"),
       nameReason: renameReasonSchema,
     }),
@@ -310,7 +310,7 @@ export function forceRenameInput() {
     // The handle the page showed: a Rename takes away only that one. Left
     // out, the page showed the runner with none (#1406), and a runner who
     // has picked one since is renamed nothing.
-    shown: usernameSchema.optional(),
+    shown: usernameSchema().optional(),
     // Not `reason`: D8 draws Rename beside Close account, whose field is
     // `reason`, and a field's name is its id.
     nameReason: renameReasonSchema,
@@ -481,7 +481,7 @@ export function undenyDomainInput() {
  * Turnstile answer riding beside it, as Au5's request carries one.
  */
 export function takedownRequestInput() {
-  return takedownRequestSchema.extend({
+  return takedownRequestSchema().extend({
     turnstileToken: turnstileTokenSchema,
   });
 }

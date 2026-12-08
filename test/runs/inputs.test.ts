@@ -58,27 +58,27 @@ describe("manualRunInput", () => {
   it("takes a run draft with its idempotency key, and refuses one without (#1409)", () => {
     const key = newUlid();
     expect(
-      manualRunInput.parse({ ...draft, idempotencyKey: key }),
+      manualRunInput().parse({ ...draft, idempotencyKey: key }),
     ).toMatchObject({
       idempotencyKey: key,
     });
-    expect(manualRunInput.safeParse(draft).success).toBe(false);
+    expect(manualRunInput().safeParse(draft).success).toBe(false);
   });
 
   it("refuses a key that is not a ULID", () => {
     // Law 8b: the key is the UNIQUE index's other half, so a client that
     // invents its own format must not be able to widen it.
     expect(() =>
-      manualRunInput.parse({ ...draft, idempotencyKey: "not-a-ulid" }),
+      manualRunInput().parse({ ...draft, idempotencyKey: "not-a-ulid" }),
     ).toThrow();
   });
 
   it("still enforces the run contract underneath", () => {
-    expect(() => manualRunInput.parse({ ...draft, durationS: 0 })).toThrow();
+    expect(() => manualRunInput().parse({ ...draft, durationS: 0 })).toThrow();
   });
 
   it("drops moving time and a climb, which only a file can say (D-111)", () => {
-    const parsed = manualRunInput.parse({
+    const parsed = manualRunInput().parse({
       ...draft,
       idempotencyKey: newUlid(),
       movingS: 1700,
@@ -157,7 +157,8 @@ describe("a typed start is not in the future (SA-M31)", () => {
   });
 
   function startIssues(
-    schema: typeof manualRunInput | typeof retimeRunInput,
+    schema:
+      ReturnType<typeof manualRunInput> | ReturnType<typeof retimeRunInput>,
     startedAt: number,
   ) {
     vi.spyOn(Date, "now").mockReturnValue(NOW * 1000);
@@ -170,7 +171,7 @@ describe("a typed start is not in the future (SA-M31)", () => {
   }
 
   it("takes a start up to a day past the clock, and refuses one after", () => {
-    for (const schema of [manualRunInput, retimeRunInput]) {
+    for (const schema of [manualRunInput(), retimeRunInput()]) {
       expect(startIssues(schema, NOW)).toStrictEqual([]);
       expect(startIssues(schema, NOW + MAX_START_AHEAD_SECONDS)).toStrictEqual(
         [],
@@ -190,7 +191,7 @@ describe("retimeRunInput: no zone", () => {
   it("drops a zone an older card still sends", () => {
     const runId = newUlid();
     expect(
-      retimeRunInput.parse({
+      retimeRunInput().parse({
         runId,
         startedAt: 1,
         timeZone: "Pacific/Kiritimati",
@@ -203,17 +204,17 @@ describe("retimeRunInput", () => {
   it("takes the new start itself, in whole seconds, never a shift", () => {
     const runId = newUlid();
     expect(
-      retimeRunInput.parse({ runId, startedAt: 1_755_000_000 }).startedAt,
+      retimeRunInput().parse({ runId, startedAt: 1_755_000_000 }).startedAt,
     ).toBe(1_755_000_000);
     // A run's start, as runDraftSchema takes it: positive.
-    expect(retimeRunInput.parse({ runId, startedAt: 1 }).startedAt).toBe(1);
-    expect(retimeRunInput.safeParse({ runId, startedAt: 0 }).success).toBe(
+    expect(retimeRunInput().parse({ runId, startedAt: 1 }).startedAt).toBe(1);
+    expect(retimeRunInput().safeParse({ runId, startedAt: 0 }).success).toBe(
       false,
     );
-    expect(retimeRunInput.safeParse({ runId, startedAt: 1.5 }).success).toBe(
+    expect(retimeRunInput().safeParse({ runId, startedAt: 1.5 }).success).toBe(
       false,
     );
-    expect(retimeRunInput.safeParse({ runId, shiftS: 600 }).success).toBe(
+    expect(retimeRunInput().safeParse({ runId, shiftS: 600 }).success).toBe(
       false,
     );
   });

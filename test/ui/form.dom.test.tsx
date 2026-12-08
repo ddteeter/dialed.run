@@ -3111,16 +3111,18 @@ describe("the status sentence goes on the next input after a failure (R-179)", (
   });
 });
 
-const handleSchema = z.object({
-  username: usernameSchema,
-  name: z.string().min(1, "Give it a name."),
-});
+function handleSchema() {
+  return z.object({
+    username: usernameSchema(),
+    name: z.string().min(1, "Give it a name."),
+  });
+}
 
 function HandleHarness() {
   const [username, setUsername] = useState("");
   const [name, setName] = useState("");
   const form = useFormSubmit({
-    schema: handleSchema,
+    schema: handleSchema(),
     action: () => Promise.resolve(),
     successMessage: "Saved.",
     labels: { username: "Username", name: "Name" },

@@ -30,7 +30,7 @@ export interface Home {
 
 export async function saveHome(userId: string, home: Home): Promise<void> {
   const found = { address: home.cityLabel, lat: home.lat, lng: home.lng };
-  const data = placeInput.parse({
+  const data = placeInput().parse({
     ...home,
     stamp: await placeStampsFromEnv().stamp(found),
   });

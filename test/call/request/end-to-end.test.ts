@@ -84,7 +84,7 @@ interface Outing {
 One run as a runner logs it: the run, its weather, the kit, the verdict.
 */
 async function logged(userId: string, outing: Outing): Promise<void> {
-  const draft = runDraftSchema.parse({
+  const draft = runDraftSchema().parse({
     startedAt: FIRST_RUN + outing.day * DAY,
     durationS: 1800,
     distanceM: 8000,

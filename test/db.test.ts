@@ -78,7 +78,7 @@ describe("contracts", () => {
   });
 
   it("parses a run draft and defaults indoor to false", () => {
-    const draft = runDraftSchema.parse({
+    const draft = runDraftSchema().parse({
       startedAt: 1_757_000_000,
       durationS: 1800,
       distanceM: 5000,

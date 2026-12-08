@@ -93,13 +93,13 @@ interface CountLine {
 
 function matchLine(group: PickerGroup): CountLine {
   return dotted(
-    uiGroupLabels[group.group],
+    uiGroupLabels()[group.group],
     `${String(group.matchCount)} of ${String(group.items.length)} match`,
   );
 }
 
 function totalLine(group: PickerGroup): CountLine {
-  return dotted(uiGroupLabels[group.group], String(group.items.length));
+  return dotted(uiGroupLabels()[group.group], String(group.items.length));
 }
 
 /**
@@ -461,7 +461,7 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
         <button
           type="button"
           aria-haspopup={props.opens}
-          aria-label={`All ${uiGroupLabels[group.group]}`}
+          aria-label={`All ${uiGroupLabels()[group.group]}`}
           onClick={() => {
             props.onOpen(group.group);
           }}
@@ -514,7 +514,7 @@ function CategoryChip({
   opens: "dialog" | undefined;
   onOpen: (group: UiGroup) => void;
 }>): JSX.Element {
-  const label = uiGroupLabels[group.group];
+  const label = uiGroupLabels()[group.group];
   const isHolding = picked > 0;
   return (
     <button
@@ -670,7 +670,7 @@ export function KitSheet({
     <Sheet
       open={group !== undefined}
       onClose={onClose}
-      label={group === undefined ? "Pick" : uiGroupLabels[group.group]}
+      label={group === undefined ? "Pick" : uiGroupLabels()[group.group]}
     >
       {group === undefined ? undefined : (
         // Keyed by the group, so opening a second category starts its own
@@ -763,7 +763,7 @@ function PickBody({
   const [isFiltered, setIsFiltered] = useState(
     conditions !== undefined && group.matchCount > 0,
   );
-  const label = uiGroupLabels[group.group];
+  const label = uiGroupLabels()[group.group];
   const needle = query.toLowerCase();
   const shownHere: Shown = isFiltered ? matchingOnly : everything;
   // Brand and name as the row reads them, so a piece with no brand is

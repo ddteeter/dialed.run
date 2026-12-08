@@ -35,7 +35,7 @@ export function ForgotPassword({
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | undefined>();
   const form = useFormSubmit({
-    schema: resetRequestSchema,
+    schema: resetRequestSchema(),
     action: request,
     successMessage: "Reset link requested.",
     onSuccess: () => {

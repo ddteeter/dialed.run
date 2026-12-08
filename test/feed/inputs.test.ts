@@ -101,16 +101,18 @@ describe("attachKitInput", () => {
 describe("the coordinate inputs", () => {
   it("takes a real WGS84 pair, and refuses one outside the globe", () => {
     expect(
-      coordinatesInput.safeParse({ lat: 44.98, lng: -93.27 }).success,
+      coordinatesInput().safeParse({ lat: 44.98, lng: -93.27 }).success,
     ).toBe(true);
-    expect(coordinatesInput.safeParse({ lat: 91, lng: 0 }).success).toBe(false);
-    expect(coordinatesInput.safeParse({ lat: 0, lng: -181 }).success).toBe(
+    expect(coordinatesInput().safeParse({ lat: 91, lng: 0 }).success).toBe(
+      false,
+    );
+    expect(coordinatesInput().safeParse({ lat: 0, lng: -181 }).success).toBe(
       false,
     );
   });
 
   it("requires both coordinates where a conditions lookup needs them", () => {
-    expect(coordinatesInput.safeParse({ lat: 44.98 }).success).toBe(false);
+    expect(coordinatesInput().safeParse({ lat: 44.98 }).success).toBe(false);
   });
 });
 

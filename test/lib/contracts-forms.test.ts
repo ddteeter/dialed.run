@@ -75,31 +75,33 @@ function addressOfLength(length: number): string {
 
 describe("signInSchema", () => {
   it("takes a well-formed credential pair", () => {
-    expect(signInSchema.safeParse(signIn).success).toBe(true);
+    expect(signInSchema().safeParse(signIn).success).toBe(true);
   });
 
   it("requires both fields — an empty object is not a sign-in", () => {
     // The object literal itself: `z.object({})` accepts anything, and a
     // sign-in form that validates nothing posts empty credentials.
-    expect(signInSchema.safeParse({}).success).toBe(false);
-    expect(signInSchema.safeParse({ email: signIn.email }).success).toBe(false);
-    expect(signInSchema.safeParse({ password: signIn.password }).success).toBe(
+    expect(signInSchema().safeParse({}).success).toBe(false);
+    expect(signInSchema().safeParse({ email: signIn.email }).success).toBe(
       false,
     );
+    expect(
+      signInSchema().safeParse({ password: signIn.password }).success,
+    ).toBe(false);
   });
 
   it("names the fix when the email is missing or malformed", () => {
     expect(
-      messagesFor(signInSchema, { ...signIn, email: "" }, "email"),
+      messagesFor(signInSchema(), { ...signIn, email: "" }, "email"),
     ).toContain("Enter your email address.");
     expect(
-      messagesFor(signInSchema, { ...signIn, email: "runner@" }, "email"),
+      messagesFor(signInSchema(), { ...signIn, email: "runner@" }, "email"),
     ).toContain("That does not look like an email address.");
   });
 
   it("names the fix when the password is missing", () => {
     expect(
-      messagesFor(signInSchema, { ...signIn, password: "" }, "password"),
+      messagesFor(signInSchema(), { ...signIn, password: "" }, "password"),
     ).toStrictEqual(["Enter your password."]);
   });
 
@@ -107,12 +109,12 @@ describe("signInSchema", () => {
     expect(EMAIL_MAX_LENGTH).toBe(254);
     const longest = addressOfLength(254);
     expect(longest).toHaveLength(254);
-    expect(signInSchema.safeParse({ ...signIn, email: longest }).success).toBe(
-      true,
-    );
+    expect(
+      signInSchema().safeParse({ ...signIn, email: longest }).success,
+    ).toBe(true);
     expect(
       messagesFor(
-        signInSchema,
+        signInSchema(),
         { ...signIn, email: addressOfLength(255) },
         "email",
       ),
@@ -164,43 +166,43 @@ describe("signUpSchemaFor (the invite-only flag)", () => {
 
   it("is invite-only today (D-39)", () => {
     expect(IS_INVITE_ONLY).toBe(true);
-    expect(signUpSchema.safeParse({ ...signUp, inviteCode: "" }).success).toBe(
-      false,
-    );
+    expect(
+      signUpSchema().safeParse({ ...signUp, inviteCode: "" }).success,
+    ).toBe(false);
   });
 });
 
 describe("requestAccessSchema (Au5)", () => {
   it("takes an address and a note of up to 140 characters (round 28 #9)", () => {
     expect(
-      requestAccessSchema.parse({ email: "sam@example.com", note: "" }),
+      requestAccessSchema().parse({ email: "sam@example.com", note: "" }),
     ).toStrictEqual({ email: "sam@example.com", note: "" });
     expect(
       messagesFor(
-        requestAccessSchema,
+        requestAccessSchema(),
         { email: "sam@example.com", note: "a".repeat(141) },
         "note",
       ),
     ).toStrictEqual(["Keep the note under 140 characters."]);
     expect(
-      requestAccessSchema.safeParse({
+      requestAccessSchema().safeParse({
         email: "sam@example.com",
         note: "a".repeat(140),
       }).success,
     ).toBe(true);
     expect(
-      messagesFor(requestAccessSchema, { email: "", note: "" }, "email"),
+      messagesFor(requestAccessSchema(), { email: "", note: "" }, "email"),
     ).toContain("Enter your email address.");
   });
 
   it("takes an address of 254 characters and refuses one of 255", () => {
     expect(
-      requestAccessSchema.safeParse({ email: addressOfLength(254), note: "" })
+      requestAccessSchema().safeParse({ email: addressOfLength(254), note: "" })
         .success,
     ).toBe(true);
     expect(
       messagesFor(
-        requestAccessSchema,
+        requestAccessSchema(),
         { email: addressOfLength(255), note: "" },
         "email",
       ),
@@ -210,7 +212,7 @@ describe("requestAccessSchema (Au5)", () => {
   it("refuses an over-long address once, without checking its format", () => {
     expect(
       messagesFor(
-        requestAccessSchema,
+        requestAccessSchema(),
         { email: "a".repeat(255), note: "" },
         "email",
       ),
@@ -220,18 +222,18 @@ describe("requestAccessSchema (Au5)", () => {
 
 describe("signUpSchema", () => {
   it("takes a well-formed registration", () => {
-    expect(signUpSchema.safeParse(signUp).success).toBe(true);
+    expect(signUpSchema().safeParse(signUp).success).toBe(true);
   });
 
   it("asks for the invite code, date of birth, email and password only — the handle is O0's (round 26 #7, #20; design 134)", () => {
-    expect(signUpSchema.safeParse({}).success).toBe(false);
-    expect(Object.keys(signUpSchema.shape)).toStrictEqual([
+    expect(signUpSchema().safeParse({}).success).toBe(false);
+    expect(Object.keys(signUpSchema().shape)).toStrictEqual([
       "inviteCode",
       "birthDate",
       "email",
       "password",
     ]);
-    expect(signUpSchema.parse({ ...signUp, name: "Dee" })).toStrictEqual(
+    expect(signUpSchema().parse({ ...signUp, name: "Dee" })).toStrictEqual(
       signUp,
     );
   });
@@ -240,13 +242,13 @@ describe("signUpSchema", () => {
     expect(PASSWORD_MIN_LENGTH).toBe(10);
     expect(
       messagesFor(
-        signUpSchema,
+        signUpSchema(),
         { ...signUp, password: "a".repeat(9) },
         "password",
       ),
     ).toStrictEqual(["Use at least 10 characters."]);
     expect(
-      signUpSchema.safeParse({ ...signUp, password: "a".repeat(10) }).success,
+      signUpSchema().safeParse({ ...signUp, password: "a".repeat(10) }).success,
     ).toBe(true);
   });
 });
@@ -254,7 +256,7 @@ describe("signUpSchema", () => {
 describe("the account forms (ACC-4, ACC-7, ACC-8)", () => {
   it("ask for an address the way sign-in does", () => {
     const withPassword = { currentPassword: "x" };
-    for (const schema of [resetRequestSchema, changeEmailSchema]) {
+    for (const schema of [resetRequestSchema(), changeEmailSchema()]) {
       expect(
         messagesFor(schema, { email: "", ...withPassword }, "email"),
       ).toContain("Enter your email address.");
@@ -263,20 +265,20 @@ describe("the account forms (ACC-4, ACC-7, ACC-8)", () => {
       ).toStrictEqual(["That does not look like an email address."]);
     }
     expect(
-      resetRequestSchema.parse({ email: "dee@example.com" }),
+      resetRequestSchema().parse({ email: "dee@example.com" }),
     ).toStrictEqual({ email: "dee@example.com" });
   });
 
   it("ask for the current password before an email change (ACC-8)", () => {
     expect(
       messagesFor(
-        changeEmailSchema,
+        changeEmailSchema(),
         { email: "dee@example.com", currentPassword: "" },
         "currentPassword",
       ),
     ).toStrictEqual(["Enter your current password."]);
     expect(
-      changeEmailSchema.parse({
+      changeEmailSchema().parse({
         email: "dee@example.com",
         currentPassword: "x",
       }),
@@ -292,30 +294,30 @@ describe("the account forms (ACC-4, ACC-7, ACC-8)", () => {
 
   it("hold a new password to sign-up's floor", () => {
     expect(
-      messagesFor(newPasswordSchema, { password: "a".repeat(9) }, "password"),
+      messagesFor(newPasswordSchema(), { password: "a".repeat(9) }, "password"),
     ).toStrictEqual(["Use at least 10 characters."]);
     expect(
-      newPasswordSchema.safeParse({ password: "a".repeat(10) }).success,
+      newPasswordSchema().safeParse({ password: "a".repeat(10) }).success,
     ).toBe(true);
   });
 
   it("ask for the current password before a new one", () => {
     expect(
       messagesFor(
-        changePasswordSchema,
+        changePasswordSchema(),
         { currentPassword: "", password: "a".repeat(10) },
         "currentPassword",
       ),
     ).toStrictEqual(["Enter your current password."]);
     expect(
       messagesFor(
-        changePasswordSchema,
+        changePasswordSchema(),
         { currentPassword: "x", password: "a".repeat(9) },
         "password",
       ),
     ).toStrictEqual(["Use at least 10 characters."]);
     expect(
-      changePasswordSchema.safeParse({
+      changePasswordSchema().safeParse({
         currentPassword: "x",
         password: "a".repeat(10),
       }).success,
@@ -326,9 +328,9 @@ describe("the account forms (ACC-4, ACC-7, ACC-8)", () => {
 describe("accountDeletionInput", () => {
   it("takes the password an account has, or none from one that has none", () => {
     expect(
-      accountDeletionInput.safeParse({ currentPassword: "pw-1" }),
+      accountDeletionInput().safeParse({ currentPassword: "pw-1" }),
     ).toStrictEqual({ success: true, data: { currentPassword: "pw-1" } });
-    expect(accountDeletionInput.safeParse({})).toStrictEqual({
+    expect(accountDeletionInput().safeParse({})).toStrictEqual({
       success: true,
       data: {},
     });
@@ -336,12 +338,12 @@ describe("accountDeletionInput", () => {
 
   it("holds the password to every password field's ceiling, not a floor", () => {
     expect(
-      accountDeletionInput.safeParse({
+      accountDeletionInput().safeParse({
         currentPassword: "a".repeat(PASSWORD_MAX_LENGTH),
       }).success,
     ).toBe(true);
     expect(
-      accountDeletionInput.safeParse({
+      accountDeletionInput().safeParse({
         currentPassword: "a".repeat(PASSWORD_MAX_LENGTH + 1),
       }).success,
     ).toBe(false);
@@ -357,7 +359,7 @@ const runDraft = {
 
 describe("runDraftSchema", () => {
   it("takes a well-formed manual entry, and defaults it outdoors", () => {
-    const result = runDraftSchema.safeParse(runDraft);
+    const result = runDraftSchema().safeParse(runDraft);
     expect(result.success).toBe(true);
     expect(result.data?.indoor).toBe(false);
   });
@@ -365,11 +367,15 @@ describe("runDraftSchema", () => {
   it("asks for a start when the date was left blank, not zod's NaN text (P2a-01)", () => {
     // `datetime-local` left empty is "", which the form turns into NaN.
     expect(
-      messagesFor(runDraftSchema, { ...runDraft, startedAt: NaN }, "startedAt"),
+      messagesFor(
+        runDraftSchema(),
+        { ...runDraft, startedAt: NaN },
+        "startedAt",
+      ),
     ).toStrictEqual(["Pick when the run started."]);
     expect(
       messagesFor(
-        runDraftSchema,
+        runDraftSchema(),
         { ...runDraft, startedAt: undefined },
         "startedAt",
       ),
@@ -379,14 +385,14 @@ describe("runDraftSchema", () => {
   it("refuses a start no date can hold (SA-M31)", () => {
     expect(
       messagesFor(
-        runDraftSchema,
+        runDraftSchema(),
         { ...runDraft, startedAt: MAX_RUN_START },
         "startedAt",
       ),
     ).toStrictEqual([]);
     expect(
       messagesFor(
-        runDraftSchema,
+        runDraftSchema(),
         { ...runDraft, startedAt: MAX_RUN_START + 1 },
         "startedAt",
       ),
@@ -400,38 +406,40 @@ describe("runDraftSchema", () => {
 
   it("insists the three measurements are positive whole-ish numbers", () => {
     expect(
-      messagesFor(runDraftSchema, { ...runDraft, startedAt: 0 }, "startedAt"),
+      messagesFor(runDraftSchema(), { ...runDraft, startedAt: 0 }, "startedAt"),
     ).toStrictEqual(["Pick when the run started."]);
     expect(
-      messagesFor(runDraftSchema, { ...runDraft, durationS: 0 }, "durationS"),
+      messagesFor(runDraftSchema(), { ...runDraft, durationS: 0 }, "durationS"),
     ).toStrictEqual(["How many minutes did it take?"]);
     expect(
-      messagesFor(runDraftSchema, { ...runDraft, distanceM: 0 }, "distanceM"),
+      messagesFor(runDraftSchema(), { ...runDraft, distanceM: 0 }, "distanceM"),
     ).toStrictEqual(["How far did you go?"]);
     // Fractional seconds are a parser bug, not a run.
     expect(
-      runDraftSchema.safeParse({ ...runDraft, durationS: 1800.5 }).success,
+      runDraftSchema().safeParse({ ...runDraft, durationS: 1800.5 }).success,
     ).toBe(false);
     expect(
-      runDraftSchema.safeParse({ ...runDraft, startedAt: 1.5 }).success,
+      runDraftSchema().safeParse({ ...runDraft, startedAt: 1.5 }).success,
     ).toBe(false);
   });
 
   it("holds the title between 1 and 120 characters", () => {
     expect(
-      messagesFor(runDraftSchema, { ...runDraft, title: "" }, "title"),
+      messagesFor(runDraftSchema(), { ...runDraft, title: "" }, "title"),
     ).toStrictEqual(["Give the run a name."]);
     expect(
-      runDraftSchema.safeParse({ ...runDraft, title: "a".repeat(120) }).success,
+      runDraftSchema().safeParse({ ...runDraft, title: "a".repeat(120) })
+        .success,
     ).toBe(true);
     expect(
-      runDraftSchema.safeParse({ ...runDraft, title: "a".repeat(121) }).success,
+      runDraftSchema().safeParse({ ...runDraft, title: "a".repeat(121) })
+        .success,
     ).toBe(false);
   });
 
   it("takes the optional fields when they are given", () => {
     expect(
-      runDraftSchema.safeParse({
+      runDraftSchema().safeParse({
         ...runDraft,
         lat: 45.5,
         lng: -122.6,
@@ -446,8 +454,8 @@ describe("usernameSchema (round 26 #7)", () => {
   it("stores what was typed lowercased, without the @ or the spaces", () => {
     expect(normalizeUsername("  @Maya_Runs ")).toBe("maya_runs");
     expect(normalizeUsername("maya@runs")).toBe("maya@runs");
-    expect(usernameSchema.parse(" @Maya_Runs")).toBe("maya_runs");
-    expect(usernameInput.parse({ username: "DEE" })).toStrictEqual({
+    expect(usernameSchema().parse(" @Maya_Runs")).toBe("maya_runs");
+    expect(usernameInput().parse({ username: "DEE" })).toStrictEqual({
       username: "dee",
     });
   });
@@ -455,45 +463,45 @@ describe("usernameSchema (round 26 #7)", () => {
   it("takes 3 to 20 of a-z, 0-9 and _, at each bound", () => {
     expect(USERNAME_MIN_LENGTH).toBe(3);
     expect(USERNAME_MAX_LENGTH).toBe(20);
-    expect(usernameSchema.safeParse("abc").success).toBe(true);
-    expect(usernameSchema.safeParse("a".repeat(20)).success).toBe(true);
-    expect(usernameSchema.safeParse("r_2_d_2").success).toBe(true);
+    expect(usernameSchema().safeParse("abc").success).toBe(true);
+    expect(usernameSchema().safeParse("a".repeat(20)).success).toBe(true);
+    expect(usernameSchema().safeParse("r_2_d_2").success).toBe(true);
     const shape = ["Use 3–20 letters, numbers or _."];
     expect(
-      messagesFor(usernameInput, { username: "ab" }, "username"),
+      messagesFor(usernameInput(), { username: "ab" }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "a".repeat(21) }, "username"),
+      messagesFor(usernameInput(), { username: "a".repeat(21) }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "" }, "username"),
+      messagesFor(usernameInput(), { username: "" }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "maya.runs" }, "username"),
+      messagesFor(usernameInput(), { username: "maya.runs" }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "mayä" }, "username"),
+      messagesFor(usernameInput(), { username: "mayä" }, "username"),
     ).toStrictEqual(shape);
     // Anchored at both ends: a good run inside a bad handle is not enough.
     expect(
-      messagesFor(usernameInput, { username: "maya runs" }, "username"),
+      messagesFor(usernameInput(), { username: "maya runs" }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "-maya" }, "username"),
+      messagesFor(usernameInput(), { username: "-maya" }, "username"),
     ).toStrictEqual(shape);
     expect(
-      messagesFor(usernameInput, { username: "maya-" }, "username"),
+      messagesFor(usernameInput(), { username: "maya-" }, "username"),
     ).toStrictEqual(shape);
   });
 
   it("refuses a leading _ in its own words, and only that", () => {
     expect(
-      messagesFor(usernameInput, { username: "_maya" }, "username"),
+      messagesFor(usernameInput(), { username: "_maya" }, "username"),
     ).toStrictEqual(["Handles can't start with _."]);
-    expect(usernameSchema.safeParse("maya_").success).toBe(true);
+    expect(usernameSchema().safeParse("maya_").success).toBe(true);
     // A handle wrong in both ways reads the shape sentence alone.
     expect(
-      messagesFor(usernameInput, { username: "_m" }, "username"),
+      messagesFor(usernameInput(), { username: "_m" }, "username"),
     ).toStrictEqual(["Use 3–20 letters, numbers or _."]);
   });
 
@@ -502,9 +510,13 @@ describe("usernameSchema (round 26 #7)", () => {
   // fall back to the symbols in silence. Pinned against the schema's own
   // issues, not against the constants.
   it("says each shape refusal in words, keyed on the schema's message", () => {
-    const [shape] = messagesFor(usernameInput, { username: "ab" }, "username");
+    const [shape] = messagesFor(
+      usernameInput(),
+      { username: "ab" },
+      "username",
+    );
     const [underscore] = messagesFor(
-      usernameInput,
+      usernameInput(),
       { username: "_maya" },
       "username",
     );
@@ -552,30 +564,30 @@ describe("every password field's ceiling", () => {
     Record<string, unknown>,
     string,
   ][] = [
-    ["sign-in", signInSchema, { email }, "password"],
+    ["sign-in", signInSchema(), { email }, "password"],
     ["sign-up", signUpSchemaFor(false), signUp, "password"],
-    ["a reset's new password", newPasswordSchema, {}, "password"],
+    ["a reset's new password", newPasswordSchema(), {}, "password"],
     [
       "a change's current password",
-      changePasswordSchema,
+      changePasswordSchema(),
       { password: "a".repeat(PASSWORD_MIN_LENGTH) },
       "currentPassword",
     ],
     [
       "a change's new password",
-      changePasswordSchema,
+      changePasswordSchema(),
       { currentPassword: "a" },
       "password",
     ],
     [
       "an email change's current password",
-      changeEmailSchema,
+      changeEmailSchema(),
       { email },
       "currentPassword",
     ],
     [
       "deletion's current password",
-      accountDeletionSchema,
+      accountDeletionSchema(),
       {},
       "currentPassword",
     ],

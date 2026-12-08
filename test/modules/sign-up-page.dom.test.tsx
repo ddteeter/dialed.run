@@ -81,7 +81,7 @@ function SignUp({
     admission: () => ({ inviteCode, birthDate, turnstileToken: TOKEN }),
   });
   const { form, cause } = useAuthForm({
-    schema: signUpSchema,
+    schema: signUpSchema(),
     action: (values) => signUp(values, TOKEN),
     successMessage: "Check your email.",
     labels: SIGN_UP_LABELS,

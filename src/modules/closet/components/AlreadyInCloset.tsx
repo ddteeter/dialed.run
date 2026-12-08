@@ -249,7 +249,7 @@ function SeeAllLink({
       data-part="more"
       className="target flex w-full items-center border-t border-hairline text-body font-bold text-action"
     >
-      {`See all ${String(total)} in ${uiGroupLabels[group]}`}
+      {`See all ${String(total)} in ${uiGroupLabels()[group]}`}
     </Link>
   );
 }
@@ -279,7 +279,7 @@ export function AlreadyInCloset({
     type === undefined ? CATEGORY_PLURALS[category] : garmentTypePlurals[type];
   return (
     <RailCard
-      title={`Already in your closet · ${uiGroupLabels[group]}`}
+      title={`Already in your closet · ${uiGroupLabels()[group]}`}
       isHeading
     >
       {/* A group is absent rather than empty: closetNearby lists only a
