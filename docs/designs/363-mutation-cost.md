@@ -131,13 +131,14 @@ behaviour.
 
 ## Issues
 
-- Closes: #1341, #570, #905, #1668; #1665 when the tooling PR merges
+- Closes: #1341, #570, #905, #1668, #1703; #1665 when the tooling PR merges
   (part 2 decided, part 3 done).
   #1679 stays open for its bundle half.
 - Opens: #1701 (`nav-types.ts`, 211 min) and #1702
   (`contracts/access.ts`, 191 min), the next static costs, pinned by the
-  budget; #1703, 39 `synthetic.ts` mutants that crash the replay
-  test's collection and are never measured.
+  budget. #1703 (39 `synthetic.ts` mutants that crashed the replay
+  test's collection and were never measured) is fixed in PR 1: the
+  replay and the personas are built inside the tests.
 
 ## Open questions
 
