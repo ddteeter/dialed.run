@@ -13,17 +13,6 @@ link, Weather data provided by Visual Crossing
 status
 Most likely: Conformance top, Conformance tights, from feels like # degrees, damp, :day :month #.
 end of status
-Most likely, from
-feels like # degrees, damp,
-:day :month #
-list
-listitem, level 1, position 1, set size 2
-Conformance top
-end of listitem, level 1, position 1, set size 2
-listitem, level 1, position 2, set size 2
-Conformance tights
-end of listitem, level 1, position 2, set size 2
-end of list
 button, That’s it, Most likely, from feels like # degrees, damp, :day :month #
 button, Change, Most likely, from feels like # degrees, damp, :day :month #
 region, Or pick from the closet
