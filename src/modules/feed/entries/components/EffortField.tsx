@@ -131,9 +131,12 @@ export function EffortField({
             if (!readOnly) onPick(option);
           };
           return (
+            // The seam's 44 on the chip (Round 21 ask 4), and the radio
+            // itself as tall again over it, so the input axe measures is
+            // the target too.
             <label
               key={option}
-              className={effortChipClass(effort === option, readOnly)}
+              className={`target-seam ${effortChipClass(effort === option, readOnly)}`}
             >
               <input
                 type="radio"

@@ -2620,11 +2620,12 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       form({ entry: { effort: { chosen: "easy", watchRpe: 2 } } }),
     );
 
-    // The chip is the radio's label, drawn at 32, and the radio spans it
-    // at 44, centred on it: the radio itself is the target.
+    // The chip is the radio's label, drawn at 32 with the seam's 44
+    // (Round 21 ask 4), and the radio spans it at 44, centred on it: the
+    // radio itself is the target too.
     const easy = effortRadio("Easy");
     const chip = easy.closest("label");
-    expect(chip).not.toHaveClass("target-seam");
+    expect(chip).toHaveClass("target-seam");
     expect(chip).toHaveClass(
       "h-8",
       "rounded-pill",
