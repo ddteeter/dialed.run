@@ -6,9 +6,9 @@
 
 ## 2. Vars and secrets
 
-| name               | kind   | required | read by / written by    | without it                                                                                                                                                                                                                                      |
-| ------------------ | ------ | -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_TOKEN_SECRET` | secret | yes      | 346 · `auth/api-tokens` | No read token is made, and every token request to the API is a reported 500. Any long random string, set once before design 346's PR 3 deploys: rotating it refuses every token ever made, so a rotation is a stop-and-ask with a re-mint plan. |
+| name               | kind   | required | read by / written by    | without it                                                                                                                                                                                                                                              |
+| ------------------ | ------ | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_TOKEN_SECRET` | secret | yes      | 346 · `auth/api-tokens` | No read token is made, and every token request to the API is a reported 500. Any long random string, set once before design 346's PR 3 deploys: rotating it refuses every token ever made, so a rotation is a stop-and-ask with a re-mint plan (#1723). |
 
 ## 7. Abuse controls at the zone
 
