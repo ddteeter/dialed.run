@@ -636,7 +636,13 @@ jobs:
   smoke:
     name: Smoke-test the new version in production
     needs: [deploy]
-    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    # `deploy` runs whatever the card assets' result, and a job's default
+    # success() reads every job upstream of it, not only `deploy`. So this
+    # asks for `deploy` alone, or a failed assets build skips the smoke
+    # test and `promote` takes a good version out again.
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      vars.DEPLOY_ENABLED == 'true' && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
@@ -820,12 +826,15 @@ jobs:
         run: npm ci
 
       # uv at a pinned version, where scripts/card-fonts.ts looks for it;
-      # the script pins fontTools.
+      # the script pins fontTools. The runner's image points pipx's apps at
+      # /opt/pipx_bin, which the script doesn't search, so this install
+      # puts them in ~/.local/bin, and the step fails here if uvx isn't
+      # there.
       - name: Install uv
         if: steps.uploaded.outputs.cache-hit != 'true'
         run: |
-          pipx install uv==0.11.7
-          sudo ln -sf "$HOME/.local/bin/uvx" /usr/local/bin/uvx
+          PIPX_BIN_DIR="$HOME/.local/bin" pipx install uv==0.11.7
+          "$HOME/.local/bin/uvx" --version
 
       # The table the build writes must be the one committed, or the
       # slices uploaded would not be the ones the Worker reads by.
