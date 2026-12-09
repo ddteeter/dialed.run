@@ -164,7 +164,7 @@ describe("the count below the threshold", () => {
 });
 
 describe("the screen's words", () => {
-  it("are Rounds 62, 63 and 69's and the owner's, typed in sentence case for the captions", () => {
+  it("are Rounds 62, 63, 69 and 71's and the owner's, typed in sentence case for the captions", () => {
     expect(SCREEN_WORDS).toStrictEqual({
       noForecast: "No forecast",
       noForecastBody:
@@ -180,14 +180,15 @@ describe("the screen's words", () => {
       title: "The Call",
       effort: "Effort",
       logRun: "Log a run",
-      sheetTitle: "When?",
+      sheetTitle: "When",
       day: "Day",
       time: "Time",
       now: "Now",
       usual: "Usual",
       otherTime: "Other time",
-      notSet: "Not set",
-      makeCall: "Make the call",
+      todayOnly: "Today only",
+      pick: "Pick",
+      showHour: "Show this hour",
     });
   });
 
