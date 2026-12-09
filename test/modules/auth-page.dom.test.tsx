@@ -657,6 +657,13 @@ describe("Au6 · a refusal Google's round trip brought back", () => {
     ).toBeNull();
   });
 
+  it("says an address with no account as NOT LOGGED IN on Au1, where Au2 says NOT CREATED (round 28 #9, Design 421)", async () => {
+    await logIn({ returnedError: "signup_disabled" });
+    expect(part("control-failure")).toHaveTextContent(
+      "Not logged inNo account uses that Google address. Create one first.",
+    );
+  });
+
   it("shows the band for any code but the runner's own cancel", async () => {
     await logIn({ returnedError: "invalid_code" });
     const band = part("control-failure");

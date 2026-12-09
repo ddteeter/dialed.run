@@ -537,10 +537,10 @@ describe("Au2 · Google in the invite stage", () => {
     expect(part("control-failure")).toBeNull();
   });
 
-  it("tells a Google address with no account where accounts are made, as NOT LOGGED IN (round 28 #9)", async () => {
+  it("tells a Google address with no account where accounts are made, as NOT CREATED (round 28 #9, Design 421)", async () => {
     await signUpPage({ returnedError: "signup_disabled" });
     const band = part("control-failure");
-    expect(band).toHaveTextContent("Not logged in");
+    expect(band).toHaveTextContent(/^Not created/u);
     expect(band).toHaveTextContent(AUTH_COPY.googleNoAccount);
     // R55·177: the page's own cross-link is the way, never the band's.
     expect(within(band ?? document.body).queryByRole("link")).toBeNull();

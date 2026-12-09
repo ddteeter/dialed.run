@@ -14,6 +14,7 @@ import {
   AUTH_KICKER,
   AccessRefused,
   GOOGLE_NOT_LINKED,
+  SIGNUP_DISABLED,
   GOOGLE_REFUSALS,
   NOT_CREATED,
   type AuthBand,
@@ -57,6 +58,15 @@ const FAILED: AuthBand = {
 };
 
 /**
+ * The returned refusals whose kicker follows the page rather than the
+ * refusal: NOT LOGGED IN on Au1, NOT CREATED on Au2.
+ */
+const PAGE_KICKED: ReadonlySet<string | undefined> = new Set([
+  GOOGLE_NOT_LINKED,
+  SIGNUP_DISABLED,
+]);
+
+/**
  * The band for a failure Google's round trip brought back, rather than one
  * this page saw happen. Same kicker, same sentence — the runner cannot
  * tell the two apart and should not have to — except for round 28 #9's
@@ -70,8 +80,9 @@ function returnedFailure(
 ): AuthBand {
   const band = GOOGLE_REFUSALS.get(error) ?? FAILED;
   // R60·324: the password account's kicker follows the page, NOT CREATED
-  // on Au2, where the press was to make an account.
-  return isSignUp && error === GOOGLE_NOT_LINKED
+  // on Au2, where the press was to make an account; and so does an address
+  // with no account (round 28 #9; Design 421, owner, 2026-12-09).
+  return isSignUp && PAGE_KICKED.has(error)
     ? { ...band, kicker: NOT_CREATED }
     : onThePage(band, isSignUp);
 }
