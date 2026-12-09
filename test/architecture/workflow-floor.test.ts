@@ -822,9 +822,67 @@ describe("the deploy (SA-L10)", () => {
     expect(build).toContain(
       "git diff --exit-code -- src/modules/ops/public-web/og/card-faces.json",
     );
-    expect(stepText(job("card-assets-build"), "Install uv")).toMatch(
-      /pipx install uv==\d+\.\d+\.\d+/u,
+    const uv = stepText(job("card-assets-build"), "Install uv");
+    // #1720: the runner's image sends pipx's apps to /opt/pipx_bin, which
+    // the script does not search.
+    expect(uv).toMatch(
+      /PIPX_BIN_DIR="\$HOME\/\.local\/bin" pipx install uv==\d+\.\d+\.\d+/u,
     );
+    expect(uv).toContain('"$HOME/.local/bin/uvx" --version');
+    expect(uv).not.toContain("sudo");
+  });
+
+  // A job's `if:`, its continuation lines joined, comments dropped.
+  const conditionOf = (name: string): string => {
+    const lines = codeOf(job(name)).split("\n");
+    const start = lines.findIndex((line) => line.startsWith("    if:"));
+    const continued = lines
+      .slice(start + 1)
+      .findIndex((line) => !line.startsWith(" ".repeat(6)));
+    return lines
+      .slice(start, start + 1 + Math.max(continued, 0))
+      .map((line) => line.trim())
+      .join(" ");
+  };
+  const needsOf = (name: string): string[] =>
+    (
+      codeOf(job(name))
+        .split("\n")
+        .find((line) => line.startsWith("    needs:")) ?? ""
+    )
+      .replace("    needs:", "")
+      .replaceAll(/[[\]\s]/gu, "")
+      .split(",")
+      .filter((need) => need !== "");
+  const upstreamOf = (name: string): string[] => {
+    const seen = new Set<string>();
+    const queue = needsOf(name);
+    for (let need = queue.shift(); need !== undefined; need = queue.shift()) {
+      if (seen.has(need)) continue;
+      seen.add(need);
+      queue.push(...needsOf(need));
+    }
+    return [...seen];
+  };
+
+  it("lets nothing after the deploy wait on the card assets' success (#1720)", () => {
+    // A job's default success() reads every job upstream of it. Only the
+    // upload may skip when the assets' build fails; every other job past
+    // it says what it waits for, or a failed build rolls a deploy back.
+    const downstream = jobNames().filter(
+      (name) =>
+        name !== "card-assets-upload" &&
+        upstreamOf(name).includes("card-assets-build"),
+    );
+    expect(downstream.toSorted(byName)).toStrictEqual([
+      "deploy",
+      "promote",
+      "smoke",
+    ]);
+    for (const name of downstream) {
+      expect(conditionOf(name)).toContain("!cancelled()");
+    }
+    expect(conditionOf("smoke")).toContain("needs.deploy.result == 'success'");
   });
 
   it("gives dialed-static's token to one step, which runs only the aws CLI, after the check", () => {
