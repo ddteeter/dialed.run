@@ -1086,55 +1086,23 @@ listitem, level 2, position 1, set size 5
 strong
 What:
 end of strong
-the
-cities
-Find
-offers
-when
-you
-type
-where
-you
-run:
-each
-city's
-name
-and
-other
-names,
-region,
-country,
-coordinates
-and
-population.
+the cities Find offers when you type where you run: each city's name and other names, region, country, coordinates and population.
 end of listitem, level 2, position 1, set size 5
 listitem, level 2, position 2, set size 5
 strong
 Where:
 end of strong
-loaded
-into
-our
-weather
-database
-by
+loaded into our weather database by
 code
 scripts/load-cities.ts
 end of code
-(##);
-not
-copied
-into
-this
-repository.
+(##); not copied into this repository.
 end of listitem, level 2, position 2, set size 5
 listitem, level 2, position 3, set size 5
 strong
 Source:
 end of strong
-GeoNames,
-https://www.geonames.org/:
-the
+GeoNames, https://www.geonames.org/: the
 code
 cities#
 end of code
@@ -1146,59 +1114,19 @@ and
 code
 countryInfo
 end of code
-files
-from
-https://download.geonames.org/export/dump/.
+files from https://download.geonames.org/export/dump/.
 end of listitem, level 2, position 3, set size 5
 listitem, level 2, position 4, set size 5
 strong
 Licence:
 end of strong
-Creative
-Commons
-Attribution
-#.#
-International
-(CC
-BY
-#.#),
-https://creativecommons.org/licenses/by/#.#/.
+Creative Commons Attribution #.# International (CC BY #.#), https://creativecommons.org/licenses/by/#.#/.
 end of listitem, level 2, position 4, set size 5
 listitem, level 2, position 5, set size 5
 strong
 Changes:
 end of strong
-of
-each
-city's
-other
-names,
-only
-those
-in
-the
-Latin
-alphabet
-are
-kept;
-names
-are
-matched
-without
-regard
-to
-accents
-or
-case;
-a
-US
-state
-is
-shown
-by
-its
-postal
-code.
+of each city's other names, only those in the Latin alphabet are kept; names are matched without regard to accents or case; a US state is shown by its postal code.
 end of listitem, level 2, position 5, set size 5
 end of list
 end of listitem, level 1, position 5, set size 7
@@ -1209,40 +1137,152 @@ listitem, level 2, position 1, set size 6
 strong
 What:
 end of strong
-Noto
-Sans
-faces,
-which
-a
-share
-card
-draws
-text
-in
-when
-it
-is
-in
-a
-script
-our
-own
-fonts
-lack
-(Japanese,
-Korean,
-Chinese,
-Arabic,
-Hebrew,
-the
-scripts
-of
-India
-and
-South-East
-Asia,
-and
-others),
-and
-symbols.
+Noto Sans faces, which a share card draws text in when it is in a script our own fonts lack (Japanese, Korean, Chinese, Arabic, Hebrew, the scripts of India and South-East Asia, and others), and symbols.
 end of listitem, level 2, position 1, set size 6
+listitem, level 2, position 2, set size 6
+strong
+Where:
+end of strong
+cut into small pieces by
+code
+scripts/card-fonts.ts
+end of code
+and kept in our own storage, read only when a card is drawn (##). Three pieces cut to a few characters each are test fixtures, in
+code
+test/fixtures/card-fonts/
+end of code
+.
+end of listitem, level 2, position 2, set size 6
+listitem, level 2, position 3, set size 6
+strong
+Source:
+end of strong
+the Noto project: https://github.com/notofonts/notofonts.github.io (commit
+code
+bfc#afe#bc#a#d#a#e#a#
+end of code
+)
+and Noto Sans CJK, https://github.com/notofonts/noto-cjk (tag
+code
+Sans#.#
+end of code
+).
+end of listitem, level 2, position 3, set size 6
+listitem, level 2, position 4, set size 6
+strong
+Copyright:
+end of strong
+© #–# The Noto Project Authors (https://github.com/notofonts); Noto Sans Math © # Google LLC; Noto Sans CJK © #–# Adobe (http://www.adobe.com/).
+end of listitem, level 2, position 4, set size 6
+listitem, level 2, position 5, set size 6
+strong
+Licence:
+end of strong
+SIL Open Font License, Version #.#, https://openfontlicense.org/.
+end of listitem, level 2, position 5, set size 6
+listitem, level 2, position 6, set size 6
+strong
+Changes:
+end of strong
+each face is cut into pieces of up to a thousand characters, with its hinting removed, and saved as WOFF. The pieces keep their fonts' names, and no Reserved Font Name is used.
+end of listitem, level 2, position 6, set size 6
+end of list
+end of listitem, level 1, position 6, set size 7
+listitem, level 1, position 7, set size 7
+heading, Emoji on share cards, level 3
+list
+listitem, level 2, position 1, set size 6
+strong
+What:
+end of strong
+the emoji images a share card draws an emoji with.
+end of listitem, level 2, position 1, set size 6
+listitem, level 2, position 2, set size 6
+strong
+Where:
+end of strong
+copied by
+code
+scripts/card-fonts.ts
+end of code
+into our own storage, read only when a card is drawn (##). One image, the runner, is a test fixture,
+code
+test/fixtures/card-fonts/emoji_u#f#c#.svg
+end of code
+.
+end of listitem, level 2, position 2, set size 6
+listitem, level 2, position 3, set size 6
+strong
+Source:
+end of strong
+Noto Emoji, https://github.com/googlefonts/noto-emoji (tag
+code
+v#-#-#-unicode#_#
+end of code
+):
+the images in
+code
+#D/svg
+end of code
+,
+and the flags in
+code
+third_party/region-flags/waved-svg
+end of code
+.
+end of listitem, level 2, position 3, set size 6
+listitem, level 2, position 4, set size 6
+strong
+Copyright:
+end of strong
+© # Google, Inc. The flags are in the public domain or otherwise exempt from copyright, as the project's
+code
+third_party/region-flags/LICENSE
+end of code
+says.
+end of listitem, level 2, position 4, set size 6
+listitem, level 2, position 5, set size 6
+strong
+Licence:
+end of strong
+Apache License, Version #.#, https://www.apache.org/licenses/LICENSE-#.#.
+end of listitem, level 2, position 5, set size 6
+listitem, level 2, position 6, set size 6
+strong
+Changes:
+end of strong
+none; the images are copied as they are.
+end of listitem, level 2, position 6, set size 6
+end of list
+end of listitem, level 1, position 7, set size 7
+end of list
+end of region, Third-party notices
+region, Tools we build with
+heading, Tools we build with, level 2
+# packages
+paragraph
+We build and test dialed.run with these. None of them ships in the app, so each is credited by name and licence.
+end of paragraph
+list
+listitem, level 1, position 1, set size 3
+link, @cloudflare/vite-plugin
+#.#.#
+MIT
+end of listitem, level 1, position 1, set size 3
+listitem, level 1, position 2, set size 3
+link, @cloudflare/vitest-pool-workers
+#.#.#
+MIT
+end of listitem, level 1, position 2, set size 3
+listitem, level 1, position 3, set size 3
+link, @eslint/js
+#.#.#
+MIT
+end of listitem, level 1, position 3, set size 3
+end of list
+button, Show all #, Tools we build with
+end of region, Tools we build with
+end of article
+end of main
+status
+end of document
