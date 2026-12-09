@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { BelledLayout } from "../../src/modules/notifications/components/BelledLayout";
 import { PhoneBell } from "../../src/ui";
+import { drawnText } from "./spoken-text";
 
 /**
  * `Layout` with the bell already in its slot — the wiring seven routes
@@ -49,7 +50,7 @@ describe("BelledLayout", () => {
 
     // The top bar's, and the screen's seat on the phone (Design 169.1).
     expect(bells()).toHaveLength(2);
-    for (const bell of bells()) expect(bell).toHaveTextContent(/^3$/u);
+    for (const bell of bells()) expect(drawnText(bell)).toBe("3");
   });
 
   it("gives the dot when only unread rows are waiting", async () => {

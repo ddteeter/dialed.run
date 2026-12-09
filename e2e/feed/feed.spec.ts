@@ -32,6 +32,7 @@ import { storageStateFor } from "../support/accounts";
 import { expect, test } from "../support/a11y";
 import { DESK, PHONE, bar, launcher } from "../support/bars";
 import { hydrated } from "../support/demo";
+import { drawnTextsOf } from "../support/drawn-text";
 import { withLocalDb } from "../support/local-db";
 import { putSamplePhotos } from "../support/media";
 import { RUNNER_PLACE, seedFollowedPost } from "./followed-runner";
@@ -120,7 +121,12 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
     await expect(
       ownCard.locator('a[href^="/feed/entry/"]'),
     ).toHaveAccessibleName(/Under review, other runners can't see this/u);
-    await expect(ownCard.getByText(/· You$/u)).toBeVisible();
+    // "· You" drawn after its time, the dot said as a comma (#1639 A10).
+    const you = ownCard.getByText(/You$/u);
+    await expect(you).toBeVisible();
+    expect(await drawnTextsOf(you)).toEqual([
+      expect.stringMatching(/\u{A0}· You$/u),
+    ]);
     await expect(ownCard.getByText("1 / 2")).toBeVisible();
 
     // G's Recent entries (R55·210): the link names the run's day, and

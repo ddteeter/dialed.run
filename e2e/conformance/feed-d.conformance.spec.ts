@@ -3,6 +3,7 @@ import { expect, test } from "../support/a11y";
 import { nowSeconds } from "../../src/lib/now";
 import { storageStateFor } from "../support/accounts";
 import { PHONE } from "../support/bars";
+import { putSamplePhotos } from "../support/media";
 import {
   cellsOf,
   fillOf,
@@ -187,8 +188,11 @@ test("D for someone else's entry with two photos: the row is a region a keyboard
     feelsLikeC: 8,
     verdict: 0,
   });
-  await seedPhoto(rows, entryId);
-  await seedPhoto(rows, entryId);
+  // In storage too, so each photo loads and says its place.
+  await putSamplePhotos([
+    await seedPhoto(rows, entryId),
+    await seedPhoto(rows, entryId),
+  ]);
 
   try {
     await page.setViewportSize(PHONE);

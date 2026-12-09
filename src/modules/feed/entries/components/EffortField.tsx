@@ -35,7 +35,7 @@ const SOURCE_ID = "verdict-effort-source";
 
 /**
  * An effort chip, drawn as A3's chips are (round 21, ask 4: drawn at 32,
- * hit at 44 through `target-seam`), centred in its cell. Chosen, it is the
+ * hit at 44), centred in its cell. Chosen, it is the
  * ink fill, with the ink tint on press until the receipt makes it
  * read-only. The focus ring is the chip's, since the radio inside it holds
  * focus, as the verdict row's cells do.
@@ -50,11 +50,14 @@ const EFFORT_CHIP_CLASS = {
 } as const;
 
 /**
- * The radio, filling its chip, so a pointer aimed at the chip lands on the
- * control (`VERDICT_RADIO`'s reason).
+ * The radio, across its chip and six pixels proud of it above and below,
+ * so a pointer aimed at the chip lands on the control (`VERDICT_RADIO`'s
+ * reason) and the control itself is the 44 target: the seam that
+ * `target-seam` draws for a chip that is its own control, here drawn by
+ * the radio, since a label's `::before` is not the radio's own box.
  */
 const EFFORT_RADIO =
-  "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0";
+  "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
 
 function effortChipClass(isChosen: boolean, isReadOnly: boolean): string {
   if (!isChosen) return EFFORT_CHIP_CLASS.resting;
@@ -130,7 +133,7 @@ export function EffortField({
           return (
             <label
               key={option}
-              className={`target-seam ${effortChipClass(effort === option, readOnly)}`}
+              className={effortChipClass(effort === option, readOnly)}
             >
               <input
                 type="radio"

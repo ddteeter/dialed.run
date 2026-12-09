@@ -2508,6 +2508,10 @@ describe("AttachKit: the conditions filter chip (D2-04, N1-17, D2-05)", () => {
     const chip = screen.getByRole("button", {
       name: "feels like 37 degrees, damp, matches conditions",
     });
+    // Named by what it draws, said in words, so the name starts as the
+    // chip reads (WCAG 2.5.3): no label over it.
+    expect(chip).not.toHaveAttribute("aria-label");
+    expect(drawnText(chip)).toBe("feels 37° damp");
     // A pill sized to its words, hit at 44 by the seam.
     expect(chip).toHaveClass("target-seam", "h-8", "rounded-pill");
     expect(chip).not.toHaveClass("target");

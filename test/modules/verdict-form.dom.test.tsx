@@ -2620,11 +2620,12 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       form({ entry: { effort: { chosen: "easy", watchRpe: 2 } } }),
     );
 
-    // The chip is the radio's label, and the radio fills it.
+    // The chip is the radio's label, drawn at 32, and the radio spans it
+    // at 44, centred on it: the radio itself is the target.
     const easy = effortRadio("Easy");
     const chip = easy.closest("label");
+    expect(chip).not.toHaveClass("target-seam");
     expect(chip).toHaveClass(
-      "target-seam",
       "h-8",
       "rounded-pill",
       "justify-center",
@@ -2633,7 +2634,15 @@ describe("VerdictForm: effort from the watch (G5)", () => {
       "text-ground",
       ...INK_HOVER_CLASS.split(" "),
     );
-    expect(easy).toHaveClass("absolute", "inset-0", "opacity-0");
+    expect(easy).toHaveClass(
+      "absolute",
+      "inset-x-0",
+      "top-1/2",
+      "h-target",
+      "w-full",
+      "-translate-y-1/2",
+      "opacity-0",
+    );
     expect(easy).toHaveAttribute("name", "effort");
     expect(easy).toHaveAttribute("value", "easy");
     expect(chip?.querySelector("svg")).toBeNull();

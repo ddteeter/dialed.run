@@ -46,6 +46,7 @@ import type { Seeded } from "../conformance/logging-fixtures";
 import { storageStateFor } from "../support/accounts";
 import { expect, test } from "../support/a11y";
 import { PHONE } from "../support/bars";
+import { drawnTextsOf } from "../support/drawn-text";
 
 test.use({ storageState: storageStateFor("run-logging") });
 
@@ -381,11 +382,12 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
     });
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
-    await expect(
-      page.getByText(
-        "Suggestion comes with the weather · usually under a minute.",
-      ),
-    ).toBeVisible();
+    // Drawn with its dot, which is said as a comma (#1639 A9).
+    const waiting = page.getByText(/^Suggestion comes with the weather/u);
+    await expect(waiting).toBeVisible();
+    expect(await drawnTextsOf(waiting)).toEqual([
+      "Suggestion comes with the weather · usually under a minute.",
+    ]);
     // The reading arrives as the attach would leave it; A2's poll finds it.
     observations.push(
       await seedObservation(Math.floor(startedAt / 3600), {

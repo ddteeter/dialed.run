@@ -174,12 +174,10 @@ const FILTER_OFF_CLASS =
 
 function FilterChip({
   isOn,
-  label,
   onToggle,
   children,
 }: Readonly<{
   isOn: boolean;
-  label?: string | undefined;
   onToggle: () => void;
   children: ReactNode;
 }>): JSX.Element {
@@ -187,7 +185,6 @@ function FilterChip({
     <button
       type="button"
       aria-pressed={isOn}
-      aria-label={label}
       onClick={onToggle}
       className={isOn ? FILTER_ON_CLASS : FILTER_OFF_CLASS}
     >
@@ -357,15 +354,19 @@ export function KitList({
         <div className="flex flex-wrap items-center gap-2">
           <FilterChip
             isOn={isFiltered}
-            // The drawn conditions first, then what the chip does, in
-            // the words the sheet's own chip uses.
-            label={`${conditionsWords(conditions, units).said}, matches conditions`}
             onToggle={() => {
               onFilter(!isFiltered);
               onStatus(showingLine(!isFiltered));
             }}
           >
-            {conditionsWords(conditions, units).shown}
+            {/* The drawn conditions, said in words, then what the chip
+                does, in the words the sheet's own chip uses. Named by
+                its content, so the name starts as the chip reads
+                (WCAG 2.5.3). */}
+            <Spoken
+              shown={conditionsWords(conditions, units).shown}
+              said={`${conditionsWords(conditions, units).said}, matches conditions`}
+            />
           </FilterChip>
           <Mono step="xs" className="text-muted">
             {showingLine(isFiltered)}
