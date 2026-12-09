@@ -21,7 +21,7 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 button, Log a run
 end of banner
@@ -36,9 +36,10 @@ paragraph
 # Following
 # Followers
 end of paragraph
-heading, Next, level 2
+heading, Next step, level 2
 Next
-end of heading, Next, level 2
+step
+end of heading, Next step, level 2
 paragraph
 Your last run has no kit yet. Add what you wore, and your closet starts learning what works.
 end of paragraph

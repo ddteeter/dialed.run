@@ -48,7 +48,10 @@ export function RetractEntry({
       className={`${COLUMN} flex flex-col items-start px-5 pt-4 pb-8 wide:px-0`}
     >
       <div className="flex w-full flex-col items-start gap-1 border-t border-hairline pt-4">
-        <Mono step="xs" className="text-muted">
+        {/* Drawn, not heard: alone between two controls it was a
+            one-word fragment, and the button already says "this entry"
+            (#1633 A16). */}
+        <Mono step="xs" className="text-muted" isUnheard>
           Yours
         </Mono>
         <ConfirmLink
@@ -80,6 +83,12 @@ export interface DeletePhotoProps {
   */
   index: number;
   deletePhoto: (input: { data: { photoId: string } }) => Promise<unknown>;
+  /**
+   * Once the photo is gone, before the page reloads without it: the host
+   * says "Photo deleted." in the screen's own region and moves focus, since
+   * the sheet's region leaves with its photo (#1633 A3).
+   */
+  onDeleted: () => void;
 }
 
 /**
@@ -122,11 +131,13 @@ export function DeletePhoto(props: Readonly<DeletePhotoProps>): JSX.Element {
  * The open sheet and its action, mounted only while asking: a fresh
  * action each time, so a failure from a sheet already closed is never on
  * the next one, and its status region is on the page only while there is
- * something to say (rule 08).
+ * something to say (rule 08). It says a failure only: the success leaves
+ * with the photo, so the host says it (`onDeleted`).
  */
 function AskToDeletePhoto({
   photoKey,
   deletePhoto,
+  onDeleted,
   heading,
   onDone,
 }: Readonly<DeletePhotoProps & { heading: string; onDone: () => void }>) {
@@ -135,6 +146,7 @@ function AskToDeletePhoto({
     kicker: PHOTO_STILL_ON,
     action: async () => {
       await deletePhoto({ data: { photoId: entryPhotoIdOf(photoKey) } });
+      onDeleted();
       await router.invalidate();
       onDone();
     },

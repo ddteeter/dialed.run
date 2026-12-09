@@ -166,7 +166,7 @@ describe("ChangePieces: the page", () => {
     expect(screen.getByRole("status").textContent).toBe("");
     expect(
       screen.getByRole("button", {
-        name: "feels 36° damp, matches conditions",
+        name: "feels like 36 degrees, damp, matches conditions",
       }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
@@ -542,7 +542,7 @@ describe("ChangePieces: saving", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "feels 36° damp, matches conditions",
+        name: "feels like 36 degrees, damp, matches conditions",
       }),
     );
 

@@ -21,18 +21,22 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 button, Log a run
 end of banner
 main
-heading, Run, level 1
-:day :month #, #:# UTC, By hand
+heading, Run, :day :month #, level 1
+Run, :day :month #
+end of heading, Run, :day :month #, level 1
+:day :month #, #:# UTC, entered by hand
 paragraph
 #.# miles
 # minutes # seconds per mile
 end of paragraph
+heading, Conditions, level 2
 Conditions
+end of heading, Conditions, level 2
 paragraph
 No place on this run, so no weather came.
 end of paragraph
@@ -40,7 +44,9 @@ button, Set conditions, has popup dialog
 Set conditions
 end of button, Set conditions, has popup dialog
 link, Add where you run
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 paragraph
 No kit yet. Without one, this run can’t teach your closet anything.
 end of paragraph

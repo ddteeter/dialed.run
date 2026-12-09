@@ -19,7 +19,9 @@ import type { JSX, ReactNode, Ref, UIEventHandler } from "react";
  * so what it holds doesn't move and the ring draws inside its clip, at
  * RADIUS.card, clear of the photos. The snap edge takes the same 4, so a
  * snapped photo lands where it sat at rest. Its name says what it holds
- * and how many ("Photos, 4"), which the owner passes as `label`.
+ * and how many ("3 photos"), which the owner passes as `label`, unless
+ * the owner's own group already names it: D's pager names only its
+ * "Photos" group, where "Photos" was heard twice (#1633 A23).
  *
  * It takes focus, so it is a target, and a target is 44 (Accessibility
  * Contract 03): never shorter than that, whatever it holds, even a
@@ -35,9 +37,9 @@ export function ScrollRegion({
 }: Readonly<{
   /**
   The region's name, what a screen reader hears on it: what it holds, and
-  how many ("Photos, 4").
+  how many ("3 photos"). None when a group around it already names it.
   */
-  label: string;
+  label: string | undefined;
   /**
   Its `data-part`, how its owner's tests and specs find it.
   */

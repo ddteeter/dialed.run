@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner, current page
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main

@@ -115,6 +115,10 @@ test("what differs between runs is normalized, and structure is not", () => {
     "@trail_# :when · #:#, :day :month #",
   );
   expect(normalize("Yesterday · 6:04 AM; 15m ago")).toBe(":when · #:#; :when");
+  // Said in words as well as drawn (#1633 A53), one or many.
+  expect(
+    normalize("1 minute ago; 12 minutes ago; 1 hour ago; 3 hours ago"),
+  ).toBe(":when; :when; :when; :when");
   // The Desk rail's breaker state, which earlier specs decide (design 238).
   // Said with a comma, as the rail's said half has it (#1126).
   expect(normalize("Screening, OK")).toBe("Screening, :state");

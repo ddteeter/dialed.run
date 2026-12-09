@@ -20,6 +20,7 @@ import {
   Spoken,
   WeatherAttribution,
   VerdictChip,
+  useReturnFocus,
 } from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import { tagLabel } from "../chips";
@@ -28,7 +29,7 @@ import type { entryDetailForViewer } from "../entries";
 import { runWhenLabel } from "../../posted";
 import { isProvidersReading, stripConditions } from "../../conditions/strip";
 import { ConditionsCell } from "../../conditions/components/ConditionsCell";
-import { Handle } from "../../following/components/Handle";
+import { Handle, handleText } from "../../following/components/Handle";
 import { HIDDEN_WHILE_WE_CHECK } from "./UnderReview";
 import { OwnerAudience } from "./OwnerAudience";
 import { ReportFoot } from "../../following/components/ReportFoot";
@@ -129,9 +130,14 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   // `entry.id` rather than an `entryId` prop beside it: two sources for one
   // fact is how a route comes to disagree with itself.
   const entryId = entry.id;
-  const [status, setStatus] = useState(
-    props.piecesSaved === true ? PIECES_SAVED : "",
-  );
+  const [status, setStatus] = useState("");
+  // "Pieces saved." once the region is on the page: a region that mounts
+  // already saying something is not heard (#1633 A3, as the feed's
+  // "Entry deleted." is).
+  const isPiecesSaved = props.piecesSaved === true;
+  useEffect(() => {
+    if (isPiecesSaved) setStatus(PIECES_SAVED);
+  }, [isPiecesSaved]);
   // "Prompt once on next open, then never again" (packet A3): the prompt
   // showing at all — not the runner acting on it — spends the budget.
   useEffect(() => {
@@ -140,13 +146,36 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
 
   const isOwn = viewerId === entry.userId;
   const tags = tagsOf(entry.tags);
+  // Where focus lands once the last photo is deleted (#1633 A3): the h1,
+  // now if it is on the page, or as it mounts. The delete that held focus
+  // left with its photo, so without it focus fell to the page.
+  const heading = useReturnFocus();
 
   return (
     <div className={`${COLUMN} flex flex-col gap-4 px-5 pt-6 wide:px-0`}>
       <div className="flex items-center gap-3">
         <BackToFeed />
-        <h1 className="m-0 min-w-0 flex-1 font-display text-heading wrap-anywhere">
-          {isOwn ? "Your run" : <Handle username={entry.authorUsername} />}
+        {/* Someone else's is drawn "@handle" and heard "@handle's run", so
+            it is not their profile's h1 again (#1633 A54, owner
+            2026-12-08). Focusable from script only: where focus lands
+            once the last photo is deleted (#1633 A3). */}
+        <h1
+          ref={heading.ref}
+          tabIndex={-1}
+          className="m-0 min-w-0 flex-1 font-display text-heading wrap-anywhere"
+        >
+          {isOwn ? (
+            "Your run"
+          ) : (
+            // Said whole, not as a tail: an out-of-flow tail is read as
+            // a word of its own, "@handle ’s run".
+            <>
+              <span aria-hidden="true">
+                <Handle username={entry.authorUsername} />
+              </span>
+              <span className="sr-only">{`${handleText(entry.authorUsername)}’s run`}</span>
+            </>
+          )}
         </h1>
         <PhoneBell />
       </div>
@@ -171,6 +200,10 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
       <PhotoPager
         photoKeys={entry.photoKeys}
         deletePhoto={isOwn ? deletePhoto : undefined}
+        onPhotoDeleted={() => {
+          setStatus(PHOTO_DELETED);
+        }}
+        onNoneLeft={heading.restore}
       />
 
       <RunStrip entry={entry} units={units} showBadge={!shouldPromptVerdict} />
@@ -228,6 +261,12 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
 The save's confirmation, on the screen and in its status region.
 */
 const PIECES_SAVED = "Pieces saved.";
+
+/**
+ * A photo's delete, said in the screen's region: the photo's sheet, and
+ * its own region, leave with the photo (#1633 A3, owner 2026-12-08).
+ */
+const PHOTO_DELETED = "Photo deleted.";
 
 /**
  * The owner's way to change the kit's pieces, at the foot of its list

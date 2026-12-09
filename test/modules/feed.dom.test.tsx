@@ -56,10 +56,12 @@ function feed(
       CompactConditionsResult | Promise<CompactConditionsResult | undefined>;
     nextCursor?: FeedCursor;
     loadPage?: LoadFeedPage;
+    entryDeleted?: boolean;
   } = {},
 ) {
   return (
     <Feed
+      entryDeleted={overrides.entryDeleted}
       items={overrides.items ?? []}
       nextCursor={overrides.nextCursor}
       loadPage={overrides.loadPage ?? noPage}
@@ -359,6 +361,74 @@ describe("Feed: Following", () => {
         "Not marked. Your connection dropped.",
       );
     });
+  });
+});
+
+describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
+  it.each([
+    ["Following, with posts", { items: [feedItem()], followeeCount: 1 }],
+    ["Following, empty", { followeeCount: 1 }],
+    ["Your conditions", { followeeCount: 0 }],
+  ])("says Entry deleted. in the one region of %s", async (_, shape) => {
+    await renderFeedScreen(feed({ ...shape, entryDeleted: true }));
+    const [region, ...others] = screen.getAllByRole("status");
+    expect(others).toHaveLength(0);
+    expect(region).toHaveTextContent(/^Entry deleted\.$/u);
+    // Heard, not drawn.
+    expect(region).toHaveClass("sr-only");
+  });
+
+  it("says it no more once the runner switches tabs", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      feed({ items: [feedItem()], followeeCount: 1, entryDeleted: true }),
+    );
+    await user.click(screen.getByRole("button", { name: "Your conditions" }));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    await user.click(screen.getByRole("button", { name: "Following" }));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it.each([
+    ["Following", 1],
+    ["Your conditions", 0],
+  ])(
+    "lets it go on %s when the address no longer carries it",
+    async (_, followeeCount) => {
+      const user = userEvent.setup();
+      /**
+       * The feed's route, its search changing under a mounted screen.
+       */
+      function Arrived() {
+        const [deleted, setDeleted] = useState(true);
+        return (
+          <>
+            {feed({
+              items: [feedItem()],
+              followeeCount,
+              entryDeleted: deleted,
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setDeleted(false);
+              }}
+            >
+              Arrive again
+            </button>
+          </>
+        );
+      }
+      await renderFeedScreen(<Arrived />);
+      expect(screen.getByRole("status")).toHaveTextContent("Entry deleted.");
+      await user.click(screen.getByRole("button", { name: "Arrive again" }));
+      expect(screen.getByRole("status")).toHaveTextContent("");
+    },
+  );
+
+  it("says nothing on any other arrival", async () => {
+    await renderFeedScreen(feed({ followeeCount: 1, entryDeleted: false }));
+    expect(screen.getByRole("status")).toHaveTextContent("");
   });
 });
 

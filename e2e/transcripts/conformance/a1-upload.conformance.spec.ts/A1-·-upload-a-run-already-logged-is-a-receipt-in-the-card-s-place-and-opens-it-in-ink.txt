@@ -2,7 +2,7 @@ document
 main
 heading, Add a run, level 1
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 MORNING_RUN_#.GPX
 button, Replace, MORNING_RUN_#.GPX

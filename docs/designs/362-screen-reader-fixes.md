@@ -49,6 +49,11 @@ the rulings come back, then land in the last PR.
 3. **Closet and the Desk** (#1635, #1636). This overlaps 29d's schema-builder
    PR in the six Desk files; whoever lands second rebases.
 4. **Design rulings** (Round 71). It closes #1633–#1639 and the design-asks.
+   It also adds checks over the e2e transcripts (owner, 2026-12-08), so
+   these problems can't come back unnoticed: no glyph heard (·, ›, ▾, ✓,
+   a stray +), no unit mark heard as letters ("(mi)", "°"), one current
+   item per nav, and exactly one h1 per page. They land last, once the
+   fixes have cleared every transcript.
 
 PRs 1–3 tick their items and say "Part of #N". Each issue closes with the
 PR that ticks its last item.

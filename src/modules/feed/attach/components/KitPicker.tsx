@@ -1,6 +1,6 @@
 import { counted } from "../../../../lib/counted";
 import type { JSX, ReactNode } from "react";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
@@ -8,7 +8,9 @@ import { precipClassOf } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   dotted,
+  Dotted,
   FieldMessage,
+  FormStatus,
   Icon,
   Mono,
   Sheet,
@@ -106,18 +108,48 @@ function totalLine(group: PickerGroup): CountLine {
  * The conditions as the filter chip names them — "feels 37° damp".
  * Feels-like, because it is the number the filter matches on (#1256; the
  * owner's words, 2026-11-29), in `measuredLine`'s own feels-like form, as
- * the This run card draws it.
+ * the This run card draws it. Drawn and said, as the header's reading is,
+ * so one measure is not heard two ways on one screen (#1634 A45): "feels
+ * like 37 degrees, damp", set inside a sentence (`midSentence`).
  */
-export function conditionsWords(conditions: Conditions, units: Units): string {
-  return measuredLine(
-    [
+export function conditionsWords(
+  conditions: Conditions,
+  units: Units,
+): { shown: string; said: string } {
+  return midSentence(
+    measuredLine(
       [
-        { kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" },
-        { kind: "word", word: precipClassOf(conditions.precipMm) },
+        [
+          { kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" },
+          { kind: "word", word: precipClassOf(conditions.precipMm) },
+        ],
       ],
-    ],
-    units,
-  ).shown;
+      units,
+    ),
+  );
+}
+
+/**
+ * A measured line's said half, inside a sentence: `measuredLine` says a
+ * line as one that starts a sentence, "Feels like 37 degrees", and here it
+ * follows "at" or "from".
+ */
+export function midSentence(line: Readonly<{ shown: string; said: string }>): {
+  shown: string;
+  said: string;
+} {
+  return {
+    shown: line.shown,
+    said: `${line.said.charAt(0).toLowerCase()}${line.said.slice(1)}`,
+  };
+}
+
+/**
+ * "Showing 4 of 14": how many pieces a list shows, A2's chip's words, and
+ * what A2b's own region says when its filter or search changes (#1634 A44).
+ */
+function showingWords(count: number, total: number): string {
+  return `Showing ${String(count)} of ${String(total)}`;
 }
 
 /**
@@ -142,12 +174,10 @@ const FILTER_OFF_CLASS =
 
 function FilterChip({
   isOn,
-  label,
   onToggle,
   children,
 }: Readonly<{
   isOn: boolean;
-  label?: string | undefined;
   onToggle: () => void;
   children: ReactNode;
 }>): JSX.Element {
@@ -155,7 +185,6 @@ function FilterChip({
     <button
       type="button"
       aria-pressed={isOn}
-      aria-label={label}
       onClick={onToggle}
       className={isOn ? FILTER_ON_CLASS : FILTER_OFF_CLASS}
     >
@@ -303,7 +332,7 @@ export function KitList({
   const showingLine = (isOn: boolean): string => {
     const showOf = isOn ? matchingOrKept : everything;
     const count = groups.reduce((sum, group) => sum + showOf(group).length, 0);
-    return `Showing ${String(count)} of ${String(total)}`;
+    return showingWords(count, total);
   };
 
   return (
@@ -325,15 +354,19 @@ export function KitList({
         <div className="flex flex-wrap items-center gap-2">
           <FilterChip
             isOn={isFiltered}
-            // The drawn conditions first, then what the chip does, in
-            // the words the sheet's own chip uses.
-            label={`${conditionsWords(conditions, units)}, matches conditions`}
             onToggle={() => {
               onFilter(!isFiltered);
               onStatus(showingLine(!isFiltered));
             }}
           >
-            {conditionsWords(conditions, units)}
+            {/* The drawn conditions, said in words, then what the chip
+                does, in the words the sheet's own chip uses. Named by
+                its content, so the name starts as the chip reads
+                (WCAG 2.5.3). */}
+            <Spoken
+              shown={conditionsWords(conditions, units).shown}
+              said={`${conditionsWords(conditions, units).said}, matches conditions`}
+            />
           </FilterChip>
           <Mono step="xs" className="text-muted">
             {showingLine(isFiltered)}
@@ -385,18 +418,25 @@ export function KitList({
  * The label over a row's pieces the filter would hide (Round 65 · 376):
  * "Picked · outside feels 36°", in the feels-like the filter matches on
  * (D-212). Nothing to say with the filter off, or without conditions to
- * filter by, where nothing is hidden.
+ * filter by, where nothing is hidden. Said "Picked, outside feels like 36
+ * degrees": the dot as a comma (#1639 A9), the reading in words (#1634
+ * A45).
  */
 function outsideWords(
   conditions: Conditions | undefined,
   units: Units,
-): string | undefined {
+): { shown: string; said: string } | undefined {
   if (conditions === undefined) return undefined;
-  const feels = measuredLine(
-    [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
-    units,
-  ).shown;
-  return `Picked · outside ${feels}`;
+  const feels = midSentence(
+    measuredLine(
+      [[{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }]],
+      units,
+    ),
+  );
+  return {
+    shown: `Picked · outside ${feels.shown}`,
+    said: `Picked, outside ${feels.said}`,
+  };
 }
 
 /**
@@ -413,7 +453,7 @@ interface PieceRowProps {
   /**
   The outside row's label, while the filter is on; nothing while it is off.
   */
-  outside: string | undefined;
+  outside: { shown: string; said: string } | undefined;
   countLine: CountLine;
   opens: "dialog" | undefined;
   /**
@@ -429,8 +469,13 @@ interface PieceRowProps {
 function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
   const { group, tiles, outside } = props;
   const { selected, onToggle } = props.picks;
-  const inside = tiles.filter((item) => outside === undefined || item.matches);
-  const apart = tiles.filter((item) => !inside.includes(item));
+  // The pieces the filter would hide, under their label, while it is on.
+  const apart =
+    outside === undefined
+      ? undefined
+      : { label: outside, items: tiles.filter((item) => !item.matches) };
+  const inside =
+    apart === undefined ? tiles : tiles.filter((item) => item.matches);
   const tileRow = (items: readonly PickerItem[]) => (
     // `-m-1 p-1`: the pressed ring sits 4px outside the well, and a
     // scrolling row clips what overflows it.
@@ -471,12 +516,12 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
         </button>
       </div>
       {tileRow(inside)}
-      {apart.length === 0 ? undefined : (
+      {apart === undefined || apart.items.length === 0 ? undefined : (
         <div data-part="outside-row" className="flex flex-col gap-2">
           <Mono step="xs" className="text-quiet">
-            {outside}
+            <Spoken {...apart.label} />
           </Mono>
-          {tileRow(apart)}
+          {tileRow(apart.items)}
         </div>
       )}
     </div>
@@ -742,6 +787,69 @@ const PICK_LIST_CLASS: Readonly<Record<PickLayout, string>> = {
  */
 type PickLayout = "sheet" | "push";
 
+/**
+ * The pieces A2b lists: the filter's, then those whose brand and name, as
+ * the row reads them, hold the search, so a piece with no brand is found
+ * by its name alone.
+ */
+function foundIn(
+  group: PickerGroup,
+  isFiltered: boolean,
+  query: string,
+): readonly PickerItem[] {
+  const needle = query.toLowerCase();
+  const shownHere: Shown = isFiltered ? matchingOnly : everything;
+  return shownHere(group).filter((item) =>
+    fullName(item).toLowerCase().includes(needle),
+  );
+}
+
+/**
+ * How long A2b waits after the last keystroke before it says what the
+ * search shows: once a word is typed, not once per letter.
+ */
+const SEARCH_SAID_AFTER_MS = 600;
+
+/**
+ * What A2b's own status region says: "Showing 4 of 14" when the filter
+ * toggles, and once the typing stops, when the search changes (#1634 A44).
+ *
+ * **A second region, by the owner's exception to design 112 rule 7**
+ * (2026-12-08): the screen's region is inert behind the modal sheet, and
+ * at the desk it is hidden with the screen the push covers, so A2b says
+ * its own count. A toggle says it at once and drops a search's pending
+ * count, which was counted under the filter it replaces.
+ */
+function useShowingSaid(group: PickerGroup): {
+  said: string;
+  onFilter: (isFiltered: boolean, query: string) => void;
+  onSearch: (isFiltered: boolean, query: string) => void;
+} {
+  const [said, setSaid] = useState("");
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const say = (isFiltered: boolean, query: string): void => {
+    setSaid(
+      showingWords(
+        foundIn(group, isFiltered, query).length,
+        group.items.length,
+      ),
+    );
+  };
+  return {
+    said,
+    onFilter: (isFiltered, query) => {
+      clearTimeout(pending.current);
+      say(isFiltered, query);
+    },
+    onSearch: (isFiltered, query) => {
+      clearTimeout(pending.current);
+      pending.current = setTimeout(() => {
+        say(isFiltered, query);
+      }, SEARCH_SAID_AFTER_MS);
+    },
+  };
+}
+
 function PickBody({
   layout,
   group,
@@ -763,14 +871,9 @@ function PickBody({
   const [isFiltered, setIsFiltered] = useState(
     conditions !== undefined && group.matchCount > 0,
   );
+  const showing = useShowingSaid(group);
   const label = uiGroupLabels()[group.group];
-  const needle = query.toLowerCase();
-  const shownHere: Shown = isFiltered ? matchingOnly : everything;
-  // Brand and name as the row reads them, so a piece with no brand is
-  // found by its name alone.
-  const found = shownHere(group).filter((item) =>
-    fullName(item).toLowerCase().includes(needle),
-  );
+  const found = foundIn(group, isFiltered, query);
   const chosen = group.items.filter((item) => selected.has(item.id)).length;
 
   return (
@@ -780,9 +883,11 @@ function PickBody({
             is the title (#643). */}
         {layout === "push" ? <PushTitle>{label}</PushTitle> : undefined}
         <Mono step="xs" className="text-muted">
-          {conditions === undefined
-            ? counted(group.items.length, "piece", "pieces")
-            : `${String(group.matchCount)} of ${String(group.items.length)} match ${conditionsWords(conditions, units)}`}
+          {conditions === undefined ? (
+            counted(group.items.length, "piece", "pieces")
+          ) : (
+            <MatchCount group={group} conditions={conditions} units={units} />
+          )}
         </Mono>
         <Mono step="xs">{chosen} selected</Mono>
       </div>
@@ -796,6 +901,7 @@ function PickBody({
           placeholder={`Search ${label.toLowerCase()}…`}
           onChange={(event) => {
             setQuery(event.target.value);
+            showing.onSearch(isFiltered, event.target.value);
           }}
           className="rounded-field border border-hairline bg-panel px-3 py-2 text-body"
         />
@@ -805,45 +911,108 @@ function PickBody({
           isOn={isFiltered}
           onToggle={() => {
             setIsFiltered(!isFiltered);
+            showing.onFilter(!isFiltered, query);
           }}
         >
           Matches conditions
         </FilterChip>
       )}
+      <FormStatus>{showing.said}</FormStatus>
       <ul role="list" className={PICK_LIST_CLASS[layout]}>
         {found.map((item) => (
-          <li key={item.id}>
-            {/* R54·166.3: A2b's picks are checkboxes, drawn from the shared
-                set; the label is a choice, so 400. */}
-            <label className="target flex cursor-pointer items-center gap-3 text-body font-normal">
-              <input
-                type="checkbox"
-                className="control-check"
-                checked={selected.has(item.id)}
-                onChange={() => {
-                  onToggle(item.id);
-                }}
-              />
-              <span>{fullName(item)}</span>
-              {item.untested ? (
-                <Bracketed className="text-muted">untested</Bracketed>
-              ) : undefined}
-              {item.retired ? (
-                <Mono step="xs" className="text-muted">
-                  Retired
-                </Mono>
-              ) : undefined}
-            </label>
-          </li>
+          <PickRow
+            key={item.id}
+            item={item}
+            isChecked={selected.has(item.id)}
+            onToggle={() => {
+              onToggle(item.id);
+            }}
+          />
         ))}
       </ul>
       {isFiltered && group.hiddenByFilterCount > 0 ? (
         <Mono step="xs" className="text-muted">
-          Hidden by the filter · {group.hiddenByFilterCount}
+          {/* The dot is drawn, the comma said (#1639 A9). */}
+          <Dotted
+            parts={["Hidden by the filter", String(group.hiddenByFilterCount)]}
+          />
         </Mono>
       ) : undefined}
       {/* The hairline pill in the sheet and on the pushed page alike. */}
       <PushDone onDone={onDone} />
     </div>
+  );
+}
+
+/**
+ * "4 of 14 match feels 37° damp", its reading said in words, as the
+ * header's is (#1634 A45).
+ */
+function MatchCount({
+  group,
+  conditions,
+  units,
+}: Readonly<{
+  group: PickerGroup;
+  conditions: Conditions;
+  units: Units;
+}>): JSX.Element {
+  const count = `${String(group.matchCount)} of ${String(group.items.length)} match`;
+  const reading = conditionsWords(conditions, units);
+  return (
+    <Spoken
+      shown={`${count} ${reading.shown}`}
+      said={`${count} ${reading.said}`}
+    />
+  );
+}
+
+/**
+ * One of A2b's pieces, as a checkbox. R54·166.3: A2b's picks are
+ * checkboxes, drawn from the shared set; the label is a choice, so 400.
+ *
+ * Its [UNTESTED] mark is drawn, and said as the checkbox's description,
+ * "no runs yet", which is what it means: heard inside the name, it was
+ * part of the piece's (#1634 A46, the owner, 2026-12-08).
+ */
+function PickRow({
+  item,
+  isChecked,
+  onToggle,
+}: Readonly<{
+  item: PickerItem;
+  isChecked: boolean;
+  onToggle: () => void;
+}>): JSX.Element {
+  const untestedId = useId();
+  return (
+    <li>
+      <label className="target flex cursor-pointer items-center gap-3 text-body font-normal">
+        <input
+          type="checkbox"
+          className="control-check"
+          checked={isChecked}
+          aria-describedby={item.untested ? untestedId : undefined}
+          onChange={onToggle}
+        />
+        <span>{fullName(item)}</span>
+        {item.untested ? (
+          <>
+            <span aria-hidden="true">
+              <Bracketed className="text-muted">untested</Bracketed>
+            </span>
+            {/* Hidden, so not in the name; a description reaches it. */}
+            <span id={untestedId} hidden>
+              no runs yet
+            </span>
+          </>
+        ) : undefined}
+        {item.retired ? (
+          <Mono step="xs" className="text-muted">
+            Retired
+          </Mono>
+        ) : undefined}
+      </label>
+    </li>
   );
 }

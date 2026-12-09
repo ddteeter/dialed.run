@@ -1,8 +1,41 @@
 import type { JSX } from "react";
 
-import type { Units } from "../../../../lib/contracts";
+import type { Conditions, Units } from "../../../../lib/contracts";
 import { bandForms } from "../../../../lib/contracts/measures";
-import { Bracketed, Mono, Spoken } from "../../../../ui";
+import { bandFloorC } from "../../../../lib/contracts/temperature";
+import { Bracketed, Dot, Mono, Spoken } from "../../../../ui";
+import { judgedFeelsLikeC } from "../../judged-conditions";
+
+type BandCounts = Readonly<Record<number, number>>;
+
+/**
+ * The band's counts once this run's verdict has saved, with this run in
+ * them (#1634 A4, the owner, 2026-12-08: the line is stale data, not
+ * "before this run"; once the save lands it counts this run).
+ *
+ * The route reads the counts without this entry (`excludeEntryId`), so a
+ * route invalidation would read the same line again: the run is counted
+ * in here, by the rule the server bands a verdicted run by, its judged
+ * feels-like (`judgedFeelsLikeC`). That is the rule Noted's "1 of 1" is
+ * counted by too, so the two say the same thing. A cold or warm verdict
+ * can judge the run into a band beside this one, and then this band's
+ * counts stand as read.
+ */
+export function withThisRun(
+  counts: BandCounts,
+  bandFloor: number,
+  run: Readonly<{
+    conditions: Conditions | undefined;
+    verdict: number | undefined;
+  }>,
+): BandCounts {
+  const { conditions, verdict } = run;
+  return conditions === undefined ||
+    verdict === undefined ||
+    bandFloorC(judgedFeelsLikeC(conditions, verdict)) !== bandFloor
+    ? counts
+    : { ...counts, [verdict]: (counts[verdict] ?? 0) + 1 };
+}
 
 /**
  * A3's line beneath the verdict row: this runner's own verdicts in the
@@ -38,7 +71,7 @@ export function BandHistory({
   bandFloor,
   units,
 }: Readonly<{
-  counts: Readonly<Record<number, number>>;
+  counts: BandCounts;
   bandFloor: number;
   units: Units;
 }>): JSX.Element {
@@ -64,8 +97,14 @@ export function BandHistory({
               {/* "38–46°" drawn, "38 to 46 degrees" said (round 53 ·
                   162.3). */}
               <Spoken {...bandForms(bandFloor, units.temp)} />
-            </Bracketed>{" "}
-            · {cold} cold · {dialed} dialed · {warm} warm
+            </Bracketed>
+            {/* Each dot drawn and said as a comma (#1634, A10's pattern). */}
+            <Dot />
+            {cold} cold
+            <Dot />
+            {dialed} dialed
+            <Dot />
+            {warm} warm
           </Mono>
         </>
       )}

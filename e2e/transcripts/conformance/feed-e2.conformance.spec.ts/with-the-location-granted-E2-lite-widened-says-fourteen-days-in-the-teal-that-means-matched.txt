@@ -3,6 +3,8 @@ main
 heading, Feed, level 1
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Following, not pressed
 button, Your conditions, pressed
 status

@@ -325,11 +325,12 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
       .locator("[data-slot='noted'] [aria-hidden='true']")
       .getByText(/Houdini Jacket is now \d+ of \d+ in \d+–\d+°/),
   ).toBeVisible({ timeout: 15_000 });
-  // And said once, by the form's one status region, in the receipt's words.
+  // And said once, by the form's one status region, in the receipt's said
+  // words: what it is 1 of, runs (#1634 A40).
   await expect(
     page.getByRole("status").filter({ hasText: /^Noted\. Houdini Jacket/ }),
   ).toHaveText(
-    /^Noted\. Houdini Jacket is now \d+ of \d+ in \d+ to \d+ degrees/,
+    /^Noted\. Houdini Jacket is now on \d+ of \d+ runs in \d+ to \d+ degrees/,
   );
   // Round 20: Noted is a receipt in the submit's place. Share and Log it
   // give way to it, and the answer stays on screen, read-only, so the

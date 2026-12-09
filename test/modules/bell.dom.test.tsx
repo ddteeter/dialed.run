@@ -2,6 +2,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
 } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
@@ -10,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { NotificationBell } from "../../src/modules/notifications/components/NotificationBell";
 import { bellLoader } from "../../src/modules/notifications/components/bell-loader";
+import { drawnText } from "./spoken-text";
 
 /**
  * The bell, in S2a's three states as round 22 assigned them (item 13): a
@@ -26,6 +28,24 @@ async function renderWithRouter(element: ReactElement) {
   const router = createRouter({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
+  return render(<RouterProvider router={router} />);
+}
+
+/**
+The bell on the Notifications screen itself, where its link is current.
+*/
+async function renderOnNotifications(element: ReactElement) {
+  const rootRoute = createRootRoute();
+  const notificationsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/notifications",
+    component: () => element,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([notificationsRoute]),
+    history: createMemoryHistory({ initialEntries: ["/notifications"] }),
   });
   await router.load();
   return render(<RouterProvider router={router} />);
@@ -54,7 +74,7 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={0} verdictsWaiting={0} />,
     );
     expect(bell()).toHaveAccessibleName("Notifications");
-    expect(bell()).toHaveTextContent("");
+    expect(drawnText(bell())).toBe("");
     expect(bell()).toHaveAttribute("data-state", "quiet");
     expect(bell()).toHaveClass("text-muted");
     expect(bell()).not.toHaveClass("text-ink");
@@ -66,7 +86,7 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={4} verdictsWaiting={0} />,
     );
     expect(bell()).toHaveAccessibleName("Notifications, 4 new");
-    expect(bell()).toHaveTextContent("");
+    expect(drawnText(bell())).toBe("");
     expect(bell()).toHaveAttribute("data-state", "dot");
     expect(bell()).toHaveClass("text-ink");
     expect(bell()).not.toHaveClass("text-muted");
@@ -99,9 +119,12 @@ describe("NotificationBell", () => {
     await renderWithRouter(
       <NotificationBell unreadCount={5} verdictsWaiting={3} />,
     );
-    expect(bell()).toHaveTextContent(/^3$/u);
+    expect(drawnText(bell())).toBe("3");
     // Round 26 #9: "Notifications" and "Notifications, 3 new".
     expect(bell()).toHaveAccessibleName("Notifications, 3 new");
+    // Named by its words, not a label over the drawn number (WCAG 2.5.3).
+    expect(bell()).not.toHaveAttribute("aria-label");
+    expect(screen.getByText("3")).toHaveAttribute("aria-hidden", "true");
     expect(bell()).toHaveAttribute("data-state", "number");
     expect(bell()).toHaveClass("text-ink");
     // A measured count, so it is mono — and only the count: no dot too.
@@ -138,22 +161,50 @@ describe("NotificationBell", () => {
     await renderWithRouter(
       <NotificationBell unreadCount={0} verdictsWaiting={1} />,
     );
-    expect(bell()).toHaveTextContent(/^1$/u);
+    expect(drawnText(bell())).toBe("1");
   });
 
   it("counts up to nine, and caps past it: 9+ drawn, more than 9 said", async () => {
     const { unmount } = await renderWithRouter(
       <NotificationBell unreadCount={0} verdictsWaiting={9} />,
     );
-    expect(bell()).toHaveTextContent(/^9$/u);
+    expect(drawnText(bell())).toBe("9");
     expect(bell()).toHaveAccessibleName("Notifications, 9 new");
     unmount();
 
     await renderWithRouter(
       <NotificationBell unreadCount={0} verdictsWaiting={10} />,
     );
-    expect(bell()).toHaveTextContent(/^9\+$/u);
+    expect(drawnText(bell())).toBe("9+");
     expect(bell()).toHaveAccessibleName("Notifications, more than 9 new");
+  });
+
+  it.each([
+    ["a number", 3, 3, "number"],
+    ["a dot", 4, 0, "dot"],
+  ])(
+    "on Notifications itself drops %s from its name, and still draws it (#1633 A55)",
+    async (_, unreadCount, verdictsWaiting, mark) => {
+      await renderOnNotifications(
+        <NotificationBell
+          unreadCount={unreadCount}
+          verdictsWaiting={verdictsWaiting}
+        />,
+      );
+      // Heard "Notifications, current page": the screen gives the count.
+      expect(bell()).toHaveAccessibleName("Notifications");
+      expect(bell()).toHaveAttribute("aria-current", "page");
+      expect(bell()).toHaveAttribute("data-state", mark);
+      expect(glyph().children).toHaveLength(2);
+    },
+  );
+
+  it("keeps its count everywhere else", async () => {
+    await renderWithRouter(
+      <NotificationBell unreadCount={0} verdictsWaiting={3} />,
+    );
+    expect(bell()).not.toHaveAttribute("aria-current");
+    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
   });
 
   it("draws the pack's bell glyph, never an emoji, and never animates", async () => {
@@ -186,7 +237,7 @@ describe("bellLoader", () => {
     await renderWithRouter(await load());
 
     expect(read).toHaveBeenCalledOnce();
-    expect(bell()).toHaveTextContent(/^3$/u);
+    expect(drawnText(bell())).toBe("3");
     expect(bell()).toHaveAccessibleName("Notifications, 3 new");
   });
 

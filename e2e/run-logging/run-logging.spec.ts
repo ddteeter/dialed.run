@@ -46,6 +46,7 @@ import type { Seeded } from "../conformance/logging-fixtures";
 import { storageStateFor } from "../support/accounts";
 import { expect, test } from "../support/a11y";
 import { PHONE } from "../support/bars";
+import { drawnTextsOf } from "../support/drawn-text";
 
 test.use({ storageState: storageStateFor("run-logging") });
 
@@ -337,7 +338,8 @@ test("A2 · an empty closet offers + Add a piece: F in a sheet, and the save pic
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
     // The one way on, in place of the chooser.
-    await page.getByRole("button", { name: "+ Add a piece" }).click();
+    // The "+" is drawn only (#1634 A37).
+    await page.getByRole("button", { name: "Add a piece" }).click();
     const sheet = page.getByRole("dialog", { name: "Add a piece" });
     await expect(sheet.getByLabel("Paste a product link")).toBeVisible();
     await sheet.getByRole("button", { name: "Add by hand" }).click();
@@ -380,11 +382,12 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
     });
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
-    await expect(
-      page.getByText(
-        "Suggestion comes with the weather · usually under a minute.",
-      ),
-    ).toBeVisible();
+    // Drawn with its dot, which is said as a comma (#1639 A9).
+    const waiting = page.getByText(/^Suggestion comes with the weather/u);
+    await expect(waiting).toBeVisible();
+    expect(await drawnTextsOf(waiting)).toEqual([
+      "Suggestion comes with the weather · usually under a minute.",
+    ]);
     // The reading arrives as the attach would leave it; A2's poll finds it.
     observations.push(
       await seedObservation(Math.floor(startedAt / 3600), {
@@ -392,7 +395,8 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
         precipMm: 0,
       }),
     );
-    await expect(page.getByText(/^No usual kit at feels/u)).toBeVisible({
+    // The drawn line: the status region says it too, in words (#1634 A7).
+    await expect(page.getByText(/^No usual kit at feels \d+°/u)).toBeVisible({
       timeout: 25_000,
     });
   } finally {

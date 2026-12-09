@@ -670,7 +670,10 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
     const next = part("next-step");
     if (next === null) throw new Error("no next step");
     expect(next).toHaveClass("border-t", "border-hairline", "pt-4");
-    expect(within(next).getByRole("heading", { name: "Next" })).toBeVisible();
+    // Drawn "Next", heard "Next step" (#1633 A35).
+    const heading = within(next).getByRole("heading", { name: "Next step" });
+    expect(heading).toBeVisible();
+    expect(drawnText(heading)).toBe("Next");
     expect(
       screen.getByText(
         "Your last run has no kit yet. Add what you wore, and your closet starts learning what works at 43° and dry.",
@@ -955,8 +958,14 @@ describe("Follow, on the control-failure pattern", () => {
     );
     expect(button).not.toHaveClass("bg-action");
     expect(button.querySelector(".sr-only")).toBeNull();
-    // H's h1 names the runner, so the header's pill has no description.
-    expect(button).not.toHaveAttribute("aria-describedby");
+    // Whose it is, from the h1 that names them, and a toggle not yet
+    // pressed (#1633 A2).
+    expect(button).toHaveAccessibleDescription("@ravi_k");
+    expect(button).toHaveAttribute(
+      "aria-describedby",
+      screen.getByRole("heading", { level: 1 }).id,
+    );
+    expect(button).toHaveAttribute("aria-pressed", "false");
 
     await user.click(button);
 
@@ -964,6 +973,9 @@ describe("Follow, on the control-failure pattern", () => {
     await waitFor(() => {
       expect(button).toHaveAccessibleName("Following");
     });
+    // Heard "Following, pressed": pressing it again unfollows.
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(button).toHaveAccessibleDescription("@ravi_k");
     // The hairline pill, as every secondary is (R58·308), its edge
     // --hairline-2 in dark, where --hairline all but vanished (E1-16b).
     expect(button).toHaveClass(
@@ -1014,8 +1026,8 @@ describe("Follow, on the control-failure pattern", () => {
   it("keeps the handle as a row's pill's description in all four states", async () => {
     // Round 52 #157, D-187: all four states on a row, the name the
     // visible word ("Following" while a follow is out, "Unfollowing"
-    // while one is taken back) and the row's handle its description. H's
-    // header has neither, because its h1 names the runner.
+    // while one is taken back) and the row's handle its description; it
+    // is pressed only once the follow has landed (#1633 A2).
     const user = userEvent.setup();
     const out = Promise.withResolvers<undefined>();
     const back = Promise.withResolvers<undefined>();
@@ -1035,16 +1047,20 @@ describe("Follow, on the control-failure pattern", () => {
     expect(pill).not.toHaveClass("bg-ink");
     expect(pill.querySelector("[data-part='held-width']")).toBeNull();
 
+    expect(pill).toHaveAttribute("aria-pressed", "false");
+
     await user.click(pill);
     expect(pill).toHaveAttribute("aria-busy", "true");
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
+    expect(pill).toHaveAttribute("aria-pressed", "false");
     out.resolve(undefined);
     await waitFor(() => {
       expect(pill).not.toHaveAttribute("aria-busy");
     });
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
+    expect(pill).toHaveAttribute("aria-pressed", "true");
     // A row's follow speaks over the search's count in the one region.
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
@@ -1063,6 +1079,7 @@ describe("Follow, on the control-failure pattern", () => {
       expect(pill).toHaveAccessibleName("Follow");
     });
     expect(pill).toHaveAccessibleDescription("@ana");
+    expect(pill).toHaveAttribute("aria-pressed", "false");
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
         /^Unfollowed @ana\.$/u,
@@ -1212,6 +1229,8 @@ describe("RunnerSearch", () => {
       name: "Following",
     });
     expect(andyPill).toHaveClass("target", "border-none", "text-muted");
+    // A runner already followed opens pressed (#1633 A2).
+    expect(andyPill).toHaveAttribute("aria-pressed", "true");
     expect(andyPill).not.toHaveClass("rounded-pill", "border-ink");
   });
 

@@ -21,13 +21,15 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main
 link, Back to feed
-heading, @trail_#, level 1
-@trail_#
-end of heading, @trail_#, level 1
+heading, @trail_#’s run, level 1
+@trail_#’s run
+end of heading, @trail_#’s run, level 1
 :day :month #, #:#
 #.# miles
 # minutes # seconds per mile

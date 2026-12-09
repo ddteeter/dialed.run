@@ -10,6 +10,7 @@ import {
   tapAndWaitSlow,
 } from "../ui/slow-route";
 import { feedItem, MILES, NOW } from "./feed-fixtures";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * Round 47 #122: on a whole-block link to D — a post card, a profile's
@@ -65,6 +66,10 @@ describe("a slow post (E1 → D)", () => {
     // card's Useful button keeps its own hidden "[ Noting ]" elsewhere.)
     const date = author(pressed)?.querySelector(".font-mono");
     expect(date?.querySelectorAll(".breathe")).toHaveLength(2);
+    // In its brackets it is still said in words (#1633 A53).
+    const waiting = date?.querySelector(".breathe")?.parentElement;
+    expect(drawnText(waiting)).toMatch(/^\[\d+h ago\]$/u);
+    expect(saidText(waiting)).toMatch(/^\d+ hours? ago$/u);
     expect(author(pressed)?.querySelectorAll(".breathe")).toHaveLength(2);
     expect(author(other)?.querySelectorAll(".breathe")).toHaveLength(0);
   });

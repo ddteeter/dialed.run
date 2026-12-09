@@ -17,8 +17,10 @@ import {
   type CorrectionSheetProps,
 } from "../../src/modules/closet/components/CorrectionSheet";
 import type { ConfirmGate } from "../../src/ui";
+import { labelIdFor } from "../../src/ui/form";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * The product kicker, by its whole drawn text: its dot is a span of its
@@ -158,6 +160,18 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(
       screen.getByRole("combobox", { name: "It says Mid. It should say" }),
     ).toBeVisible();
+  });
+
+  it("draws the note's label with its dot, and says it with a comma (#1639 A9)", async () => {
+    renderSheet();
+    await screen.findByText(kicker("Janji · AFO Middle Layer"));
+
+    const note = screen.getByRole("textbox", {
+      name: "How do you know?, optional",
+    });
+    const label = document.querySelector(`label[for="${CSS.escape(note.id)}"]`);
+    expect(drawnText(label)).toBe("How do you know? · optional");
+    expect(label).toHaveAttribute("id", labelIdFor(note.id));
   });
 
   it("sends the picked field and value, with the note, and swaps to the receipt", async () => {

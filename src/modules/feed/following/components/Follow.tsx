@@ -86,18 +86,27 @@ export function useFollowToggle({
  * hairline secondary (R61·334.3), because following again is not the
  * thing to do next; on a list row both are quieter (`PILL_LOOK`).
  *
- * **On a list row it is described by the handle** (round 52 #157,
- * D-187): heard alone, a row's pill said "Follow" and not whose. The name
- * holds only the visible word, in every state; `describedBy` is the id of
- * the row's visible handle, so whose it is comes as its description. H's
- * header passes none: its h1 names the runner.
+ * **It is described by the handle** (round 52 #157, D-187): heard
+ * alone, a row's pill said "Follow" and not whose. The name holds only
+ * the visible word, in every state; `describedBy` is the id of the
+ * visible handle, the row's or H's h1, so whose it is comes as its
+ * description (#1633 A2, owner 2026-12-06).
+ *
+ * **It is a toggle**, `aria-pressed` while followed (#1633 A2): "Following"
+ * named the state, so nothing warned that pressing it unfollows. It is
+ * heard "Following, pressed", and the state flips with the label, on the
+ * server's answer.
  */
 export function FollowPill({
   toggle,
+  where,
   describedBy,
-}: Readonly<{ toggle: FollowToggle; describedBy?: string | undefined }>) {
+}: Readonly<{
+  toggle: FollowToggle;
+  where: "header" | "row";
+  describedBy: string;
+}>) {
   const { isFollowing, control } = toggle;
-  const where = describedBy === undefined ? "header" : "row";
   const label = (
     <PendingLabel
       label={isFollowing ? "Following" : "Follow"}
@@ -109,6 +118,7 @@ export function FollowPill({
     <button
       type="button"
       {...inFlight(control.pending)}
+      aria-pressed={isFollowing}
       aria-describedby={describedBy}
       onClick={() => {
         void control.run();

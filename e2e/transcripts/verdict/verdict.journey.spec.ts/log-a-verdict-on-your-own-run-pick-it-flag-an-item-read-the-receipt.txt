@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
+Notifications, # new
+end of link, Notifications, # new
 button, Log a run
 end of banner
 main
@@ -53,7 +55,6 @@ listitem, level 1, position 1, set size 1
 hands cold
 end of listitem, level 1, position 1, set size 1
 end of list, Tags
-Yours
 button, Delete this entry
 end of main
 status

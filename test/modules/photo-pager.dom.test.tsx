@@ -1,7 +1,17 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PhotoPager } from "../../src/modules/feed/entries/components/PhotoPager";
+import { renderFeedScreen } from "./feed-fixtures";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * D's pager (R55·207): each photo at 4:5 with its counter bottom right;
@@ -129,13 +139,37 @@ describe("PhotoPager", () => {
     );
   });
 
-  it("is a region named Photos a keyboard reaches, for a viewer with nothing to press in it (D-189)", () => {
+  it("is a region a keyboard reaches, for a viewer with nothing to press in it (D-189), named once, by its group", () => {
     render(<PhotoPager photoKeys={KEYS} deletePhoto={undefined} />);
-    // Named by what it holds and how many (R57, D-189).
-    const region = screen.getByRole("region", { name: "Photos, 3" });
+    const region = screen.getByRole("region");
     expect(region).toBe(row());
     expect(region).toHaveAttribute("tabindex", "0");
     expect(items()).toHaveLength(3);
+    // "Photos" was heard twice, the group and then the region inside it:
+    // only the group is named (#1633 A23).
+    expect(pager()).toContainElement(region);
+    expect(region).not.toHaveAttribute("aria-label");
+    expect(region).toHaveAccessibleName("");
+  });
+
+  it("says each photo's place, where its list item was empty (#1633 A23)", () => {
+    render(<PhotoPager photoKeys={KEYS} deletePhoto={undefined} />);
+    expect(
+      within(row())
+        .getAllByRole("img")
+        .map((image) => image.getAttribute("alt")),
+    ).toStrictEqual(["Photo 1 of 3", "Photo 2 of 3", "Photo 3 of 3"]);
+  });
+
+  it("says a photo that failed with its place, drawn as before (#1633 A23)", () => {
+    render(<PhotoPager photoKeys={KEYS} deletePhoto={undefined} />);
+    const second = items()[1];
+    const image = second?.querySelector("img");
+    if (image === null || image === undefined) throw new Error("no img");
+    fireEvent.error(image);
+
+    expect(saidText(second)).toBe("Photo 2 of 3 didn't load");
+    expect(drawnText(second)).toBe("Photo didn't load");
   });
 
   it("sets the arrows over the shown photo's box, taking only their own presses", () => {
@@ -264,5 +298,156 @@ describe("PhotoPager", () => {
       "Delete photo 2",
       "Delete photo 3",
     ]);
+  });
+});
+
+/**
+ * An owner's pager whose page drops a photo once its delete has gone
+ * through, as D's loader does after `router.invalidate`: a turn later,
+ * so after the delete has said so.
+ */
+function OwnedPager({
+  initial,
+  onPhotoDeleted,
+  onNoneLeft,
+}: Readonly<{
+  initial: readonly string[];
+  onPhotoDeleted?: () => void;
+  onNoneLeft?: () => void;
+}>) {
+  const [keys, setKeys] = useState(initial);
+  return (
+    <>
+      <PhotoPager
+        photoKeys={keys}
+        deletePhoto={({ data }) => {
+          setTimeout(() => {
+            setKeys((now) => now.filter((key) => !key.endsWith(data.photoId)));
+          });
+          return Promise.resolve();
+        }}
+        onPhotoDeleted={onPhotoDeleted}
+        onNoneLeft={onNoneLeft}
+      />
+      {/* The page loading again with the same photos. */}
+      <button
+        type="button"
+        onClick={() => {
+          setKeys((now) => [...now]);
+        }}
+      >
+        Reload
+      </button>
+    </>
+  );
+}
+
+async function deletePhoto(name: string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name }));
+  await user.click(screen.getByRole("button", { name: "Delete photo" }));
+}
+
+describe("PhotoPager: after an owner's delete (#1633 A3)", () => {
+  it("tells its host, and lands on the photo left in its place", async () => {
+    const onPhotoDeleted = vi.fn();
+    await renderFeedScreen(
+      <OwnedPager
+        initial={["e/01/a", "e/01/b", "e/01/c"]}
+        onPhotoDeleted={onPhotoDeleted}
+      />,
+    );
+    await deletePhoto("Delete photo 2");
+
+    await waitFor(() => {
+      expect(items()).toHaveLength(2);
+    });
+    expect(onPhotoDeleted).toHaveBeenCalledOnce();
+    // c moved up into b's place, so its delete is photo 2's now.
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Delete photo 2" }),
+      ).toHaveFocus();
+    });
+    expect(items()[1]?.querySelector("img")).toHaveAttribute(
+      "src",
+      "/feed/photo/e/01/c",
+    );
+  });
+
+  it("lands on the one before when the last went", async () => {
+    await renderFeedScreen(
+      <OwnedPager initial={["e/01/a", "e/01/b", "e/01/c"]} />,
+    );
+    await deletePhoto("Delete photo 3");
+
+    await waitFor(() => {
+      expect(items()).toHaveLength(2);
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Delete photo 2" }),
+      ).toHaveFocus();
+    });
+  });
+
+  it("asks its host where focus goes when no photo is left", async () => {
+    const onNoneLeft = vi.fn();
+    await renderFeedScreen(
+      <OwnedPager initial={["e/01/a", "e/01/b"]} onNoneLeft={onNoneLeft} />,
+    );
+    await deletePhoto("Delete photo 2");
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Delete photo 1" }),
+      ).toHaveFocus();
+    });
+    // A photo is left to land on: the host is not asked.
+    expect(onNoneLeft).not.toHaveBeenCalled();
+
+    await deletePhoto("Delete photo 1");
+    await waitFor(() => {
+      expect(onNoneLeft).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole("group", { name: "Photos" })).toBeNull();
+  });
+
+  it("has nowhere to land when no photo is left, and goes quiet", async () => {
+    const onPhotoDeleted = vi.fn();
+    await renderFeedScreen(
+      <>
+        <OwnedPager initial={["e/01/a"]} onPhotoDeleted={onPhotoDeleted} />
+        <p>The run strip</p>
+      </>,
+    );
+    await deletePhoto("Delete photo 1");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "Photos" })).toBeNull();
+    });
+    expect(onPhotoDeleted).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/Photo still on/u)).toBeNull();
+    // The page is still there: looking for a photo that is not, nothing
+    // threw and took it down.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText("The run strip")).toBeVisible();
+  });
+
+  it("moves nothing until a photo goes, and only once for it", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(<OwnedPager initial={["e/01/a", "e/01/b"]} />);
+    const reload = screen.getByRole("button", { name: "Reload" });
+    await user.click(reload);
+    expect(reload).toHaveFocus();
+
+    await deletePhoto("Delete photo 1");
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Delete photo 1" }),
+      ).toHaveFocus();
+    });
+    // A later load is not a delete: focus stays where the runner put it.
+    await user.click(reload);
+    expect(reload).toHaveFocus();
   });
 });

@@ -21,13 +21,13 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main
 link, Back to feed
-paragraph
-This runner isn't here.
-end of paragraph
+heading, This runner isn't here., level 1
 end of main
 status
 end of document

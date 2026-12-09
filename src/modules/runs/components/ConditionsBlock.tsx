@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from "react";
 import type { Units } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
 import { precipClassOf } from "../../../lib/contracts/temperature";
-import { Mono, Spoken, WeatherAttribution } from "../../../ui";
+import { Dotted, Mono, Spoken, WeatherAttribution } from "../../../ui";
 import { setBandForms, SKY_WORDS } from "../run-conditions";
 import type { RunConditions, RunSummary } from "../service";
 
@@ -58,11 +58,14 @@ export function ConditionsBlock({
       data-ground="ink"
       className="flex flex-col gap-2 rounded-card bg-ground p-4 text-ink"
     >
-      <Mono step="xs" className="text-muted">
-        {conditions.isSetByYou
-          ? "Conditions · set by you"
-          : "Conditions · auto-attached"}
-      </Mono>
+      <Kicker className="text-muted">
+        <Dotted
+          parts={[
+            "Conditions",
+            conditions.isSetByYou ? "set by you" : "auto-attached",
+          ]}
+        />
+      </Kicker>
       <p className="m-0 flex items-baseline gap-2">
         <span aria-hidden="true" className="font-display text-display">
           {temp}
@@ -100,6 +103,26 @@ export function ConditionsBlock({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The row's kicker, drawn as the label it was and heard as a heading, so
+ * moving by heading reaches the conditions (#1634 A21, as EntryDetail's
+ * Kit, #1127). Level 2 under both screens that carry it: run detail's h1
+ * and A1's, with no heading between. A flex box, so the Mono keeps its
+ * own line height rather than the heading's strut.
+ */
+function Kicker({
+  className,
+  children,
+}: Readonly<{ className: string; children: ReactNode }>): JSX.Element {
+  return (
+    <h2 className="m-0 flex">
+      <Mono step="xs" className={className}>
+        {children}
+      </Mono>
+    </h2>
   );
 }
 
@@ -181,9 +204,7 @@ function WaitingForWeather({
       className="flex flex-col gap-2 rounded-card border border-hairline-2 p-4"
     >
       <div className={`flex flex-col gap-2 ${SLOT_REST_CLASS}`}>
-        <Mono step="xs" className="text-ink">
-          Fetching weather
-        </Mono>
+        <Kicker className="text-ink">Fetching weather</Kicker>
         <span className="text-small text-label">
           Usually under a minute. You can go on without it.
         </span>
@@ -211,9 +232,9 @@ function IndoorBlock(): JSX.Element {
       className={`flex flex-col justify-between gap-2 bg-ground text-ink ${SLOT_CLASS}`}
     >
       <span className="flex flex-col gap-2">
-        <Mono step="xs" className="text-muted">
-          Conditions · indoor
-        </Mono>
+        <Kicker className="text-muted">
+          <Dotted parts={["Conditions", "indoor"]} />
+        </Kicker>
         <Mono step="lg">Treadmill</Mono>
       </span>
       <Mono step="xs" className="text-muted">
@@ -239,9 +260,7 @@ function NoPlaceRow({
       data-state="no-place"
       className="flex flex-col gap-2"
     >
-      <Mono step="xs" className="text-muted">
-        Conditions
-      </Mono>
+      <Kicker className="text-muted">Conditions</Kicker>
       <p className="m-0 text-body">No place on this run, so no weather came.</p>
       <div className="flex flex-wrap gap-x-5">
         {onSet === undefined ? undefined : (
@@ -304,9 +323,7 @@ export function ConditionsRow({
       className="flex items-center justify-between gap-3 rounded-card border border-hairline px-4 py-3"
     >
       <div className="flex flex-col gap-1">
-        <Mono step="xs" className="text-muted">
-          No conditions
-        </Mono>
+        <Kicker className="text-muted">No conditions</Kicker>
         <span className="text-small text-label">
           No weather came back for this time and place.
         </span>

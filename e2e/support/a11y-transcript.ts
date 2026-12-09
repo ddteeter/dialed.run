@@ -78,7 +78,11 @@ export function normalize(phrase: string): string {
       .replaceAll(/(?<!level |position |set size |\d)\d+/gu, "#")
       .replaceAll(/#:# ?[AP]M/gu, "#:#")
       // When a post's run was, against the clock (`feed/posted.ts`).
-      .replaceAll(/# ?[mhd] ago\b|\b(?:Yesterday|Today)\b/gu, ":when")
+      // Drawn "5m ago", said "5 minutes ago" (#1633 A53).
+      .replaceAll(
+        /# ?(?:[mhd]|minutes?|hours?) ago\b|\b(?:Yesterday|Today)\b/gu,
+        ":when",
+      )
       // The rail's foot (`DeskShell.tsx`): a journey that sets the state
       // up asserts it with `expect`.
       .replaceAll(/\bScreening, (?:OK|holding)\b/gu, "Screening, :state")

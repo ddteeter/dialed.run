@@ -35,6 +35,15 @@ export const entrySearch = z.object({
 });
 
 /**
+ * The feed, arrived at from an entry its owner just deleted: `?deleted=true`,
+ * so the feed says "Entry deleted." in its status region, the way D says
+ * "Pieces saved." (#1633 A3). Anything but `true` reads as nothing to say.
+ */
+export const feedSearch = z.object({
+  deleted: z.boolean().optional().catch(undefined),
+});
+
+/**
  * The desk breakpoint (`--breakpoint-desk` in `styles.css`'s `@theme`
  * block), as a media query: the width from which a category pushes rather
  * than opening a sheet. Below it the sheet stays as it is.

@@ -16,7 +16,11 @@ import {
   viewerUnitsQuery,
   yourConditionsQuery,
 } from "../../modules/feed/functions";
-import { lineOrNothing, requireSignedIn } from "../../modules/feed/client";
+import {
+  feedSearch,
+  lineOrNothing,
+  requireSignedIn,
+} from "../../modules/feed/client";
 import { geolocate } from "../../modules/onboarding/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -28,6 +32,8 @@ import { nowSeconds } from "../../lib/now";
 
 export const Route = createFileRoute("/feed/")({
   staticData: { title: "Feed" },
+  // Back from an entry its owner deleted (#1633 A3).
+  validateSearch: feedSearch,
   beforeLoad: async ({ location }) => {
     requireSignedIn(await getSession(), location);
   },
@@ -64,6 +70,7 @@ export const Route = createFileRoute("/feed/")({
 function FeedPage() {
   const { page, units, unjudgedCount, bell, home, account, compact, now } =
     Route.useLoaderData();
+  const { deleted } = Route.useSearch();
 
   return (
     <BelledLayout {...bell}>
@@ -77,6 +84,7 @@ function FeedPage() {
         unjudgedCount={unjudgedCount}
         compact={compact}
         setUseful={setUsefulAction}
+        entryDeleted={deleted}
         confirmBand={
           <ConfirmEmailBand account={account} resend={resendConfirmationFn} />
         }

@@ -16,6 +16,7 @@ import {
   alsoDescribedBy,
   ChoiceField,
   ChoiceList,
+  Dotted,
   FormErrorSummary,
   FormFailureBand,
   FormStatus,
@@ -277,7 +278,8 @@ function CorrectionForm({
       )}
       <TextField
         name="note"
-        label="How do you know? · optional"
+        // The dot is drawn, the comma said (#1639 A9).
+        label={<Dotted parts={["How do you know?", "optional"]} />}
         value={note}
         onChange={setNote}
         field={form.field}

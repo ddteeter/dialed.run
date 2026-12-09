@@ -74,6 +74,7 @@ export function ConditionsTab({
   lookUpCity,
   saveCity,
   units,
+  notice,
 }: Readonly<{
   home: ConditionsHome;
   /**
@@ -89,6 +90,11 @@ export function ConditionsTab({
   lookUpCity: LookUpCity;
   saveCity: SaveCity;
   units: Units;
+  /**
+  What the feed opens saying, in this tab's region: "Entry deleted.", or
+  nothing (#1633 A3).
+  */
+  notice: string;
 }>) {
   const [state, setState] = useState<TabState>("waiting");
   // A city saved on this tab outranks the loader's `home`, which was read
@@ -106,6 +112,11 @@ export function ConditionsTab({
   // The screen's one status region (Accessibility Contract rule 08), here
   // rather than in the city form, so the save's line outlives the form.
   const [status, setStatus] = useState("");
+  // What the feed opens saying, once the region is on the page, so it is
+  // heard (#1633 A3).
+  useEffect(() => {
+    setStatus(notice);
+  }, [notice]);
 
   const lookAt = useCallback(
     async (coords: Coords) => {

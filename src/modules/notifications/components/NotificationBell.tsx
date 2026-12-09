@@ -72,7 +72,6 @@ export function NotificationBell({
   return (
     <Link
       to="/notifications"
-      aria-label={name[mark]}
       data-state={mark}
       // Centred in its 44 target, as the search glyph beside it is, so the
       // desk bar's right-hand three share one line (#632) and the phone
@@ -84,24 +83,37 @@ export function NotificationBell({
         mark === "quiet" ? "text-muted" : "text-ink"
       }`}
     >
-      <span data-slot="bell-glyph" className="relative flex">
-        <Icon name="bell" size={20} />
-        {/* At the glyph's top-right, inside the 44, with a 2px ring in
-            whatever ground it sits on (R58·311): the badge belongs to the
-            target, so on the phone it may cross the gutter, and "9+" is
-            the widest it gets. */}
-        {mark === "number" ? (
-          <Mono
-            step="xs"
-            className="absolute top-0 left-3.5 rounded-pill bg-action px-1 font-semibold text-accent-ink ring-2 ring-ground"
-          >
-            {number}
-          </Mono>
-        ) : undefined}
-        {mark === "dot" ? (
-          <span className="absolute top-0 left-3.5 block size-2 rounded-pill bg-action" />
-        ) : undefined}
-      </span>
+      {({ isActive }) => (
+        <>
+          <span data-slot="bell-glyph" className="relative flex">
+            <Icon name="bell" size={20} />
+            {/* At the glyph's top-right, inside the 44, with a 2px ring in
+                whatever ground it sits on (R58·311): the badge belongs to
+                the target, so on the phone it may cross the gutter, and
+                "9+" is the widest it gets. */}
+            {mark === "number" ? (
+              <Mono
+                step="xs"
+                isUnheard
+                className="absolute top-0 left-3.5 rounded-pill bg-action px-1 font-semibold text-accent-ink ring-2 ring-ground"
+              >
+                {number}
+              </Mono>
+            ) : undefined}
+            {mark === "dot" ? (
+              <span className="absolute top-0 left-3.5 block size-2 rounded-pill bg-action" />
+            ) : undefined}
+          </span>
+          {/* The name is said as `Spoken` says a measure: the mark is
+              drawn for the eye, and the words below say it. Not a label
+              laid over the link, which WCAG 2.5.3 reads against the drawn
+              number. On Notifications itself the screen gives the count,
+              and the bell's "N new" counted something else (verdicts
+              waiting): there it is heard "Notifications, current page",
+              drawn as ever (#1633 A55, owner 2026-12-08). */}
+          <span className="sr-only">{isActive ? name.quiet : name[mark]}</span>
+        </>
+      )}
     </Link>
   );
 }

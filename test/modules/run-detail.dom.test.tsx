@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConditionsRow } from "../../src/modules/runs/components/ConditionsBlock";
-import { RunDetail } from "../../src/modules/runs/components/RunDetail";
+import {
+  RunDetail,
+  RunTitle,
+} from "../../src/modules/runs/components/RunDetail";
 import type { ConditionsActions } from "../../src/modules/runs/components/SetConditionsSheet";
 import type { Units } from "../../src/lib/contracts";
 import type { RunSummary } from "../../src/modules/runs/service";
@@ -57,6 +60,20 @@ const UNAVAILABLE = {
   canSetConditions: true,
 };
 
+/**
+ * The row's kicker is its heading: level 2, under the screen's h1, drawn
+ * as the label it was (#1634 A21).
+ */
+function expectKicker(row: HTMLElement, name: string, tone: string): void {
+  const headings = within(row).getAllByRole("heading");
+  expect(headings).toHaveLength(1);
+  const [heading] = headings;
+  expect(heading).toHaveAccessibleName(name);
+  expect(heading?.tagName).toBe("H2");
+  expect(heading).toHaveClass("m-0", "flex");
+  expect(heading?.firstElementChild).toHaveClass("text-mono-xs", tone);
+}
+
 function region(slot: string): HTMLElement {
   const found = document.querySelector<HTMLElement>(
     `[data-slot='${CSS.escape(slot)}']`,
@@ -73,7 +90,11 @@ describe("R: a run before its kit", () => {
     const when = within(strip).getByText("Sat Aug 29 · 6:04 AM · File");
     // Each dot is drawn, a comma said (#1639 A10).
     expect(when).toHaveAttribute("aria-hidden", "true");
-    expect(saidText(when.parentElement)).toBe("Sat Aug 29, 6:04 AM, File");
+    // And where it came from in words: a bare "File" does not say the run
+    // came from one (#1634 A56).
+    expect(saidText(when.parentElement)).toBe(
+      "Sat Aug 29, 6:04 AM, from a file",
+    );
     expect(within(strip).getByText("6.2 mi")).toBeVisible();
     expect(within(strip).getByText("8:20 /mi")).toBeVisible();
     // Said in words: "8:20 /mi" is read as "slash m i".
@@ -112,7 +133,7 @@ describe("R: a run before its kit", () => {
     // halves are the when line's and the distance's.
     expect(
       [...strip.querySelectorAll(".sr-only")].map((said) => said.textContent),
-    ).toStrictEqual(["Sat Aug 29, 6:04 AM, File", "0.0 miles"]);
+    ).toStrictEqual(["Sat Aug 29, 6:04 AM, from a file", "0.0 miles"]);
   });
 
   it("names a run entered by hand as the board does, and marks UTC when there is no zone", async () => {
@@ -125,7 +146,7 @@ describe("R: a run before its kit", () => {
       "Sat Aug 29 · 11:04 AM UTC · By hand",
     );
     expect(saidText(region("run-strip"))).toContain(
-      "Sat Aug 29, 11:04 AM UTC, By hand",
+      "Sat Aug 29, 11:04 AM UTC, entered by hand",
     );
   });
 
@@ -145,9 +166,47 @@ describe("R: a run before its kit", () => {
   it("credits Garmin on a run that came through Garmin's API (G1)", async () => {
     await renderWithRouter(detail(runSummary({ source: "garmin" })));
 
-    expect(region("run-strip")).toHaveTextContent(
+    expect(drawnText(region("run-strip"))).toContain(
       "Sat Aug 29 · 6:04 AM · Garmin",
     );
+    expect(saidText(region("run-strip"))).toContain(
+      "Sat Aug 29, 6:04 AM, from Garmin",
+    );
+  });
+
+  it("is headed Run, and heard with its day, so a run is told from another by heading (#1634 A21)", () => {
+    render(
+      <h1 className="uppercase">
+        <RunTitle
+          run={runSummary({ conditions: undefined, clockZone: undefined })}
+        />
+      </h1>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveAccessibleName("Run, Sat Aug 29");
+    expect(drawnText(heading)).toBe("Run");
+    // Said in its own case under the heading's capitals.
+    expect(within(heading).getByText("Run, Sat Aug 29")).toHaveClass(
+      "sr-only",
+      "normal-case",
+    );
+  });
+
+  it("dates its heading on the run's own clock", () => {
+    render(
+      <h1>
+        <RunTitle
+          run={runSummary({
+            // 03:00 UTC on Aug 30 is still Aug 29 in Los Angeles.
+            startedAt: Math.floor(Date.UTC(2026, 7, 30, 3) / 1000),
+            clockZone: "America/Los_Angeles",
+          })}
+        />
+      </h1>,
+    );
+
+    expect(screen.getByRole("heading")).toHaveAccessibleName("Run, Sat Aug 29");
   });
 
   it("says the kit is what it is waiting for, and asks for it in the log verb", async () => {
@@ -155,6 +214,13 @@ describe("R: a run before its kit", () => {
 
     const kit = region("kit");
     expect(kit).toHaveAttribute("data-state", "empty");
+    // A heading, drawn as the label it was (#1634 A21, as D's, #1127).
+    const heading = within(kit).getByRole("heading", { level: 2, name: "Kit" });
+    expect(heading).toHaveClass("m-0", "flex");
+    expect(within(heading).getByText("Kit")).toHaveClass(
+      "text-mono-xs",
+      "text-muted",
+    );
     expect(kit).toHaveTextContent(
       "No kit yet. Without one, this run can’t teach your closet anything.",
     );
@@ -184,7 +250,8 @@ describe("R: the conditions row", () => {
     const block = region("conditions");
     expect(block).toHaveAttribute("data-state", "attached");
     expect(block).toHaveAttribute("data-ground", "ink");
-    expect(block).toHaveTextContent("Conditions · auto-attached");
+    expect(drawnText(block)).toContain("Conditions · auto-attached");
+    expectKicker(block, "Conditions, auto-attached", "text-muted");
     expect(block).toHaveTextContent("41°F");
     expect(block).toHaveTextContent("damp");
     // D1-03: the text role, which resolves per ground, not the surface teal.
@@ -234,14 +301,15 @@ describe("R: the conditions row", () => {
 
     const block = region("conditions");
     expect(block).toHaveAttribute("data-state", "set");
-    expect(block).toHaveTextContent("Conditions · set by you");
+    expect(drawnText(block)).toContain("Conditions · set by you");
+    expectKicker(block, "Conditions, set by you", "text-muted");
     // The range and the sky that were picked, never the stored middle
     // (round 26, item 2).
     expect(drawnText(block)).toContain("50–59°Rain");
     expect(block).not.toHaveTextContent("55°");
     // Round 53 · 162.3: a band is said as a range, then the sky picked.
     expect(saidText(block)).toBe(
-      "Conditions · set by you50 to 59 degrees, rain",
+      "Conditions, set by you50 to 59 degrees, rain",
     );
     expect(block).not.toHaveTextContent("Feels");
     expect(within(block).queryByRole("link")).toBeNull();
@@ -258,7 +326,7 @@ describe("R: the conditions row", () => {
     );
 
     expect(saidText(region("conditions"))).toBe(
-      "Conditions · set by you50 to 59 degrees",
+      "Conditions, set by you50 to 59 degrees",
     );
   });
 
@@ -282,6 +350,7 @@ describe("R: the conditions row", () => {
     expect(within(slot).getByText("Fetching weather")).toHaveClass(
       "text-mono-xs",
     );
+    expectKicker(slot, "Fetching weather", "text-ink");
     expect(slot).toHaveTextContent(
       "Fetching weatherUsually under a minute. You can go on without it.",
     );
@@ -321,9 +390,10 @@ describe("R: the conditions row", () => {
     // Round 55 · 233: the ink block, in the same place and size.
     expect(slot).toHaveAttribute("data-ground", "ink");
     expect(slot).toHaveClass("bg-ground", "rounded-card", "min-h-34", "p-4");
-    expect(slot).toHaveTextContent(
+    expect(drawnText(slot)).toBe(
       "Conditions · indoorTreadmillNo weather for an indoor run",
     );
+    expectKicker(slot, "Conditions, indoor", "text-muted");
     expect(screen.getByText("Treadmill")).toHaveClass("text-mono-lg");
     expect(screen.queryByRole("button", { name: "Set conditions" })).toBeNull();
   });
@@ -334,6 +404,7 @@ describe("R: the conditions row", () => {
     const row = region("conditions");
     expect(row).toHaveAttribute("data-state", "unavailable");
     expect(row).toHaveTextContent("No conditions");
+    expectKicker(row, "No conditions", "text-muted");
     expect(row).toHaveTextContent(
       "No weather came back for this time and place.",
     );
@@ -367,6 +438,7 @@ describe("R: a run with no place (Round 62 · 354)", () => {
     expect(row).toHaveAttribute("data-state", "no-place");
     expect(row).not.toHaveClass("border");
     expect(within(row).getByText("Conditions")).toHaveClass("text-muted");
+    expectKicker(row, "Conditions", "text-muted");
     expect(row).toHaveTextContent("No place on this run, so no weather came.");
     expect(row).not.toHaveTextContent("No weather came back");
 

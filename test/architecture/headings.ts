@@ -30,8 +30,22 @@ export const HEADED_BY_ITS_SHEET: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A screen drawn instead of another, never beside it: H's "This runner
+ * isn't here." is the page's h1 when no runner is shown, and the profile's
+ * own h1 when one is (#1633 A33). The scans read source, so they would
+ * count both alternatives. What is exposed is counted in
+ * test/modules/handle.dom.test.tsx (`expectOneH1`).
+ */
+const AN_ALTERNATIVE_SCREEN: ReadonlySet<string> = new Set([
+  "src/modules/feed/following/components/NoRunnerHere.tsx",
+]);
+/**
  * Whether neither scan follows into `path`.
  */
 export function isNotFollowed(path: string): boolean {
-  return STANDS_IN_FOR_THE_SCREEN.has(path) || HEADED_BY_ITS_SHEET.has(path);
+  return (
+    STANDS_IN_FOR_THE_SCREEN.has(path) ||
+    HEADED_BY_ITS_SHEET.has(path) ||
+    AN_ALTERNATIVE_SCREEN.has(path)
+  );
 }

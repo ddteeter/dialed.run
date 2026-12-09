@@ -390,17 +390,26 @@ async function insertRow<TTable extends SQLiteTable>(
 }
 
 /**
-A photo on an entry, passed by the screen, so strangers see it too.
-*/
-export async function seedPhoto(rows: Seeded, entryId: string): Promise<void> {
+ * A photo on an entry, passed by the screen, so strangers see it too. Its
+ * key, for a spec that puts the file there (`putSamplePhotos`); without
+ * one the photo draws as one that didn't load. The key ends in the
+ * photo's id, as `entryPhotoKeyFor`'s does, because that is how serving
+ * finds its row (`entryPhotoIdOf`).
+ */
+export async function seedPhoto(
+  rows: Seeded,
+  entryId: string,
+): Promise<string> {
   const id = minted(rows.photos);
+  const photoKey = `conformance/${entryId}/${id}`;
   await insertRow(entryPhotos, {
     id,
     entryId,
-    photoKey: `conformance/${id}.jpg`,
+    photoKey,
     position: 0,
     screenStatus: "pass",
   });
+  return photoKey;
 }
 
 /**

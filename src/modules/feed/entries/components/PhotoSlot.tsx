@@ -32,6 +32,7 @@ const SHAPE_CLASS: Readonly<Record<PhotoShape, string>> = {
 
 export function PhotoSlot({
   src,
+  alt = "",
   shape,
   overlay,
   children,
@@ -39,6 +40,13 @@ export function PhotoSlot({
   part = "photo",
 }: Readonly<{
   src: string;
+  /**
+   * What the photo says. Nothing on a card, whose link already says the
+   * run; "Photo 1 of 2" in D's pager, whose list items were otherwise
+   * empty (#1633 A23, owner 2026-12-08), and "Photo 1 of 2 didn't load"
+   * there once it fails.
+   */
+  alt?: string | undefined;
   shape: PhotoShape;
   /**
    * Drawn on the photo, and hidden while it has failed: the counter.
@@ -79,7 +87,7 @@ export function PhotoSlot({
       <img
         ref={askAgainIfFailedEarly}
         src={src}
-        alt=""
+        alt={alt}
         hidden={isFailed}
         onError={() => {
           setFailed(true);
@@ -87,14 +95,23 @@ export function PhotoSlot({
         className="size-full object-cover"
       />
       {isFailed ? (
-        // Drawn, not said: the photo is decorative (`alt=""`), so a
-        // reader is not told about one they were never going to hear.
-        <span
-          aria-hidden="true"
-          className="absolute bottom-3 left-3 text-muted"
-        >
-          <Mono step="xs">Photo didn&apos;t load</Mono>
-        </span>
+        <>
+          {/* Drawn, not said: a card's photo is decorative (`alt=""`), so
+              a reader is not told about one they were never going to
+              hear. */}
+          <span
+            aria-hidden="true"
+            className="absolute bottom-3 left-3 text-muted"
+          >
+            <Mono step="xs">Photo didn&apos;t load</Mono>
+          </span>
+          {/* A photo that says itself says it failed, with its place: the
+              img and its alt are hidden with it (#1633 A23, owner
+              2026-12-08). */}
+          {alt === "" ? undefined : (
+            <span className="sr-only">{`${alt} didn't load`}</span>
+          )}
+        </>
       ) : (
         overlay
       )}

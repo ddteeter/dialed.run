@@ -132,7 +132,7 @@ const VERDICT_FOCUS =
 const VERDICT_RADIO =
   "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0";
 import { submitVerdictInput } from "../../inputs";
-import { BandHistory } from "./BandHistory";
+import { BandHistory, withThisRun } from "./BandHistory";
 import { isProvidersReading } from "../../conditions/strip";
 import {
   NotedReceipt,
@@ -441,11 +441,13 @@ export function VerdictForm({
       const stat = await itemBandWearStat({
         data: { itemId: plan.itemId, bandFloorC: plan.bandFloorC },
       });
-      const record = `${plan.name} is now ${String(stat.worn)} of ${String(stat.total)} in`;
+      const worn = `${String(stat.worn)} of ${String(stat.total)}`;
       const band = bandForms(plan.bandFloorC, units.temp);
+      // Said, it says what it is 1 of: "… is now on 1 of 1 runs in 38 to
+      // 46 degrees" (#1634 A40, the owner, 2026-12-08). Drawn as it was.
       return {
-        shown: `${record} ${band.shown}.`,
-        said: `${record} ${band.said}.`,
+        shown: `${plan.name} is now ${worn} in ${band.shown}.`,
+        said: `${plan.name} is now on ${worn} runs in ${band.said}.`,
       };
     } catch {
       // The count did not come back; the save it would describe did land.
@@ -598,13 +600,13 @@ export function VerdictForm({
               <FieldMessage name="verdict" error={form.fieldErrors.verdict} />
             </fieldset>
 
-            {history === undefined || bandFloor === undefined ? undefined : (
-              <BandHistory
-                counts={history.counts}
-                bandFloor={bandFloor}
-                units={units}
-              />
-            )}
+            <HistoryLine
+              history={history}
+              bandFloor={bandFloor}
+              units={units}
+              isSaved={isLocked}
+              run={{ conditions: entry.conditions, verdict }}
+            />
 
             {/* **Chips, never a `<select>`** (design round 16), and since
             round 20 generated rather than listed: five, chosen from this
@@ -664,6 +666,36 @@ export function VerdictForm({
         </form>
       </DeskSplit>
     </FlowStep>
+  );
+}
+
+/**
+ * The history line beneath the row, for a run with a band and counts
+ * read; once the verdict saves, with this run counted in (`withThisRun`,
+ * #1634 A4).
+ */
+function HistoryLine({
+  history,
+  bandFloor,
+  units,
+  isSaved,
+  run,
+}: Readonly<{
+  history: { counts: Readonly<Record<number, number>> } | undefined;
+  bandFloor: number | undefined;
+  units: Units;
+  isSaved: boolean;
+  run: Parameters<typeof withThisRun>[2];
+}>): JSX.Element | undefined {
+  if (history === undefined || bandFloor === undefined) return undefined;
+  return (
+    <BandHistory
+      counts={
+        isSaved ? withThisRun(history.counts, bandFloor, run) : history.counts
+      }
+      bandFloor={bandFloor}
+      units={units}
+    />
   );
 }
 

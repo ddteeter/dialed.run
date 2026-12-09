@@ -1,9 +1,12 @@
 document
 main
 form
-link, Back
+link, Back to run
+Back
+to run
+end of link, Back to run
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 :day :month #, #:# UTC
 paragraph
@@ -30,16 +33,20 @@ button, cold throughout, disabled, not pressed
 button, overheated late, disabled, not pressed
 button, sleeves damp, disabled, not pressed
 button, chafed, disabled, not pressed
-group, Effort, optional
+radiogroup, Effort, optional
 Effort, optional
-button, Easy, disabled, not pressed
-button, Steady, disabled, not pressed
-button, Workout, disabled, not pressed
-button, Race, disabled, not pressed
+radio, Easy, not checked, disabled, position 1, set size 4
+Easy
+radio, Steady, not checked, disabled, position 2, set size 4
+Steady
+radio, Workout, not checked, disabled, position 3, set size 4
+Workout
+radio, Race, not checked, disabled, position 4, set size 4
+Race
 paragraph
 You run warmer the harder you go. Next time, the Call allows for it.
 end of paragraph
-end of group, Effort, optional
+end of radiogroup, Effort, optional
 status
 Noted. Logged. No weather came with this run, so no temperature record moved.
 end of status

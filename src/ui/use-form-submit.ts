@@ -149,9 +149,16 @@ function ownSentenceId(
  */
 export type FieldOf = (name: string, id: string) => FieldProps;
 
+/**
+ * A field's name in the error summary: words, or a name drawn one way and
+ * said another, rendered with `Spoken` (#1634 A31: "Distance (mi)" drawn,
+ * "Distance in miles" said).
+ */
+type SummaryLabel = string | Readonly<{ shown: string; said: string }>;
+
 export interface SummaryRow {
   name: string;
-  label: string;
+  label: SummaryLabel;
   message: string;
 }
 
@@ -184,7 +191,7 @@ function toFieldErrors(issues: readonly FieldIssue[]): FieldErrors {
 function drawnFieldErrors(
   issues: readonly FieldIssue[] | undefined,
   form: HTMLFormElement | null,
-  labels: Record<string, string> | undefined,
+  labels: Readonly<Record<string, SummaryLabel>> | undefined,
 ): FieldErrors {
   const named = toFieldErrors(issues ?? []);
   return labels === undefined
@@ -386,9 +393,10 @@ export interface UseFormSubmitOptions<TSchema extends z.ZodType, TResult> {
    */
   successMessage: string | ((data: TResult) => string);
   /**
-  Field name -> human label, for the summary rows.
+  Field name -> human label, for the summary rows: words, or drawn and
+  said halves (`SummaryLabel`).
   */
-  labels?: Record<string, string>;
+  labels?: Readonly<Record<string, SummaryLabel>>;
   /**
    * An answer that is neither a success nor a failure: the server
    * declined for a reason the screen answers itself — a report from a

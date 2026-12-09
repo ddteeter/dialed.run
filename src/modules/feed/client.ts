@@ -7,7 +7,12 @@
  */
 export { orOnToVerdict } from "./attach-rules";
 export { publicProfileSearch } from "./inputs";
-export { attachSearch, entrySearch, verdictSearch } from "./kit-push";
+export {
+  attachSearch,
+  entrySearch,
+  feedSearch,
+  verdictSearch,
+} from "./kit-push";
 export { entryReportLabel } from "./posted";
 export { kitOrNotFound, publicKitHead } from "./public-web/public-kit-shape";
 export { lineOrNothing } from "./late-line";

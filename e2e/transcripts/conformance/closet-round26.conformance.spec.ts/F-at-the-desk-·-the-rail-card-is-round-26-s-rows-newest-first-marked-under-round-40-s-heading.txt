@@ -21,7 +21,7 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, more than # new
-#+
+Notifications, more than # new
 end of link, Notifications, more than # new
 button, Log a run
 end of banner

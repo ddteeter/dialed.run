@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
+Notifications, # new
+end of link, Notifications, # new
 button, Log a run
 end of banner
 main
@@ -37,7 +39,9 @@ button, #:# UTC Change
 Change
 end of button, #:# UTC Change
 end of paragraph
+heading, Fetching weather, level 2
 Fetching weather
+end of heading, Fetching weather, level 2
 Usually under a minute. You can go on without it.
 link, What did you wear?
 status

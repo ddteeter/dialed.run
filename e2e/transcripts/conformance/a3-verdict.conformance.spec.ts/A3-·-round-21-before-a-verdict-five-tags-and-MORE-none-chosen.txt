@@ -1,9 +1,12 @@
 document
 main
 form
-link, Back
+link, Back to run
+Back
+to run
+end of link, Back to run
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 :day :month #, #:# UTC
 paragraph
@@ -33,16 +36,20 @@ button, chafed, not pressed
 button, More, anything specific, has popup dialog
 More
 end of button, More, anything specific, has popup dialog
-group, Effort, optional
+radiogroup, Effort, optional
 Effort, optional
-button, Easy, not pressed
-button, Steady, not pressed
-button, Workout, not pressed
-button, Race, not pressed
+radio, Easy, not checked, position 1, set size 4
+Easy
+radio, Steady, not checked, position 2, set size 4
+Steady
+radio, Workout, not checked, position 3, set size 4
+Workout
+radio, Race, not checked, position 4, set size 4
+Race
 paragraph
 You run warmer the harder you go. Next time, the Call allows for it.
 end of paragraph
-end of group, Effort, optional
+end of radiogroup, Effort, optional
 group, Who sees this run
 Who sees this run
 Who sees this run

@@ -2,6 +2,8 @@ document
 main
 heading, Find a runner, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 searchbox, Search by name, found_#
 status
 # runner found.
@@ -12,9 +14,9 @@ link, @found_#
 @found_#
 end of link, @found_#
 # runs
-button, Follow, @found_#
+button, Follow, @found_#, not pressed
 Follow
-end of button, Follow, @found_#
+end of button, Follow, @found_#, not pressed
 end of listitem, level 1, position 1, set size 1
 end of list
 end of main

@@ -3,6 +3,7 @@ import { expect, test } from "../support/a11y";
 import { nowSeconds } from "../../src/lib/now";
 import { storageStateFor } from "../support/accounts";
 import { PHONE } from "../support/bars";
+import { drawnTextsOf } from "../support/drawn-text";
 import { hydrated, openBoard, part } from "../support/conformance";
 import {
   feedUserId,
@@ -81,7 +82,12 @@ test("the author's own entry under review: the tag in the author row on the card
     await expect(post.locator('a[href^="/feed/entry/"]')).toHaveAccessibleName(
       /Under review, other runners can't see this/u,
     );
-    await expect(post.getByText(/· You$/u)).toBeVisible();
+    // "· You" drawn after its time, the dot said as a comma (#1639 A10).
+    const you = post.getByText(/You$/u);
+    await expect(you).toBeVisible();
+    expect(await drawnTextsOf(you)).toEqual([
+      expect.stringMatching(/\u{A0}· You$/u),
+    ]);
 
     await page.goto(`/feed/entry/${entryId}`);
     await hydrated(page);

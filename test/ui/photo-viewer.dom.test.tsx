@@ -109,15 +109,22 @@ describe("PhotoViewer", () => {
     expect(dialog).toHaveAccessibleName("Photo 1 of 3");
   });
 
-  it("scrolls in a region named Photos, 3 (D-189) that a keyboard reaches and pages from", () => {
+  it("scrolls in a region named 3 photos (D-189) that a keyboard reaches and pages from", () => {
     const { dialog } = renderViewer(0);
-    const region = screen.getByRole("region", { name: "Photos, 3" });
+    // A count, not a photo's number: "Photos, 1" after "Photo 1 of 1"
+    // sounded like one (#1633 A23).
+    const region = screen.getByRole("region", { name: "3 photos" });
     expect(region).toBe(rowOf(dialog));
     expect(region).toContainElement(screen.getByRole("list"));
     region.focus();
     expect(region).toHaveFocus();
     fireEvent.keyDown(region, { key: "ArrowRight" });
     expect(dialog).toHaveAccessibleName("Photo 2 of 3");
+  });
+
+  it("names a lone photo's region 1 photo", () => {
+    renderViewer(0, photos.slice(0, 1));
+    expect(screen.getByRole("region")).toHaveAccessibleName("1 photo");
   });
 
   it("follows a swipe, rounding to the nearest photo", () => {

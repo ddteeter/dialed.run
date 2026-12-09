@@ -49,6 +49,7 @@ import { DURATION } from "../../src/ui/motion";
 import { OutcomeTag } from "../../src/ui/OutcomeTag";
 import { describedByFor, useFormSubmit } from "../../src/ui/use-form-submit";
 import type { FieldErrors } from "../../src/ui/use-form-submit";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * The Forms & failure contract, driven rather than rendered.
@@ -3678,6 +3679,30 @@ describe("the field box and the summary (R55·179, 180)", () => {
       "self-stretch",
       "bg-failure",
     );
+  });
+
+  it("draws a row's label one way and says it another when it is given both (#1634 A31)", () => {
+    render(
+      <FormErrorSummary
+        rows={[
+          { name: "a", label: "Name", message: "Add a name." },
+          {
+            name: "b",
+            label: { shown: "Distance (mi)", said: "Distance in miles" },
+            message: "Add a distance.",
+          },
+        ]}
+        onFocusField={vi.fn()}
+        summaryRef={createRef()}
+      />,
+    );
+    const row = screen.getByRole("button", {
+      name: "Distance in miles — Add a distance.",
+    });
+    expect(drawnText(row)).toBe("Distance (mi) — Add a distance.");
+    // Words alone are drawn and said as they are.
+    const words = screen.getByRole("button", { name: "Name — Add a name." });
+    expect(drawnText(words)).toBe("Name — Add a name.");
   });
 
   it("sets the summary at an 8 rhythm, with 44 targets that add no height", () => {

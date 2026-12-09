@@ -2,9 +2,8 @@ import { useState } from "react";
 
 import { effortSchema, effortWords } from "../../../../lib/contracts";
 import type { Effort } from "../../../../lib/contracts";
-import { Mono, Spoken } from "../../../../ui";
+import { INK_HOVER_CLASS, Mono, Spoken } from "../../../../ui";
 import type { RunEffort } from "../entries";
-import { ChipToggle } from "./VerdictChips";
 
 /**
  * A3's effort, as design G5 rules it: the four efforts, the watch's
@@ -35,6 +34,37 @@ const LABEL_ID = "verdict-effort";
 const SOURCE_ID = "verdict-effort-source";
 
 /**
+ * An effort chip, drawn as A3's chips are (round 21, ask 4: drawn at 32,
+ * hit at 44), centred in its cell. Chosen, it is the
+ * ink fill, with the ink tint on press until the receipt makes it
+ * read-only. The focus ring is the chip's, since the radio inside it holds
+ * focus, as the verdict row's cells do.
+ */
+const EFFORT_CHIP_BASE =
+  "relative flex h-8 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+
+const EFFORT_CHIP_CLASS = {
+  chosen: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground`,
+  chosenLive: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground ${INK_HOVER_CLASS}`,
+  resting: `${EFFORT_CHIP_BASE} border-hairline text-quiet`,
+} as const;
+
+/**
+ * The radio, across its chip and six pixels proud of it above and below,
+ * so a pointer aimed at the chip lands on the control (`VERDICT_RADIO`'s
+ * reason) and the control itself is the 44 target: the seam that
+ * `target-seam` draws for a chip that is its own control, here drawn by
+ * the radio, since a label's `::before` is not the radio's own box.
+ */
+const EFFORT_RADIO =
+  "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
+
+function effortChipClass(isChosen: boolean, isReadOnly: boolean): string {
+  if (!isChosen) return EFFORT_CHIP_CLASS.resting;
+  return isReadOnly ? EFFORT_CHIP_CLASS.chosen : EFFORT_CHIP_CLASS.chosenLive;
+}
+
+/**
  * The row: EFFORT, and beside it where a prefill came from — FROM YOUR
  * WATCH · RATED {n} OF 10, set in caps by the mono step — which is the
  * only thing that marks it as a suggestion (no new colour or style; the
@@ -43,6 +73,13 @@ const SOURCE_ID = "verdict-effort-source";
  * With no watch rating standing, the kicker reads EFFORT · OPTIONAL, as
  * ANYTHING SPECIFIC? · OPTIONAL does, and the line under the chips always
  * shows (round 41 #87, G6).
+ *
+ * **Four native radios in a radiogroup** (#1634 A13), labelled by the
+ * kicker, as the verdict row is: one of a set, heard as one, where four
+ * toggles let a choice un-press another in silence. The watch's prefill is
+ * the checked radio. A tap is read off the click rather than the change,
+ * because a tap on the chosen one changes nothing and still counts
+ * (`useEffortPick`); an arrow key's choice is a click too.
  */
 export function EffortField({
   effort,
@@ -57,7 +94,7 @@ export function EffortField({
 }>) {
   return (
     <div
-      role="group"
+      role="radiogroup"
       aria-labelledby={LABEL_ID}
       aria-describedby={watchRpe === undefined ? undefined : SOURCE_ID}
       data-slot="effort"
@@ -89,19 +126,37 @@ export function EffortField({
         )}
       </div>
       <div className="grid grid-cols-4 gap-2">
-        {effortSchema.options.map((option) => (
-          <ChipToggle
-            key={option}
-            pick
-            pressed={effort === option}
-            readOnly={readOnly}
-            onToggle={() => {
-              onPick(option);
-            }}
-          >
-            {effortWords[option]}
-          </ChipToggle>
-        ))}
+        {effortSchema.options.map((option) => {
+          const choose = (): void => {
+            if (!readOnly) onPick(option);
+          };
+          return (
+            // The seam's 44 on the chip (Round 21 ask 4), and the radio
+            // itself as tall again over it, so the input axe measures is
+            // the target too.
+            <label
+              key={option}
+              className={`target-seam ${effortChipClass(effort === option, readOnly)}`}
+            >
+              <input
+                type="radio"
+                name="effort"
+                value={option}
+                checked={effort === option}
+                // Read-only once logged, and still focusable: rule 07
+                // bans `disabled`, and a receipt is for reading.
+                aria-disabled={readOnly || undefined}
+                onClick={choose}
+                // React's own: a checked radio with no change handler is
+                // one it calls uncontrolled. A change is a click as well,
+                // and choosing twice is choosing once.
+                onChange={choose}
+                className={EFFORT_RADIO}
+              />
+              <Mono step="sm">{effortWords[option]}</Mono>
+            </label>
+          );
+        })}
       </div>
       <p className="m-0 text-small text-quiet">
         You run warmer the harder you go. Next time, the Call allows for it.

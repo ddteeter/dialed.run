@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { PagerArrows, pagerKeys, ScrollRegion } from "../../../../ui";
 
@@ -39,10 +40,21 @@ function nearestPage(row: HTMLElement): number {
 export function PhotoPager({
   photoKeys,
   deletePhoto,
+  onPhotoDeleted,
+  onNoneLeft,
   srcOf = (key) => `/feed/photo/${key}`,
 }: Readonly<{
   photoKeys: readonly string[];
   deletePhoto: DeletePhotoProps["deletePhoto"] | undefined;
+  /**
+  Once an owner's photo is gone: D says so in its own region (#1633 A3).
+  */
+  onPhotoDeleted?: (() => void) | undefined;
+  /**
+   * Once the last photo is gone, and the pager with it: D puts focus on
+   * its h1 (#1633 A3, owner 2026-12-08), as there is no photo to land on.
+   */
+  onNoneLeft?: (() => void) | undefined;
   srcOf?: (key: string) => string;
 }>) {
   const [index, setIndex] = useState(0);
@@ -51,6 +63,7 @@ export function PhotoPager({
   // row: a swipe already has the row where it is.
   const isTurningRef = useRef(false);
   const count = photoKeys.length;
+  const focusAfterDelete = useFocusAfterDelete(photoKeys, groupRef, onNoneLeft);
 
   function show(page: number): void {
     isTurningRef.current = true;
@@ -110,9 +123,11 @@ export function PhotoPager({
       </div>
       {/* A region a keyboard reaches (D-189, #694): with two photos the
           row scrolls, and a viewer who doesn't own the entry has nothing
-          in it to press, so the row itself takes focus. */}
+          in it to press, so the row itself takes focus. Unnamed: the
+          group names it, and "Photos" was heard twice (#1633 A23, owner
+          2026-12-08). */}
       <ScrollRegion
-        label={`Photos, ${String(count)}`}
+        label={undefined}
         part="photo"
         onScroll={(event) => {
           setIndex(nearestPage(event.currentTarget));
@@ -128,6 +143,10 @@ export function PhotoPager({
             >
               <PhotoSlot
                 src={srcOf(key)}
+                // Each photo says its place, so a list item is not empty
+                // (#1633 A23, owner 2026-12-08); the counter drawn on it
+                // stays unheard.
+                alt={`Photo ${String(page + 1)} of ${String(count)}`}
                 shape="portrait"
                 part="photo-slot"
                 className="w-full desk:h-full desk:w-auto"
@@ -138,6 +157,10 @@ export function PhotoPager({
                     photoKey={key}
                     index={page}
                     deletePhoto={deletePhoto}
+                    onDeleted={() => {
+                      onPhotoDeleted?.();
+                      focusAfterDelete(page);
+                    }}
                   />
                 )}
               </PhotoSlot>
@@ -147,4 +170,38 @@ export function PhotoPager({
       </ScrollRegion>
     </div>
   );
+}
+
+/**
+ * Where focus goes once an owner's photo is gone (#1633 A3, owner
+ * 2026-12-08): to the photo left in its place, or the one before it when
+ * it was the last, on that photo's delete. Its own button and sheet left
+ * with it, so without this focus fell to the page. Held until the page
+ * draws the photos again, without it; with none left there is no pager
+ * to land in, so the host is asked where it goes (`onNoneLeft`).
+ */
+function useFocusAfterDelete(
+  photoKeys: readonly string[],
+  groupRef: RefObject<HTMLDivElement | null>,
+  onNoneLeft: (() => void) | undefined,
+): (page: number) => void {
+  const landRef = useRef<() => void>(undefined);
+  useEffect(() => {
+    landRef.current?.();
+    landRef.current = undefined;
+  }, [photoKeys, groupRef]);
+  return (page) => {
+    landRef.current = () => {
+      // Each photo's delete, in order; the arrows are not in the list.
+      const deletes =
+        groupRef.current?.querySelectorAll<HTMLButtonElement>(
+          ":scope li button",
+        ) ?? [];
+      // The photo left in its place, or the one before it when it was the
+      // last; with none left (index -1) there is no delete to land on.
+      const target = deletes[Math.min(page, deletes.length - 1)];
+      if (target === undefined) onNoneLeft?.();
+      else target.focus();
+    };
+  };
 }

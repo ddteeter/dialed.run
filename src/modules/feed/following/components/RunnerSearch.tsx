@@ -260,7 +260,7 @@ function ResultRow({
           </Mono>
         </span>
         {/* Whose pill it is, from the handle drawn beside it (D-187). */}
-        <FollowPill toggle={toggle} describedBy={handleId} />
+        <FollowPill toggle={toggle} where="row" describedBy={handleId} />
       </div>
       {/* Under the whole row, never squeezed beside the pill (§4a). */}
       <FollowBand toggle={toggle} />

@@ -21,23 +21,18 @@ import { useIsAtDesk } from "../../kit-push";
  * The ✕ is the offer to un-choose, and a receipt makes no offers.
  *
  * A3's row and A3b's tag list are the same control, so they share this
- * rather than each drawing a pill.
- *
- * **`pick`: one of a set, as A3's effort row draws it (G5).** No ✕,
- * because a second tap on the chosen effort keeps it chosen rather than
- * un-choosing it, and the label is centred in a chip that fills its cell.
+ * rather than each drawing a pill. A3's effort row, one of a set, is
+ * radios drawn as chips instead (`EffortField`, #1634 A13).
  */
 export function ChipToggle({
   pressed,
   readOnly,
   onToggle,
-  pick = false,
   children,
 }: Readonly<{
   pressed: boolean;
   readOnly: boolean;
   onToggle: () => void;
-  pick?: boolean;
   children: ReactNode;
 }>) {
   return (
@@ -50,16 +45,14 @@ export function ChipToggle({
       onClick={() => {
         if (!readOnly) onToggle();
       }}
-      className={`${
+      className={
         pressed
           ? `target-seam flex h-8 items-center gap-1 rounded-pill border border-ink bg-ink px-3 text-ground ${INK_HOVER_CLASS}`
           : "target-seam flex h-8 items-center gap-1 rounded-pill border border-hairline px-3 text-quiet"
-      }${pick ? " justify-center" : ""}`}
+      }
     >
       <Mono step="sm">{children}</Mono>
-      {pressed && !readOnly && !pick ? (
-        <Icon name="close" size={12} />
-      ) : undefined}
+      {pressed && !readOnly ? <Icon name="close" size={12} /> : undefined}
     </button>
   );
 }

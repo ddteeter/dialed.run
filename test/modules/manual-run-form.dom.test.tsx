@@ -100,6 +100,8 @@ describe("ManualRunForm: what it sends", () => {
     await user.clear(minutes);
     await user.type(minutes, "42");
     const distance = screen.getByLabelText("Distance (km)");
+    // Drawn "(km)", said in words, the label's own word first (#1634 A31).
+    expect(distance).toHaveAccessibleName("Distance in kilometres");
     await user.clear(distance);
     await user.type(distance, "7.5");
     await user.click(
@@ -128,6 +130,11 @@ describe("ManualRunForm: what it sends", () => {
     await fillValid(user);
     const distance = screen.getByLabelText("Distance (mi)");
     expect(distance).toHaveAttribute("name", "distanceM");
+    // "(mi)" is read "m i": the name says miles (#1634 A31).
+    expect(distance).toHaveAccessibleName("Distance in miles");
+    expect(document.querySelector("label[for='distanceM']")).toHaveTextContent(
+      /^Distance \(mi\)$/u,
+    );
     await user.clear(distance);
     await user.type(distance, "5");
     await user.click(
@@ -213,7 +220,10 @@ describe("ManualRunForm: what it sends", () => {
 
     await fillValid(user);
     // R54·166.3: a checkbox from the shared set, its label a choice.
-    const box = screen.getByRole("checkbox", { name: "Indoor / treadmill" });
+    // Drawn with its slash, said "or" (#1634 A31).
+    const box = screen.getByRole("checkbox", { name: "Indoor or treadmill" });
+    expect(drawnText(box.parentElement)).toBe("Indoor / treadmill");
+    expect(saidText(box.parentElement)).toBe("Indoor or treadmill");
     expect(box).toHaveClass("control-check");
     expect(box).toHaveAttribute("name", "indoor");
     await user.click(screen.getByLabelText(/Indoor/));
@@ -383,6 +393,30 @@ describe("ManualRunForm: after it lands", () => {
 });
 
 describe("ManualRunForm: what it refuses", () => {
+  it('names the distance in the error summary drawn "(mi)" and said "in miles" (#1634 A31)', async () => {
+    const user = userEvent.setup();
+    const submitRun = fakeSubmit();
+    await renderWithRouter(
+      <ManualRunForm distanceUnit="mi" submitRun={submitRun} />,
+    );
+
+    // Two fields wrong, so the summary draws: no start, and no distance.
+    await user.clear(screen.getByLabelText("Distance (mi)"));
+    await user.click(
+      screen.getByRole("button", { name: "Next, pick the outfit" }),
+    );
+
+    const row = await screen.findByRole("button", {
+      name: /^Distance in miles — /u,
+    });
+    expect(drawnText(row)).toMatch(/^Distance \(mi\) — /u);
+    expect(saidText(row)).toMatch(/^Distance in miles — /u);
+    expect(
+      screen.getByRole("button", { name: /^Started — /u }),
+    ).toBeInTheDocument();
+    expect(submitRun).not.toHaveBeenCalled();
+  });
+
   it("will not submit a run with no start time", async () => {
     // An empty datetime-local parses to NaN, which the schema refuses —
     // and the message is phrased in the input's units, not the schema's.

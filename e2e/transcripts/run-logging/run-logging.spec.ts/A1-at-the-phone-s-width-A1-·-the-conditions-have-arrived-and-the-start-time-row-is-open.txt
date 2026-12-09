@@ -2,6 +2,8 @@ document
 main
 heading, Add a run, level 1
 link, Notifications, # new
+Notifications, # new
+end of link, Notifications, # new
 button, Replace, Parsed · morning_run.gpx
 paragraph
 #.# miles, # minutes
@@ -18,7 +20,9 @@ button, Get weather
 Get weather
 end of button, Get weather
 end of form
-Conditions · auto-attached
+heading, Conditions, auto-attached, level 2
+Conditions, auto-attached
+end of heading, Conditions, auto-attached, level 2
 paragraph
 # degrees Fahrenheit, dry
 end of paragraph
