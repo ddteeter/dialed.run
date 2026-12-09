@@ -142,6 +142,22 @@ function postalRegions(): Readonly<Record<string, () => PostalTable>> {
 }
 
 /**
+ * The regions a postal abbreviation stands for, in each country the chip
+ * abbreviates ("on" is Ontario; "wa" is Washington and Western Australia),
+ * in lower case as the tables keep them. Find reads a typed region through
+ * it, so the label the chip shows finds its city again (#967).
+ */
+export function regionsAbbreviatedAs(abbreviation: string): string[] {
+  const wanted = abbreviation.toUpperCase();
+  // A set, because one table serves several countries' names.
+  return [...new Set(Object.values(postalRegions()))].flatMap((table) =>
+    Object.entries(table())
+      .filter(([, code]) => code === wanted)
+      .map(([name]) => name),
+  );
+}
+
+/**
  * The region as the chip says it: its postal abbreviation where the
  * country has one for it, and its own name otherwise (an abbreviation the
  * provider already gave is a name no table holds, so it stays).
