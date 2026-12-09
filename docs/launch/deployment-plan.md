@@ -450,6 +450,34 @@ From the first deploy on, every merged security fix is deployed at once
   Sign up with it, then put the new account's id in `ADMIN_USER_IDS`;
   every later code comes from Desk D7.
 
+- **Static assets and cities, loaded by CI** (owner, 2026-12-07; design
+  343; done 2026-12-08). The share cards' faces and emoji and Find's
+  cities are loaded by CI, not by hand. What stays manual was done once,
+  before #1671 merged, because merging deploys and the deploy binds a
+  bucket that has to exist:
+  - **The bucket `dialed-static`** (#966): R2 → Create bucket, location
+    automatic, with no public access and no custom domain. It holds only
+    assets CI builds from public, openly licensed sources (Noto, OFL):
+    nothing a user uploaded, nothing personal, nothing secret. The Worker
+    reads it as `STATIC`.
+  - **Its token**: R2 → Manage API tokens → Create API token, with
+    permission **Object Read & Write**, applied to **specific buckets
+    only: `dialed-static`**, a TTL of one year (D-235; its rotation is
+    #1677) and no IP filter. Keep the **Access Key ID** and the **Secret
+    Access Key** it shows once. The upload goes through R2's S3 API,
+    because a bucket-scoped token cannot use the REST API that Wrangler's
+    object commands call.
+  - **Both as secrets** of the GitHub environment `production`:
+    `R2_STATIC_ACCESS_KEY_ID` and `R2_STATIC_SECRET_ACCESS_KEY`. Only the
+    card-assets upload step reads them. The deploy token is unchanged.
+
+  Find's cities need nothing from the owner. On a deploy that finds the
+  `cities` table empty, CI builds the load from GeoNames (`cities1000`,
+  CC BY 4.0) and runs it after the migrations, before the new version
+  takes traffic. A later refresh of GeoNames' data stays manual:
+  `npx tsx scripts/load-cities.ts <a work folder outside the repo>`, then
+  the loop it prints.
+
 #### Platform checks at the first deploy
 
 Each reads one thing the local runtime cannot show, and is noted where the
@@ -514,6 +542,22 @@ owner keeps the deploy record. Lane 15a listed them (2026-11-18).
   through the same binding delete it and put it again. Note what each
   answers: whether it throws, and its message. The test object stays for
   the lock's 365 days.
+
+- **The data loaded** (design 343). In the run's "Decide what data to
+  load" job, the cities table was empty. "Build the cities load" and
+  "Load the cities" ran, and "Build the card assets" and "Upload the card
+  assets" put the set in `dialed-static`.
+  `npx wrangler d1 execute dialed-weather --remote --command "SELECT count(*) FROM cities"`
+  is about 172,000. From a browser on US Pacific time, Find for
+  `Portland` offers Portland, OR first and says more places match. On
+  the next push to main, "Decide" says the table is loaded and the
+  card-assets build skips, so neither downloads anything.
+- **A card draws another script and an emoji** (design 343). Make one
+  kit public with a piece named `ジャケット 🏃`, open its card at
+  `/og/kit/<entry id>`, and read the image: the name is in Japanese
+  characters and the runner is drawn, with no boxes. Then read the
+  card's request in Workers Logs: its CPU time is under the plan's
+  per-request limit, and nothing was fetched outside the Worker.
 
 The owner's private deploy checklist holds the rest of the run-at-deploy
 checks; run it beside this list.

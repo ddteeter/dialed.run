@@ -52,6 +52,11 @@ Dependabot and CodeQL alerts open on main with no PR behind them (design 317, `d
 3. A lane's brief names its draft, never the alert's package or rule beside a file. The lane's PR describes the change, not the hole.
 4. Mark Done each draft the report lists under "drafts whose alerts closed".
 5. **Check the overrides for drift.** Dependabot never edits `package.json`'s `overrides`, so an exact version there stays put until the parent catches up (`test/architecture/overrides.node.test.ts` then fails) or a new alert lands. For each exact version in the block, list the releases its caret range allows: `npm view "<name>@^<pinned>" version`. The last one listed is the newest in that major. A pin behind it is bumped in the wave's hygiene lane, or by the lane that owns the parent. That's a `package.json` edit, so ask for the `owner-approved` label at dispatch. The override's line in `docs/dependencies.md` §Overrides stays, updated if its reason changed.
+6. **Check the open Dependabot PRs** (owner, 2026-12-08). `dependabot-pr.yml` auto-merges compatible updates, but a PR that goes red or is held stays open until someone acts, and its red result goes stale as main moves: #236 sat red from October to December. List them with `gh pr list --author app/dependabot --state open`, in this repo and in `dialed.run-site`, and give each one a disposition:
+   - **red, and its CI is older than main's last week**: comment `@dependabot rebase`, then judge the fresh run. A green rebase may auto-merge mid-wave (D-232);
+   - **red on this main**: read the failing job. A mechanical fix the impact review names (the Claude Code pins after an action bump) is the coordinator's, between waves. Code changes (lint findings, a budget, a migration) become an issue for a lane, linked to the PR. Hold the package in `.github/dependabot.yml` while the issue is open if the PR would otherwise come back red every week;
+   - **held for a person** (a major, a new publisher): read the impact review and put it to the owner in the wave's questions, or link it to the issue already tracking that migration;
+   - **green and waiting**: merge between waves, before any pin bump, so the lockfile changes land in one pass.
 
 ## 2 · Running it
 

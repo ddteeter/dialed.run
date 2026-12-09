@@ -202,6 +202,20 @@ in it. Before the deploy that binds `PUBLIC_PHOTOS`:
    the first public kit: deployment plan §11, "Platform checks at the first
    deploy".
 
+### The static-asset bucket (D-234)
+
+`dialed-static`, bound as `STATIC`, holds only assets CI builds from
+public, openly licensed sources: today the share cards' font faces and
+emoji (Noto, OFL), under `fonts/`. Nothing a user uploaded, nothing
+personal, nothing secret. It has no public access and no custom domain:
+the Worker reads it through its binding, and nothing else does.
+
+CI fills it (`ci.yml`'s `card-assets-build` and `card-assets-upload`
+jobs, design 343). A set is uploaded once, under its hash, and marked
+`fonts/.uploaded-<hash>`. An Actions cache keyed on the hash remembers
+the upload, so a deploy whose set is already there builds and uploads
+nothing. The upload uses a token scoped to this bucket alone (§7).
+
 ### The evidence bucket (to create; no binding)
 
 `dialed-evidence` holds what the compliance procedures keep outside the app
@@ -441,6 +455,13 @@ needs its own Strava app, not a second subscription.
 - **Secret `CLOUDFLARE_ACCOUNT_ID`** (environment `production`) —
   `ci.yml`'s deploy step passes it to Wrangler alongside the token.
   Workers → Overview shows it.
+- **Secrets `R2_STATIC_ACCESS_KEY_ID` and `R2_STATIC_SECRET_ACCESS_KEY`**
+  (environment `production`) — an R2 API token with **Object Read &
+  Write** on **`dialed-static` only** (§2), read by the one step of
+  `ci.yml` that uploads the card assets through R2's S3 API. A
+  bucket-scoped token cannot use the REST API Wrangler's object commands
+  call, which is why the upload is not Wrangler. Its TTL is one year,
+  like every secret (D-235); the rotation is tracked as #1677.
 - **The dependency automation** — an App, two environments
   (`dependabot-merge`, `dependabot-review`) with the App's key and a
   spend-capped Anthropic key, and the repository settings that go with
