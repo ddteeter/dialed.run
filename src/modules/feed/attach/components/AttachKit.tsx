@@ -839,8 +839,17 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
       />
     );
   }
+  const said = suggestionSaid(suggestion, {
+    conditions,
+    units,
+    names: props.names,
+  });
   return isOpen ? (
-    <SuggestionCard {...props} suggestion={suggestion} />
+    <SuggestionCard
+      {...props}
+      suggestion={suggestion}
+      isHeard={props.status === said}
+    />
   ) : undefined;
 }
 
@@ -1036,15 +1045,23 @@ function NoUsualKit({
   );
 }
 
+/**
+ * The card's line and pieces are drawn only while the screen's status
+ * region says them (#1123), so the suggestion is heard once, where it
+ * came (#1634 A7). That's it and Change keep the line as their
+ * description: a description reaches hidden text.
+ */
 function SuggestionCard({
   suggestion,
   units,
   names,
   onAccept,
   onChange,
+  isHeard,
 }: Readonly<
   Omit<MostLikelyProps, "suggestion"> & {
     suggestion: Exclude<Suggestion, undefined | "none">;
+    isHeard: boolean;
   }
 >): JSX.Element {
   const fromId = useId();
@@ -1060,18 +1077,24 @@ function SuggestionCard({
       data-ground="paper"
       className="flex flex-col gap-3 rounded-card bg-hi-viz p-4 text-accent-ink"
     >
-      <Mono step="xs" id={fromId}>
-        {/* The dot is drawn, the comma said: That's it and Change are
-            described "Most likely, from …" (#1639 A9). */}
-        <Spoken shown="Most likely · from" said="Most likely, from" />{" "}
-        {/* The reading in words, as the header's is (#1634 A45), with
-            its comma, so no reader puts a space before it. */}
-        <Spoken shown={`${from.shown},`} said={`${from.said},`} />{" "}
-        {suggestionDay(suggestion)}
-      </Mono>
+      <Drawn isHeard={isHeard} id={fromId}>
+        <Mono step="xs">
+          {/* The dot is drawn, the comma said: That's it and Change are
+              described "Most likely, from …" (#1639 A9). */}
+          <Spoken shown="Most likely · from" said="Most likely, from" />{" "}
+          {/* The reading in words, as the header's is (#1634 A45), with
+              its comma, so no reader puts a space before it. */}
+          <Spoken shown={`${from.shown},`} said={`${from.said},`} />{" "}
+          {suggestionDay(suggestion)}
+        </Mono>
+      </Drawn>
       {/* The pieces as outlined mono pills, and Change as the outlined
           pill beside That's it (Round 55 · 240). */}
-      <ul role="list" className="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul
+        role="list"
+        aria-hidden={isHeard ? true : undefined}
+        className="m-0 flex list-none flex-wrap gap-2 p-0"
+      >
         {shown.map((itemId) => (
           <li
             key={itemId}

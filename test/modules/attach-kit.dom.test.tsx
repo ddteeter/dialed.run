@@ -788,9 +788,21 @@ describe("AttachKit: most likely", () => {
     // R58·305: paper in both themes, so That's it is ink on a dark page.
     expect(block).toHaveAttribute("data-ground", "paper");
     const pieces = within(block)
-      .getAllByRole("listitem")
+      .getAllByRole("listitem", { hidden: true })
       .map((li) => li.textContent);
     expect(pieces).toEqual(["Houdini", "Tights"]);
+    // The screen's region says the suggestion, so the card's line and
+    // pieces are drawn only: heard once (#1634 A7). That's it keeps the
+    // line as its description.
+    expect(screen.getByRole("status")).toHaveTextContent(/^Most likely: /u);
+    expect(card.closest("[aria-hidden='true']")).not.toBeNull();
+    expect(within(block).getByRole("list", { hidden: true })).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(
+      screen.getByRole("button", { name: "That’s it" }),
+    ).toHaveAccessibleDescription(FROM_SAID);
   });
 
   it("dates the suggested kit's run where it was run, over the runner's zone", async () => {
@@ -851,13 +863,13 @@ describe("AttachKit: most likely", () => {
     await fromLine();
     expect(
       within(region("most-likely"))
-        .getAllByRole("listitem")
+        .getAllByRole("listitem", { hidden: true })
         .map((li) => li.textContent),
     ).toEqual(["Houdini"]);
     // Nothing stands in for the missing piece, either.
-    expect(within(region("most-likely")).getByRole("list")).toHaveTextContent(
-      /^Houdini$/u,
-    );
+    expect(
+      within(region("most-likely")).getByRole("list", { hidden: true }),
+    ).toHaveTextContent(/^Houdini$/u);
   });
 
   it("sends only the pieces it shows, on That's it and on Change", async () => {
@@ -2587,7 +2599,9 @@ describe("AttachKit: the suggestion and waiting cards (Round 55 · 240)", () => 
     );
 
     const change = await screen.findByRole("button", { name: "Change" });
-    const pills = within(region("most-likely")).getAllByRole("listitem");
+    const pills = within(region("most-likely")).getAllByRole("listitem", {
+      hidden: true,
+    });
     for (const pill of pills) {
       expect(pill).toHaveClass("rounded-pill", "border", "border-accent-ink");
       expect(pill.firstElementChild).toHaveClass("font-mono");
@@ -3225,6 +3239,17 @@ describe("AttachKit: the suggestion is said when it comes (#1634 A7)", () => {
         /^Most likely:/u,
       );
     });
+    // The region has moved on, so the card is heard again in its place.
+    expect(
+      within(region("most-likely"))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Houdini", "Tights"]);
+    expect(
+      screen.getByRole("button", { name: "That’s it" }),
+    ).toHaveAccessibleDescription(FROM_SAID);
+    const line = await fromLine();
+    expect(line.closest("[aria-hidden='true']")).toBeNull();
   });
 });
 
