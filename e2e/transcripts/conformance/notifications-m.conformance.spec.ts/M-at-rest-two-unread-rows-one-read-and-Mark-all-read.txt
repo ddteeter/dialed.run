@@ -1,7 +1,9 @@
 document
 main
 heading, Notifications, level 1
-link, Notifications, # new, current page
+link, Notifications, current page
+Notifications
+end of link, Notifications, current page
 # unread
 button, Mark all read
 Mark all read

@@ -21,23 +21,29 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 button, Log a run
 end of banner
 main
-link, Back
+link, Back to run
+Back
+to run
+end of link, Back to run
 heading, What did you wear?, level 1
 #.# miles, # degrees Fahrenheit, dry, # pieces
 link, Weather data provided by Visual Crossing
 status
-No usual kit at feels #° yet.
+No usual kit at feels like # degrees yet.
+end of status
 Pick what you wore. After a few runs here, we’ll suggest it.
 region, From the closet
 heading, From the closet, level 2
 From the closet
 end of heading, From the closet, level 2
-button, + Add a piece, has popup dialog
+button, Add a piece, has popup dialog
+Add a piece
+end of button, Add a piece, has popup dialog
 end of region, From the closet
 group, Photos, # of #
 Photos, # of #

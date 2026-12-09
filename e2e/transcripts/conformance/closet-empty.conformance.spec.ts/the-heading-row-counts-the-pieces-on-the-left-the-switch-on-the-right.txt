@@ -3,6 +3,8 @@ main
 status
 heading, # pieces, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 paragraph
 #
 of

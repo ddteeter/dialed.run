@@ -21,7 +21,7 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 button, Log a run
 end of banner
@@ -55,9 +55,9 @@ listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
 :day :month #, #.# miles
 end of link, :day :month #, #.# miles
-button, Set conditions, has popup dialog
+button, Set conditions, :day :month #, #.# miles, has popup dialog
 Set conditions
-end of button, Set conditions, has popup dialog
+end of button, Set conditions, :day :month #, #.# miles, has popup dialog
 No verdict
 No kit
 end of listitem, level 1, position 1, set size 1

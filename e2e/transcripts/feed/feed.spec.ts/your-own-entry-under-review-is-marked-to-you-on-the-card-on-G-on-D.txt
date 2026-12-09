@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main
@@ -33,16 +35,16 @@ Seen by
 Shared
 group, Photos
 button, Next photo
-region, Photos, #
 list
 listitem, level 1, position 1, set size 2
+image, Photo # of #
 button, Delete photo #
 end of listitem, level 1, position 1, set size 2
 listitem, level 1, position 2, set size 2
+image, Photo # of #
 button, Delete photo #
 end of listitem, level 1, position 2, set size 2
 end of list
-end of region, Photos, #
 end of group, Photos
 :day :month #, #:#
 #.# miles
@@ -61,7 +63,6 @@ end of listitem, level 1, position 1, set size 1
 end of list
 status
 link, Change pieces
-Yours
 button, Delete this entry
 end of main
 status

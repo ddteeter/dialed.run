@@ -3,18 +3,20 @@ main
 heading, Feed, level 1
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Following, pressed
 button, Your conditions, not pressed
 status
 article
-link, @e#_runner_# :when Verdict: Dialed #.# miles # degrees, clear
+link, @e#_runner_# # minutes ago Verdict: Dialed #.# miles # degrees, clear
 @e#_runner_#
-:when
+# minutes ago
 Verdict:
 Dialed
 #.# miles
 # degrees, clear
-end of link, @e#_runner_# :when Verdict: Dialed #.# miles # degrees, clear
+end of link, @e#_runner_# # minutes ago Verdict: Dialed #.# miles # degrees, clear
 link, Weather data provided by Visual Crossing
 Visual Crossing
 end of link, Weather data provided by Visual Crossing
@@ -23,27 +25,27 @@ Useful
 end of button, Useful, @e#_runner_#’s run, not pressed
 end of article
 article
-link, @e#_runner_# :when Verdict: A bit warm #.# miles # degrees, clear
+link, @e#_runner_# # minutes ago Verdict: A bit warm #.# miles # degrees, clear
 @e#_runner_#
-:when
+# minutes ago
 Verdict:
 A bit warm
 #.# miles
 # degrees, clear
-end of link, @e#_runner_# :when Verdict: A bit warm #.# miles # degrees, clear
+end of link, @e#_runner_# # minutes ago Verdict: A bit warm #.# miles # degrees, clear
 button, Useful, @e#_runner_#’s run, not pressed
 Useful
 end of button, Useful, @e#_runner_#’s run, not pressed
 end of article
 article
-link, @e#_runner_# :when Verdict: Dialed #.# miles Indoor
+link, @e#_runner_# # minutes ago Verdict: Dialed #.# miles Indoor
 @e#_runner_#
-:when
+# minutes ago
 Verdict:
 Dialed
 #.# miles
 Indoor
-end of link, @e#_runner_# :when Verdict: Dialed #.# miles Indoor
+end of link, @e#_runner_# # minutes ago Verdict: Dialed #.# miles Indoor
 button, Useful, @e#_runner_#’s run, not pressed
 Useful
 end of button, Useful, @e#_runner_#’s run, not pressed

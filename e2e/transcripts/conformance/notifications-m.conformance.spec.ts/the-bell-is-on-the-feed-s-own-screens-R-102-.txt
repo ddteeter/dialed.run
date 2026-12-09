@@ -2,6 +2,8 @@ document
 main
 heading, Find a runner, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 searchbox, Search by name, placeholder Search by name
 status
 end of main

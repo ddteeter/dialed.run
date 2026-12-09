@@ -3,6 +3,8 @@ main
 status
 link, Closet
 link, Notifications
+Notifications
+end of link, Notifications
 heading, Add a piece, level 1
 form
 Category

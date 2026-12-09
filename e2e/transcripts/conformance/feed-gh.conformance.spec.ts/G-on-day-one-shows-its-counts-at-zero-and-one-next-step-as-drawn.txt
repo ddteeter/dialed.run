@@ -5,6 +5,8 @@ heading, @feed_#, level 1
 end of heading, @feed_#, level 1
 link, Settings
 link, Notifications
+Notifications
+end of link, Notifications
 paragraph
 # Runs
 # Following

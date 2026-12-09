@@ -1,22 +1,26 @@
 document
 main
-link, Back
+link, Back to run
+Back
+to run
+end of link, Back to run
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
 heading, What did you wear?, level 1
 #.# miles, # degrees Fahrenheit, damp, # pieces
 link, Weather data provided by Visual Crossing
 status
-No usual kit at feels #° yet.
+No usual kit at feels like # degrees yet.
+end of status
 Pick what you wore. After a few runs here, we’ll suggest it.
 region, From the closet
 heading, From the closet, level 2
 From the closet
 end of heading, From the closet, level 2
-button, feels #° damp, matches conditions, pressed
-feels #° damp
-end of button, feels #° damp, matches conditions, pressed
+button, feels like # degrees, damp, matches conditions, pressed
+feels like # degrees, damp, matches conditions
+end of button, feels like # degrees, damp, matches conditions, pressed
 Showing # of #
 heading, Tops, # of # match, level 3
 Tops, # of # match

@@ -1,20 +1,26 @@
 document
 main
-heading, Run, level 1
+heading, Run, :day :month #, level 1
+Run, :day :month #
+end of heading, Run, :day :month #, level 1
 link, Notifications, # new
-#
+Notifications, # new
 end of link, Notifications, # new
-:day :month #, #:# UTC, File
+:day :month #, #:# UTC, from a file
 paragraph
 #.# miles
 # minutes # seconds per mile
 end of paragraph
+heading, No conditions, level 2
 No conditions
+end of heading, No conditions, level 2
 No weather came back for this time and place.
 button, Set conditions, has popup dialog
 Set
 end of button, Set conditions, has popup dialog
+heading, Kit, level 2
 Kit
+end of heading, Kit, level 2
 paragraph
 No kit yet. Without one, this run can’t teach your closet anything.
 end of paragraph

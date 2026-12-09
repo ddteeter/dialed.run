@@ -2,6 +2,8 @@ document
 main
 heading, Settings, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 heading, You, level 2
 You
 end of heading, You, level 2

@@ -3,6 +3,8 @@ main
 link, Back to feed
 heading, Your run, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 Hidden while we check
 Other runners can't see this while we look at it.
 You can still delete it.
@@ -25,7 +27,6 @@ end of listitem, level 1, position 1, set size 1
 end of list
 status
 link, Change pieces
-Yours
 button, Delete this entry
 end of main
 navigation, Main

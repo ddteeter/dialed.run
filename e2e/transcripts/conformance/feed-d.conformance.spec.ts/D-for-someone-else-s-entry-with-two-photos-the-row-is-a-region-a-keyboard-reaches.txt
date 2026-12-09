@@ -1,17 +1,21 @@
 document
 main
 link, Back to feed
-heading, @d_photos_#, level 1
-@d_photos_#
-end of heading, @d_photos_#, level 1
+heading, @d_photos_#’s run, level 1
+@d_photos_#’s run
+end of heading, @d_photos_#’s run, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 group, Photos
-region, Photos, #
 list
 listitem, level 1, position 1, set size 2
+image, Photo # of #
+end of listitem, level 1, position 1, set size 2
 listitem, level 1, position 2, set size 2
+image, Photo # of #
+end of listitem, level 1, position 2, set size 2
 end of list
-end of region, Photos, #
 end of group, Photos
 :day :month #, #:#
 #.# miles

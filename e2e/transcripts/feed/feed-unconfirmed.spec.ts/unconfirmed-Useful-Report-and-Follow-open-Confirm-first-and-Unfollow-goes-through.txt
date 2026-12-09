@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main
@@ -31,9 +33,9 @@ link, Back to feed
 heading, @trail_#, level 1
 @trail_#
 end of heading, @trail_#, level 1
-button, Following
+button, Following, @trail_#, pressed
 Following
-end of button, Following
+end of button, Following, @trail_#, pressed
 list
 listitem, level 1, position 1, set size 1
 link, :day, :month #

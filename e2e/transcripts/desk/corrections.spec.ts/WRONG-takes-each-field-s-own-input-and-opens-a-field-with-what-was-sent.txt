@@ -21,6 +21,8 @@ end of list
 end of navigation, Main
 link, Find a runner
 link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 end of banner
 main
@@ -70,8 +72,8 @@ Link
 end of group, Field
 It says Rain Shell #. It should say
 textbox, It says Rain Shell #. It should say, Storm Shell #, You sent “Storm Shell #” for name on :month #. Sending again replaces it.
-How do you know? · optional
-textbox, How do you know? · optional
+How do you know?, optional
+textbox, How do you know?, optional
 paragraph
 You sent “
 Storm Shell #

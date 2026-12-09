@@ -2,6 +2,8 @@ document
 main
 heading, Add a run, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 GPX / TCX / FIT
 Drop a file, or browse
 From your watch export or any tracking app.

@@ -1,10 +1,12 @@
 document
 main
 link, Back to feed
-heading, @d_runner_#, level 1
-@d_runner_#
-end of heading, @d_runner_#, level 1
+heading, @d_runner_#’s run, level 1
+@d_runner_#’s run
+end of heading, @d_runner_#’s run, level 1
 link, Notifications
+Notifications
+end of link, Notifications
 :day :month #, #:#
 #.# miles
 # minutes # seconds per mile
