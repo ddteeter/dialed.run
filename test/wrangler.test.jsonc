@@ -43,6 +43,8 @@
     // Not a secret: signs unsubscribe links in a throwaway isolate, so the
     // one-click handler that reads it from the environment can be tested.
     "UNSUBSCRIBE_SECRET": "test-unsubscribe-secret-not-for-production",
+    // Not a secret: signs read tokens in a throwaway isolate (design 346).
+    "API_TOKEN_SECRET": "test-api-token-secret-not-for-production",
     // The public photo switch on, as production has it, so the page's
     // read and the Worker's own reconcile wiring are what tests exercise.
     "PUBLIC_PHOTOS_ORIGIN": "https://photos.dialed.run",

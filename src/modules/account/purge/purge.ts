@@ -48,6 +48,7 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { account, session, user, verification } from "../../../db/schema-auth";
 import {
+  apiTokens,
   accessAsks,
   accessRequests,
   accountDeletions,
@@ -849,6 +850,9 @@ async function deleteAccountRows(
     // The keys of what their forms created (design 321), which outlive the
     // kits and photos they made, but not the account.
     idempotencyKeys,
+    // Their read tokens, revoked or not (design 346): a revoked row stays
+    // until now so the API can say it was revoked.
+    apiTokens,
   ] as const;
   // The trailing rows below share the same "found by nothing but the
   // runner's id" shape as `byUserId`, just on a column that is not always

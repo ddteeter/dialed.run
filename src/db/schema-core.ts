@@ -25,6 +25,7 @@ import {
   garmentWeights,
 } from "../lib/contracts";
 import { EMAIL_PREFERENCE_KINDS } from "../lib/contracts/email";
+import { apiTokenScopes } from "../lib/contracts/api-tokens";
 import { GAVE_UP_KINDS } from "../lib/contracts/gave-up";
 import { REVIEW_SOURCES } from "../lib/contracts/hold-causes";
 import { RATE_LIMIT_KINDS } from "../lib/contracts/rate-limits";
@@ -455,6 +456,37 @@ export const termsAcceptances = /*#__PURE__*/ sqliteTable(
     how: text("how", { enum: ["page", "sign-up"] }),
   },
   (t) => [uniqueIndex("terms_acceptances_pk").on(t.userId, t.version)],
+);
+
+/**
+ * A runner's read tokens for the API (design 346 §Tokens). Only a
+ * token's SHA-256 is kept, never its value. A revoked row stays, which is
+ * what lets the gate answer `TOKEN_REVOKED`; the account purge removes it.
+ */
+export const apiTokens = /*#__PURE__*/ sqliteTable(
+  "api_tokens",
+  {
+    // A ULID: the rate limiter's key and what a log line names.
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    // SHA-256 of the whole token, lowercase hex.
+    tokenHash: text("token_hash").notNull(),
+    scope: text("scope", { enum: apiTokenScopes }).notNull(),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+    // The start of the day after the chosen date, in the runner's zone
+    // at mint; null never expires.
+    expiresAt: integer("expires_at"),
+    revokedAt: integer("revoked_at"),
+    // The revoked-token report's own hourly claim (design 346 gate step 6).
+    revokedReportedAt: integer("revoked_reported_at"),
+  },
+  (t) => [
+    uniqueIndex("api_tokens_hash").on(t.tokenHash),
+    // Settings' list and the cap: one runner's tokens, newest first.
+    index("api_tokens_user_created").on(t.userId, t.createdAt),
+  ],
 );
 
 /**
@@ -1325,6 +1357,8 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "run_import",
         // An account deletion's press; its target is the day it ends.
         "deletion",
+        // A read token's Create; its target is the token (design 346).
+        "api_token",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

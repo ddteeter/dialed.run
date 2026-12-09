@@ -3,6 +3,9 @@ BETTER_AUTH_SECRET=generate-a-long-random-string
 # Signs unsubscribe links (task 126) — its own secret, not the auth one.
 # Required: without it no optional email goes and every link is refused.
 UNSUBSCRIBE_SECRET=generate-another-long-random-string
+# Signs read tokens for the API (design 346) — its own secret. Required:
+# without it no token is made and every token request fails.
+API_TOKEN_SECRET=generate-a-fourth-long-random-string
 # Keys /takedown's IP match (design 137). Optional: without it the
 # abuse limits match requesters by email alone.
 TAKEDOWN_SECRET=generate-a-third-long-random-string

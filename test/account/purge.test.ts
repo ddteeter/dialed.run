@@ -39,6 +39,7 @@ import {
   outfitEntries,
   outfitEntryItems,
   passwordAttempts,
+  apiTokens,
   termsAcceptances,
   photoScreenings,
   reactions,
@@ -512,6 +513,26 @@ async function seedAccount(): Promise<Seeded> {
     { userId, version: 1, acceptedAt: NOW - 120 },
     { userId, version: 2, acceptedAt: NOW - 60 },
   ]);
+  // A read token, and one revoked (design 346): both leave.
+  await core.insert(apiTokens).values([
+    {
+      id: `${userId}-token`,
+      userId,
+      name: "blog",
+      tokenHash: `${userId}-hash`,
+      scope: "everything",
+      createdAt: NOW - 60,
+    },
+    {
+      id: `${userId}-revoked`,
+      userId,
+      name: "old blog",
+      tokenHash: `${userId}-revoked-hash`,
+      scope: "shared_and_public",
+      createdAt: NOW - 120,
+      revokedAt: NOW - 30,
+    },
+  ]);
   // A day the Strava reminder email covered (STR-9).
   await core
     .insert(reminderEmailDays)
@@ -890,6 +911,10 @@ async function footprint(seeded: Seeded) {
       .select()
       .from(reminderEmailDays)
       .where(eq(reminderEmailDays.userId, userId)),
+    tokens: await core
+      .select()
+      .from(apiTokens)
+      .where(eq(apiTokens.userId, userId)),
     claim: await claimOf(userId),
   };
 }
@@ -932,6 +957,7 @@ const GONE = {
   strava: [],
   exports: [],
   terms: [],
+  tokens: [],
   reminderDays: [],
   claim: [],
 };

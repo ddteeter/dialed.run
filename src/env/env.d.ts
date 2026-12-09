@@ -97,6 +97,13 @@ declare namespace Cloudflare {
      * goes, and every link is refused (fail closed); `/api/health` names
      * it. */
     UNSUBSCRIBE_SECRET?: string;
+    /** Signs read tokens for the API (design 346): `drn_`, 32 random bytes,
+     * then their HMAC under this key, so a forged token is refused before
+     * any read. Its own secret, so rotating `BETTER_AUTH_SECRET` leaves
+     * tokens alone; rotating this one refuses every token ever made.
+     * Absent: no token is made, and every token request is a reported
+     * 500 (fail closed). */
+    API_TOKEN_SECRET?: string;
     /** Keys a `/takedown` visitor's IP for the abuse limits (design 137;
      * owner, 2026-10-10) — its own secret, as unsubscribe's is. Absent:
      * requesters are matched by email alone. Optional, so health does not

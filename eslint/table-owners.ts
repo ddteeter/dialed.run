@@ -137,6 +137,12 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   verification: forgottenBy("auth"),
   rate_limit: { owner: "auth" },
   password_attempts: forgottenBy("auth"),
+  // Read tokens for the API (design 346): made, revoked and stamped by
+  // auth, deleted with the account.
+  api_tokens: {
+    owner: "auth",
+    others: { account: { delete: true, why: purge } },
+  },
 
   // Account and access.
   access_asks: { owner: "account" },
