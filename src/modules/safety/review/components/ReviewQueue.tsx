@@ -325,7 +325,7 @@ function Decision({
 }: RowSettleProps & Readonly<{ decide: Decide }>): JSX.Element {
   return (
     <RemovalDecision
-      schema={reviewActionInput}
+      schema={reviewActionInput()}
       subject={{ queueId: row.id, shown: shownOf(row) }}
       act={async (values) => {
         const decided = await decide({ data: values });
@@ -377,7 +377,7 @@ function HandleDecision({
   const [said, setSaid] = useState("");
   const form = useFormSubmit({
     carry: "page",
-    schema: handleReviewInput,
+    schema: handleReviewInput(),
     action: (values) => reviewHandle({ data: values }),
     onSuccess: (review) => {
       // Neither settled the row: a taken placeholder, or a handle that

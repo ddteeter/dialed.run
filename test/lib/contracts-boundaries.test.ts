@@ -170,10 +170,10 @@ describe("numeric ranges hold both ends", () => {
     expect(thermalLevelSchema.safeParse(0.5).success).toBe(false);
   });
   it("latitude is -90..90", () => {
-    expectRange(latitudeSchema, { min: -90, max: 90 });
+    expectRange(latitudeSchema(), { min: -90, max: 90 });
   });
   it("longitude is -180..180", () => {
-    expectRange(longitudeSchema, { min: -180, max: 180 });
+    expectRange(longitudeSchema(), { min: -180, max: 180 });
   });
 });
 
@@ -719,8 +719,8 @@ describe("what a stored composition and image may hold", () => {
 describe("the name a page showed a piece with (#1407)", () => {
   it("holds a stored brand and name as they are, or no brand", () => {
     const stored = { brand: " Plain ", name: " As stored " };
-    expect(shownNameSchema.parse(stored)).toStrictEqual(stored);
-    const unbranded = shownNameSchema.parse(
+    expect(shownNameSchema().parse(stored)).toStrictEqual(stored);
+    const unbranded = shownNameSchema().parse(
       JSON.parse('{"brand":null,"name":"Beanie"}'),
     );
     expect(unbranded.brand).toBeNull();
@@ -731,19 +731,19 @@ describe("the name a page showed a piece with (#1407)", () => {
       brand: "b".repeat(GARMENT_BRAND_MAX),
       name: "n".repeat(GARMENT_NAME_MAX),
     };
-    expect(shownNameSchema.safeParse(longest).success).toBe(true);
+    expect(shownNameSchema().safeParse(longest).success).toBe(true);
     expect(
-      shownNameSchema.safeParse({ ...longest, brand: `${longest.brand}b` })
+      shownNameSchema().safeParse({ ...longest, brand: `${longest.brand}b` })
         .success,
     ).toBe(false);
     expect(
-      shownNameSchema.safeParse({ ...longest, name: `${longest.name}n` })
+      shownNameSchema().safeParse({ ...longest, name: `${longest.name}n` })
         .success,
     ).toBe(false);
   });
 
   it("needs the name, and says whether a brand was shown", () => {
-    expect(shownNameSchema.safeParse({ brand: "Plain" }).success).toBe(false);
-    expect(shownNameSchema.safeParse({ name: "Beanie" }).success).toBe(false);
+    expect(shownNameSchema().safeParse({ brand: "Plain" }).success).toBe(false);
+    expect(shownNameSchema().safeParse({ name: "Beanie" }).success).toBe(false);
   });
 });

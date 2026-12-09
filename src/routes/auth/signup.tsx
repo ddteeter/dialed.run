@@ -104,7 +104,7 @@ function SignupForm({ crossLink }: Readonly<{ crossLink: ReactNode }>) {
     }),
   });
   const { form, cause } = useAuthForm({
-    schema: signUpSchema,
+    schema: signUpSchema(),
     action: (values) => signUp(values, turnstile.take()),
     // The same words for a new address and a registered one: Au4 follows
     // either way, and so does this sentence (round 26 #11).

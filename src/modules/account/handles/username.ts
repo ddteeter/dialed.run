@@ -825,7 +825,7 @@ export async function forceRename(
     }
     return { kind: "moved", username: previous };
   }
-  const parsed = usernameSchema.safeParse(request.typed);
+  const parsed = usernameSchema().safeParse(request.typed);
   if (!parsed.success) return { kind: "taken" };
   const username = parsed.data;
   if (username === previous || !(await isFreeFor(db, userId, username))) {
@@ -916,7 +916,7 @@ export async function lookUpHandle(
   db: Db,
   typed: string,
 ): Promise<HandleLookup | undefined> {
-  const parsed = usernameSchema.safeParse(typed);
+  const parsed = usernameSchema().safeParse(typed);
   if (!parsed.success) return undefined;
   const handle = parsed.data;
   const [current, [retired]] = await db.batch([

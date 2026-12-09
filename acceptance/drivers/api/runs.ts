@@ -72,7 +72,7 @@ export function runsPort(userId: string): RunsPort {
   return {
     logRun: (input) =>
       attempt(async () => {
-        const data = manualRunInput.parse({
+        const data = manualRunInput().parse({
           title: TITLE,
           startedAt: Date.parse(input.startedAt) / MS_PER_SECOND,
           durationS: input.minutes * SECONDS_PER_MINUTE,

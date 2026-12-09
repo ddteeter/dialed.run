@@ -66,7 +66,7 @@ const weather = {
 };
 
 export const submitManualRun = createServerFn({ method: "POST" })
-  .validator((data: unknown) => manualRunInput.parse(data))
+  .validator((data: unknown) => manualRunInput().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     const { idempotencyKey, ...draft } = data;
@@ -173,7 +173,7 @@ export const didRetryRunWeatherFn = createServerFn({ method: "POST" })
   });
 
 export const retimeRunFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => retimeRunInput.parse(data))
+  .validator((data: unknown) => retimeRunInput().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return retimeRun(primaryCoreDb(), weather, userId, data);

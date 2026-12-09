@@ -29,22 +29,24 @@ export const MAX_START_AHEAD_SECONDS = 86_400;
  * A start a runner typed or moved: a run's start, and not in the future.
  * The clock is read on each parse, in the form and again on the server.
  */
-const typedStart = runDraftSchema.shape.startedAt.refine(
-  (startedAt) => startedAt <= nowSeconds() + MAX_START_AHEAD_SECONDS,
-  "Pick a start that isn't in the future.",
-);
+function typedStart() {
+  return runDraftSchema().shape.startedAt.refine(
+    (startedAt) => startedAt <= nowSeconds() + MAX_START_AHEAD_SECONDS,
+    "Pick a start that isn't in the future.",
+  );
+}
 
 // A manual run has no file to read moving time or a climb from (D-111), so
 // the form may not send either: what the runner types is distance and time.
-export const manualRunInput = runDraftSchema
-  .omit({ movingS: true, elevationGainM: true })
-  .extend({
-    startedAt: typedStart,
+export function manualRunInput() {
+  return runDraftSchema().omit({ movingS: true, elevationGainM: true }).extend({
+    startedAt: typedStart(),
     // Minted once when the form mounts, resent on every retry of that same
     // composed submission. Required (#1409, design 325): a tab open across
     // the deploy that sends none is refused here, and a reload mints one.
     idempotencyKey: ulidSchema,
   });
+}
 
 /**
  * Round 55 · 183: A1 and R1 can carry a calendar day, the day a Strava
@@ -94,13 +96,15 @@ export const conditionsBandInput = z.object({
  * that needs no zone to be right. Bounded by a day either way — a run that
  * started on another day is another run.
  */
-export const retimeRunInput = z.object({
-  runId: ulidSchema,
-  // The new start, absolute, so a retry is the same request rather than a
-  // second move. How far it may be from the old one is the service's rule,
-  // because only the service knows the old one.
-  startedAt: typedStart,
-});
+export function retimeRunInput() {
+  return z.object({
+    runId: ulidSchema,
+    // The new start, absolute, so a retry is the same request rather than a
+    // second move. How far it may be from the old one is the service's rule,
+    // because only the service knows the old one.
+    startedAt: typedStart(),
+  });
+}
 
 /**
  * T3's Disconnect (#1408): when the connection the page showed was made,

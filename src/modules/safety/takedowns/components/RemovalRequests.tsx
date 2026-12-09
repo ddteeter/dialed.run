@@ -712,7 +712,7 @@ function BlockQuestion({
   const { block, onBlocked, onCancel } = acts;
   const form = useFormSubmit({
     carry: "page",
-    schema: blockRequesterInput,
+    schema: blockRequesterInput(),
     action: (values) => block({ data: values }),
     successMessage: blockedSaid,
     onSuccess: (result) => {

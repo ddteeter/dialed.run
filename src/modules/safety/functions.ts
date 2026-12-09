@@ -114,7 +114,7 @@ import {
 } from "./takedowns/copyright-holds";
 
 export const fileReportAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => fileReportInput.parse(input))
+  .validator((input: unknown) => fileReportInput().parse(input))
   .handler(async ({ data }) => {
     // Waits for a confirmed address (seam 7; D-113): the gate says so.
     const reporterId = await verifiedUserId();
@@ -131,7 +131,7 @@ export const fileReportAction = createServerFn({ method: "POST" })
   });
 
 export const blockRunnerAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => blockRunnerInput.parse(input))
+  .validator((input: unknown) => blockRunnerInput().parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
     await blockRunner(blockerId, data.userId, data.idempotencyKey);
@@ -139,7 +139,7 @@ export const blockRunnerAction = createServerFn({ method: "POST" })
   });
 
 export const unblockRunnerAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => unblockRunnerInput.parse(input))
+  .validator((input: unknown) => unblockRunnerInput().parse(input))
   .handler(async ({ data }) => {
     const blockerId = await requireUserId();
     await unblockRunner(blockerId, data);
@@ -169,14 +169,14 @@ export const blockedCountQuery = createServerFn({ method: "GET" }).handler(
  * runner's run answers nothing.
  */
 export const runRemovalsQuery = createServerFn({ method: "GET" })
-  .validator((data: unknown) => runRemovalsInput.parse(data))
+  .validator((data: unknown) => runRemovalsInput().parse(data))
   .handler(async ({ data }) => {
     const ownerId = await requireUserId();
     return removalsOnRun(coreDb(), ownerId, data.runId, data.since);
   });
 
 export const reviewQueueQuery = createServerFn({ method: "GET" })
-  .validator((data: unknown) => removalRequestsSearch.parse(data ?? {}))
+  .validator((data: unknown) => removalRequestsSearch().parse(data ?? {}))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     const page = await pendingTakedownPage(coreDb(), { after: data.after });
@@ -213,7 +213,7 @@ export const reviewQueueQuery = createServerFn({ method: "GET" })
  * deployment.
  */
 export const takedownRequestFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => takedownRequestInput.parse(data))
+  .validator((data: unknown) => takedownRequestInput().parse(data))
   .handler(async ({ data }) => {
     const attempt = turnstileAttempt(
       data.turnstileToken,
@@ -245,7 +245,7 @@ export const takedownRequestFn = createServerFn({ method: "POST" })
  * proof, and only its hash is stored.
  */
 export const confirmTakedownFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => takedownConfirmInput.parse(data))
+  .validator((data: unknown) => takedownConfirmInput().parse(data))
   .handler(async ({ data }) => ({
     outcome: await confirmTakedownRequest(primaryCoreDb(), data.token, {
       oweWhere: oweInCoreWhere,
@@ -259,7 +259,7 @@ export const confirmTakedownFn = createServerFn({ method: "POST" })
  * blocked, and its address once confirmed. Admin-only.
  */
 export const blockTakedownRequesterAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => blockRequesterInput.parse(input))
+  .validator((input: unknown) => blockRequesterInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     // Primary: whether the request is still pending gates the block.
@@ -273,7 +273,7 @@ export const blockTakedownRequesterAction = createServerFn({ method: "POST" })
 export const unblockTakedownRequesterAction = createServerFn({
   method: "POST",
 })
-  .validator((input: unknown) => unblockRequesterInput.parse(input))
+  .validator((input: unknown) => unblockRequesterInput().parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     return { outcome: await unblockTakedownKey(coreDb(), data) };
@@ -284,7 +284,7 @@ export const unblockTakedownRequesterAction = createServerFn({
  * now. Admin-only; the clock lives in `quarantine.ts`.
  */
 export const recordNcmecReportAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => ncmecReportInput.parse(input))
+  .validator((input: unknown) => ncmecReportInput().parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     return recordNcmecReport(primaryCoreDb(), adminId, data);
@@ -296,14 +296,14 @@ export const recordNcmecReportAction = createServerFn({ method: "POST" })
  * Admin-only; `releaseHolds` does the work, a bounded batch a call.
  */
 export const releaseHoldsAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => releaseHoldsInput.parse(input))
+  .validator((input: unknown) => releaseHoldsInput().parse(input))
   .handler(async ({ data }) => {
     const reviewerId = requireAdmin(await verifiedUserId());
     return releaseHolds(data.cause, data.since, reviewerId);
   });
 
 export const banUserAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => banUserInput.parse(input))
+  .validator((input: unknown) => banUserInput().parse(input))
   .handler(async ({ data }) => {
     const bannedBy = requireAdmin(await verifiedUserId());
     const ban = { ...data, bannedBy };
@@ -338,7 +338,7 @@ export const banUserAction = createServerFn({ method: "POST" })
   });
 
 export const denyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => denyDomainPress.parse(input))
+  .validator((input: unknown) => denyDomainPress().parse(input))
   .handler(async ({ data }) => {
     const addedBy = requireAdmin(await verifiedUserId());
     await denyDomain(data.domain, addedBy, data.reason, data.idempotencyKey);
@@ -349,7 +349,7 @@ export const denyDomainAction = createServerFn({ method: "POST" })
  * Desk · Domains (#1166): takes a domain off the denylist. Admin-only.
  */
 export const undenyDomainAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => undenyDomainInput.parse(input))
+  .validator((input: unknown) => undenyDomainInput().parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     await undenyDomain(data.domain, data.createdAt);
@@ -368,7 +368,7 @@ export const deskDomainsQuery = createServerFn({ method: "GET" }).handler(
 );
 
 export const unbanUserAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => unbanUserInput.parse(input))
+  .validator((input: unknown) => unbanUserInput().parse(input))
   .handler(async ({ data }) => {
     const unbannedBy = requireAdmin(await verifiedUserId());
     // D-89's reopen email, naming the handle (round 29 #7): owed in the
@@ -402,7 +402,7 @@ export const unbanUserAction = createServerFn({ method: "POST" })
  * the primary's.
  */
 export const sendDeletionLinkAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => deletionLinkInput.parse(input))
+  .validator((input: unknown) => deletionLinkInput().parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     return sendDeletionLink(
@@ -418,7 +418,7 @@ export const sendDeletionLinkAction = createServerFn({ method: "POST" })
  * flag. Admin-only; `account-flags.ts` records it.
  */
 export const keepAccountAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => keepAccountInput.parse(input))
+  .validator((input: unknown) => keepAccountInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     // Held to the flag the page showed: a newer one writes no Keep, and
@@ -438,7 +438,7 @@ export const keepAccountAction = createServerFn({ method: "POST" })
  * Admin-only; the decision lives in `account/handles/handle-review.ts`.
  */
 export const reviewHandleAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => handleReviewInput.parse(input))
+  .validator((input: unknown) => handleReviewInput().parse(input))
   .handler(async ({ data }) => {
     const reviewerId = requireAdmin(await verifiedUserId());
     return reviewFlaggedHandle(primaryCoreDb(), reviewerId, data);
@@ -448,7 +448,7 @@ export const reviewHandleAction = createServerFn({ method: "POST" })
 Round 27 #16: the handle becomes `@runner_NNNN`, with a reason.
 */
 export const forceRenameAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => forceRenameInput.parse(input))
+  .validator((input: unknown) => forceRenameInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     const db = primaryCoreDb();
@@ -469,7 +469,7 @@ export const forceRenameAction = createServerFn({ method: "POST" })
 Desk · Runners, "D8" (round 27 #22).
 */
 export const deskRunnersQuery = createServerFn({ method: "GET" })
-  .validator((input: unknown) => runnersFilterInput.parse(input))
+  .validator((input: unknown) => runnersFilterInput().parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     const db = coreDb();
@@ -496,7 +496,7 @@ export const deskRunnersQuery = createServerFn({ method: "GET" })
  * date, and the 12th weekday after it, when the sweep puts it back.
  */
 export const counterNoticeAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => counterNoticeInput.parse(input))
+  .validator((input: unknown) => counterNoticeInput().parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     return recordCounterNotice(coreDb(), adminId, data.holdId, data.receivedOn);
@@ -507,7 +507,7 @@ export const counterNoticeAction = createServerFn({ method: "POST" })
  * to court, so the restore is cancelled.
  */
 export const courtActionAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => copyrightHoldInput.parse(input))
+  .validator((input: unknown) => copyrightHoldInput().parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     return recordCourtAction(coreDb(), adminId, data.holdId);
@@ -519,7 +519,7 @@ export const courtActionAction = createServerFn({ method: "POST" })
  * and is not a strike.
  */
 export const caseOverRestoreAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => copyrightHoldInput.parse(input))
+  .validator((input: unknown) => copyrightHoldInput().parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     return restoreAfterCase(primaryCoreDb(), adminId, data.holdId);
@@ -544,7 +544,7 @@ export const deskDuplicatesQuery = createServerFn({ method: "GET" }).handler(
  * `deskKitFor` asks for an operator as well, before it reads.
  */
 export const deskKitQuery = createServerFn({ method: "GET" })
-  .validator((input: unknown) => deskKitInput.parse(input))
+  .validator((input: unknown) => deskKitInput().parse(input))
   .handler(async ({ data }) => {
     const adminId = requireAdmin(await verifiedUserId());
     return deskKitFor(coreDb(), adminId, data.entryId);
@@ -555,7 +555,7 @@ export const deskKitQuery = createServerFn({ method: "GET" })
  * that records this operator looking. A POST, because it writes.
  */
 export const reportersAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => reportersInput.parse(input))
+  .validator((input: unknown) => reportersInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return reportersFor(actorId, data.queueId);

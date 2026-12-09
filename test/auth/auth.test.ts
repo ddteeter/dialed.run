@@ -81,7 +81,7 @@ describe("auth (better-auth on real D1)", () => {
     const context = await auth.$context;
     expect(context.password.config.minPasswordLength).toBe(PASSWORD_MIN_LENGTH);
     expect(
-      signUpSchema.safeParse({
+      signUpSchema().safeParse({
         inviteCode: "DIAL-7K3P-2QXM",
         birthDate: "1990-04-21",
         email: "floor-9@example.com",
@@ -94,7 +94,7 @@ describe("auth (better-auth on real D1)", () => {
     });
     expect(taken.user.email).toBe("floor-10@example.com");
     expect(
-      signUpSchema.safeParse({
+      signUpSchema().safeParse({
         inviteCode: "DIAL-7K3P-2QXM",
         birthDate: "1990-04-21",
         email: "floor-10@example.com",

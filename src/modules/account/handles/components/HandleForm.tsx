@@ -176,7 +176,7 @@ export function HandleForm({
     setLimited(result);
   }
   const form = useFormSubmit({
-    schema: usernameInput,
+    schema: usernameInput(),
     action: async (values) => {
       setLimited(undefined);
       const result = await whileFresh(

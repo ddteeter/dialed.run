@@ -105,7 +105,7 @@ function QuarantineRow({
   const [reportId, setReportId] = useState(record.ncmecReportId ?? "");
   const form = useFormSubmit({
     carry: "page",
-    schema: ncmecReportInput,
+    schema: ncmecReportInput(),
     action: (values) => recordReport({ data: values }),
     successMessage: "Report recorded.",
     refusal: {

@@ -137,7 +137,7 @@ function UnblockQuestion({
 }>): JSX.Element {
   const form = useFormSubmit({
     carry: "page",
-    schema: unblockRequesterInput,
+    schema: unblockRequesterInput(),
     action: (values) => unblock({ data: values }),
     successMessage: unblockedSaid,
     onSuccess: (result) => {

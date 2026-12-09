@@ -44,7 +44,7 @@ function siteToDeny(values: {
   domain: string;
   reason: string;
 }): string | undefined {
-  const parsed = denyDomainInput.safeParse(values);
+  const parsed = denyDomainInput().safeParse(values);
   return parsed.success ? typedSite(parsed.data.domain) : undefined;
 }
 
@@ -70,7 +70,7 @@ function DenyDomainForm({
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
-    schema: denyDomainInput,
+    schema: denyDomainInput(),
     action: async (values) => {
       await deny({ data: { ...values, idempotencyKey } });
       return typedSite(values.domain);

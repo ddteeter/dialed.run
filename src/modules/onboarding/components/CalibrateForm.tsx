@@ -146,7 +146,7 @@ export function CalibrateForm({
 
   const form = useFormSubmit({
     carry: "page",
-    schema: calibrationInput,
+    schema: calibrationInput(),
     action: async (values) => saveCalibration({ data: values }),
     onSuccess: onSaved,
     successMessage: "Calibrated.",

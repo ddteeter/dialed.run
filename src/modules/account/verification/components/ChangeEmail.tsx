@@ -87,7 +87,7 @@ export function ChangeEmail({
   const [outcome, setOutcome] = useState<ChangeResult | undefined>();
   const form = useFormSubmit({
     carry: "settings",
-    schema: changeEmailSchema,
+    schema: changeEmailSchema(),
     labels: LABELS,
     action: async (values) => {
       const result = await request({ data: { ...values, idempotencyKey } });

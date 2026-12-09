@@ -78,12 +78,24 @@ vitest test loads.
   declarations. Self-contained.
 - `safety/inputs.ts`: every schema becomes a builder. Callers are
   `safety/functions.ts`, three route search validators, and tests.
-- `garments.ts`: the form and garment schemas become builders. 13 src
-  files compose them at load (account, closet, enrichment, feed,
-  onboarding, safety, three `lib/contracts` files). The list goes to
-  the coordinator before any edit (cleared 2026-12-07). Types become
+- `garments.ts`: the account forms' schemas (sign-in, sign-up, reset,
+  change password and email, deletion, the handle), the coordinates and
+  the group tables become builders, and so do the 13 composers that
+  built on them at load (account, feed, onboarding, runs, safety, and
+  `lib/contracts`' city lookup, runs and takedown). Types become
   `z.infer<ReturnType<typeof x>>`. The tuples and `as const` tables
   stay: Stryker makes no mutants of them at all.
+- **Measured, and changed from the plan:** the garment union
+  (`garmentBase`, `layered`, `garmentSchema`) stays built at load. One
+  build costs about 0.55 ms, and `garment-fields` derives from it the
+  lookups the closet calls per field and per row (`hasGarmentAttribute`,
+  `garmentTypeOf`): built per call, that is about 55 ms per form render
+  and 110 ms of Worker CPU for a 200-row closet page. Caching it would
+  count only a file's first test as covering its mutants (design 283).
+  So its mutants stay static. Making them not static needs the
+  per-category attribute lists as `as const` data that both the union
+  and `garment-fields` read, which is a contract change; it is left for
+  its own issue.
 - `stryker.conf.json`'s comments say so (tooling PR).
 
 ## 4. #1668 and #1679

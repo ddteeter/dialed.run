@@ -110,7 +110,7 @@ function doesSetWarmth(garment: KitGarment): boolean {
   const category = garmentCategorySchema.safeParse(garment.category).data;
   if (category === undefined) return false;
   const layer = layerSchema.safeParse(garment.layer).data;
-  return uiGroupSetsWarmth[uiGroupFor(category, layer)];
+  return uiGroupSetsWarmth()[uiGroupFor(category, layer)];
 }
 
 interface Garment extends KitGarment {

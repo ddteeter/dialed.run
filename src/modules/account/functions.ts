@@ -103,7 +103,7 @@ function db() {
  * is free instead.
  */
 export const claimUsernameFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => claimUsernamePress.parse(data))
+  .validator((data: unknown) => claimUsernamePress().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return claimUsername(
@@ -145,7 +145,7 @@ export const renameNoticeQuery = createServerFn({ method: "GET" }).handler(
  * "Keep @runner_4821 for now": the re-pick is no longer owed.
  */
 export const keepPlaceholderFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => keepPlaceholderInput.parse(data))
+  .validator((data: unknown) => keepPlaceholderInput().parse(data))
   .handler(async ({ data }) => {
     await keepPlaceholder(primaryCoreDb(), await requireUserId(), data.shown);
   });
@@ -254,7 +254,7 @@ export const confirmEmailFn = createServerFn({ method: "POST" })
  * current password is proved.
  */
 export const requestEmailChangeFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => changeEmailPress.parse(data))
+  .validator((data: unknown) => changeEmailPress().parse(data))
   .handler(async ({ data }) =>
     requestEmailChange(
       primaryCoreDb(),
@@ -297,7 +297,7 @@ export const signUpPlaceQuery = createServerFn({ method: "GET" }).handler(
  * The limit applies where Better Auth's does — a real, https deployment.
  */
 export const requestAccessFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => requestAccessInput.parse(data))
+  .validator((data: unknown) => requestAccessInput().parse(data))
   .handler(async ({ data }) =>
     // Primary: its abuse limits gate the write (D-123, design 143).
     requestAccess(
@@ -454,7 +454,7 @@ export const requestExportFn = createServerFn({ method: "POST" })
  * fresh Google sign-in for an account with none.
  */
 export const requestDeletionFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => accountDeletionPress.parse(data))
+  .validator((data: unknown) => accountDeletionPress().parse(data))
   .handler(async ({ data }) =>
     requestAccountDeletion(
       primaryCoreDb(),

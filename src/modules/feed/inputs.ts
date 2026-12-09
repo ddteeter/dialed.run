@@ -59,10 +59,12 @@ export const piecesEntryInput = changePiecesInput.pick({ entryId: true });
  * One schema for both surfaces that take a coordinate: the prefill lookup
  * and the conditions consensus ask the same question of the same input.
  */
-export const coordinatesInput = z.object({
-  lat: latitudeSchema,
-  lng: longitudeSchema,
-});
+export function coordinatesInput() {
+  return z.object({
+    lat: latitudeSchema(),
+    lng: longitudeSchema(),
+  });
+}
 
 export const itemFlagInput = z.object({
   itemId: ulidSchema,

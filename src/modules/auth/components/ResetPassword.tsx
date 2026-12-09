@@ -63,7 +63,7 @@ function ResetForm({
   type Outcome = "set" | "expired";
   const [outcome, setOutcome] = useState<Outcome | undefined>();
   const form = useFormSubmit({
-    schema: newPasswordSchema,
+    schema: newPasswordSchema(),
     action: async (values): Promise<Outcome> => {
       try {
         await reset(token, values);

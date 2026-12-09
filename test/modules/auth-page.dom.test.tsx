@@ -93,7 +93,7 @@ function LogIn({
     leave,
   });
   const { form, cause } = useAuthForm({
-    schema: signInSchema,
+    schema: signInSchema(),
     action: signIn,
     successMessage: "Signed in.",
     labels: CREDENTIAL_LABELS,

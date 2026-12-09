@@ -31,14 +31,14 @@ const valid = {
 };
 
 function messages(field: string, value: unknown): string[] | undefined {
-  return takedownRequestSchema
+  return takedownRequestSchema()
     .safeParse({ ...valid, [field]: value })
     .error?.issues.map((issue) => issue.message);
 }
 
 describe("the request form", () => {
   it("takes a complete request", () => {
-    expect(takedownRequestSchema.parse(valid)).toStrictEqual(valid);
+    expect(takedownRequestSchema().parse(valid)).toStrictEqual(valid);
   });
 
   it("names the fix for each missing part, in its own words", () => {
@@ -83,7 +83,7 @@ describe("the request form", () => {
 
   it("trims the name and the link", () => {
     expect(
-      takedownRequestSchema.parse({
+      takedownRequestSchema().parse({
         ...valid,
         signature: "  Sam Runner ",
         location: " https://x.test/a ",
@@ -93,7 +93,7 @@ describe("the request form", () => {
 
   it("needs a key minted by the form", () => {
     expect(
-      takedownRequestSchema.safeParse({ ...valid, idempotencyKey: "x" })
+      takedownRequestSchema().safeParse({ ...valid, idempotencyKey: "x" })
         .success,
     ).toBe(false);
   });

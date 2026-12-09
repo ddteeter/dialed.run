@@ -292,7 +292,7 @@ export const followingFeedQuery = createServerFn({ method: "GET" })
 // ---- Your conditions (E2-lite) -----------------------------------------------
 
 export const yourConditionsQuery = createServerFn({ method: "GET" })
-  .validator((input: unknown) => coordinatesInput.parse(input))
+  .validator((input: unknown) => coordinatesInput().parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return consensusAt(data.lat, data.lng, nowSeconds(), userId);
@@ -447,7 +447,7 @@ export const garmentBandCountQuery = createServerFn({ method: "GET" })
  * Admin-only; the decision lives in `./moderation`.
  */
 export const decideReviewAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => reviewActionInput.parse(input))
+  .validator((input: unknown) => reviewActionInput().parse(input))
   .handler(async ({ data }) => {
     const reviewerId = requireAdmin(await verifiedUserId());
     return {
@@ -461,7 +461,7 @@ export const decideReviewAction = createServerFn({ method: "POST" })
  * nobody. Admin-only; the takedown lives in `./garment-moderation`.
  */
 export const decideGarmentMatchAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => garmentMatchActionInput.parse(input))
+  .validator((input: unknown) => garmentMatchActionInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {
@@ -476,7 +476,7 @@ export const decideGarmentMatchAction = createServerFn({ method: "POST" })
 A copyright takedown from the Desk (SAF-6).
 */
 export const takedownAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => takedownInput.parse(input))
+  .validator((input: unknown) => takedownInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {
@@ -496,7 +496,7 @@ export const takedownAction = createServerFn({ method: "POST" })
  * hold (D-146): the case ended against the runner, so it is deleted now.
  */
 export const caseOverDeleteAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => copyrightHoldInput.parse(input))
+  .validator((input: unknown) => copyrightHoldInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return deleteAfterCase(primaryCoreDb(), actorId, data.holdId);
@@ -506,7 +506,7 @@ export const caseOverDeleteAction = createServerFn({ method: "POST" })
 An operator's decision on a `/takedown` request (design 136, D-117).
 */
 export const decideRemovalRequestAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => removalDecisionInput.parse(input))
+  .validator((input: unknown) => removalDecisionInput().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {

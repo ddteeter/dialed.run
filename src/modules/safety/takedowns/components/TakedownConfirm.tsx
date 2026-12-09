@@ -33,7 +33,7 @@ export function TakedownConfirm({
   confirm: Confirm;
 }>): JSX.Element {
   const { form, outcome } = useConfirmRequest({
-    schema: takedownConfirmInput,
+    schema: takedownConfirmInput(),
     confirm,
     outcomeOf: (result) => result.outcome,
   });

@@ -31,7 +31,7 @@ export const signedInQuery = createServerFn({ method: "GET" }).handler(
  * the count sees every try.
  */
 export const changeCredentialFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => changePasswordSchema.parse(data))
+  .validator((data: unknown) => changePasswordSchema().parse(data))
   .handler(async ({ data }) =>
     changeCurrentPassword(await requireUserId(), data),
   );

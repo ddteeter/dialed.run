@@ -562,7 +562,7 @@ export function closetHeading(
 ) {
   if (group === undefined) return piecesHeading(count);
   const label =
-    type === undefined ? uiGroupLabels[group] : garmentTypeLabels[type];
+    type === undefined ? uiGroupLabels()[group] : garmentTypeLabels[type];
   return `${String(count)} · ${label}`;
 }
 

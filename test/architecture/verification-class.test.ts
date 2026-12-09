@@ -848,7 +848,8 @@ function doesParse(
   body: string,
   schema: string,
 ): boolean {
-  const parse = new RegExp(String.raw`\b${schema}\.parse\(`, "u");
+  // A schema is a const, or a builder called at the parse (design 363).
+  const parse = new RegExp(String.raw`\b${schema}(?:\(\))?\.parse\(`, "u");
   if (parse.test(body)) return true;
   const passed = VALIDATOR_PASSED.exec(body)?.[1];
   const helper = passed === undefined ? undefined : validators.get(passed);

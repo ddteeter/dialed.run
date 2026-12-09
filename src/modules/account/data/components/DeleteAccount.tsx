@@ -190,7 +190,7 @@ function DeleteSheet({
     carry: "settings",
     // An account with no password sends none; the field is asked for
     // only of one that has one.
-    schema: hasPassword ? accountDeletionSchema : accountDeletionInput,
+    schema: hasPassword ? accountDeletionSchema() : accountDeletionInput(),
     action: async (values) => {
       const result = await request({ data: { ...values, idempotencyKey } });
       if (result.status === "wrong-password") {

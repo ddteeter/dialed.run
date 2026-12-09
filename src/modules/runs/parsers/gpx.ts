@@ -204,7 +204,7 @@ export const gpxSource: RunSource = {
     const altitudes = points.flatMap((point) => present(point.ele));
     const elevationGainM = elevationGainMeters(altitudes);
 
-    const parsed = runDraftSchema.safeParse({
+    const parsed = runDraftSchema().safeParse({
       startedAt: Math.floor(first.time.getTime() / 1000),
       durationS,
       distanceM,

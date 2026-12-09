@@ -10,6 +10,11 @@
  * twice"), so a sentence written here is the sentence the runner reads,
  * and a component authoring its own would be the rival truth one layer
  * down.
+ *
+ * **Each schema is built on every call, never cached** (design 283, design
+ * 363, #570). Built at module scope, every mutant in this file was static:
+ * Stryker re-ran every test related to it for each one. A caller builds the
+ * schema where it parses, never at module scope, or the cost comes back.
  */
 import { z } from "zod";
 
@@ -46,28 +51,32 @@ import {
  * context a reporter actually has, short enough that the review page shows
  * a report rather than an essay.
  */
-const reportNoteSchema = z
-  .string()
-  .trim()
-  .max(500, "Keep it under 500 characters — a line or two is plenty.")
-  .optional();
+function reportNoteSchema() {
+  return z
+    .string()
+    .trim()
+    .max(500, "Keep it under 500 characters — a line or two is plenty.")
+    .optional();
+}
 
-const reportFields = {
-  /**
-   * Not a ULID: a product id is one, but a report can name a profile, and
-   * user ids come from Better Auth rather than from `newUlid`. Bounded
-   * instead, since the only thing downstream does with it is match a row.
-   */
-  subjectId: rowIdSchema,
-  note: reportNoteSchema,
-  /**
-   * W1's "Block them as well" checkbox. Part of the report rather than a
-   * second call, because a reporter who ticked it and lost the second
-   * request would be told the report worked while the block silently did
-   * not.
-   */
-  alsoBlock: z.boolean().optional(),
-};
+function reportFields() {
+  return {
+    /**
+     * Not a ULID: a product id is one, but a report can name a profile, and
+     * user ids come from Better Auth rather than from `newUlid`. Bounded
+     * instead, since the only thing downstream does with it is match a row.
+     */
+    subjectId: rowIdSchema,
+    note: reportNoteSchema(),
+    /**
+     * W1's "Block them as well" checkbox. Part of the report rather than a
+     * second call, because a reporter who ticked it and lost the second
+     * request would be told the report worked while the block silently did
+     * not.
+     */
+    alsoBlock: z.boolean().optional(),
+  };
+}
 
 /**
  * A report, its reasons by what it names: a profile takes R55·214's
@@ -75,47 +84,55 @@ const reportFields = {
  * (or the reverse) is refused rather than stored, so the Desk never reads
  * a sentence that was not on the sheet the runner saw.
  */
-export const fileReportInput = z.discriminatedUnion("subjectType", [
-  z.object({
-    subjectType: z.literal("profile"),
-    reason: profileReportReasonSchema,
-    ...reportFields,
-  }),
-  z.object({
-    subjectType: reportSubjectTypeSchema.exclude(["profile"]),
-    reason: entryReportReasonSchema,
-    ...reportFields,
-  }),
-]);
-export type FileReportValues = z.infer<typeof fileReportInput>;
+export function fileReportInput() {
+  return z.discriminatedUnion("subjectType", [
+    z.object({
+      subjectType: z.literal("profile"),
+      reason: profileReportReasonSchema,
+      ...reportFields(),
+    }),
+    z.object({
+      subjectType: reportSubjectTypeSchema.exclude(["profile"]),
+      reason: entryReportReasonSchema,
+      ...reportFields(),
+    }),
+  ]);
+}
+export type FileReportValues = z.infer<ReturnType<typeof fileReportInput>>;
 
 /**
  * R55·214's Block without reporting: the runner, and the key the sheet
  * minted when it opened (law 8b), which outlives the block, so a late
  * duplicate after an Unblock blocks nothing (#1405).
  */
-export const blockRunnerInput = z.object({
-  userId: rowIdSchema,
-  idempotencyKey: ulidSchema,
-});
+export function blockRunnerInput() {
+  return z.object({
+    userId: rowIdSchema,
+    idempotencyKey: ulidSchema,
+  });
+}
 
 /**
  * W2's Unblock: the runner, and when the block was made as the roster
  * listed it, so a late duplicate after a second block is refused (#1405).
  */
-export const unblockRunnerInput = z.object({
-  userId: rowIdSchema,
-  blockedAt: seenTimeSchema,
-});
+export function unblockRunnerInput() {
+  return z.object({
+    userId: rowIdSchema,
+    blockedAt: seenTimeSchema,
+  });
+}
 
 /**
  * Releasing a burst of one cause's holds (design 164): which cause, and
  * from when, in epoch seconds.
  */
-export const releaseHoldsInput = z.object({
-  cause: z.enum(HOLD_CAUSES),
-  since: z.number().int().nonnegative(),
-});
+export function releaseHoldsInput() {
+  return z.object({
+    cause: z.enum(HOLD_CAUSES),
+    since: z.number().int().nonnegative(),
+  });
+}
 
 /**
  * A review decision that can take content down (task 128 · SAF-5): the
@@ -130,56 +147,64 @@ export const releaseHoldsInput = z.object({
  * first two, and one on a row re-opened since is answered as already
  * decided.
  */
-export const shownRowSchema = z.object({
-  openedAt: z.number().int().nullable(),
-  source: z.enum(REVIEW_SOURCES),
-  // When the server read the page, in whole seconds: an Approve counts
-  // from it, and the server clamps it (`reviewResolution`).
-  readAt: z.number().int().nonnegative(),
-});
+export function shownRowSchema() {
+  return z.object({
+    openedAt: z.number().int().nullable(),
+    source: z.enum(REVIEW_SOURCES),
+    // When the server read the page, in whole seconds: an Approve counts
+    // from it, and the server clamps it (`reviewResolution`).
+    readAt: z.number().int().nonnegative(),
+  });
+}
 
-export const reviewActionInput = z.discriminatedUnion("action", [
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    action: z.literal("approve"),
-  }),
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    action: z.literal("clear"),
-  }),
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    action: z.literal("remove"),
-    reason: removalReasonSchema,
-  }),
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    action: z.literal("quarantine"),
-    reason: removalReasonSchema,
-  }),
-]);
+export function reviewActionInput() {
+  return z.discriminatedUnion("action", [
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      action: z.literal("approve"),
+    }),
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      action: z.literal("clear"),
+    }),
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      action: z.literal("remove"),
+      reason: removalReasonSchema,
+    }),
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      action: z.literal("quarantine"),
+      reason: removalReasonSchema,
+    }),
+  ]);
+}
 
-export type ReviewActionValues = z.infer<typeof reviewActionInput>;
+export type ReviewActionValues = z.infer<ReturnType<typeof reviewActionInput>>;
 
 /**
  * A garment photo found by copy search, taken down from Review (R-167,
  * design 159): the garment, and a garment row's own Remove or suspected-
  * CSAM Remove with its reason. No Approve — nothing queued it.
  */
-export const garmentMatchActionInput = z.object({
-  itemId: ulidSchema,
-  action: z.enum(["remove", "quarantine"]),
-  reason: removalReasonSchema,
-  // The photo the Desk showed (#1406): a decision made on it takes down
-  // nothing once the owner has replaced it.
-  photoKey: z.string().min(1).max(256),
-});
+export function garmentMatchActionInput() {
+  return z.object({
+    itemId: ulidSchema,
+    action: z.enum(["remove", "quarantine"]),
+    reason: removalReasonSchema,
+    // The photo the Desk showed (#1406): a decision made on it takes down
+    // nothing once the owner has replaced it.
+    photoKey: z.string().min(1).max(256),
+  });
+}
 
-export type GarmentMatchActionValues = z.infer<typeof garmentMatchActionInput>;
+export type GarmentMatchActionValues = z.infer<
+  ReturnType<typeof garmentMatchActionInput>
+>;
 
 /**
  * A decision on a handle the re-ask flagged (D-97): **Keep** — the handle
@@ -187,35 +212,41 @@ export type GarmentMatchActionValues = z.infer<typeof garmentMatchActionInput>;
  * force-rename with a reason from its fixed list, which O0's "USERNAME
  * CHANGED BY A MODERATOR" quotes to the runner. Never Remove.
  */
-export const handleReviewInput = z.discriminatedUnion("action", [
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    action: z.literal("keep"),
-  }),
-  z.object({
-    queueId: ulidSchema,
-    shown: shownRowSchema,
-    // The handle the row showed: a Rename takes away only that one.
-    handle: usernameSchema,
-    action: z.literal("rename"),
-    nameReason: renameReasonSchema,
-  }),
-]);
+export function handleReviewInput() {
+  return z.discriminatedUnion("action", [
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      action: z.literal("keep"),
+    }),
+    z.object({
+      queueId: ulidSchema,
+      shown: shownRowSchema(),
+      // The handle the row showed: a Rename takes away only that one.
+      handle: usernameSchema(),
+      action: z.literal("rename"),
+      nameReason: renameReasonSchema,
+    }),
+  ]);
+}
 
-export type HandleReviewValues = z.infer<typeof handleReviewInput>;
+export type HandleReviewValues = z.infer<ReturnType<typeof handleReviewInput>>;
 
 /**
  * A copyright hold the Desk acts on (D-130, design 149): "Counter-notice
  * received" or "Court action filed", each naming only the hold.
  */
-export const copyrightHoldInput = z.object({ holdId: ulidSchema });
+export function copyrightHoldInput() {
+  return z.object({ holdId: ulidSchema });
+}
 
 /**
  * The kit the Desk opens (#388), from its URL. An id that is not one reads
  * as no kit, which the page says in words, rather than an error page.
  */
-export const deskKitInput = z.object({ entryId: rowIdSchema.catch("") });
+export function deskKitInput() {
+  return z.object({ entryId: rowIdSchema.catch("") });
+}
 
 /**
  * RECEIVED ON's two refusals (round 39 #73), in design's words. An empty
@@ -231,12 +262,14 @@ export const RECEIVED_ON_COPY = {
  * counter-notice arrived, `YYYY-MM-DD` as a date field writes it — today
  * or earlier, by the Desk's clock, which is UTC.
  */
-export const counterNoticeInput = z.object({
-  holdId: ulidSchema,
-  receivedOn: z.iso
-    .date({ error: RECEIVED_ON_COPY.future })
-    .refine((day) => day <= isoDayOf(nowSeconds()), RECEIVED_ON_COPY.future),
-});
+export function counterNoticeInput() {
+  return z.object({
+    holdId: ulidSchema,
+    receivedOn: z.iso
+      .date({ error: RECEIVED_ON_COPY.future })
+      .refine((day) => day <= isoDayOf(nowSeconds()), RECEIVED_ON_COPY.future),
+  });
+}
 
 /**
  * The form's schema for one hold: the day may not come before the hide.
@@ -244,7 +277,7 @@ export const counterNoticeInput = z.object({
  * the hold began.
  */
 export function counterNoticeInputFor(hiddenAt: number) {
-  return counterNoticeInput.refine(
+  return counterNoticeInput().refine(
     (values) => values.receivedOn >= isoDayOf(hiddenAt),
     { path: ["receivedOn"], error: RECEIVED_ON_COPY.beforeHidden },
   );
@@ -254,113 +287,131 @@ export function counterNoticeInputFor(hiddenAt: number) {
  * A copyright takedown from the Desk (SAF-6): a named photo or entry, and
  * the notice it answers — kept on the audit row, "who, what and why".
  */
-export const takedownInput = z.object({
-  subjectType: z.enum(["entry", "photo"], {
-    error: "Pick a photo or an entry.",
-  }),
-  subjectId: ulidSchema,
-  notice: z
-    .string()
-    .trim()
-    .min(1, "Say who sent the notice and its reference.")
-    .max(500, "Keep it under 500 characters."),
-});
+export function takedownInput() {
+  return z.object({
+    subjectType: z.enum(["entry", "photo"], {
+      error: "Pick a photo or an entry.",
+    }),
+    subjectId: ulidSchema,
+    notice: z
+      .string()
+      .trim()
+      .min(1, "Say who sent the notice and its reference.")
+      .max(500, "Keep it under 500 characters."),
+  });
+}
 
 /**
 A moderator's force-rename (round 27 #16).
 */
-export const forceRenameInput = z.object({
-  userId: rowIdSchema,
-  // The handle the page showed: a Rename takes away only that one. Left
-  // out, the page showed the runner with none (#1406), and a runner who
-  // has picked one since is renamed nothing.
-  shown: usernameSchema.optional(),
-  // Not `reason`: D8 draws Rename beside Close account, whose field is
-  // `reason`, and a field's name is its id.
-  nameReason: renameReasonSchema,
-});
+export function forceRenameInput() {
+  return z.object({
+    userId: rowIdSchema,
+    // The handle the page showed: a Rename takes away only that one. Left
+    // out, the page showed the runner with none (#1406), and a runner who
+    // has picked one since is renamed nothing.
+    shown: usernameSchema().optional(),
+    // Not `reason`: D8 draws Rename beside Close account, whose field is
+    // `reason`, and a field's name is its id.
+    nameReason: renameReasonSchema,
+  });
+}
 
 /**
 An account on D8, by id: what each act on it extends.
 */
-const accountInput = z.object({
-  userId: rowIdSchema,
-});
+function accountInput() {
+  return z.object({
+    userId: rowIdSchema,
+  });
+}
 
 /**
-The closure a D8 page showed, by its time.
+A closed account on D8: the account, and the closure the page showed, by its time.
 */
-const shownClosureSchema = z.number().int().nonnegative();
+function closedAccountInput() {
+  return accountInput().extend({
+    bannedAt: z.number().int().nonnegative(),
+  });
+}
 
 /**
  * Reopen account (#1346): the account, and the closure the page showed,
  * by its time. The lift is held to it, so a late duplicate after the
  * account was closed again lifts nothing.
  */
-export const unbanUserInput = accountInput.extend({
-  bannedAt: shownClosureSchema,
-});
+export function unbanUserInput() {
+  return closedAccountInput();
+}
 
 /**
  * Send deletion link (#1406): the account, and the closure the page
  * showed. The link is held to it, so a late duplicate after a Reopen and
  * a new closure sends nothing.
  */
-export const deletionLinkInput = accountInput.extend({
-  bannedAt: shownClosureSchema,
-});
+export function deletionLinkInput() {
+  return closedAccountInput();
+}
 
 /**
  * Keep account on a flagged runner (D-161 1): the account by id, and the
  * time of the flag the page showed, which the Keep is held to.
  */
-export const keepAccountInput = accountInput.extend({
-  flaggedAt: seenTimeSchema,
-});
+export function keepAccountInput() {
+  return accountInput().extend({
+    flaggedAt: seenTimeSchema,
+  });
+}
 
 /**
 The run whose removals its author's page shows (R-140). `runId` is bounded,
 not a ULID: a malformed `/runs/abc` must reach the page's own not-found and
 not fail here first. `since` is a kit page's own `createdAt`.
 */
-export const runRemovalsInput = z.object({
-  runId: rowIdSchema,
-  since: z.number().int().nonnegative().optional(),
-});
+export function runRemovalsInput() {
+  return z.object({
+    runId: rowIdSchema,
+    since: z.number().int().nonnegative().optional(),
+  });
+}
 
 /**
  * D8's search and filter (round 27 #22). Both optional: the page opens on
  * everyone.
  */
-export const runnersFilterInput = z.object({
-  query: z.string().trim().max(254).optional(),
-  filter: z.enum(["all", "reported", "flagged", "closed"]).default("all"),
-});
+export function runnersFilterInput() {
+  return z.object({
+    query: z.string().trim().max(254).optional(),
+    filter: z.enum(["all", "reported", "flagged", "closed"]).default("all"),
+  });
+}
 
-export const banUserInput = z.object({
-  userId: rowIdSchema,
-  /**
-   * Required, unlike a report's note. A ban is the heaviest thing this app
-   * does to a person and the notice quotes this back to them, so "no
-   * reason given" is not an acceptable state for it to be in.
-   */
-  reason: z
-    .string()
-    .trim()
-    .min(1, "Say why — the ban notice quotes this back to them.")
-    .max(500, "Keep it under 500 characters."),
-  /**
-   * The rule it breaks, which the notice names (C8, D-145), or suspected
-   * CSAM, whose notice names none.
-   */
-  rule: closureRuleSchema,
-  /**
-   * When the page that showed the account open was loaded (#1286). The
-   * close is held to it: nothing decided on the account since, so a late
-   * duplicate after a Reopen closes nothing.
-   */
-  seenAt: seenTimeSchema,
-});
+export function banUserInput() {
+  return z.object({
+    userId: rowIdSchema,
+    /**
+     * Required, unlike a report's note. A ban is the heaviest thing this app
+     * does to a person and the notice quotes this back to them, so "no
+     * reason given" is not an acceptable state for it to be in.
+     */
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Say why — the ban notice quotes this back to them.")
+      .max(500, "Keep it under 500 characters."),
+    /**
+     * The rule it breaks, which the notice names (C8, D-145), or suspected
+     * CSAM, whose notice names none.
+     */
+    rule: closureRuleSchema,
+    /**
+     * When the page that showed the account open was loaded (#1286). The
+     * close is held to it: nothing decided on the account since, so a late
+     * duplicate after a Reopen closes nothing.
+     */
+    seenAt: seenTimeSchema,
+  });
+}
 
 /**
  * The Desk's Deny domain (#1166). It checks that what the operator typed
@@ -374,81 +425,95 @@ export const banUserInput = z.object({
  * shape of the input: a reviewer most often has a whole link in the
  * clipboard.
  */
-export const denyDomainInput = z.object({
-  domain: z
-    .string()
-    .trim()
-    .min(1, "Enter a domain.")
-    // A pasted link is held to the product link's own cap (SA-M17).
-    .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
-    .refine(
-      (value) => isSiteName(typedSite(value)),
-      "That isn't a domain or an https link.",
-    )
-    .refine(
-      (value) => typedSite(value).length <= 253,
-      "That is longer than any real domain.",
-    ),
-  /**
-   * Required (owner, 2026-11-29): an undeny reads it first, and it is the
-   * only record of why the domain was denied.
-   */
-  reason: z
-    .string()
-    .trim()
-    .min(1, "Say why.")
-    .max(500, "Keep it under 500 characters."),
-});
+export function denyDomainInput() {
+  return z.object({
+    domain: z
+      .string()
+      .trim()
+      .min(1, "Enter a domain.")
+      // A pasted link is held to the product link's own cap (SA-M17).
+      .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
+      .refine(
+        (value) => isSiteName(typedSite(value)),
+        "That isn't a domain or an https link.",
+      )
+      .refine(
+        (value) => typedSite(value).length <= 253,
+        "That is longer than any real domain.",
+      ),
+    /**
+     * Required (owner, 2026-11-29): an undeny reads it first, and it is the
+     * only record of why the domain was denied.
+     */
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Say why.")
+      .max(500, "Keep it under 500 characters."),
+  });
+}
 
 /**
  * Deny domain as the form sends it: the fields, and the key the form
  * minted (law 8b), which outlives the denial, so a late duplicate after an
  * Undeny denies nothing (#1405).
  */
-export const denyDomainPress = denyDomainInput.extend({
-  idempotencyKey: ulidSchema,
-});
+export function denyDomainPress() {
+  return denyDomainInput().extend({
+    idempotencyKey: ulidSchema,
+  });
+}
 
 /**
  * The Desk's Undeny (#1166): the row as the list showed it, its domain and
  * when it was added, so a retried Undeny cannot delete a newer denial of
  * the same domain that another operator made since.
  */
-export const undenyDomainInput = z.object({
-  domain: z.string().trim().min(1).max(253),
-  createdAt: z.number().int().nonnegative(),
-});
+export function undenyDomainInput() {
+  return z.object({
+    domain: z.string().trim().min(1).max(253),
+    createdAt: z.number().int().nonnegative(),
+  });
+}
 
 /**
  * `/takedown`'s request (design 136): the shared form schema, and the
  * Turnstile answer riding beside it, as Au5's request carries one.
  */
-export const takedownRequestInput = takedownRequestSchema.extend({
-  turnstileToken: turnstileTokenSchema,
-});
+export function takedownRequestInput() {
+  return takedownRequestSchema().extend({
+    turnstileToken: turnstileTokenSchema,
+  });
+}
 
 /**
  * An operator's decision on a request (design 136): remove it, or decline
  * it with the reason the requester is sent. Error copy lives here.
  */
-const removalRequestRef = z.object({ requestId: ulidSchema });
+function removalRequestRef() {
+  return z.object({ requestId: ulidSchema });
+}
 
 /**
 Block and decline all (design 137): the request whose requester it is.
 */
-export const blockRequesterInput = removalRequestRef;
+export function blockRequesterInput() {
+  return removalRequestRef();
+}
 
 /**
  * Unblock (design 137): the blocked key, an address's or a network's, as
  * Review listed it. A network's is 64 hex characters, so the address's
  * cap bounds both.
  */
-export const unblockRequesterInput = z.object({
-  key: z.string().min(1).max(EMAIL_MAX_LENGTH),
-  // When the block was made, as Review listed it (#1405): a late duplicate
-  // after the key was blocked again lifts nothing.
-  createdAt: seenTimeSchema,
-});
+export function unblockRequesterInput() {
+  return z.object({
+    key: z.string().min(1).max(EMAIL_MAX_LENGTH),
+    // When the block was made, as Review listed it (#1405): a late duplicate
+    // after the key was blocked again lifts nothing.
+    createdAt: seenTimeSchema,
+  });
+}
 
 /**
  * Review's "Record the NCMEC report" (C12): which quarantine, and
@@ -456,31 +521,37 @@ export const unblockRequesterInput = z.object({
  * is optional, so an empty one means none; bounded and plain, because it
  * is copied from NCMEC's confirmation rather than written.
  */
-export const ncmecReportInput = z.object({
-  recordId: ulidSchema,
-  reportId: z
-    .string()
-    .trim()
-    .regex(
-      /^[\w-]{0,40}$/u,
-      "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.",
-    )
-    .optional()
-    .transform((id) => (id === "" ? undefined : id)),
-  // When Review showed the record reported, or `null` for not yet
-  // (#1406): a late duplicate after a corrected number writes nothing.
-  seenReportedAt: seenTimeSchema.nullable(),
-  // The number shown with it (#1406): a correction keeps the first time.
-  seenReportId: z.string().max(40).nullable(),
-});
+export function ncmecReportInput() {
+  return z.object({
+    recordId: ulidSchema,
+    reportId: z
+      .string()
+      .trim()
+      .regex(
+        /^[\w-]{0,40}$/u,
+        "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.",
+      )
+      .optional()
+      .transform((id) => (id === "" ? undefined : id)),
+    // When Review showed the record reported, or `null` for not yet
+    // (#1406): a late duplicate after a corrected number writes nothing.
+    seenReportedAt: seenTimeSchema.nullable(),
+    // The number shown with it (#1406): a correction keeps the first time.
+    seenReportId: z.string().max(40).nullable(),
+  });
+}
 
 /**
  * A confirm link's token (design 137): 32 random bytes, hex. Anything
  * else is a link nobody sent.
  */
-const confirmTokenSchema = z.string().regex(/^[\da-f]{64}$/u);
+function confirmTokenSchema() {
+  return z.string().regex(/^[\da-f]{64}$/u);
+}
 
-export const takedownConfirmInput = z.object({ token: confirmTokenSchema });
+export function takedownConfirmInput() {
+  return z.object({ token: confirmTokenSchema() });
+}
 
 /**
  * `/takedown/confirm?token=`: the token when it is one, and nothing
@@ -490,7 +561,7 @@ export const takedownConfirmInput = z.object({ token: confirmTokenSchema });
 export function takedownConfirmSearch(
   search: Readonly<Record<string, unknown>>,
 ): { token?: string | undefined; isForAddress: boolean } {
-  const parsed = confirmTokenSchema.safeParse(search.token);
+  const parsed = confirmTokenSchema().safeParse(search.token);
   return {
     token: parsed.success ? parsed.data : undefined,
     isForAddress: search.for === "address",
@@ -502,23 +573,29 @@ export function takedownConfirmSearch(
  * the last request of the page before (`<waits>.<due_at>.<id>`, the list's
  * own `next`). Anything else is dropped, and the list starts at the top.
  */
-export const removalRequestsSearch = z.object({
-  after: z
-    .string()
-    .regex(/^[01]\.\d{1,16}\.[0-9A-HJKMNP-TV-Z]{26}$/u)
-    .optional()
-    .catch(undefined),
-});
+export function removalRequestsSearch() {
+  return z.object({
+    after: z
+      .string()
+      .regex(/^[01]\.\d{1,16}\.[0-9A-HJKMNP-TV-Z]{26}$/u)
+      .optional()
+      .catch(undefined),
+  });
+}
 
-export const removalDecisionInput = z.discriminatedUnion("outcome", [
-  removalRequestRef.extend({ outcome: z.literal("removed") }),
-  removalRequestRef.extend({
-    outcome: z.literal("declined"),
-    reason: declineReasonField,
-  }),
-]);
+export function removalDecisionInput() {
+  return z.discriminatedUnion("outcome", [
+    removalRequestRef().extend({ outcome: z.literal("removed") }),
+    removalRequestRef().extend({
+      outcome: z.literal("declined"),
+      reason: declineReasonField,
+    }),
+  ]);
+}
 
 /**
  * Opening a review row's WHO REPORTED fold (D-164): the row it is on.
  */
-export const reportersInput = z.object({ queueId: ulidSchema });
+export function reportersInput() {
+  return z.object({ queueId: ulidSchema });
+}

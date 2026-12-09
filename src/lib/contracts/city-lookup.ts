@@ -87,8 +87,12 @@ export function cityNotFound(label: string): string {
  * this), means `onboarding/profile.ts` stores what it is given and an
  * absent coordinate never reaches the rounding at all.
  */
-export const profileLatitude = latitudeSchema.transform(roundCoordinate);
-export const profileLongitude = longitudeSchema.transform(roundCoordinate);
+export function profileLatitude() {
+  return latitudeSchema().transform(roundCoordinate);
+}
+export function profileLongitude() {
+  return longitudeSchema().transform(roundCoordinate);
+}
 
 /**
  * Find's stamp on a place, as Use this hands it back: hex, bounded, and
@@ -101,10 +105,12 @@ export const placeStampSchema = z.string().max(64);
  * and where it is (round 26 #12). What the one writer of the
  * profile's place takes (FEED-5), from O1 and from Your conditions alike.
  */
-export const placeInput = z.object({
-  cityLabel: z.string().trim().min(1).max(200),
-  lat: profileLatitude,
-  lng: profileLongitude,
-  stamp: placeStampSchema,
-});
-export type Place = z.infer<typeof placeInput>;
+export function placeInput() {
+  return z.object({
+    cityLabel: z.string().trim().min(1).max(200),
+    lat: profileLatitude(),
+    lng: profileLongitude(),
+    stamp: placeStampSchema,
+  });
+}
+export type Place = z.infer<ReturnType<typeof placeInput>>;

@@ -75,26 +75,30 @@ export const newInviteInput = newInviteSchema.extend(idempotentPress.shape);
  * Au5's request as the server takes it: the form's fields, the Turnstile
  * token the widget handed the form, and the form's key (#1280).
  */
-export const requestAccessInput = requestAccessSchema.extend({
-  turnstileToken: turnstileTokenSchema,
-  ...idempotentPress.shape,
-});
+export function requestAccessInput() {
+  return requestAccessSchema().extend({
+    turnstileToken: turnstileTokenSchema,
+    ...idempotentPress.shape,
+  });
+}
 
 /**
  * ACC-8's change as the server takes it: the form's fields and the press's
  * key (law 8b, #1408), so a late duplicate sends no second link over a
  * later request's.
  */
-export const changeEmailPress = changeEmailSchema.extend(idempotentPress.shape);
+export function changeEmailPress() {
+  return changeEmailSchema().extend(idempotentPress.shape);
+}
 
 /**
  * ACC-9's Delete my account as the server takes it: the sheet's field and
  * the press's key (law 8b, #1409), so a late copy after Keep schedules
  * nothing.
  */
-export const accountDeletionPress = accountDeletionInput.extend(
-  idempotentPress.shape,
-);
+export function accountDeletionPress() {
+  return accountDeletionInput().extend(idempotentPress.shape);
+}
 
 /**
 One request or one code, by id — D7's row actions.
@@ -152,16 +156,20 @@ export const themeInput = z.object({ theme: themeChoiceSchema });
  * out when it showed none (a first pick). A late duplicate from a tab
  * whose handle has changed since takes nothing back.
  */
-export const claimUsernamePress = usernameInput.extend({
-  shown: usernameSchema.optional(),
-  ...idempotentPress.shape,
-});
+export function claimUsernamePress() {
+  return usernameInput().extend({
+    shown: usernameSchema().optional(),
+    ...idempotentPress.shape,
+  });
+}
 
 /**
  * O0's Keep (#1408): the placeholder the page showed. Each rename mints a
  * new one, so a late Keep after a second rename clears nothing.
  */
-export const keepPlaceholderInput = z.object({ shown: usernameSchema });
+export function keepPlaceholderInput() {
+  return z.object({ shown: usernameSchema() });
+}
 
 /**
  * Keep my account (#1408): the day the request the page showed ends, which

@@ -249,7 +249,7 @@ function groupOptions(
     },
     ...uiGroups
       .map((group: UiGroup) => ({
-        label: uiGroupLabels[group],
+        label: uiGroupLabels()[group],
         count: counts.groups.get(group) ?? 0,
         isCurrent: search.group === group,
         search: { ...unset, group },
@@ -376,7 +376,7 @@ GROUP's chip value: ALL, the group, or the group and its type.
 */
 function groupWords(search: ClosetSearch): string {
   if (search.group === undefined) return "All";
-  const group = uiGroupLabels[search.group];
+  const group = uiGroupLabels()[search.group];
   return search.type === undefined
     ? group
     : `${group} · ${garmentTypeLabels[search.type]}`;

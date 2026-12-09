@@ -574,7 +574,7 @@ function Matched({
                     {/* The bar's colour keeps its word (round 26 #9,
                         rule 10), quiet, between the name and the count. */}
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
-                      {uiGroupLabels[row.group]}
+                      {uiGroupLabels()[row.group]}
                       <Mono step="xs" className="text-muted">
                         {SHARE_WORDS[share]}
                       </Mono>

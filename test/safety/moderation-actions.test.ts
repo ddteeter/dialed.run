@@ -1151,21 +1151,21 @@ describe("takedown (SAF-6)", () => {
 
   it("parses the Desk's form, with the schema's own sentences", () => {
     expect(
-      takedownInput.safeParse({
+      takedownInput().safeParse({
         subjectType: "photo",
         subjectId: newUlid(),
         notice: "  ",
       }).error?.issues[0]?.message,
     ).toBe("Say who sent the notice and its reference.");
     expect(
-      takedownInput.safeParse({
+      takedownInput().safeParse({
         subjectType: "run",
         subjectId: newUlid(),
         notice: "x",
       }).error?.issues[0]?.message,
     ).toBe("Pick a photo or an entry.");
     expect(
-      takedownInput.safeParse({
+      takedownInput().safeParse({
         subjectType: "entry",
         subjectId: newUlid(),
         notice: "x".repeat(501),
@@ -1852,8 +1852,8 @@ describe("unbanUserInput and deletionLinkInput", () => {
   const shown = { userId: "u-1", bannedAt: 40 };
 
   it.each([
-    ["unbanUserInput", unbanUserInput],
-    ["deletionLinkInput", deletionLinkInput],
+    ["unbanUserInput", unbanUserInput()],
+    ["deletionLinkInput", deletionLinkInput()],
   ])("%s takes the account and the closure the page showed", (_, input) => {
     expect(input.parse(shown)).toEqual({ userId: "u-1", bannedAt: 40 });
     expect(input.safeParse({ ...shown, userId: "" }).success).toBe(false);
@@ -1876,34 +1876,34 @@ describe("unbanUserInput and deletionLinkInput", () => {
 
 describe("runnersFilterInput (D8's search and filter)", () => {
   it("opens on everyone by default", () => {
-    expect(runnersFilterInput.parse({}).filter).toBe("all");
+    expect(runnersFilterInput().parse({}).filter).toBe("all");
   });
 
   it("takes reported, flagged and closed too", () => {
-    expect(runnersFilterInput.parse({ filter: "reported" }).filter).toBe(
+    expect(runnersFilterInput().parse({ filter: "reported" }).filter).toBe(
       "reported",
     );
-    expect(runnersFilterInput.parse({ filter: "flagged" }).filter).toBe(
+    expect(runnersFilterInput().parse({ filter: "flagged" }).filter).toBe(
       "flagged",
     );
-    expect(runnersFilterInput.parse({ filter: "closed" }).filter).toBe(
+    expect(runnersFilterInput().parse({ filter: "closed" }).filter).toBe(
       "closed",
     );
   });
 
   it("refuses a filter that is not one of the four", () => {
-    expect(runnersFilterInput.safeParse({ filter: "banned" }).success).toBe(
+    expect(runnersFilterInput().safeParse({ filter: "banned" }).success).toBe(
       false,
     );
-    expect(runnersFilterInput.safeParse({ filter: "" }).success).toBe(false);
+    expect(runnersFilterInput().safeParse({ filter: "" }).success).toBe(false);
   });
 
   it("trims the query and caps it at 254", () => {
     expect(
-      runnersFilterInput.parse({ query: "  ada  ", filter: "all" }).query,
+      runnersFilterInput().parse({ query: "  ada  ", filter: "all" }).query,
     ).toBe("ada");
     expect(
-      runnersFilterInput.safeParse({ query: "x".repeat(255), filter: "all" })
+      runnersFilterInput().safeParse({ query: "x".repeat(255), filter: "all" })
         .success,
     ).toBe(false);
   });

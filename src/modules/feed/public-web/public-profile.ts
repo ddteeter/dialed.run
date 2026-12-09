@@ -204,7 +204,7 @@ export function publicProfileHeaders(
   handle: string,
   read: PublicProfileRead | undefined,
 ): Record<string, string> {
-  const parsed = usernameSchema.safeParse(handle);
+  const parsed = usernameSchema().safeParse(handle);
   return publicPageHeaders(
     parsed.success ? handleCacheTag(parsed.data) : undefined,
     read?.runnerId,

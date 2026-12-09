@@ -452,7 +452,7 @@ function RenamePanel({
   const [said, setSaid] = useState<RenameOutcome | undefined>();
   const form = useFormSubmit({
     carry: "page",
-    schema: forceRenameInput,
+    schema: forceRenameInput(),
     action: (values) => rename({ data: values }),
     onSuccess: (outcome) => {
       setSaid(outcome);
@@ -506,7 +506,7 @@ function CloseAccountPanel({
   const [rule, setRule] = useState<ClosureRule | undefined>();
   const form = useFormSubmit({
     carry: "page",
-    schema: banUserInput,
+    schema: banUserInput(),
     action: (values) => ban({ data: values }),
     onSuccess: onDone,
     successMessage: "Account closed.",

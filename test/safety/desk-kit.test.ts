@@ -323,13 +323,13 @@ describe("deskKitFor", () => {
 describe("deskKitInput", () => {
   it("takes the kit's id from the URL as it is", () => {
     const entryId = newUlid();
-    expect(deskKitInput.parse({ entryId })).toStrictEqual({ entryId });
+    expect(deskKitInput().parse({ entryId })).toStrictEqual({ entryId });
   });
 
   it("reads an id that is not one as no kit, rather than failing", () => {
-    expect(deskKitInput.parse({ entryId: "x".repeat(65) })).toStrictEqual({
+    expect(deskKitInput().parse({ entryId: "x".repeat(65) })).toStrictEqual({
       entryId: "",
     });
-    expect(deskKitInput.parse({})).toStrictEqual({ entryId: "" });
+    expect(deskKitInput().parse({})).toStrictEqual({ entryId: "" });
   });
 });

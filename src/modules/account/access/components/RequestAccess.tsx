@@ -202,7 +202,7 @@ export function RequestAccess({
   const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<AccessRequestResult>();
   const form = useFormSubmit({
-    schema: requestAccessSchema,
+    schema: requestAccessSchema(),
     action: (values) =>
       request({
         data: { ...values, idempotencyKey, turnstileToken: turnstile.take() },

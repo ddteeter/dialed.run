@@ -261,7 +261,7 @@ export const tcxSource: RunSource = {
 
     const isIndoor = position === undefined;
     const altitudes = readings.flatMap((reading) => reading.altitudes);
-    const parsed = runDraftSchema.safeParse({
+    const parsed = runDraftSchema().safeParse({
       startedAt: Math.floor(startMs / 1000),
       // Rounded once, after summing: rounding each lap would drift by up
       // to half a second a lap.
