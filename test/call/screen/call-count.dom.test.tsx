@@ -59,7 +59,7 @@ describe("the count below the threshold", () => {
   });
 
   it("says why none counts to a runner whose verdicts are all on runs without conditions", () => {
-    render(<CallCount header={countHeader(0)} verdictsLogged={1} />);
+    render(<CallCount header={countHeader(0)} hasVerdicts />);
 
     expect(count().textContent).toBe(
       `Until your first Call15 more verdicts0 of 15 verdicts counted${NONE_COUNTED}`,
@@ -68,7 +68,7 @@ describe("the count below the threshold", () => {
   });
 
   it("does not say it once a verdict counts, whatever else was logged", () => {
-    render(<CallCount header={countHeader(3)} verdictsLogged={9} />);
+    render(<CallCount header={countHeader(3)} hasVerdicts />);
 
     expect(screen.queryByText(NONE_COUNTED)).toBeNull();
   });

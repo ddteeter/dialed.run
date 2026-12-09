@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WeatherObservation } from "../../../src/lib/contracts";
-import { homeConditions } from "../../../src/modules/call/request";
+import { homeConditions } from "../../../src/modules/call/request/conditions";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { aRunner, aStranger, resetTables } from "./fixtures";
 

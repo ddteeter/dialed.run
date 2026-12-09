@@ -15,7 +15,7 @@
  * #1103), private runs count, and nothing here reads an audience or a
  * moderation state. The cohort is counted elsewhere.
  */
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
 import type { coreDb } from "../../../env";
@@ -32,7 +32,7 @@ import {
   verdictScale,
 } from "../../../lib/contracts";
 import { PRECIP_LEVELS } from "../../../lib/contracts/temperature";
-import { countedConditionsOf } from "../../feed/conditions";
+import { countedConditionsOf, countWhere } from "../../feed/conditions";
 import type { PersonalRun, WornPiece } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
@@ -85,6 +85,23 @@ export function wornPiecesOf(db: CoreDb, runnerId: string) {
   return wornJoined(db)
     .where(eq(outfitEntries.userId, runnerId))
     .orderBy(asc(wardrobeItems.id));
+}
+
+/**
+ * Whether the runner has given any verdict at all, counted or not, on
+ * `entries_user_created`. C0b asks it only of a runner with nothing
+ * counted, to say why none counts (Round 62, 362; design 361).
+ */
+export async function hasAnyVerdict(
+  db: CoreDb,
+  runnerId: string,
+): Promise<boolean> {
+  const verdicts = await countWhere(
+    db,
+    outfitEntries,
+    and(eq(outfitEntries.userId, runnerId), isNotNull(outfitEntries.verdict)),
+  );
+  return verdicts > 0;
 }
 
 function wornJoined(db: CoreDb) {

@@ -15,16 +15,17 @@ import {
   type ClosetPiece,
   type Scorer,
 } from "../../../src/modules/call/contract";
+import { casesFrom, syntheticPersonas } from "../../../src/modules/call/replay";
 import {
-  casesFrom,
   dressFor,
-  measure,
-  replay,
   syntheticCloset,
-  syntheticPersonas,
   type Persona,
+} from "../../../src/modules/call/replay/synthetic";
+import {
+  measure,
   type ReplayMetrics,
-} from "../../../src/modules/call/replay";
+} from "../../../src/modules/call/replay/metrics";
+import { replay } from "../../../src/modules/call/replay/run";
 import {
   flagWorn,
   precipFor,

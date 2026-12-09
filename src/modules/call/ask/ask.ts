@@ -1,0 +1,31 @@
+/**
+ * What the Call tab is asked, as `/call`'s search params (design 361):
+ * the day and time from the hour sheet, and the effort from the segment
+ * (Round 69, 366.4). Client-safe, so the route validates its search with
+ * it and the server function parses its input with the same schema.
+ *
+ * A param that does not parse is dropped, not refused: a stale or edited
+ * link still opens the tab, at its defaults.
+ */
+import { z } from "zod";
+
+import { effortSchema } from "../../../lib/contracts";
+
+export const CALL_DAYS = ["today", "tomorrow"] as const;
+export type CallDay = (typeof CALL_DAYS)[number];
+
+/**
+ * A quarter hour on the runner's clock, "06:15", or "now".
+ */
+const callTimeSchema = z.union([
+  z.literal("now"),
+  z.string().regex(/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/u),
+]);
+export type CallTime = z.infer<typeof callTimeSchema>;
+
+export const callAskSchema = z.object({
+  day: z.enum(CALL_DAYS).optional().catch(undefined),
+  at: callTimeSchema.optional().catch(undefined),
+  effort: effortSchema.optional().catch(undefined),
+});
+export type CallTabAsk = z.infer<typeof callAskSchema>;

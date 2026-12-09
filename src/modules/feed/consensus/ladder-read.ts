@@ -3,7 +3,8 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { runConditions } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
-import { countedConditionsOf, unitsFor } from "../conditions";
+import type { TempUnit } from "../../../lib/contracts";
+import { countedConditionsOf } from "../conditions";
 import { bandsAscendingWithGaps, tallyJudged } from "./coverage";
 import type { CoverageBand } from "./coverage";
 
@@ -42,13 +43,10 @@ export function countedVerdictsOf(
  * *counting* is shared (`tallyJudged`), which is the part that could
  * drift.
  */
-export async function coverageLadder(userId: string): Promise<CoverageBand[]> {
-  const database = coreDb();
-  const judged = await countedVerdictsOf(database, userId);
-  // A runner who has logged nothing, which is every runner's first visit,
-  // costs one read: their units are not asked for.
-  if (judged.length === 0) return [];
-
-  const units = await unitsFor(database, userId);
-  return bandsAscendingWithGaps(tallyJudged(judged, units.temp), units.temp);
+export async function coverageLadder(
+  userId: string,
+  unit: TempUnit,
+): Promise<CoverageBand[]> {
+  const judged = await countedVerdictsOf(coreDb(), userId);
+  return bandsAscendingWithGaps(tallyJudged(judged, unit), unit);
 }

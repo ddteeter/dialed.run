@@ -5,8 +5,13 @@
 export { compactConditions } from "./compact-conditions";
 export type { CompactConditions } from "./compact-conditions";
 export { conditionsHome } from "./home";
-export { consensusAt } from "./consensus";
-export { bandsAscending, tallyJudged, type CoverageBand } from "./coverage";
+export { consensusAt, yourConditionsConsensus } from "./consensus";
+export type { WindowDays } from "./consensus";
+export {
+  bandsAscending,
+  tallyJudged,
+  type CoverageBand,
+  verdictsIn,
+} from "./coverage";
 export { garmentBandCountOrNone, garmentBandsInput } from "./garment-bands";
 export { countedVerdictsOf, coverageLadder } from "./ladder-read";
-export { ladderFrom } from "./ladder";

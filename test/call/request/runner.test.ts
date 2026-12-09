@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { callRequestFor } from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
 import {
   AN_HOUR,
   aRunner,

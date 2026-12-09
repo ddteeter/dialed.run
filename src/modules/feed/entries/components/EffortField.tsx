@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { effortSchema } from "../../../../lib/contracts";
+import { effortSchema, effortWords } from "../../../../lib/contracts";
 import type { Effort } from "../../../../lib/contracts";
 import { Mono, Spoken } from "../../../../ui";
 import type { RunEffort } from "../entries";
@@ -30,13 +30,6 @@ export function useEffortPick(initial: RunEffort | undefined) {
     },
   };
 }
-
-const EFFORT_WORDS: Readonly<Record<Effort, string>> = {
-  easy: "Easy",
-  steady: "Steady",
-  workout: "Workout",
-  race: "Race",
-};
 
 const LABEL_ID = "verdict-effort";
 const SOURCE_ID = "verdict-effort-source";
@@ -106,7 +99,7 @@ export function EffortField({
               onPick(option);
             }}
           >
-            {EFFORT_WORDS[option]}
+            {effortWords[option]}
           </ChipToggle>
         ))}
       </div>

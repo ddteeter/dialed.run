@@ -17,13 +17,24 @@ export interface CallScreenSlots {
   /**
    * The hour line: "TOMORROW · 6:10 AM · STEADY". See `WhenLine`.
    */
-  when?: ReactNode;
+  when: ReactNode;
   /**
    * B2's "RUNNERS IN THESE CONDITIONS" block. It is the feed's component
    * (Round 62, 367), so the route renders it and hands it in; absent, as
    * under five runners, nothing is drawn in its place.
    */
-  sameConditions?: ReactNode;
+  sameConditions: ReactNode;
+}
+
+interface CallScreenProps {
+  view: B2View;
+  facts: ScreenFacts;
+  /**
+  Below the threshold the screen draws the count alone, and fills no slot.
+  */
+  slots?: CallScreenSlots | undefined;
+  hasVerdicts?: boolean | undefined;
+  reading?: CallReading | undefined;
 }
 
 type CallHeader = Extract<B2Header, { kind: "call" }>;
@@ -52,38 +63,32 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  * `reading` is `callReading` over the request's conditions, which the
  * result does not carry, so the route passes it.
  *
- * Pure: no server function, loader, clock or binding. No route mounts it
- * yet. The feed's block sits between the paragraph and the why-nots, as
+ * Pure: no server function, loader, clock or binding; `/call` mounts it
+ * (design 361). The feed's block sits between the paragraph and the why-nots, as
  * the Call Epic's B2 orders them (the owner's call: design 302, Q9).
  */
 export function CallScreen({
   view,
   facts,
-  slots = {},
-  verdictsLogged,
+  slots,
+  hasVerdicts,
   reading,
-}: Readonly<{
-  view: B2View;
-  facts: ScreenFacts;
-  slots?: CallScreenSlots | undefined;
-  verdictsLogged?: number | undefined;
-  reading?: CallReading | undefined;
-}>): JSX.Element {
+}: Readonly<CallScreenProps>): JSX.Element {
   const { header } = view;
   if (header.kind === "count") {
-    return <CallCount header={header} verdictsLogged={verdictsLogged} />;
+    return <CallCount header={header} hasVerdicts={hasVerdicts} />;
   }
   return (
     <div data-part="call" className="flex flex-col gap-6">
       <CallTop
         header={header}
         noForecast={facts.noForecast}
-        when={slots.when}
+        when={slots?.when}
         reading={reading}
       />
       <KitPieces pieces={view.pieces} />
       <KitParagraph text={view.paragraph} />
-      {slots.sameConditions}
+      {slots?.sameConditions}
       <WhyNots rows={facts.whyNots} />
     </div>
   );

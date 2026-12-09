@@ -22,4 +22,4 @@ export {
 } from "./run-conditions-entry";
 export { runnersVisibleTo } from "./runner-visibility";
 export { isProvidersReading } from "./strip";
-export { unitsFor } from "./units";
+export { unitsFor, unitsOf } from "./units";

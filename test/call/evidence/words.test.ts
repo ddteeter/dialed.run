@@ -13,9 +13,6 @@ const keysBy = (origin: string): string[] =>
 describe("words", () => {
   it("lists the guesses, so adding one is a visible change", () => {
     expect(keysBy("guess")).toEqual([
-      "once",
-      "times",
-      "runOne",
       "flagTooMuch",
       "flagNotEnough",
       "cohortClimate",
@@ -29,14 +26,14 @@ describe("words", () => {
       "sourceOthers",
       "bestGuessBody",
       "moreVerdictOne",
-      "answerLeftOut",
-      "answerRanked",
     ]);
   });
 
   it("lists the owner's wording", () => {
     expect(keysBy("owner")).toEqual([
       "answerFlagged",
+      "answerLeftOut",
+      "answerRanked",
       "answerDialedOnly",
       "answerDialedBoth",
     ]);
@@ -44,7 +41,10 @@ describe("words", () => {
 
   it("lists the board's copy", () => {
     expect(keysBy("board")).toEqual([
+      "once",
       "twice",
+      "times",
+      "runOne",
       "runMany",
       "pieceDialed",
       "noVerdicts",

@@ -1,0 +1,553 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CallTabView } from "../../../src/modules/call/screen";
+import { CallConditions } from "../../../src/modules/call/screen/components/CallConditions";
+import {
+  CallHeader,
+  type CallHeaderProps,
+} from "../../../src/modules/call/screen/components/CallHeader";
+import { CallTab } from "../../../src/modules/call/screen/components/CallTab";
+import { CoverageRungs } from "../../../src/modules/call/screen/components/CoverageRungs";
+import { drawnText, saidText } from "../../modules/spoken-text";
+import { violations } from "../../ui/axe";
+import { belowThresholdCall, drawnFrom, probableCall } from "./fixtures";
+
+/**
+ * The Call tab (design 361; Round 69): its plain title over either
+ * state, C0's header and its hour sheet, B2's runners block and YOUR
+ * COVERAGE.
+ */
+
+const RUNGS = [
+  { bandFloorC: -5, label: "23–32°", said: "23 to 32 degrees", verdicts: 0 },
+  { bandFloorC: 0, label: "32–41°", said: "32 to 41 degrees", verdicts: 1 },
+  { bandFloorC: 5, label: "41–50°", said: "41 to 50 degrees", verdicts: 6 },
+];
+
+const RUNNERS = { runners: 7, dialed: 4, windowDays: 3 } as const;
+
+/**
+C0b with nothing counted yet, for a runner who has or has not given a verdict.
+*/
+function countTab(hasVerdicts = true): CallTabView {
+  return {
+    state: "count",
+    ...drawnFrom(belowThresholdCall(0)),
+    coverage: RUNGS,
+    hasVerdicts,
+  };
+}
+
+function callTabView(
+  overrides: Partial<Extract<CallTabView, { state: "call" }>> = {},
+): CallTabView {
+  const { view, facts } = drawnFrom(probableCall());
+  return {
+    state: "call",
+    view,
+    facts,
+    coverage: RUNGS,
+    day: "tomorrow",
+    at: "06:15",
+    usual: "06:15",
+    isUtc: false,
+    effort: "steady",
+    unit: "f",
+    reading: undefined,
+    runners: RUNNERS,
+    ...overrides,
+  };
+}
+
+async function renderInRouter(element: ReactElement) {
+  const rootRoute = createRootRoute({ component: () => element });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/call"] }),
+  });
+  await router.load();
+  return render(<RouterProvider router={router} />);
+}
+
+function part(name: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(
+    `[data-part="${CSS.escape(name)}"]`,
+  );
+  if (found === null) throw new Error(`no ${name}`);
+  return found;
+}
+
+/**
+Whether `earlier` comes before `later` in the document.
+*/
+function isBefore(earlier: Element, later: Element): boolean {
+  return Boolean(
+    earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+function header(overrides: Partial<CallHeaderProps> = {}) {
+  const onAsk = vi.fn<CallHeaderProps["onAsk"]>();
+  render(
+    <CallHeader
+      day="tomorrow"
+      at="06:15"
+      usual="06:15"
+      isUtc={false}
+      effort="easy"
+      unit="f"
+      onAsk={onAsk}
+      {...overrides}
+    />,
+  );
+  return onAsk;
+}
+
+function openSheet(): HTMLElement {
+  fireEvent.click(screen.getByRole("button", { name: /^Tomorrow|^Today/ }));
+  return screen.getByRole("dialog", { name: "When?" });
+}
+
+/**
+The sheet's "Other time" list, narrowed to a select by a real check.
+*/
+/**
+Each radio in a group by its label's text, and whether it is checked.
+*/
+function choices(group: HTMLElement): [string, boolean][] {
+  return within(group)
+    .getAllByRole("radio")
+    .map((radio) => {
+      if (!(radio instanceof HTMLInputElement)) {
+        throw new TypeError("a radio is not an input");
+      }
+      return [radio.labels?.[0]?.textContent ?? "", radio.checked];
+    });
+}
+
+function otherTime(sheet: HTMLElement): HTMLSelectElement {
+  const other = within(sheet).getByLabelText("Other time");
+  if (!(other instanceof HTMLSelectElement)) {
+    throw new TypeError("Other time is not a select");
+  }
+  return other;
+}
+
+describe("the tab's title", () => {
+  it("is plain text over the count, and the count is the one h1", async () => {
+    const { container } = await renderInRouter(
+      <CallTab tab={countTab()} onAsk={vi.fn()} />,
+    );
+
+    expect(part("title").tagName).toBe("P");
+    expect(part("title")).toHaveTextContent("The Call");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(await violations(container)).toStrictEqual([]);
+  });
+
+  it("is plain text over the Call, and the verb is the one h1", async () => {
+    const { container } = await renderInRouter(
+      <CallTab tab={callTabView()} onAsk={vi.fn()} />,
+    );
+
+    expect(screen.queryByRole("heading", { name: "The Call" })).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(await violations(container)).toStrictEqual([]);
+  });
+});
+
+describe("below the threshold", () => {
+  it("is C0b's card, then YOUR COVERAGE, then Log a run", async () => {
+    await renderInRouter(<CallTab tab={countTab()} onAsk={vi.fn()} />);
+
+    const coverage = part("coverage");
+    const logRun = screen.getByRole("link", { name: "Log a run" });
+
+    expect(logRun).toHaveAttribute("href", "/runs/new");
+    // A 44 target, the primary action, with no underline as a link.
+    expect(logRun).toHaveClass("target", "cursor-pointer", "no-underline");
+    expect(
+      coverage.compareDocumentPosition(logRun) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      part("count").compareDocumentPosition(coverage) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(/next release/i)).toBeNull();
+    expect(document.querySelector('[data-part="call-header"]')).toBeNull();
+  });
+
+  it("says why none counts to a runner with verdicts, and not to one without", async () => {
+    const { unmount } = await renderInRouter(
+      <CallTab tab={countTab(true)} onAsk={vi.fn()} />,
+    );
+    expect(
+      screen.getByText(
+        "Verdicts count on runs with conditions. Yours so far have none.",
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    await renderInRouter(<CallTab tab={countTab(false)} onAsk={vi.fn()} />);
+    expect(screen.queryByText(/Yours so far have none/)).toBeNull();
+  });
+});
+
+describe("over the threshold", () => {
+  it("is C0's header, the Call for its hour with the runners, then YOUR COVERAGE", async () => {
+    await renderInRouter(<CallTab tab={callTabView()} onAsk={vi.fn()} />);
+
+    const header = part("call-header");
+    const heading = part("heading");
+    const runners = part("call-conditions");
+    const coverage = part("coverage");
+
+    expect(isBefore(header, heading)).toBe(true);
+    expect(isBefore(heading, runners)).toBe(true);
+    expect(isBefore(runners, coverage)).toBe(true);
+    expect(drawnText(part("heading"))).toContain("Tomorrow · 6:15 AM · Steady");
+    expect(saidText(part("heading"))).toContain("Tomorrow, 6:15 AM, steady");
+    expect(screen.queryByRole("link", { name: "Log a run" })).toBeNull();
+  });
+
+  it("draws no runners block under five runners", async () => {
+    await renderInRouter(
+      <CallTab tab={callTabView({ runners: undefined })} onAsk={vi.fn()} />,
+    );
+
+    expect(document.querySelector('[data-part="call-conditions"]')).toBeNull();
+  });
+
+  it("draws the effort the loader answers with, over a pick still waiting", () => {
+    const asked = callTabView({ effort: "steady" });
+    const { rerender } = render(<CallTab tab={asked} onAsk={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
+    rerender(
+      <CallTab tab={callTabView({ effort: "workout" })} onAsk={vi.fn()} />,
+    );
+
+    expect(screen.getByRole("radio", { name: "Workout" })).toBeChecked();
+  });
+
+  it("keeps a sheet opened before an answer lands open when it does", () => {
+    const { rerender } = render(
+      <CallTab tab={callTabView({ at: "06:15" })} onAsk={vi.fn()} />,
+    );
+    openSheet();
+
+    rerender(<CallTab tab={callTabView({ at: "20:45" })} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("dialog", { name: "When?" })).toBeVisible();
+  });
+
+  it("hands a pick on the header to the route", async () => {
+    const onAsk = vi.fn();
+    await renderInRouter(<CallTab tab={callTabView()} onAsk={onAsk} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({ effort: "race" });
+  });
+});
+
+describe("C0's header", () => {
+  it("draws the day pill, and says it with a comma", () => {
+    header({ day: "today", at: "18:30", isUtc: true });
+
+    const pill = screen.getByRole("button", { name: "Today, 6:30 PM UTC" });
+
+    expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    expect(drawnText(pill)).toBe("Today · 6:30 PM UTC▾");
+  });
+
+  it("checks the effort asked, in a radio group named Effort", () => {
+    header({ effort: "workout" });
+
+    expect(
+      choices(screen.getByRole("group", { name: "Effort" })),
+    ).toStrictEqual([
+      ["Easy", false],
+      ["Steady", false],
+      ["Workout", true],
+      ["Race", false],
+    ]);
+    // One group, by one name, and nothing read-only: a pick asks at once.
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).toHaveAttribute("name", "call-effort");
+      expect(radio).not.toHaveAttribute("readonly");
+    }
+  });
+
+  it("asks for an effort when one is picked, and shows the pick at once", () => {
+    const onAsk = header();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Steady" }));
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({ effort: "steady" });
+    expect(screen.getByRole("radio", { name: "Steady" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Easy" })).not.toBeChecked();
+  });
+
+  it("says how much lighter a workout dresses, in the runner's unit", () => {
+    header({ unit: "c" });
+
+    const line = part("call-header").querySelector("p");
+
+    expect(drawnText(line)).toBe(
+      "Harder runs dress lighter: a workout reads about 5° warmer.",
+    );
+    expect(saidText(line)).toBe(
+      "Harder runs dress lighter: a workout reads about 5 degrees warmer.",
+    );
+  });
+
+  it("opens no sheet until the pill is pressed", () => {
+    header();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the hour sheet", () => {
+  it("offers the two days, with the one showing checked", () => {
+    header({ day: "tomorrow" });
+    const sheet = openSheet();
+
+    expect(
+      choices(within(sheet).getByRole("group", { name: "Day" })),
+    ).toStrictEqual([
+      ["Today", false],
+      ["Tomorrow", true],
+    ]);
+  });
+
+  it("offers now only today, and the usual start by its clock", () => {
+    header({ day: "tomorrow", at: "07:00", usual: "06:15" });
+    const sheet = openSheet();
+    const times = () =>
+      choices(within(sheet).getByRole("group", { name: "Time" }));
+
+    expect(times()).toStrictEqual([["Usual · 6:15 AM", false]]);
+
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Today" }));
+
+    expect(times()).toStrictEqual([
+      ["Now", false],
+      ["Usual · 6:15 AM", false],
+    ]);
+  });
+
+  it("offers no usual start to a runner without one", () => {
+    header({ day: "today", usual: undefined });
+    const sheet = openSheet();
+
+    expect(
+      choices(within(sheet).getByRole("group", { name: "Time" })),
+    ).toStrictEqual([["Now", false]]);
+  });
+
+  it("asks for nothing until Make the call, then asks for the picks and closes", () => {
+    const onAsk = header({ day: "tomorrow", at: "06:15", usual: "06:15" });
+    const sheet = openSheet();
+
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Today" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(within(sheet).getByRole("radio", { name: "Now" })).toBeChecked();
+
+    const makeCall = within(sheet).getByRole("button", {
+      name: "Make the call",
+    });
+    // A 44 target across the sheet.
+    expect(makeCall).toHaveClass("target", "w-full", "cursor-pointer");
+    fireEvent.click(makeCall);
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({ day: "today", at: "now" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("takes the usual start back from now when the day moves to tomorrow", () => {
+    const onAsk = header({ day: "today", at: "09:00", usual: "06:15" });
+    const sheet = openSheet();
+
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Make the call" }),
+    );
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "06:15",
+    });
+  });
+
+  it("takes the hour shown back from now on tomorrow for a runner with no usual start", () => {
+    const onAsk = header({ day: "today", at: "09:00", usual: undefined });
+    const sheet = openSheet();
+
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Now" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Make the call" }),
+    );
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "09:00",
+    });
+  });
+
+  it("keeps the time when the day moves and the time is not now", () => {
+    const onAsk = header({ day: "today", at: "09:00", usual: "06:15" });
+    const sheet = openSheet();
+
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Tomorrow" }));
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Make the call" }),
+    );
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "09:00",
+    });
+  });
+
+  it("takes another quarter hour from the list, drawn on the runner's clock", () => {
+    const onAsk = header({
+      day: "tomorrow",
+      at: "06:15",
+      usual: "06:15",
+      isUtc: true,
+    });
+    const sheet = openSheet();
+    const other = otherTime(sheet);
+
+    expect(other.value).toBe("");
+    expect(other.options).toHaveLength(97);
+    expect(
+      [...other.options]
+        .slice(0, 3)
+        .map((option) => [option.value, option.textContent]),
+    ).toStrictEqual([
+      ["", "Not set"],
+      ["00:00", "12:00 AM UTC"],
+      ["00:15", "12:15 AM UTC"],
+    ]);
+    expect(other.options[96]?.value).toBe("23:45");
+
+    fireEvent.change(other, { target: { value: "17:45" } });
+    expect(other.value).toBe("17:45");
+    expect(
+      within(sheet).getByRole("radio", { name: /^Usual/ }),
+    ).not.toBeChecked();
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Make the call" }),
+    );
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "17:45",
+    });
+  });
+
+  it("shows a time asked that is not the usual start in the list, and the usual one pressed when it is", () => {
+    header({ day: "tomorrow", at: "07:30", usual: "06:15" });
+    const sheet = openSheet();
+    const other = otherTime(sheet);
+
+    expect(other.value).toBe("07:30");
+    fireEvent.click(within(sheet).getByRole("radio", { name: /^Usual/ }));
+
+    expect(other.value).toBe("");
+    expect(within(sheet).getByRole("radio", { name: /^Usual/ })).toBeChecked();
+  });
+
+  it("ignores a value off the list", () => {
+    const onAsk = header({ day: "tomorrow", at: "06:15", usual: "06:15" });
+    const sheet = openSheet();
+    const other = otherTime(sheet);
+
+    fireEvent.change(other, { target: { value: "" } });
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Make the call" }),
+    );
+
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "06:15",
+    });
+  });
+
+  it("closes without asking", () => {
+    const onAsk = header();
+    const sheet = openSheet();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: /close/i }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+});
+
+describe("YOUR COVERAGE", () => {
+  it("is a captioned list of every band, its verdicts bracketed or none yet, with the credit", () => {
+    const { container } = render(<CoverageRungs rungs={RUNGS} />);
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Your coverage" }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((rung) => [drawnText(rung), saidText(rung)]),
+    ).toStrictEqual([
+      ["23–32°None yet", "23 to 32 degreesNone yet"],
+      ["32–41°[1 verdict]", "32 to 41 degrees1 verdict"],
+      ["41–50°[6 verdicts]", "41 to 50 degrees6 verdicts"],
+    ]);
+    expect(container.querySelector("a[href*='visualcrossing']")).not.toBeNull();
+  });
+
+  it("is nothing with no band", () => {
+    const { container } = render(<CoverageRungs rungs={[]} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("RUNNERS IN THESE CONDITIONS", () => {
+  it("is the teal band with its title, its line and the credit under it", async () => {
+    const { container } = render(<CallConditions runners={RUNNERS} />);
+
+    const band = screen.getByRole("region", {
+      name: "Runners in these conditions",
+    });
+
+    expect(band).toHaveClass("bg-teal", "text-accent-ink");
+    expect(drawnText(band)).toContain("4 of 7 dialed · Last 3 days");
+    expect(saidText(band)).toContain("4 of 7 dialed, last 3 days");
+    expect(
+      band.compareDocumentPosition(
+        container.querySelector("a[href*='visualcrossing']") ?? band,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(await violations(container)).toStrictEqual([]);
+  });
+
+  it("is nothing under five runners", () => {
+    const { container } = render(<CallConditions runners={undefined} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});

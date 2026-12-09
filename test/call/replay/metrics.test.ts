@@ -4,11 +4,8 @@ import {
   CONFIDENCES,
   type Confidence,
 } from "../../../src/modules/call/contract";
-import {
-  measure,
-  rate,
-  type ReplayOutcome,
-} from "../../../src/modules/call/replay";
+import { measure, rate } from "../../../src/modules/call/replay/metrics";
+import { type ReplayOutcome } from "../../../src/modules/call/replay/run";
 import { byRank } from "../../../src/modules/call/replay/metrics";
 import { outcome, replayCase, result, scored, worn } from "./fixtures";
 

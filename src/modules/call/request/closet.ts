@@ -15,14 +15,27 @@ import type { ClosetPiece } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
 
+/**
+ * The closet the request carries, and each piece's name as the closet
+ * grid shows it, which the screen says the Call in (`B2Options.names`).
+ * One read gives both (design 361).
+ */
+export interface ClosetAtHand {
+  closet: ClosetPiece[];
+  names: ReadonlyMap<string, string>;
+}
+
 export async function closetOf(
   db: CoreDb,
   runnerId: string,
-): Promise<ClosetPiece[]> {
+): Promise<ClosetAtHand> {
   const pieces = await piecesOf(db, runnerId);
-  return pieces.map((piece) => ({
-    pieceId: piece.id,
-    group: piece.group,
-    estimate: piece.range,
-  }));
+  return {
+    closet: pieces.map((piece) => ({
+      pieceId: piece.id,
+      group: piece.group,
+      estimate: piece.range,
+    })),
+    names: new Map(pieces.map((piece) => [piece.id, piece.label])),
+  };
 }

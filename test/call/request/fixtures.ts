@@ -21,7 +21,7 @@ import type {
   CallConditions,
   ItemFlag,
 } from "../../../src/modules/call/contract";
-import type { RequestDeps } from "../../../src/modules/call/request";
+import type { RequestDeps } from "../../../src/modules/call/request/build";
 import { makeObservation, NOW, syncRunConditions } from "../../feed/helpers";
 
 export { makeManualBand, NOW, resetTables } from "../../feed/helpers";

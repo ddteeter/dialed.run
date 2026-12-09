@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CallRequest, Scorer } from "../../../src/modules/call/contract";
-import { measure, replay } from "../../../src/modules/call/replay";
+import { measure } from "../../../src/modules/call/replay/metrics";
+import { replay } from "../../../src/modules/call/replay/run";
 import { replayCase, request, result, scored } from "./fixtures";
 
 const fixedKit: Scorer = () => ({

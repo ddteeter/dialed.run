@@ -103,7 +103,7 @@ describe("whyNot", () => {
     );
     expect(answer).toEqual({
       question: "Why not the tee?",
-      answer: "The half-zip ranked higher for this hour.",
+      answer: "The half-zip ranked higher on your runs in this band.",
     });
   });
 
@@ -120,14 +120,14 @@ describe("whyNot", () => {
     expect(
       whyNot(result({ kit: [top], ranking: [top, tee] }), "tee", runner)
         ?.answer,
-    ).toBe("The half-zip ranked higher for this hour.");
+    ).toBe("The half-zip ranked higher on your runs in this band.");
   });
 
   it("answers a left-out group's piece (the vest)", () => {
     const vest = piece("vest", "outer", [record("vest", 3, 3)], 1);
     expect(whyNot(call(vest), "vest", runner)).toEqual({
       question: "Why not the vest?",
-      answer: "Nothing in your verdicts says you need the vest at this hour.",
+      answer: "Your runs in this band don't call for the vest.",
     });
   });
 
@@ -151,7 +151,7 @@ describe("whyNot", () => {
   it("ignores a too-much on another piece", () => {
     const vest = piece("vest", "outer", [tooMuch("zip", 2)], 1);
     expect(whyNot(call(vest), "vest", runner)?.answer).toBe(
-      "Nothing in your verdicts says you need the vest at this hour.",
+      "Your runs in this band don't call for the vest.",
     );
   });
 

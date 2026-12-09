@@ -8,10 +8,8 @@ import {
 } from "../../../src/db/schema-core";
 import { env } from "../../../src/env";
 import { newUlid } from "../../../src/lib/ids";
-import {
-  callRequestFor,
-  type DroppedRun,
-} from "../../../src/modules/call/request";
+import { callRequestFor } from "../../../src/modules/call/request/build";
+import { type DroppedRun } from "../../../src/modules/call/request/history";
 import { score } from "../../../src/modules/call/scorer";
 import { makeObservation } from "../../feed/helpers";
 import {

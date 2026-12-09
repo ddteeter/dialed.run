@@ -9,19 +9,16 @@ import type { CallResult, Scorer } from "../../../src/modules/call/contract";
 import { b2View, type B2View } from "../../../src/modules/call/evidence";
 import {
   casesFrom,
-  measure,
-  observedReads,
   releaseCheck,
-  RELEASE_METRICS,
-  replay,
   syntheticPersonas,
   type ReplayCase,
 } from "../../../src/modules/call/replay";
-import {
-  ENGINE_VERSION,
-  SCORER_READS,
-  score,
-} from "../../../src/modules/call/scorer";
+import { measure } from "../../../src/modules/call/replay/metrics";
+import { observedReads } from "../../../src/modules/call/replay/probe";
+import { RELEASE_METRICS } from "../../../src/modules/call/replay/compare";
+import { replay } from "../../../src/modules/call/replay/run";
+import { SCORER_READS, score } from "../../../src/modules/call/scorer";
+import { ENGINE_VERSION } from "../../../src/modules/call/scorer/version";
 
 function seededCases(): ReplayCase[] {
   return syntheticPersonas(1).flatMap((persona) =>

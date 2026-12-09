@@ -226,18 +226,18 @@
       }
     },
     "/call/": {
-      "count": 4,
+      "count": 6,
       "statements": {
         "p50": 0,
-        "max": 13
+        "max": 21
       },
       "roundTrips": {
         "p50": 0,
-        "max": 11
+        "max": 17
       },
       "rowsRead": {
         "p50": 0,
-        "max": 5
+        "max": 410
       }
     },
     "/closet/": {
@@ -432,7 +432,7 @@
       },
       "rowsRead": {
         "p50": 165,
-        "max": 390
+        "max": 403
       }
     },
     "/feed/": {
@@ -1006,7 +1006,7 @@
       }
     },
     "serverFn:account/handleGateQuery": {
-      "count": 90,
+      "count": 91,
       "statements": {
         "p50": 5,
         "max": 5
@@ -1306,7 +1306,7 @@
       }
     },
     "serverFn:auth/getSession": {
-      "count": 103,
+      "count": 106,
       "statements": {
         "p50": 2,
         "max": 2
@@ -1333,6 +1333,21 @@
       "rowsRead": {
         "p50": 2,
         "max": 2
+      }
+    },
+    "serverFn:call/callTabQuery": {
+      "count": 3,
+      "statements": {
+        "p50": 14,
+        "max": 14
+      },
+      "roundTrips": {
+        "p50": 10,
+        "max": 10
+      },
+      "rowsRead": {
+        "p50": 375,
+        "max": 375
       }
     },
     "serverFn:closet/addDraftFn": {
@@ -2116,7 +2131,7 @@
       }
     },
     "serverFn:notifications/bellStateFn": {
-      "count": 88,
+      "count": 91,
       "statements": {
         "p50": 5,
         "max": 5
@@ -2233,6 +2248,21 @@
       "rowsRead": {
         "p50": 0,
         "max": 0
+      }
+    },
+    "serverFn:onboarding/lookUpCityFn": {
+      "count": 1,
+      "statements": {
+        "p50": 6,
+        "max": 6
+      },
+      "roundTrips": {
+        "p50": 4,
+        "max": 4
+      },
+      "rowsRead": {
+        "p50": 6,
+        "max": 6
       }
     },
     "serverFn:onboarding/markPrivacySeenFn": {
@@ -2951,8 +2981,8 @@
         "max": 14
       },
       "rowsRead": {
-        "p50": 181,
-        "max": 185
+        "p50": 188,
+        "max": 192
       }
     },
     "serverFn:safety/fileReportAction": {

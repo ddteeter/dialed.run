@@ -64,6 +64,18 @@ export type RunDraft = z.infer<ReturnType<typeof runDraftSchema>>;
 export type Effort = z.infer<typeof effortSchema>;
 
 /**
+ * Each effort as a screen names it: A3's effort chips and the Call's
+ * effort segment (Round 69, 366.4), typed in sentence case and drawn in
+ * capitals by the mono step.
+ */
+export const effortWords: Readonly<Record<Effort, string>> = {
+  easy: "Easy",
+  steady: "Steady",
+  workout: "Workout",
+  race: "Race",
+};
+
+/**
 The effort a watch's rating prefills (design G5, owner 2026-10-24): 1–4
 easy, 5–6 steady, 7–8 workout, 9–10 race. Garmin's own `race` event type
 is not read: a race can be run at any effort, and this is the runner's

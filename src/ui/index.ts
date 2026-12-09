@@ -30,7 +30,7 @@ export { DURATION, EASING, STAGGER, TRAVEL } from "./motion";
 export { Layout, SignedOutLayout } from "./Layout";
 export { ListSection } from "./ListSection";
 export { CoverageMark, VerdictMark } from "./Marks";
-export type { CoverageLevel, VerdictKind } from "./Marks";
+export type { VerdictKind } from "./Marks";
 export { PagerArrows, pagerKeys } from "./PagerArrows";
 export { HiVizChip } from "./HiVizChip";
 export { Mono, MONO_CASED_CLASS, MONO_CLASS } from "./Mono";

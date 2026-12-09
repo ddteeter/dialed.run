@@ -5,7 +5,10 @@ import { products, wardrobeItems } from "../../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../../src/env";
 import { estimateTempRange } from "../../../src/lib/contracts/thermal";
 import { newUlid } from "../../../src/lib/ids";
-import { callRequestFor } from "../../../src/modules/call/request";
+import {
+  callRequestFor,
+  runnerHalfOf,
+} from "../../../src/modules/call/request/build";
 import { createItem, retireItem } from "../../../src/modules/closet/service";
 import {
   aGarment,
@@ -43,6 +46,15 @@ async function closetOf(runnerId: string) {
 }
 
 describe("the request's closet", () => {
+  it("names each piece by its id, for the view's lines", async () => {
+    const userId = await aRunner();
+    await aGarment({ userId, id: "c-tee" });
+
+    const { names } = await runnerHalfOf(userId, NO_DROPS);
+
+    expect([...names]).toStrictEqual([["c-tee", "A piece"]]);
+  });
+
   it("is every current piece, with its group and no estimate where nothing gives one", async () => {
     const userId = await aRunner();
     await aGarment({ userId, id: "c-tee" });

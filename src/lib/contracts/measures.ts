@@ -485,6 +485,19 @@ export function degrees(value: number): string {
 }
 
 /**
+ * A difference of temperature in the reader's unit, whole degrees: how
+ * much warmer, not how warm, so no 32 is added. A workout's 5° in Celsius
+ * is 9° in Fahrenheit (Round 69, 366.4). Drawn "9°", said "9 degrees".
+ */
+export function differenceForms(
+  deltaC: number,
+  unit: TempUnit,
+): { shown: string; said: string } {
+  const value = Math.round(unit === "f" ? (deltaC * 9) / 5 : deltaC);
+  return { shown: `${drawnNumber(value)}°`, said: degrees(value) };
+}
+
+/**
  * O1's offset as it is said (owner, 2026-12-03, #1124): the drawn sign in
  * words, "plus 8 degrees", "minus 8 degrees", and "no offset" for `0°`.
  * Not "warmer" or "colder": those could be heard as how the runner runs,

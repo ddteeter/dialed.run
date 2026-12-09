@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { CallResult } from "../../../src/modules/call/contract";
-import { CallScreen } from "../../../src/modules/call/screen";
+import { CallScreen } from "../../../src/modules/call/screen/components/CallScreen";
 import { drawn } from "../../../src/modules/call/screen/facts";
 import { drawnText, saidText } from "../../modules/spoken-text";
 import { violations } from "../../ui/axe";
@@ -35,14 +35,14 @@ const NOTHING = z.null().parse(JSON.parse("null"));
 
 function draw(
   call: CallResult,
-  options: { unit?: "f" | "c"; verdictsLogged?: number } = {},
+  options: { unit?: "f" | "c"; hasVerdicts?: boolean } = {},
 ): Drawn & { container: HTMLElement } {
   const made = drawnFrom(call, options.unit);
   const { container } = render(
     <CallScreen
       view={made.view}
       facts={made.facts}
-      verdictsLogged={options.verdictsLogged}
+      hasVerdicts={options.hasVerdicts}
       slots={{
         when: WHEN,
         sameConditions: <aside data-part="same-conditions">the feed</aside>,
@@ -263,7 +263,13 @@ describe("B2 with nothing in the slots", () => {
     "draws no hour line over the verb when the slot holds %j",
     (when) => {
       const { view, facts } = drawnFrom(probableCall());
-      render(<CallScreen view={view} facts={facts} slots={{ when }} />);
+      render(
+        <CallScreen
+          view={view}
+          facts={facts}
+          slots={{ when, sameConditions: undefined }}
+        />,
+      );
 
       expect(
         [...partOrThrow("heading").children].map((child) => child.tagName),
@@ -275,7 +281,13 @@ describe("B2 with nothing in the slots", () => {
     "draws no hour line over the no-forecast heading when the slot holds %j",
     (when) => {
       const { view, facts } = drawnFrom(noForecastCall());
-      render(<CallScreen view={view} facts={facts} slots={{ when }} />);
+      render(
+        <CallScreen
+          view={view}
+          facts={facts}
+          slots={{ when, sameConditions: undefined }}
+        />,
+      );
 
       expect(
         [...partOrThrow("heading").children].map((child) => child.tagName),
@@ -537,7 +549,7 @@ describe("C0b, below the verdict threshold", () => {
   });
 
   it("hands the runner's verdict total to the count", () => {
-    draw(belowThresholdCall(0), { verdictsLogged: 3 });
+    draw(belowThresholdCall(0), { hasVerdicts: true });
 
     expect(
       screen.getByText(

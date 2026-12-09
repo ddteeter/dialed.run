@@ -4,5 +4,5 @@
  * 302). Nothing here reaches a server: a route may import it at
  * module scope.
  */
-export { CallScreen } from "./components/CallScreen";
 export { screenFacts } from "./facts";
+export type { CallTabView, CoverageRung, RunnersMatched } from "./view";

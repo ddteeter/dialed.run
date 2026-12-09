@@ -93,12 +93,12 @@ describe("the screen's facts", () => {
       {
         pieceId: "shorts",
         question: "Why not the shorts?",
-        answer: "The Winter tights ranked higher for this hour.",
+        answer: "The Winter tights ranked higher on your runs in this band.",
       },
       {
         pieceId: "vest",
         question: "Why not the vest?",
-        answer: "Nothing in your verdicts says you need the vest at this hour.",
+        answer: "Your runs in this band don't call for the vest.",
       },
       {
         pieceId: "gloves",
@@ -108,8 +108,7 @@ describe("the screen's facts", () => {
       {
         pieceId: "racers",
         question: "Why not the racers?",
-        answer:
-          "Nothing in your verdicts says you need the racers at this hour.",
+        answer: "Your runs in this band don't call for the racers.",
       },
     ]);
   });
@@ -165,7 +164,7 @@ describe("the count below the threshold", () => {
 });
 
 describe("the screen's words", () => {
-  it("are Round 62's, Round 63's and the owner's, typed in sentence case for the captions", () => {
+  it("are Rounds 62, 63 and 69's and the owner's, typed in sentence case for the captions", () => {
     expect(SCREEN_WORDS).toStrictEqual({
       noForecast: "No forecast",
       noForecastBody:
@@ -175,6 +174,20 @@ describe("the screen's words", () => {
         "Verdicts count on runs with conditions. Yours so far have none.",
       whyNotOne: "why-not",
       whyNotMany: "why-nots",
+      coverage: "Your coverage",
+      noneYet: "None yet",
+      runnersTitle: "Runners in these conditions",
+      title: "The Call",
+      effort: "Effort",
+      logRun: "Log a run",
+      sheetTitle: "When?",
+      day: "Day",
+      time: "Time",
+      now: "Now",
+      usual: "Usual",
+      otherTime: "Other time",
+      notSet: "Not set",
+      makeCall: "Make the call",
     });
   });
 

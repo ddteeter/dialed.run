@@ -5,6 +5,7 @@
     "src/start.ts!",
     "src/router.tsx!",
     "src/routes/**/*.tsx!",
+    "eval/call/run.ts!",
     "vite.config.ts",
     "vitest.config.ts",
     "drizzle-core.config.ts",

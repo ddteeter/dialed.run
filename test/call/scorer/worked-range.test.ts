@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { workedRange } from "../../../src/modules/call/scorer";
+import { workedRange } from "../../../src/modules/call/scorer/worked-range";
 import { aRun, wore } from "./builders";
 
 const kit = [wore("zip", "tops"), wore("shorts", "bottoms")];

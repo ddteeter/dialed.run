@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { Scorer } from "../../../src/modules/call/contract";
 import {
-  measure,
-  noWorse,
   releaseCheck,
-  replay,
   type ReplayCase,
 } from "../../../src/modules/call/replay";
+import { measure } from "../../../src/modules/call/replay/metrics";
+import { noWorse } from "../../../src/modules/call/replay/compare";
+import { replay } from "../../../src/modules/call/replay/run";
 import { replayCase, request, result, scored } from "./fixtures";
 
 const FORECAST = {

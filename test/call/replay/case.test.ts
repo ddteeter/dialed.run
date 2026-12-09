@@ -5,11 +5,11 @@ import {
   precipClassOf,
 } from "../../../src/lib/contracts/temperature";
 import type { CohortCell } from "../../../src/modules/call/contract";
+import { casesFrom } from "../../../src/modules/call/replay";
 import {
-  casesFrom,
   isCaseRun,
   type ReplayHistory,
-} from "../../../src/modules/call/replay";
+} from "../../../src/modules/call/replay/case";
 import { PRECIP_MM } from "../../../src/modules/call/replay/case";
 import { CLOSET, personalRun, worn } from "./fixtures";
 

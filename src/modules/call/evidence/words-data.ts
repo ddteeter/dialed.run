@@ -13,12 +13,12 @@ export type WordOrigin = "board" | "said" | "guess" | "owner";
 
 export const words = {
   // ---- counts -------------------------------------------------------------
-  // C0a draws "twice"; the other counts are its plurals.
-  once: { origin: "guess", text: "once" },
+  // C0a draws "twice"; Round 69's 364.4 confirms once, twice, then digits.
+  once: { origin: "board", text: "once" },
   twice: { origin: "board", text: "twice" },
-  times: { origin: "guess", text: "{count} times" },
-  // C0a draws "11 RUNS IN BAND".
-  runOne: { origin: "guess", text: "1 run" },
+  times: { origin: "board", text: "{count} times" },
+  // C0a draws "11 RUNS IN BAND"; 364.4 confirms "1 RUN".
+  runOne: { origin: "board", text: "1 run" },
   runMany: { origin: "board", text: "{count} runs" },
 
   // ---- one line per piece ---------------------------------------------------
@@ -128,21 +128,22 @@ export const words = {
   probablyWear: { origin: "board", text: "Probably wear" },
 
   // ---- why not the X ------------------------------------------------------
-  // B2: "Why not the vest?". No board draws an answer. The flagged and
-  // dialed answers are the owner's (2026-11-27, by dialog), worded so a
-  // plural piece reads right ("the gloves"); the rest are guesses.
+  // B2: "Why not the vest?". Every answer is the owner's (2026-11-27 and
+  // Round 69's 365.1), worded so a plural piece reads right ("the gloves").
   whyNotQuestion: { origin: "board", text: "Why not the {name}?" },
   answerFlagged: {
     origin: "owner",
     text: "You marked the {name} too much {times} in this band.",
   },
+  // Round 69, 365.1: both in the owner's "in this band" shape (owner,
+  // 2026-12-06; "the {name}" so a plural reads right, owner, 2026-12-07).
   answerLeftOut: {
-    origin: "guess",
-    text: "Nothing in your verdicts says you need the {name} at this hour.",
+    origin: "owner",
+    text: "Your runs in this band don't call for the {name}.",
   },
   answerRanked: {
-    origin: "guess",
-    text: "The {chosen} ranked higher for this hour.",
+    origin: "owner",
+    text: "The {chosen} ranked higher on your runs in this band.",
   },
   answerDialedOnly: {
     origin: "owner",

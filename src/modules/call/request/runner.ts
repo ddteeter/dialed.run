@@ -13,23 +13,26 @@ import type { CallRequest } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
 
-const profileColumns = {
-  thermalLevel: userProfiles.thermalLevel,
-  lat: userProfiles.lat,
-  lng: userProfiles.lng,
-};
-
 /**
 The runner's profile row, by its key: one row or none.
 */
 export function runnerRowOf(db: CoreDb, runnerId: string) {
   return db
-    .select(profileColumns)
+    .select({
+      thermalLevel: userProfiles.thermalLevel,
+      lat: userProfiles.lat,
+      lng: userProfiles.lng,
+      // The Call tab's units and clock, read with the rest of the row so
+      // the tab asks the profile once (design 361).
+      temp: userProfiles.tempUnit,
+      distance: userProfiles.distanceUnit,
+      timeZone: userProfiles.timeZone,
+    })
     .from(userProfiles)
     .where(eq(userProfiles.userId, runnerId));
 }
 
-type RunnerRow = Awaited<ReturnType<typeof runnerRowOf>>[number];
+export type RunnerRow = Awaited<ReturnType<typeof runnerRowOf>>[number];
 
 /**
  * The request's `runner`. The thermal level is absent until the runner
@@ -51,6 +54,6 @@ const place = z.object({ lat: z.number(), lng: z.number() });
 /**
 The runner's home place, or none: no profile row, or a place not set whole.
 */
-export function placeFrom(rows: readonly RunnerRow[]): Place | undefined {
-  return place.safeParse(rows[0]).data;
+export function placeFrom(row: RunnerRow | undefined): Place | undefined {
+  return place.safeParse(row).data;
 }

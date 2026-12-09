@@ -12,10 +12,8 @@ import type {
   ScoredPiece,
   WornPiece,
 } from "../../../src/modules/call/contract";
-import type {
-  ReplayCase,
-  ReplayOutcome,
-} from "../../../src/modules/call/replay";
+import type { ReplayCase } from "../../../src/modules/call/replay";
+import type { ReplayOutcome } from "../../../src/modules/call/replay/run";
 
 export function personalRun(overrides: Partial<PersonalRun> = {}): PersonalRun {
   return {

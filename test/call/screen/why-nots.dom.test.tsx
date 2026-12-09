@@ -78,7 +78,7 @@ describe("the why-nots", () => {
     const answer = answerOf(question(2));
 
     expect(answer.textContent).toBe(
-      "Nothing in your verdicts says you need the vest at this hour.",
+      "Your runs in this band don't call for the vest.",
     );
     expect(answer).not.toBeVisible();
     expect(answer.tagName).toBe("P");
