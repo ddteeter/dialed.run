@@ -37,6 +37,20 @@ const ROWS: readonly Operation[] = [
     run: ({ params, query }) => ({ params, query }),
   }),
   operation({
+    id: "range",
+    path: "/v1/range",
+    scheme: "none",
+    // A rule over the whole query (a range's ends) raises an issue with no
+    // path, before the one naming a parameter.
+    query: z.object({ to: z.string().optional() }).check((context) => {
+      context.issues.push(
+        { code: "custom", message: "ends", input: context.value, path: [] },
+        { code: "custom", message: "to", input: context.value, path: ["to"] },
+      );
+    }),
+    run: () => "ran",
+  }),
+  operation({
     id: "scoped",
     path: "/v1/scoped",
     scheme: "none",
@@ -153,6 +167,18 @@ describe("serveApi", () => {
     expect(problem.detail).toBe("limit isn’t a value we can read.");
     expect(problem.issues).toStrictEqual([
       { path: ["limit"], code: "invalid_format" },
+    ]);
+  });
+
+  it("names the first issue that has a parameter, past one over the whole query", async () => {
+    const problem = await problemOf(
+      await served("/v1/range?to=1"),
+      "INVALID_REQUEST",
+    );
+    expect(problem.detail).toBe("to isn’t a value we can read.");
+    expect(problem.issues).toStrictEqual([
+      { path: [], code: "custom" },
+      { path: ["to"], code: "custom" },
     ]);
   });
 

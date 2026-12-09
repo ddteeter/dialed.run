@@ -30,13 +30,15 @@ export function problemResponse(
   { detail, issues, headers = {} }: ProblemExtras = {},
 ): Response {
   const { status, title } = API_PROBLEMS[code];
-  const body: ApiProblem = {
+  // Every member, `detail` and `issues` too: JSON leaves out a member
+  // whose value is undefined, so an absent one is never sent.
+  const body: { [K in keyof ApiProblem]-?: ApiProblem[K] } = {
     type: problemType(code),
     title,
     status,
     code,
-    ...(detail !== undefined && { detail }),
-    ...(issues !== undefined && { issues }),
+    detail,
+    issues,
   };
   return Response.json(body, {
     status,
