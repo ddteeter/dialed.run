@@ -172,6 +172,8 @@ describe("below the threshold", () => {
     const logRun = screen.getByRole("link", { name: "Log a run" });
 
     expect(logRun).toHaveAttribute("href", "/runs/new");
+    // A 44 target, the primary action, with no underline as a link.
+    expect(logRun).toHaveClass("target", "cursor-pointer", "no-underline");
     expect(
       coverage.compareDocumentPosition(logRun) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -268,6 +270,11 @@ describe("C0's header", () => {
       ["Workout", true],
       ["Race", false],
     ]);
+    // One group, by one name, and nothing read-only: a pick asks at once.
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).toHaveAttribute("name", "call-effort");
+      expect(radio).not.toHaveAttribute("readonly");
+    }
   });
 
   it("asks for an effort when one is picked, and shows the pick at once", () => {
@@ -347,9 +354,12 @@ describe("the hour sheet", () => {
     expect(onAsk).not.toHaveBeenCalled();
     expect(within(sheet).getByRole("radio", { name: "Now" })).toBeChecked();
 
-    fireEvent.click(
-      within(sheet).getByRole("button", { name: "Make the call" }),
-    );
+    const makeCall = within(sheet).getByRole("button", {
+      name: "Make the call",
+    });
+    // A 44 target across the sheet.
+    expect(makeCall).toHaveClass("target", "w-full", "cursor-pointer");
+    fireEvent.click(makeCall);
 
     expect(onAsk).toHaveBeenCalledExactlyOnceWith({ day: "today", at: "now" });
     expect(screen.queryByRole("dialog")).toBeNull();

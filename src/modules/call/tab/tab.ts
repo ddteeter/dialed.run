@@ -10,9 +10,9 @@
  * forecast is asked for at all, since the screen shows no Call.
  */
 import { coreDb } from "../../../env";
-import type { TempUnit } from "../../../lib/contracts";
 import { homeZoneOf } from "../../../lib/dates";
 import {
+  type CoverageBand,
   coverageLadder,
   verdictsIn,
   yourConditionsConsensus,
@@ -27,6 +27,7 @@ import {
   conditionsAtHome,
   type ForecastFetch,
   hasAnyVerdict,
+  NO_FORECAST,
   placeFrom,
   runnerHalfOf,
 } from "../request";
@@ -52,22 +53,17 @@ export interface CallTabDeps {
   report: typeof captureException;
 }
 
-const NO_FORECAST: CallConditions = { kind: "none" };
-
 /**
-YOUR COVERAGE's rungs: every band in the runner's range, gaps included.
+A rung of YOUR COVERAGE, from its band: the ladder has every band in the
+runner's range, gaps included.
 */
-async function coverageOf(
-  userId: string,
-  unit: TempUnit,
-): Promise<CoverageRung[]> {
-  const bands = await coverageLadder(userId, unit);
-  return bands.map((band) => ({
+function rungOf(band: CoverageBand): CoverageRung {
+  return {
     bandFloorC: band.bandFloorC,
     label: band.label,
     said: band.said,
     verdicts: verdictsIn(band),
-  }));
+  };
 }
 
 /**
@@ -114,7 +110,8 @@ export async function callTab(
   // The profile row came with the runs, in one batch: the units, the
   // clock and the home are read from it rather than asked for again.
   const units = unitsOf(profile);
-  const coverage = await coverageOf(userId, units.temp);
+  const bands = await coverageLadder(userId, units.temp);
+  const coverage = bands.map((band) => rungOf(band));
   const options = { unit: units.temp, names };
 
   // Scored once with no forecast first: below the threshold the scorer

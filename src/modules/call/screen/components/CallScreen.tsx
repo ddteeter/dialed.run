@@ -26,13 +26,16 @@ export interface CallScreenSlots {
   sameConditions: ReactNode;
 }
 
-/**
-Below the threshold the screen draws the count alone, so nothing fills a slot.
-*/
-const NO_SLOTS: CallScreenSlots = {
-  when: undefined,
-  sameConditions: undefined,
-};
+interface CallScreenProps {
+  view: B2View;
+  facts: ScreenFacts;
+  /**
+  Below the threshold the screen draws the count alone, and fills no slot.
+  */
+  slots?: CallScreenSlots | undefined;
+  hasVerdicts?: boolean | undefined;
+  reading?: CallReading | undefined;
+}
 
 type CallHeader = Extract<B2Header, { kind: "call" }>;
 
@@ -67,16 +70,10 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
 export function CallScreen({
   view,
   facts,
-  slots = NO_SLOTS,
+  slots,
   hasVerdicts,
   reading,
-}: Readonly<{
-  view: B2View;
-  facts: ScreenFacts;
-  slots?: CallScreenSlots | undefined;
-  hasVerdicts?: boolean | undefined;
-  reading?: CallReading | undefined;
-}>): JSX.Element {
+}: Readonly<CallScreenProps>): JSX.Element {
   const { header } = view;
   if (header.kind === "count") {
     return <CallCount header={header} hasVerdicts={hasVerdicts} />;
@@ -86,12 +83,12 @@ export function CallScreen({
       <CallTop
         header={header}
         noForecast={facts.noForecast}
-        when={slots.when}
+        when={slots?.when}
         reading={reading}
       />
       <KitPieces pieces={view.pieces} />
       <KitParagraph text={view.paragraph} />
-      {slots.sameConditions}
+      {slots?.sameConditions}
       <WhyNots rows={facts.whyNots} />
     </div>
   );

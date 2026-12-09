@@ -13,6 +13,7 @@ import {
   FormField,
   INK_PILL,
   Mono,
+  NO_CHOICE,
   Select,
   Sheet,
   Spoken,
@@ -182,7 +183,7 @@ function HourSheet({
     at,
   });
   const isToday = picked.day === "today";
-  const other = picked.at === "now" || picked.at === usual ? "" : picked.at;
+  const other = otherOf(picked.at, usual);
   return (
     <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
       <div className="flex flex-col gap-6">
@@ -198,10 +199,9 @@ function HourSheet({
           onChange={(option) => {
             pick({
               day: option,
-              at:
-                option === "tomorrow" && picked.at === "now"
-                  ? (usual ?? at)
-                  : picked.at,
+              // Now is offered on today only, so a day changed from
+              // now is tomorrow.
+              at: picked.at === "now" ? (usual ?? at) : picked.at,
             });
           }}
         />
@@ -238,7 +238,7 @@ function HourSheet({
                 if (time !== undefined) pick({ ...picked, at: time });
               }}
             >
-              <option value="">{SCREEN_WORDS.notSet}</option>
+              <option value={NO_CHOICE}>{SCREEN_WORDS.notSet}</option>
               {QUARTER_HOURS.map((option) => (
                 <option key={option} value={option}>
                   {clockWords(option, isUtc)}
@@ -276,12 +276,23 @@ function timeChoices(
 }
 
 /**
+The "Other time" list's pick: a quarter hour that is not the usual start,
+or nothing, for now and for the usual start the chips already show.
+*/
+function otherOf(at: CallTime, usual: string | undefined): string {
+  return (
+    QUARTER_HOURS.find((option) => option === at && option !== usual) ??
+    NO_CHOICE
+  );
+}
+
+/**
 Which named time is picked, or neither for another quarter hour.
 */
 function timeChoiceOf(
   at: CallTime,
   usual: string | undefined,
-): TimeChoice | "" {
+): TimeChoice | typeof NO_CHOICE {
   if (at === "now") return "now";
-  return at === usual ? "usual" : "";
+  return at === usual ? "usual" : NO_CHOICE;
 }

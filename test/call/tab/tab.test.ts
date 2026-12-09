@@ -7,7 +7,10 @@ import { env } from "../../../src/env";
 import type { WeatherObservation } from "../../../src/lib/contracts";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { callTab } from "../../../src/modules/call/tab";
+import type * as Consensus from "../../../src/modules/feed/consensus";
+import { yourConditionsConsensus } from "../../../src/modules/feed/consensus";
 import { queriesDuring } from "../../d1-spy";
+import type { CallTabView } from "../../../src/modules/call/screen";
 import type { CallTabDeps } from "../../../src/modules/call/tab/tab";
 import {
   aGarment,
@@ -40,6 +43,20 @@ const FORECAST: WeatherObservation = {
   precipMm: 0,
   condition: "Clear",
 };
+
+// The consensus as it is, watched, so one test can make it fail.
+vi.mock("../../../src/modules/feed/consensus", async (importOriginal) => {
+  const actual = await importOriginal<typeof Consensus>();
+  return {
+    ...actual,
+    yourConditionsConsensus: vi.fn(actual.yourConditionsConsensus),
+  };
+});
+
+/**
+The verdict count `hasAnyVerdict` asks, when no counted run answers it.
+*/
+const VERDICT_COUNT = 'select count(*) from "outfit_entries"';
 
 beforeEach(async () => {
   await resetTables();
@@ -132,10 +149,15 @@ describe("below the threshold", () => {
     await aLoggedRun({ userId, feelsLikeC: "none", kit: { verdict: 1 } });
     await settled();
 
-    expect(await callTab(userId, {}, forecasting())).toMatchObject({
-      state: "count",
-      hasVerdicts: true,
+    const tabs: CallTabView[] = [];
+    const { statements } = await queriesDuring(async () => {
+      tabs.push(await callTab(userId, {}, forecasting()));
     });
+
+    expect(tabs).toMatchObject([{ state: "count", hasVerdicts: true }]);
+    expect(
+      statements.filter((sql) => sql.startsWith(VERDICT_COUNT)),
+    ).toHaveLength(1);
   });
 
   it("reports a counted run whose copy fails its parse, by its id and fields", async () => {
@@ -151,16 +173,23 @@ describe("below the threshold", () => {
       source: "visualcrossing",
       verdict: 3,
     });
+    // A second field gone bad, past the column's type: the fields are
+    // named together.
+    await env.DIALED_CORE.prepare(
+      "update run_conditions set precip_class = 'hail' where run_id = ?",
+    )
+      .bind(runId)
+      .run();
     const deps = forecasting();
 
     await callTab(userId, {}, deps);
 
-    expect(deps.report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-      userId,
-      surface: "call-history",
-      runId,
-      fields: "verdict",
-    });
+    expect(deps.report).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: "A counted run's copy failed its parse",
+      }),
+      { userId, surface: "call-history", runId, fields: "precip,verdict" },
+    );
   });
 });
 
@@ -234,6 +263,31 @@ describe("above the threshold", () => {
     });
   });
 
+  it("is the Call in UTC, with no forecast, for a runner with no profile row", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core().delete(userProfiles).where(eq(userProfiles.userId, userId));
+    const deps = forecasting();
+
+    const tab = await callTab(userId, {}, deps);
+
+    expect(tab).toMatchObject({ state: "call", at: "15:30", isUtc: true });
+    expect(deps.forecast).not.toHaveBeenCalled();
+  });
+
+  it("reads a saved zone that is no zone as UTC", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "Nowhere/Atlantis" })
+      .where(eq(userProfiles.userId, userId));
+
+    expect(await callTab(userId, {}, forecasting())).toMatchObject({
+      state: "call",
+      at: "15:30",
+      isUtc: true,
+    });
+  });
+
   it("is the Call with no forecast when the forecast fails, and reports it", async () => {
     const userId = await aRunnerWithRuns(15);
     const failure = new Error("provider down");
@@ -260,17 +314,48 @@ describe("the runners in the hour's conditions", () => {
     });
   });
 
+  it("are none when their read fails, and the failure is reported", async () => {
+    const userId = await aRunnerWithRuns(15);
+    const failure = new Error("consensus down");
+    vi.mocked(yourConditionsConsensus).mockRejectedValueOnce(failure);
+    const deps = forecasting();
+
+    const tab = await callTab(userId, {}, deps);
+
+    expect(tab).toMatchObject({ state: "call", runners: undefined });
+    expect(tab.state === "call" && tab.reading).toBeDefined();
+    expect(deps.report).toHaveBeenCalledExactlyOnceWith(failure, {
+      userId,
+      surface: "call-runners",
+    });
+  });
+
   it("are none under five runners", async () => {
     const userId = await aRunnerWithRuns(15);
     await othersInTheHour(4, 4);
 
-    const tab = await callTab(userId, {}, forecasting());
+    const deps = forecasting();
+
+    const tab = await callTab(userId, {}, deps);
 
     expect(tab).toMatchObject({ state: "call", runners: undefined });
+    expect(deps.report).not.toHaveBeenCalled();
   });
 });
 
 describe("what the read costs", () => {
+  it("asks for no verdict count when a counted run already says there is one", async () => {
+    const userId = await aRunnerWithRuns(3);
+
+    const { statements } = await queriesDuring(() =>
+      callTab(userId, {}, forecasting()),
+    );
+
+    expect(
+      statements.filter((sql) => sql.startsWith(VERDICT_COUNT)),
+    ).toHaveLength(0);
+  });
+
   it("asks the profile once, in the batch with the runs, for a runner with a saved zone", async () => {
     const userId = await aRunnerWithRuns(15);
     await core()

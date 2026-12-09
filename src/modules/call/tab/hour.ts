@@ -80,7 +80,7 @@ export function usualStart(
  */
 function tomorrowFrom(now: number, timeZone: string | undefined): number {
   const today = calendarDay(now, timeZone);
-  let next = now + HOUR_S;
+  let next = now;
   while (calendarDay(next, timeZone) === today) next += HOUR_S;
   return next;
 }
@@ -121,9 +121,5 @@ export function callHour(
   }
   const today = startOn("today", picked, now, timeZone);
   const day = ask.day ?? (today >= now ? "today" : "tomorrow");
-  return hourOf(
-    day,
-    picked,
-    day === "today" ? today : startOn(day, picked, now, timeZone),
-  );
+  return hourOf(day, picked, startOn(day, picked, now, timeZone));
 }

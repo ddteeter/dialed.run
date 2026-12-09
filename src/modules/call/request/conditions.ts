@@ -28,7 +28,7 @@ export interface ForecastDeps {
   report: (error: unknown) => void;
 }
 
-const NO_FORECAST: CallConditions = { kind: "none" };
+export const NO_FORECAST: CallConditions = { kind: "none" };
 
 /**
 The fields of a forecast a Call is asked about.
