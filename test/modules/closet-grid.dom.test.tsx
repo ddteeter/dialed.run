@@ -79,6 +79,19 @@ function gridElement(): HTMLElement {
 /**
 The grid's cells, as the names they carry, in order.
 */
+/**
+ * The Retired switch's copy from 720 up. Both copies carry one name
+ * (round 71 #423), and happy-dom draws no breakpoint, so a test takes the
+ * heading row's.
+ */
+function retiredSwitch(name: string | RegExp): HTMLElement {
+  const header = document.querySelector<HTMLElement>(
+    "[data-part='grid-header']",
+  );
+  if (header === null) throw new Error("no heading row");
+  return within(header).getByRole("switch", { name });
+}
+
 function cells(): string[] {
   return [...gridElement().children].map(
     (cell) =>
@@ -264,7 +277,7 @@ describe("ClosetGrid: the heading row", () => {
     expect(within(header).getByRole("heading")).toHaveTextContent("2 pieces");
   });
 
-  it("ends the chip row below 720 as Retired (N), named Show retired, in step with the heading's (R58·272)", async () => {
+  it("ends the chip row below 720 as Retired (N), named Show retired (N), in step with the heading's (R58·272; round 71 #423)", async () => {
     const user = userEvent.setup();
     await renderWithRouter(
       <ClosetGrid
@@ -276,7 +289,9 @@ describe("ClosetGrid: the heading row", () => {
 
     const row = document.querySelector<HTMLElement>("[data-part='chip-row']");
     if (row === null) throw new Error("no chip row");
-    const phone = within(row).getByRole("switch", { name: "Show retired" });
+    const phone = within(row).getByRole("switch", {
+      name: "Show retired (1)",
+    });
     const label = phone.closest("label");
     expect(label).toHaveTextContent(/^Retired \(1\)$/u);
     // Below 720 only, at the row's end, the chips scrolling beside it.
@@ -1083,11 +1098,11 @@ describe("ClosetGrid: retired pieces behind the switch", () => {
     );
 
     expect(screen.queryByRole("link", { name: /Old tee/ })).toBeNull();
-    await user.click(screen.getByRole("switch", { name: "Show retired (1)" }));
+    await user.click(retiredSwitch("Show retired (1)"));
     expect(screen.getByRole("link", { name: /Old tee/ })).toBeVisible();
 
     // And back. Awaited, because the tile collapses before it goes.
-    await user.click(screen.getByRole("switch", { name: "Show retired (1)" }));
+    await user.click(retiredSwitch("Show retired (1)"));
     await waitFor(() => {
       expect(screen.queryByRole("link", { name: /Old tee/ })).toBeNull();
     });
@@ -1104,7 +1119,7 @@ describe("ClosetGrid: retired pieces behind the switch", () => {
       />,
     );
 
-    await user.click(screen.getByRole("switch", { name: "Show retired (1)" }));
+    await user.click(retiredSwitch("Show retired (1)"));
 
     const leaving = screen.getByRole("link", { name: /Old tee/ }).closest("li");
     expect(leaving).toHaveClass("collapsing-row");
@@ -1124,9 +1139,7 @@ describe("ClosetGrid: retired pieces behind the switch", () => {
     );
 
     expect(screen.getByRole("link", { name: /Old tee/ })).toBeVisible();
-    expect(
-      screen.getByRole("switch", { name: "Show retired (1)" }),
-    ).toBeChecked();
+    expect(retiredSwitch("Show retired (1)")).toBeChecked();
   });
 });
 
@@ -1170,9 +1183,7 @@ describe("ClosetGrid: round 26's confirms", () => {
         listing={listing([harrier, retiredTee, otherRetired])}
       />,
     );
-    expect(
-      screen.getByRole("switch", { name: "Show retired (2)" }),
-    ).toBeVisible();
+    expect(retiredSwitch("Show retired (2)")).toBeVisible();
   });
 
   it("says which piece a delete took, in the status line", async () => {
@@ -1369,7 +1380,7 @@ describe("ClosetGrid: the rail (R-94)", () => {
   it("counts the retired pieces once the switch admits them", async () => {
     const user = userEvent.setup();
     await grid();
-    await user.click(screen.getByRole("switch", { name: /^Show retired \(/u }));
+    await user.click(retiredSwitch(/^Show retired \(/u));
     expect(
       within(rail()).getByRole("link", { name: /^All/ }),
     ).toHaveTextContent("All 4");

@@ -149,7 +149,7 @@ describe("TabBar", () => {
     // would compile and silently stop being checked.
     //
     // Four, not five: the Accessibility Contract's round-12 row makes
-    // `+ Add` a `<button>` — "a launcher cannot be where you are", so it
+    // `+ Log` a `<button>` — "a launcher cannot be where you are", so it
     // is not an anchor that could claim to be. Round 52 #161 took its
     // `aria-haspopup`: it navigates, and no dialog opens.
     await renderWithRouter(<TabBar />);
@@ -159,12 +159,15 @@ describe("TabBar", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(nav).toBeInTheDocument();
 
-    const launcher = screen.getByRole("button", { name: "Add a run" });
+    // One name at every width, the top bar's too (Round 71 · 414); the
+    // seat draws "+ Log", the visible word first in the name.
+    const launcher = screen.getByRole("button", { name: "Log a run" });
+    expect(launcher).toHaveTextContent(/^\+ Log$/u);
     expect(launcher).not.toHaveAttribute("aria-haspopup");
     // Never current, in any state: there is no page for it to be on.
     expect(launcher).not.toHaveAttribute("aria-current");
     // A <button> shrinks to its text where an <a> fills its grid seat, so
-    // without the full width `+ Add` sat at the left of its fifth of the bar
+    // without the full width `+ Log` sat at the left of its fifth of the bar
     // while the four links centred in theirs (owner, 2026-11-06).
     expect(launcher).toHaveClass("w-full");
     // The seat is still one of five, so the bar still announces "2 of 5".

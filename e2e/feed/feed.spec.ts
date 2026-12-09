@@ -362,5 +362,5 @@ test("one bar from 720 up: the tab bar becomes a top bar, and back", async ({
   await expect(page.locator('[data-slot="tab-bar"]')).toBeVisible();
   await expect(topBar).toBeHidden();
   // The same launcher, in its glyph-sized seat and saying so.
-  await expect(launcher(page)).toHaveText("+ Add");
+  await expect(launcher(page)).toHaveText("+ Log");
 });

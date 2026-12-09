@@ -115,14 +115,14 @@ describe("Tab switch: the indicator slides under the label", () => {
     const { unmount } = await renderAt(<TabBar />, "/runs/new");
 
     expect(indicator()).not.toHaveStyle({ translate: "200% 0" });
-    expect(screen.getByRole("button", { name: "Add a run" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Log a run" })).toHaveClass(
       "text-label",
     );
     // The seat is still in the bar — it is the indicator that stays away,
     // not the way in. A button rather than a link, per the Accessibility
     // Contract: a launcher cannot be where you are.
     expect(
-      screen.getByRole("button", { name: "Add a run" }),
+      screen.getByRole("button", { name: "Log a run" }),
     ).not.toHaveAttribute("aria-haspopup");
     unmount();
   });
@@ -215,7 +215,7 @@ describe("Tab switch: the indicator slides under the label", () => {
     // log flow, so the memory does not apply to it either.
     await renderAt(<TabBar />, "/onboarding/name");
     expect(indicator()).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a run" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Log a run" })).toHaveClass(
       "text-label",
     );
   });
@@ -250,7 +250,7 @@ describe("Tab switch: the indicator slides under the label", () => {
     }
     // And the launcher is never either.
     expect(
-      screen.getByRole("button", { name: "Add a run" }),
+      screen.getByRole("button", { name: "Log a run" }),
     ).not.toHaveAttribute("aria-current");
 
     // Exactly one tab is held — the one they came from. "Current item in
@@ -337,10 +337,10 @@ describe("Tab switch: the indicator slides under the label", () => {
 
   it("opens the flow from the launcher, which is not a link", async () => {
     const go = await renderWalking(<TabBar />, ["/closet", "/runs/new"]);
-    expect(screen.queryByRole("link", { name: "Add a run" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Log a run" })).toBeNull();
 
     act(() => {
-      screen.getByRole("button", { name: "Add a run" }).click();
+      screen.getByRole("button", { name: "Log a run" }).click();
     });
 
     // It still navigates — the flow is three routes, and `rise` is what

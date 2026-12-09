@@ -20,6 +20,7 @@ import {
   Mono,
   MONO_CLASS,
   PendingLabel,
+  SECONDARY_PILL_INLINE,
   Spoken,
   SubmitButton,
   type ControlFailure,
@@ -598,6 +599,7 @@ export function ParsedCard({
         zone={zone}
         time={time}
         pending={form.pending}
+        isRetiming={isRetiming}
       />
       {/* The band says what is still true, under the block. Its box is
           always here, so the block and the action stay two gaps apart
@@ -668,41 +670,55 @@ function LooksRightAction({
  * new start is fetched it says so, with what it was; otherwise the run's
  * conditions, never typed by hand.
  */
-function RunConditions({
-  run,
-  units,
-  zone,
-  time,
-  pending,
-}: Readonly<{
+interface RunConditionsProps {
   run: RunSummary;
   units: Units;
   zone: string | undefined;
   time: string;
   pending: boolean;
-}>): JSX.Element {
-  return pending ? (
-    <WeatherFor
-      time={runClockLabel(startAtTimeOfDay(run.startedAt, zone, time), zone)}
-      was={conditionsWords(run, units)}
-      at={runClockLabel(run.startedAt, zone)}
-      isProviders={hasProvidersReading(run)}
-    />
-  ) : (
-    <ConditionsRow
-      run={run}
-      units={units}
-      note={
-        // The control by its name, not a place (#1128, the owner's words,
-        // 2026-12-03).
-        <p className="m-0 text-small text-quiet">
-          Never typed by hand. Wrong time? Press Change beside the start time
-          and we&rsquo;ll get the weather for it.
-        </p>
-      }
-    />
-  );
+  /**
+  Whether the start-time row is open, where Change is not.
+  */
+  isRetiming: boolean;
 }
+
+function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
+  const { run, units, zone } = props;
+  if (props.pending) {
+    return (
+      <WeatherFor
+        time={runClockLabel(
+          startAtTimeOfDay(run.startedAt, zone, props.time),
+          zone,
+        )}
+        was={conditionsWords(run, units)}
+        at={runClockLabel(run.startedAt, zone)}
+        isProviders={hasProvidersReading(run)}
+      />
+    );
+  }
+  // The control by its name, not a place (#1128, the owner's words,
+  // 2026-12-03). While the start-time row is open Change is not
+  // there, so the note speaks to the row (Round 71 · 418).
+  const note = (
+    <p className="m-0 text-small text-quiet">
+      {props.isRetiming ? RETIMING_NOTE : RESTING_NOTE}
+    </p>
+  );
+  return <ConditionsRow run={run} units={units} note={note} />;
+}
+
+/**
+The conditions' note at rest, naming the control that moves the start.
+*/
+const RESTING_NOTE =
+  "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.";
+
+/**
+The note while the start-time row is open (Round 71 · 418).
+*/
+const RETIMING_NOTE =
+  "Never typed by hand. Set the start and we’ll get the weather for it.";
 
 /**
  * The band under the block when the new start had no weather: the time
@@ -791,6 +807,22 @@ export function DuplicateCard({
           <p className="m-0 text-body">
             This run is already in your log. Nothing new was added.
           </p>
+          {/* Round 71 · 420: the receipt holds its own way back, so nothing
+              points "above". It opens the same picker as the strip's
+              REPLACE. */}
+          <p
+            data-part="wrong-file"
+            className="m-0 flex flex-wrap items-center gap-3 text-body"
+          >
+            <span>Wrong file?</span>
+            <button
+              type="button"
+              onClick={onReplace}
+              className={`target ${SECONDARY_PILL_INLINE}`}
+            >
+              Choose another file
+            </button>
+          </p>
         </div>
       </div>
       {entryId === undefined ? (
@@ -812,16 +844,6 @@ export function DuplicateCard({
           Open that run
         </Link>
       )}
-      {/* Round 55 · 234: the board's line, pointing at the strip's
-          REPLACE in --cold-text, as the strip draws it. */}
-      <p
-        data-part="wrong-file"
-        className="m-0 text-center text-small text-muted"
-      >
-        Wrong file? Tap{" "}
-        <span className="font-semibold text-cold-text uppercase">Replace</span>{" "}
-        above.
-      </p>
     </>
   );
 }

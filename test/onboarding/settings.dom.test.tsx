@@ -551,7 +551,7 @@ describe("the sub-pages", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Units" }),
     ).toBeVisible();
-    expect(screen.getByRole("radio", { name: "°F" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
     expect(screen.queryByRole("switch")).toBeNull();
     unmount();
 
@@ -631,8 +631,8 @@ describe("the sub-pages", () => {
     expect(
       screen.getByLabelText(/^Sweating in a t-shirt at 4°\D/u),
     ).toBeChecked();
-    expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "km" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Celsius" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "kilometres" })).toBeChecked();
     expect(document.querySelector("[data-part='city-chip']")).toHaveTextContent(
       "Duluth, MN, United States",
     );
@@ -753,7 +753,10 @@ describe("the sub-pages", () => {
         "bg-tint",
       );
       for (const word of words) {
-        expect(within(group).getByText(word)).toHaveClass(
+        // Drawn as the symbol, said as the unit's word (Round 71 · 425).
+        const drawn = within(group).getByText(word);
+        expect(drawn).toHaveAttribute("aria-hidden", "true");
+        expect(drawn.parentElement).toHaveClass(
           "font-mono",
           "text-mono-sm",
           "uppercase",
@@ -773,10 +776,10 @@ describe("the sub-pages", () => {
       <UnitsForm current={ANSWERED} saveUnits={saveUnits} />,
     );
 
-    expect(screen.getByRole("radio", { name: "°F" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "mi" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "°C" }));
-    await user.click(screen.getByRole("radio", { name: "km" }));
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "miles" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Celsius" }));
+    await user.click(screen.getByRole("radio", { name: "kilometres" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(saveUnits).toHaveBeenCalledWith({

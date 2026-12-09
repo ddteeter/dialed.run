@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -13,6 +14,7 @@ import type { Calibration } from "../../src/modules/onboarding/inputs";
 import type { CalibrationStart } from "../../src/modules/onboarding/calibration-start";
 import type { CityLookup } from "../../src/lib/contracts/city-lookup";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -128,7 +130,7 @@ describe("the question", () => {
       screen.getByLabelText(/^Always freezing/u).closest("label");
     expect(alwaysFreezing()).toHaveTextContent("+8°");
 
-    await user.click(screen.getByRole("radio", { name: "°C" }));
+    await user.click(screen.getByRole("radio", { name: "Celsius" }));
 
     expect(alwaysFreezing()).toHaveTextContent("+4°");
     expect(
@@ -144,7 +146,7 @@ describe("the question", () => {
       }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("radio", { name: "°C" }));
+    await user.click(screen.getByRole("radio", { name: "Celsius" }));
 
     // 40°F is 4°C: a runner on Celsius read the fixed "40°" as 40°C.
     expect(
@@ -677,18 +679,37 @@ describe("units: two segmented pairs (round 22, item 19)", () => {
       screen.getByRole("group", { name: "Temperature" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Distance" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "°F" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "km" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "mi" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Celsius" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "kilometres" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "miles" })).not.toBeChecked();
+  });
+
+  it("draws each unit's symbol and says its word (Round 71 · 425)", () => {
+    renderForm({ defaults: { temp: "f", distance: "mi" } });
+
+    for (const [group, symbols, words] of [
+      ["Temperature", ["°F", "°C"], ["Fahrenheit", "Celsius"]],
+      ["Distance", ["mi", "km"], ["miles", "kilometres"]],
+    ] as const) {
+      const radios = within(
+        screen.getByRole("group", { name: group }),
+      ).getAllByRole("radio");
+      expect(radios.map((radio) => drawnText(radio.closest("label")))).toEqual(
+        symbols,
+      );
+      expect(radios.map((radio) => saidText(radio.closest("label")))).toEqual(
+        words,
+      );
+    }
   });
 
   it("sends what the runner picked", async () => {
     const { user, save } = renderForm();
 
     await user.click(screen.getByLabelText(/^About average/u));
-    await user.click(screen.getByRole("radio", { name: "°C" }));
-    await user.click(screen.getByRole("radio", { name: "km" }));
+    await user.click(screen.getByRole("radio", { name: "Celsius" }));
+    await user.click(screen.getByRole("radio", { name: "kilometres" }));
     await user.click(submit());
 
     expect(save.mock.calls[0]?.[0]).toMatchObject({
@@ -722,8 +743,8 @@ describe("from settings", () => {
     renderForm({ start: SAVED });
 
     expect(screen.getByLabelText(/^Run a little cold/u)).toBeChecked();
-    expect(screen.getByRole("radio", { name: "°C" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "km" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Celsius" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "kilometres" })).toBeChecked();
     expect(document.querySelector("[data-part='city-chip']")).toHaveTextContent(
       "Duluth, MN, United States",
     );
@@ -750,7 +771,7 @@ describe("from settings", () => {
     const { user, save } = renderForm({ start: SAVED });
 
     await user.click(screen.getByLabelText(/^Run a little warm/u));
-    await user.click(screen.getByRole("radio", { name: "°F" }));
+    await user.click(screen.getByRole("radio", { name: "Fahrenheit" }));
     await user.click(saveButton());
 
     expect(save).toHaveBeenCalledWith({
@@ -761,7 +782,7 @@ describe("from settings", () => {
   it("sends a changed distance unit alone", async () => {
     const { user, save } = renderForm({ start: SAVED });
 
-    await user.click(screen.getByRole("radio", { name: "mi" }));
+    await user.click(screen.getByRole("radio", { name: "miles" }));
     await user.click(saveButton());
 
     expect(save).toHaveBeenCalledWith({

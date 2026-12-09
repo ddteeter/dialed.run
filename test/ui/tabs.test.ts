@@ -31,6 +31,9 @@ describe("the bar table", () => {
     expect(LAUNCHER).toBe(TABS[2]);
     expect("launcher" in LAUNCHER).toBe(true);
     expect(LAUNCHER.to).toBe("/runs/new");
+    // Round 71 · 414: one name in both bars, and the phone seat's word.
+    expect(LAUNCHER.name).toBe("Log a run");
+    expect(LAUNCHER.label).toBe("+ Log");
   });
 
   it("is the four destinations in the order the contract names them", () => {

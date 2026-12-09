@@ -408,7 +408,8 @@ function RunnerRow({
 /**
  * Where the first row would be when nothing matches: round 28 #8's words
  * for a search, and "Nobody in {Filter}." for a filter alone (owner,
- * 2026-11-12).
+ * 2026-11-12). A search under a filter names the filter, and offers the
+ * same search over every runner in place of the hint (round 71 #412).
  */
 function NoRunners({
   filter,
@@ -420,15 +421,43 @@ function NoRunners({
         {query === "" ? (
           <p className="m-0 text-body">{`Nobody in ${FILTER_LABEL[filter.filter]}.`}</p>
         ) : (
-          <span className="flex flex-col gap-1">
-            <span className="text-body">{`No runner matches "${query}".`}</span>
-            <span className="text-small text-quiet">
-              Search by handle without the @, or by the whole email.
-            </span>
-          </span>
+          <NoMatch query={query} filter={filter.filter} />
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * A search that found nobody (round 71 #412). Under All, round 28 #8's
+ * sentence and its hint; under a filter, the sentence names it, and
+ * "Search all runners" keeps the query and sets All.
+ */
+function NoMatch({
+  query,
+  filter,
+}: Readonly<{ query: string; filter: RunnersFilter["filter"] }>) {
+  if (filter === "all") {
+    return (
+      <span className="flex flex-col gap-1">
+        <span className="text-body">{`No runner matches "${query}".`}</span>
+        <span className="text-small text-quiet">
+          Search by handle without the @, or by the whole email.
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="text-body">{`No runner in ${FILTER_LABEL[filter]} matches "${query}".`}</span>
+      <Link
+        to="/desk/runners"
+        search={{ query, filter: "all" }}
+        className="target self-start text-small text-ink underline underline-offset-4"
+      >
+        Search all runners
+      </Link>
+    </span>
   );
 }
 

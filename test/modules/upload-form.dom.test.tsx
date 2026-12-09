@@ -35,7 +35,7 @@ import {
   NO_TRACK_MESSAGE,
   PARSE_FAILURE_MESSAGE,
 } from "../../src/modules/runs/upload-limits";
-import { ACTION_PRIMARY } from "../../src/ui";
+import { ACTION_PRIMARY, SECONDARY_PILL_INLINE } from "../../src/ui";
 import { DURATION } from "../../src/ui/motion";
 import { expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit } from "../ui/weather-credit";
@@ -1197,6 +1197,16 @@ describe("A1: the parsed card", () => {
     expect(
       within(card).getByRole("button", { name: "Get weather" }),
     ).toBeVisible();
+    // Round 71 · 418: Change is gone while the row is open, so the note
+    // speaks to the row instead of pointing at it.
+    expect(
+      within(
+        document.querySelector<HTMLElement>("[data-slot='conditions']") ?? card,
+      ).getByText(
+        "Never typed by hand. Set the start and we’ll get the weather for it.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Wrong time\?/u)).toBeNull();
   });
 
   it("moves the start on the run's own clock, and says CHANGED when the weather comes", async () => {
@@ -1235,6 +1245,12 @@ describe("A1: the parsed card", () => {
       "underline",
     );
     expect(screen.queryByLabelText("Start time")).toBeNull();
+    // The row closed, so the note is #1128's line again (Round 71 · 418).
+    expect(
+      document.querySelector("[data-slot='conditions']"),
+    ).toHaveTextContent(
+      "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.",
+    );
     expect(told()).toHaveTextContent("Start time changed to 7:34 AM.");
     // The run is asked for again, so the block fills in for the new hour.
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
@@ -1706,12 +1722,17 @@ describe("A1: a run already logged", () => {
         "This run is already in your log. Nothing new was added.",
       ),
     ).toBeVisible();
-    // Round 55 · 234: the line points at the strip's REPLACE.
-    const wrongFile = document.querySelector("[data-part='wrong-file']");
-    expect(wrongFile).toHaveTextContent(/^Wrong file\? Tap Replace above\.$/u);
-    const replace = wrongFile?.querySelector(".text-cold-text");
-    expect(replace).toHaveTextContent(/^Replace$/u);
-    expect(replace).toHaveClass("uppercase");
+    // Round 71 · 420: the receipt holds its own way back, under its
+    // sentence: "Wrong file?" and a secondary button, with no "tap" and
+    // nothing pointing "above".
+    const wrongFile = within(card).getByText("Wrong file?").parentElement;
+    expect(wrongFile).toHaveAttribute("data-part", "wrong-file");
+    expect(wrongFile).toHaveTextContent(/^Wrong file\?Choose another file$/u);
+    expect(
+      within(wrongFile ?? card).getByRole("button", {
+        name: "Choose another file",
+      }),
+    ).toHaveClass("target", ...SECONDARY_PILL_INLINE.split(" "));
     // No conditions block: they are already the run's.
     expect(document.querySelector("[data-slot='conditions']")).toBeNull();
   });
@@ -1776,6 +1797,25 @@ describe("A1: a run already logged", () => {
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
     expect(well()).toHaveAttribute("data-state", "empty");
+  });
+
+  it("goes back to the drop zone on the receipt's Choose another file, as REPLACE does", async () => {
+    const user = setupUser();
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run: runSummary() })),
+      }),
+    );
+    await user.upload(dropInput(), gpx());
+    await screen.findByText("Already logged");
+
+    await user.click(
+      screen.getByRole("button", { name: "Choose another file" }),
+    );
+
+    expect(well()).toHaveAttribute("data-state", "empty");
+    expect(document.querySelector("[data-part='wrong-file']")).toBeNull();
   });
 });
 

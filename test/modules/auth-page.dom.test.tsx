@@ -13,7 +13,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInSchema } from "../../src/lib/contracts";
-import { AUTH_COPY } from "../../src/modules/auth/auth-copy";
+import { AUTH_COPY, AUTH_KICKER } from "../../src/modules/auth/auth-copy";
 import {
   AuthCrossLink,
   AuthLegal,
@@ -105,6 +105,7 @@ function LogIn({
   return (
     <AuthPage
       heading="Log in"
+      kicker={AUTH_KICKER}
       submitLabel="Log in"
       pendingLabel="Logging in"
       form={form}
@@ -1301,11 +1302,11 @@ describe("AuthCrossLink and AuthLegal", () => {
     ).parentElement;
     expect(legal).toHaveClass("text-micro", "text-muted");
     expect(legal).toHaveTextContent(
-      /^By creating an account you agree to the Terms and have read the Privacy policy\. Your runs count, without your name, in totals like the guides\. You can turn that off in Settings\.dialed\.run is for runners 18 and over\.$/u,
+      /^By creating an account you agree to the Terms and have read the Privacy policy\. Your runs count, without your name, in anonymous totals like the weather guides\. You can turn that off in Settings\.dialed\.run is for runners 18 and over\.$/u,
     );
     // D-108 E, round 32 frame 2b: one sentence, verbatim, and no checkbox.
     expect(TOTALS_LINE).toBe(
-      "Your runs count, without your name, in totals like the guides. You can turn that off in Settings.",
+      "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.",
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();

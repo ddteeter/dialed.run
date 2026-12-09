@@ -15,6 +15,7 @@ import {
   useAuthForm,
 } from "../../modules/auth/components/auth-page";
 import {
+  AUTH_KICKER,
   googleReturn,
   onIfSignedIn,
   parseSignInSearch,
@@ -69,6 +70,7 @@ function LoginPage() {
     // fallow-ignore-next-line code-duplication -- the AuthPage call both auth screens make; what differs is the fields, which is the entire content of the two screens
     <AuthPage
       heading="Log in"
+      kicker={AUTH_KICKER}
       submitLabel="Log in"
       pendingLabel="Logging in"
       form={form}

@@ -66,9 +66,8 @@ describe("AccountIndex (U1 Account)", () => {
     );
     const password = screen.getByRole("link", { name: /^Password/u });
     expect(password).toHaveAttribute("href", "/account/password");
-    expect(password).toHaveTextContent(
-      /^PasswordChange the password you log in withChange$/u,
-    );
+    // Round 71 · 426: the value is a state, as its neighbours' are.
+    expect(password).toHaveTextContent(/^PasswordSetChange$/u);
     // R55·182.1: every Account row ends in one bold --cold-text verb, and
     // no chevron.
     for (const link of [email, password]) {

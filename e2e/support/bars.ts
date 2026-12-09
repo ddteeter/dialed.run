@@ -27,14 +27,14 @@ export function bar(page: Page): Locator {
  *
  * It is not in the nav — it is a `<button>` beside
  * it, because "a launcher cannot be where you are" (design round 12) — and
- * it says a different word at each width: `+ Add` in the phone bar's
- * glyph-sized seat, named "Add a run", and `Log a run` in the top bar,
- * which has room for the verb (round 15). Two elements, one hidden, so
- * the name has to be a pattern rather than a string.
+ * it draws a different word at each width: `+ Log` in the phone bar's
+ * glyph-sized seat and `+ Log a run` in the top bar, which has room for
+ * the verb. Two elements, one hidden, with one name, "Log a run"
+ * (Round 71 · 414).
  */
 export function launcher(page: Page): Locator {
   return page
-    .getByRole("button", { name: /^(Add a run|Log a run)$/ })
+    .getByRole("button", { name: "Log a run", exact: true })
     .filter({ visible: true });
 }
 

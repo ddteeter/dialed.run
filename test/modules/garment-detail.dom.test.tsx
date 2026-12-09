@@ -1394,7 +1394,7 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       within(sheet()).getByText("It comes off the kit of all 14 runs"),
     ).toBeVisible();
     expect(
-      await within(sheet()).findByText("Its record in 4 bands"),
+      await within(sheet()).findByText("Its record in 4 temperature bands"),
     ).toBeVisible();
     expect(bandCount).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },

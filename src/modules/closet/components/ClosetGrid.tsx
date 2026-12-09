@@ -643,6 +643,12 @@ function useFocusAfterClear(search: ClosetSearch) {
 }
 
 /**
+The switch's name at every width (round 71 #423, amending R54·166.3).
+*/
+const showRetired = (count: number): string =>
+  `Show retired (${String(count)})`;
+
+/**
  * Where the Retired switch sits: in the heading row from 720 up, and
  * below it at the chip row's end (R58·272), heading and bell owning row
  * one. Two copies, each `hidden` on the other side of 720, as the bar's
@@ -652,15 +658,12 @@ const RETIRED_SWITCH_SPOT = {
   heading: {
     className:
       "hidden cursor-pointer items-center gap-2 text-body font-semibold wide:flex",
-    label: (count: number) => `Show retired (${String(count)})`,
-    name: undefined,
+    label: showRetired,
   },
   chips: {
     className:
       "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-body font-semibold wide:hidden",
     label: (count: number) => `Retired (${String(count)})`,
-    // The ruling's name: "Retired (N)" alone does not say what it does.
-    name: "Show retired",
   },
 } as const;
 
@@ -675,7 +678,7 @@ function RetiredSwitch({
   isOn: boolean;
   onToggle: (isOn: boolean) => void;
 }>) {
-  const { className, label, name } = RETIRED_SWITCH_SPOT[spot];
+  const { className, label } = RETIRED_SWITCH_SPOT[spot];
   return (
     <label data-part="retired-switch" className={`target ${className}`}>
       {label(count)}
@@ -684,7 +687,9 @@ function RetiredSwitch({
       <input
         type="checkbox"
         role="switch"
-        aria-label={name}
+        // One name at every width, the count in it: "Retired (N)" alone
+        // does not say what it does (round 71 #423, amending R54·166.3).
+        aria-label={showRetired(count)}
         className="control-switch"
         checked={isOn}
         onChange={(event) => {

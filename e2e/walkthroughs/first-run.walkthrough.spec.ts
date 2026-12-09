@@ -53,12 +53,12 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   await typeSlowly(page.getByLabel("Password"), PASSPHRASE);
   await turnstileAnswered(page);
   const totals = page.getByText(
-    /^By creating an account you agree to the Terms.*Your runs count, without your name, in totals like the guides\. You can turn that off in Settings\.$/u,
+    /^By creating an account you agree to the Terms.*Your runs count, without your name, in anonymous totals like the weather guides\. You can turn that off in Settings\.$/u,
   );
   await totals.scrollIntoViewIfNeeded();
   await expect(totals).toBeVisible();
   await scene(page, "No checkbox · the totals, said up front", {
-    say: "There's no checkbox to tick. The lines under the form say what creating the account agrees to, including that your runs count, without your name, in totals like the guides, and that you can turn that off. I'll create the account.",
+    say: "There's no checkbox to tick. The lines under the form say what creating the account agrees to, including that your runs count, without your name, in anonymous totals like the weather guides, and that you can turn that off. I'll create the account.",
   });
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/account\/check-email/u, { timeout: 15_000 });

@@ -335,20 +335,29 @@ const CONTRACT_OPENER = "Nothing saved.";
  * The form's band speaks only while the form's sentence does: that
  * sentence goes on the runner's first input after the failure (R-179), and
  * the band, which stays drawn, must not keep saying it in its place.
+ *
+ * **The opener is the page's** (Round 71 · 421): "Not signed in" on Au1,
+ * and "Not created" on Au2, as its Google refusals say, since a runner
+ * creating an account was never signing in.
  */
 export function authStatus({
   status,
   band,
   google,
+  kicker,
 }: Readonly<{
   status: string;
   band: ControlFailure | undefined;
   google: ControlFailure | undefined;
+  /**
+  The page's opener: `AUTH_KICKER` on Au1, `NOT_CREATED` on Au2.
+  */
+  kicker: string;
 }>): string {
   const said = (status === "" ? undefined : band) ?? google;
   if (said !== undefined) return bandSaid(said);
   return status.startsWith(CONTRACT_OPENER)
-    ? `${AUTH_KICKER}.${status.slice(CONTRACT_OPENER.length)}`
+    ? `${kicker}.${status.slice(CONTRACT_OPENER.length)}`
     : status;
 }
 

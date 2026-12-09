@@ -206,7 +206,7 @@ function CorrectionForm({
     onSuccess: onSent,
     successMessage: "Correction sent.",
     labels: {
-      field: "Field",
+      field: "What's wrong?",
       value: "It should say",
       note: "How do you know?",
     },
@@ -248,7 +248,8 @@ function CorrectionForm({
       </p>
       <ChoiceList<CorrectionField>
         name="field"
-        legend="Field"
+        // The question it asks, not a database word (round 71 #416).
+        legend="What's wrong?"
         options={correctionFieldsFor(subject.category)}
         optionLabels={CORRECTION_FIELD_LABELS}
         value={field}

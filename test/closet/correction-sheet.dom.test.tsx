@@ -73,7 +73,7 @@ function renderSheet(overrides: Partial<CorrectionSheetProps> = {}) {
 }
 
 function fieldsOffered() {
-  return within(screen.getByRole("group", { name: "Field" }))
+  return within(screen.getByRole("group", { name: "What's wrong?" }))
     .getAllByRole("radio")
     .map((radio) => radio.closest("label")?.textContent);
 }
@@ -99,7 +99,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
 
   it("offers a top all seven fields, and no value input until one is picked", () => {
     renderSheet();
-    const group = screen.getByRole("group", { name: "Field" });
+    const group = screen.getByRole("group", { name: "What's wrong?" });
     expect(
       within(group)
         .getAllByRole("radio")
@@ -371,7 +371,12 @@ describe("WRONG?'s sheet, closer", () => {
         name: "How do you know? — Keep it to 280 characters.",
       }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Field — /u })).toBeVisible();
+    // Round 71 #416: the question by name, and what to do in the schema's words.
+    expect(
+      screen.getByRole("button", {
+        name: "What's wrong? — Choose what's wrong.",
+      }),
+    ).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Name" }));
     await user.click(screen.getByRole("button", { name: "Send correction" }));
     expect(

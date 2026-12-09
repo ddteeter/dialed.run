@@ -13,6 +13,7 @@ import {
   RECORD_BAR,
   RECORD_PANEL,
   RecordHead,
+  Spoken,
 } from "../../../../ui";
 import { useFocusWhen } from "../../components/use-focus-when";
 import { ncmecReportInput } from "../../inputs";
@@ -158,8 +159,16 @@ function QuarantineRow({
               ? "not reported to NCMEC"
               : `reported to NCMEC ${yearDayLabel(held.ncmecReportedAt)}`}
           </Bracketed>
+          {/* Round 71 #419: the number is named, "· report E…", and
+              heard as "report number E…", the dot drawn only. */}
           {held.ncmecReportId === null ? undefined : (
-            <Mono step="xs"> · {held.ncmecReportId}</Mono>
+            <Mono step="xs">
+              {" "}
+              <Spoken
+                shown={`· report ${held.ncmecReportId}`}
+                said={`report number ${held.ncmecReportId}`}
+              />
+            </Mono>
           )}
         </span>
       </span>

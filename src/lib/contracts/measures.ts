@@ -470,6 +470,23 @@ const TEMP_UNIT_WORD: Record<TempUnit, string> = {
 };
 
 /**
+ * Each unit by its word, for a line or a choice that names a unit alone:
+ * O1's and the units sub-page's radios, drawn "°F" and "mi" and said
+ * "Fahrenheit" and "miles" (Round 71 · 425, #1124's rule), and U1's Units
+ * row. The words a measure's said form ends in, so the two cannot differ.
+ */
+export const UNIT_NAMES: Readonly<{
+  temp: Readonly<Record<TempUnit, string>>;
+  distance: Readonly<Record<DistanceUnit, string>>;
+}> = {
+  temp: TEMP_UNIT_WORD,
+  distance: {
+    mi: `${UNIT_WORD.mi}s`,
+    km: `${UNIT_WORD.km}s`,
+  },
+};
+
+/**
 "Minus 3" for -3: a screen reader may say a hyphen as "dash".
 */
 function signed(value: number): string {

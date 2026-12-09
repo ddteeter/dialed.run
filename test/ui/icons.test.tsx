@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import iconPackSource from "../../design/icons.js?raw";
 
 import { Icon, ICONS, TAB_BAR } from "../../src/ui";
+import { TABS } from "../../src/ui/tabs";
 
 describe("Icon (design icon pack contract)", () => {
   it("renders the manifest path as a monoline stroke glyph", () => {
@@ -93,5 +94,10 @@ describe("Icon (design icon pack contract)", () => {
     expect(TAB_BAR).toHaveLength(5);
     for (const { icon } of TAB_BAR) expect(ICONS[icon]).toBeDefined();
     expect(TAB_BAR.find((t) => t.tab === "Call")?.icon).toBe("verdictPending");
+  });
+
+  it("names each seat by the label the bar draws for it", () => {
+    // The phone launcher draws "+ Log" since Round 71 · 414.
+    expect(TAB_BAR.map((t) => t.tab)).toEqual(TABS.map((t) => t.label));
   });
 });

@@ -5,6 +5,7 @@
  * `client-side-reaches-no-server` in `.dependency-cruiser.cjs` checks it at
  * commit. A component imports these files directly, never this door.
  */
+export { AUTH_KICKER, NOT_CREATED } from "./auth-copy";
 export { useCarriedEmail } from "./carried-email";
 export {
   requestPasswordReset,

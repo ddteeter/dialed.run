@@ -50,8 +50,8 @@ combobox, Brand, Nike, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name, Pegasus #
 Product link · optional
-textbox, Product link · optional, https://bit.ly/pegasus#, That link isn't allowed here. The rest of the piece is fine., invalid
-That link isn't allowed here. The rest of the piece is fine.
+textbox, Product link · optional, https://bit.ly/pegasus#, That link isn't allowed here. Remove it to save the rest., invalid
+That link isn't allowed here. Remove it to save the rest.
 end of group, What is it?
 group, Attributes
 Attributes

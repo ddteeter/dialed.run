@@ -245,7 +245,9 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
     await expect(
       worn.getByText("It comes off the kit of all 3 runs"),
     ).toBeVisible();
-    await expect(worn.getByText("Its record in 2 bands")).toBeVisible();
+    await expect(
+      worn.getByText("Its record in 2 temperature bands"),
+    ).toBeVisible();
     await expect(worn.getByRole("button", { name: "Cancel" })).toBeFocused();
 
     // Delete it and its record: straight through, back to C.

@@ -747,8 +747,7 @@ describe("GarmentForm: no product link for v1 (round 22, item 17)", () => {
 
   it("puts a denied link's refusal on the link field and keeps every other value", async () => {
     const user = userEvent.setup();
-    const denied =
-      "That link isn't allowed here. The rest of the piece is fine.";
+    const denied = "That link isn't allowed here. Remove it to save the rest.";
     // The server's refusal, as it arrives: an error carrying a field issue.
     const save = vi.fn<GarmentFormProps["save"]>(() =>
       Promise.reject(
@@ -790,8 +789,7 @@ describe("GarmentForm: no product link for v1 (round 22, item 17)", () => {
 
   it("opens Edit on a since-denied link's message, focused, with Save still there to refuse", async () => {
     const user = userEvent.setup();
-    const denied =
-      "That link isn't allowed here. The rest of the piece is fine.";
+    const denied = "That link isn't allowed here. Remove it to save the rest.";
     const { save } = renderForm({
       initial: { name: "Harrier", productUrl: "https://shop.example/afo" },
       stored: {

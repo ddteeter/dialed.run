@@ -40,7 +40,7 @@ end of button, Coverage · All, # control, not expanded
 end of listitem, level 1, position 3, set size 3
 end of list
 Retired (#)
-switch, Show retired, checked
+switch, Show retired (#), checked
 end of navigation, Filter the closet
 list
 listitem, level 1, position 1, set size 3

@@ -306,8 +306,7 @@ describe("storedLinkErrors: Edit's opening error for a stored link (round 43 #93
 
   it("opens on the denied words for a link denied since it was saved", async () => {
     expect(storedLinkErrors(await storedItem(BRANDED), HIDDEN)).toEqual({
-      productUrl:
-        "That link isn't allowed here. The rest of the piece is fine.",
+      productUrl: "That link isn't allowed here. Remove it to save the rest.",
     });
   });
 

@@ -160,7 +160,14 @@ test.describe("A1 · upload", () => {
     // receipt"), pinned here by its place; every drawn row is still the
     // board's.
     expect(built[4]).toEqual(["WEATHER DATA PROVIDED BY VISUAL CROSSING"]);
-    const drawnRows = built.toSpliced(4, 1);
+    // **And one row after the sentence**, Round 71 · 420's: the receipt
+    // holds its own way back, "Wrong file?" and its secondary button,
+    // drawn after Round 22's board.
+    expect(built.slice(6).flat()).toEqual([
+      "WRONG FILE?",
+      "CHOOSE ANOTHER FILE",
+    ]);
+    const drawnRows = built.slice(0, 6).toSpliced(4, 1);
     expect(drawnRows).toHaveLength(drawnCard.length);
     expect(drawnRows[0]).toEqual(drawnCard[0]);
     expect(drawnRows[1]).toEqual(drawnCard[1]);

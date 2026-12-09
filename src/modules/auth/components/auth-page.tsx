@@ -54,6 +54,12 @@ import type { CarriedForm } from "../../../lib/carried-form";
 export function AuthPage(
   props: Readonly<{
     heading: string;
+    /**
+     * What the status region opens a refused submit with: "Not signed in"
+     * on Au1 (`AUTH_KICKER`), "Not created" on Au2 (`NOT_CREATED`, Round
+     * 71 · 421).
+     */
+    kicker: string;
     submitLabel: string;
     pendingLabel: string;
     /**
@@ -121,7 +127,12 @@ export function AuthPage(
   const isRetry = band !== undefined && band.retry !== false;
   const said = isClosed
     ? CLOSED_SAID
-    : authStatus({ status: form.status, band, google: google.failure });
+    : authStatus({
+        status: form.status,
+        band,
+        google: google.failure,
+        kicker: props.kicker,
+      });
 
   return (
     <SignedOutPanel heading={heading} notice={props.notice}>
@@ -422,10 +433,11 @@ export function AuthLegal(): JSX.Element {
 const INLINE_LINK = "text-ink underline underline-offset-4";
 
 /**
-Au2's anonymous-totals sentence (D-108 E), verbatim from round 32.
-*/
+ * Au2's anonymous-totals sentence (D-108 E): round 32's, as Round 71 · 422
+ * reworded it for a visitor who has not met "the guides" yet.
+ */
 export const TOTALS_LINE =
-  "Your runs count, without your name, in totals like the guides. You can turn that off in Settings.";
+  "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.";
 
 /**
  * Where Au7's notice says Log in returns: the carried form by its own noun,

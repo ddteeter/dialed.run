@@ -269,15 +269,24 @@ describe("VerdictBacklog: what a row offers", () => {
     expect(day?.id).not.toBe("");
     const use = screen.getByRole("button", { name: "Use" });
     expect(use).toHaveTextContent(/^Use$/u);
-    expect(use).toHaveAttribute("aria-describedby", day?.id);
-    expect(use).toHaveAccessibleDescription(String(day?.textContent));
-    const pick = screen.getByRole("link", { name: "Pick" });
-    expect(pick).toHaveTextContent(/^Pick$/u);
+    // Round 71 · 417: Use is described by its "Same as …?" line first, the
+    // kit it takes, then the day, with no new words.
+    const same = screen.getByText(/^Same as$/u);
+    expect(use).toHaveAttribute(
+      "aria-describedby",
+      `${same.id} ${String(day?.id)}`,
+    );
+    expect(use).toHaveAccessibleDescription(
+      `${same.textContent} ${String(day?.textContent)}`,
+    );
+    // …and Pick is heard "Pick a kit", still drawn "Pick".
+    const pick = screen.getByRole("link", { name: "Pick a kit" });
+    expect(drawnText(pick)).toBe("Pick");
     expect(pick).toHaveAttribute("aria-describedby", day?.id);
     expect(slot(/^Way cold$/u)).toHaveAttribute("aria-describedby", day?.id);
     // Pick is A2 at its own route, which at width is the centred panel.
     // No picker is rebuilt here, which is the whole of "not a new form".
-    expect(screen.getByRole("link", { name: "Pick" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Pick a kit" })).toHaveAttribute(
       "href",
       "/feed/attach/01RUN1",
     );
@@ -295,7 +304,7 @@ describe("VerdictBacklog: what a row offers", () => {
     // The dot is drawn, not said: Pick is its own stop (#1639 A10).
     expect(saidText(gap)).toBe("No usual kit here ");
     expect(gap.querySelector("[aria-hidden='true']")).toHaveTextContent("·");
-    expect(screen.getByRole("link", { name: "Pick" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Pick a kit" })).toHaveAttribute(
       "href",
       "/feed/attach/01RUN2",
     );
@@ -348,7 +357,7 @@ describe("VerdictBacklog: a run that already has a kit", () => {
 
     expect(screen.getByText("Houdini")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Pick" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pick a kit" })).toBeNull();
     expect(screen.queryByText("No usual kit here")).toBeNull();
   });
 
@@ -391,7 +400,7 @@ describe("VerdictBacklog: a run that already has a kit", () => {
     );
 
     expect(screen.getByText("No kit on this run")).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Pick" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pick a kit" })).toBeNull();
     fireEvent.keyDown(here(), { key: "3" });
     fireEvent.keyDown(here(), { key: "Enter" });
 

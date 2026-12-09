@@ -25,7 +25,7 @@ import {
   TURNSTILE_REFUSED,
 } from "../../src/lib/contracts/access";
 import { signUpSchema } from "../../src/lib/contracts";
-import { AUTH_COPY } from "../../src/modules/auth/auth-copy";
+import { AUTH_COPY, NOT_CREATED } from "../../src/modules/auth/auth-copy";
 import {
   AuthCrossLink,
   AuthPage,
@@ -93,6 +93,7 @@ function SignUp({
   return (
     <AuthPage
       heading="Create account"
+      kicker={NOT_CREATED}
       submitLabel="Create account"
       pendingLabel="Creating account"
       form={form}
@@ -287,6 +288,11 @@ describe("Au2 · submitting with a code", () => {
       "true",
     );
     expect(part("failure-band")).toBeNull();
+    // Round 71 · 421: the runner was creating an account, so the page's
+    // opener is Not created, as its Google refusals say.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Not created\. One field needs a fix\.$/u,
+    );
   });
 
   it("puts a Turnstile refusal in the band as NOT SENT", async () => {
