@@ -239,6 +239,17 @@ describe("over the threshold", () => {
     expect(screen.getByRole("radio", { name: "Workout" })).toBeChecked();
   });
 
+  it("keeps a sheet opened before an answer lands open when it does", () => {
+    const { rerender } = render(
+      <CallTab tab={callTabView({ at: "06:15" })} onAsk={vi.fn()} />,
+    );
+    openSheet();
+
+    rerender(<CallTab tab={callTabView({ at: "20:45" })} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("dialog", { name: "When?" })).toBeVisible();
+  });
+
   it("hands a pick on the header to the route", async () => {
     const onAsk = vi.fn();
     await renderInRouter(<CallTab tab={callTabView()} onAsk={onAsk} />);

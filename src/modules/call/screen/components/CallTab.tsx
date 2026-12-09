@@ -78,7 +78,6 @@ function TheCall({
   return (
     <>
       <CallHeader
-        key={`${tab.day} ${tab.at} ${tab.effort}`}
         day={tab.day}
         at={tab.at}
         usual={tab.usual}
