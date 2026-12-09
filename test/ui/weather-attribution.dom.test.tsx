@@ -52,6 +52,18 @@ describe("WeatherAttribution (D-144)", () => {
     expect(label).not.toHaveAttribute("data-target");
   });
 
+  it("draws the sentence at TYPE.small when asked, still muted and not mono (Design 429)", () => {
+    render(<WeatherAttribution isSmall />);
+
+    const link = screen.getByRole("link", {
+      name: "Weather data provided by Visual Crossing",
+    });
+    expect(link).toHaveClass("text-small", "text-muted", "no-underline");
+    expect(link).not.toHaveClass("text-micro");
+    expect(link).not.toHaveClass("font-mono");
+    expect(link).toHaveAttribute("data-target", "inline");
+  });
+
   it("keeps a repeated card label drawn and unheard, with no name", () => {
     render(<WeatherAttribution isCompact isRepeat />);
     const drawn = screen.getByText("Visual Crossing");

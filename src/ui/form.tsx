@@ -1413,6 +1413,16 @@ const OPTION_DETAIL_LABEL_CLASS =
   "target flex cursor-pointer items-center gap-3 text-body font-normal";
 
 /**
+ * A row with a control beside its label (Design 428): the row's edge and
+ * ring as `OPTION_ROW_CLASS` draws them, the label filling all but the
+ * control, which keeps its own target.
+ */
+const OPTION_ASIDE_ROW_CLASS =
+  "flex items-center gap-3 border-t border-hairline px-4 first:rounded-t-card first:border-t-0 last:rounded-b-card has-[:checked]:inset-ring-2 has-[:checked]:inset-ring-ink";
+const OPTION_ASIDE_LABEL_CLASS =
+  "target flex flex-1 cursor-pointer items-center gap-3 py-3 text-body font-normal";
+
+/**
  * How a `ChoiceList`'s options sit: wrapped chips, chips in three columns,
  * one joined track, or stacked rows in one card (the default).
  */
@@ -1744,7 +1754,8 @@ export function ChoiceList<TOption extends string>(
        * "+8°" as glyphs.
        */
       optionNotes?:
-        Readonly<Record<TOption, { shown: string; said: string }>> | undefined;
+        | Readonly<Partial<Record<TOption, { shown: string; said: string }>>>
+        | undefined;
       /**
        * How each option's words are said, where that differs from how
        * they are drawn: R2b's bands, drawn "41–50°" and said "41 to 50
@@ -1758,7 +1769,22 @@ export function ChoiceList<TOption extends string>(
        * `optionNotes`' reason: it joins the option's accessible name, so
        * the choice is announced with its meaning rather than as a bare word.
        */
-      optionHints?: Readonly<Record<TOption, string>> | undefined;
+      optionHints?: Readonly<Partial<Record<TOption, string>>> | undefined;
+      /**
+       * Options drawn but not open to a pick — the hour sheet's NOW on
+       * TOMORROW (Design 428), kept so the rows do not jump. Each is
+       * `aria-disabled`, announced as unavailable and still focusable
+       * (rule 07: never `disabled`), its words muted, and a change on it
+       * is not passed on.
+       */
+      optionUnavailable?: readonly TOption[] | undefined;
+      /**
+       * A control at one option's right, beside its label and outside it,
+       * shown whatever is checked — the hour sheet's OTHER TIME select
+       * (Design 428). Outside the label so it is its own control, not part
+       * of the radio's name. Stacked rows only.
+       */
+      optionAside?: Readonly<Partial<Record<TOption, ReactNode>>> | undefined;
       /**
        * Something under one option's words that belongs to that choice
        * only, shown while it is the one checked — W1's way-out line under
@@ -1854,6 +1880,8 @@ export function ChoiceList<TOption extends string>(
     readOnly,
   } = props;
   const isChips = layout !== undefined;
+  const isClosed = (option: TOption): boolean =>
+    readOnly === true || props.optionUnavailable?.includes(option) === true;
   return (
     <FieldGroup
       name={name}
@@ -1869,6 +1897,7 @@ export function ChoiceList<TOption extends string>(
             key={option}
             layout={layout}
             detail={value === option ? props.optionDetail?.[option] : undefined}
+            aside={props.optionAside?.[option]}
           >
             <input
               {...described(
@@ -1880,9 +1909,9 @@ export function ChoiceList<TOption extends string>(
               type="radio"
               value={option}
               checked={value === option}
-              aria-disabled={readOnly === true || undefined}
+              aria-disabled={isClosed(option) || undefined}
               onChange={() => {
-                if (!readOnly) onChange(option);
+                if (!isClosed(option)) onChange(option);
               }}
               // A chip's own box is the mark, so the control fills it
               // rather than sitting beside it — and `sr-only` is not the
@@ -1897,12 +1926,9 @@ export function ChoiceList<TOption extends string>(
               said={props.optionSaid?.[option]}
               hint={props.optionHints?.[option]}
               step={props.optionStep}
+              isMuted={props.optionUnavailable?.includes(option) === true}
             />
-            {optionNotes === undefined ? undefined : (
-              <Mono step="md" className="ml-auto tabular-nums text-quiet">
-                <Spoken {...optionNotes[option]} />
-              </Mono>
-            )}
+            <OptionNote note={optionNotes?.[option]} />
           </OptionRow>
         ))}
       </div>
@@ -1919,14 +1945,24 @@ export function ChoiceList<TOption extends string>(
 function OptionRow({
   layout,
   detail,
+  aside,
   children,
 }: Readonly<{
   layout: OptionsLayout | undefined;
   detail: ReactNode;
+  aside: ReactNode;
   children: ReactNode;
 }>): JSX.Element {
   if (layout !== undefined) {
     return <label className={OPTION_CLASS[layout]}>{children}</label>;
+  }
+  if (aside !== undefined) {
+    return (
+      <div data-part="option-with-aside" className={OPTION_ASIDE_ROW_CLASS}>
+        <label className={OPTION_ASIDE_LABEL_CLASS}>{children}</label>
+        <div className="flex">{aside}</div>
+      </div>
+    );
   }
   if (detail === undefined) {
     return <label className={OPTION_ROW_CLASS}>{children}</label>;
@@ -1950,11 +1986,16 @@ function OptionLabel({
   said,
   hint,
   step,
+  isMuted,
 }: Readonly<{
   label: string;
   said: string | undefined;
   hint: string | undefined;
   step: MonoStep | undefined;
+  /**
+  An option not open to a pick: its words in the muted ink.
+  */
+  isMuted: boolean;
 }>): JSX.Element {
   const text =
     said === undefined ? label : <Spoken shown={label} said={said} />;
@@ -1970,12 +2011,27 @@ function OptionLabel({
         {text}
       </Mono>
     );
-  if (hint === undefined) return <>{words}</>;
+  const shown = isMuted ? <span className="text-muted">{words}</span> : words;
+  if (hint === undefined) return <>{shown}</>;
   return (
     <span className="flex flex-col gap-1">
-      {words}
+      {shown}
       <span className="text-small font-normal text-muted">{hint}</span>
     </span>
+  );
+}
+
+/**
+ * An option's measured value at its row's right (`optionNotes`), or
+ * nothing for an option the group gives none.
+ */
+function OptionNote({
+  note,
+}: Readonly<{ note: { shown: string; said: string } | undefined }>) {
+  return note === undefined ? undefined : (
+    <Mono step="md" className="ml-auto tabular-nums text-quiet">
+      <Spoken {...note} />
+    </Mono>
   );
 }
 

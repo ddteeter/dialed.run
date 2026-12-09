@@ -2,7 +2,7 @@
  * Covers: the Call tab on `/call` over the verdict threshold (design 361,
  * Round 69): "The Call" as a plain title and the verb as the one h1; C0's
  * header (366.4) with the day pill, the effort segment and 366.2's line;
- * an effort picked and the hour line saying it; the hour sheet ("When?",
+ * an effort picked and the hour line saying it; the hour sheet ("When",
  * Design 428) asking for today now, then tomorrow at another time; the
  * Call's kit, the hour's reading with its credit, WHY NOT's disclosures
  * and "1 more" (365, Round 63 370), RUNNERS IN THESE CONDITIONS (367.4),
@@ -167,31 +167,37 @@ test("the Call: pick an effort, ask for an hour, read the why-nots, then no fore
     ).toBeChecked();
     await expect(hourLine(page)).toHaveText(/ · Workout$/iu);
 
-    // The hour sheet (Design 428): nothing is asked until "Make the call".
-    await scene(page, "When? · today, now, then Make the call");
+    // The hour sheet (Design 428): nothing is asked until "Show this hour".
+    await scene(page, "When · today, now, then Show this hour");
     await pill(page).click();
-    const sheet = page.getByRole("dialog", { name: "When?" });
+    const sheet = page.getByRole("dialog", { name: "When" });
     await expect(sheet).toBeVisible();
     await sheet.getByRole("radio", { name: "Today", exact: true }).check();
     await sheet.getByRole("radio", { name: "Now", exact: true }).check();
     await expect(page).not.toHaveURL(/[?&]at=now\b/u);
-    await sheet.getByRole("button", { name: "Make the call" }).click();
+    await sheet.getByRole("button", { name: "Show this hour" }).click();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/[?&]day=today\b/u);
     await expect(page).toHaveURL(/[?&]at=now\b/u);
     await expect(page).toHaveURL(/[?&]effort=workout\b/u);
     await expect(pill(page)).toHaveAccessibleName(/^Today, /u);
 
-    // Tomorrow takes NOW away; another quarter hour is the select.
+    // Tomorrow keeps NOW drawn but unavailable, "Today only"; another
+    // quarter hour is the select beside OTHER TIME.
     await scene(page, "Tomorrow at 6 PM, from Other time");
     await pill(page).click();
     await expect(sheet).toBeVisible();
     await sheet.getByRole("radio", { name: "Tomorrow", exact: true }).check();
     await expect(
-      sheet.getByRole("radio", { name: "Now", exact: true }),
-    ).toHaveCount(0);
-    await sheet.getByLabel("Other time").selectOption("18:00");
-    await sheet.getByRole("button", { name: "Make the call" }).click();
+      sheet.getByRole("radio", { name: "Now Today only", exact: true }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await sheet
+      .getByRole("combobox", { name: "Other time" })
+      .selectOption("18:00");
+    await expect(
+      sheet.getByRole("radio", { name: "Other time", exact: true }),
+    ).toBeChecked();
+    await sheet.getByRole("button", { name: "Show this hour" }).click();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/[?&]day=tomorrow\b/u);
     await expect(page).toHaveURL(/[?&]at=18(?::|%3A)00\b/u);

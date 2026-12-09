@@ -40,6 +40,7 @@ export const CREDIT_LABEL = "Visual Crossing";
 export function WeatherAttribution({
   isRepeat = false,
   isCompact = false,
+  isSmall = false,
 }: Readonly<{
   /**
    * The same credit again, on a list where an earlier item already says
@@ -56,6 +57,11 @@ export function WeatherAttribution({
    * anyone who hears it; the drawn words are the end of that name.
    */
   isCompact?: boolean;
+  /**
+   * The sentence at TYPE.small rather than TYPE.micro, still muted and
+   * not mono: under YOUR COVERAGE's last rung (Design 429).
+   */
+  isSmall?: boolean;
 }>) {
   const link = {
     href: "https://www.visualcrossing.com/",
@@ -78,7 +84,7 @@ export function WeatherAttribution({
     <a
       data-target="inline"
       {...link}
-      className="text-micro text-muted no-underline"
+      className={isSmall ? SMALL_CLASS : SENTENCE_CLASS}
     >
       {CREDIT}
     </a>
@@ -87,3 +93,6 @@ export function WeatherAttribution({
 
 const COMPACT_CLASS =
   "target inline-flex items-center font-mono text-mono-xs whitespace-nowrap text-muted uppercase underline underline-offset-4";
+
+const SENTENCE_CLASS = "text-micro text-muted no-underline";
+const SMALL_CLASS = "text-small text-muted no-underline";

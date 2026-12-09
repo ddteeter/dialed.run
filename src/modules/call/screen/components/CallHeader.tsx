@@ -10,7 +10,6 @@ import {
 import {
   ChoiceList,
   type FieldProps,
-  FormField,
   INK_PILL,
   Mono,
   NO_CHOICE,
@@ -33,14 +32,18 @@ import {
 } from "../words";
 
 /**
- * Every quarter hour of a day, "00:00" to "23:45": the hour sheet's
- * other times.
+ * The hour sheet's other times (Design 428): every quarter hour from
+ * 4:00 AM to 10:00 PM, "04:00" to "22:00".
  */
-const QUARTER_HOURS: readonly string[] = Array.from(
-  { length: 96 },
-  (_, index) =>
-    `${String(Math.floor(index / 4)).padStart(2, "0")}:${String((index % 4) * 15).padStart(2, "0")}`,
+const OTHER_TIMES: readonly string[] = Array.from(
+  { length: 73 },
+  (_, index) => {
+    const minutes = 240 + index * 15;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  },
 );
+const FIRST_OTHER = "04:00";
+const LAST_OTHER = "22:00";
 
 /**
  * The header's choices are radio groups outside a form: a pick asks at
@@ -61,9 +64,9 @@ function ignoreInput(): void {
 }
 
 /**
-The sheet's two times by name: NOW, and the runner's usual start.
+The sheet's three rows (Design 428): the usual start, now, another time.
 */
-type TimeChoice = "now" | "usual";
+type TimeChoice = "usual" | "now" | "other";
 
 export interface CallHeaderProps {
   day: CallDay;
@@ -170,10 +173,21 @@ function EffortSegment({
 }
 
 /**
- * The hour sheet (366.4: B1 is not a screen; Design 428 places what it
- * holds): TODAY or TOMORROW, then NOW (today only), USUAL at the
- * runner's usual start, or another quarter hour, and "Make the call",
- * which asks for that hour and closes it. Nothing is asked until then.
+ * What the sheet holds until "Show this hour": the day, the row checked,
+ * and the other time, kept while another row is checked so it comes
+ * back when OTHER TIME does.
+ */
+interface SheetPick {
+  day: CallDay;
+  choice: TimeChoice;
+  other: string;
+}
+
+/**
+ * The hour sheet (366.4; Design 428): "When", TODAY / TOMORROW as a
+ * segment, then the rows USUAL at the runner's usual start, NOW and OTHER
+ * TIME, and "Show this hour", which asks for that hour and closes it.
+ * Nothing is asked until then.
  */
 function HourSheet({
   day,
@@ -183,12 +197,11 @@ function HourSheet({
   onAsk,
   onClose,
 }: Readonly<CallHeaderProps & { onClose: () => void }>) {
-  const [picked, pick] = useState<{ day: CallDay; at: CallTime }>({
+  const [picked, pick] = useState<SheetPick>(() => ({
     day,
-    at,
-  });
-  const isToday = picked.day === "today";
-  const other = otherOf(picked.at, usual);
+    choice: at === usual ? "usual" : "other",
+    other: at === usual ? NO_CHOICE : listedOther(at),
+  }));
   return (
     <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
       <div className="flex flex-col gap-6">
@@ -197,70 +210,30 @@ function HourSheet({
           legend={SCREEN_WORDS.day}
           options={CALL_DAYS}
           optionLabels={DAY_WORDS}
-          optionStep="sm"
-          layout="chips"
+          optionStep="xs"
+          layout="segmented"
           value={picked.day}
           field={choiceField}
           onChange={(option) => {
-            pick({
-              day: option,
-              // Now is offered on today only, so a day changed from
-              // now is tomorrow.
-              at: picked.at === "now" ? (usual ?? at) : picked.at,
-            });
+            pick(withDay(picked, option, usual, at));
           }}
         />
-        <div className="flex flex-col gap-3">
-          <ChoiceList<TimeChoice>
-            name="call-time-choice"
-            legend={SCREEN_WORDS.time}
-            options={timeChoices(isToday, usual)}
-            optionLabels={{
-              now: SCREEN_WORDS.now,
-              // Listed only with a usual start; `at` stands in for the type.
-              usual: `${SCREEN_WORDS.usual} · ${clockWords(usual ?? at, isUtc)}`,
-            }}
-            optionStep="sm"
-            layout="chips"
-            value={timeChoiceOf(picked.at, usual)}
-            field={choiceField}
-            onChange={(option) => {
-              pick(
-                option === "now"
-                  ? { day: "today", at: "now" }
-                  : { ...picked, at: usual ?? picked.at },
-              );
-            }}
-          />
-          <FormField name="call-time" label={SCREEN_WORDS.otherTime}>
-            <Select
-              id="call-time"
-              value={other}
-              onChange={(event) => {
-                const time = QUARTER_HOURS.find(
-                  (option) => option === event.target.value,
-                );
-                if (time !== undefined) pick({ ...picked, at: time });
-              }}
-            >
-              <option value={NO_CHOICE}>{SCREEN_WORDS.notSet}</option>
-              {QUARTER_HOURS.map((option) => (
-                <option key={option} value={option}>
-                  {clockWords(option, isUtc)}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-        </div>
+        <TimeRows
+          picked={picked}
+          usual={usual}
+          isUtc={isUtc}
+          at={at}
+          pick={pick}
+        />
         <button
           type="button"
           onClick={() => {
-            onAsk(picked);
+            onAsk({ day: picked.day, at: askedTime(picked, usual, at) });
             onClose();
           }}
           className={`target w-full ${INK_PILL}`}
         >
-          {SCREEN_WORDS.makeCall}
+          {SCREEN_WORDS.showHour}
         </button>
       </div>
     </Sheet>
@@ -268,36 +241,136 @@ function HourSheet({
 }
 
 /**
-NOW on today only, and USUAL for a runner with a usual start.
-*/
-function timeChoices(
-  isToday: boolean,
-  usual: string | undefined,
-): readonly TimeChoice[] {
-  return [
-    ...(isToday ? (["now"] as const) : []),
-    ...(usual === undefined ? [] : (["usual"] as const)),
-  ];
-}
-
-/**
-The "Other time" list's pick: a quarter hour that is not the usual start,
-or nothing, for now and for the usual start the chips already show.
-*/
-function otherOf(at: CallTime, usual: string | undefined): string {
+ * The sheet's rows, one radio group: USUAL with its time, NOW (drawn on
+ * TOMORROW, unavailable, "Today only"), and OTHER TIME with its select of
+ * quarter hours at the row's right. Choosing a time checks OTHER TIME.
+ */
+function TimeRows({
+  picked,
+  usual,
+  isUtc,
+  at,
+  pick,
+}: Readonly<{
+  picked: SheetPick;
+  usual: string | undefined;
+  isUtc: boolean;
+  at: string;
+  pick: (next: SheetPick) => void;
+}>) {
+  const isTomorrow = picked.day === "tomorrow";
   return (
-    QUARTER_HOURS.find((option) => option === at && option !== usual) ??
-    NO_CHOICE
+    <ChoiceList<TimeChoice>
+      name="call-time-choice"
+      legend={SCREEN_WORDS.time}
+      options={
+        usual === undefined ? ["now", "other"] : ["usual", "now", "other"]
+      }
+      optionLabels={{
+        usual: SCREEN_WORDS.usual,
+        now: SCREEN_WORDS.now,
+        other: SCREEN_WORDS.otherTime,
+      }}
+      optionStep="sm"
+      optionNotes={
+        usual === undefined
+          ? undefined
+          : {
+              usual: {
+                shown: clockWords(usual, isUtc),
+                said: clockWords(usual, isUtc),
+              },
+            }
+      }
+      optionHints={isTomorrow ? { now: SCREEN_WORDS.todayOnly } : undefined}
+      optionUnavailable={isTomorrow ? ["now"] : undefined}
+      optionAside={{
+        other: (
+          <Select
+            aria-label={SCREEN_WORDS.otherTime}
+            value={picked.choice === "other" ? picked.other : NO_CHOICE}
+            onChange={(event) => {
+              const time = OTHER_TIMES.find(
+                (option) => option === event.target.value,
+              );
+              if (time !== undefined)
+                pick({ ...picked, choice: "other", other: time });
+            }}
+          >
+            <option value={NO_CHOICE}>{SCREEN_WORDS.pick}</option>
+            {OTHER_TIMES.map((option) => (
+              <option key={option} value={option}>
+                {clockWords(option, isUtc)}
+              </option>
+            ))}
+          </Select>
+        ),
+      }}
+      value={picked.choice}
+      field={choiceField}
+      onChange={(option) => {
+        pick(withChoice(picked, option, at));
+      }}
+    />
   );
 }
 
 /**
-Which named time is picked, or neither for another quarter hour.
-*/
-function timeChoiceOf(
-  at: CallTime,
+ * A day picked. NOW is today's only, so a day changed from it is
+ * tomorrow: the usual start, or another time without one.
+ */
+function withDay(
+  picked: SheetPick,
+  day: CallDay,
   usual: string | undefined,
-): TimeChoice | typeof NO_CHOICE {
-  if (at === "now") return "now";
-  return at === usual ? "usual" : NO_CHOICE;
+  at: string,
+): SheetPick {
+  const moved = { ...picked, day };
+  if (picked.choice !== "now") return moved;
+  return withChoice(moved, usual === undefined ? "other" : "usual", at);
+}
+
+/**
+ * A row checked. OTHER TIME keeps the time it held, or takes the hour on
+ * show, so "Show this hour" always has a time to ask.
+ */
+function withChoice(
+  picked: SheetPick,
+  choice: TimeChoice,
+  at: string,
+): SheetPick {
+  return {
+    ...picked,
+    choice,
+    other: picked.other === NO_CHOICE ? clampedOther(at) : picked.other,
+  };
+}
+
+/**
+The time asked: now, the usual start, or the other time.
+*/
+function askedTime(
+  picked: SheetPick,
+  usual: string | undefined,
+  at: string,
+): CallTime {
+  if (picked.choice === "now") return "now";
+  if (picked.choice === "usual") return usual ?? at;
+  return picked.other === NO_CHOICE ? at : picked.other;
+}
+
+/**
+The hour on show as an other time, or nothing when the list has no such time.
+*/
+function listedOther(at: string): string {
+  return OTHER_TIMES.find((option) => option === at) ?? NO_CHOICE;
+}
+
+/**
+ * The hour on show held to the list's ends: before 4:00 AM is 4:00 AM,
+ * after 10:00 PM is 10:00 PM. Every hour shown is a quarter hour.
+ */
+function clampedOther(at: string): string {
+  if (at < FIRST_OTHER) return FIRST_OTHER;
+  return at > LAST_OTHER ? LAST_OTHER : at;
 }
