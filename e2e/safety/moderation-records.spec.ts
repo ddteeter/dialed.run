@@ -193,7 +193,7 @@ test("Copyright holds · counter-notice, court action, then the case's end", asy
     await copyrightHold.getByRole("button", { name: "Put it back" }).click();
     // A settled row leaves the list; the list says what it did.
     await expect(page.locator("[data-part='holds-said']")).toHaveText(
-      "Case over. It is back.",
+      "Case over. The photo is back.",
     );
     await expect(copyrightHold).toHaveCount(0);
   } finally {

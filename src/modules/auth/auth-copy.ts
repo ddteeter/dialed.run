@@ -299,15 +299,21 @@ export function isAccountClosed(
  * The band for a failed submit — its kicker and its sentence — or nothing
  * when there is no band to show. A closed account has none: its notice
  * sits above the form instead (design-deltas item 23).
+ *
+ * A fault (the server's, the connection's, a rate limit) opens with the
+ * page's `kicker`: "Not signed in" on Au1, "Not created" on Au2, where
+ * every refusal band says what did not happen (Round 71 · 421; owner,
+ * 2026-12-09). A refusal of the way in keeps its own.
  */
 export function authFailure(
   failure: FormFailure | undefined,
   cause: unknown,
+  kicker: string,
 ): AuthBand | undefined {
   if (failure === undefined || cause instanceof AccountClosedRefusal)
     return undefined;
   if (cause instanceof AccessRefused) return cause;
-  return { kicker: AUTH_KICKER, message: authFailureMessage(failure, cause) };
+  return { kicker, message: authFailureMessage(failure, cause) };
 }
 
 function authFailureMessage(failure: FormFailure, cause: unknown): string {

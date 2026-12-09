@@ -144,38 +144,42 @@ const COURT_ACTION: Readonly<Record<CourtActionOutcome["outcome"], string>> = {
 
 /**
  * Each end of a case: its press, the confirm that replaces the pair
- * (round 39 #73), the confirm's button, and what it answers.
+ * (round 39 #73), the confirm's button, and where it leaves the held
+ * subject, which the closing sentence names (Design 413).
  */
 const CASE_OVER = {
   delete: {
     press: "Case over: delete",
     confirm: "Delete it for good? It can't be put back.",
     yes: "Delete it",
-    sentences: {
-      recorded: "Case over. It is deleted.",
-      not_held: "Record the court action first.",
-      gone: "This hold is settled: put back or deleted.",
-    },
+    leaves: "deleted",
   },
   restore: {
     press: "Case over: restore",
     confirm: "Put it back where it was?",
     yes: "Put it back",
-    sentences: {
-      recorded: "Case over. It is back.",
-      not_held: "Record the court action first.",
-      gone: "This hold is settled: put back or deleted.",
-    },
+    leaves: "back",
   },
 } as const satisfies Record<
   string,
-  {
-    press: string;
-    confirm: string;
-    yes: string;
-    sentences: Readonly<Record<CaseOverOutcome["outcome"], string>>;
-  }
+  { press: string; confirm: string; yes: string; leaves: string }
 >;
+
+/**
+ * What either end answers. Once the row has gone "It" names nothing, so
+ * the close names the subject the row head drew: "Case over. The photo
+ * is back." (Design 413), and an entry hold its own (owner, 2026-12-09).
+ */
+function caseOverSentences(
+  end: CaseEnd,
+  subject: CopyrightHoldSummary["subjectType"],
+): Readonly<Record<CaseOverOutcome["outcome"], string>> {
+  return {
+    recorded: `Case over. The ${subject} is ${CASE_OVER[end].leaves}.`,
+    not_held: "Record the court action first.",
+    gone: "This hold is settled: put back or deleted.",
+  };
+}
 
 type CaseEnd = keyof typeof CASE_OVER;
 
@@ -244,6 +248,7 @@ function HoldRow({
           caseOver: (
             <CaseOver
               holdId={held.id}
+              subject={held.subjectType}
               acts={{ delete: caseOverDelete, restore: caseOverRestore }}
               onSettled={onSettled}
               onSaid={setSaid}
@@ -372,11 +377,13 @@ function CounterNotice({
  */
 function CaseOver({
   holdId,
+  subject,
   acts,
   onSettled,
   onSaid,
 }: Readonly<{
   holdId: string;
+  subject: CopyrightHoldSummary["subjectType"];
   acts: Readonly<Record<CaseEnd, HoldAct<CaseOverOutcome>>>;
   onSettled: (sentence: string) => void;
   onSaid: (sentence: string) => void;
@@ -404,6 +411,7 @@ function CaseOver({
     );
   }
   const end = CASE_OVER[asking];
+  const sentences = caseOverSentences(asking, subject);
   return (
     <div
       role="alertdialog"
@@ -418,10 +426,10 @@ function CaseOver({
         values={{ holdId }}
         schema={copyrightHoldInput()}
         label={end.yes}
-        sentences={end.sentences}
+        sentences={sentences}
         act={acts[asking]}
         onRecorded={() => {
-          onSettled(end.sentences.recorded);
+          onSettled(sentences.recorded);
         }}
         onSaid={onSaid}
         also={

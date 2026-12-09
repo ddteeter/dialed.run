@@ -55,9 +55,10 @@ export function AuthPage(
   props: Readonly<{
     heading: string;
     /**
-     * What the status region opens a refused submit with: "Not signed in"
-     * on Au1 (`AUTH_KICKER`), "Not created" on Au2 (`NOT_CREATED`, Round
-     * 71 · 421).
+     * What a refused submit opens with, in the status region and in the
+     * band of a server or network fault: "Not signed in" on Au1
+     * (`AUTH_KICKER`), "Not created" on Au2 (`NOT_CREATED`, Round 71 ·
+     * 421; owner, 2026-12-09).
      */
     kicker: string;
     submitLabel: string;
@@ -115,7 +116,7 @@ export function AuthPage(
   // off `props` where they are placed; the rest are the page's own.
   const { heading, submitLabel, pendingLabel, form, cause } = props;
   const { band, google, pressForm } = useOneBand(
-    authFailure(form.failure, cause),
+    authFailure(form.failure, cause, props.kicker),
     props.google,
   );
   // Item 23: "D4's band on Au1, over the empty form". Neither the form's

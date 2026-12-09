@@ -354,34 +354,57 @@ describe("CopyrightHolds", () => {
     ).toBeVisible();
   });
 
+  // The close names the held subject, as the row head does: "It" names
+  // nothing once the row has gone (Design 413; owner, 2026-12-09).
   it.each([
     [
       "delete",
+      "photo",
       "Case over: delete",
       "Delete it for good? It can't be put back.",
       "Delete it",
-      "Case over. It is deleted.",
+      "Case over. The photo is deleted.",
     ],
     [
       "restore",
+      "photo",
       "Case over: restore",
       "Put it back where it was?",
       "Put it back",
-      "Case over. It is back.",
+      "Case over. The photo is back.",
+    ],
+    [
+      "delete",
+      "entry",
+      "Case over: delete",
+      "Delete it for good? It can't be put back.",
+      "Delete it",
+      "Case over. The entry is deleted.",
+    ],
+    [
+      "restore",
+      "entry",
+      "Case over: restore",
+      "Put it back where it was?",
+      "Put it back",
+      "Case over. The entry is back.",
     ],
   ] as const)(
-    "confirms %s in place, then the row leaves the list (round 39 #73)",
-    async (which, label, question, yes, sentence) => {
+    "confirms %s of a held %s in place, then the row leaves the list (round 39 #73)",
+    async (which, subject, label, question, yes, sentence) => {
       const act = vi
         .fn<CaseOverFn>()
         .mockResolvedValue({ outcome: "recorded" });
-      renderHolds(inCourt(), {
-        counterNotice: vi.fn<CounterFn>(),
-        courtAction: vi.fn<CourtFn>(),
-        caseOver: {
-          [which === "delete" ? "remove" : "restore"]: act,
+      renderHolds(
+        { ...inCourt(), subjectType: subject },
+        {
+          counterNotice: vi.fn<CounterFn>(),
+          courtAction: vi.fn<CourtFn>(),
+          caseOver: {
+            [which === "delete" ? "remove" : "restore"]: act,
+          },
         },
-      });
+      );
       const user = userEvent.setup();
 
       await user.click(screen.getByRole("button", { name: label }));
@@ -449,7 +472,7 @@ describe("CopyrightHolds", () => {
       name: "Copyright holds, 1",
     });
     const said = part("holds-said");
-    expect(said?.textContent).toBe("Case over. It is deleted.");
+    expect(said?.textContent).toBe("Case over. The photo is deleted.");
     // One hold is left, so the answer sits above the list's kicker.
     expect(
       said === null

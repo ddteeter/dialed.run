@@ -32,7 +32,7 @@ function authFailureMessage(
   failure: Parameters<typeof authFailure>[0],
   cause: unknown,
 ): string | undefined {
-  return authFailure(failure, cause)?.message;
+  return authFailure(failure, cause, AUTH_KICKER)?.message;
 }
 
 /**
@@ -40,15 +40,29 @@ function authFailureMessage(
  * words that open them.
  */
 describe("authFailure", () => {
-  it("opens every band of its own with Auth's words", () => {
+  it("opens every band of its own with the page's words (Round 71 · 421)", () => {
     expect(
-      authFailure({ kind: "server", message: "x" }, new AuthRejected(500)),
+      authFailure(
+        { kind: "server", message: "x" },
+        new AuthRejected(500),
+        AUTH_KICKER,
+      ),
     ).toStrictEqual({ kicker: AUTH_KICKER, message: AUTH_COPY.server });
+    // Au2's: a fault there opens as every refusal band there does.
+    expect(
+      authFailure(
+        { kind: "network", message: "x" },
+        new TypeError("Failed to fetch"),
+        NOT_CREATED,
+      ),
+    ).toStrictEqual({ kicker: NOT_CREATED, message: AUTH_COPY.network });
   });
 
   it("has no band for a closed account, whose notice sits above the form (item 23)", () => {
     const failure = { kind: "server", message: "x" } as const;
-    expect(authFailure(failure, new AccountClosedRefusal())).toBeUndefined();
+    expect(
+      authFailure(failure, new AccountClosedRefusal(), AUTH_KICKER),
+    ).toBeUndefined();
     expect(isAccountClosed(failure, new AccountClosedRefusal())).toBe(true);
     // Only while that submit's failure stands, and only for that refusal.
     expect(isAccountClosed(undefined, new AccountClosedRefusal())).toBe(false);
@@ -57,7 +71,11 @@ describe("authFailure", () => {
 
   it("lets a refusal of the way in say its own kicker and words", () => {
     expect(
-      authFailure({ kind: "server", message: "x" }, turnstileRefused()),
+      authFailure(
+        { kind: "server", message: "x" },
+        turnstileRefused(),
+        NOT_CREATED,
+      ),
     ).toMatchObject({ kicker: NOT_SENT, message: TURNSTILE_REFUSED });
     expect(NOT_SENT).toBe("Not sent");
   });

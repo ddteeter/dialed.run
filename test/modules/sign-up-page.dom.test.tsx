@@ -317,6 +317,109 @@ describe("Au2 · submitting with a code", () => {
   });
 });
 
+/**
+ * Round 71 · 421 (owner, 2026-12-09): every refusal band on Au2 opens NOT
+ * CREATED, a server or network fault included, since a runner creating an
+ * account was never signing in. Log in keeps "Not signed in"
+ * (auth-page.dom.test.tsx).
+ */
+describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
+  it.each([
+    [
+      "the server's",
+      () => {
+        client.signUp.mockResolvedValue({
+          data: undefined,
+          error: { code: "INTERNAL", status: 500 },
+        });
+      },
+      AUTH_COPY.server,
+    ],
+    [
+      "a rate limit's",
+      () => {
+        client.signUp.mockResolvedValue({
+          data: undefined,
+          error: { code: "TOO_MANY", status: 429 },
+        });
+      },
+      AUTH_COPY.rateLimited,
+    ],
+    [
+      "the connection's",
+      () => {
+        client.signUp.mockRejectedValue(new TypeError("Failed to fetch"));
+      },
+      AUTH_COPY.network,
+    ],
+  ])("opens %s band on the form with it", async (_, fails, message) => {
+    fails();
+    const { user } = await signUpPage();
+    await fill(user, "DIAL-7K3P-2QXM");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    const band = await waitFor(() => {
+      const found = part("failure-band");
+      expect(found).not.toBeNull();
+      return found;
+    });
+    expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
+    expect(band).not.toHaveTextContent("Not signed in");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Not created. ${message}`,
+    );
+  });
+
+  it.each([
+    ["Google's fault", { status: 503 }, AUTH_COPY.google, 1],
+    [
+      "Google busy",
+      { code: "google_busy", status: 429 },
+      AUTH_COPY.googleBusy,
+      0,
+    ],
+  ])(
+    "opens %s band under Google with it",
+    async (_, error, message, retries) => {
+      client.social.mockResolvedValue({ data: undefined, error });
+      const { user } = await signUpPage();
+      await user.click(
+        screen.getByRole("button", { name: "Continue with Google" }),
+      );
+
+      const band = await waitFor(() => {
+        const found = part("control-failure");
+        expect(found).toHaveTextContent(message);
+        return found;
+      });
+      expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
+      expect(band).not.toHaveTextContent("Not signed in");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `Not created. ${message}`,
+      );
+      // The kicker alone changes: busy still offers no Try again (round 28 #9).
+      expect(
+        within(band ?? document.body).queryAllByRole("button", {
+          name: "Try again",
+        }),
+      ).toHaveLength(retries);
+    },
+  );
+
+  it.each([
+    ["a fault", "invalid_code", AUTH_COPY.google],
+    ["Google busy", "google_busy", AUTH_COPY.googleBusy],
+  ])(
+    "opens %s that Google's round trip brought back with it",
+    async (_, returnedError, message) => {
+      await signUpPage({ returnedError });
+      expect(part("control-failure")).toHaveTextContent(
+        `${NOT_CREATED}${message}`,
+      );
+    },
+  );
+});
+
 describe("one band at a time (Round 55 · 177)", () => {
   it("replaces the form's band with Google's when Google fails next, and Google's with the form's when the form is pressed again", async () => {
     client.signUp.mockResolvedValue({
