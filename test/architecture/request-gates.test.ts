@@ -30,8 +30,11 @@ const sources = Object.entries(production)
 describe("gatesFor", () => {
   it("is named in src by require-user.ts alone", () => {
     // The glob reached the declaring file, so an empty answer is not an
-    // empty scan.
-    expect(sources.map(({ path }) => path)).toContain(DECLARED_IN);
+    // empty scan. Read off the glob's own keys: under Stryker the file is
+    // instrumented, and `sources` leaves it out.
+    expect(Object.keys(production).map((path) => repoPath(path))).toContain(
+      DECLARED_IN,
+    );
     expect(
       sources
         .filter(

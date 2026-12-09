@@ -7,6 +7,9 @@
  *   (`/v1/pieces/:pieceId`); the contract writes them OpenAPI's way.
  * - `scheme` is the credential the row takes: `none` for `meta` alone.
  *   `apiToken` arrives with the token gate.
+ * - `params` is a strict zod object over the path's parameters, each
+ *   percent-decoded: one it refuses, or a broken escape, is `NOT_FOUND`,
+ *   and a handler never sees a parameter raw.
  * - `query` is a strict zod object over the raw query, where a repeated
  *   parameter is an array: so an unknown parameter, and one given twice,
  *   are refused by the row's own schema.
@@ -22,7 +25,7 @@ A query as it arrives: each parameter once, or every value of a repeated one.
 export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 
 /**
-What a row's handler is given: the path's parameters and the raw query.
+What a row's handler is given: the path's parameters as matched, and the raw query.
 */
 export interface OperationInput {
   readonly params: Readonly<Record<string, string>>;
@@ -32,11 +35,14 @@ export interface OperationInput {
 export type QueryIssues = NonNullable<ApiProblem["issues"]>;
 
 /**
-What a row's handler answers: its body, or the issues its query failed on.
-*/
+ * What a row's handler answers: its body; the issues its query failed on;
+ * or `not-found`, for path parameters its row refuses, which name no
+ * thing the API holds.
+ */
 export type OperationResult =
-  | { readonly ok: true; readonly body: unknown }
-  | { readonly ok: false; readonly issues: QueryIssues };
+  | { readonly answer: "body"; readonly body: unknown }
+  | { readonly answer: "invalid"; readonly issues: QueryIssues }
+  | { readonly answer: "not-found" };
 
 export interface Operation {
   readonly id: string;
@@ -46,17 +52,51 @@ export interface Operation {
 }
 
 /**
- * A row, typed against its own query schema: the handler sees the parsed
- * query, and the table sees only `handle`.
+ * A row's schema for its path's parameters or its query: a strict object,
+ * so a member it does not declare is refused. (zod's `$strict` and
+ * `$strip` have one shape, so the type names the intent and
+ * `test/api/operations.test.ts`' table test holds each row to it.)
  */
-export function operation<Query>(row: {
+type StrictObject<Shape extends z.core.$ZodLooseShape> = z.ZodObject<
+  Shape,
+  z.core.$strict
+>;
+
+/**
+ * Each parameter percent-decoded, as `URLPattern` leaves it encoded; or
+ * nothing when one is not a valid escape, which names nothing.
+ */
+function decodedParams(
+  params: Readonly<Record<string, string>>,
+): Record<string, string> | undefined {
+  const decoded = new Map<string, string>();
+  for (const [name, value] of Object.entries(params)) {
+    try {
+      decoded.set(name, decodeURIComponent(value));
+    } catch {
+      return;
+    }
+  }
+  return Object.fromEntries(decoded);
+}
+
+/**
+ * A row, typed against its own schemas: the handler sees the parsed path
+ * parameters and query, and the table sees only `handle`. Parameters its
+ * row refuses are `not-found` before the query is read.
+ */
+export function operation<
+  Params extends z.core.$ZodLooseShape,
+  Query extends z.core.$ZodLooseShape,
+>(row: {
   readonly id: string;
   readonly path: string;
   readonly scheme: "none";
-  readonly query: z.ZodType<Query>;
+  readonly params: StrictObject<Params>;
+  readonly query: StrictObject<Query>;
   readonly run: (input: {
-    readonly params: Readonly<Record<string, string>>;
-    readonly query: Query;
+    readonly params: z.output<StrictObject<Params>>;
+    readonly query: z.output<StrictObject<Query>>;
   }) => unknown;
 }): Operation {
   return {
@@ -64,17 +104,22 @@ export function operation<Query>(row: {
     path: row.path,
     scheme: row.scheme,
     handle: async ({ params, query }) => {
+      const named = row.params.safeParse(decodedParams(params));
+      if (!named.success) return { answer: "not-found" };
       const parsed = row.query.safeParse(query);
       if (!parsed.success) {
         return {
-          ok: false,
+          answer: "invalid",
           issues: parsed.error.issues.map(({ path, code }) => ({
             path: path.map(String),
             code,
           })),
         };
       }
-      return { ok: true, body: await row.run({ params, query: parsed.data }) };
+      return {
+        answer: "body",
+        body: await row.run({ params: named.data, query: parsed.data }),
+      };
     },
   };
 }
@@ -84,6 +129,7 @@ export const OPERATIONS: readonly Operation[] = [
     id: "meta",
     path: "/v1/meta",
     scheme: "none",
+    params: z.strictObject({}),
     query: z.strictObject({}),
     run: () => apiMeta(),
   }),

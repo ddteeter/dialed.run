@@ -200,4 +200,16 @@ describe("boundedRequest", () => {
     expect(code.indexOf("startFetch(bounded")).toBeGreaterThan(bounded);
     expect(code).not.toContain("startFetch(request");
   });
+
+  it("hands the API its own side's request, never the one that came in", () => {
+    const code = withoutComments(serverSource);
+    // The API's side of dispatchOf (design 346): the request without its
+    // Cookie header, so a session cookie never reaches the API.
+    const branch = code.indexOf('if (side.side === "api") {');
+    expect(branch).toBeGreaterThan(0);
+    const api = code.indexOf("const api = side.request;", branch);
+    expect(api).toBeGreaterThan(branch);
+    expect(code.indexOf("serveApi(api, {", api)).toBeGreaterThan(api);
+    expect(code.match(/\bserveApi\(/gu)).toHaveLength(1);
+  });
 });

@@ -106,6 +106,56 @@ describe("problemResponse", () => {
     });
   });
 
+  it("sets its own content type and caching over a caller's, in any case", () => {
+    const response = problemResponse("RATE_LIMITED", {
+      headers: {
+        "Cache-Control": "public, max-age=600",
+        "CONTENT-TYPE": "text/html",
+        "Retry-After": "60",
+      },
+    });
+    expect([...response.headers]).toStrictEqual([
+      ["cache-control", "private, no-store"],
+      ["content-type", "application/problem+json"],
+      ["retry-after", "60"],
+    ]);
+  });
+
+  it("challenges for a bearer token on every 401 and on nothing else", () => {
+    for (const code of apiProblemCodes) {
+      const { headers } = problemResponse(code);
+      if (API_PROBLEMS[code].status === 401) {
+        expect(headers.get("www-authenticate")).toBe(
+          'Bearer error="invalid_token"',
+        );
+      } else {
+        expect(headers.has("www-authenticate")).toBe(false);
+      }
+    }
+    expect(
+      apiProblemCodes.filter((code) => API_PROBLEMS[code].status === 401),
+    ).toStrictEqual(["INVALID_TOKEN", "TOKEN_REVOKED", "TOKEN_EXPIRED"]);
+  });
+
+  it("challenges with a bare Bearer when no credentials came", () => {
+    for (const code of [
+      "INVALID_TOKEN",
+      "TOKEN_REVOKED",
+      "TOKEN_EXPIRED",
+    ] as const) {
+      expect(
+        problemResponse(code, { hasCredentials: false }).headers.get(
+          "www-authenticate",
+        ),
+      ).toBe("Bearer");
+      expect(
+        problemResponse(code, { hasCredentials: true }).headers.get(
+          "www-authenticate",
+        ),
+      ).toBe('Bearer error="invalid_token"');
+    }
+  });
+
   it("leaves detail out when it is undefined", async () => {
     const response = problemResponse("NOT_FOUND", { detail: undefined });
     expect(Object.keys(await response.json())).not.toContain("detail");

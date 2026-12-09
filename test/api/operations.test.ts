@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
@@ -26,9 +26,9 @@ describe("the operation table", () => {
   it("answers meta as its contract says", async () => {
     const meta = OPERATIONS.find(({ id }) => id === "meta");
     const result = await meta?.handle({ params: {}, query: {} });
-    expect(result).toStrictEqual({ ok: true, body: { apiVersion: 1 } });
+    expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
     expect(
-      result?.ok === true && apiMetaSchema.parse(result.body),
+      result?.answer === "body" && apiMetaSchema.parse(result.body),
     ).toStrictEqual({ apiVersion: 1 });
   });
 
@@ -44,13 +44,14 @@ describe("the operation table", () => {
       id: "row",
       path: "/v1/row",
       scheme: "none",
+      params: z.strictObject({}),
       query: z.strictObject({ n: z.literal("1") }),
       run: () => "ran",
     });
     await expect(
       row.handle({ params: {}, query: { n: "2", extra: "x" } }),
     ).resolves.toStrictEqual({
-      ok: false,
+      answer: "invalid",
       issues: [
         { path: ["n"], code: "invalid_value" },
         { path: [], code: "unrecognized_keys" },
@@ -58,7 +59,7 @@ describe("the operation table", () => {
     });
     await expect(
       row.handle({ params: {}, query: { n: "1" } }),
-    ).resolves.toStrictEqual({ ok: true, body: "ran" });
+    ).resolves.toStrictEqual({ answer: "body", body: "ran" });
   });
 
   it("names a path member that is a number as a string", async () => {
@@ -67,15 +68,60 @@ describe("the operation table", () => {
       id: "row",
       path: "/v1/row",
       scheme: "none",
+      params: z.strictObject({}),
       query: z.strictObject({ n: ones }),
       run: () => "ran",
     });
     await expect(
       row.handle({ params: {}, query: { n: ["1", "2"] } }),
     ).resolves.toStrictEqual({
-      ok: false,
+      answer: "invalid",
       issues: [{ path: ["n", "1"], code: "invalid_value" }],
     });
+  });
+
+  it("hands run its path's parameters decoded and parsed, and refuses the rest as not found", async () => {
+    const run = vi.fn((input: unknown) => input);
+    const row = operation({
+      id: "row",
+      path: "/v1/row/:a",
+      scheme: "none",
+      // Takes any value at all, so only the decoding can refuse one.
+      params: z.strictObject({ a: z.unknown() }),
+      query: z.strictObject({}),
+      run,
+    });
+    await expect(
+      row.handle({ params: { a: "x%20y%2F" }, query: {} }),
+    ).resolves.toStrictEqual({
+      answer: "body",
+      body: { params: { a: "x y/" }, query: {} },
+    });
+    for (const a of ["%zz", "%E0%A4%A", "%"]) {
+      await expect(
+        row.handle({ params: { a }, query: {} }),
+      ).resolves.toStrictEqual({ answer: "not-found" });
+    }
+    // A parameter the row does not declare, and one it declares missing.
+    await expect(
+      row.handle({ params: { a: "x", b: "y" }, query: {} }),
+    ).resolves.toStrictEqual({ answer: "not-found" });
+    const typed = operation({
+      id: "typed",
+      path: "/v1/typed/:a",
+      scheme: "none",
+      params: z.strictObject({ a: z.literal("1") }),
+      query: z.strictObject({ n: z.literal("1") }),
+      run,
+    });
+    await expect(
+      typed.handle({ params: {}, query: { n: "1" } }),
+    ).resolves.toStrictEqual({ answer: "not-found" });
+    // Parameters are asked before the query.
+    await expect(
+      typed.handle({ params: { a: "2" }, query: { n: "2" } }),
+    ).resolves.toStrictEqual({ answer: "not-found" });
+    expect(run).toHaveBeenCalledOnce();
   });
 });
 
@@ -86,6 +132,7 @@ describe("matchOperation", () => {
       id: "piece",
       path: "/v1/pieces/:pieceId",
       scheme: "none",
+      params: z.strictObject({}),
       query: z.strictObject({}),
       run: () => "ran",
     }),
@@ -107,6 +154,7 @@ describe("matchOperation", () => {
       id: "optional",
       path: "/v1/opt/:a?",
       scheme: "none",
+      params: z.strictObject({}),
       query: z.strictObject({}),
       run: () => "ran",
     });

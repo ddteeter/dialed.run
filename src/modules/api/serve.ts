@@ -2,8 +2,9 @@
  * The API host's one entry (design 346): `GET /v1/…` through the
  * operation table, every answer JSON or a problem, none stored.
  *
- * The method is asked first, before anything reads a body. A row's query
- * is parsed by its own schema. An unexpected throw is a reported 500,
+ * The method is asked first, before anything reads a body. A row's path
+ * parameters and query are parsed by its own schemas: parameters it
+ * refuses are not found, a query it refuses is a 400. An unexpected throw is a reported 500,
  * with the operation's id and never the request or its headers (law 7).
  * The request is its own D1 scope, with no device bookmark: the API sets
  * no cookie.
@@ -48,11 +49,20 @@ export async function serveApi(
     const result = await runInD1Scope(undefined, () =>
       operation.handle({ params, query: rawQueryOf(url.searchParams) }),
     );
-    if (result.ok) return jsonResponse(result.body);
-    return problemResponse("INVALID_REQUEST", {
-      detail: detailOf(result.issues),
-      issues: result.issues,
-    });
+    switch (result.answer) {
+      case "body": {
+        return jsonResponse(result.body);
+      }
+      case "invalid": {
+        return problemResponse("INVALID_REQUEST", {
+          detail: detailOf(result.issues),
+          issues: result.issues,
+        });
+      }
+      case "not-found": {
+        return problemResponse("NOT_FOUND");
+      }
+    }
   } catch (error) {
     deps.report(error, { surface: "api", operation: operation.id });
     return problemResponse("INTERNAL");
