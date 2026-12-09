@@ -1,7 +1,10 @@
 document
 main
 status
-heading, # pieces, level 1
+heading, Closet, # pieces, level 1
+Closet,
+# pieces
+end of heading, Closet, # pieces, level 1
 link, Notifications
 Notifications
 end of link, Notifications

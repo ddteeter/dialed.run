@@ -60,7 +60,7 @@ Removal requests, #
 end of heading, Removal requests, #, level 2
 list
 listitem, level 1, position 1, set size 1
-link. From the takedown form.
+An outside link. From the takedown form.
 due in # hours
 From
 Sam Asker
@@ -73,11 +73,11 @@ Intimate means nudity or sexual content (# U.S.C. § #). If it isn't, decline, a
 end of paragraph
 form
 status
-button, Take it down, link. From the takedown form.
+button, Take it down, An outside link. From the takedown form.
 Take it down
-end of button, Take it down, link. From the takedown form.
-button, Decline, link. From the takedown form.
-button, Block and decline all, link. From the takedown form.
+end of button, Take it down, An outside link. From the takedown form.
+button, Decline, An outside link. From the takedown form.
+button, Block and decline all, An outside link. From the takedown form.
 end of form
 end of listitem, level 1, position 1, set size 1
 end of list

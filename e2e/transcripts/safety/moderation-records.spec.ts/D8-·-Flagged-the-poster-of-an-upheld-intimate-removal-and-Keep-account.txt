@@ -113,6 +113,9 @@ end of table
 paragraph
 Pick a runner to rename or close.
 end of paragraph
+status
+Kept @poster_#'s account. The flag is cleared.
+end of status
 end of region, Runners
 end of main
 end of document

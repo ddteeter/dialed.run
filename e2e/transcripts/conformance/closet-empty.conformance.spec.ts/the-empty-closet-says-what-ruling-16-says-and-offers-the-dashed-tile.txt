@@ -27,9 +27,10 @@ button, Log a run
 end of banner
 main
 status
-heading, Nothing in here yet, level 1
+heading, Closet, Nothing in here yet, level 1
+Closet,
 Nothing in here yet
-end of heading, Nothing in here yet, level 1
+end of heading, Closet, Nothing in here yet, level 1
 paragraph
 Add what you run in most. Three pieces is enough to start.
 end of paragraph

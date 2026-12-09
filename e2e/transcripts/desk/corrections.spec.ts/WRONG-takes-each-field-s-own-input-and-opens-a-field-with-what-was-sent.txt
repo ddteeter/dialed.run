@@ -37,9 +37,9 @@ paragraph
 Works at
 # to # degrees
 end of paragraph
-button, Wrong?, Janji Rain Shell #
+button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
 Wrong?
-end of button, Wrong?, Janji Rain Shell #
+end of button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
 dialog, What's wrong with it?
 dialog, What's wrong with it?
 heading, What's wrong with it?, level 2
@@ -90,7 +90,7 @@ end of form
 end of dialog, What's wrong with it?
 paragraph
 midweight
-, from the page
+, from the maker's page
 end of paragraph
 link, Edit, Janji Rain Shell #
 button, Retire, Janji Rain Shell #

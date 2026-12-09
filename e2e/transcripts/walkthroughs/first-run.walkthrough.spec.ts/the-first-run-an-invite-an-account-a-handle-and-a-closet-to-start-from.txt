@@ -27,7 +27,10 @@ button, Log a run
 end of banner
 main
 status
-heading, # pieces, level 1
+heading, Closet, # pieces, level 1
+Closet,
+# pieces
+end of heading, Closet, # pieces, level 1
 paragraph
 #
 of
