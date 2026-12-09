@@ -197,8 +197,11 @@ function useFocusAfterDelete(
         groupRef.current?.querySelectorAll<HTMLButtonElement>(
           ":scope li button",
         ) ?? [];
-      if (deletes.length === 0) onNoneLeft?.();
-      else deletes[Math.min(page, deletes.length - 1)]?.focus();
+      // The photo left in its place, or the one before it when it was the
+      // last; with none left (index -1) there is no delete to land on.
+      const target = deletes[Math.min(page, deletes.length - 1)];
+      if (target === undefined) onNoneLeft?.();
+      else target.focus();
     };
   };
 }

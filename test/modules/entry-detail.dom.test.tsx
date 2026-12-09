@@ -158,6 +158,30 @@ function kitRule(): HTMLUListElement | null | undefined {
   return part("kit")?.querySelector("ul");
 }
 
+/**
+ * D's route, its search changing under a mounted screen: back from a
+ * save to the entry already on the page.
+ */
+function ArrivedSaved() {
+  const [isSaved, setSaved] = useState(false);
+  return (
+    <>
+      {detail({
+        overrides: { items: [item()] },
+        options: { viewerId: OWNER, piecesSaved: isSaved },
+      })}
+      <button
+        type="button"
+        onClick={() => {
+          setSaved(true);
+        }}
+      >
+        Arrive saved
+      </button>
+    </>
+  );
+}
+
 describe("EntryDetail: Garmin's credit (G1)", () => {
   it("is the first line under the title on a Garmin run", async () => {
     await renderFeedScreen(detail({ overrides: { deviceName: "Garmin" } }));
@@ -887,6 +911,15 @@ describe("EntryDetail: Change pieces (Round 65 · 380, #1258)", () => {
         .compareDocumentPosition(screen.getByRole("status")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("says it when the save arrives under a D already open", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(<ArrivedSaved />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
+
+    await user.click(screen.getByRole("button", { name: "Arrive saved" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^Pieces saved\.$/u);
   });
 });
 

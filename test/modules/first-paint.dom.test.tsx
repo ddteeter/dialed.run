@@ -19,17 +19,25 @@ const done = () => Promise.resolve();
 const EMPTY_REGION = /<div role="status"[^>]*><\/div>/u;
 
 describe("the status region on first paint", () => {
-  it("is empty on Following", async () => {
+  // Arrived from a deleted entry, so each tab has "Entry deleted." to say:
+  // it is put in the region after the page is up, never sent in it
+  // (#1633 A3).
+  it.each([
+    ["Following", [feedItem()], 1],
+    ["Following, empty", [], 1],
+    ["Your conditions", [], 0],
+  ])("is empty on %s", async (_, items, followeeCount) => {
     const html = await firstPaintOf(
       <Feed
         confirmBand={undefined}
         compact={Promise.resolve(undefined)}
-        items={[feedItem()]}
+        entryDeleted
+        items={items}
         // A cursor, so Show more is on the page too: it reports into the
         // region only once pressed.
         nextCursor={{ createdAt: NOW, id: "01ENTRY" }}
         loadPage={() => Promise.reject(new Error("not pressed"))}
-        followeeCount={1}
+        followeeCount={followeeCount}
         now={NOW}
         units={MILES}
         unjudgedCount={0}
@@ -47,6 +55,7 @@ describe("the status region on first paint", () => {
       />,
     );
     expect(html).toMatch(EMPTY_REGION);
+    expect(html).not.toContain("Entry deleted.");
   });
 
   it("is empty on D", async () => {

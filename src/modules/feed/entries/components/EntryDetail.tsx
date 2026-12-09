@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { entryTagSchema } from "../../../../lib/contracts";
@@ -20,6 +20,7 @@ import {
   Spoken,
   WeatherAttribution,
   VerdictChip,
+  useReturnFocus,
 } from "../../../../ui";
 import { ProductLink } from "../../../../ui/ProductLink";
 import { tagLabel } from "../chips";
@@ -145,8 +146,10 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
 
   const isOwn = viewerId === entry.userId;
   const tags = tagsOf(entry.tags);
-  // Where focus lands once the last photo is deleted (#1633 A3).
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Where focus lands once the last photo is deleted (#1633 A3): the h1,
+  // now if it is on the page, or as it mounts. The delete that held focus
+  // left with its photo, so without it focus fell to the page.
+  const heading = useReturnFocus();
 
   return (
     <div className={`${COLUMN} flex flex-col gap-4 px-5 pt-6 wide:px-0`}>
@@ -157,7 +160,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
             2026-12-08). Focusable from script only: where focus lands
             once the last photo is deleted (#1633 A3). */}
         <h1
-          ref={headingRef}
+          ref={heading.ref}
           tabIndex={-1}
           className="m-0 min-w-0 flex-1 font-display text-heading wrap-anywhere"
         >
@@ -200,9 +203,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         onPhotoDeleted={() => {
           setStatus(PHOTO_DELETED);
         }}
-        onNoneLeft={() => {
-          headingRef.current?.focus();
-        }}
+        onNoneLeft={heading.restore}
       />
 
       <RunStrip entry={entry} units={units} showBadge={!shouldPromptVerdict} />
