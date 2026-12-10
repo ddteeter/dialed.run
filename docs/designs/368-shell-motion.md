@@ -26,7 +26,7 @@ the top-left tile (#1736).
 
 **1. Width-aware types.** Every NAV row's 620 and 1040 columns are `swap`,
 `panel` or `cut`, and a row is `cut` at width exactly when it is `cut` at
-390. That holds for all 27 rows, and a test reads it out of `motion.js`.
+390. That holds for all 26 rows, and a test reads it out of `motion.js`.
 So at width (`BREAKPOINT.wide`, 720 and up) the resolver answers:
 
 - `cut` where the phone answers `cut` or nothing;
