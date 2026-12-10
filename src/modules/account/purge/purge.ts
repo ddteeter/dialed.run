@@ -722,6 +722,7 @@ const RUNNER_COUNTS = [
   "shared-row-runner",
   "enrich-runner",
   "handle-runner",
+  "api-token-runner",
 ] as const satisfies readonly RateLimitKind[];
 
 /**

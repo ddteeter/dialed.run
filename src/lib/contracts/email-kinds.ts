@@ -19,6 +19,7 @@
  */
 import { z } from "zod";
 
+import { API_TOKEN_NAME_MAX, apiTokenScopes } from "./api-tokens";
 import { communityRuleSchema } from "./community-rules";
 import { exportTokenSchema } from "./data-export";
 import { EMAIL_MAX_LENGTH } from "./garments";
@@ -235,6 +236,23 @@ export const STRAVA_DISCONNECTED_LINE =
  */
 export function stravaDisconnected() {
   return emailKind("strava_disconnected", {});
+}
+
+/**
+ * A read token was made on the account (design 346 §Tokens; D-104): the
+ * one notice of it, transactional, owed in the mint's batch. It never
+ * carries the token's value: its name as the runner typed it, what it
+ * may read, when it was made and when it stops (the runner's clock, as
+ * Settings prints them), and its id, for "This wasn't me".
+ */
+export function apiTokenCreated() {
+  return emailKind("api_token_created", {
+    tokenId: z.string().min(1),
+    name: z.string().min(1).max(API_TOKEN_NAME_MAX),
+    scope: z.enum(apiTokenScopes),
+    createdAt: z.string().min(1),
+    expiresAt: z.string().min(1).optional(),
+  });
 }
 
 /**

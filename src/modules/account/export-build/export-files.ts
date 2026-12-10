@@ -22,6 +22,7 @@ import type { ExportData } from "./export";
 import {
   csvOf,
   iso,
+  isoIfSet,
   list,
   readmeSection,
   type ExportText,
@@ -188,6 +189,7 @@ export function exportFiles(
     garmentsSheet,
     draftsSheet,
     termsSheet,
+    tokensSheet,
   } = buildSheets({
     profile: profileRow(data),
     runs: data.runs.map((run) => ({
@@ -222,6 +224,14 @@ export function exportFiles(
       acceptedAt: iso(acceptance.acceptedAt),
       how: acceptance.how ?? undefined,
     })),
+    tokens: data.tokens.map((token) => ({
+      name: token.name,
+      scope: token.scope,
+      createdAt: iso(token.createdAt),
+      lastUsedAt: isoIfSet(token.lastUsedAt),
+      expiresAt: isoIfSet(token.expiresAt),
+      revokedAt: isoIfSet(token.revokedAt),
+    })),
   });
 
   const sheets = [
@@ -232,6 +242,7 @@ export function exportFiles(
     csvOf(garmentsSheet),
     csvOf(draftsSheet),
     csvOf(termsSheet),
+    csvOf(tokensSheet),
   ];
   const readme = [
     "dialed.run export",
@@ -258,6 +269,8 @@ export function exportFiles(
     readmeSection(draftsSheet),
     "",
     readmeSection(termsSheet),
+    "",
+    readmeSection(tokensSheet),
     "",
   ].join("\n");
   const objects = [

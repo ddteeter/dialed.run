@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildSheets } from "../../src/modules/account/export-build/export-sheets";
 
 /**
- * The export ZIP's seven column tables (task 126, ACC-10; round 27 #13),
+ * The export ZIP's eight column tables (task 126, ACC-10; round 27 #13),
  * unit-tested directly against `buildSheets` rather than through
  * `exportFiles`: the "about" sentences and the id columns are static, so
  * they need no seeded data. Every value a column reads is decided on
@@ -24,6 +24,7 @@ const NO_ROWS = {
   garments: [],
   drafts: [],
   terms: [],
+  tokens: [],
 };
 
 describe("buildSheets", () => {
@@ -86,6 +87,73 @@ describe("buildSheets", () => {
         about:
           "how you accepted it: sign-up when you made your account, page when you pressed Accept on the terms page. Empty for an acceptance recorded before we kept this.",
         values: [undefined, "page"],
+      },
+    ]);
+  });
+
+  it("writes tokens.csv from the tokens it is handed (design 346)", () => {
+    const tokens = [
+      {
+        name: "Old script",
+        scope: "everything",
+        createdAt: "2026-10-01T00:00:00.000Z",
+        lastUsedAt: undefined,
+        expiresAt: undefined,
+        revokedAt: "2026-10-03T00:00:00.000Z",
+      },
+      {
+        name: "Sheets",
+        scope: "shared_and_public",
+        createdAt: "2026-10-02T00:00:00.000Z",
+        lastUsedAt: "2026-10-04T00:00:00.000Z",
+        expiresAt: "2027-01-01T00:00:00.000Z",
+        revokedAt: undefined,
+      },
+    ];
+    const { tokensSheet } = buildSheets({ ...NO_ROWS, tokens });
+    expect(tokensSheet.file).toBe("tokens.csv");
+    expect(tokensSheet.about).toBe(
+      "every API token you made, oldest first, revoked ones too. Never the token itself.",
+    );
+    expect(tokensSheet.rows).toStrictEqual(tokens);
+    expect(
+      tokensSheet.columns.map((column) => ({
+        name: column.name,
+        about: column.about,
+        values: tokens.map((row) => column.value(row)),
+      })),
+    ).toStrictEqual([
+      {
+        name: "name",
+        about: "the name you gave it.",
+        values: ["Old script", "Sheets"],
+      },
+      {
+        name: "scope",
+        about:
+          "what it can read: everything, or shared_and_public for only what you share.",
+        values: ["everything", "shared_and_public"],
+      },
+      {
+        name: "created_at",
+        about: "when you made it (UTC).",
+        values: ["2026-10-01T00:00:00.000Z", "2026-10-02T00:00:00.000Z"],
+      },
+      {
+        name: "last_used_at",
+        about:
+          "when it last read your account (UTC), to the hour. Empty if never.",
+        values: [undefined, "2026-10-04T00:00:00.000Z"],
+      },
+      {
+        name: "expires_at",
+        about: "when it stops working (UTC). Empty if it never expires.",
+        values: [undefined, "2027-01-01T00:00:00.000Z"],
+      },
+      {
+        name: "revoked_at",
+        about: "when you revoked it (UTC). Empty if it still works.",
+        values: ["2026-10-03T00:00:00.000Z", undefined],
       },
     ]);
   });

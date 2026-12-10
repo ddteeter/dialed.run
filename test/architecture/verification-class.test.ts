@@ -164,6 +164,12 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   // R-124: changing the password is the runner's own, and it trusts no
   // address — as Better Auth's endpoint, which it replaced, did not ask.
   "auth/functions.ts changeCredentialFn": "unconfirmed",
+  // Design 346: a read token's only notice goes to the address, and
+  // "This wasn't me" is the way back, so making one waits for it; seeing
+  // and revoking them never does.
+  "auth/functions.ts apiTokensQuery": "unconfirmed",
+  "auth/functions.ts createApiTokenFn": "verified",
+  "auth/functions.ts revokeApiTokenFn": "unconfirmed",
   // ---- call
   // The Call tab: the runner's own Call, which nobody else sees and which
   // trusts no address (design 361).
@@ -552,6 +558,11 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts acceptTermsFn": "claim",
   "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
   // ---- auth
+  "auth/functions.ts createApiTokenFn": { key: "apiTokenCreateInput" },
+  "auth/functions.ts revokeApiTokenFn": {
+    idempotent:
+      "revoking a revoked token keeps its first time and answers revoked",
+  },
   "auth/functions.ts changeCredentialFn": {
     seen: ["changePasswordSchema", "currentPassword"],
   },

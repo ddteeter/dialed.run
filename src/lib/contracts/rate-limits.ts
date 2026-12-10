@@ -78,7 +78,9 @@ export const SEND_LIMIT_KINDS = [
  * - `shared-row-runner` — the shared brand and product rows one runner's
  *   saves make in a day, one count a row; the runner's id;
  * - `handle-runner` — the handle claims one runner makes in an hour that
- *   reach the moderation check; the runner's id.
+ *   reach the moderation check; the runner's id;
+ * - `api-token-runner` — the read tokens one runner makes in a day
+ *   (design 346); the runner's id.
  */
 export const RATE_LIMIT_KINDS = [
   ...SEND_LIMIT_KINDS,
@@ -107,6 +109,7 @@ export const RATE_LIMIT_KINDS = [
   "google-start",
   "shared-row-runner",
   "handle-runner",
+  "api-token-runner",
 ] as const;
 
 /**

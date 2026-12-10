@@ -1,5 +1,5 @@
 /**
- * The export ZIP's seven sheets themselves — one column table each (task
+ * The export ZIP's eight sheets themselves — one column table each (task
  * 126, ACC-10; round 27 #13), kept apart from the behaviour that resolves
  * photos, formats times and builds each sheet's rows (`./export-files`),
  * and from the CSV/README rendering (`./export-format`).
@@ -99,6 +99,18 @@ export interface TermsRow {
 }
 
 /**
+ * One read token, its times written out (UTC) and empty where it has none.
+ */
+export interface TokenRow {
+  readonly name: string;
+  readonly scope: string;
+  readonly createdAt: string;
+  readonly lastUsedAt: string | undefined;
+  readonly expiresAt: string | undefined;
+  readonly revokedAt: string | undefined;
+}
+
+/**
 Every sheet's rows, as `export-files` builds them.
 */
 export interface ExportRows {
@@ -109,6 +121,7 @@ export interface ExportRows {
   readonly garments: readonly GarmentRow[];
   readonly drafts: readonly DraftRow[];
   readonly terms: readonly TermsRow[];
+  readonly tokens: readonly TokenRow[];
 }
 
 interface ExportSheets {
@@ -119,6 +132,7 @@ interface ExportSheets {
   readonly garmentsSheet: Sheet<GarmentRow>;
   readonly draftsSheet: Sheet<DraftRow>;
   readonly termsSheet: Sheet<TermsRow>;
+  readonly tokensSheet: Sheet<TokenRow>;
 }
 
 export function buildSheets(rows: ExportRows): ExportSheets {
@@ -504,6 +518,48 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     ],
   };
 
+  // Design 346: placeholder words.
+  const tokensSheet: Sheet<TokenRow> = {
+    file: "tokens.csv",
+    about:
+      "every API token you made, oldest first, revoked ones too. Never the token itself.",
+    rows: rows.tokens,
+    columns: [
+      {
+        name: "name",
+        about: "the name you gave it.",
+        value: (token) => token.name,
+      },
+      {
+        name: "scope",
+        about:
+          "what it can read: everything, or shared_and_public for only what you share.",
+        value: (token) => token.scope,
+      },
+      {
+        name: "created_at",
+        about: "when you made it (UTC).",
+        value: (token) => token.createdAt,
+      },
+      {
+        name: "last_used_at",
+        about:
+          "when it last read your account (UTC), to the hour. Empty if never.",
+        value: (token) => token.lastUsedAt,
+      },
+      {
+        name: "expires_at",
+        about: "when it stops working (UTC). Empty if it never expires.",
+        value: (token) => token.expiresAt,
+      },
+      {
+        name: "revoked_at",
+        about: "when you revoked it (UTC). Empty if it still works.",
+        value: (token) => token.revokedAt,
+      },
+    ],
+  };
+
   return {
     profileSheet,
     runsSheet,
@@ -512,5 +568,6 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     garmentsSheet,
     draftsSheet,
     termsSheet,
+    tokensSheet,
   };
 }

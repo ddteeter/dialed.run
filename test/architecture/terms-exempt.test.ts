@@ -33,13 +33,21 @@ const EXEMPT: Readonly<Record<string, readonly string[]>> = {
     "account/functions.ts acceptTermsFn",
     "account/functions.ts accountPageQuery",
     "account/functions.ts requestExportFn",
+    // What reads the account, and the way to stop it (design 346).
+    "auth/functions.ts apiTokensQuery",
+    "auth/functions.ts revokeApiTokenFn",
     "notifications/functions.ts bellStateFn",
   ],
-  // Delete account, by a fresh Google sign-in or the password.
-  requireSignedInSince: ["account/functions.ts requestDeletionFn"],
+  // Delete account and a new read token, by a fresh Google sign-in or the
+  // password. A token's own gate asks the terms first (`verifiedUserId`).
+  requireSignedInSince: [
+    "account/functions.ts requestDeletionFn",
+    "auth/functions.ts createApiTokenFn",
+  ],
   checkCurrentPassword: [
     "account/functions.ts requestDeletionFn",
     "account/functions.ts requestEmailChangeFn",
+    "auth/functions.ts createApiTokenFn",
   ],
   // Keep, inside the deletion's week.
   requireUserIdWhileLeaving: ["account/functions.ts keepAccountFn"],

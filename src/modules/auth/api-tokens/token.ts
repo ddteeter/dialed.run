@@ -1,0 +1,71 @@
+/**
+ * A read token's text (design 346 §Tokens): `drn_`, then base64url of 32
+ * random bytes, then base64url of their HMAC-SHA-256 under
+ * `API_TOKEN_SECRET`. The signature lets the gate refuse a malformed or
+ * forged token before any database read. Only the token's SHA-256 is
+ * stored, the hash `lib/confirm-token.ts` computes.
+ */
+import { confirmTokenHash } from "../../../lib/confirm-token";
+import { hmacKey } from "../../../lib/hmac-key";
+
+const PREFIX = "drn_";
+
+/**
+ * Base64url of 32 bytes, unpadded: 43 characters.
+ */
+const PART = 43;
+
+const SHAPE = new RegExp(`^${PREFIX}[A-Za-z0-9_-]{${String(PART * 2)}}$`, "u");
+
+function base64Url(bytes: Uint8Array): string {
+  // 32 bytes are 44 base64 characters, the last of them padding.
+  return btoa(String.fromCodePoint(...bytes))
+    .slice(0, PART)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
+}
+
+function bytesOf(part: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(part.replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
+}
+
+/**
+ * A new token, and the hash its row keeps in its place.
+ */
+export async function mintApiToken(
+  secret: string,
+): Promise<{ token: string; hash: string }> {
+  const body = crypto.getRandomValues(new Uint8Array(32));
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    await hmacKey(secret, ["sign"]),
+    body,
+  );
+  const token = `${PREFIX}${base64Url(body)}${base64Url(new Uint8Array(signature))}`;
+  return { token, hash: await confirmTokenHash(token) };
+}
+
+/**
+ * Whether `token` has a token's shape and a signature made with
+ * `secret`. Reads no database: a forged token costs one HMAC.
+ */
+export async function isSignedApiToken(
+  token: string,
+  secret: string,
+): Promise<boolean> {
+  if (!SHAPE.test(token)) return false;
+  const body = token.slice(PREFIX.length, PREFIX.length + PART);
+  const signature = token.slice(PREFIX.length + PART);
+  return crypto.subtle.verify(
+    "HMAC",
+    await hmacKey(secret, ["verify"]),
+    bytesOf(signature),
+    bytesOf(body),
+  );
+}
+
+/**
+ * The SHA-256 a token's row keeps, lowercase hex: the confirm links' own.
+ */
+export { confirmTokenHash as apiTokenHash } from "../../../lib/confirm-token";

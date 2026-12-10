@@ -37,6 +37,13 @@ export function iso(epochSeconds: number): string {
 }
 
 /**
+`iso`, or an empty cell for a time the row does not have.
+*/
+export function isoIfSet(epochSeconds: number | null): string | undefined {
+  return epochSeconds === null ? undefined : iso(epochSeconds);
+}
+
+/**
  * A cell as RFC 4180 writes it: quoted when it holds a comma, a quote, a
  * line break or an edge space, with its quotes doubled. **A text cell that
  * a spreadsheet would read as a formula** (`=`, `+`, `-`, `@`, a tab or a

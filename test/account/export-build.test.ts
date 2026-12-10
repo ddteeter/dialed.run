@@ -257,6 +257,7 @@ describe("buildExport", () => {
       "garments.csv",
       "drafts.csv",
       "terms.csv",
+      "tokens.csv",
       `photos/entries/${seeded.entryId}-1.jpg`,
       `photos/closet/${seeded.garmentId}.jpg`,
       `run-files/${seeded.importId}.gpx`,
@@ -312,7 +313,7 @@ describe("buildExport", () => {
     expect(await statusOf(exported.id)).toBe("ready");
     const { zip } = await stagedZip(exported.id);
     // Nothing in the account but the account: the texts, no files.
-    expect(zip.names).toHaveLength(8);
+    expect(zip.names).toHaveLength(9);
   });
 
   it.each(["ready", "failed", "expiring"] as const)(

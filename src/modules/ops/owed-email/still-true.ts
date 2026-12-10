@@ -263,6 +263,9 @@ const STILL_TRUE: {
   // many are still undecided (#1467): none left, it goes unsent.
   removal_reminder_summary: "always",
   takedown_valve: "always",
+  // A token made is a fact the runner is told of whatever happens to it
+  // since: revoked a moment later, it was still made (design 346).
+  api_token_created: "always",
   export_ready: isExportLive,
 };
 

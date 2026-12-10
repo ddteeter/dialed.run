@@ -18,6 +18,7 @@ import {
   ruleLine,
   type CommunityRule,
 } from "../../lib/contracts/community-rules";
+import { API_TOKEN_SCOPE_WORDS } from "../../lib/contracts/api-tokens";
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
@@ -465,6 +466,23 @@ const CONTENT: {
       body: STRAVA_DISCONNECTED_LINE,
       button: { label: "Connect again", href: `${origin}/runs/strava` },
       foot: "Runs you already added stay.",
+    };
+  },
+  api_token_created: (template, { origin }) => {
+    // Design 346 §Tokens: the fixed words first, then the runner's own
+    // name for the token, quoted, as plain text. Placeholder words.
+    const expires =
+      template.expiresAt === undefined
+        ? " It doesn't expire."
+        : ` It stops working ${template.expiresAt}.`;
+    return {
+      subject: "A new API token on your dialed.run account",
+      body: `A token that can read ${API_TOKEN_SCOPE_WORDS[template.scope].reads} was created on your account on ${template.createdAt}. If it wasn't you, revoke it. Its name: “${template.name}”.${expires}`,
+      button: {
+        label: "This wasn't me",
+        href: `${origin}/account/tokens?revoke=${encodeURIComponent(template.tokenId)}`,
+      },
+      foot: "Revoking it stops it at once. Nothing else on your account changes.",
     };
   },
   deletion_scheduled: (template, { origin }) => {

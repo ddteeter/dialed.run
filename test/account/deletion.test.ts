@@ -16,13 +16,13 @@ import { newUlid } from "../../src/lib/ids";
 import type { PasswordCheck } from "../../src/modules/account/verification";
 import {
   deletionEffectsFromEnv,
-  FRESH_SIGN_IN_S,
   keepAccount,
   leavingView,
   pendingDeletionOf,
   requestAccountDeletion,
   type DeletionEffects,
 } from "../../src/modules/account/data/deletion";
+import { FRESH_SIGN_IN_S } from "../../src/modules/account/data/proof";
 import { purgePublicPagesFor } from "../../src/modules/ops/public-web";
 import { captureException } from "../../src/modules/ops/sentry";
 import { settleOwedEmail } from "../../src/modules/ops/owed-email";
