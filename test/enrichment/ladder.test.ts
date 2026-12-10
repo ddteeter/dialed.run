@@ -22,6 +22,48 @@ function ogBlock(property: string, content: string): string {
 }
 
 describe("runLadder", () => {
+  it("keeps every rung's codes, once each, and the first rung's stock (design 364 §4)", () => {
+    const html = `<html><head>
+      ${ldBlock({
+        name: "Rover Half-Zip",
+        mpn: "RHZ-1",
+        offers: { availability: "https://schema.org/OutOfStock" },
+      })}
+    </head><body>
+      ${shopifyBlock({
+        title: "Rover Half-Zip",
+        variants: [
+          { barcode: "4006381333931", sku: "rhz-1", available: true },
+          { barcode: "4006381333931", sku: "RHZ-S" },
+        ],
+      })}
+    </body></html>`;
+
+    const { extracted, rung } = runLadder(PAGE, html);
+    expect(extracted.codes).toEqual([
+      { kind: "mpn", code: "RHZ-1" },
+      { kind: "gtin", code: "04006381333931" },
+      { kind: "sku", code: "RHZ-1" },
+      { kind: "sku", code: "RHZ-S" },
+    ]);
+    expect(extracted.availability).toBe("out_of_stock");
+    expect(rung).toBe("jsonld");
+  });
+
+  it("says nothing of codes for a page with none", () => {
+    const { extracted } = runLadder(PAGE, ldBlock({ name: "Rover" }));
+    expect(extracted).not.toHaveProperty("codes");
+  });
+
+  it("names the rung that gave only codes as the deepest that contributed", () => {
+    const html = `${ldBlock({ name: "Rover" })}${shopifyBlock({
+      variants: [{ sku: "RHZ" }],
+    })}`;
+    const { extracted, rung } = runLadder(PAGE, html);
+    expect(extracted.codes).toEqual([{ kind: "sku", code: "RHZ" }]);
+    expect(rung).toBe("shopify");
+  });
+
   it("takes the best source for each field, not the first that answers", () => {
     // The rule the whole ladder exists for. JSON-LD names the product,
     // Shopify's payload has the vendor, and the only image is an og tag. A

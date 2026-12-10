@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PageExtractor } from "../../../lib/contracts";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage, type ScriptBlock } from "../html";
+import { shopifyAvailability, shopifyCodes } from "./codes";
 
 /**
  * The Shopify rung: the platform's own product JSON, which most themes leave
@@ -93,12 +94,15 @@ export const shopifyExtractor: PageExtractor = {
     // near-copy of the garment contract to the clone detector while being a
     // different idea entirely.
     const product = productFrom(html);
+    const codes = shopifyCodes(product);
 
     return someExtracted({
       name: textAt(product, "title"),
       brand: textAt(product, "vendor"),
       categoryHint: textAt(product, "product_type") ?? textAt(product, "type"),
       imageUrl: textAt(product, "featured_image"),
+      codes: codes.length > 0 ? codes : undefined,
+      availability: shopifyAvailability(product),
     });
   },
 };

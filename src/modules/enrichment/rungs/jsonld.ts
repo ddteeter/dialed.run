@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ExtractedProduct, PageExtractor } from "../../../lib/contracts";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage } from "../html";
+import { jsonLdAvailability, jsonLdCodes } from "./codes";
 
 /**
  * The JSON-LD rung: schema.org `Product`, which is the closest a product page
@@ -122,11 +123,16 @@ function findProduct(value: unknown, depth = 0): object | undefined {
  * a tag.
  */
 function productFrom(node: object): ExtractedProduct | undefined {
+  const codes = jsonLdCodes(node);
   return someExtracted({
     name: textAt(node, "name"),
     brand: firstOf(NAMED, Reflect.get(node, "brand")),
     categoryHint: textAt(node, "category"),
     imageUrl: firstOf(LINKED, Reflect.get(node, "image")),
+    // Declared too (design 364 §4): the codes that settle a match, and what
+    // the offers said of stock.
+    codes: codes.length > 0 ? codes : undefined,
+    availability: jsonLdAvailability(node),
   });
 }
 

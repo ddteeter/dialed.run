@@ -7,6 +7,7 @@ import {
   MAX_HOST_LABELS,
   MAX_HOST_LENGTH,
   validExtracted,
+  MAX_PRODUCT_CODES,
   effortSchema,
   entryTagSchema,
   fabricSchema,
@@ -516,6 +517,38 @@ describe("validExtracted keeps each field that passes its own schema (SA-L17)", 
       }),
     ).toStrictEqual({});
     expect(validExtracted({ brand: "", name: "" })).toStrictEqual({});
+  });
+
+  it("keeps a page's codes up to the cap, and its stock word (design 364 §4)", () => {
+    const codes = Array.from({ length: MAX_PRODUCT_CODES }, (_, index) => ({
+      kind: "gtin" as const,
+      code: String(index),
+    }));
+    expect(
+      validExtracted({ codes, availability: "out_of_stock" }),
+    ).toStrictEqual({ codes, availability: "out_of_stock" });
+    expect(MAX_PRODUCT_CODES).toBe(100);
+    expect(
+      validExtracted({
+        codes: [...codes, { kind: "gtin", code: "x" }],
+        availability: "gone",
+      }),
+    ).toStrictEqual({});
+    expect(
+      validExtracted({
+        codes: [{ kind: "isbn", code: "1" }],
+      }),
+    ).toStrictEqual({});
+    expect(
+      validExtracted({ codes: [{ kind: "sku", code: "" }] }),
+    ).toStrictEqual({});
+    expect(
+      validExtracted({ codes: [{ kind: "sku", code: "x".repeat(65) }] }),
+    ).toStrictEqual({});
+    const longest = [{ kind: "mpn" as const, code: "x".repeat(64) }];
+    expect(validExtracted({ codes: longest })).toStrictEqual({
+      codes: longest,
+    });
   });
 
   it("keeps nothing it has no schema for, and nothing undefined", () => {

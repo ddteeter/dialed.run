@@ -1,6 +1,7 @@
-import type { ExtractedProduct } from "../../lib/contracts";
+import type { ExtractedProduct, ProductCode } from "../../lib/contracts";
 import type { productSnapshots } from "../../db/schema-core";
 import { fillBlanksFrom } from "./extracted";
+import { distinctCodes } from "./rungs/codes";
 import { jsonLdExtractor } from "./rungs/jsonld";
 import { openGraphExtractor } from "./rungs/og";
 import { shopifyExtractor } from "./rungs/shopify";
@@ -42,12 +43,18 @@ export interface LadderResult {
 export function runLadder(url: URL, html: string): LadderResult {
   const extracted: ExtractedProduct = {};
   let rung: Rung = "none";
+  const codes: ProductCode[] = [];
 
   for (const extractor of RUNGS) {
     const found = extractor.extract(url, html);
     if (found === undefined) continue;
     if (fillBlanksFrom(extracted, found) > 0) rung = extractor.rung;
+    codes.push(...(found.codes ?? []));
   }
+  // **Codes are every rung's, not the first's** (design 364 §4): a page's
+  // JSON-LD may carry its style number while its Shopify payload carries
+  // each variant's GTIN, and any one of them settles a match.
+  if (codes.length > 0) extracted.codes = distinctCodes(codes);
 
   // **The ladder does not produce a composition at all** (owner,
   // 2026-09-14). A pass that read the page's text nodes for a percentage

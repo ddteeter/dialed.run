@@ -196,6 +196,38 @@ describe("the JSON-LD rung", () => {
     expect(jsonLdExtractor.extract(PAGE, buried)).toBeUndefined();
   });
 
+  it("reads a ProductGroup's variant codes and offers' stock (design 364 §4)", () => {
+    const html = pageWith(
+      JSON.stringify({
+        "@type": "ProductGroup",
+        name: "Rover",
+        productGroupID: "rv",
+        hasVariant: [
+          {
+            "@type": "Product",
+            gtin13: "4006381333931",
+            offers: { availability: "https://schema.org/InStock" },
+          },
+        ],
+      }),
+    );
+    const found = jsonLdExtractor.extract(PAGE, html);
+    expect(found?.codes).toEqual([
+      { kind: "group", code: "RV" },
+      { kind: "gtin", code: "04006381333931" },
+    ]);
+    expect(found?.availability).toBe("in_stock");
+  });
+
+  it("carries no codes or stock for a product that has neither", () => {
+    const found = jsonLdExtractor.extract(
+      PAGE,
+      pageWith(JSON.stringify({ "@type": "Product", name: "Rover" })),
+    );
+    expect(found).not.toHaveProperty("codes");
+    expect(found).not.toHaveProperty("availability");
+  });
+
   it("is the jsonld rung", () => {
     expect(jsonLdExtractor.rung).toBe("jsonld");
   });
