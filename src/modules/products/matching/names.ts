@@ -8,16 +8,33 @@
  *
  * Only what is plainly a title's frame goes, and never the whole name: a
  * name that is nothing but its brand, or nothing but one segment, stays
- * as it was. A shop that leads with the gender ("Men's | ASICS Novablast
- * 3", Fleet Feet) keeps it, in front: "Men's Novablast 3".
+ * as it was. A gender is never dropped (owner, 2026-12-10: men's and
+ * women's cuts are different products): a shop that puts it in its own
+ * segment, leading ("Men's | ASICS Novablast 3", Fleet Feet) or trailing
+ * ("Rover Tee | Men's"), has it moved to the front: "Men's Novablast 3",
+ * "Men's Rover Tee".
  */
 export function cleanName(name: string, brand: string | undefined): string {
   const framed = withoutShop(name.trim());
   const lead = GENDER_LEAD.exec(framed);
   if (lead === null) return withoutBrand(framed, brand);
   const rest = framed.slice(lead[0].length);
-  return `${lead[1] ?? ""} ${withoutBrand(rest, brand)}`;
+  return `${String(lead[1])} ${withoutBrand(rest, brand)}`;
 }
+
+/**
+ * The separators a shop puts between a product and its own name, spaced
+ * as titles space them: a bar, an en dash or an em dash. A hyphen is not
+ * one: "ORTShirt - WWM 026" is a product's name, and a hyphenated word is
+ * in many more.
+ */
+const BAR = ` [|–—] `;
+
+/**
+ * A title's last separator, and the segments either side of it: the
+ * first `.*` takes all it can, so the bar it leaves is the last.
+ */
+const LAST_BAR = new RegExp(`(.*)${BAR}(.*)`, "su");
 
 /**
  * A gender as a title's own segment. Not "Men's Rover Tee": a gender
@@ -25,21 +42,41 @@ export function cleanName(name: string, brand: string | undefined): string {
  */
 const GENDER = `(?:wo)?men['’]?s|unisex|kids['’]?`;
 const GENDER_ONLY = new RegExp(`^(?:${GENDER})$`, "iu");
-const GENDER_LEAD = new RegExp(`^(${GENDER}) [|–—] `, "iu");
-
-/**
- * The separators a shop puts between a product and its own name, spaced
- * as titles space them. A hyphen is not one: "ORTShirt - WWM 026" is a
- * product's name, and a hyphenated word is in many more.
- */
-const SHOP_SEPARATORS = [" | ", " – ", " — "];
+const GENDER_LEAD = new RegExp(`^(${GENDER})${BAR}`, "iu");
 
 function withoutShop(name: string): string {
-  const cut = Math.max(...SHOP_SEPARATORS.map((bar) => name.lastIndexOf(bar)));
-  if (cut === -1) return name;
-  const before = name.slice(0, cut).trim();
-  // "Men's | Novablast 3": what follows the gender is the product.
-  return GENDER_ONLY.test(before) ? name : before;
+  const cut = lastSegment(name);
+  // "Rover Tee | Men's" is no shop's name: the gender is the product's.
+  if (cut === undefined || GENDER_ONLY.test(cut[1])) return genderFirst(name);
+  const [head] = cut;
+  // "Men's | Novablast 3": what follows the gender is the product. Else
+  // the shop goes, and a gender it followed leads: "Rover Tee | Men's |
+  // Shop" is "Men's | Rover Tee".
+  return GENDER_ONLY.test(head) ? name : genderFirst(head);
+}
+
+/**
+ * A trailing gender segment moved to lead, as a shop that leads with it
+ * writes it: "Rover Tee | Men's" is "Men's | Rover Tee".
+ */
+function genderFirst(name: string): string {
+  const cut = lastSegment(name);
+  if (cut === undefined || !GENDER_ONLY.test(cut[1])) return name;
+  const [head, tail] = cut;
+  return `${tail} | ${head}`;
+}
+
+/**
+The segments either side of a title's last separator, if it has one.
+*/
+function lastSegment(
+  name: string,
+): readonly [head: string, tail: string] | undefined {
+  const bar = LAST_BAR.exec(name);
+  // Both groups take part in every match, so neither is undefined.
+  return bar === null
+    ? undefined
+    : [String(bar[1]).trim(), String(bar[2]).trim()];
 }
 
 function withoutBrand(name: string, brand: string | undefined): string {

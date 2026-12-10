@@ -61,10 +61,7 @@ export async function enqueueEnrichment(
       // A product read already, whose page is now one it has never read:
       // a brand's link that arrived after a retailer's (design 364 §3).
       if (product.extractionStatus === "done") {
-        return await requestReread(db, productId, {
-          queue: env.ENRICHMENT_QUEUE,
-          captureException,
-        });
+        return await rereadIfOwed(db, productId, captureException);
       }
     }
     // In this order: a request that could not go is never counted.
@@ -82,4 +79,24 @@ export async function enqueueEnrichment(
     captureException(error, { surface: "enrichment-enqueue", productId });
     return "skipped";
   }
+}
+
+/**
+ * `requestReread` with this Worker's queue: a `done` product whose
+ * `source_url` is a link it has never read is read once more (design 364
+ * §3). For a save that names that link, and for the consumer, which finds
+ * one after a save moved `source_url` while its read was in flight.
+ *
+ * Throws what the claim throws: the save's caller swallows it, and the
+ * consumer's queue retries it.
+ */
+export function rereadIfOwed(
+  db: PrimaryCoreDb,
+  productId: string,
+  captureException: RequestDeps["captureException"],
+): Promise<RequestOutcome> {
+  return requestReread(db, productId, {
+    queue: env.ENRICHMENT_QUEUE,
+    captureException,
+  });
 }

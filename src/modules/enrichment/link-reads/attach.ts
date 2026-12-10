@@ -4,8 +4,14 @@ import type { PrimaryCoreDb } from "../../../env";
 import { linkReads, products, productSnapshots } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
-import { isReadsPick, recordLinkRead } from "../../products/links";
-import { takeBrandName } from "../../products/matching";
+import { domainOf } from "../../../lib/domain";
+import {
+  brandDomainsOf,
+  isBrandDomain,
+  isReadsPick,
+  recordLinkRead,
+} from "../../products/links";
+import { mapCodes, takeBrandName, trustedCodes } from "../../products/matching";
 import { recordSnapshot } from "../snapshot";
 import { storedExtraction } from "./fill";
 import { isWithinDeadline } from "./state";
@@ -22,6 +28,14 @@ type ReadRow = typeof linkReads.$inferSelect;
  * the deadline, and `product_snapshots` wants a time for its order, not a
  * receipt.
  *
+ * **Where the page landed decides what it may say for the brand** (design
+ * 364 §3–4): only a landing on the brand's list names the product or maps
+ * its style numbers; its GTINs are mapped from any page. `landed` is
+ * undefined when the landing is not known (a save, a redelivery, a page
+ * read back from R2: it is not kept), and an unknown landing is no
+ * brand's page, so a retailer a brand's link redirected to never names
+ * the product or vouches for a code.
+ *
  * **The snapshot goes last**, so it says the read was applied whole
  * (`applyIfOwed`): an apply that throws first (`ExtractionConflictError`,
  * safe to run again) leaves none, and the queue's retry applies it.
@@ -30,26 +44,38 @@ export async function applyReadTo(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
+  landed: string | undefined,
 ): Promise<void> {
   const rung = read.rung ?? "none";
   const extracted = storedExtraction(read.extracted);
   await applyExtraction(db, productId, extracted, rung);
   // The brand's own page names the product (design 364 §3).
-  await takeBrandName(db, productId, read.url, extracted.name);
+  if (landed !== undefined) {
+    await takeBrandName(db, productId, landed, extracted.name);
+  }
+  const brandId = String(
+    await firstColumnWhere(
+      db,
+      products,
+      products.brandId,
+      eq(products.id, productId),
+    ),
+  );
+  // Its trusted codes are the product's, so the next page carrying one
+  // finds it (rule 1).
+  const isBrandPage = await isBrandsPage(db, brandId, landed);
+  await mapCodes(
+    db,
+    brandId,
+    productId,
+    trustedCodes(extracted.codes ?? [], isBrandPage),
+  );
   // The read is its link's too (design 364 §2): read OK, and what its
   // offers said, so the link can be shown.
-  const brandId = await firstColumnWhere(
-    db,
-    products,
-    products.brandId,
-    eq(products.id, productId),
-  );
-  await recordLinkRead(
-    db,
-    { id: productId, brandId: String(brandId) },
-    read.url,
-    { ok: true, availability: extracted.availability },
-  );
+  await recordLinkRead(db, { id: productId, brandId }, read.url, {
+    ok: true,
+    availability: extracted.availability,
+  });
   if (read.snapshotR2Key !== null) {
     await recordSnapshot(db, {
       productId,
@@ -59,6 +85,21 @@ export async function applyReadTo(
       fetchedAt: (read.claimedAt ?? read.createdAt) * 1000,
     });
   }
+}
+
+/**
+Whether a page that landed at `landed` is the brand's own: an unknown landing is not.
+*/
+async function isBrandsPage(
+  db: PrimaryCoreDb,
+  brandId: string,
+  landed: string | undefined,
+): Promise<boolean> {
+  const domain = domainOf(landed);
+  return (
+    domain !== undefined &&
+    isBrandDomain(domain, await brandDomainsOf(db, brandId))
+  );
 }
 
 /**
@@ -74,6 +115,7 @@ export async function applyIfOwed(
   db: PrimaryCoreDb,
   read: ReadRow,
   now: number,
+  landed: string | undefined,
 ): Promise<void> {
   const { productId, snapshotR2Key } = read;
   if (
@@ -82,7 +124,7 @@ export async function applyIfOwed(
     !isWithinDeadline(read.claimedAt, now)
   )
     return;
-  await applyUnlessRecorded(db, read, productId);
+  await applyUnlessRecorded(db, read, productId, landed);
   // The pieces saved while it ran take what has no default (390.2).
   await fillPiecesSavedSince(db, productId, read.claimedAt ?? read.createdAt);
 }
@@ -102,6 +144,7 @@ async function applyUnlessRecorded(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
+  landed: string | undefined,
 ): Promise<"applied" | "none"> {
   // `IS`, not `=`, so a read with no page needs no branch of its own: a
   // snapshot's key is never null, so `IS NULL` finds nothing and the read
@@ -118,7 +161,7 @@ async function applyUnlessRecorded(
   );
   if (recorded !== undefined) return "applied";
   if (!(await isReadsPick(db, productId, read.url))) return "none";
-  await applyReadTo(db, read, productId);
+  await applyReadTo(db, read, productId, landed);
   return "applied";
 }
 
@@ -159,5 +202,6 @@ export async function useReadOnSave(
   if (latest.status === "pending") {
     return latest.productId === productId ? "waiting" : "none";
   }
-  return applyUnlessRecorded(db, latest, productId);
+  // A save does not know where the read's page landed.
+  return applyUnlessRecorded(db, latest, productId, undefined);
 }

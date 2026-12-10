@@ -9,16 +9,22 @@ import {
   createOrGetProduct,
   getProductAttributeDefaultsBulk,
   getProductForDetail,
+  newRowsFor,
   productsForBrand,
   resolveProduct,
   searchBrands,
 } from "../../src/modules/products/service";
+import { withResolvedProduct } from "../../src/modules/closet/service";
+import { NEW_SHARED_ROWS_PER_RUNNER_PER_DAY } from "../../src/modules/ops/limits/rate-limit";
+import { garmentSchema } from "../../src/lib/contracts";
+import { addAccount } from "../feed/helpers";
 import {
   brandDomains,
   brands,
   productMatchDecisions,
   products,
   productSnapshots,
+  rateLimits,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { addProductLink } from "../../src/modules/products/links";
@@ -862,6 +868,51 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
       createdBy: newUlid(),
     });
     expect(product).toEqual(existing);
+  });
+});
+
+describe("newRowsFor asks for the name a save would use (design 364 §6)", () => {
+  it("counts no row for a model named with its brand in front", async () => {
+    const { brand } = await brandWithProduct("Rover Tee");
+    expect(await newRowsFor(db(), brand.name, `${brand.name} Rover Tee`)).toBe(
+      0,
+    );
+    expect(await newRowsFor(db(), brand.name, "Rover Tee | Shop")).toBe(0);
+    expect(await newRowsFor(db(), brand.name, "Rover Shorts")).toBe(1);
+  });
+
+  it("counts no row for a product made before names were cleaned", async () => {
+    const { brand, product } = await brandWithProduct("Rover Tee");
+    // A legacy row keeps the uncleaned identity it was made under.
+    await db()
+      .update(products)
+      .set({ normalizedName: normalizeIdentity(`${brand.name} Rover Tee`) })
+      .where(eq(products.id, product.id));
+    expect(await newRowsFor(db(), brand.name, `${brand.name} Rover Tee`)).toBe(
+      0,
+    );
+  });
+
+  it("links a product the runner names with its brand, at their day's count", async () => {
+    const { brand, product } = await brandWithProduct("Rover Tee");
+    const userId = newUlid();
+    await addAccount(userId, true);
+    await db().insert(rateLimits).values({
+      kind: "shared-row-runner",
+      subject: userId,
+      count: NEW_SHARED_ROWS_PER_RUNNER_PER_DAY,
+      windowStartedAt: nowSeconds(),
+    });
+    const garment = await withResolvedProduct(
+      db(),
+      garmentSchema.parse({
+        category: "top",
+        brand: brand.name,
+        name: `${brand.name} Rover Tee`,
+      }),
+      userId,
+    );
+    expect(garment.productId).toBe(product.id);
   });
 });
 

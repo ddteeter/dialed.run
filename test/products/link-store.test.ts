@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { brandDomains, productLinks, products } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -12,12 +12,14 @@ import {
   isReadsPick,
   linkRolesOf,
   MAX_LINKS_PER_PRODUCT,
+  pinLinkWhere,
   recordLinkRead,
 } from "../../src/modules/products/links";
 import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import { beforeNextWrite } from "../before-write-batch";
 
 function db() {
   return primaryCoreDb();
@@ -231,6 +233,67 @@ describe("product links: reads", () => {
     await addProductLink(client, two.product, "https://a.com/p", 1);
     await dropProductLink(client, one.product, "https://a.com/p");
     expect(await linksOf(two.product.id)).toHaveLength(1);
+  });
+});
+
+/**
+The Desk's pin of a link, as one statement that always lands.
+*/
+function pinOf(productId: string, url: string, now: number) {
+  const pin = pinLinkWhere(db(), productId, url, sql`1 = 1`, now);
+  if (pin === undefined) throw new Error(`no domain: ${url}`);
+  return pin;
+}
+
+describe("product links: a pick made stale (design 364 §2)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["a link it did not have", "https://desk.example/p"],
+    ["a link it had", "https://b.example/p"],
+  ])(
+    "leaves a Desk pin of %s that lands between the read and the write",
+    async (_, pinned) => {
+      const { product } = await productOfBrand();
+      const client = db();
+      await addProductLink(client, product, "https://a.example/p", 1);
+      await addProductLink(client, product, "https://b.example/p", 2);
+      expect(await sourceOf(product.id)).toBe("https://a.example/p");
+      // The Desk applies the link and sets `source_url` in one batch, after
+      // this follow read the links and before it writes its pick.
+      const desk = beforeNextWrite(() =>
+        client.batch([
+          client
+            .update(products)
+            .set({ sourceUrl: pinned })
+            .where(eq(products.id, product.id)),
+          pinOf(product.id, pinned, 3),
+        ]),
+      );
+      // No domain: nothing is kept, so the follow's write is the first.
+      const answer = await addProductLink(client, product, "not a link", 3);
+      expect(desk.fired()).toBe(true);
+      expect(answer).toBe(pinned);
+      expect(await sourceOf(product.id)).toBe(pinned);
+    },
+  );
+
+  it("follows a pin made since a link was last written", async () => {
+    const { product } = await productOfBrand();
+    const client = db();
+    await addProductLink(client, product, "https://a.example/p", 1);
+    await pinOf(product.id, "https://b.example/p", 100);
+    // A read stamped before the pin: the pin is still the links' last mark.
+    await recordLinkRead(
+      client,
+      product,
+      "https://a.example/p",
+      { ok: true },
+      50,
+    );
+    expect(await sourceOf(product.id)).toBe("https://b.example/p");
   });
 });
 

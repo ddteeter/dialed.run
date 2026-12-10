@@ -309,6 +309,11 @@ export function forgetMaker(db: Db, userId: string) {
  * model would make: the brand row if no brand normalizes the same, and
  * the product row if the brand has no product that normalizes the same.
  * Two reads on the identity indexes, and no write.
+ *
+ * **The model as the save would look it up** (design 364 §6): its cleaned
+ * name (`cleanName`), under which `resolveProduct` matches and makes, so
+ * "Janji Rover Tee" costs nothing where "Rover Tee" exists; and the name
+ * as given, which a product made before the cleaning still holds.
  */
 export async function newRowsFor(
   db: Db,
@@ -323,13 +328,16 @@ export async function newRowsFor(
   const productRow = productName === undefined ? 0 : 1;
   if (brand === undefined) return 1 + productRow;
   if (productName === undefined) return 0;
-  const normalizedName = normalizeIdentity(productName);
+  const names = [
+    normalizeIdentity(cleanName(productName, brand.name)),
+    normalizeIdentity(productName),
+  ] as const;
   const product = await firstRowWhere(
     db,
     products,
     and(
       eq(products.brandId, brand.id),
-      eq(products.normalizedName, normalizedName),
+      inArray(products.normalizedName, names),
     ),
   );
   return product === undefined ? 1 : 0;

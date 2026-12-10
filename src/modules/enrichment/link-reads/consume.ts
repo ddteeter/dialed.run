@@ -25,6 +25,12 @@ interface Page {
   html: string;
   url: string;
   /**
+   * Where the fetch landed, or undefined for a page read back from R2,
+   * whose landing is not kept: an unknown landing is no brand's page
+   * (`matchPage`, `applyReadTo`).
+   */
+  landed: string | undefined;
+  /**
   Where it is kept, which the finished read names with what it found.
   */
   key: string;
@@ -65,7 +71,8 @@ export async function processReadJob(
   );
   if (row?.status === "done") {
     // A redelivery: the apply after `done` threw, or this is a duplicate.
-    await applyIfOwed(deps.db, row, nowSeconds());
+    // Its landing is not kept, so it is no brand's page.
+    await applyIfOwed(deps.db, row, nowSeconds(), undefined);
     return;
   }
   if (row?.status !== "pending") return;
@@ -100,7 +107,7 @@ async function pageFor(
   if (row.snapshotR2Key !== null) {
     const html = await readSnapshot(row.snapshotR2Key);
     if (html !== undefined) {
-      return { html, url: row.url, key: row.snapshotR2Key };
+      return { html, url: row.url, landed: undefined, key: row.snapshotR2Key };
     }
   }
   return (await canSpendPageFetch(deps.db))
@@ -128,7 +135,12 @@ async function fetchAndStore(
     .update(linkReads)
     .set({ snapshotR2Key: key })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
-  return { html: page.html, url: page.finalUrl, key };
+  return {
+    html: page.html,
+    url: page.finalUrl,
+    landed: page.finalUrl,
+    key,
+  };
 }
 
 /**
@@ -145,13 +157,15 @@ async function finishRead(
   const result = (deps.ladder ?? runLadder)(new URL(page.url), page.html);
   const rung = await rungAfterModel(deps.model, result, page);
   // An existing product the page is, unless a save named one while it ran
-  // (design 364 §5): F then fills from that product, a catalogue hit.
+  // (design 364 §5): F then fills from that product, a catalogue hit. The
+  // decision's id is the claim's, so a redelivery logs it once, and a read
+  // claimed again after it failed logs its own.
   const matched =
     row.productId === null
       ? await matchPage(deps.db, {
-          url: row.url,
-          landed: page.url,
+          landed: page.landed,
           extracted: result.extracted,
+          decisionId: `${row.id}.${String(row.claimedAt)}`,
         })
       : undefined;
   const [done] = await deps.db
@@ -170,7 +184,9 @@ async function finishRead(
     })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")))
     .returning();
-  if (done !== undefined) await applyIfOwed(deps.db, done, nowSeconds());
+  if (done !== undefined) {
+    await applyIfOwed(deps.db, done, nowSeconds(), page.landed);
+  }
 }
 
 /**

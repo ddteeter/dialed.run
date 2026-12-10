@@ -9,18 +9,23 @@ import {
 } from "../ops/gave-up";
 import { productLinks, products, productSnapshots } from "../../db/schema-core";
 import type { PrimaryCoreDb } from "../../env";
+import type { ExtractedProduct } from "../../lib/contracts";
+import { domainOf } from "../../lib/domain";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { consumeEach } from "../../lib/sql/queue-batch";
 import { applyExtraction, type ApplyReport } from "../products";
 import {
+  brandDomainsOf,
   dropProductLink,
+  isBrandDomain,
   recordLinkRead,
   type ProductRef,
 } from "../products/links";
-import { takeBrandName } from "../products/matching";
+import { mapCodes, takeBrandName, trustedCodes } from "../products/matching";
 import { abandonedBefore } from "./abandon";
 import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
+import { rereadIfOwed } from "./enqueue";
 import { fetchProductPage } from "./fetch-page";
 import { isHomeLanding } from "./home-landing";
 import { runLadder, type LadderResult } from "./ladder";
@@ -71,7 +76,10 @@ type Db = DrizzleD1Database & { $client: D1Database };
  * **Only a `pending` row is work.** `requestEnrichment` flips the row to
  * `pending` before sending, so `pending` is the claim: a message for a
  * `done` product is a redelivery after success, and a message for a `none`
- * one was sent without the row having flipped. Both are acked and ignored.
+ * one was sent without the row having flipped. Both are acked, and nothing
+ * is read for them, but a `done` product whose `source_url` is a link it
+ * has never read is asked for once more (`rereadIfOwed`): a delivery that
+ * finished it and ended before asking leaves exactly that behind.
  *
  * **Which errors are terminal is the one judgement here.** A
  * `PageFetchError` is the page itself refusing — a 403 with no proxy, a
@@ -215,6 +223,7 @@ async function extractStored(
   productId: string,
   snapshot: { id: string; url: string },
   html: string,
+  link?: ReadLink,
 ): Promise<ApplyReport> {
   return extractFrom(
     deps,
@@ -222,16 +231,33 @@ async function extractStored(
     snapshot,
     html,
     runLadder(new URL(snapshot.url), html),
+    link,
   );
 }
 
 /**
+ * The product a job reads, and the link it read it from: `source_url` as
+ * the job found it, which is the `product_links` row the read is recorded
+ * on.
+ */
+interface ReadLink {
+  product: ProductRef;
+  url: string;
+}
+
+/**
  * Everything after the ladder: the model's turn, the recorded rung, the
- * write-back.
+ * brand's name, the read and the codes on the link, then the write-back.
  *
  * Takes the ladder's result rather than the page alone, because the fetch
  * path already has one — and running the ladder twice over the same
  * megabytes to avoid passing it would be a strange saving.
+ *
+ * **The write-back is last**, because it is what marks the product `done`
+ * and a redelivery of a `done` product reads nothing. Everything before it
+ * is safe to run twice (the rename, the link's read, the codes' insert),
+ * so a delivery that fails part-way leaves the product `pending` and the
+ * next one does it all again.
  */
 async function extractFrom(
   deps: EnrichmentDeps,
@@ -239,6 +265,7 @@ async function extractFrom(
   snapshot: { id: string; url: string },
   html: string,
   result: LadderResult,
+  link?: ReadLink,
 ): Promise<ApplyReport> {
   // The model runs last and only over a blank the deterministic rungs left
   // — see `model/rung.ts`. Unconfigured, it does not run at all and the
@@ -258,15 +285,41 @@ async function extractFrom(
     .update(productSnapshots)
     .set({ rung })
     .where(eq(productSnapshots.id, snapshot.id));
-  const report = await applyExtraction(
-    deps.db,
-    productId,
-    result.extracted,
-    rung,
-  );
   // The brand's own page names the product (design 364 §3).
   await takeBrandName(deps.db, productId, snapshot.url, result.extracted.name);
-  return report;
+  if (link !== undefined) {
+    await keepRead(deps.db, link, snapshot.url, result.extracted);
+  }
+  return applyExtraction(deps.db, productId, result.extracted, rung);
+}
+
+/**
+ * What a read found, on the link it read (design 364 §2), so a page that
+ * answered keeps its place in the link's roles; and the page's trusted
+ * codes mapped to the product (§4), so the next page carrying one finds
+ * it. A style number counts only from a page on the brand's own list,
+ * judged by where the page landed.
+ */
+async function keepRead(
+  db: PrimaryCoreDb,
+  link: ReadLink,
+  landedUrl: string,
+  extracted: ExtractedProduct,
+): Promise<void> {
+  const { product } = link;
+  await recordLinkRead(db, product, link.url, {
+    ok: true,
+    availability: extracted.availability,
+  });
+  const domains = await brandDomainsOf(db, product.brandId);
+  const domain = domainOf(landedUrl);
+  const isBrandPage = domain !== undefined && isBrandDomain(domain, domains);
+  await mapCodes(
+    db,
+    product.brandId,
+    product.id,
+    trustedCodes(extracted.codes ?? [], isBrandPage),
+  );
 }
 
 /**
@@ -329,13 +382,8 @@ async function fetchAndExtract(
     { id, url: page.finalUrl },
     page.html,
     result,
+    { product, url: sourceUrl },
   );
-  // What the read found, on the link it read (design 364 §2): its roles
-  // read it, so a page that answered keeps its place.
-  await recordLinkRead(deps.db, product, sourceUrl, {
-    ok: true,
-    availability: result.extracted.availability,
-  });
   return undefined;
 }
 
@@ -379,10 +427,15 @@ async function fetchAndStore(
  * No page fetched before the one the product reads was added (design 364
  * §3): a re-read of a brand's link that the sweep re-sends, with no
  * `askedAt`, must not read the retailer's page stored an hour before.
+ *
+ * **From the second after it was added.** `first_seen_at` is in seconds,
+ * rounded down, and a snapshot's `fetched_at` in milliseconds, so a page
+ * stored in the same second could be from before the link or after it.
+ * Such a page is fetched again rather than trusted.
  */
 function fetchedSinceAdded(db: Db, productId: string, sourceUrl: string) {
   const addedMs = db
-    .select({ ms: sql<number>`${productLinks.firstSeenAt} * 1000` })
+    .select({ ms: sql<number>`(${productLinks.firstSeenAt} + 1) * 1000` })
     .from(productLinks)
     .where(
       and(
@@ -417,7 +470,10 @@ async function extractPending(
     const stored = await readSnapshot(recent.r2Key);
     if (stored !== undefined) {
       if (await isModelCallSpent(deps.db, deps.model)) return "deferred";
-      await extractStored(deps, productId, recent, stored);
+      await extractStored(deps, productId, recent, stored, {
+        product,
+        url: sourceUrl,
+      });
       return undefined;
     }
   }
@@ -436,6 +492,10 @@ async function processEnrichJob(
     products,
     eq(products.id, productId),
   );
+  if (row?.extractionStatus === "done") {
+    await rereadIfOwed(deps.db, productId, deps.captureException);
+    return;
+  }
   if (row?.extractionStatus !== "pending") return;
 
   try {
@@ -473,6 +533,13 @@ async function processEnrichJob(
       .set({ extractionError: sql`NULL`, extractionTries: sql`NULL` })
       .where(eq(products.id, productId)),
   ]);
+  // A save that added the brand's link while this read the retailer's
+  // moved `source_url` to it, and could not ask for its read: the product
+  // was `pending` then. The brand's page is read now (design 364 §3). Only
+  // after the product is `done`, which is what the claim takes; a delivery
+  // that ends before it is redelivered, finds the product `done` and asks
+  // above.
+  await rereadIfOwed(deps.db, productId, deps.captureException);
 }
 
 export async function handleEnrichmentBatch(

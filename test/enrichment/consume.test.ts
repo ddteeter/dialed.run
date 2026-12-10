@@ -9,6 +9,7 @@ import {
   linkLandings,
   linkReads,
   products,
+  productCodes,
   productSnapshots,
   productLinks,
 } from "../../src/db/schema-core";
@@ -34,7 +35,10 @@ import {
 import { MAX_OPEN_TAGS } from "../../src/modules/enrichment/html";
 import { pageFailureReason } from "../../src/modules/enrichment/bounds";
 import { UnreadableAnswerError } from "../../src/modules/enrichment/model/chat-completions";
-import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
+import {
+  type EnrichmentMessage,
+  enrichmentMessageSchema,
+} from "../../src/modules/enrichment/queue-messages";
 import {
   requestEnrichment,
   retryFailedEnrichment,
@@ -54,6 +58,11 @@ import { reportException } from "../../src/modules/ops/sentry/sentry";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { gaveUpRow } from "../gave-up-rows";
 import { batchOf, fakeMessage, type SpiedMessage } from "../queue-fakes";
+
+// What a queue's `send` resolves with; the tests only watch that it was called.
+const SENT: QueueSendResponse = {
+  metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+};
 
 /**
  * The consumer against a real D1 and a real R2, with only the network
@@ -265,6 +274,64 @@ function jobFor(productId: string, id = "m1") {
   return fakeMessage(id, { type: "enrich", productId });
 }
 
+/**
+A page whose offers say it is out of stock.
+*/
+const OUT_OF_STOCK_PAGE = `<html><head><script type="application/ld+json">${JSON.stringify(
+  {
+    "@type": "Product",
+    name: "Tee",
+    offers: { availability: "https://schema.org/OutOfStock" },
+  },
+)}</script></head><body>${COMPOSITION}</body></html>`;
+
+/**
+ * A domain on a new brand's own list, and that brand: a page there is the
+ * brand's (design 364 §3).
+ */
+async function listedBrand(): Promise<{ brandId: string; domain: string }> {
+  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  return { brandId: brand.id, domain: await listedDomainOf(brand.id) };
+}
+
+/**
+A new domain put on a brand's own list.
+*/
+async function listedDomainOf(brandId: string): Promise<string> {
+  const domain = `${newUlid().toLowerCase()}.example`;
+  await db()
+    .insert(brandDomains)
+    .values({ domain, brandId, addedBy: "test", createdAt: 1 });
+  return domain;
+}
+
+/**
+ * A pending product whose source is a page on its brand's own site,
+ * known by that page from the start as `pendingProduct`'s is.
+ */
+async function pendingOnBrandSite(): Promise<{
+  productId: string;
+  domain: string;
+}> {
+  const client = db();
+  const { brandId, domain } = await listedBrand();
+  const product = await createOrGetProduct(client, {
+    brandId,
+    name: "Merino Tee LS",
+    sourceUrl: `https://${domain}/products/tee`,
+    createdBy: newUlid(),
+  });
+  await client
+    .update(products)
+    .set({ extractionStatus: "pending" })
+    .where(eq(products.id, product.id));
+  await client
+    .update(productLinks)
+    .set({ firstSeenAt: 1 })
+    .where(eq(productLinks.productId, product.id));
+  return { productId: product.id, domain };
+}
+
 describe("handleEnrichmentBatch: the happy path", () => {
   it("fetches, snapshots, extracts and writes back, then acks", async () => {
     const productId = await pendingProduct();
@@ -298,46 +365,24 @@ describe("handleEnrichmentBatch: the happy path", () => {
   });
 
   it("names the product as the brand's own page does (design 364 §3)", async () => {
-    const client = db();
-    const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
-    const domain = `${newUlid().toLowerCase()}.example`;
-    await client
-      .insert(brandDomains)
-      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
-    const product = await createOrGetProduct(client, {
-      brandId: brand.id,
-      name: "Merino Tee LS",
-      sourceUrl: `https://${domain}/products/tee`,
-      createdBy: newUlid(),
-    });
-    await client
-      .update(products)
-      .set({ extractionStatus: "pending" })
-      .where(eq(products.id, product.id));
+    const { productId } = await pendingOnBrandSite();
 
     await handleEnrichmentBatch(
-      batchOf("dialed-enrichment", [jobFor(product.id)]),
+      batchOf("dialed-enrichment", [jobFor(productId)]),
       depsWith(serving(PAGE)),
     );
 
-    const row = await rowOf(product.id);
+    const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("done");
     expect(row.name).toBe("Repeat Merino Tech Tee");
   });
 
   it("keeps what the page's offers said of stock on the link it read", async () => {
     const productId = await pendingProduct();
-    const page = `<html><head><script type="application/ld+json">${JSON.stringify(
-      {
-        "@type": "Product",
-        name: "Tee",
-        offers: { availability: "https://schema.org/OutOfStock" },
-      },
-    )}</script></head><body>${COMPOSITION}</body></html>`;
 
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
-      depsWith(serving(page)),
+      depsWith(serving(OUT_OF_STOCK_PAGE)),
     );
 
     const link = await linkOf(productId);
@@ -614,8 +659,14 @@ describe("handleEnrichmentBatch: rows that are not work", () => {
     // `done` is a redelivery after success; `none` is a message sent
     // without the row having flipped. Neither is work.
     const fetchImpl = serving(PAGE);
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send").mockResolvedValue(SENT);
     for (const extractionStatus of ["done", "none"] as const) {
       const productId = await pendingProduct({ extractionStatus });
+      // Its page read, so nothing about it is owed (design 364 §3).
+      await db()
+        .update(productLinks)
+        .set({ lastReadAt: 1, readOk: true })
+        .where(eq(productLinks.productId, productId));
       const message = jobFor(productId);
       await handleEnrichmentBatch(
         batchOf("dialed-enrichment", [message]),
@@ -625,6 +676,8 @@ describe("handleEnrichmentBatch: rows that are not work", () => {
       expect(await statusOf(productId)).toBe(extractionStatus);
     }
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    send.mockRestore();
   });
 
   it("reuses a snapshot from inside the window — half an hour is recent", async () => {
@@ -2062,13 +2115,26 @@ async function storedPage(
   rung: "none" | "text",
   html = PAGE,
 ): Promise<void> {
-  const fetchedAt = Date.now() - ageMs;
+  await storedPageAt(productId, Date.now() - ageMs, rung, html);
+}
+
+/**
+ * A snapshot of `html` in R2 and its row, fetched at `fetchedAt` (epoch
+ * ms) from `url` and recorded with `rung`.
+ */
+async function storedPageAt(
+  productId: string,
+  fetchedAt: number,
+  rung: "none" | "text",
+  html = PAGE,
+  url = URL_UNDER_TEST,
+): Promise<void> {
   const r2Key = `products/${productId}/snapshot-${String(fetchedAt)}.html`;
   await env.MEDIA.put(r2Key, html);
   await db().insert(productSnapshots).values({
     id: newUlid(),
     productId,
-    url: URL_UNDER_TEST,
+    url,
     r2Key,
     rung,
     fetchedAt,
@@ -2403,6 +2469,259 @@ describe("reextract over a stored page the ladder refuses", () => {
 
     await expect(reextract(deps, productId)).rejects.toThrow(
       new Error("upstream"),
+    );
+  });
+});
+
+/**
+ * A page that carries a GTIN and a style number: a valid EAN-13, which the
+ * ladder keeps as 14 digits, and a SKU, which it keeps in upper case.
+ */
+const CODED_PAGE = `<html><head>
+<script type="application/ld+json">{"@type":"Product","name":"Repeat Merino Tech Tee","gtin13":"4006381333931","sku":"rmt-01"}</script>
+</head><body><p>Built for cold mornings.</p></body></html>`;
+
+const CODED_GTIN = "04006381333931";
+
+async function codesOf(productId: string) {
+  const rows = await db()
+    .select()
+    .from(productCodes)
+    .where(eq(productCodes.productId, productId));
+  return rows.map(({ kind, code }) => ({ kind, code })).toSorted(byKind);
+}
+
+function byKind(a: { kind: string }, b: { kind: string }): number {
+  return a.kind.localeCompare(b.kind);
+}
+
+describe("handleEnrichmentBatch: the page's codes (design 364 §4)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("maps a GTIN from a retailer's page, and not its SKU", async () => {
+    const productId = await pendingProduct();
+
+    await consumeWith(productId, depsWith(serving(CODED_PAGE)));
+
+    expect(await codesOf(productId)).toEqual([
+      { kind: "gtin", code: CODED_GTIN },
+    ]);
+  });
+
+  it("maps the SKU too from a page on the brand's own list", async () => {
+    const { productId } = await pendingOnBrandSite();
+
+    await consumeWith(productId, depsWith(serving(CODED_PAGE)));
+
+    expect(await codesOf(productId)).toEqual([
+      { kind: "gtin", code: CODED_GTIN },
+      { kind: "sku", code: "RMT-01" },
+    ]);
+    const [row] = await db()
+      .select()
+      .from(productCodes)
+      .where(eq(productCodes.productId, productId));
+    const { brandId } = await rowOf(productId);
+    expect(row?.brandId).toBe(brandId);
+  });
+
+  it("trusts no style number from a stored page whose address is not https", async () => {
+    const { productId, domain } = await pendingOnBrandSite();
+    await storedPageAt(
+      productId,
+      Date.now() - 1000,
+      "none",
+      CODED_PAGE,
+      `http://${domain}/products/tee`,
+    );
+    const fetchImpl = serving(CODED_PAGE);
+
+    await consumeWith(productId, depsWith(fetchImpl));
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await statusOf(productId)).toBe("done");
+    expect(await codesOf(productId)).toEqual([
+      { kind: "gtin", code: CODED_GTIN },
+    ]);
+  });
+});
+
+describe("handleEnrichmentBatch: a stored page's read is the link's", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("records the read on the link it read, with the page's stock, and fetches nothing", async () => {
+    const productId = await pendingProduct();
+    await storedPage(productId, TWO_HOURS_MS, "none", OUT_OF_STOCK_PAGE);
+    const fetchImpl = serving(PAGE);
+
+    await consumeWith(productId, depsWith(fetchImpl));
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await statusOf(productId)).toBe("done");
+    const link = await linkOf(productId);
+    expect(link?.readOk).toBe(true);
+    expect(link?.lastReadAt).toBeGreaterThan(0);
+    expect(link?.availability).toBe("out_of_stock");
+  });
+});
+
+describe("handleEnrichmentBatch: a page stored in the second its link was added", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  const ADDED = nowSeconds() - 30;
+
+  async function linkAddedAt(productId: string): Promise<void> {
+    await db()
+      .update(productLinks)
+      .set({ firstSeenAt: ADDED })
+      .where(eq(productLinks.productId, productId));
+  }
+
+  it("fetches again rather than trust a page from that second", async () => {
+    const productId = await pendingProduct();
+    await linkAddedAt(productId);
+    await storedPageAt(productId, ADDED * 1000 + 999, "text");
+    const fetchImpl = serving(PAGE);
+
+    // The sweep's send: no askedAt.
+    await consumeSent([{ type: "enrich", productId }], depsWith(fetchImpl));
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses a page stored from the second after", async () => {
+    const productId = await pendingProduct();
+    await linkAddedAt(productId);
+    await storedPageAt(productId, (ADDED + 1) * 1000, "text");
+    const fetchImpl = serving(PAGE);
+
+    await consumeSent([{ type: "enrich", productId }], depsWith(fetchImpl));
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await statusOf(productId)).toBe("done");
+  });
+});
+
+describe("handleEnrichmentBatch: the product is done last", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  afterEach(async () => {
+    await db().run(sql`DROP TRIGGER IF EXISTS refuse_product_codes`);
+  });
+
+  it("leaves the product pending when mapping its codes fails, and a redelivery finishes the rest", async () => {
+    const { productId } = await pendingOnBrandSite();
+    await db().run(
+      sql.raw(
+        `CREATE TRIGGER refuse_product_codes BEFORE INSERT ON product_codes WHEN NEW.product_id = '${productId}' BEGIN SELECT RAISE(ABORT, 'codes refused'); END`,
+      ),
+    );
+    const fetchImpl = serving(CODED_PAGE);
+    const first = jobFor(productId);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [first]),
+      depsWith(fetchImpl),
+    );
+
+    expect(first.retry).toHaveBeenCalledTimes(1);
+    expect(await statusOf(productId)).toBe("pending");
+
+    await db().run(sql`DROP TRIGGER refuse_product_codes`);
+    const again = jobFor(productId, "m2");
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [again]),
+      depsWith(fetchImpl),
+    );
+
+    expect(again.ack).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const row = await rowOf(productId);
+    expect(row.extractionStatus).toBe("done");
+    expect(row.name).toBe("Repeat Merino Tech Tee");
+    expect(await codesOf(productId)).toHaveLength(2);
+    const link = await linkOf(productId, String(row.sourceUrl));
+    expect(link?.readOk).toBe(true);
+  });
+});
+
+describe("handleEnrichmentBatch: a brand's link added while a retailer's page is read (design 364 §3)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads the brand's page once the retailer's read is done", async () => {
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send").mockResolvedValue(SENT);
+    const productId = await pendingProduct();
+    const { brandId } = await rowOf(productId);
+    const brandPage = `https://${await listedDomainOf(brandId)}/products/tee`;
+    // The save lands while the retailer's page is on its way.
+    const fetchImpl = vi.fn<typeof fetch>(async () => {
+      await addProductLink(db(), { id: productId, brandId }, brandPage);
+      return new Response(PAGE);
+    });
+
+    await consumeWith(productId, depsWith(fetchImpl));
+
+    const row = await rowOf(productId);
+    expect(row.sourceUrl).toBe(brandPage);
+    expect(row.extractionStatus).toBe("pending");
+    const retailer = await linkOf(productId);
+    expect(retailer?.readOk).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "enrich", productId }),
+    );
+
+    await consumeSent(
+      send.mock.calls.map(([job]) => enrichmentMessageSchema.parse(job)),
+      depsWith(fetchImpl),
+    );
+
+    expect(fetchImpl.mock.calls.map(([input]) => urlOf(input))).toEqual([
+      URL_UNDER_TEST,
+      brandPage,
+    ]);
+    expect(await statusOf(productId)).toBe("done");
+    const brandLink = await linkOf(productId, brandPage);
+    expect(brandLink?.readOk).toBe(true);
+    const renamed = await rowOf(productId);
+    expect(renamed.name).toBe("Repeat Merino Tech Tee");
+    // Read once: nothing more is owed.
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for it on a redelivery that finds the product done and its page unread", async () => {
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send").mockResolvedValue(SENT);
+    const productId = await pendingProduct({ extractionStatus: "done" });
+    const { brandId } = await rowOf(productId);
+    const brandPage = `https://${await listedDomainOf(brandId)}/products/tee`;
+    await addProductLink(db(), { id: productId, brandId }, brandPage);
+    const fetchImpl = serving(PAGE);
+    const message = jobFor(productId);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [message]),
+      depsWith(fetchImpl),
+    );
+
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await statusOf(productId)).toBe("pending");
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "enrich", productId }),
     );
   });
 });

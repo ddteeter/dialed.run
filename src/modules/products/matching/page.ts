@@ -1,19 +1,27 @@
 import type { PrimaryCoreDb } from "../../../env";
 import type { ExtractedProduct } from "../../../lib/contracts";
 import { domainOf } from "../../../lib/domain";
-import { addProductLink, brandOfDomain, recordLinkRead } from "../links";
+import { brandOfDomain } from "../links";
 import { brandNamed } from "./brands";
-import { mapCodes, trustedCodes } from "./codes";
 import { matchProduct, type MatchDeps } from "./decide";
 
 /**
- * A pasted link's read, after the ladder: the link as pasted, the page it
- * landed on, and what the page said.
+ * A pasted link's read, after the ladder: the page it landed on, what the
+ * page said, and the id its decision is logged under.
  */
 export interface PageRead {
-  url: string;
-  landed: string;
+  /**
+   * The page's landed address, or undefined when it is not known (a read
+   * resumed from its stored page): an unknown landing is no brand's page,
+   * so only its GTINs are trusted and its brand is the one it names.
+   */
+  landed: string | undefined;
   extracted: ExtractedProduct;
+  /**
+   * The decision row's id, made from the read's (`MatchDeps.decisionId`),
+   * so a redelivered read logs its decision once.
+   */
+  decisionId: string;
 }
 
 /**
@@ -28,10 +36,14 @@ const READ_MATCH: MatchDeps = {
 };
 
 /**
- * The existing product a read page is, if any (design 364 §5), made the
- * page's: its link added, its trusted codes mapped, and what the read
- * found recorded on the link. Undefined for new, or for a brand nobody has
- * typed yet: a shop's page never adds a brand.
+ * The existing product a read page is, if any (design 364 §5). Undefined
+ * for new, or for a brand nobody has typed yet: a shop's page never adds
+ * a brand.
+ *
+ * **It changes no product**: the decision is logged, and nothing else is
+ * written. A paste is not a save, and its runner may not be confirmed, so
+ * the page becomes the product's link, and its codes the product's, only
+ * when a save names the product (`resolveProduct`, `applyReadTo`).
  *
  * **A domain on a brand's list makes the brand**, whatever the page's
  * `brand` says, and only then are its style numbers trusted.
@@ -51,8 +63,6 @@ export async function matchPage(
       ? undefined
       : await brandNamed(db, extracted.brand));
   if (brand === undefined) return;
-  const isBrandPage = listed !== undefined;
-  const codes = extracted.codes ?? [];
   const { product } = await matchProduct(
     db,
     {
@@ -60,20 +70,13 @@ export async function matchPage(
       brandName: brand.name,
       name: extracted.name ?? "",
       domain,
-      isBrandPage,
+      isBrandPage: listed !== undefined,
       categoryHint: extracted.categoryHint,
       type: extracted.type,
       composition: extracted.fabricComposition?.verbatim,
-      codes,
+      codes: extracted.codes ?? [],
     },
-    deps,
+    { ...deps, decisionId: page.decisionId },
   );
-  if (product === undefined) return;
-  await addProductLink(db, product, page.url);
-  await mapCodes(db, brand.id, product.id, trustedCodes(codes, isBrandPage));
-  await recordLinkRead(db, product, page.url, {
-    ok: true,
-    availability: extracted.availability,
-  });
   return product;
 }

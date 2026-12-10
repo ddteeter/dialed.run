@@ -48,13 +48,33 @@ describe("cleanName (design 364 §6)", () => {
     ["Men’s — Janji Rover Tee", "Janji", "Men’s Rover Tee"],
     ["Unisex | Rover Tee", undefined, "Unisex Rover Tee"],
     ["Kids' | Rover Tee | Shop", "Janji", "Kids' Rover Tee"],
-    ["Rover Tee | Men's", "Janji", "Rover Tee"],
   ])(
     "keeps a gender a shop leads with, in front: %j (brand %j) to %j",
     (name, brand, cleaned) => {
       expect(cleanName(name, brand)).toBe(cleaned);
     },
   );
+
+  it.each([
+    ["Rover Tee | Men's", "Janji", "Men's Rover Tee"],
+    ["Rover Tee | Men's | Shop", "Janji", "Men's Rover Tee"],
+    ["Janji Rover Tee – Women's", "Janji", "Women's Rover Tee"],
+    ["Rover Tee |  Unisex", undefined, "Unisex Rover Tee"],
+    ["Rover Tee  | Kids' — Shop", "Janji", "Kids' Rover Tee"],
+  ])(
+    "keeps a gender a shop puts last, in front: %j (brand %j) to %j",
+    (name, brand, cleaned) => {
+      expect(cleanName(name, brand)).toBe(cleaned);
+    },
+  );
+
+  it("keeps men's and women's cuts apart (owner, 2026-12-10)", () => {
+    const mens = cleanName("Rover Tee | Men's | Shop", "Janji");
+    const womens = cleanName("Rover Tee | Women's | Shop", "Janji");
+    expect(mens).toBe("Men's Rover Tee");
+    expect(womens).toBe("Women's Rover Tee");
+    expect(mens).not.toBe(womens);
+  });
 
   it.each([
     ["Men's Rover | Janji", "Men's Rover"],

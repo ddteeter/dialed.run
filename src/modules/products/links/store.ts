@@ -13,6 +13,7 @@ import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
+import { orSqlNull } from "../../../lib/sql/sql-null";
 import { domainAndParents, linkRoles, type LinkRoles } from "./roles";
 import { urlKey } from "./url-key";
 
@@ -113,7 +114,10 @@ export function pinLinkWhere(
     .select(rowWhere(productLinks, row, onlyIf))
     .onConflictDoUpdate({
       target: [productLinks.productId, productLinks.urlKey],
-      set: { pinnedAt: now },
+      // The link as the Desk wrote it: one page's key can hold another
+      // link (`?id=new` for `?id=old`), and a shop may name its product in
+      // the query. The domain is the key's own host, so it cannot differ.
+      set: { url, pinnedAt: now },
     });
 }
 
@@ -163,6 +167,11 @@ export async function linkRolesOf(
   db: ReadDb,
   product: ProductRef,
 ): Promise<LinkRoles<ProductLinkRow>> {
+  const { links, domains } = await linksOf(db, product);
+  return linkRoles(links, domains);
+}
+
+async function linksOf(db: ReadDb, product: ProductRef) {
   const [links, domains] = await db.batch([
     db
       .select()
@@ -170,7 +179,7 @@ export async function linkRolesOf(
       .where(eq(productLinks.productId, product.id)),
     domainsOfBrand(db, product.brandId),
   ]);
-  return linkRoles(links, new Set(domains.map((row) => row.domain)));
+  return { links, domains: new Set(domains.map((row) => row.domain)) };
 }
 
 /**
@@ -250,18 +259,50 @@ export async function brandOfDomain(
  * and what it now holds returned. Expand→contract (design 364, owner
  * call 3): while the column lives, it says what a Worker that knows only
  * it should read.
+ *
+ * **Only from the links it read.** The pick is made in code, between the
+ * read and this write, and a link written in that gap (a Desk pin, which
+ * sets `source_url` itself, another save, a read) would be undone by a
+ * stale pick. So `source_url` takes the pick only while the product's
+ * links are as read (`linksUnchanged`), and is otherwise left as it is:
+ * that later link write runs its own `followReads` after it, from links
+ * that include it, so leaving it is the right answer, not a lost one. A
+ * `CASE` rather than a WHERE, so the answer is still what the row holds.
  */
 async function followReads(
   db: PrimaryCoreDb,
   product: ProductRef,
 ): Promise<string | null | undefined> {
-  const { reads } = await linkRolesOf(db, product);
+  const { links, domains } = await linksOf(db, product);
+  const { reads } = linkRoles(links, domains);
   const [row] = await db
     .update(products)
-    .set({ sourceUrl: reads?.url ?? sql`NULL` })
+    .set({
+      sourceUrl: sql`case when ${linksUnchanged(product.id, links)} then ${orSqlNull(reads?.url)} else ${products.sourceUrl} end`,
+    })
     .where(eq(products.id, product.id))
     .returning({ sourceUrl: products.sourceUrl });
   return row?.sourceUrl;
+}
+
+/**
+ * Whether a product's links are still those read: as many, and none
+ * touched since. Every link write leaves a mark a later one can see: an
+ * insert is a row and a `first_seen_at`, a read a `last_read_at`, a pin a
+ * `pinned_at`, a drop one row fewer. Two writes in one second can hide
+ * each other, which costs a stale pick until the product's next link
+ * write.
+ */
+function linksUnchanged(
+  productId: string,
+  links: readonly ProductLinkRow[],
+): SQL {
+  const touched = Math.max(0, ...links.map((link) => lastTouched(link)));
+  return sql`(select count(*), coalesce(max(max(${productLinks.firstSeenAt}, coalesce(${productLinks.lastReadAt}, 0), coalesce(${productLinks.pinnedAt}, 0))), 0) from ${productLinks} where ${productLinks.productId} = ${productId}) = (${links.length}, ${touched})`;
+}
+
+function lastTouched(link: ProductLinkRow): number {
+  return Math.max(link.firstSeenAt, link.lastReadAt ?? 0, link.pinnedAt ?? 0);
 }
 
 function ofProductPage(productId: string, url: string) {

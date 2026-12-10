@@ -72,6 +72,12 @@ export interface MatchDeps {
 The longest the model may take: 3 s on a save (owner, call 7).
 */
   timeoutMs: number;
+  /**
+   * The decision row's id, for a decision made again on a redelivery: a
+   * read's is made from the read's id, so the log keeps one row a read
+   * (law 1). Undefined is a fresh id, a save's.
+   */
+  decisionId?: string | undefined;
 }
 
 type ProductRow = typeof products.$inferSelect;
@@ -107,21 +113,25 @@ export async function matchProduct(
   deps: MatchDeps,
 ): Promise<MatchDecision> {
   const outcome = await decide(db, facts, deps);
-  await db.insert(productMatchDecisions).values({
-    id: newUlid(),
-    createdAt: nowSeconds(),
-    brandId: facts.brandId,
-    path: deps.path,
-    facts: JSON.stringify(facts),
-    candidates: JSON.stringify(outcome.candidates),
-    rule: outcome.rule,
-    model: outcome.model,
-    probability: outcome.probability,
-    threshold: outcome.threshold,
-    productId: outcome.product?.id,
-    tokens: outcome.tokens,
-    error: outcome.error,
-  });
+  await db
+    .insert(productMatchDecisions)
+    .values({
+      id: deps.decisionId ?? newUlid(),
+      createdAt: nowSeconds(),
+      brandId: facts.brandId,
+      path: deps.path,
+      facts: JSON.stringify(facts),
+      candidates: JSON.stringify(outcome.candidates),
+      rule: outcome.rule,
+      model: outcome.model,
+      probability: outcome.probability,
+      threshold: outcome.threshold,
+      productId: outcome.product?.id,
+      tokens: outcome.tokens,
+      error: outcome.error,
+    })
+    // A redelivery's decision is logged already: the first one stands.
+    .onConflictDoNothing();
   return { rule: outcome.rule, product: outcome.product };
 }
 
@@ -136,7 +146,9 @@ async function decide(
     return { rule: "code", product: byCode, candidates: [] };
   }
   const name = cleanName(facts.name, facts.brandName);
-  const byName = await productNamed(db, facts.brandId, name);
+  const byName =
+    (await productNamed(db, facts.brandId, name)) ??
+    (await productNamed(db, facts.brandId, facts.name));
   if (byName !== undefined) {
     return { rule: "exact", product: byName, candidates: [] };
   }
@@ -148,8 +160,11 @@ async function decide(
 }
 
 /**
-The product whose identity the cleaned name is (rule 2, D-30).
-*/
+ * The product whose identity the name is (rule 2, D-30): asked of the
+ * cleaned name, then of the name as given, which is how a product made
+ * before names were cleaned is stored ("janji rover tee"). Selecting it
+ * from the catalogue then finds it rather than making a second.
+ */
 async function productNamed(
   db: PrimaryCoreDb,
   brandId: string,

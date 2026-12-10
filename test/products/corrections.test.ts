@@ -967,6 +967,33 @@ describe("Apply (R48·130)", () => {
     expect(link?.pinnedAt).toBeGreaterThan(100);
   });
 
+  it("corrects a link to another one of the same page, and keeps it (design 364 §2)", async () => {
+    const { productId, brandId } = await product();
+    const ref = { id: productId, brandId };
+    await addProductLink(core(), ref, "https://shop.example/item?id=old", 100);
+    const corrected = "https://shop.example/item?id=new";
+    const ada = await owner(productId);
+    await file(ada, productId, "link", corrected);
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value: corrected },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const [link, ...rest] = await linksOf(productId);
+    expect(rest).toEqual([]);
+    expect(link).toMatchObject({
+      url: corrected,
+      domain: "shop.example",
+      firstSeenAt: 100,
+    });
+    expect(link?.pinnedAt).toBeGreaterThan(100);
+    // The product's next link write follows the pin, not the old link.
+    await addProductLink(core(), ref, "https://other.example/item");
+    const after = await productRow(productId);
+    expect(after.sourceUrl).toBe(corrected);
+  });
+
   it("pins nothing for a correction to another field", async () => {
     const { productId } = await product();
     const ada = await owner(productId);

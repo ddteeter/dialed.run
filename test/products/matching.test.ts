@@ -2,13 +2,16 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  brandDomains,
   productCodes,
+  productLinks,
   productMatchDecisions,
   products,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import type { ProductCode } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
+import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";
 import {
   brandNamed,
@@ -96,6 +99,24 @@ async function logOf(brandId: string) {
     .select()
     .from(productMatchDecisions)
     .where(eq(productMatchDecisions.brandId, brandId));
+}
+
+async function productOf(productId: string) {
+  return db().select().from(products).where(eq(products.id, productId));
+}
+
+async function linksOf(productId: string) {
+  return db()
+    .select()
+    .from(productLinks)
+    .where(eq(productLinks.productId, productId));
+}
+
+async function codesOf(productId: string) {
+  return db()
+    .select({ kind: productCodes.kind, code: productCodes.code })
+    .from(productCodes)
+    .where(eq(productCodes.productId, productId));
 }
 
 describe("nearness and nearest", () => {
@@ -207,6 +228,29 @@ describe("matchProduct", () => {
       OFF,
     );
     expect(decision).toMatchObject({ rule: "exact", product: { id: ids[0] } });
+  });
+
+  it("finds a product stored under its name before names were cleaned", async () => {
+    const { brand, ids } = await brandWith("Bislett Pants");
+    const legacy = ids[0] ?? "";
+    const typed = `${brand.name} Rover Tee`;
+    // Stored as names were before cleaning: the brand's own word kept.
+    await db()
+      .update(products)
+      .set({ name: typed, normalizedName: normalizeIdentity(typed) })
+      .where(eq(products.id, legacy));
+    expect(await matchProduct(db(), factsFor(brand, typed), OFF)).toMatchObject(
+      { rule: "exact", product: { id: legacy } },
+    );
+    // A product under the cleaned name comes first.
+    const cleaned = await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      createdBy: newUlid(),
+    });
+    expect(await matchProduct(db(), factsFor(brand, typed), OFF)).toMatchObject(
+      { rule: "exact", product: { id: cleaned.id } },
+    );
   });
 
   it("is new without asking when nothing of the brand is near", async () => {
@@ -402,7 +446,7 @@ describe("matchProduct", () => {
     ).toEqual(["exact", "far"]);
     for (const row of rows) {
       expect(row.createdAt).toBeGreaterThanOrEqual(before);
-      expect(row.id).not.toBe("");
+      expect(row.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     }
   });
 });
@@ -419,16 +463,20 @@ describe("brandNamed", () => {
 });
 
 describe("matchPage", () => {
-  it("settles a page with no name by its code, and keeps its link", async () => {
+  const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
+  const sku: ProductCode = { kind: "sku", code: "RT-1" };
+
+  it("settles a page with no name by its code, and changes nothing of the product", async () => {
     const { brand, ids } = await brandWith("Rover Tee");
-    const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
-    await mapCodes(db(), brand.id, ids[0] ?? "", [gtin]);
+    const rover = ids[0] ?? "";
+    await mapCodes(db(), brand.id, rover, [gtin]);
+    const before = await productOf(rover);
     const matched = await matchPage(db(), {
-      url: "https://shop.example/rover",
       landed: "https://shop.example/rover?variant=1",
-      extracted: { brand: brand.name, codes: [gtin] },
+      extracted: { brand: brand.name, codes: [gtin, sku] },
+      decisionId: newUlid(),
     });
-    expect(matched?.id).toBe(ids[0]);
+    expect(matched?.id).toBe(rover);
     const [logged] = await logOf(brand.id);
     expect(logged).toMatchObject({ path: "read", rule: "code" });
     expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
@@ -436,15 +484,74 @@ describe("matchPage", () => {
       domain: "shop.example",
       isBrandPage: false,
     });
+    // A paste is not a save: no link, no code, no read on the product.
+    expect(await productOf(rover)).toEqual(before);
+    expect(await linksOf(rover)).toEqual([]);
+    expect(await codesOf(rover)).toEqual([{ kind: "gtin", code: gtin.code }]);
   });
 
   it("is nothing for a page that names no brand", async () => {
     expect(
       await matchPage(db(), {
-        url: "https://shop.example/rover",
         landed: "https://shop.example/rover",
         extracted: { name: "Rover Tee" },
+        decisionId: newUlid(),
       }),
     ).toBeUndefined();
+  });
+
+  it("trusts a page whose landing is not known as no brand's", async () => {
+    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+    const domain = `${newUlid().toLowerCase()}.example`;
+    await db()
+      .insert(brandDomains)
+      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
+    await mapCodes(db(), brand.id, ids[1] ?? "", [sku]);
+    const page = { name: "Rover Tee", codes: [sku] };
+    // Landed on the brand's list: its brand, and its style number trusted.
+    expect(
+      await matchPage(db(), {
+        landed: `https://${domain}/rover`,
+        extracted: page,
+        decisionId: newUlid(),
+      }),
+    ).toMatchObject({ id: ids[1] });
+    // Not known: no brand of its own naming, so nothing.
+    expect(
+      await matchPage(db(), {
+        landed: undefined,
+        extracted: page,
+        decisionId: newUlid(),
+      }),
+    ).toBeUndefined();
+    // Not known, its brand named: by name, the style number not trusted.
+    const unknown = await matchPage(db(), {
+      landed: undefined,
+      extracted: { ...page, brand: brand.name },
+      decisionId: newUlid(),
+    });
+    expect(unknown?.id).toBe(ids[0]);
+    const logged = await logOf(brand.id);
+    const facts = logged.map((row): unknown => JSON.parse(row.facts));
+    expect(facts).toContainEqual(
+      expect.objectContaining({ isBrandPage: false, name: "Rover Tee" }),
+    );
+    expect(facts).toContainEqual(
+      expect.objectContaining({ isBrandPage: true, domain }),
+    );
+  });
+
+  it("logs a read's decision once under its id, however often it is made", async () => {
+    const { brand, ids } = await brandWith("Rover Tee");
+    const decisionId = newUlid();
+    const read = {
+      landed: "https://shop.example/rover",
+      extracted: { brand: brand.name, name: "Rover Tee" },
+      decisionId,
+    };
+    expect(await matchPage(db(), read)).toMatchObject({ id: ids[0] });
+    expect(await matchPage(db(), read)).toMatchObject({ id: ids[0] });
+    const logged = await logOf(brand.id);
+    expect(logged.map((row) => row.id)).toEqual([decisionId]);
   });
 });

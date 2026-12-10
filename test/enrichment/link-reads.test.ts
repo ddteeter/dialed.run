@@ -202,7 +202,7 @@ async function consume(
 /**
 A link that 302s to `landing`, which serves the page.
 */
-function redirecting(link: string, landing: string) {
+function redirecting(link: string, landing: string, html = PAGE) {
   const impl: typeof fetch = (input) =>
     Promise.resolve(
       new Request(input).url === link
@@ -210,7 +210,7 @@ function redirecting(link: string, landing: string) {
             status: 302,
             headers: { location: landing },
           })
-        : new Response(PAGE),
+        : new Response(html),
     );
   return vi.fn(impl);
 }
@@ -1832,9 +1832,55 @@ async function brandWithProduct(name: string) {
   return { brand, product };
 }
 
+const GTIN = { kind: "gtin", code: "04006381333931" };
+const SKU = { kind: "sku", code: "RMT-1" };
+
+/**
+The brand's page of "Repeat Merino Tech Tee", with a GTIN and a style number.
+*/
+function brandPage(brand: string): string {
+  return pageOf(brand, "Repeat Merino Tech Tee", {
+    sku: "rmt-1",
+    gtin13: "4006381333931",
+  });
+}
+
+async function decisionsOf(brandId: string) {
+  return db()
+    .select()
+    .from(productMatchDecisions)
+    .where(eq(productMatchDecisions.brandId, brandId));
+}
+
+async function codesOf(productId: string) {
+  return db()
+    .select({ kind: productCodes.kind, code: productCodes.code })
+    .from(productCodes)
+    .where(eq(productCodes.productId, productId))
+    .orderBy(productCodes.kind);
+}
+
+/**
+A domain put on the brand's list, unique to the test.
+*/
+async function listedDomainOf(brandId: string): Promise<string> {
+  const domain = `${newUlid().toLowerCase()}.example`;
+  await db()
+    .insert(brandDomains)
+    .values({ domain, brandId, addedBy: "test", createdAt: 1 });
+  return domain;
+}
+
 describe("a read finds the existing product its page is (design 364 §5)", () => {
-  it("names the product a known brand's page is, and makes the page its link", async () => {
+  it("names the product a known brand's page is, and changes nothing of it", async () => {
     const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    // The product already has a link, read OK, which it reads from.
+    const known = aLink();
+    await linkTo(product.id, known);
+    await recordLinkRead(db(), { id: product.id, brandId: brand.id }, known, {
+      ok: true,
+    });
+    const before = await productRow(product.id);
     const link = aLink();
     const readId = await insertRead({ url: link });
 
@@ -1842,72 +1888,149 @@ describe("a read finds the existing product its page is (design 364 §5)", () =>
       readId,
       serving(
         pageOf(brand.name, `${brand.name} Repeat Merino Tech Tee | Shop`, {
+          gtin13: "4006381333931",
           offers: { availability: "https://schema.org/OutOfStock" },
         }),
       ),
     );
 
+    // F fills from the catalogue's product, a hit.
     expect(await readRow(readId)).toMatchObject({
       status: "done",
       productId: product.id,
     });
-    const [kept] = await db()
-      .select()
+    const [logged] = await decisionsOf(brand.id);
+    expect(logged).toMatchObject({ path: "read", rule: "exact" });
+    // A paste is not a save: the product, its links and codes are as they were.
+    expect(await productRow(product.id)).toEqual(before);
+    const links = await db()
+      .select({ url: productLinks.url })
       .from(productLinks)
       .where(eq(productLinks.productId, product.id));
-    expect(kept).toMatchObject({
-      url: link,
-      readOk: true,
-      availability: "out_of_stock",
-    });
-    const [logged] = await db()
-      .select()
-      .from(productMatchDecisions)
-      .where(eq(productMatchDecisions.brandId, brand.id));
-    expect(logged).toMatchObject({ path: "read", rule: "exact" });
+    expect(links).toEqual([{ url: known }]);
+    expect(await codesOf(product.id)).toEqual([]);
   });
 
   it("takes the brand from a domain on its list, whatever the page says", async () => {
     const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
-    const domain = `${newUlid().toLowerCase()}.example`;
-    await db()
-      .insert(brandDomains)
-      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
+    const domain = await listedDomainOf(brand.id);
     const readId = await insertRead({ url: `https://eu.${domain}/p/tee` });
 
     await consume(
       readId,
-      serving(
-        pageOf("Some Shop", "Repeat Merino Tech Tee", {
-          sku: "rmt-1",
-        }),
-      ),
+      serving(pageOf("Some Shop", "Repeat Merino Tech Tee", { sku: "rmt-1" })),
     );
 
     expect(await readRow(readId)).toMatchObject({ productId: product.id });
-    // A style number from the brand's own page is trusted, so mapped.
-    const mapped = await db()
-      .select()
-      .from(productCodes)
-      .where(eq(productCodes.productId, product.id));
-    expect(mapped).toMatchObject([{ kind: "sku", code: "RMT-1" }]);
+    const [logged] = await decisionsOf(brand.id);
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      domain: `eu.${domain}`,
+      isBrandPage: true,
+    });
+    // Mapped only once a save names the product.
+    expect(await codesOf(product.id)).toEqual([]);
   });
 
-  it("maps no retailer's style number", async () => {
+  it("matches a page read back from R2 as no brand's, its landing not being kept", async () => {
+    const { brand } = await brandWithProduct("Repeat Merino Tech Tee");
+    const domain = await listedDomainOf(brand.id);
+    const readId = await insertRead({ url: `https://${domain}/p/tee` });
+    const key = `link-reads/${readId}/snapshot-1.html`;
+    await env.MEDIA.put(
+      key,
+      pageOf("Some Shop", "Repeat Merino Tech Tee", { sku: "rmt-1" }),
+    );
+    await db()
+      .update(linkReads)
+      .set({ snapshotR2Key: key })
+      .where(eq(linkReads.id, readId));
+    const fetchImpl = serving("unused");
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // The pasted address is the brand's, but where it landed is not known.
+    const read = await readRow(readId);
+    expect(read.status).toBe("done");
+    expect(read.productId).toBeNull();
+    expect(await decisionsOf(brand.id)).toEqual([]);
+  });
+
+  it("logs a redelivered read's decision once, and a read claimed again anew", async () => {
     const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
     const readId = await insertRead();
+    const page = serving(pageOf(brand.name, "Repeat Merino Tech Tee"));
+    const again = async (claimedAt?: number) => {
+      // As a delivery that logged its decision and threw before `done`.
+      await db()
+        .update(linkReads)
+        .set({ status: "pending", productId: sql`NULL`, claimedAt })
+        .where(eq(linkReads.id, readId));
+      await consume(readId, page);
+    };
 
-    await consume(
-      readId,
-      serving(pageOf(brand.name, "Repeat Merino Tech Tee", { sku: "rmt-1" })),
+    await consume(readId, page);
+    await again();
+    const { claimedAt } = await readRow(readId);
+    expect(await readRow(readId)).toMatchObject({ productId: product.id });
+    const decided = await decisionsOf(brand.id);
+    expect(decided.map((row) => row.id)).toEqual([
+      `${readId}.${String(claimedAt)}`,
+    ]);
+
+    await again(Number(claimedAt) + 1);
+    expect(await decisionsOf(brand.id)).toHaveLength(2);
+  });
+
+  it("applied where it landed on the brand's list, names the product and maps its codes", async () => {
+    const { brand, product } = await brandWithProduct("Old Tee");
+    const domain = await listedDomainOf(brand.id);
+    const readId = await insertRead({
+      url: `https://${domain}/p/tee`,
+      productId: product.id,
+    });
+
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Repeat Merino Tech Tee",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN, SKU]);
+  });
+
+  it("applied where a brand's link landed at a shop, maps its GTIN only and names nothing", async () => {
+    const { brand, product } = await brandWithProduct("Old Tee");
+    const domain = await listedDomainOf(brand.id);
+    const link = `https://${domain}/p/tee`;
+    const readId = await insertRead({ url: link, productId: product.id });
+
+    await consume(readId, redirecting(link, aLink(), brandPage(brand.name)));
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+    expect(await productRow(product.id)).toMatchObject({ name: "Old Tee" });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("applied on a save, which does not know where it landed, maps its GTIN only and names nothing", async () => {
+    const { brand, product } = await brandWithProduct("Old Tee");
+    const link = `https://${await listedDomainOf(brand.id)}/p/tee`;
+    await linkTo(product.id, link);
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      extracted: JSON.stringify({
+        name: "Repeat Merino Tech Tee",
+        codes: [SKU, GTIN],
+      }),
+    });
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
     );
 
-    expect(await readRow(readId)).toMatchObject({ productId: product.id });
-    const mapped = await db()
-      .select()
-      .from(productCodes)
-      .where(eq(productCodes.productId, product.id));
-    expect(mapped).toEqual([]);
+    expect(await productRow(product.id)).toMatchObject({ name: "Old Tee" });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
   });
 
   it("names nothing, and adds no brand, for a brand nobody has typed", async () => {
