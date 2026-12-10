@@ -113,7 +113,7 @@ describe("buildSheets", () => {
     const { tokensSheet } = buildSheets({ ...NO_ROWS, tokens });
     expect(tokensSheet.file).toBe("tokens.csv");
     expect(tokensSheet.about).toBe(
-      "every API token you made, oldest first, revoked ones too. Never the token itself.",
+      "your read tokens: name, scope, created_at, last_used_at, expires_at, revoked_at. The tokens themselves are never kept, so they aren’t here.",
     );
     expect(tokensSheet.rows).toStrictEqual(tokens);
     expect(

@@ -518,11 +518,12 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     ],
   };
 
-  // Design 346: placeholder words.
+  // Round 70 #411.11 (owner, 2026-12-06) for the sheet; the columns' words
+  // are placeholders (design 346).
   const tokensSheet: Sheet<TokenRow> = {
     file: "tokens.csv",
     about:
-      "every API token you made, oldest first, revoked ones too. Never the token itself.",
+      "your read tokens: name, scope, created_at, last_used_at, expires_at, revoked_at. The tokens themselves are never kept, so they aren’t here.",
     rows: rows.tokens,
     columns: [
       {

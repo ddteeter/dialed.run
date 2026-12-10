@@ -242,8 +242,8 @@ export function stravaDisconnected() {
  * A read token was made on the account (design 346 §Tokens; D-104): the
  * one notice of it, transactional, owed in the mint's batch. It never
  * carries the token's value: its name as the runner typed it, what it
- * may read, when it was made and when it stops (the runner's clock, as
- * Settings prints them), and its id, for "This wasn't me".
+ * may read, when it was made and the last day it works (the runner's
+ * clock, written out), and its id, for "This wasn't me".
  */
 export function apiTokenCreated() {
   return emailKind("api_token_created", {
@@ -251,7 +251,7 @@ export function apiTokenCreated() {
     name: z.string().min(1).max(API_TOKEN_NAME_MAX),
     scope: z.enum(apiTokenScopes),
     createdAt: z.string().min(1),
-    expiresAt: z.string().min(1).optional(),
+    expiresOn: z.string().min(1).optional(),
   });
 }
 

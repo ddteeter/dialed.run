@@ -116,6 +116,16 @@ export function EmailLayout({
             <span style={BRACKET_STYLE}>]</span>
           </Text>
           <Text style={TEXT_STYLE}>{content.body}</Text>
+          {content.lines === undefined ? undefined : (
+            <Text style={TEXT_STYLE}>
+              {content.lines.map((line, index) => (
+                <span key={line}>
+                  {index === 0 ? undefined : <br />}
+                  {line}
+                </span>
+              ))}
+            </Text>
+          )}
           {content.button === undefined ? undefined : (
             <Button href={content.button.href} style={BUTTON_STYLE}>
               {content.button.label}

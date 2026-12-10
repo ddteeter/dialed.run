@@ -20,6 +20,7 @@ import {
 } from "../../../lib/contracts/api-tokens";
 import {
   isoCalendarDay,
+  proseDayLabel,
   startOfDayAfter,
   viewerDayTimeLabel,
   type ViewerZone,
@@ -190,8 +191,10 @@ function tokenEmail(userId: string, token: ApiTokenView, zone: ViewerZone) {
         name: token.name,
         scope: token.scope,
         createdAt: viewerDayTimeLabel(token.createdAt, zone),
+        // The last day it works, which the runner chose: the day before
+        // the instant it stops.
         ...(expiresAt !== undefined && {
-          expiresAt: viewerDayTimeLabel(expiresAt, zone),
+          expiresOn: proseDayLabel(expiresAt - 1, zone.homeZone),
         }),
       },
     },

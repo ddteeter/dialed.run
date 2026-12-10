@@ -221,17 +221,21 @@ describe("createApiToken", () => {
     const [sent] = mail.sent;
     expect(sent).toMatchObject({
       to: email,
-      subject: "A new API token on your dialed.run account",
+      subject: "A read token was made on your account",
     });
-    // The runner's clock is UTC while they have no place.
+    // Round 70 #411.7, one fact a line; the runner's clock is UTC while
+    // they have no place.
     expect(said(mail)).toContain(
-      "A token that can read everything in your account was created on your account on Fri Jan 15, 08:00 UTC. If it wasn't you, revoke it. Its name: “Build script”. It doesn't expire.",
+      "A read token was made on your account. If that was you, there's nothing to do. Name: Build script Reads: Everything Made: Fri Jan 15, 08:00 UTC Expires: Never ",
+    );
+    expect(sent?.text).toContain(
+      "Name: Build script\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never",
     );
     expect(said(mail)).toContain(
-      `This wasn't me [https://dialed.test/account/tokens?revoke=${token.id}]`,
+      `This wasn’t me — revoke it [https://dialed.test/account/tokens?revoke=${token.id}]`,
     );
     expect(said(mail)).toContain(
-      "Revoking it stops it at once. Nothing else on your account changes.",
+      "It asks before it revokes the token. Then change your password.",
     );
     expect(sent?.text).not.toContain(value);
   });
@@ -443,7 +447,9 @@ describe("createApiToken", () => {
       const [row] = await rowsOf(userId);
       expect(row?.expiresAt).toBe(expiresAt);
       await fx.settled();
-      expect(said(mail)).toContain("It stops working Sat Jan 16, 00:00.");
+      expect(said(mail)).toContain(
+        "Made: Thu Jan 14, 22:00 Expires: Fri, Jan 15 ",
+      );
     });
 
     it("reads today in UTC while the runner has no place", async () => {

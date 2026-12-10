@@ -18,17 +18,25 @@ export const apiTokenScopes = ["everything", "shared_and_public"] as const;
 export type ApiTokenScope = (typeof apiTokenScopes)[number];
 
 /**
- * Each scope's name in Settings, and what it reads as a sentence's end
- * (the email's "A token that can read … was created"). Placeholders
- * (design 346: the boards give no words for scope).
+ * Each scope's words (Round 70 #411.2 and .5; owner, 2026-12-06): its
+ * name and hint in the create sheet, and the mono word a row and the
+ * shown-once line carry. The email and the recovery lists say its name.
  */
 export const API_TOKEN_SCOPE_WORDS = {
-  everything: { label: "Everything", reads: "everything in your account" },
+  everything: {
+    label: "Everything",
+    hint: "All your runs, kit and closet, private runs included.",
+    short: "EVERYTHING",
+  },
   shared_and_public: {
     label: "Shared and public only",
-    reads: "only what you share",
+    hint: "Only runs you’ve shared or made public, and the pieces on them. No run titles.",
+    short: "SHARED ONLY",
   },
-} as const satisfies Record<ApiTokenScope, { label: string; reads: string }>;
+} as const satisfies Record<
+  ApiTokenScope,
+  { label: string; hint: string; short: string }
+>;
 
 /**
 The longest name a token may carry.

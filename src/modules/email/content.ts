@@ -45,6 +45,11 @@ export interface EmailContent {
   */
   readonly body: string;
   /**
+   * Facts set out one to a line under the body, each "Label: value": a
+   * read token's name, scope and times (Round 70 #411.7).
+   */
+  readonly lines?: readonly string[] | undefined;
+  /**
   Absent only where the board draws none — the ban email.
   */
   readonly button?: EmailLink | undefined;
@@ -469,20 +474,23 @@ const CONTENT: {
     };
   },
   api_token_created: (template, { origin }) => {
-    // Design 346 §Tokens: the fixed words first, then the runner's own
-    // name for the token, quoted, as plain text. Placeholder words.
-    const expires =
-      template.expiresAt === undefined
-        ? " It doesn't expire."
-        : ` It stops working ${template.expiresAt}.`;
+    // Round 70 #411.7 (owner, 2026-12-06) in Round 30 #6f's frame. The
+    // body's first sentence is the subject's; its second and the foot are
+    // 6f's, the foot amended because the link asks before it revokes.
     return {
-      subject: "A new API token on your dialed.run account",
-      body: `A token that can read ${API_TOKEN_SCOPE_WORDS[template.scope].reads} was created on your account on ${template.createdAt}. If it wasn't you, revoke it. Its name: “${template.name}”.${expires}`,
+      subject: "A read token was made on your account",
+      body: "A read token was made on your account. If that was you, there's nothing to do.",
+      lines: [
+        `Name: ${template.name}`,
+        `Reads: ${API_TOKEN_SCOPE_WORDS[template.scope].label}`,
+        `Made: ${template.createdAt}`,
+        `Expires: ${template.expiresOn ?? "Never"}`,
+      ],
       button: {
-        label: "This wasn't me",
+        label: "This wasn’t me — revoke it",
         href: `${origin}/account/tokens?revoke=${encodeURIComponent(template.tokenId)}`,
       },
-      foot: "Revoking it stops it at once. Nothing else on your account changes.",
+      foot: "It asks before it revokes the token. Then change your password.",
     };
   },
   deletion_scheduled: (template, { origin }) => {
