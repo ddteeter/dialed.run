@@ -15,9 +15,7 @@
  * of their photos was.
  */
 import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import {
   accountDeletions,
@@ -25,6 +23,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import { readInChunks } from "../../../lib/chunked";
+import type { NamingRows } from "../../../lib/sql/naming-rows";
 import { maskedAddress } from "../../email";
 import { runCountsOf } from "../../runs";
 
@@ -107,16 +106,6 @@ export interface RunnersFilter {
 const onProfile = eq(reports.subjectType, "profile");
 
 /**
- * The rows that name a filter's accounts, as account's `listAccounts` and
- * `accountCount` take them (`AccountsAmong` in `modules/account`).
- */
-export interface RunnersAmong {
-  readonly table: SQLiteTable;
-  readonly userId: SQLiteColumn;
-  readonly where: SQL | undefined;
-}
-
-/**
  * D8's filter as the rows that name its accounts, each read through its
  * own index (#1602): Reported, the reports on a profile
  * (`reports_subject`); Closed, the banned profiles
@@ -125,12 +114,12 @@ export interface RunnersAmong {
  */
 export function runnersAmong(
   filter: RunnersFilter["filter"],
-): RunnersAmong | undefined {
+): NamingRows | undefined {
   return filterAmong[filter]?.();
 }
 
 const filterAmong: Readonly<
-  Record<RunnersFilter["filter"], (() => RunnersAmong) | undefined>
+  Record<RunnersFilter["filter"], (() => NamingRows) | undefined>
 > = {
   all: undefined,
   reported: () => ({
@@ -159,7 +148,7 @@ export type RunnerCounts = Readonly<Record<RunnersFilter["filter"], number>>;
  * disagree.
  */
 export async function runnerCounts(
-  countOf: (among: RunnersAmong | undefined) => Promise<number>,
+  countOf: (among: NamingRows | undefined) => Promise<number>,
 ): Promise<RunnerCounts> {
   const [all, reported, closed, flagged] = await Promise.all([
     countOf(runnersAmong("all")),

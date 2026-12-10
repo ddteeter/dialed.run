@@ -71,7 +71,7 @@ the Desk's runner filters and counts read every account (#1602).
 ## Issues
 
 - Closes: #1602, #1604, #1605, #1606, #1607.
-- Opens: whatever the work defers.
+- Opens: #1753 (watch: the Flagged filter reads every removal on record).
 
 ## Open questions
 

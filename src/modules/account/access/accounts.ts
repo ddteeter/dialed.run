@@ -8,7 +8,7 @@
  * Search is a prefix on the handle, which `user_profiles_username_nocase`
  * serves, or on the email. What the Desk adds to each row — runs, reports,
  * whether it is closed — is its own, and so is its filter, which arrives
- * as the rows that name its accounts (`AccountsAmong`).
+ * as the rows that name its accounts (`NamingRows`).
  *
  * **A filter is read from its own table** (#1602). Its accounts are the
  * outer loop (`CROSS JOIN` keeps SQLite from turning it), each found in
@@ -16,12 +16,11 @@
  * matches, not every account until a hundred match.
  */
 import { and, count, desc, eq, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { user } from "../../../db/schema-auth";
 import { userProfiles } from "../../../db/schema-core";
+import type { NamingRows } from "../../../lib/sql/naming-rows";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -36,24 +35,14 @@ export interface AccountRow {
 }
 
 /**
- * The rows that name a filter's accounts (D8's Reported, Closed and
- * Flagged): the account's id in `userId`, on the rows of `table` that
- * `where` keeps, read through the index that serves it. An account named
- * twice is listed once.
- */
-export interface AccountsAmong {
-  readonly table: SQLiteTable;
-  readonly userId: SQLiteColumn;
-  readonly where: SQL | undefined;
-}
-
-/**
  * Which accounts to list: a prefix typed into the search box, and the
- * caller's filter. No filter is every account.
+ * caller's filter (D8's Reported, Closed and Flagged), the rows that
+ * name its accounts. An account named twice is listed once. No filter is
+ * every account.
  */
 export interface AccountsQuery {
   query?: string | undefined;
-  among?: AccountsAmong | undefined;
+  among?: NamingRows | undefined;
 }
 
 /**
@@ -83,7 +72,7 @@ function matching(query: string | undefined) {
 /**
 The distinct accounts a filter names, as a table to read them from.
 */
-function matched(db: Db, among: AccountsAmong) {
+function matched(db: Db, among: NamingRows) {
   return db
     .selectDistinct({
       userId: sql<string>`${among.userId}`.as("matched_user_id"),
@@ -143,7 +132,7 @@ export async function listAccounts(
  */
 export async function accountCount(
   db: Db,
-  among?: AccountsAmong,
+  among?: NamingRows,
 ): Promise<number> {
   if (among === undefined) return db.$count(user);
   const accounts = matched(db, among);
