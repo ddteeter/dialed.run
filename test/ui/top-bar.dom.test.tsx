@@ -160,6 +160,10 @@ describe("TopBar", () => {
     expect(launcher.querySelector("[aria-hidden='true']")).toHaveTextContent(
       /^\+$/u,
     );
+    // The button is a flex box, so its content is one inline run: as two
+    // flex items, the space after the "+" was dropped ("+Log a run").
+    expect(launcher.children).toHaveLength(1);
+    expect(launcher.firstElementChild?.tagName).toBe("SPAN");
     // Round 52 #161: it navigates, so it promises no dialog.
     expect(launcher).not.toHaveAttribute("aria-haspopup");
     expect(launcher).not.toHaveAttribute("aria-current");

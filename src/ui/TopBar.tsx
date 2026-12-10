@@ -94,8 +94,12 @@ function BarLauncher({
         void navigate({ to });
       }}
     >
-      <span aria-hidden="true">+ </span>
-      {name}
+      {/* One inline run: as two flex items, the pill dropped the space
+          after the "+" and drew "+Log a run". */}
+      <span>
+        <span aria-hidden="true">+ </span>
+        {name}
+      </span>
     </button>
   );
 }
