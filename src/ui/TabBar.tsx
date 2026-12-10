@@ -29,6 +29,21 @@ import { TABS, bar, tabToLight, useSlowRoute } from "./tabs";
  * role and, since Round 71 · 414, the same name, "Log a run": the drawn
  * word differs only because the seat is a different size — see `TopBar`.
  */
+/**
+ * The launcher's "+" is drawn and not said, as the top bar's is: a reader
+ * that reads the button's content after its name heard "plus Log".
+ */
+function LauncherWords({ label }: Readonly<{ label: string }>): JSX.Element {
+  // The launcher's label is its glyph, a space, then its word ("+ Log").
+  const wordAt = label.indexOf(" ") + 1;
+  return (
+    <>
+      <span aria-hidden="true">{label.slice(0, wordAt)}</span>
+      {label.slice(wordAt)}
+    </>
+  );
+}
+
 function Launcher({
   to,
   label,
@@ -57,7 +72,9 @@ function Launcher({
           void navigate({ to });
         }}
       >
-        <Mono step="sm">{label}</Mono>
+        <Mono step="sm">
+          <LauncherWords label={label} />
+        </Mono>
       </button>
     </li>
   );

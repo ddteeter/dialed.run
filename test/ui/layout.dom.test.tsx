@@ -163,6 +163,10 @@ describe("TabBar", () => {
     // seat draws "+ Log", the visible word first in the name.
     const launcher = screen.getByRole("button", { name: "Log a run" });
     expect(launcher).toHaveTextContent(/^\+ Log$/u);
+    // The "+" is drawn and not said: a reader reading the content after
+    // the name heard "plus Log" (the transcript glyph check, #1639).
+    const hidden = [...launcher.querySelectorAll("[aria-hidden='true']")];
+    expect(hidden.map((glyph) => glyph.textContent)).toStrictEqual(["+ "]);
     expect(launcher).not.toHaveAttribute("aria-haspopup");
     // Never current, in any state: there is no page for it to be on.
     expect(launcher).not.toHaveAttribute("aria-current");

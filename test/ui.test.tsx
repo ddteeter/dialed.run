@@ -96,9 +96,11 @@ describe("Sheet", () => {
 describe("TabBar", () => {
   it("renders the five tab labels", async () => {
     const html = await renderWithRouter(<TabBar />);
-    for (const label of ["Feed", "Closet", "+ Log", "Call", "You"]) {
+    for (const label of ["Feed", "Closet", "Call", "You"]) {
       expect(html).toContain(label);
     }
+    // The launcher's "+" is drawn and not said (#1639's glyph check).
+    expect(html).toContain('<span aria-hidden="true">+ </span>Log');
     // First paint already carries the launcher's shape, so a runner on a
     // slow connection does not meet a link that becomes a button
     // (Accessibility Contract, round 12). It promises no dialog (round 52

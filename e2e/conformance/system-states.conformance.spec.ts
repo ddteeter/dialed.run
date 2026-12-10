@@ -135,7 +135,11 @@ test("X3 slow route: the old screen stays, the destination's label breathes", as
 
   const bar = page.locator("[data-part='tab-bar']");
   await expect(bar.locator(".breathe")).toHaveCount(2, { timeout: 1500 });
-  expect(await wordsOf(page, "[data-part='tab-bar']")).toEqual(tabs);
+  // Round 71 #414 renamed the launcher "+ Log" (amending Round 15), where
+  // this board still draws "+ Add". Every other word is the board's.
+  expect(await wordsOf(page, "[data-part='tab-bar']")).toEqual(
+    tabs.map((word) => (word === "+ ADD" ? "+ LOG" : word)),
+  );
   // No skeleton, no dimming: the feed is still what is on screen.
   expect(before).toContain("/feed");
   await expect(

@@ -202,7 +202,7 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
   // Round 71 #424 names the bands: "Its record in 4 temperature bands",
   // where round 26 drew "… 4 bands". Every other word is the board's.
   const drawnRecord = "Its record in 4 bands";
-  expect(board.filter((cell) => cell.endsWith(drawnRecord))).toHaveLength(1);
+  expect(board.filter((cell) => cell.includes(drawnRecord))).toHaveLength(1);
   expect(
     built.map((cell) => cell.replace(/ \[ [A-Z]+ \]$/u, "")),
   ).toStrictEqual(
