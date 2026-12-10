@@ -22,6 +22,7 @@ export const PRODUCT_CODE_KINDS = ["gtin", "mpn", "sku", "group"] as const;
 Where a match was asked: a pasted link's read, or a save that would create.
 */
 export const MATCH_PATHS = ["read", "save"] as const;
+export type MatchPath = (typeof MATCH_PATHS)[number];
 
 /**
  * Which rule answered (design 364 §5): a trusted code, the identity as
@@ -35,3 +36,4 @@ export const MATCH_RULES = [
   "model",
   "fallback",
 ] as const;
+export type MatchRule = (typeof MATCH_RULES)[number];

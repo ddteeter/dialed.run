@@ -19,6 +19,8 @@ import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
 import { hasWrittenSpecs } from "./apply-extraction";
 import { addProductLink } from "./links";
+import { cleanName, matchProduct, type MatchDeps } from "./matching";
+import { domainOf } from "../../lib/domain";
 import { newUlid } from "../../lib/ids";
 import { normalizeIdentity } from "../../lib/normalize";
 import { nowSeconds } from "../../lib/now";
@@ -224,12 +226,6 @@ export interface ResolveProductInput {
 }
 
 /**
- * The screen-F identity step in one call: resolve (create-if-missing) the
- * brand, then the product under it. Garment save always has both ids ready
- * to link `product_id`, or the caller skips this entirely for a generic
- * entry (category only).
- */
-/**
  * A brand's known products, for P2.5's model suggestions.
  *
  * **Not a prefix search.** Design §AC asks for "a suggestion chip row
@@ -325,18 +321,70 @@ export async function newRowsFor(
   return product === undefined ? 1 : 0;
 }
 
+/**
+ * The screen-F identity step in one call: resolve (create-if-missing) the
+ * brand, then the product under it. Garment save always has both ids ready
+ * to link `product_id`, or the caller skips this entirely for a generic
+ * entry (category only).
+ *
+ * **Matched before it is made** (design 364 §5): `matchProduct` finds the
+ * existing product a save means, by its cleaned name today and by the
+ * model once it is switched on; only new makes a row, under the cleaned
+ * name. `match` is the save's (`SAVE_MATCH`) but for tests.
+ */
 export async function resolveProduct(
   db: PrimaryCoreDb,
   input: ResolveProductInput,
+  match: MatchDeps = SAVE_MATCH,
 ): Promise<{ brand: BrandRow; product: ProductRow }> {
   const brand = await createOrGetBrand(db, input.brandName);
-  const product = await createOrGetProduct(db, {
-    brandId: brand.id,
-    name: input.productName,
-    sourceUrl: input.sourceUrl,
-    createdBy: input.createdBy,
-  });
+  const { product: matched } = await matchProduct(
+    db,
+    {
+      brandId: brand.id,
+      brandName: brand.name,
+      name: input.productName,
+      domain:
+        input.sourceUrl === undefined ? undefined : domainOf(input.sourceUrl),
+      // A save carries no page's codes, so which site it is trusts nothing.
+      isBrandPage: false,
+      codes: [],
+    },
+    match,
+  );
+  const product =
+    matched === undefined
+      ? await createOrGetProduct(db, {
+          brandId: brand.id,
+          name: cleanName(input.productName, brand.name),
+          sourceUrl: input.sourceUrl,
+          createdBy: input.createdBy,
+        })
+      : await withSavedLink(db, matched, input.sourceUrl);
   return { brand, product };
+}
+
+/**
+ * How a save matches (design 364 §5): the model has 3 s at most (owner,
+ * call 7), and is switched off until its eval passes.
+ */
+const SAVE_MATCH: MatchDeps = {
+  path: "save",
+  model: undefined,
+  timeoutMs: 3000,
+};
+
+/**
+The product a save matched, with the save's link added as any save's is.
+*/
+async function withSavedLink(
+  db: PrimaryCoreDb,
+  row: ProductRow,
+  sourceUrl: string | undefined,
+): Promise<ProductRow> {
+  if (sourceUrl === undefined) return row;
+  const followed = await addProductLink(db, row, sourceUrl);
+  return { ...row, sourceUrl: followed ?? row.sourceUrl };
 }
 
 export interface ProductAttributeDefaults {

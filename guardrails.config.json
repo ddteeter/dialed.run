@@ -46,6 +46,11 @@
       "count": 1
     },
     {
+      "key": "src/modules/products/matching/codes.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the drizzle join-and-filter idiom; it rhymes with band-signals.ts bandSignalsForEntry only in shape, over unrelated tables",
+      "reason": "Design 364 (#1678): productOfCodes finds the product a brand's code is mapped to (product_codes joined to products). fallow's semantic mode matches it with feed's bandSignalsForEntry (a kit's items scoped to their owner) on drizzle's select/from/innerJoin/where(and(eq…)) shape alone: unrelated tables, modules and purposes, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/links/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a one-column select of a brand's domains; it rhymes with invites.ts codeStanding only in token shape, two unrelated tables",
       "reason": "Design 364 (#1678): domainsOfBrand, the builder linkRolesOf batches with a product's links, is a three-line single-column select that fallow's semantic mode matches with invites.ts codeStanding (an invite code's revokedAt). Unrelated tables and meanings, no reason to change together; a shared helper would hide each WHERE from the batch lint rules, and restructuring was refused as clone-reshaped. Owner's call, 2026-12-10.",
       "count": 1

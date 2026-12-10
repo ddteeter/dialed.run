@@ -13,7 +13,13 @@ import {
   resolveProduct,
   searchBrands,
 } from "../../src/modules/products/service";
-import { brands, products, wardrobeItems } from "../../src/db/schema-core";
+import {
+  brands,
+  productMatchDecisions,
+  products,
+  wardrobeItems,
+} from "../../src/db/schema-core";
+import type { MatchModel } from "../../src/modules/products/matching";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";
@@ -771,3 +777,87 @@ async function linkedGarment(productId: string, userId: string): Promise<void> {
     createdAt: nowSeconds(),
   });
 }
+
+async function brandWithProduct(name: string) {
+  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const product = await createOrGetProduct(db(), {
+    brandId: brand.id,
+    name,
+    createdBy: newUlid(),
+  });
+  return { brand, product };
+}
+
+describe("resolveProduct matches before it makes (design 364 §5)", () => {
+  it("names a new product as its brand would, not as a shop's title", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: `${brand.name} Rover Tee | Running Warehouse`,
+      createdBy: newUlid(),
+    });
+    expect(product.name).toBe("Rover Tee");
+  });
+
+  it("finds the existing product a shop's title names, and logs the save", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: `${brand.name} Rover Tee`,
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    expect(product.id).toBe(existing.id);
+    expect(product.sourceUrl).toBe("https://shop.example.com/rover");
+    const [logged, ...rest] = await db()
+      .select()
+      .from(productMatchDecisions)
+      .where(eq(productMatchDecisions.brandId, brand.id));
+    expect(rest).toEqual([]);
+    expect(logged).toMatchObject({
+      path: "save",
+      rule: "exact",
+      productId: existing.id,
+    });
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      domain: "shop.example.com",
+      isBrandPage: false,
+      codes: [],
+    });
+  });
+
+  it("takes the product the model picks, and adds the save's link to it", async () => {
+    const { brand, product: existing } = await brandWithProduct(
+      "Rover Tee Long Sleeve",
+    );
+    const model: MatchModel = {
+      name: "fake-model",
+      threshold: 0.5,
+      ask: ({ candidates }) =>
+        Promise.resolve({ choice: candidates[0]?.id ?? "", probability: 1 }),
+    };
+    const { product } = await resolveProduct(
+      db(),
+      {
+        brandName: brand.name,
+        productName: "Rover Tee Long Sleeve Men's",
+        sourceUrl: "https://shop.example.com/rover-ls",
+        createdBy: newUlid(),
+      },
+      { path: "save", model, timeoutMs: 3000 },
+    );
+    expect(product.id).toBe(existing.id);
+    expect(product.name).toBe("Rover Tee Long Sleeve");
+    expect(product.sourceUrl).toBe("https://shop.example.com/rover-ls");
+  });
+
+  it("keeps a matched product's link when the save has none", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: "Rover Tee",
+      createdBy: newUlid(),
+    });
+    expect(product).toEqual(existing);
+  });
+});
