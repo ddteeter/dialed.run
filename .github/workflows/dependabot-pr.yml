@@ -59,7 +59,7 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action != 'synchronize' || github.actor == 'dependabot[bot]')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -124,7 +124,7 @@ jobs:
   auto-merge:
     needs: classify
     if: needs.classify.outputs.merge == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # The App's key lives only in this environment, which only `main` can
     # use; under pull_request_target that is the ref this runs as.
@@ -216,7 +216,7 @@ jobs:
   disarm:
     needs: classify
     if: always() && needs.classify.result != 'skipped' && needs.classify.outputs.merge != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: dependabot-merge
     permissions: {}
@@ -281,7 +281,7 @@ jobs:
   review:
     needs: classify
     if: needs.classify.outputs.merge == 'false' && github.event.action != 'synchronize'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The Anthropic key lives only here: a workspace key with a spend cap.
     environment: dependabot-review
@@ -528,7 +528,7 @@ jobs:
 
   post:
     needs: review
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: write

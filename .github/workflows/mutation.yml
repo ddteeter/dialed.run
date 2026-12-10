@@ -71,7 +71,7 @@ jobs:
   # on a module nobody was actually mutating.
   scopes:
     name: Read the ratcheted scopes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       # To find main's runs and download their shard reports.
@@ -227,7 +227,7 @@ jobs:
     name: "Mutation score: ${{ matrix.name }}"
     needs: scopes
     if: needs.scopes.outputs.relevant == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # A cap per shard, so a stuck one fails instead of holding a runner for
     # GitHub's default six hours (#876). Cold runs on main, 2026-11: every
     # shard finished within 231 min except `lib/copy (ts)`, which ran 145-358
@@ -415,7 +415,7 @@ jobs:
     name: Mutation
     needs: [scopes, mutate]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       # For the Dependabot step below: the PR's auto-merge state and the
@@ -496,7 +496,7 @@ jobs:
     name: Report main's Mutation result
     needs: [gate]
     if: always() && github.event_name == 'push' && (needs.gate.result == 'success' || needs.gate.result == 'failure')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read

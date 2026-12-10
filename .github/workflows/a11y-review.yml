@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   review:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     continue-on-error: true
     permissions:
@@ -265,7 +265,7 @@ jobs:
   post:
     needs: review
     if: needs.review.outputs.reviewed == 'true' && needs.review.outputs.comment != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     continue-on-error: true
     permissions:

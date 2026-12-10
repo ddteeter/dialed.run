@@ -30,7 +30,7 @@ concurrency:
 jobs:
   test:
     name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
@@ -117,7 +117,7 @@ jobs:
   # gives (#334).
   changes:
     name: Classify the change
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       e2e: ${{ steps.classify.outputs.e2e }}
     steps:
@@ -159,7 +159,7 @@ jobs:
   e2e:
     name: ${{ matrix.server == 'preview' && 'e2e (build)' || 'e2e' }}
     needs: changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -248,7 +248,7 @@ jobs:
   # the shell leaves their `${…}` alone.
   actionlint:
     name: actionlint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       ACTIONLINT_VERSION: 1.7.12
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -281,7 +281,7 @@ jobs:
     name: Build for deploy
     needs: [test, e2e]
     if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # One build and deploy at a time, never cancelled, whatever starts
     # them. The workflow's own group already queues main's runs; this
     # holds if that group ever changes.
@@ -343,7 +343,7 @@ jobs:
     name: Decide what data to load
     needs: [bundle]
     if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # `deploy`'s group, so no deploy changes the table between this
     # answer and the load.
     concurrency:
@@ -406,7 +406,7 @@ jobs:
     name: Build the cities load
     needs: [data-needs]
     if: needs.data-needs.outputs.cities == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@v2.23.0
         with:
@@ -456,7 +456,7 @@ jobs:
       needs.data-needs.result == 'success' &&
       (needs.cities-build.result == 'success' ||
       needs.cities-build.result == 'skipped')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # `bundle`'s group, for the same reason.
     concurrency:
       group: deploy-production
@@ -643,7 +643,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'push' &&
       vars.DEPLOY_ENABLED == 'true' && needs.deploy.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -692,7 +692,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
       && needs.deploy.outputs.old != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -787,7 +787,7 @@ jobs:
     name: Build the card assets
     needs: [test, e2e]
     if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       needed: ${{ steps.uploaded.outputs.cache-hit != 'true' }}
       hash: ${{ steps.hash.outputs.hash }}
@@ -861,7 +861,7 @@ jobs:
     name: Upload the card assets
     needs: [card-assets-build]
     if: needs.card-assets-build.outputs.needed == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency:
       group: card-assets
       cancel-in-progress: false
