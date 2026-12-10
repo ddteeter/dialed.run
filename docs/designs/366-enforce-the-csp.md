@@ -54,6 +54,9 @@ Cloudflare's docs ask. Sign-in by Google or Strava leaves by redirect
 11.0.11 to 11.0.12 and ws from 8.23.1 to 8.23.2. `docs/dependencies.md`
 §Overrides changes only if a reason changed. The failing jobs on #1744 and
 #1745 are read and sorted (mechanical, or needing code) for the coordinator.
+Only one needed code: #1745's ui mutation shard failed on
+`test/weather/retry.test.ts`, whose window age straddled an hour. Its
+tests now freeze `Date.now` as they start.
 
 ## Contract touches
 
