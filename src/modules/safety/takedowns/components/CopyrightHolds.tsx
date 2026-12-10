@@ -192,10 +192,8 @@ type CaseEnd = keyof typeof CASE_OVER;
 const DELETE_WAITING: Readonly<
   Record<CopyrightHoldSummary["subjectType"], string>
 > = {
-  entry:
-    "Case over. A photo on it is still held, so it is deleted once that hold ends.",
-  photo:
-    "Case over. Its kit is still held, so it is deleted once that hold ends.",
+  entry: "Case over. The entry is deleted once its photo's hold ends.",
+  photo: "Case over. The photo is deleted once its entry's hold ends.",
 };
 
 /**

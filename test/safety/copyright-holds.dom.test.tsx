@@ -489,14 +489,8 @@ describe("CopyrightHolds", () => {
   });
 
   it.each([
-    [
-      "entry",
-      "Case over. A photo on it is still held, so it is deleted once that hold ends.",
-    ],
-    [
-      "photo",
-      "Case over. Its kit is still held, so it is deleted once that hold ends.",
-    ],
+    ["entry", "Case over. The entry is deleted once its photo's hold ends."],
+    ["photo", "Case over. The photo is deleted once its entry's hold ends."],
   ] as const)(
     "says a %s's delete waits on the other hold on its kit (#1604)",
     async (subjectType, waiting) => {

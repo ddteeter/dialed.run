@@ -18,9 +18,7 @@ the Desk's runner filters and counts read every account (#1602).
   wait on each other. A refused purge stays `purging`. The claim's
   stale take-over skips a purge still waiting, so waiting purges never
   fill the page of 50. `deleteAfterCase` answers `recorded` with
-  `isWaiting`. The Desk says "Case over. A photo on it is still held, so
-  it is deleted once that hold ends." for a kit, and "Case over. Its kit
-  is still held, so it is deleted once that hold ends." for a photo
+  `isWaiting`. The Desk says "Case over. The entry is deleted once its photo's hold ends." for a kit, and "Case over. The photo is deleted once its entry's hold ends." for a photo
   (owner, 2026-12-10).
 - **#1605, no hold over deleted material.** `copyrightHoldWrites` wraps the
   hide in `guarded()`, so a subject deleted since the read rolls the batch
