@@ -16,6 +16,8 @@ import {
 } from "../../../lib/contracts/measures";
 import {
   Bracketed,
+  Dot,
+  Dotted,
   Icon,
   Mono,
   PhoneBell,
@@ -316,7 +318,8 @@ function TileRecord({
           <DialedCount summary={summary} />
           {miles === undefined ? undefined : (
             <>
-              {" · "}
+              {/* The dot said as a comma (#1639's glyph check). */}
+              <Dot />
               {/* "412 miles" said, not "412 m i" (#1581). */}
               <Spoken {...miles} />
             </>
@@ -551,19 +554,21 @@ export function closetScreen(
 }
 
 /**
- * The heading: `47 pieces`, or once a group is set `14 · Tops` — one rule
- * for all six, since "Hands / head" has no plural (owner, 2026-11-05) —
- * and once a type is, `3 · Half-zip` by the same rule (Design 409, round 70).
+ * The heading's parts: `47 pieces`, or once a group is set `14 · Tops` —
+ * one rule for all six, since "Hands / head" has no plural (owner,
+ * 2026-11-05) — and once a type is, `3 · Half-zip` by the same rule
+ * (Design 409, round 70). Rendered by `Dotted`, so the dot is drawn and
+ * said as a comma (#1639's glyph check).
  */
 export function closetHeading(
   count: number,
   group: UiGroup | undefined,
   type?: GarmentType,
-) {
-  if (group === undefined) return piecesHeading(count);
+): readonly string[] {
+  if (group === undefined) return [piecesHeading(count)];
   const label =
     type === undefined ? uiGroupLabels()[group] : garmentTypeLabels[type];
-  return `${String(count)} · ${label}`;
+  return [String(count), label];
 }
 
 /**
@@ -586,7 +591,9 @@ function FilteredLine({
         </Bracketed>
       )}
       {range === undefined || coverage === undefined ? undefined : (
-        <Mono step="xs">{" · "}</Mono>
+        <Mono step="xs">
+          <Dot />
+        </Mono>
       )}
       {coverage === undefined ? undefined : (
         <Mono step="xs">{coverageWords[coverage]}</Mono>
@@ -643,6 +650,12 @@ function useFocusAfterClear(search: ClosetSearch) {
 }
 
 /**
+The switch's name at every width (round 71 #423, amending R54·166.3).
+*/
+const showRetired = (count: number): string =>
+  `Show retired (${String(count)})`;
+
+/**
  * Where the Retired switch sits: in the heading row from 720 up, and
  * below it at the chip row's end (R58·272), heading and bell owning row
  * one. Two copies, each `hidden` on the other side of 720, as the bar's
@@ -652,15 +665,12 @@ const RETIRED_SWITCH_SPOT = {
   heading: {
     className:
       "hidden cursor-pointer items-center gap-2 text-body font-semibold wide:flex",
-    label: (count: number) => `Show retired (${String(count)})`,
-    name: undefined,
+    label: showRetired,
   },
   chips: {
     className:
       "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-body font-semibold wide:hidden",
     label: (count: number) => `Retired (${String(count)})`,
-    // The ruling's name: "Retired (N)" alone does not say what it does.
-    name: "Show retired",
   },
 } as const;
 
@@ -675,7 +685,7 @@ function RetiredSwitch({
   isOn: boolean;
   onToggle: (isOn: boolean) => void;
 }>) {
-  const { className, label, name } = RETIRED_SWITCH_SPOT[spot];
+  const { className, label } = RETIRED_SWITCH_SPOT[spot];
   return (
     <label data-part="retired-switch" className={`target ${className}`}>
       {label(count)}
@@ -684,7 +694,9 @@ function RetiredSwitch({
       <input
         type="checkbox"
         role="switch"
-        aria-label={name}
+        // One name at every width, the count in it: "Retired (N)" alone
+        // does not say what it does (round 71 #423, amending R54·166.3).
+        aria-label={showRetired(count)}
         className="control-switch"
         checked={isOn}
         onChange={(event) => {
@@ -833,7 +845,13 @@ export function ClosetGrid({
               {isEmpty ? (
                 <Bracketed>Nothing in here yet</Bracketed>
               ) : (
-                closetHeading(screen.visible.length, search.group, search.type)
+                <Dotted
+                  parts={closetHeading(
+                    screen.visible.length,
+                    search.group,
+                    search.type,
+                  )}
+                />
               )}
             </h1>
             {/* From 720 the Retired switch, then the phone's bell, the

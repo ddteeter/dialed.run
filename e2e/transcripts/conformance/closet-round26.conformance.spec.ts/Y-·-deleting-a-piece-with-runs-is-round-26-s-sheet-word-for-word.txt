@@ -32,7 +32,7 @@ It comes off the kit of all # runs
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
 Goes
-Its record in # bands
+Its record in # temperature bands
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 Stays
@@ -64,9 +64,9 @@ Closet
 end of link, Closet, current item
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
-button, Add a run
-+ Add
-end of button, Add a run
+button, Log a run
+Log
+end of button, Log a run
 end of listitem, level 1, position 3, set size 5
 listitem, level 1, position 4, set size 5
 link, Call

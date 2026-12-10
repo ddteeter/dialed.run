@@ -106,9 +106,7 @@ test("F's product link: a non-link is refused on leaving the box, a shortener at
   await link.fill("https://bit.ly/pegasus41");
   await page.getByRole("button", { name: "Add to closet" }).click();
   await expect(
-    page.getByText(
-      "That link isn't allowed here. The rest of the piece is fine.",
-    ),
+    page.getByText("That link isn't allowed here. Remove it to save the rest."),
   ).toBeVisible();
   await expect(page.getByLabel("Brand")).toHaveValue("Nike");
   await expect(page.getByLabel("Model / name")).toHaveValue(name);
@@ -203,7 +201,7 @@ test("F at the desk · what is already in your closet, by category and type", as
     const rail = page.locator("[data-part='rail']");
     // Round 56 · 248: the card is the closet's group, by its word.
     const tops = rail.getByRole("heading", {
-      name: "Already in your closet · Tops",
+      name: "Already in your closet, Tops",
     });
     await expect(tops).toBeVisible();
     await expect(rail.getByText(`Patagonia ${jacket.name}`)).toBeVisible();
@@ -224,7 +222,7 @@ test("F at the desk · what is already in your closet, by category and type", as
     // this spec's own row: the journey's retired shoes may be there too.
     await page.getByLabel("Category").selectOption("shoes");
     await expect(
-      rail.getByRole("heading", { name: "Already in your closet · Shoes" }),
+      rail.getByRole("heading", { name: "Already in your closet, Shoes" }),
     ).toBeVisible();
     const retired = rail
       .getByRole("listitem")

@@ -153,9 +153,11 @@ describe("AlreadyInCloset", () => {
     card([]);
 
     const heading = screen.getByRole("heading", {
-      name: "Already in your closet · Tops",
+      name: "Already in your closet, Tops",
     });
     expect(heading).toBeVisible();
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(drawnText(heading)).toBe("Already in your closet · Tops");
     // Round 40 C4: sentence case, as the heading it is — not mono caps.
     expect(heading).toHaveClass("font-display", "text-heading");
     expect(screen.getByText("No tops yet.")).toBeVisible();
@@ -261,8 +263,11 @@ describe("AlreadyInCloset", () => {
     card([harrier, rover], { brand: "janji", name: "  rover half-zip " });
 
     const [first, second] = rows();
-    const flag = screen.getByText("Same name · Retired");
-    expect(second?.contains(flag)).toBe(true);
+    const flag = screen.getByText("Same name · Retired").parentElement;
+    expect(second).toContainElement(flag);
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(drawnText(flag)).toBe("Same name · Retired");
+    expect(saidText(flag)).toBe("Same name, Retired");
     // Ink, not the cold hue (round 28 #13): a match is not a verdict.
     expect(flag).toHaveClass("text-ink", "text-mono-xs");
     expect(first).not.toHaveTextContent("Same name");
@@ -369,7 +374,7 @@ describe("AlreadyInCloset", () => {
       );
       expect(
         screen.getByRole("heading", {
-          name: `Already in your closet · ${uiGroupLabels()[group]}`,
+          name: `Already in your closet, ${uiGroupLabels()[group]}`,
         }),
       ).toBeVisible();
     }
@@ -431,7 +436,7 @@ describe("AlreadyInCloset", () => {
       pieces: [...copies([harrier, quarterZip], 2), harrier, rover, rover],
     });
     await screen.findByRole("heading", {
-      name: "Already in your closet · Outer",
+      name: "Already in your closet, Outer",
     });
     expect(rows()).toHaveLength(5);
     expect(screen.queryByRole("link")).toBeNull();
@@ -459,7 +464,7 @@ describe("AlreadyInCloset", () => {
       const five = copies([harrier, quarterZip], 3).slice(0, 5);
       await linkedCard({ pieces: five, edited });
       await screen.findByRole("heading", {
-        name: "Already in your closet · Outer",
+        name: "Already in your closet, Outer",
       });
       expect(screen.queryByRole("link")).toBeNull();
     },
@@ -488,7 +493,7 @@ describe("AlreadyInCloset", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Already in your closet · Tops" }),
+      screen.getByRole("heading", { name: "Already in your closet, Tops" }),
     ).toBeVisible();
     expect(screen.getByText("No half-zips yet.")).toBeVisible();
   });

@@ -304,6 +304,41 @@ describe("D8's table", () => {
     );
   });
 
+  it("names the filter a search found nobody in, and offers every runner (round 71 #412)", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderDesk({
+      runners: [],
+      filter: { filter: "flagged", query: "qz9" },
+    });
+
+    const [, empty] = screen.getAllByRole("row");
+    // The handle/email hint is All's only; the link takes its place.
+    expect(empty).toHaveTextContent(
+      /^No runner in Flagged matches "qz9"\.Search all runners$/u,
+    );
+    const all = within(empty ?? document.body).getByRole("link", {
+      name: "Search all runners",
+    });
+    expect(all).toHaveAttribute("href", "/desk/runners?query=qz9&filter=all");
+    expect(all).toHaveClass(
+      "target",
+      "self-start",
+      "text-small",
+      "text-ink",
+      "underline",
+      "underline-offset-4",
+    );
+
+    // The same search, over everyone.
+    await user.click(all);
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({
+        query: "qz9",
+        filter: "all",
+      });
+    });
+  });
+
   it("says nobody is in a filter with no search (owner, 2026-11-12)", async () => {
     await renderDesk({ runners: [], filter: { filter: "flagged" } });
 

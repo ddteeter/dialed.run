@@ -24,17 +24,18 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 heading, Runs, level 1
-link, Strava reminders · Off
-Strava reminders ·
-Off
-end of link, Strava reminders · Off
+link, Strava reminders, Off
+Strava reminders, Off
+end of link, Strava reminders, Off
 region, :month #
-heading, :month # · # run, level 2
-:month # · # run
-end of heading, :month # · # run, level 2
+heading, :month #, # run, level 2
+:month #, # run
+end of heading, :month #, # run, level 2
 list
 listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
@@ -47,9 +48,9 @@ end of listitem, level 1, position 1, set size 1
 end of list
 end of region, :month #
 region, :month #
-heading, :month # · # run, level 2
-:month # · # run
-end of heading, :month # · # run, level 2
+heading, :month #, # run, level 2
+:month #, # run
+end of heading, :month #, # run, level 2
 list
 listitem, level 1, position 1, set size 1
 link, :day :month #, #.# miles
@@ -63,7 +64,9 @@ No kit
 end of listitem, level 1, position 1, set size 1
 end of list
 end of region, :month #
-That’s every run · since
+That’s every run
+,
+since
 :month #
 link, Weather data provided by Visual Crossing
 end of main

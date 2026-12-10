@@ -51,12 +51,13 @@ describe("the drafts list's words", () => {
         row("filled"),
         row("reading"),
       ]),
-    ).toBe("2 filled · 2 reading · 1 needs you");
-    expect(countLine([row("reading"), row("needs-you")])).toBe(
-      "1 reading · 1 needs you",
-    );
-    expect(countLine([row("filled")])).toBe("1 filled");
-    expect(countLine([])).toBe("");
+    ).toStrictEqual(["2 filled", "2 reading", "1 needs you"]);
+    expect(countLine([row("reading"), row("needs-you")])).toStrictEqual([
+      "1 reading",
+      "1 needs you",
+    ]);
+    expect(countLine([row("filled")])).toStrictEqual(["1 filled"]);
+    expect(countLine([])).toStrictEqual([]);
   });
 
   it("names a row by its read, or its link until then", () => {
@@ -116,9 +117,10 @@ describe("the drafts list's words", () => {
   });
 
   it("counts a draft out of reads as needing the runner", () => {
-    expect(countLine([waiting(1), row("filled")])).toBe(
-      "1 filled · 1 needs you",
-    );
+    expect(countLine([waiting(1), row("filled")])).toStrictEqual([
+      "1 filled",
+      "1 needs you",
+    ]);
   });
 
   it("counts the links a read button will read", () => {

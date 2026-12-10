@@ -18,9 +18,9 @@ paragraph
 No public kits yet.
 end of paragraph
 heading, Rotation, level 2
-heading, In use · #, level 3
-In use · #
-end of heading, In use · #, level 3
+heading, In use, #, level 3
+In use, #
+end of heading, In use, #, level 3
 list
 listitem, level 1, position 1, set size 1
 Patagonia Houdini Jacket

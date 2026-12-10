@@ -24,6 +24,8 @@ link, Notifications
 Notifications
 end of link, Notifications
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 status
@@ -51,10 +53,10 @@ Rain Shell #
 paragraph
 This fixes it for every runner. Your own garment keeps what you entered.
 end of paragraph
-group, Field
-Field
-Field
-end, Field
+group, What's wrong?
+What's wrong?
+What's wrong?
+end, What's wrong?
 radio, Name, checked, position 1, set size 7
 Name
 radio, Weight, not checked, position 2, set size 7
@@ -69,7 +71,7 @@ radio, Composition, not checked, position 6, set size 7
 Composition
 radio, Link, not checked, position 7, set size 7
 Link
-end of group, Field
+end of group, What's wrong?
 It says Rain Shell #. It should say
 textbox, It says Rain Shell #. It should say, Storm Shell #, You sent “Storm Shell #” for name on :month #. Sending again replaces it.
 How do you know?, optional

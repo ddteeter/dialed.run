@@ -12,6 +12,7 @@ import { TakedownBlocks } from "../../src/modules/safety/takedowns/components/Ta
 import type { TakedownBlockListed } from "../../src/modules/safety/takedowns/takedown-blocks";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -67,10 +68,16 @@ describe("Review · Blocked", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "Blocked" })).toBeVisible();
-    expect(rows().map((row) => row.textContent)).toStrictEqual([
+    expect(rows().map((row) => drawnText(row))).toStrictEqual([
       "[address]r@example.com · blocked Jan 15Unblock",
       "[network]from a request by r@example.com · blocked Jan 15Unblock",
       "[network]blocked Jan 15Unblock",
+    ]);
+    // The dot is drawn, a comma said (#1639).
+    expect(rows().map((row) => saidText(row))).toStrictEqual([
+      "addressr@example.com, blocked Jan 15Unblock",
+      "networkfrom a request by r@example.com, blocked Jan 15Unblock",
+      "networkblocked Jan 15Unblock",
     ]);
   });
 

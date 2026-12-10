@@ -299,15 +299,21 @@ export function isAccountClosed(
  * The band for a failed submit — its kicker and its sentence — or nothing
  * when there is no band to show. A closed account has none: its notice
  * sits above the form instead (design-deltas item 23).
+ *
+ * A fault (the server's, the connection's, a rate limit) opens with the
+ * page's `kicker`: "Not signed in" on Au1, "Not created" on Au2, where
+ * every refusal band says what did not happen (Round 71 · 421; owner,
+ * 2026-12-09). A refusal of the way in keeps its own.
  */
 export function authFailure(
   failure: FormFailure | undefined,
   cause: unknown,
+  kicker: string,
 ): AuthBand | undefined {
   if (failure === undefined || cause instanceof AccountClosedRefusal)
     return undefined;
   if (cause instanceof AccessRefused) return cause;
-  return { kicker: AUTH_KICKER, message: authFailureMessage(failure, cause) };
+  return { kicker, message: authFailureMessage(failure, cause) };
 }
 
 function authFailureMessage(failure: FormFailure, cause: unknown): string {
@@ -335,20 +341,29 @@ const CONTRACT_OPENER = "Nothing saved.";
  * The form's band speaks only while the form's sentence does: that
  * sentence goes on the runner's first input after the failure (R-179), and
  * the band, which stays drawn, must not keep saying it in its place.
+ *
+ * **The opener is the page's** (Round 71 · 421): "Not signed in" on Au1,
+ * and "Not created" on Au2, as its Google refusals say, since a runner
+ * creating an account was never signing in.
  */
 export function authStatus({
   status,
   band,
   google,
+  kicker,
 }: Readonly<{
   status: string;
   band: ControlFailure | undefined;
   google: ControlFailure | undefined;
+  /**
+  The page's opener: `AUTH_KICKER` on Au1, `NOT_CREATED` on Au2.
+  */
+  kicker: string;
 }>): string {
   const said = (status === "" ? undefined : band) ?? google;
   if (said !== undefined) return bandSaid(said);
   return status.startsWith(CONTRACT_OPENER)
-    ? `${AUTH_KICKER}.${status.slice(CONTRACT_OPENER.length)}`
+    ? `${kicker}.${status.slice(CONTRACT_OPENER.length)}`
     : status;
 }
 

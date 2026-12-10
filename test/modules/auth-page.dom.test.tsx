@@ -13,7 +13,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInSchema } from "../../src/lib/contracts";
-import { AUTH_COPY } from "../../src/modules/auth/auth-copy";
+import { AUTH_COPY, AUTH_KICKER } from "../../src/modules/auth/auth-copy";
 import {
   AuthCrossLink,
   AuthLegal,
@@ -105,6 +105,7 @@ function LogIn({
   return (
     <AuthPage
       heading="Log in"
+      kicker={AUTH_KICKER}
       submitLabel="Log in"
       pendingLabel="Logging in"
       form={form}
@@ -335,6 +336,50 @@ describe("Au4 · form failure", () => {
     client.email.mockRejectedValue(new TypeError("Failed to fetch"));
     await fillAndSubmit(user);
     expect(await screen.findByText(AUTH_COPY.network)).toBeVisible();
+  });
+
+  // Round 71 · 421: Au2's faults open NOT CREATED; Log in keeps its own.
+  it.each([
+    [
+      "the server's",
+      () => {
+        client.email.mockResolvedValue({
+          data: undefined,
+          error: { code: "INTERNAL", status: 500 },
+        });
+      },
+      AUTH_COPY.server,
+    ],
+    [
+      "a rate limit's",
+      () => {
+        client.email.mockResolvedValue({
+          data: undefined,
+          error: { code: "TOO_MANY", status: 429 },
+        });
+      },
+      AUTH_COPY.rateLimited,
+    ],
+    [
+      "the connection's",
+      () => {
+        client.email.mockRejectedValue(new TypeError("Failed to fetch"));
+      },
+      AUTH_COPY.network,
+    ],
+  ])("opens %s band Not signed in", async (_, fails, message) => {
+    fails();
+    const { user } = await logIn();
+    await fillAndSubmit(user);
+
+    await waitFor(() => {
+      expect(part("failure-band")).toHaveTextContent(
+        `${AUTH_KICKER}${message}`,
+      );
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Not signed in. ${message}`,
+    );
   });
 
   it("tries again with what was typed", async () => {
@@ -612,6 +657,13 @@ describe("Au6 · a refusal Google's round trip brought back", () => {
     ).toBeNull();
   });
 
+  it("says an address with no account as NOT LOGGED IN on Au1, where Au2 says NOT CREATED (round 28 #9, Design 421)", async () => {
+    await logIn({ returnedError: "signup_disabled" });
+    expect(part("control-failure")).toHaveTextContent(
+      "Not logged inNo account uses that Google address. Create one first.",
+    );
+  });
+
   it("shows the band for any code but the runner's own cancel", async () => {
     await logIn({ returnedError: "invalid_code" });
     const band = part("control-failure");
@@ -825,6 +877,34 @@ describe("Au6 · Google failed", () => {
     expect(message).toHaveTextContent(AUTH_COPY.google);
     expect(leave).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["in the page", () => logIn(), true],
+    [
+      "from the round trip",
+      () => logIn({ returnedError: "google_busy" }),
+      false,
+    ],
+  ])(
+    "says Google busy Not signed in on Au1, %s (Round 71 · 421)",
+    async (_, render, isPressed) => {
+      client.social.mockResolvedValue({
+        data: undefined,
+        error: { code: "google_busy", status: 429 },
+      });
+      const { user } = await render();
+      if (isPressed) {
+        await user.click(
+          screen.getByRole("button", { name: "Continue with Google" }),
+        );
+      }
+      await waitFor(() => {
+        expect(part("control-failure")).toHaveTextContent(
+          `${AUTH_KICKER}${AUTH_COPY.googleBusy}`,
+        );
+      });
+    },
+  );
 
   it("tries Google again from the band", async () => {
     const { user, leave } = await logIn();
@@ -1301,11 +1381,11 @@ describe("AuthCrossLink and AuthLegal", () => {
     ).parentElement;
     expect(legal).toHaveClass("text-micro", "text-muted");
     expect(legal).toHaveTextContent(
-      /^By creating an account you agree to the Terms and have read the Privacy policy\. Your runs count, without your name, in totals like the guides\. You can turn that off in Settings\.dialed\.run is for runners 18 and over\.$/u,
+      /^By creating an account you agree to the Terms and have read the Privacy policy\. Your runs count, without your name, in anonymous totals like the weather guides\. You can turn that off in Settings\.dialed\.run is for runners 18 and over\.$/u,
     );
     // D-108 E, round 32 frame 2b: one sentence, verbatim, and no checkbox.
     expect(TOTALS_LINE).toBe(
-      "Your runs count, without your name, in totals like the guides. You can turn that off in Settings.",
+      "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.",
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();

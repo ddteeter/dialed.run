@@ -24,9 +24,11 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
-heading, Add a run, level 1
+heading, Log a run, level 1
 GPX / TCX / FIT
 Drop a file, or browse
 From your watch export or any tracking app.

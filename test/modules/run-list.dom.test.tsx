@@ -14,6 +14,7 @@ import {
 } from "./run-fixtures";
 import { RUNS_LISTED } from "../../src/modules/runs/run-months";
 import { queryWeatherCredit, WEATHER_CREDIT } from "../ui/weather-credit";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * The runs list (round 22, "R Runs list"): four badges and one breath, a
@@ -270,10 +271,11 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
       "October 2026 · 1 run",
     ]);
     const heading = screen.getByRole("heading", {
-      name: "November 2026 · 2 runs",
+      name: "November 2026, 2 runs",
     });
+    expect(saidText(heading)).toBe("November 2026, 2 runs");
     expect(heading).toHaveClass("border-b", "border-hairline");
-    expect(within(heading).getByText(/November/u)).toHaveClass(
+    expect(heading.firstElementChild).toHaveClass(
       "text-mono-xs",
       "uppercase",
       "text-label",
@@ -285,8 +287,11 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
     ).toEqual(["/runs/01A", "/runs/01B"]);
-    const end = screen.getByText("That’s every run · since Oct 2026");
+    const end = screen.getByText(/^That’s every run/u);
     expect(end).toHaveClass("text-mono-xs", "text-label", "text-center");
+    // The dot is drawn, a comma said (#1639).
+    expect(drawnText(end)).toBe("That’s every run · since Oct 2026");
+    expect(saidText(end)).toBe("That’s every run, since Oct 2026");
   });
 
   it("dates a month on the run's own clock", async () => {
@@ -360,7 +365,9 @@ describe("R: the month breaks and the end (Round 55 · 235)", () => {
     await renderWithRouter(list(many));
 
     expect(screen.queryByRole("link", { name: /^Show \d+ more$/u })).toBeNull();
-    expect(screen.getByText("That’s every run · since Nov 2026")).toBeVisible();
+    expect(drawnText(screen.getByText(/^That’s every run/u))).toBe(
+      "That’s every run · since Nov 2026",
+    );
   });
 
   it("counts the month the list stops in whole, and the others by their runs (R58·299)", async () => {
@@ -429,10 +436,13 @@ describe("R: the marks", () => {
   });
 });
 
-function headings(): (string | null)[] {
+/**
+The month breaks as drawn: the dot is drawn, a comma said (#1639).
+*/
+function headings(): string[] {
   return screen
     .getAllByRole("heading", { level: 2 })
-    .map((heading) => heading.textContent);
+    .map((heading) => drawnText(heading));
 }
 
 function marksOf(row: HTMLElement): HTMLElement {

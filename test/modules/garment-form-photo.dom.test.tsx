@@ -15,6 +15,7 @@ import type { GarmentFormProps } from "../../src/modules/closet/components/Garme
 import { BAND_PILL, BAND_SECONDARY_PILL, DURATION } from "../../src/ui";
 import { ulidSchema } from "../../src/lib/ids";
 import { keepAsPicked } from "../photo-steps";
+import { saidText } from "./spoken-text";
 
 /**
  * F's photo well (round 22, items 8 and 17): the last thing before the
@@ -112,6 +113,10 @@ describe("GarmentForm: the photo well at rest", () => {
 
     expect(well()).toHaveAttribute("data-state", "empty");
     expect(screen.getByText("Photo · optional")).toBeVisible();
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(fileInput()).toHaveAccessibleDescription(
+      "Photo, optional Flat on the floor works best. JPG, PNG or WebP.",
+    );
     expect(screen.getByText("Add a photo")).toHaveClass("wide:hidden");
     expect(screen.getByText("Drop a photo, or browse")).toHaveClass(
       "hidden",
@@ -490,10 +495,10 @@ describe("GarmentForm: a picked photo", () => {
       screen.getByRole("heading", { level: 1, name: "Janji Rover Half-zip" }),
     ).toBeVisible();
     // Ink, not the dialed hue (round 28 #13): a save is not a verdict.
-    expect(screen.getByText("Saved to closet · Top")).toHaveClass(
-      "text-ink",
-      "text-mono-xs",
-    );
+    const saved = screen.getByText("Saved to closet · Top").parentElement;
+    expect(saved).toHaveClass("text-ink", "text-mono-xs");
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(saidText(saved)).toBe("Saved to closet, Top");
     // A refusal would refuse the same file again: another file is the fix.
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.getByLabelText("Pick another")).toHaveAttribute(

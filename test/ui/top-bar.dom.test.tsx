@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { ACTION_PILL } from "../../src/ui/form";
 import { TopBar } from "../../src/ui/TopBar";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * DS1, the one top bar.
@@ -153,6 +154,16 @@ describe("TopBar", () => {
     // controls. Same role as the phone's — "a launcher cannot be where
     // you are".
     const launcher = screen.getByRole("button", { name: "Log a run" });
+    // Round 71 · 414: drawn "+ Log a run", the "+" not said, so the name
+    // is the phone launcher's too.
+    expect(drawnText(launcher)).toBe("+ Log a run");
+    expect(launcher.querySelector("[aria-hidden='true']")).toHaveTextContent(
+      /^\+$/u,
+    );
+    // The button is a flex box, so its content is one inline run: as two
+    // flex items, the space after the "+" was dropped ("+Log a run").
+    expect(launcher.children).toHaveLength(1);
+    expect(launcher.firstElementChild?.tagName).toBe("SPAN");
     // Round 52 #161: it navigates, so it promises no dialog.
     expect(launcher).not.toHaveAttribute("aria-haspopup");
     expect(launcher).not.toHaveAttribute("aria-current");

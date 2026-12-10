@@ -1,6 +1,6 @@
 document
 main
-heading, Add a run, level 1
+heading, Log a run, level 1
 link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
@@ -18,12 +18,11 @@ link, Weather data provided by Visual Crossing
 paragraph
 This run is already in your log. Nothing new was added.
 end of paragraph
-link, Open that run
 paragraph
-Wrong file? Tap
-Replace
-above.
+Wrong file?
+button, Choose another file
 end of paragraph
+link, Open that run
 status
 Already logged.
 end of status
@@ -46,9 +45,9 @@ Closet
 end of link, Closet
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
-button, Add a run
-+ Add
-end of button, Add a run
+button, Log a run
+Log
+end of button, Log a run
 end of listitem, level 1, position 3, set size 5
 listitem, level 1, position 4, set size 5
 link, Call

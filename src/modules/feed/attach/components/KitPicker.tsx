@@ -512,7 +512,11 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
           }}
           className="target flex items-center font-semibold text-cold-text"
         >
-          <Mono step="xs">All &rsaquo;</Mono>
+          {/* The › is drawn, not said: the button's name already says
+              where it goes, and its content is read as "All ›". */}
+          <Mono step="xs">
+            All <span aria-hidden="true">&rsaquo;</span>
+          </Mono>
         </button>
       </div>
       {tileRow(inside)}

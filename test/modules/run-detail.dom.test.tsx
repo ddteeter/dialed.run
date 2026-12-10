@@ -539,7 +539,12 @@ describe("R2b: no weather saved", () => {
         "Roughly is fine. This stays on your run and never counts toward anyone else’s.",
       ),
     ).toBeVisible();
-    const warm = within(sheet).getByRole("group", { name: "How warm · °C" });
+    // Drawn "How warm · °C", said with a comma and the unit's word
+    // (#1639's glyph check).
+    const warm = within(sheet).getByRole("group", {
+      name: "How warm, Celsius",
+    });
+    expect(drawnText(warm.querySelector("legend"))).toBe("How warm · °C");
     const bands = within(warm).getAllByRole("radio");
     expect(bands).toHaveLength(12);
     // Drawn "−20–−15°", said as a range (round 53 · 162.3).
@@ -578,7 +583,11 @@ describe("R2b: no weather saved", () => {
       within(sheet).getByRole("button", { name: "Set conditions" }),
     );
 
-    const warm = within(sheet).getByRole("group", { name: "How warm · °F" });
+    const warm = within(sheet).getByRole("group", {
+      name: "How warm, Fahrenheit",
+    });
+    expect(drawnText(warm.querySelector("legend"))).toBe("How warm · °F");
+    expect(saidText(warm.querySelector("legend"))).toBe("How warm, Fahrenheit");
     const bands = within(warm).getAllByRole("radio");
     expect(bands[0]).toHaveAccessibleName("minus 4 to 5 degrees");
     expect(bands.at(-1)).toHaveAccessibleName("95 to 104 degrees");

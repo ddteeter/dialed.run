@@ -246,7 +246,7 @@ describe("ClosetFilters: TYPE under a group (R-33)", () => {
     // Under GROUP, before WORKS AT.
     const headings = screen
       .getAllByRole("heading")
-      .map((heading) => heading.textContent);
+      .map((heading) => drawnText(heading));
     expect(headings.slice(0, 3)).toStrictEqual([
       "Group",
       "Type",
@@ -315,6 +315,10 @@ describe("ClosetFilters: TYPE under a group (R-33)", () => {
     });
     expect(drawnText(screen.getByRole("button", { name: /^Group/ }))).toBe(
       "Group · Tops · Half-zip",
+    );
+    // Each dot drawn, a comma said (#1639's glyph sweep).
+    expect(screen.getByRole("button", { name: /^Group/ })).toHaveAccessibleName(
+      "Group, Tops, Half-zip",
     );
   });
 });
@@ -408,9 +412,14 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
     expect(lowest).toHaveAttribute("name", "lowest");
     expect(highest).toHaveAttribute("name", "highest");
     expect(form).toHaveTextContent(/^Lowest\s*to\s*Highest\s*Apply$/u);
-    expect(
-      screen.getByRole("heading", { name: "Works at · °F" }),
-    ).toBeVisible();
+    // Drawn with its dot and mark, said with a comma and the unit's
+    // word (#1639's glyph check).
+    const heading = screen.getByRole("heading", {
+      name: "Works at, Fahrenheit",
+    });
+    expect(heading).toBeVisible();
+    expect(drawnText(heading)).toBe("Works at · °F");
+    expect(saidText(heading)).toBe("Works at, Fahrenheit");
   });
 
   it("hides the two labels, and makes Apply a plain text button", async () => {
@@ -441,9 +450,9 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
 
   it("names the unit its fields take", async () => {
     await rail({ tempUnit: "c", span: { lowC: 1, highC: 14 } });
-    expect(
-      screen.getByRole("heading", { name: "Works at · °C" }),
-    ).toBeVisible();
+    const heading = screen.getByRole("heading", { name: "Works at, Celsius" });
+    expect(heading).toBeVisible();
+    expect(drawnText(heading)).toBe("Works at · °C");
     expect(screen.getByLabelText("Lowest")).toHaveAttribute("placeholder", "1");
   });
 
@@ -1046,12 +1055,18 @@ describe("ClosetFilters: the phone's chip row (#109b)", () => {
         .getAllByRole("button")
         .map((each) => drawnText(each)),
     ).toStrictEqual(["Group · All", "Works at · Any", "Coverage · All"]);
+    // Each dot drawn, a comma said (#1639's glyph sweep).
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((each) => saidText(each)),
+    ).toStrictEqual(["Group, All", "Works at, Any", "Coverage, All"]);
   });
 
   it("says a set span as a range in the chip's name (round 53 · 162.3)", async () => {
     await chips({ search: { from: 1.1, to: 14.4 } });
     expect(button(/^Works at/)).toHaveAccessibleName(
-      "Works at · 34 to 58 degrees",
+      "Works at, 34 to 58 degrees",
     );
     expect(drawnText(button(/^Works at/))).toBe("Works at · 34–58°");
   });

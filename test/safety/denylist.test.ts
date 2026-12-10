@@ -213,7 +213,7 @@ describe("saving a garment with a denied link", () => {
     expect(new DeniedLinkError().issues).toEqual([
       {
         path: ["productUrl"],
-        message: "That link isn't allowed here. The rest of the piece is fine.",
+        message: "That link isn't allowed here. Remove it to save the rest.",
       },
     ]);
   });

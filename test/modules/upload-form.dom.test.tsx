@@ -35,7 +35,7 @@ import {
   NO_TRACK_MESSAGE,
   PARSE_FAILURE_MESSAGE,
 } from "../../src/modules/runs/upload-limits";
-import { ACTION_PRIMARY } from "../../src/ui";
+import { ACTION_PRIMARY, SECONDARY_PILL_INLINE } from "../../src/ui";
 import { DURATION } from "../../src/ui/motion";
 import { expectBusy } from "../ui/unavailable";
 import { queryWeatherCredit } from "../ui/weather-credit";
@@ -47,6 +47,7 @@ import {
   runSummary,
 } from "./run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "./spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -1197,6 +1198,16 @@ describe("A1: the parsed card", () => {
     expect(
       within(card).getByRole("button", { name: "Get weather" }),
     ).toBeVisible();
+    // Round 71 · 418: Change is gone while the row is open, so the note
+    // speaks to the row instead of pointing at it.
+    expect(
+      within(
+        document.querySelector<HTMLElement>("[data-slot='conditions']") ?? card,
+      ).getByText(
+        "Never typed by hand. Set the start and we’ll get the weather for it.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Wrong time\?/u)).toBeNull();
   });
 
   it("moves the start on the run's own clock, and says CHANGED when the weather comes", async () => {
@@ -1235,6 +1246,12 @@ describe("A1: the parsed card", () => {
       "underline",
     );
     expect(screen.queryByLabelText("Start time")).toBeNull();
+    // The row closed, so the note is #1128's line again (Round 71 · 418).
+    expect(
+      document.querySelector("[data-slot='conditions']"),
+    ).toHaveTextContent(
+      "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.",
+    );
     expect(told()).toHaveTextContent("Start time changed to 7:34 AM.");
     // The run is asked for again, so the block fills in for the new hour.
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
@@ -1270,8 +1287,12 @@ describe("A1: the parsed card", () => {
     expect(was.nextElementSibling).toHaveTextContent(
       "41 degrees Fahrenheit, damp, feels like 36 degrees",
     );
-    expect(was.parentElement).toHaveTextContent(
-      /^Was 41°F damp · feels 36°41 degrees Fahrenheit, damp, feels like 36 degrees · at 6:04 AM$/u,
+    // Drawn with its dot, said with a comma (#1639's glyph check).
+    expect(drawnText(was.parentElement)).toBe(
+      "Was 41°F damp · feels 36° · at 6:04 AM",
+    );
+    expect(saidText(was.parentElement)).toBe(
+      "Was 41 degrees Fahrenheit, damp, feels like 36 degrees, at 6:04 AM",
     );
     // WAS is still the provider's reading, so it keeps its credit (D-144).
     expect(queryWeatherCredit(block)).not.toBeNull();
@@ -1534,10 +1555,11 @@ describe("A1: the parsed card", () => {
       if (found === null) throw new Error("not fetching yet");
       return found;
     });
-    expect(block).toHaveTextContent(/Was no weatherno weather · at /u);
-    expect(
-      within(block).getByText("no weather", { ignore: ".sr-only" }),
-    ).toHaveAttribute("aria-hidden", "true");
+    const was = within(block).getByText("no weather", { ignore: ".sr-only" });
+    expect(was).toHaveAttribute("aria-hidden", "true");
+    // Drawn and said in the same words: there is no measure to read out.
+    expect(drawnText(was.parentElement)).toMatch(/^Was no weather · at /u);
+    expect(saidText(was.parentElement)).toMatch(/^Was no weather, at /u);
     // Nothing of the provider's on show, so nothing to credit.
     expect(queryWeatherCredit(block)).toBeNull();
     pending.resolve("moved");
@@ -1689,7 +1711,12 @@ describe("A1: a run already logged", () => {
     const card = parsedCard();
     expect(card).toContainElement(kicker);
     expect(card).toHaveAttribute("data-state", "duplicate");
-    expect(within(card).getByText("MORNING_RUN_0829.GPX")).toBeVisible();
+    // The strip's line, not Replace's hidden copy of it.
+    expect(
+      within(card).getByText("MORNING_RUN_0829.GPX", {
+        ignore: "script, style, [hidden]",
+      }),
+    ).toBeVisible();
     expect(within(card).getByText("6.2 mi · 51:38")).toBeVisible();
     expect(within(card).getByText("Sat Aug 29")).toBeVisible();
     expect(within(card).getByText("6:04 AM")).toBeVisible();
@@ -1706,12 +1733,17 @@ describe("A1: a run already logged", () => {
         "This run is already in your log. Nothing new was added.",
       ),
     ).toBeVisible();
-    // Round 55 · 234: the line points at the strip's REPLACE.
-    const wrongFile = document.querySelector("[data-part='wrong-file']");
-    expect(wrongFile).toHaveTextContent(/^Wrong file\? Tap Replace above\.$/u);
-    const replace = wrongFile?.querySelector(".text-cold-text");
-    expect(replace).toHaveTextContent(/^Replace$/u);
-    expect(replace).toHaveClass("uppercase");
+    // Round 71 · 420: the receipt holds its own way back, under its
+    // sentence: "Wrong file?" and a secondary button, with no "tap" and
+    // nothing pointing "above".
+    const wrongFile = within(card).getByText("Wrong file?").parentElement;
+    expect(wrongFile).toHaveAttribute("data-part", "wrong-file");
+    expect(wrongFile).toHaveTextContent(/^Wrong file\?Choose another file$/u);
+    expect(
+      within(wrongFile ?? card).getByRole("button", {
+        name: "Choose another file",
+      }),
+    ).toHaveClass("target", ...SECONDARY_PILL_INLINE.split(" "));
     // No conditions block: they are already the run's.
     expect(document.querySelector("[data-slot='conditions']")).toBeNull();
   });
@@ -1776,6 +1808,25 @@ describe("A1: a run already logged", () => {
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
     expect(well()).toHaveAttribute("data-state", "empty");
+  });
+
+  it("goes back to the drop zone on the receipt's Choose another file, as REPLACE does", async () => {
+    const user = setupUser();
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run: runSummary() })),
+      }),
+    );
+    await user.upload(dropInput(), gpx());
+    await screen.findByText("Already logged");
+
+    await user.click(
+      screen.getByRole("button", { name: "Choose another file" }),
+    );
+
+    expect(well()).toHaveAttribute("data-state", "empty");
+    expect(document.querySelector("[data-part='wrong-file']")).toBeNull();
   });
 });
 
@@ -1863,11 +1914,12 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     const line = document.querySelector("[data-part='file-line']");
     expect(line).not.toHaveAttribute("aria-hidden");
     expect(drawnFileLine()).toHaveAttribute("aria-hidden", "true");
-    expect(drawnFileLine()).toHaveTextContent("Parsed · run.gpx");
-    // Still Replace's description: a description is read from hidden words.
+    expect(drawnText(drawnFileLine())).toBe("Parsed · run.gpx");
+    // Still Replace's description: a description is read from hidden words,
+    // and only the said ones, never the hidden dot (#1639).
     expect(
       screen.getByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed · run.gpx");
+    ).toHaveAccessibleDescription("Parsed, run.gpx");
     // One region on the step: the card mounts none of its own.
     expect(screen.getAllByRole("status")).toHaveLength(1);
 
@@ -2138,7 +2190,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await waitFor(() => {
       expect(told()).toHaveTextContent(
-        /^Reading Garmin · Sat Aug 29, 6\.2 miles, 51 minutes 38 seconds\.$/u,
+        /^Reading Garmin, Sat Aug 29, 6\.2 miles, 51 minutes 38 seconds\.$/u,
       );
     });
   });
@@ -2262,13 +2314,20 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
     const replace = await screen.findByRole("button", { name: "Replace" });
     expect(replace).toHaveTextContent(/^Replace$/u);
     const line = document.querySelector("[data-part='file-line']");
-    expect(line).toHaveTextContent(/^Parsed · MORNING_RUN\.GPX$/u);
-    // The words themselves, inside `Drawn`: a description is read from a
-    // node it names even while hidden, never from a hidden node inside one.
-    const words = drawnFileLine()?.firstElementChild;
-    expect(words?.id).toBeTruthy();
-    expect(replace).toHaveAttribute("aria-describedby", words?.id);
-    expect(replace).toHaveAccessibleDescription("Parsed · MORNING_RUN.GPX");
+    // The dot is drawn, a comma said (#1639).
+    expect(drawnText(line)).toBe("Parsed · MORNING_RUN.GPX");
+    expect(saidText(drawnFileLine()?.firstElementChild)).toBe(
+      "Parsed, MORNING_RUN.GPX",
+    );
+    // Its own hidden copy of the said words: a description is read from a
+    // node it names even while hidden, and from every hidden node inside
+    // one, so the drawn dot would be read too.
+    const words = document.querySelector(
+      `[id="${CSS.escape(replace.getAttribute("aria-describedby") ?? "")}"]`,
+    );
+    expect(words).toHaveAttribute("hidden");
+    expect(words).toHaveTextContent(/^Parsed, MORNING_RUN\.GPX$/u);
+    expect(replace).toHaveAccessibleDescription("Parsed, MORNING_RUN.GPX");
   });
 
   it("describes a Garmin import by where it came from", async () => {
@@ -2279,7 +2338,7 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
 
     expect(
       await screen.findByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed · From Garmin");
+    ).toHaveAccessibleDescription("Parsed, From Garmin");
   });
 });
 

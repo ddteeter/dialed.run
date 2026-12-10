@@ -230,7 +230,10 @@ describe("GarmentDetail: identity", () => {
         overrides: { item: wardrobeItem({ category: "top", size: "M" }) },
       }),
     );
-    expect(part("identity").querySelector("p")).toHaveTextContent(/^Top · M$/);
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    const kicker = part("identity").querySelector("p");
+    expect(drawnText(kicker)).toBe("Top · M");
+    expect(saidText(kicker)).toBe("Top, M");
   });
 
   it("names the type between them once the piece has one (Z2a, D-75)", async () => {
@@ -241,9 +244,9 @@ describe("GarmentDetail: identity", () => {
         },
       }),
     );
-    expect(part("identity").querySelector("p")).toHaveTextContent(
-      /^Top · Half-zip · M$/,
-    );
+    const kicker = part("identity").querySelector("p");
+    expect(drawnText(kicker)).toBe("Top · Half-zip · M");
+    expect(saidText(kicker)).toBe("Top, Half-zip, M");
   });
 
   it("leaves out a size nobody gave, whether absent or blank", async () => {
@@ -309,6 +312,10 @@ describe("GarmentDetail: identity", () => {
       }),
     );
     expect(screen.getByText("navy · Obsidian")).toBeVisible();
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    const line = screen.getByText("navy · Obsidian").closest("p");
+    expect(drawnText(line)).toBe("navy · Obsidian");
+    expect(saidText(line)).toBe("navy, Obsidian");
   });
 
   it("shows either one alone", async () => {
@@ -993,7 +1000,7 @@ describe("GarmentDetail: pairs with", () => {
         overrides: {
           pairedItems: [
             {
-              item: wardrobeItem({ id: "01A", name: "Bandit split" }),
+              item: wardrobeItem({ id: "01A", name: 'Bandit 5" split' }),
               count: 6,
             },
             {
@@ -1006,14 +1013,21 @@ describe("GarmentDetail: pairs with", () => {
     );
 
     const pairs = part("pairs-with");
-    expect(within(pairs).getByText("Pairs with · when dialed")).toBeVisible();
-    expect(
-      within(pairs)
-        .getAllByRole("listitem")
-        .map((chip) => chip.textContent),
-    ).toStrictEqual(["Bandit split · 6", "Thin gloves · 4"]);
-    // Heard as drawn: no hidden words, nothing drawn kept from the ear.
-    expect(pairs.querySelector(".sr-only, [aria-hidden]")).toBeNull();
+    // Each dot drawn, a comma said, and a name's marks said as words
+    // (#1639's glyph sweep).
+    const heading = within(pairs).getByRole("heading", {
+      name: "Pairs with, when dialed",
+    });
+    expect(drawnText(heading)).toBe("Pairs with · when dialed");
+    const chips = within(pairs).getAllByRole("listitem");
+    expect(chips.map((chip) => drawnText(chip))).toStrictEqual([
+      'Bandit 5" split · 6',
+      "Thin gloves · 4",
+    ]);
+    expect(chips.map((chip) => saidText(chip))).toStrictEqual([
+      "Bandit 5-inch split, 6",
+      "Thin gloves, 4",
+    ]);
   });
 
   it("is absent when it pairs with nothing", async () => {
@@ -1028,7 +1042,7 @@ describe("GarmentDetail: pairs with", () => {
           item: wardrobeItem({ retired: true }),
           pairedItems: [
             {
-              item: wardrobeItem({ id: "01A", name: "Bandit split" }),
+              item: wardrobeItem({ id: "01A", name: 'Bandit 5" split' }),
               count: 6,
             },
           ],
@@ -1394,7 +1408,7 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       within(sheet()).getByText("It comes off the kit of all 14 runs"),
     ).toBeVisible();
     expect(
-      await within(sheet()).findByText("Its record in 4 bands"),
+      await within(sheet()).findByText("Its record in 4 temperature bands"),
     ).toBeVisible();
     expect(bandCount).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },

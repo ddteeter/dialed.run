@@ -10,6 +10,8 @@ import { measuredLine } from "../../../lib/contracts/measures";
 import { precipClassOf } from "../../../lib/contracts/temperature";
 import {
   Bracketed,
+  Dot,
+  dotted,
   GarminAttribution,
   INK_PILL,
   Mono,
@@ -82,10 +84,12 @@ export function RunList({
             {/* Round 55 · 235: a month break in MONO.xs with its count. */}
             <h2 className="m-0 border-b border-hairline pt-5 pb-2">
               <Mono step="xs" className="text-label">
-                {monthBreak(
-                  month,
-                  monthCount(month, inMonth.length, page.cutMonth),
-                )}
+                <Spoken
+                  {...monthBreak(
+                    month,
+                    monthCount(month, inMonth.length, page.cutMonth),
+                  )}
+                />
               </Mono>
             </h2>
             <ul role="list" className="m-0 flex list-none flex-col p-0">
@@ -134,10 +138,14 @@ export function RunList({
 
 /**
  * A month break (Round 55 · 235): the month, then its count, singular for
- * one (D-191). The count is the whole month's (R58·299).
+ * one (D-191). The count is the whole month's (R58·299). The dot is
+ * drawn, a comma said (#1639).
  */
-function monthBreak(month: string, count: number): string {
-  return `${month} · ${String(count)} ${count === 1 ? "run" : "runs"}`;
+function monthBreak(
+  month: string,
+  count: number,
+): { shown: string; said: string } {
+  return dotted(month, `${String(count)} ${count === 1 ? "run" : "runs"}`);
 }
 
 /**
@@ -161,7 +169,10 @@ function ListEnd({
   if (since !== undefined) {
     return (
       <Mono step="xs" className="block pt-6 pb-4 text-center text-label">
-        That&rsquo;s every run · since {since}
+        {/* The dot is drawn, a comma said (#1639). */}
+        That&rsquo;s every run
+        <Dot />
+        since {since}
       </Mono>
     );
   }

@@ -10,7 +10,7 @@ import { TabItem, TabLabel } from "./TabItem";
 import { TABS, bar, tabToLight, useSlowRoute } from "./tabs";
 
 /**
- * The bar's one launcher: `+ Add`.
+ * The bar's one launcher: `+ Log`.
  *
  * **A button, never a link** (Accessibility Contract, round 12) — "a
  * launcher cannot be where you are". An anchor announces a destination
@@ -22,20 +22,36 @@ import { TABS, bar, tabToLight, useSlowRoute } from "./tabs";
  * `<dialog>` — `rise` is what makes that read as a layer
  * (`src/lib/nav-types.ts`). So it carries no `aria-haspopup` (round 52
  * #161): the attribute promised a dialog that never opened, and the
- * contract's row now reads "Add a run, button".
+ * contract's row read "Add a run, button" until Round 71 · 414 named it
+ * "Log a run".
  *
- * **The wide bar has its own**, saying "Log a run" (round 15). Same
- * control, same role, a different word because the seat is a different
- * size — see `TopBar`.
+ * **The wide bar has its own**, drawing "+ Log a run". Same control, same
+ * role and, since Round 71 · 414, the same name, "Log a run": the drawn
+ * word differs only because the seat is a different size — see `TopBar`.
  */
-const LAUNCHER_NAME = "Add a run";
+/**
+ * The launcher's "+" is drawn and not said, as the top bar's is: a reader
+ * that reads the button's content after its name heard "plus Log".
+ */
+function LauncherWords({ label }: Readonly<{ label: string }>): JSX.Element {
+  // The launcher's label is its glyph, a space, then its word ("+ Log").
+  const wordAt = label.indexOf(" ") + 1;
+  return (
+    <>
+      <span aria-hidden="true">{label.slice(0, wordAt)}</span>
+      {label.slice(wordAt)}
+    </>
+  );
+}
 
 function Launcher({
   to,
   label,
+  name,
 }: Readonly<{
   to: NonNullable<LinkProps["to"]>;
   label: string;
+  name: string;
 }>): JSX.Element {
   const navigate = useNavigate();
 
@@ -44,19 +60,21 @@ function Launcher({
       <button
         type="button"
         // The glyph is decoration and the word starts the name. Without
-        // this the button announces as "plus Add"; with the bare word it
-        // was "Add" here and "Log a run" in the top bar, two names for one
-        // control. "Add a run" keeps the visible word first (WCAG 2.5.3)
-        // and says what is added.
-        aria-label={LAUNCHER_NAME}
+        // this the button announces as "plus Log". "Log a run" keeps the
+        // visible word first (WCAG 2.5.3), says what is logged, and is the
+        // top bar's name too, so one control has one name at every width
+        // (Round 71 · 414).
+        aria-label={name}
         // `w-full`: a button shrinks to its text, where the links' anchors
-        // fill their seat, so without it `+ Add` sits left of its column.
+        // fill their seat, so without it `+ Log` sits left of its column.
         className={`tab-label target ${RESTING_LABEL_CLASS} w-full bg-transparent p-0`}
         onClick={() => {
           void navigate({ to });
         }}
       >
-        <Mono step="sm">{label}</Mono>
+        <Mono step="sm">
+          <LauncherWords label={label} />
+        </Mono>
       </button>
     </li>
   );
@@ -138,7 +156,12 @@ export function TabBar({
           // `in`, not `tab.launcher`: `as const satisfies` keeps each entry
           // at its literal type, and only one of them has the field at all.
           "launcher" in tab ? (
-            <Launcher key={tab.to} to={tab.to} label={tab.label} />
+            <Launcher
+              key={tab.to}
+              to={tab.to}
+              label={tab.label}
+              name={tab.name}
+            />
           ) : (
             <TabItem
               key={tab.to}

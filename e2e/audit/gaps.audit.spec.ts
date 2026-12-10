@@ -577,7 +577,7 @@ test("06 garmin: the picker, then the parsed card", async ({ page }) => {
   try {
     await see(page, "/runs/new");
     const picker = page.getByRole("region", {
-      name: "IMPORT FROM GARMIN · LAST 10",
+      name: "IMPORT FROM GARMIN, LAST 10",
     });
     const imports = picker.getByRole("button", { name: "Import", exact: true });
     await expect(imports.first()).toBeVisible({ timeout: 20_000 });

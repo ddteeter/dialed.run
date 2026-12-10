@@ -17,7 +17,7 @@ import { runsLabel } from "../../../lib/runs-label";
  * What a delete takes and what it leaves, as round 26 #3 lists them
  * under `IF YOU DELETE IT`. The band row is absent when the piece has no
  * record in any band — a run with no verdict, or no weather, is in none —
- * because "Its record in 0 bands" is a cost of nothing. It is absent too
+ * because "Its record in 0 temperature bands" is a cost of nothing. It is absent too
  * while the count is on its way, and when it could not be had: the sheet
  * never waits on it, and never fails for it (law 5).
  */
@@ -29,10 +29,11 @@ function costRows(
     runCount === 1
       ? "It comes off the kit of its 1 run"
       : `It comes off the kit of all ${runsLabel(runCount)}`;
+  // Which bands, said (round 71 #424): "bands" alone is our word.
   const record =
     bandCount === 1
-      ? "Its record in 1 band"
-      : `Its record in ${String(bandCount)} bands`;
+      ? "Its record in 1 temperature band"
+      : `Its record in ${String(bandCount)} temperature bands`;
   return [
     { kind: "goes", text: kit },
     // Not yet counted, or not countable, reads as no record at all.

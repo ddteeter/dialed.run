@@ -9,8 +9,8 @@ import {
   thermalOffset,
   thermalOffsetLabel,
 } from "../../../lib/contracts/temperature";
-import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
-import { thermalOffsetSaid } from "../../../lib/contracts/measures";
+import type { TempUnit } from "../../../lib/contracts";
+import { thermalOffsetSaid, UNIT_NAMES } from "../../../lib/contracts/measures";
 import {
   AUDIENCE_LABELS,
   ChoiceList,
@@ -47,15 +47,6 @@ import { UNIT_LABELS, UnitFields } from "./UnitFields";
  * and a row that opens nothing is a dead control (round 22's rule for
  * Strava, item 23, applied to its neighbours).
  */
-
-const TEMP_WORDS: Readonly<Record<TempUnit, string>> = {
-  f: "Fahrenheit",
-  c: "Celsius",
-};
-const DISTANCE_WORDS: Readonly<Record<DistanceUnit, string>> = {
-  mi: "miles",
-  km: "kilometres",
-};
 
 /**
  * U1's Privacy row states both of its settings as they stand, so a runner
@@ -292,7 +283,7 @@ export function SettingsIndex(
           to="/onboarding/settings/$section"
           params={{ section: "units" }}
           label="Units"
-          value={`${TEMP_WORDS[current.tempUnit]}, ${DISTANCE_WORDS[current.distanceUnit]}`}
+          value={`${UNIT_NAMES.temp[current.tempUnit]}, ${UNIT_NAMES.distance[current.distanceUnit]}`}
         />
       </SettingsGroup>
       {/* R55·230: Blocked runners and Notifications sit under WHO SEES
@@ -896,7 +887,8 @@ export function AccountIndex({
             to="/account/$section"
             params={{ section: "password" }}
             label="Password"
-            value="Change the password you log in with"
+            // A state, as its neighbours' values are (Round 71 · 426).
+            value="Set"
             verb="Change"
           />
         ) : undefined}

@@ -40,10 +40,11 @@ export function draftsHeading(count: number): string {
 }
 
 /**
- * The count line, "2 FILLED · 2 READING · 1 NEEDS YOU": each state the
- * list holds, in that order, and none it does not.
+ * The count line's parts, "2 FILLED · 2 READING · 1 NEEDS YOU": each
+ * state the list holds, in that order, and none it does not. `Dotted`
+ * draws them with a dot and says them with a comma (#1639's glyph check).
  */
-export function countLine(rows: readonly DraftRow[]): string {
+export function countLine(rows: readonly DraftRow[]): readonly string[] {
   const counted: [DraftRow["state"], string][] = [
     ["filled", "filled"],
     ["reading", "reading"],
@@ -54,8 +55,7 @@ export function countLine(rows: readonly DraftRow[]): string {
       const count = rows.filter((row) => row.state === state).length;
       return count === 0 ? "" : `${String(count)} ${word}`;
     })
-    .filter((part) => part !== "")
-    .join(" · ");
+    .filter((part) => part !== "");
 }
 
 /**

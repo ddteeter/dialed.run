@@ -23,6 +23,7 @@ import {
 } from "../../modules/auth/components/auth-page";
 import {
   googleReturn,
+  NOT_CREATED,
   onIfSignedIn,
   parseSignInSearch,
   signUp,
@@ -118,6 +119,7 @@ function SignupForm({ crossLink }: Readonly<{ crossLink: ReactNode }>) {
   return (
     <AuthPage
       heading="Create account"
+      kicker={NOT_CREATED}
       submitLabel="Create account"
       pendingLabel="Creating account"
       form={form}

@@ -81,7 +81,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // D-108 E (round 32, 2b): one sentence, no checkbox.
   await expect(
     page.getByText(
-      "Your runs count, without your name, in totals like the guides. You can turn that off in Settings.",
+      "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.",
     ),
   ).toBeVisible();
   await expect(

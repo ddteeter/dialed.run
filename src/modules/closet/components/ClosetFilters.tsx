@@ -12,6 +12,7 @@ import {
 } from "../../../lib/contracts";
 import {
   CoverageMark,
+  dotted,
   Mono,
   Spoken,
   PRESSED_INK_HOVER_CLASS,
@@ -372,14 +373,15 @@ function useControls(
 }
 
 /**
-GROUP's chip value: ALL, the group, or the group and its type.
+GROUP's chip value: ALL, the group, or the group and its type, their dot
+said as a comma (owner, 2026-12-10, #1639).
 */
-function groupWords(search: ClosetSearch): string {
-  if (search.group === undefined) return "All";
+function groupWords(search: ClosetSearch): { shown: string; said: string } {
+  if (search.group === undefined) return word("All");
   const group = uiGroupLabels()[search.group];
   return search.type === undefined
-    ? group
-    : `${group} · ${garmentTypeLabels[search.type]}`;
+    ? word(group)
+    : dotted(group, garmentTypeLabels[search.type]);
 }
 
 /**
@@ -399,7 +401,7 @@ export function chipValues(
   tempUnit: TempUnit,
 ): Readonly<Record<GroupKey, { shown: string; said: string }>> {
   return {
-    group: word(groupWords(search)),
+    group: groupWords(search),
     worksAt: worksAtLabel(search, tempUnit) ?? word("Any"),
     coverage: word(
       search.coverage === undefined ? "All" : coverageWords[search.coverage],
@@ -459,9 +461,11 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
                 className="target flex shrink-0 items-center whitespace-nowrap rounded-pill border border-hairline px-3 py-1 text-ink aria-expanded:border-ink aria-expanded:bg-ink aria-expanded:text-ground aria-expanded:hover:bg-ink-hover aria-expanded:active:bg-ink-hover"
               >
                 <Mono step="xs">
+                  {/* The dot drawn, a comma said (owner, 2026-12-10,
+                      #1639). */}
                   <Spoken
                     shown={`${CHIP_TITLES[key]} · ${values[key].shown}`}
-                    said={`${CHIP_TITLES[key]} · ${values[key].said}`}
+                    said={`${CHIP_TITLES[key]}, ${values[key].said}`}
                   />
                 </Mono>
               </button>

@@ -26,7 +26,7 @@ heading, Tops, # of # match, level 3
 Tops, # of # match
 end of heading, Tops, # of # match, level 3
 button, All Tops, has popup dialog
-All ›
+All
 end of button, All Tops, has popup dialog
 button, Conformance top, not pressed
 Conformance top
@@ -35,7 +35,7 @@ heading, Bottoms, # of # match, level 3
 Bottoms, # of # match
 end of heading, Bottoms, # of # match, level 3
 button, All Bottoms, has popup dialog
-All ›
+All
 end of button, All Bottoms, has popup dialog
 button, Conformance tights, not pressed
 Conformance tights
@@ -75,9 +75,9 @@ Closet
 end of link, Closet
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
-button, Add a run
-+ Add
-end of button, Add a run
+button, Log a run
+Log
+end of button, Log a run
 end of listitem, level 1, position 3, set size 5
 listitem, level 1, position 4, set size 5
 link, Call

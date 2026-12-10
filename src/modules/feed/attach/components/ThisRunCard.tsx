@@ -4,7 +4,7 @@ import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import { precipClassOf } from "../../../../lib/contracts/temperature";
 import { dayLabel, viewerClockLabel } from "../../../../lib/dates";
-import { Mono, RailCard, Spoken } from "../../../../ui";
+import { Dotted, Mono, RailCard, Spoken } from "../../../../ui";
 import type { Conditions } from "../../conditions/conditions";
 
 /**
@@ -37,7 +37,12 @@ export function ThisRunCard({
   const clock = viewerClockLabel(run.startedAt, { homeZone: clockZone });
   return (
     <RailCard
-      title={`This run · ${dayLabel(run.startedAt, clockZone)} · ${clock}`}
+      // Dots drawn, commas said (#1639).
+      title={
+        <Dotted
+          parts={["This run", dayLabel(run.startedAt, clockZone), clock]}
+        />
+      }
     >
       <Mono step="sm">
         {/* Lines of measures (round 52 #158): drawn, and said in words. */}

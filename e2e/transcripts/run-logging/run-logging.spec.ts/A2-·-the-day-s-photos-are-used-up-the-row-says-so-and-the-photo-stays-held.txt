@@ -24,6 +24,8 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 link, Back to run
@@ -48,7 +50,7 @@ heading, Tops, # of # match, level 3
 Tops, # of # match
 end of heading, Tops, # of # match, level 3
 button, All Tops
-All ›
+All
 end of button, All Tops
 button, Photo limit top, pressed
 Photo limit top
@@ -78,9 +80,9 @@ Not now —
 link, leave it in the queue
 .
 end of paragraph
-heading, This run · :day :month # · #:#, level 2
-This run · :day :month # · #:#
-end of heading, This run · :day :month # · #:#, level 2
+heading, This run, :day :month #, #:#, level 2
+This run, :day :month #, #:#
+end of heading, This run, :day :month #, #:#, level 2
 #.# miles, # minutes # seconds
 # degrees Fahrenheit, damp, feels like # degrees
 heading, In # to # degrees, damp, level 2

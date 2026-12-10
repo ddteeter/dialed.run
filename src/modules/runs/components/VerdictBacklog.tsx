@@ -209,9 +209,11 @@ function OutfitCell({
 }: Readonly<{
   runId: string;
   /**
-  The id of the row's visible day cell, which describes Use and Pick as it
-  describes the verdict buttons (D-187): the name is the visible word.
-  */
+   * The id of the row's visible day cell, which describes Use and Pick as
+   * it describes the verdict buttons (D-187): the name is the visible
+   * word. Use is described by its "Same as …?" line first, the kit it
+   * takes, and Pick is heard "Pick a kit" (Round 71 · 417).
+   */
   dayId: string;
   suggestion: BacklogSuggestion | undefined;
   chosen: BacklogKit | undefined;
@@ -234,7 +236,7 @@ function OutfitCell({
         <>
           {/* Whole, wrapping if it must, never cut before its date: the
               date is what says which kit Use takes (#1135 RUNS-01). */}
-          <span className="text-small text-quiet">
+          <span id={`${dayId}-same`} className="text-small text-quiet">
             Same as{" "}
             <span className="whitespace-nowrap">
               {proseDayLabel(suggestion.wornAt)}?
@@ -242,7 +244,9 @@ function OutfitCell({
           </span>
           <button
             type="button"
-            aria-describedby={dayId}
+            // The row's day first, then the kit it takes (Round 71 · 417):
+            // the other order left the day hanging after the question.
+            aria-describedby={`${dayId} ${dayId}-same`}
             onClick={() => {
               onUse(suggestion);
             }}
@@ -259,6 +263,8 @@ function OutfitCell({
         className="target inline-flex shrink-0 items-center px-2 text-body font-semibold text-cold-text"
       >
         Pick
+        {/* Heard only: the drawn word stays "Pick" (Round 71 · 417). */}
+        <span className="sr-only"> a kit</span>
       </Link>
     </div>
   );

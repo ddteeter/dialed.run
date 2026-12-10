@@ -4,6 +4,7 @@ import type { JSX, ReactNode, Ref } from "react";
 import type { z } from "zod";
 
 import { Bracketed } from "./Bracketed";
+import { dotted } from "./dotted";
 import {
   ChoiceField,
   FormErrorSummary,
@@ -174,9 +175,10 @@ interface RecordNaming {
 }
 
 /**
- * `kind · id · @owner tag`, the id at its ends, as one line of words: what
+ * `kind, id, @owner tag`, the id at its ends, as one line of words: what
  * a screen reader hears, in the words' own case. The tag's brackets are
- * drawn, not said (D-150).
+ * drawn, not said (D-150), and the drawn dots are said as commas
+ * (#1639's glyph check).
  */
 function recordName({
   subjectType,
@@ -184,8 +186,8 @@ function recordName({
   owner,
   tag,
 }: RecordNaming): string {
-  const whose = owner === undefined ? "" : ` · @${owner}`;
-  return `${subjectType} · ${shortId(subjectId)}${whose} ${tag}`;
+  const whose = owner === undefined ? [] : [`@${owner}`];
+  return `${dotted(subjectType, shortId(subjectId), ...whose).said} ${tag}`;
 }
 
 /**

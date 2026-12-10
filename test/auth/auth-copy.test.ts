@@ -32,7 +32,7 @@ function authFailureMessage(
   failure: Parameters<typeof authFailure>[0],
   cause: unknown,
 ): string | undefined {
-  return authFailure(failure, cause)?.message;
+  return authFailure(failure, cause, AUTH_KICKER)?.message;
 }
 
 /**
@@ -40,15 +40,29 @@ function authFailureMessage(
  * words that open them.
  */
 describe("authFailure", () => {
-  it("opens every band of its own with Auth's words", () => {
+  it("opens every band of its own with the page's words (Round 71 · 421)", () => {
     expect(
-      authFailure({ kind: "server", message: "x" }, new AuthRejected(500)),
+      authFailure(
+        { kind: "server", message: "x" },
+        new AuthRejected(500),
+        AUTH_KICKER,
+      ),
     ).toStrictEqual({ kicker: AUTH_KICKER, message: AUTH_COPY.server });
+    // Au2's: a fault there opens as every refusal band there does.
+    expect(
+      authFailure(
+        { kind: "network", message: "x" },
+        new TypeError("Failed to fetch"),
+        NOT_CREATED,
+      ),
+    ).toStrictEqual({ kicker: NOT_CREATED, message: AUTH_COPY.network });
   });
 
   it("has no band for a closed account, whose notice sits above the form (item 23)", () => {
     const failure = { kind: "server", message: "x" } as const;
-    expect(authFailure(failure, new AccountClosedRefusal())).toBeUndefined();
+    expect(
+      authFailure(failure, new AccountClosedRefusal(), AUTH_KICKER),
+    ).toBeUndefined();
     expect(isAccountClosed(failure, new AccountClosedRefusal())).toBe(true);
     // Only while that submit's failure stands, and only for that refusal.
     expect(isAccountClosed(undefined, new AccountClosedRefusal())).toBe(false);
@@ -57,7 +71,11 @@ describe("authFailure", () => {
 
   it("lets a refusal of the way in say its own kicker and words", () => {
     expect(
-      authFailure({ kind: "server", message: "x" }, turnstileRefused()),
+      authFailure(
+        { kind: "server", message: "x" },
+        turnstileRefused(),
+        NOT_CREATED,
+      ),
     ).toMatchObject({ kicker: NOT_SENT, message: TURNSTILE_REFUSED });
     expect(NOT_SENT).toBe("Not sent");
   });
@@ -165,8 +183,20 @@ describe("authStatus", () => {
         status: "Nothing saved. One field needs a fix.",
         band: undefined,
         google: undefined,
+        kicker: AUTH_KICKER,
       }),
     ).toBe("Not signed in. One field needs a fix.");
+  });
+
+  it("opens with the page's kicker: Not created on Au2 (Round 71 · 421)", () => {
+    expect(
+      authStatus({
+        status: "Nothing saved. One field needs a fix.",
+        band: undefined,
+        google: undefined,
+        kicker: NOT_CREATED,
+      }),
+    ).toBe("Not created. One field needs a fix.");
   });
 
   it("leaves any other sentence as it is", () => {
@@ -175,6 +205,7 @@ describe("authStatus", () => {
         status: "Signed in.",
         band: undefined,
         google: undefined,
+        kicker: AUTH_KICKER,
       }),
     ).toBe("Signed in.");
     // Only an opener is replaced, never the words mid-sentence.
@@ -183,6 +214,7 @@ describe("authStatus", () => {
         status: "Done. Nothing saved.",
         band: undefined,
         google: undefined,
+        kicker: AUTH_KICKER,
       }),
     ).toBe("Done. Nothing saved.");
   });
@@ -193,6 +225,7 @@ describe("authStatus", () => {
         status: "Nothing saved. Our end failed. Nothing changed.",
         band: { kicker: AUTH_KICKER, message: AUTH_COPY.server },
         google: { kicker: AUTH_KICKER, message: AUTH_COPY.google },
+        kicker: AUTH_KICKER,
       }),
     ).toBe(`${AUTH_KICKER}. ${AUTH_COPY.server}`);
   });
@@ -203,6 +236,7 @@ describe("authStatus", () => {
         status: "",
         band: undefined,
         google: { kicker: AUTH_KICKER, message: AUTH_COPY.google },
+        kicker: AUTH_KICKER,
       }),
     ).toBe(
       "Not signed in. Google didn't answer. Try again, or use your email.",
@@ -215,6 +249,7 @@ describe("authStatus", () => {
         status: `Nothing saved. ${TURNSTILE_REFUSED}`,
         band: { kicker: NOT_SENT, message: TURNSTILE_REFUSED },
         google: undefined,
+        kicker: AUTH_KICKER,
       }),
     ).toBe(`Not sent. ${TURNSTILE_REFUSED}`);
   });
@@ -227,6 +262,7 @@ describe("authStatus", () => {
         status: "",
         band: { kicker: AUTH_KICKER, message: AUTH_COPY.server },
         google: undefined,
+        kicker: AUTH_KICKER,
       }),
     ).toBe("");
     // Google's band is its own control's, and still speaks.
@@ -235,6 +271,7 @@ describe("authStatus", () => {
         status: "",
         band: { kicker: AUTH_KICKER, message: AUTH_COPY.server },
         google: { kicker: AUTH_KICKER, message: AUTH_COPY.google },
+        kicker: AUTH_KICKER,
       }),
     ).toBe(`${AUTH_KICKER}. ${AUTH_COPY.google}`);
   });

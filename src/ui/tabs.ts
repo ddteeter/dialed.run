@@ -23,15 +23,18 @@ import { isLogFlowPath, isRoutePath } from "../lib/nav-types";
  * The five bar entries, in order. The indicator's position is this array's
  * index, so the order here is load-bearing twice over.
  *
- * **`+ Add` is a launcher, not a tab** (design round 12, `NAV`'s
- * `+ Add (bar launcher) -> Log a run` row): logging a run is a task laid
+ * **`+ Log` is a launcher, not a tab** (design round 12, `NAV`'s
+ * `+ Add (bar launcher) -> Log a run` row, drawn `+ Log` since Round 71): logging a run is a task laid
  * on top of wherever you were, not a place in the bar you travel to. So
  * the indicator never travels to it.
  */
 export const TABS = [
   { to: "/feed", label: "Feed" },
   { to: "/closet", label: "Closet" },
-  { to: "/runs/new", label: "+ Add", launcher: true },
+  // One name at every width, "Log a run"; the phone's glyph-sized seat
+  // draws "+ Log" and the top bar "+ Log a run" (Round 71 · 414, amending
+  // round 15).
+  { to: "/runs/new", label: "+ Log", name: "Log a run", launcher: true },
   { to: "/call", label: "Call" },
   // Points at lane 104's own profile route until a `you/` lane exists.
   //
@@ -57,6 +60,10 @@ export const TABS = [
 ] as const satisfies readonly {
   to: NonNullable<LinkProps["to"]>;
   label: string;
+  /**
+  The launcher's name, the same in both bars, where its label is not.
+  */
+  name?: string;
   launcher?: boolean;
   also?: readonly NonNullable<LinkProps["to"]>[];
 }[];

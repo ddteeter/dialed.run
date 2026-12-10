@@ -24,6 +24,8 @@ link, Notifications, more than # new
 Notifications, more than # new
 end of link, Notifications, more than # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 status
@@ -66,8 +68,8 @@ Brand
 combobox, Brand, Janji, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name, Rover Half-zip
-Product link · optional
-textbox, Product link · optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
+Product link, optional
+textbox, Product link, optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
 We'll read the shop's page for what it's made of. Needs a brand and model.
 end of group, What is it?
 group, Attributes
@@ -147,15 +149,17 @@ Size
 textbox, Size
 Colorway
 textbox, Colorway
-Photo · optional
+Photo, optional
 Drop a photo, or browse
 Flat on the floor works best. JPG, PNG or WebP.
-Drop a photo, or browse, Photo · optional Flat on the floor works best. JPG, PNG or WebP.
+Drop a photo, or browse, Photo, optional Flat on the floor works best. JPG, PNG or WebP.
 button, Add to closet
 Add to closet
 end of button, Add to closet
 end of form
-heading, Already in your closet · Tops, level 2
+heading, Already in your closet, Tops, level 2
+Already in your closet, Tops
+end of heading, Already in your closet, Tops, level 2
 list
 listitem, level 1, position 1, set size 3
 Tracksmith Harrier
@@ -173,7 +177,7 @@ Janji Rover Half-zip
 # runs
 ,
 # of # runs dialed
-Same name · Retired
+Same name, Retired
 end of listitem, level 1, position 3, set size 3
 end of list
 end of main

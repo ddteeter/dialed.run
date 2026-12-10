@@ -25,7 +25,7 @@ import {
   TURNSTILE_REFUSED,
 } from "../../src/lib/contracts/access";
 import { signUpSchema } from "../../src/lib/contracts";
-import { AUTH_COPY } from "../../src/modules/auth/auth-copy";
+import { AUTH_COPY, NOT_CREATED } from "../../src/modules/auth/auth-copy";
 import {
   AuthCrossLink,
   AuthPage,
@@ -93,6 +93,7 @@ function SignUp({
   return (
     <AuthPage
       heading="Create account"
+      kicker={NOT_CREATED}
       submitLabel="Create account"
       pendingLabel="Creating account"
       form={form}
@@ -287,6 +288,11 @@ describe("Au2 · submitting with a code", () => {
       "true",
     );
     expect(part("failure-band")).toBeNull();
+    // Round 71 · 421: the runner was creating an account, so the page's
+    // opener is Not created, as its Google refusals say.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Not created\. One field needs a fix\.$/u,
+    );
   });
 
   it("puts a Turnstile refusal in the band as NOT SENT", async () => {
@@ -309,6 +315,109 @@ describe("Au2 · submitting with a code", () => {
       `Not sent. ${TURNSTILE_REFUSED}`,
     );
   });
+});
+
+/**
+ * Round 71 · 421 (owner, 2026-12-09): every refusal band on Au2 opens NOT
+ * CREATED, a server or network fault included, since a runner creating an
+ * account was never signing in. Log in keeps "Not signed in"
+ * (auth-page.dom.test.tsx).
+ */
+describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
+  it.each([
+    [
+      "the server's",
+      () => {
+        client.signUp.mockResolvedValue({
+          data: undefined,
+          error: { code: "INTERNAL", status: 500 },
+        });
+      },
+      AUTH_COPY.server,
+    ],
+    [
+      "a rate limit's",
+      () => {
+        client.signUp.mockResolvedValue({
+          data: undefined,
+          error: { code: "TOO_MANY", status: 429 },
+        });
+      },
+      AUTH_COPY.rateLimited,
+    ],
+    [
+      "the connection's",
+      () => {
+        client.signUp.mockRejectedValue(new TypeError("Failed to fetch"));
+      },
+      AUTH_COPY.network,
+    ],
+  ])("opens %s band on the form with it", async (_, fails, message) => {
+    fails();
+    const { user } = await signUpPage();
+    await fill(user, "DIAL-7K3P-2QXM");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    const band = await waitFor(() => {
+      const found = part("failure-band");
+      expect(found).not.toBeNull();
+      return found;
+    });
+    expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
+    expect(band).not.toHaveTextContent("Not signed in");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Not created. ${message}`,
+    );
+  });
+
+  it.each([
+    ["Google's fault", { status: 503 }, AUTH_COPY.google, 1],
+    [
+      "Google busy",
+      { code: "google_busy", status: 429 },
+      AUTH_COPY.googleBusy,
+      0,
+    ],
+  ])(
+    "opens %s band under Google with it",
+    async (_, error, message, retries) => {
+      client.social.mockResolvedValue({ data: undefined, error });
+      const { user } = await signUpPage();
+      await user.click(
+        screen.getByRole("button", { name: "Continue with Google" }),
+      );
+
+      const band = await waitFor(() => {
+        const found = part("control-failure");
+        expect(found).toHaveTextContent(message);
+        return found;
+      });
+      expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
+      expect(band).not.toHaveTextContent("Not signed in");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `Not created. ${message}`,
+      );
+      // The kicker alone changes: busy still offers no Try again (round 28 #9).
+      expect(
+        within(band ?? document.body).queryAllByRole("button", {
+          name: "Try again",
+        }),
+      ).toHaveLength(retries);
+    },
+  );
+
+  it.each([
+    ["a fault", "invalid_code", AUTH_COPY.google],
+    ["Google busy", "google_busy", AUTH_COPY.googleBusy],
+  ])(
+    "opens %s that Google's round trip brought back with it",
+    async (_, returnedError, message) => {
+      await signUpPage({ returnedError });
+      expect(part("control-failure")).toHaveTextContent(
+        `${NOT_CREATED}${message}`,
+      );
+    },
+  );
 });
 
 describe("one band at a time (Round 55 · 177)", () => {
@@ -420,6 +529,27 @@ describe("Au2 · Google in the invite stage", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps a Turnstile refusal under Google as NOT SENT, not the page's Not created", async () => {
+    client.social.mockResolvedValue({
+      data: undefined,
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
+    });
+    const { user, leave } = await signUpPage();
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    const band = await waitFor(() => {
+      const found = part("control-failure");
+      expect(found).toHaveTextContent(TURNSTILE_REFUSED);
+      return found;
+    });
+    // A refusal with words of its own keeps them: only a band that would
+    // open "Not signed in" opens Not created on Au2.
+    expect(band).toHaveTextContent(/^Not sent/u);
+    expect(band).not.toHaveTextContent("Not created");
+    expect(leave).not.toHaveBeenCalled();
+  });
+
   it("puts item 23's notice over the form when Google signed in a closed account from Au2", async () => {
     await signUpPage({ returnedError: "ACCOUNT_CLOSED" });
     expect(part("account-closed")).toHaveTextContent(
@@ -428,10 +558,10 @@ describe("Au2 · Google in the invite stage", () => {
     expect(part("control-failure")).toBeNull();
   });
 
-  it("tells a Google address with no account where accounts are made, as NOT LOGGED IN (round 28 #9)", async () => {
+  it("tells a Google address with no account where accounts are made, as NOT CREATED (round 28 #9, Design 421)", async () => {
     await signUpPage({ returnedError: "signup_disabled" });
     const band = part("control-failure");
-    expect(band).toHaveTextContent("Not logged in");
+    expect(band).toHaveTextContent(/^Not created/u);
     expect(band).toHaveTextContent(AUTH_COPY.googleNoAccount);
     // R55·177: the page's own cross-link is the way, never the band's.
     expect(within(band ?? document.body).queryByRole("link")).toBeNull();

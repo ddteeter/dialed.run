@@ -24,6 +24,8 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 heading, Verdicts, level 1
@@ -49,7 +51,7 @@ end of columnheader, Did it work?
 end of row, Date Run Conditions Outfit Did it work?
 end of rowgroup
 rowgroup
-row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick Way cold A bit cold Dialed A bit warm Way warm, current item
+row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick a kit Way cold A bit cold Dialed A bit warm Way warm, current item
 cell, :day :month #
 :day :month #
 end of cell, :day :month #
@@ -59,13 +61,16 @@ end of cell, # minutes, #.# miles
 cell, # degrees, clear, wind # miles per hour
 # degrees, clear, wind # miles per hour
 end of cell, # degrees, clear, wind # miles per hour
-cell, Same as :day, :month #? Use Pick
+cell, Same as :day, :month #? Use Pick a kit
 Same as
 :day, :month #
 ?
-button, Use, :day :month #
-link, Pick, :day :month #
-end of cell, Same as :day, :month #? Use Pick
+button, Use, :day :month # Same as :day, :month #?
+link, Pick a kit, :day :month #
+Pick
+a kit
+end of link, Pick a kit, :day :month #
+end of cell, Same as :day, :month #? Use Pick a kit
 cell, Way cold A bit cold Dialed A bit warm Way warm
 button, Way cold, :day :month #, not pressed
 Way cold
@@ -83,7 +88,7 @@ button, Way warm, :day :month #, not pressed
 Way warm
 end of button, Way warm, :day :month #, not pressed
 end of cell, Way cold A bit cold Dialed A bit warm Way warm
-end of row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick Way cold A bit cold Dialed A bit warm Way warm, current item
+end of row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick a kit Way cold A bit cold Dialed A bit warm Way warm, current item
 end of rowgroup
 end of table
 Keys

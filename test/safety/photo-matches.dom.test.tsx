@@ -16,7 +16,7 @@ import type { RemovedImage } from "../../src/modules/safety/review/removed-finge
 import type { QueueRow } from "../../src/modules/safety/review/review";
 import type { PendingTakedownRequest } from "../../src/modules/safety/takedowns/takedown-requests";
 import { renderWithRouter } from "../modules/run-fixtures";
-import { drawnText } from "../modules/spoken-text";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { sourceTag } from "../ui/bracketed";
 
 /**
@@ -151,11 +151,13 @@ describe("PhotoMatches", () => {
     const distances = [
       ...document.querySelectorAll<HTMLElement>("[data-part='match-distance']"),
     ];
-    expect(distances.map((line) => line.textContent)).toStrictEqual([
+    expect(distances.map((line) => drawnText(line))).toStrictEqual([
       "same",
       "2 bits · [private]",
       "5 bits",
     ]);
+    // The dot is drawn, a comma said (#1639).
+    expect(saidText(distances[1])).toBe("2 bits, private");
     for (const line of distances) expect(line).toHaveClass("uppercase");
     const owners = [
       ...document.querySelectorAll<HTMLElement>("[data-part='match-owner']"),
@@ -449,7 +451,11 @@ describe("a removed image's tile", () => {
     const inTile = within(tile ?? document.body);
     expect(inTile.getByText("Removed")).toHaveClass("font-mono");
     expect(inTile.getByText("ph_2m8q")).toBeVisible();
-    expect(inTile.getByText("3 bits · removed Oct 3")).toHaveClass("font-mono");
+    const removedLine = inTile.getByText("3 bits · removed Oct 3");
+    expect(removedLine.closest(".font-mono")).not.toBeNull();
+    // The dot is drawn, a comma said (#1639).
+    expect(drawnText(removedLine.parentElement)).toBe("3 bits · removed Oct 3");
+    expect(saidText(removedLine.parentElement)).toBe("3 bits, removed Oct 3");
     expect(inTile.getByRole("link", { name: "@j_runs" })).toHaveAttribute(
       "href",
       expect.stringContaining("/desk/runners"),

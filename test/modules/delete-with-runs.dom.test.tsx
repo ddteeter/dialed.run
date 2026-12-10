@@ -84,7 +84,7 @@ describe("DeleteWithRuns: what it says", () => {
     expect(screen.getByText("If you delete it")).toBeVisible();
     expect(rows()).toStrictEqual([
       "GoesIt comes off the kit of all 38 runs",
-      "GoesIts record in 4 bands",
+      "GoesIts record in 4 temperature bands",
       "StaysEvery entry and verdict, and the rest of each kit",
     ]);
     expect(screen.getByText("This can't be undone.")).toBeVisible();
@@ -101,7 +101,7 @@ describe("DeleteWithRuns: what it says", () => {
     expect(screen.getByText(/^It's on 1 run\./)).toBeVisible();
     expect(rows()).toStrictEqual([
       "GoesIt comes off the kit of its 1 run",
-      "GoesIts record in 1 band",
+      "GoesIts record in 1 temperature band",
       "StaysEvery entry and verdict, and the rest of each kit",
     ]);
   });
@@ -172,7 +172,9 @@ describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
       />,
     );
 
-    expect(await screen.findByText("Its record in 4 bands")).toBeVisible();
+    expect(
+      await screen.findByText("Its record in 4 temperature bands"),
+    ).toBeVisible();
     expect(countBands).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },
     });
@@ -210,13 +212,17 @@ describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
       />
     );
     const { rerender } = render(view(true));
-    expect(await screen.findByText("Its record in 4 bands")).toBeVisible();
+    expect(
+      await screen.findByText("Its record in 4 temperature bands"),
+    ).toBeVisible();
 
     rerender(view(false));
     rerender(view(true));
 
     await waitFor(() => {
-      expect(screen.queryByText("Its record in 4 bands")).toBeNull();
+      expect(
+        screen.queryByText("Its record in 4 temperature bands"),
+      ).toBeNull();
     });
     expect(countBands).toHaveBeenCalledTimes(2);
     expect(rows()).toStrictEqual(WITHOUT_BANDS);

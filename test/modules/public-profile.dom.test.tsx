@@ -218,7 +218,7 @@ describe("the public profile, signed out", () => {
     const first = within(rows[0] ?? document.body).getByRole("link");
     expect(first).toHaveAttribute("href", `/kit/${IDS[0]}`);
     expect(first).toHaveTextContent(
-      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miSat Oct 18 · 6\.2 milesVerdict: A bit cold$/u,
+      /^38° damp38 degrees, dampSat Oct 18 · 6\.2 miSat Oct 18, 6\.2 milesVerdict: A bit cold$/u,
     );
     // Round 52 #158: the conditions drawn for the eye, said in words.
     expect(within(first).getByText("38 degrees, damp")).toHaveClass("sr-only");
@@ -237,7 +237,7 @@ describe("the public profile, signed out", () => {
       "aria-hidden",
       "true",
     );
-    expect(within(first).getByText("Sat Oct 18 · 6.2 miles")).toHaveClass(
+    expect(within(first).getByText("Sat Oct 18, 6.2 miles")).toHaveClass(
       "sr-only",
     );
     expect(first.querySelector('[data-part="verdict-chip"]')).toBeVisible();
@@ -245,7 +245,7 @@ describe("the public profile, signed out", () => {
     // No conditions: the day and distance alone. No verdict: no chip.
     const third = within(rows[2] ?? document.body).getByRole("link");
     expect(third).toHaveTextContent(
-      /^Sat Sep 27 · 5\.0 miSat Sep 27 · 5\.0 miles$/u,
+      /^Sat Sep 27 · 5\.0 miSat Sep 27, 5\.0 miles$/u,
     );
     expect(third.querySelector('[data-part="verdict-chip"]')).toBeNull();
     const second = within(rows[1] ?? document.body).getByRole("link");
@@ -365,7 +365,7 @@ describe("the public profile, signed out", () => {
       "desk:w-full",
     );
     expect(link(/Sun Oct 12/u)).toHaveAccessibleName(
-      "Indoor Sun Oct 12 · 13.1 miles Verdict: Dialed",
+      "Indoor Sun Oct 12, 13.1 miles Verdict: Dialed",
     );
   });
 
@@ -449,13 +449,13 @@ describe("the public profile, signed out", () => {
       rotation.getByRole("heading", { level: 2, name: "Rotation" }),
     ).toHaveClass("font-display", "text-heading");
     expect(
-      rotation.getByRole("heading", { level: 3, name: "In use · 2" }),
+      rotation.getByRole("heading", { level: 3, name: "In use, 2" }),
     ).toBeVisible();
     expect(
-      rotation.getByRole("heading", { level: 3, name: "Shoes · 1" }),
+      rotation.getByRole("heading", { level: 3, name: "Shoes, 1" }),
     ).toBeVisible();
     expect(
-      rotation.getByRole("heading", { level: 3, name: "Retired · 1" }),
+      rotation.getByRole("heading", { level: 3, name: "Retired, 1" }),
     ).toBeVisible();
     const pegasus = rotation.getByText("Pegasus 41").closest("li");
     expect(pegasus).toHaveTextContent(/^Pegasus 41412 mi412 miles$/u);
@@ -527,14 +527,14 @@ describe("the public profile, signed out", () => {
     const summary = more?.querySelector("summary");
     expect(summary).toHaveTextContent("+ 26 more");
     expect(summary).toHaveClass("target", "font-bold", "text-cold-text");
-    const inUse = within(rail).getByRole("heading", { name: "In use · 31" })
+    const inUse = within(rail).getByRole("heading", { name: "In use, 31" })
       .parentElement?.parentElement;
     const shown = inUse?.querySelector(":scope > ul");
     expect(shown?.children).toHaveLength(5);
     expect(more?.querySelectorAll("li")).toHaveLength(26);
     expect(within(more ?? document.body).getByText("Piece 6")).toBeTruthy();
     // Shoes: six, so all six and no fold.
-    const shoes = within(rail).getByRole("heading", { name: "Shoes · 6" })
+    const shoes = within(rail).getByRole("heading", { name: "Shoes, 6" })
       .parentElement?.parentElement;
     expect(shoes?.querySelectorAll("li")).toHaveLength(6);
     expect(shoes?.querySelector("details")).toBeNull();
@@ -544,7 +544,7 @@ describe("the public profile, signed out", () => {
     );
     expect(retired?.open).toBe(false);
     expect(retired?.querySelector("summary")).toContainElement(
-      within(rail).getByRole("heading", { name: "Retired · 4" }),
+      within(rail).getByRole("heading", { name: "Retired, 4" }),
     );
     expect(retired?.querySelector("summary")).toHaveClass(
       "target",
@@ -592,7 +592,7 @@ describe("the public profile, signed out", () => {
     expect(
       screen.queryByRole("heading", { name: /^Retired/u }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Shoes · 1" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Shoes, 1" })).toBeVisible();
   });
 
   it("has no Rotation, and no gap, when every group is empty (round 42 #91)", async () => {

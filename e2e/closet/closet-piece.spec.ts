@@ -106,9 +106,13 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
         .locator("[data-part='composition']")
         .getByText("lightweight", { exact: true }),
     ).toHaveClass(/text-ink/);
-    await expect(page.getByText("Composition · from")).toBeVisible();
+    await expect(
+      page.getByText("Composition · from", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Body")).toBeVisible();
-    await expect(page.getByText("87% polyester · 13% elastane")).toBeVisible();
+    await expect(
+      page.getByText("87% polyester · 13% elastane", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("As labelled by Patagonia")).toBeVisible();
   } finally {
     await removeProductPieces([piece]);
@@ -174,7 +178,7 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
       page.getByRole("heading", { level: 1, name: "Patagonia Houdini Air" }),
     ).toBeVisible();
     await expect(
-      page.getByText("Saved to closet · Top · Jacket"),
+      page.getByText("Saved to closet · Top · Jacket", { exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel("Model / name")).toHaveCount(0);
     // R-114: the rail stays, and the piece the save made is one of its rows.
@@ -245,7 +249,9 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
     await expect(
       worn.getByText("It comes off the kit of all 3 runs"),
     ).toBeVisible();
-    await expect(worn.getByText("Its record in 2 bands")).toBeVisible();
+    await expect(
+      worn.getByText("Its record in 2 temperature bands"),
+    ).toBeVisible();
     await expect(worn.getByRole("button", { name: "Cancel" })).toBeFocused();
 
     // Delete it and its record: straight through, back to C.

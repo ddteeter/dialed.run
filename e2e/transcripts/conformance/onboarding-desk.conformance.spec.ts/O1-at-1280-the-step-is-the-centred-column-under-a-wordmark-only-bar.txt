@@ -39,19 +39,19 @@ group, Temperature
 Temperature
 Temperature
 end, Temperature
-radio, °F, checked, position 1, set size 2
-°F
-radio, °C, not checked, position 2, set size 2
-°C
+radio, Fahrenheit, checked, position 1, set size 2
+Fahrenheit
+radio, Celsius, not checked, position 2, set size 2
+Celsius
 end of group, Temperature
 group, Distance
 Distance
 Distance
 end, Distance
-radio, mi, checked, position 1, set size 2
-mi
-radio, km, not checked, position 2, set size 2
-km
+radio, miles, checked, position 1, set size 2
+miles
+radio, kilometres, not checked, position 2, set size 2
+kilometres
 end of group, Distance
 button, Next
 Next

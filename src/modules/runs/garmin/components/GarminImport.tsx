@@ -9,6 +9,8 @@ import {
   Bracketed,
   classifyFailure,
   ControlFailureBand,
+  Dotted,
+  dotted,
   inFlight,
   Mono,
   MONO_CLASS,
@@ -110,7 +112,8 @@ export function GarminImport({
     >
       <h2 id="garmin-import" className="m-0">
         <Mono step="xs" className="text-muted">
-          IMPORT FROM GARMIN · LAST 10
+          {/* The dot said as a comma (#1639's glyph check). */}
+          <Dotted parts={["IMPORT FROM GARMIN", "LAST 10"]} />
         </Mono>
       </h2>
       <PickerBody picker={picker} units={units} onRetryList={load} tap={tap} />
@@ -199,8 +202,8 @@ function useImportTap(
       const { shown, said } = rowLabel(row, units);
       onImport({
         importId: result.importId,
-        label: `Garmin · ${shown}`,
-        said: `Garmin · ${said}`,
+        label: dotted("Garmin", shown).shown,
+        said: dotted("Garmin", said).said,
         // The card's stats line has the date, distance and time (G9).
         strip: "From Garmin",
         resend: () => {

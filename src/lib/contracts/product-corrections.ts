@@ -34,7 +34,10 @@ export const CORRECTION_FIELDS = [
 
 export type CorrectionField = (typeof CORRECTION_FIELDS)[number];
 
-const correctionFieldSchema = z.enum(CORRECTION_FIELDS);
+// WRONG?'s question, unanswered (round 71 #416): the summary says what to do.
+const correctionFieldSchema = z.enum(CORRECTION_FIELDS, {
+  error: "Choose what's wrong.",
+});
 
 /**
  * The garment attribute a field corrects, where only some categories have

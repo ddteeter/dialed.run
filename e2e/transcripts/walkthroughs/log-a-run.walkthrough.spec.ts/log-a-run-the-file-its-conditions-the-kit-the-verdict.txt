@@ -24,6 +24,8 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 form
@@ -85,9 +87,9 @@ status
 Noted. Merino half-zip is now on # of # runs in # to # degrees.
 end of status
 end of form
-heading, This run · :day :month # · #:#, level 2
-This run · :day :month # · #:#
-end of heading, This run · :day :month # · #:#, level 2
+heading, This run, :day :month #, #:#, level 2
+This run, :day :month #, #:#
+end of heading, This run, :day :month #, #:#, level 2
 #.# miles, # minutes
 # degrees Fahrenheit, dry, feels like # degrees
 heading, The kit you’re judging, level 2

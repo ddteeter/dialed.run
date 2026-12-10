@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { QuarantineRecords } from "../../src/modules/safety/takedowns/components/QuarantineRecords";
 import type { QuarantineSummary } from "../../src/modules/safety/takedowns/quarantine";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { carriedSince } from "../ui/carry-spy";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
@@ -91,8 +92,13 @@ describe("QuarantineRecords", () => {
       />,
     );
 
-    expect(part("ncmec")?.textContent).toBe(
-      "[reported to NCMEC Sep 10 2026] · 42",
+    // Round 71 #419: the number is named, drawn after a dot and heard
+    // without one.
+    expect(drawnText(part("ncmec"))).toBe(
+      "[reported to NCMEC Sep 10 2026] · report 42",
+    );
+    expect(saidText(part("ncmec"))).toBe(
+      "reported to NCMEC Sep 10 2026 report number 42",
     );
     // Round 68: a reported record ends at its status line; the form has
     // left the row (P3-03).
@@ -127,7 +133,7 @@ describe("QuarantineRecords", () => {
       "photo · p1 [Quarantine]",
     );
     expect(name?.lastElementChild).toHaveClass("sr-only");
-    expect(name?.lastElementChild?.textContent).toBe("photo · p1 Quarantine");
+    expect(name?.lastElementChild?.textContent).toBe("photo, p1 Quarantine");
     expect(name).toHaveClass("font-mono", "text-mono-sm", "text-ink");
     expect(name).not.toHaveClass("text-hiviz-text");
     // A hairline above its form, as above a queue card's bar, edge to
@@ -177,8 +183,8 @@ describe("QuarantineRecords", () => {
       },
     });
     await waitFor(() => {
-      expect(part("ncmec")?.textContent).toBe(
-        "[reported to NCMEC Sep 10 2026] · 123456",
+      expect(drawnText(part("ncmec"))).toBe(
+        "[reported to NCMEC Sep 10 2026] · report 123456",
       );
     });
     expect(part("retain-until")?.textContent).toBe("Kept until Sep 10 2027");

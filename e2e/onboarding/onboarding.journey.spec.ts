@@ -71,10 +71,10 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await scene(page, "Units are two segmented pairs, from the locale");
   // Exact: the warmth answers' offsets are said "minus 4 degrees" (#1124).
   await expect(
-    page.getByRole("radio", { name: "°F", exact: true }),
+    page.getByRole("radio", { name: "Fahrenheit", exact: true }),
   ).toBeChecked();
   await expect(
-    page.getByRole("radio", { name: "mi", exact: true }),
+    page.getByRole("radio", { name: "miles", exact: true }),
   ).toBeChecked();
   // Round 26 #12: the typed city is found before it is used. Next with a
   // city nobody found says so on the field; Find shows the one city the
@@ -255,7 +255,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await scene(page, "Units is its own small form, with its own Save");
   await page.getByRole("link", { name: /^Units/u }).click();
   await hydrated(page);
-  await page.getByRole("radio", { name: "°C" }).check();
+  await page.getByRole("radio", { name: "Celsius" }).check();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Units saved." }),
@@ -277,7 +277,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   ).toBeVisible();
   await expect(page.getByText("Step 2 of 3 · Optional")).toHaveCount(0);
   await expect(page.getByLabel(/^Run a little cold/u)).toBeChecked();
-  await expect(page.getByRole("radio", { name: "°C" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Celsius" })).toBeChecked();
   await expect(page.locator("[data-part='city-chip']")).toContainText(
     "Minneapolis",
     { ignoreCase: true },

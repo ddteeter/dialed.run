@@ -345,7 +345,7 @@ function FieldGroup({
   children,
 }: Readonly<
   LabelledFieldProps & {
-    legend: string;
+    legend: ReactNode;
     isLegendHeading: boolean;
     isQuestion: boolean;
   }
@@ -1724,7 +1724,7 @@ const CHECK_ROW_CLASS =
 export function ChoiceList<TOption extends string>(
   props: Readonly<
     ChoosableProps<TOption> & {
-      legend: string;
+      legend: ReactNode;
       /**
        * The group's heading already says the legend, so the legend is for
        * assistive technology alone — Settings › Privacy, where "Who sees

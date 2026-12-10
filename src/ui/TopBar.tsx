@@ -70,9 +70,10 @@ const RESTING_LINK_CLASS =
  * pink pill in the top bar."* Same control as `TabBar`'s launcher and the
  * same role — a `<button>` with no `aria-haspopup` (round 52 #161: it
  * navigates), never a link, because
- * *"a launcher cannot be where you are"* — with the word the wider seat
- * has room for (round 15). No `aria-label`: the visible text is the name,
- * which is the whole reason the two seats are two elements.
+ * *"a launcher cannot be where you are"* — with the words the wider seat
+ * has room for, "+ Log a run" (Round 71 · 414). No `aria-label`: the
+ * visible words are the name, with the "+" drawn and not said, so it is
+ * named "Log a run" here as in the phone bar.
  *
  * The pink pill, `ACTION_PILL` (R61·334.1). Its text is the fixed ink:
  * inside this block `--ink` is chalk, and T1's note on `--action` is
@@ -81,8 +82,8 @@ const RESTING_LINK_CLASS =
  */
 function BarLauncher({
   to,
-  label,
-}: Readonly<{ to: NonNullable<LinkProps["to"]>; label: string }>): JSX.Element {
+  name,
+}: Readonly<{ to: NonNullable<LinkProps["to"]>; name: string }>): JSX.Element {
   const navigate = useNavigate();
 
   return (
@@ -93,17 +94,15 @@ function BarLauncher({
         void navigate({ to });
       }}
     >
-      {label}
+      {/* One inline run: as two flex items, the pill dropped the space
+          after the "+" and drew "+Log a run". */}
+      <span>
+        <span aria-hidden="true">+ </span>
+        {name}
+      </span>
     </button>
   );
 }
-
-/**
- * What the launcher says here. The phone bar's `+ Add` is a glyph-sized
- * seat; this one has room for the verb, and design called the pair
- * deliberate rather than tolerated (round 15).
- */
-const LAUNCH_LABEL = "Log a run";
 
 export function TopBar({
   bell,
@@ -199,7 +198,7 @@ export function TopBar({
             <Icon name="search" size={20} />
           </Link>
           {bell}
-          <BarLauncher to={LAUNCHER.to} label={LAUNCH_LABEL} />
+          <BarLauncher to={LAUNCHER.to} name={LAUNCHER.name} />
         </div>
       </div>
     </header>

@@ -286,7 +286,7 @@ export type IconName = keyof typeof ICONS;
 export const TAB_BAR = [
   { tab: "Feed", icon: "feed" },
   { tab: "Closet", icon: "closet" },
-  { tab: "+ Add", icon: "log" },
+  { tab: "+ Log", icon: "log" },
   { tab: "Call", icon: "verdictPending" },
   // Label is You; the glyph name stays `profile` — code name, not copy.
   { tab: "You", icon: "profile" },

@@ -62,9 +62,7 @@ list
 listitem, level 1, position 1, set size 1
 An outside link. From the takedown form.
 due in # hours
-From
-Sam Asker
-· signed · good faith
+From Sam Asker, signed, good faith
 asker-#@example.com
 a photo on another site
 Not one of our links: find it from what they wrote.
@@ -87,7 +85,7 @@ end of heading, Blocked, level 2
 list
 listitem, level 1, position 1, set size 1
 address
-asker-#@example.com · blocked :month #
+asker-#@example.com, blocked :month #
 status
 Unblocked.
 end of status

@@ -24,6 +24,7 @@ import {
   spanInUnit,
   tempUnitMark,
   thermalAnswer,
+  UNIT_NAMES,
   wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
 import { thermalScale } from "../../src/lib/contracts/profile";
@@ -90,6 +91,18 @@ describe("distanceUnitSaid", () => {
     expect(distanceUnitSaid("1", "mi")).toBe("mile");
     expect(distanceUnitSaid("1", "km")).toBe("kilometre");
     expect(distanceUnitSaid("0.0", "km")).toBe("kilometres");
+  });
+});
+
+describe("UNIT_NAMES", () => {
+  it("says each unit by the word its measures end in (Round 71 · 425)", () => {
+    expect(UNIT_NAMES).toStrictEqual({
+      temp: { f: "Fahrenheit", c: "Celsius" },
+      distance: { mi: "miles", km: "kilometres" },
+    });
+    // The same words a said distance ends in, so the two cannot differ.
+    expect(UNIT_NAMES.distance.km).toBe(distanceUnitSaid("2", "km"));
+    expect(UNIT_NAMES.distance.mi).toBe(distanceUnitSaid("2", "mi"));
   });
 });
 

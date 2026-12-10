@@ -126,7 +126,10 @@ describe("WRONG?'s schema (R48·129)", () => {
   });
 
   it("refuses a field it does not know", () => {
-    expect(messagesFor("colour", "red")?.[0]?.[0]).toBe("field");
+    expect(messagesFor("colour", "red")?.[0]).toStrictEqual([
+      "field",
+      "Choose what's wrong.",
+    ]);
   });
 });
 

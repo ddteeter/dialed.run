@@ -2227,7 +2227,7 @@ describe("VerdictForm: the run header (round 21)", () => {
     if (rail === null) throw new TypeError("no rail");
     expect(
       within(rail).getByRole("heading", {
-        name: "This run · Sun Aug 30 · 5:00 AM",
+        name: "This run, Sun Aug 30, 5:00 AM",
       }),
     ).toBeInTheDocument();
   });
@@ -2255,7 +2255,7 @@ describe("VerdictForm: the run header (round 21)", () => {
     if (rail === null) throw new TypeError("no rail");
     expect(
       within(rail).getByRole("heading", {
-        name: "This run · Sat Aug 29 · 11:04 AM UTC",
+        name: "This run, Sat Aug 29, 11:04 AM UTC",
       }),
     ).toBeInTheDocument();
   });
@@ -2281,7 +2281,7 @@ describe("VerdictForm: the run header (round 21)", () => {
     expect(rail).toHaveClass("hidden", "desk:flex");
     expect(
       within(rail).getByRole("heading", {
-        name: "This run · Sat Aug 29 · 6:04 AM",
+        name: "This run, Sat Aug 29, 6:04 AM",
       }),
     ).toBeInTheDocument();
     // Drawn as the board draws it, said with the time in words: "51:38"

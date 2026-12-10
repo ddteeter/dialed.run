@@ -180,10 +180,11 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
         <RowConditions row={row} />
         <span className={DAY_PLACE_CLASS}>
           <Mono step="xs" className="text-muted">
-            {/* "6.2 miles" said, not "6.2 m i" (#1581). */}
+            {/* "6.2 miles" said, not "6.2 m i" (#1581), and the dot a
+                comma (owner, 2026-12-10, #1639). */}
             <Spoken
               shown={`${row.day} · ${row.distance.value} ${row.distance.unit}`}
-              said={`${row.day} · ${row.distance.value} ${row.distance.said.unit}`}
+              said={`${row.day}, ${row.distance.value} ${row.distance.said.unit}`}
             />
           </Mono>
         </span>

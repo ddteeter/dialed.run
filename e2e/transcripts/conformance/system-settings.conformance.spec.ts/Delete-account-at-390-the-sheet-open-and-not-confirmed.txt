@@ -26,11 +26,11 @@ Change
 end of link, Username @closet_# Change
 end of listitem, level 1, position 2, set size 4
 listitem, level 1, position 3, set size 4
-link, Password Change the password you log in with Change
+link, Password Set Change
 Password
-Change the password you log in with
+Set
 Change
-end of link, Password Change the password you log in with Change
+end of link, Password Set Change
 end of listitem, level 1, position 3, set size 4
 listitem, level 1, position 4, set size 4
 button, Sign out every device, Every device Signs out your phone and other browsers
@@ -89,9 +89,9 @@ Closet
 end of link, Closet
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
-button, Add a run
-+ Add
-end of button, Add a run
+button, Log a run
+Log
+end of button, Log a run
 end of listitem, level 1, position 3, set size 5
 listitem, level 1, position 4, set size 5
 link, Call

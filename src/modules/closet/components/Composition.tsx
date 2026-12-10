@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from "react";
 
 import type { FabricPart } from "../../../lib/contracts";
-import { Mono } from "../../../ui";
+import { Dotted, Mono } from "../../../ui";
 
 /**
  * What a garment is made of — design round 10 §AG, and **garment detail
@@ -43,16 +43,16 @@ export interface Composition {
 }
 
 /**
- * `87% polyester · 13% elastane`, or `nylon` when the label gave no split.
+ * `87% polyester · 13% elastane`, or `nylon` when the label gave no split:
+ * each material, for `Dotted` to draw with a dot and say with a comma
+ * (owner, 2026-12-10, #1639).
  */
-function materialsLine(part: FabricPart): string {
-  return part.materials
-    .map((material) =>
-      material.pct === undefined
-        ? material.material
-        : `${String(material.pct)}% ${material.material}`,
-    )
-    .join(" · ");
+function materialsOf(part: FabricPart): string[] {
+  return part.materials.map((material) =>
+    material.pct === undefined
+      ? material.material
+      : `${String(material.pct)}% ${material.material}`,
+  );
 }
 
 /**
@@ -103,7 +103,9 @@ export function CompositionBlock({
           <Mono step="xs">Made of</Mono>
         ) : (
           <Mono step="xs">
-            Composition · from <span className="normal-case">{source}</span>
+            {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+            <Dotted parts={["Composition", "from"]} />{" "}
+            <span className="normal-case">{source}</span>
           </Mono>
         )}
       </h2>
@@ -133,7 +135,7 @@ export function CompositionBlock({
                   </dt>
                 )}
                 <dd className="col-start-2 m-0 text-body">
-                  {materialsLine(part)}
+                  <Dotted parts={materialsOf(part)} />
                 </dd>
               </div>
             ))}

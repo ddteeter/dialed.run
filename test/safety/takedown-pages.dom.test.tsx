@@ -28,6 +28,7 @@ import type {
 } from "../../src/modules/safety/takedowns/takedown-requests";
 import type { TurnstileApi } from "../../src/ui/Turnstile";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -586,7 +587,12 @@ describe("Review · removal requests", () => {
     expect(clock).not.toHaveClass("bg-hi-viz");
     expect(part("request-body")).toHaveClass("border-t");
     expect(part("request-bar")).toHaveClass("border-t");
-    expect(row).toHaveTextContent("From Sam Runner · signed · good faith");
+    // The dots are drawn, commas said (#1639).
+    const signed = within(part("request-body") ?? document.body).getByText(
+      "From Sam Runner · signed · good faith",
+    ).parentElement;
+    expect(drawnText(signed)).toBe("From Sam Runner · signed · good faith");
+    expect(saidText(signed)).toBe("From Sam Runner, signed, good faith");
     expect(row?.querySelector("q")).toHaveTextContent(/^a photo of me$/u);
     expect(row).toHaveTextContent("sam@example.com");
     const open = screen.getByRole("link", { name: "Open the kit" });

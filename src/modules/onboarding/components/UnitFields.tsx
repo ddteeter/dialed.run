@@ -2,6 +2,7 @@ import type { JSX } from "react";
 
 import { distanceUnitSchema, tempUnitSchema } from "../../../lib/contracts";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
+import { UNIT_NAMES } from "../../../lib/contracts/measures";
 import { ChoiceList } from "../../../ui";
 import type { FieldProps } from "../../../ui";
 
@@ -21,7 +22,9 @@ export const UNIT_LABELS = {
 /**
  * The segments' own words: N draws `°F °C` and `MI KM`. Short because a
  * segmented pair is read at a glance, and the legend already says which
- * quantity each pair is.
+ * quantity each pair is. Drawn only: each is said by its word,
+ * "Fahrenheit" or "miles", where a reader spells the symbol out (Round 71
+ * · 425, `UNIT_NAMES`).
  */
 const TEMP_LABELS: Readonly<Record<TempUnit, string>> = {
   f: "°F",
@@ -78,6 +81,7 @@ export function UnitFields({
         value={tempUnit}
         options={tempUnitSchema.options}
         optionLabels={TEMP_LABELS}
+        optionSaid={UNIT_NAMES.temp}
         onChange={onTempUnit}
         error={errors.tempUnit}
       />
@@ -92,6 +96,7 @@ export function UnitFields({
         value={distanceUnit}
         options={distanceUnitSchema.options}
         optionLabels={DISTANCE_LABELS}
+        optionSaid={UNIT_NAMES.distance}
         onChange={onDistanceUnit}
         error={errors.distanceUnit}
       />

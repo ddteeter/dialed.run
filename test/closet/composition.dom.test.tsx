@@ -6,6 +6,7 @@ import {
   hasComposition,
   type Composition,
 } from "../../src/modules/closet/components/Composition";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 const arcteryx: Composition = {
   verbatim: "Body: 100% nylon, GORE-TEX. Underarm: 87% polyester, 13% elastane",
@@ -34,6 +35,16 @@ describe("CompositionBlock (design round 10 §AG)", () => {
     expect(labels).toEqual(["Body", "Underarm", "Lining"]);
     expect(screen.getByText("87% polyester · 13% elastane")).toBeVisible();
     expect(screen.getByText("100% nylon, GORE-TEX")).toBeVisible();
+  });
+
+  it("draws a split's dot and says it as a comma (#1639's glyph sweep)", () => {
+    render(<CompositionBlock composition={arcteryx} />);
+
+    const [body, underarm] = screen.getAllByRole("definition");
+    expect(drawnText(underarm)).toBe("87% polyester · 13% elastane");
+    expect(saidText(underarm)).toBe("87% polyester, 13% elastane");
+    // One material has no dot to hide: it is in the page once.
+    expect(body?.textContent).toBe("100% nylon, GORE-TEX");
   });
 
   it("does not normalise a material, sum to 100, or invent a percentage", () => {

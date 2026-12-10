@@ -27,7 +27,7 @@ describe("Drawn (#1123: heard once)", () => {
   it("is a span that wears the caller's class", () => {
     const { container } = render(
       <Drawn isHeard={false} className="text-body">
-        Case over. It is back.
+        Case over. The photo is back.
       </Drawn>,
     );
     const copy = container.firstElementChild;

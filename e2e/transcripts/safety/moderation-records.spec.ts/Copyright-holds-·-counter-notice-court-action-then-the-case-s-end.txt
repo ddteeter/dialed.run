@@ -87,7 +87,7 @@ heading, Copyright holds, #, level 2
 Copyright holds, #
 end of heading, Copyright holds, #, level 2
 status
-Case over. It is back.
+Case over. The photo is back.
 end of status
 heading, Quarantine, #, level 2
 Quarantine, #
