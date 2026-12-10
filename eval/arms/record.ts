@@ -54,15 +54,23 @@ export const signalSchema = z.object({
 });
 export type Signal = z.infer<typeof signalSchema>;
 
+/**
+ * How a call went, as every log line records it: this eval's and the
+ * design-364 match eval's.
+ */
+export const callOutcomeShape = {
+  outcome: z.enum(outcomes),
+  detail: z.string().optional(),
+  latencyMs: z.number(),
+  usage: z.array(usageSchema),
+};
+
 const scoredFieldSchema = z.enum(SCORED_FIELDS);
 export const callRecordSchema = z.object({
   arm: z.string(),
   rep: z.number(),
   url: z.string(),
-  outcome: z.enum(outcomes),
-  detail: z.string().optional(),
-  latencyMs: z.number(),
-  usage: z.array(usageSchema),
+  ...callOutcomeShape,
   answer: evalAnswerSchema,
   signals: z.partialRecord(scoredFieldSchema, signalSchema.optional()),
 });
@@ -142,14 +150,20 @@ export async function postJson(
 }
 
 function failureOf(error: unknown): CallFailure {
-  if (
-    error instanceof DOMException &&
+  return error instanceof DOMException &&
     (error.name === "TimeoutError" || error.name === "AbortError")
-  ) {
-    return new CallFailure("timeout", "no answer in 120 s");
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  return new CallFailure("http_error", message.slice(0, MAX_DETAIL));
+    ? new CallFailure("timeout", "no answer in 120 s")
+    : new CallFailure("http_error", messageOf(error));
+}
+
+/**
+An error's message, cut to `maxDetail` characters for a log line.
+*/
+export function messageOf(error: unknown, maxDetail = MAX_DETAIL): string {
+  return (error instanceof Error ? error.message : String(error)).slice(
+    0,
+    maxDetail,
+  );
 }
 
 /**
@@ -179,4 +193,71 @@ export function parsedAs<T>(schema: z.ZodType<T>, value: unknown): T {
     );
   }
   return parsed.data;
+}
+
+/**
+A call that did not answer, as its log line records it.
+*/
+interface FailedCall {
+  outcome: Exclude<Outcome, "ok">;
+  detail: string;
+  latencyMs: number;
+  usage: Usage[];
+}
+
+type Called<T> = FailedCall | { outcome: "ok"; latencyMs: number; result: T };
+
+/**
+ * One call, timed from its start to its answer. A `CallFailure` keeps its
+ * outcome; anything else thrown is an `http_error`, its message cut to
+ * `maxDetail` characters.
+ */
+export async function timedCall<T>(
+  ask: () => Promise<T>,
+  maxDetail = MAX_DETAIL,
+): Promise<Called<T>> {
+  const started = performance.now();
+  try {
+    const result = await ask();
+    return {
+      outcome: "ok",
+      latencyMs: Math.round(performance.now() - started),
+      result,
+    };
+  } catch (error: unknown) {
+    const failure =
+      error instanceof CallFailure
+        ? error
+        : new CallFailure("http_error", messageOf(error, maxDetail));
+    return {
+      outcome: failure.outcome,
+      detail: failure.message,
+      latencyMs: Math.round(performance.now() - started),
+      usage: [],
+    };
+  }
+}
+
+/**
+One arm's call on one page, as its log line.
+*/
+export async function callRecordOf(
+  base: Pick<CallRecord, "arm" | "rep" | "url">,
+  ask: () => Promise<ArmAnswer>,
+  maxDetail = MAX_DETAIL,
+): Promise<CallRecord> {
+  const called = await timedCall(ask, maxDetail);
+  if (called.outcome !== "ok") {
+    return { ...base, ...called, answer: {}, signals: {} };
+  }
+  const { result } = called;
+  return {
+    ...base,
+    outcome: "ok",
+    ...(result.detail !== undefined && { detail: result.detail }),
+    latencyMs: called.latencyMs,
+    usage: result.usage,
+    answer: result.answer,
+    signals: result.signals,
+  };
 }

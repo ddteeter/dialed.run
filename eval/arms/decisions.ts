@@ -14,8 +14,9 @@ import {
   parsedAs,
   postJson,
   type Signal,
+  type Usage,
 } from "./record";
-import { READING_RULES, userMessage } from "./structured";
+import { cachedSchema, READING_RULES, userMessage } from "./structured";
 
 /**
  * Arm 3's choice half: OpenAI's Decisions API (`POST /v1/decisions`,
@@ -77,23 +78,49 @@ const probabilitySchema = z.object({
   value: valueSchema,
   probability: z.number(),
 });
-const answerSchema = z.object({
-  type: z.string(),
+
+/**
+One question's answer, as the Decisions API reports it.
+*/
+export const decisionAnswerSchema = z.object({
   name: z.string().nullish(),
   choice: valueSchema.optional(),
   confidence: z.number().optional(),
   probabilities: z.array(probabilitySchema).optional(),
 });
-const cachedSchema = z.object({ cached_tokens: z.number().nullish() });
+const answerSchema = z.object({
+  type: z.string(),
+  ...decisionAnswerSchema.shape,
+});
+
+/**
+A Decisions request's usage, as the API reports it.
+*/
+export const decisionUsageSchema = z.object({
+  input_tokens: z.number(),
+  input_tokens_details: cachedSchema.nullish(),
+  output_tokens: z.number(),
+});
 const decisionSchema = z.object({
   answers: z.array(answerSchema),
-  usage: z.object({
-    input_tokens: z.number(),
-    input_tokens_details: cachedSchema.nullish(),
-    output_tokens: z.number(),
-  }),
+  usage: decisionUsageSchema,
 });
 type DecisionAnswer = z.infer<typeof answerSchema>;
+
+/**
+A Decisions request's usage on its meter.
+*/
+export function decisionsUsage(
+  said: z.infer<typeof decisionUsageSchema>,
+): Usage {
+  return {
+    meter: "decisions",
+    input: said.input_tokens,
+    cachedInput: said.input_tokens_details?.cached_tokens ?? 0,
+    output: said.output_tokens,
+    reasoning: 0,
+  };
+}
 
 export async function askDecisions(
   apiKey: string,
@@ -131,20 +158,7 @@ export async function askDecisions(
     answer[field] = booleanOf(said);
     signals[field] = signalOf(said, NOT_STATED);
   }
-  const { usage } = decision;
-  return {
-    answer,
-    signals,
-    usage: [
-      {
-        meter: "decisions",
-        input: usage.input_tokens,
-        cachedInput: usage.input_tokens_details?.cached_tokens ?? 0,
-        output: usage.output_tokens,
-        reasoning: 0,
-      },
-    ],
-  };
+  return { answer, signals, usage: [decisionsUsage(decision.usage)] };
 }
 
 function booleanOf(said: DecisionAnswer | undefined): boolean | undefined {

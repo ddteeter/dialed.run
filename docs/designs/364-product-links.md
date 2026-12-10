@@ -329,10 +329,24 @@ None.
   Warehouse's `og:title` is "Contact us via LiveChat!" on every product
   page. A deploy step lists rows already named that way
   (`docs/launch/deployment-plan/364-product-links.md`).
-- **The name guide adds "Keep a gender word"**, after the re-score found
-  "Men's" dropped.
+- **The name guide is unchanged.** §6's new wording ("as its brand names
+  it") scored lower on design 318's corpus: 20.0 and then, with "keep a
+  gender word", 21.0, against 22.0 for the old guide on the same pages.
+  It fails its bar, so the guide still asks for the name "as the page
+  titles it", and `cleanName` removes the shop's frame.
 - **An edition or print is the same product** as the plain one, like a
   colourway (owner, 2026-12-10). The eval's labels follow this ruling.
+
+**The eval (`eval/results-364.md`).**
+
+- **No arm passed, twice, so the switch stays off.** The first run showed the reads were the bottleneck, and the two read fixes above came out of it. The re-run used the cached pages.
+- **What the re-run showed:**
+  - Rule 2 made no wrong match.
+  - NEAR kept 28 of 32 true matches.
+  - Both models still made wrong matches at their top confidence: Decisions at 1.000, chat at 0.99.
+  - Most of those wrong matches were a women's page matched to a product the brand names without a gender. The owner ruled such cuts different products (2026-12-10, #1757).
+- **The match set** gained a `match-edition` kind under the editions ruling.
+- **The Decisions adapter stays in `eval/arms/`.** No arm won, so nothing moved to `enrichment/model/`.
 
 **Shape.**
 

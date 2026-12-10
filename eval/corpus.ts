@@ -27,6 +27,8 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import { isHomeLanding } from "../src/modules/enrichment/home-landing";
+
 const corpusEntrySchema = z.object({
   url: z.string(),
   brand: z.string(),
@@ -60,3 +62,15 @@ const parsed: unknown = JSON.parse(file);
 export const CORPUS: readonly CorpusEntry[] = z
   .array(corpusEntrySchema)
   .parse(parsed);
+
+/**
+ * The pages whose production fetch landed on the shop's home page
+ * (`isHomeLanding`): production's home-redirect guard reads them as a miss.
+ */
+export function homeLandingUrls(): Set<string> {
+  return new Set(
+    CORPUS.filter(
+      (entry) => entry.landedAt !== undefined && isHomeLanding(entry.landedAt),
+    ).map((entry) => entry.url),
+  );
+}

@@ -4,14 +4,11 @@
  * arms were given exactly these (`eval/arms/contract.ts` reads them from
  * here), so production asks what the eval scored.
  *
- * `name` asks for the brand's name of the product (design 364 §6), not
- * the page's title, which a shop frames with its own name and a colour.
- *
  * The fabric classes are the owner's (2026-12-01): judged from the stated
  * fibres at 70%, as `docs/contracts.md` records beside the enum.
  */
 export const FIELD_GUIDE = {
-  name: "The product's name as its brand names it, without the brand, the shop or the colour. Keep a gender word (Men's, Women's): it can be a different product.",
+  name: "The product's name as the page titles it.",
   brand: "The brand that makes the product.",
   categoryHint: "What kind of garment the product is.",
   type: "The garment's shape. Null if none of the options fits the product.",

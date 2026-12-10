@@ -1,0 +1,4797 @@
+[
+  {
+    "id": "tracksmith-vc-singlet-rw",
+    "brand": "Tracksmith",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Tracksmith_Mens_Van_Cortlandt_Singlet_/descpage-TRVCSIN.html",
+      "title": "Tracksmith Men's Van Cortlandt Singlet"
+    },
+    "catalogue": [
+      {
+        "key": "vc-singlet-m",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "vc-singlet-w",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/w-van-cortlandt-singlet",
+        "note": "women's"
+      },
+      {
+        "key": "vc-tee-m",
+        "name": "Van Cortlandt Tee",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
+        "note": "men's"
+      },
+      {
+        "key": "vc-long-sleeve-m",
+        "name": "Van Cortlandt Long Sleeve",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-long-sleeve",
+        "note": "men's"
+      },
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\" inseam"
+      },
+      {
+        "key": "twilight-tank-m",
+        "name": "Twilight Tank",
+        "url": "https://www.tracksmith.com/products/m-twilight-tank",
+        "note": "men's"
+      },
+      {
+        "key": "strata-singlet-m",
+        "name": "Strata Singlet",
+        "url": "https://www.tracksmith.com/products/m-strata-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "sydney-singlet-m",
+        "name": "Sydney Singlet",
+        "url": "https://www.tracksmith.com/products/m-sydney-singlet",
+        "note": "men's, limited edition (2025 Sydney Marathon)"
+      }
+    ],
+    "gold": "vc-singlet-m",
+    "evidence": "RW page is the men's Van Cortlandt Singlet in Navy/Ivory, style MT214-NAW, $75; Tracksmith's m-van-cortlandt-singlet page ($75) lists Navy/Ivory among its colours. The women's singlet is a separate product (w- handle, WT613 style prefix on RW)."
+  },
+  {
+    "id": "tracksmith-twilight-tank-rw",
+    "brand": "Tracksmith",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Tracksmith_Mens_Twilight_Tank/descpage-TMTTF.html",
+      "title": "Tracksmith Men's Twilight Tank"
+    },
+    "catalogue": [
+      {
+        "key": "twilight-tank-m",
+        "name": "Twilight Tank",
+        "url": "https://www.tracksmith.com/products/m-twilight-tank",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-tank-xc-m",
+        "name": "Twilight Tank - Cross Country",
+        "url": "https://www.tracksmith.com/products/m-twilight-tank-xc",
+        "note": "men's, Ivory/Phantom only, screen-printed cross country 'X' graphic"
+      },
+      {
+        "key": "twilight-tee-m",
+        "name": "Twilight Tee",
+        "url": "https://www.tracksmith.com/products/m-twilight-tee",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-split-shorts-m",
+        "name": "Twilight Split Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-split-shorts",
+        "note": "men's, 3\" inseam"
+      },
+      {
+        "key": "twilight-half-tights-m",
+        "name": "Twilight Half Tights",
+        "url": "https://www.tracksmith.com/products/m-twilight-half-tights",
+        "note": "men's"
+      },
+      {
+        "key": "vc-singlet-m",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "strata-singlet-m",
+        "name": "Strata Singlet",
+        "url": "https://www.tracksmith.com/products/m-strata-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-crop-tank-w",
+        "name": "Twilight Crop Tank",
+        "url": "https://www.tracksmith.com/products/w-twilight-crop-tank",
+        "note": "women's"
+      }
+    ],
+    "gold": "twilight-tank-m",
+    "evidence": "RW page is the men's Twilight Tank, model MT2236 in Alfalfa and Cabernet at $65, no graphic mentioned; Tracksmith's m-twilight-tank ($65) lists Alfalfa and Cabernet. The Cross Country version is a separate product sold only in Ivory/Phantom with an X graphic."
+  },
+  {
+    "id": "janji-multi-7-2in1-rei",
+    "brand": "Janji",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.rei.com/product/230742/janji-2-in-1-multi-shorts-7-mens",
+      "title": "Janji 2-in-1 Multi Shorts 7\" - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "m-multi-7-2in1",
+        "name": "M's 7\" Multi Short 2-in-1",
+        "url": "https://janji.com/products/ms-7-multi-short-2-in-1",
+        "note": "men's, 7\" with compression liner"
+      },
+      {
+        "key": "m-traverse-7-2in1",
+        "name": "M's 7\" Traverse Short 2-in-1",
+        "url": "https://janji.com/products/ms-7-traverse-short-2-in-1",
+        "note": "men's, 7\" with compression liner"
+      },
+      {
+        "key": "w-multi-5",
+        "name": "W's 5\" Multi Short",
+        "url": "https://janji.com/products/ws-5-multi-short",
+        "note": "women's"
+      },
+      {
+        "key": "m-afo-middle-5-ultra-2in1",
+        "name": "M's 5\" AFO Middle Short Ultra 2-in-1",
+        "url": "https://janji.com/products/ms-5-afo-middle-short-ultra-2-in-1",
+        "note": "men's"
+      },
+      {
+        "key": "m-transit-tech-7",
+        "name": "M's 7\" Transit Tech Short",
+        "url": "https://janji.com/products/ms-7-transit-tech-short",
+        "note": "men's, linerless"
+      },
+      {
+        "key": "w-transit-tech-4",
+        "name": "W's 4\" Transit Tech Short",
+        "url": "https://janji.com/products/ws-4-transit-tech-short-1",
+        "note": "women's"
+      },
+      {
+        "key": "m-ttech-pant",
+        "name": "M's TTech Pant",
+        "url": "https://janji.com/products/ms-transit-tech-pant",
+        "note": "men's"
+      },
+      {
+        "key": "w-omni-4",
+        "name": "W's 4\" Omni Short",
+        "url": "https://janji.com/products/ws-4-omni-short",
+        "note": "women's"
+      }
+    ],
+    "gold": "m-multi-7-2in1",
+    "evidence": "REI 230742 is the men's 7\" 2-in-1 Multi short at $98 with an integrated liner, the same price and build as Janji's M's 7\" Multi Short 2-in-1 ($98, 7-pocket Stashband system). The Traverse is a different 7\" 2-in-1 ($78, AFO fabric, zip hand pockets)."
+  },
+  {
+    "id": "tracksmith-reggie-half-tights-blacktoe",
+    "brand": "Tracksmith",
+    "kind": "match-discontinued",
+    "incoming": {
+      "url": "https://www.blacktoerunning.com/products/tracksmith-mens-reggie-lined-half-tights",
+      "title": "Tracksmith Men's Reggie Lined Half Tights"
+    },
+    "catalogue": [
+      {
+        "key": "reggie-half-tights-m",
+        "name": "Reggie Half Tights",
+        "url": "https://tracksmith.com/products/m-reggie-half-tights",
+        "note": "men's, 9\" inseam, Inverno Blend, lined or unlined; discontinued, the brand URL now redirects to the Turnover Half Tights page"
+      },
+      {
+        "key": "turnover-half-tights-m",
+        "name": "Turnover Half Tights",
+        "url": "https://www.tracksmith.com/products/m-turnover-half-tights",
+        "note": "men's, 9\" inseam, lined or unlined; brand calls it the successor to the Reggie"
+      },
+      {
+        "key": "turnover-tights-m",
+        "name": "Turnover Tights",
+        "url": "https://www.tracksmith.com/products/m-turnover-tights",
+        "note": "men's, full length"
+      },
+      {
+        "key": "twilight-half-tights-m",
+        "name": "Twilight Half Tights",
+        "url": "https://www.tracksmith.com/products/m-twilight-half-tights",
+        "note": "men's"
+      },
+      {
+        "key": "strata-half-tights-m",
+        "name": "Strata Half Tights",
+        "url": "https://www.tracksmith.com/products/m-strata-half-tights",
+        "note": "men's"
+      },
+      {
+        "key": "session-shorts-m",
+        "name": "Session Shorts",
+        "url": "https://www.tracksmith.com/products/m-session-shorts",
+        "note": "men's, 5\" inseam"
+      },
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\" inseam"
+      },
+      {
+        "key": "twilight-tights-m",
+        "name": "Twilight Tights",
+        "url": "https://www.tracksmith.com/products/m-twilight-tights",
+        "note": "men's"
+      }
+    ],
+    "gold": "reggie-half-tights-m",
+    "evidence": "BlackToe still lists the Reggie (9\" half tight in Inverno Blend, zip back pocket, brief liner). Tracksmith's m-reggie-half-tights URL now redirects to the Turnover Half Tights, which the brand calls the Reggie's successor, so the incoming page names the retired product the catalogue still holds."
+  },
+  {
+    "id": "tracksmith-w-vc-singlet-rw",
+    "brand": "Tracksmith",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Tracksmith_Womens_Van_Cortlandt_Singlet/descpage-TWVCSLR.html",
+      "title": "Tracksmith Women's Van Cortlandt Singlet"
+    },
+    "catalogue": [
+      {
+        "key": "vc-singlet-m",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "vc-tee-m",
+        "name": "Van Cortlandt Tee",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
+        "note": "men's"
+      },
+      {
+        "key": "vc-long-sleeve-m",
+        "name": "Van Cortlandt Long Sleeve",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-long-sleeve",
+        "note": "men's"
+      },
+      {
+        "key": "strata-singlet-m",
+        "name": "Strata Singlet",
+        "url": "https://www.tracksmith.com/products/m-strata-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "sydney-singlet-m",
+        "name": "Sydney Singlet",
+        "url": "https://www.tracksmith.com/products/m-sydney-singlet",
+        "note": "men's, limited edition (2025 Sydney Marathon)"
+      },
+      {
+        "key": "twilight-crop-tank-w",
+        "name": "Twilight Crop Tank",
+        "url": "https://www.tracksmith.com/products/w-twilight-crop-tank",
+        "note": "women's"
+      },
+      {
+        "key": "bell-lap-top-w",
+        "name": "Bell Lap Top",
+        "url": "https://www.tracksmith.com/products/w-bell-lap-top",
+        "note": "women's"
+      },
+      {
+        "key": "race-brief-w",
+        "name": "Race Brief",
+        "url": "https://www.tracksmith.com/products/w-race-brief",
+        "note": "women's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "RW page is the women's Van Cortlandt Singlet (Raspberry/Ivory, style WT613-RAZAW); Tracksmith sells it as a separate product (w-van-cortlandt-singlet), apart from the men's m-van-cortlandt-singlet (style MT214). The catalogue holds only the men's."
+  },
+  {
+    "id": "janji-m-multi-5-rei",
+    "brand": "Janji",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.rei.com/product/243923/janji-multi-5-shorts-mens",
+      "title": "Janji Multi 5\" Shorts - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "w-multi-5",
+        "name": "W's 5\" Multi Short",
+        "url": "https://janji.com/products/ws-5-multi-short",
+        "note": "women's"
+      },
+      {
+        "key": "m-multi-7-2in1",
+        "name": "M's 7\" Multi Short 2-in-1",
+        "url": "https://janji.com/products/ms-7-multi-short-2-in-1",
+        "note": "men's, 7\" with compression liner"
+      },
+      {
+        "key": "m-traverse-7-2in1",
+        "name": "M's 7\" Traverse Short 2-in-1",
+        "url": "https://janji.com/products/ms-7-traverse-short-2-in-1",
+        "note": "men's"
+      },
+      {
+        "key": "m-afo-middle-5-ultra-2in1",
+        "name": "M's 5\" AFO Middle Short Ultra 2-in-1",
+        "url": "https://janji.com/products/ms-5-afo-middle-short-ultra-2-in-1",
+        "note": "men's"
+      },
+      {
+        "key": "m-transit-tech-7",
+        "name": "M's 7\" Transit Tech Short",
+        "url": "https://janji.com/products/ms-7-transit-tech-short",
+        "note": "men's"
+      },
+      {
+        "key": "w-transit-tech-4",
+        "name": "W's 4\" Transit Tech Short",
+        "url": "https://janji.com/products/ws-4-transit-tech-short-1",
+        "note": "women's"
+      },
+      {
+        "key": "w-omni-4",
+        "name": "W's 4\" Omni Short",
+        "url": "https://janji.com/products/ws-4-omni-short",
+        "note": "women's"
+      },
+      {
+        "key": "m-ttech-pant",
+        "name": "M's TTech Pant",
+        "url": "https://janji.com/products/ms-transit-tech-pant",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "REI page is the men's 5\" Multi short ($92, brief liner, 80% nylon / 20% elastane). Janji sells the men's as its own product (M's 5\" Multi Short, uk.janji.com/products/ms-5-multi-short), apart from W's 5\" Multi Short; the catalogue holds only the women's 5\" and the men's 7\" 2-in-1."
+  },
+  {
+    "id": "ciele-wwm26-chamonix-rw",
+    "brand": "Ciele Athletics",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Ciele_GOCapSC_Comp_WWM26_Hat_Chamonix/descpage-CGCW6C.html",
+      "title": "Ciele GOCapSC Comp WWM26 Hat Chamonix"
+    },
+    "catalogue": [
+      {
+        "key": "wwm26-london",
+        "name": "GOCap SC - Comp - WWM26 - London",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-london",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "wwm26-vancouver",
+        "name": "GOCap SC - Comp - WWM26 - Vancouver",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-vancouver",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "wwm26-boston",
+        "name": "GOCap SC - Comp - WWM26 - Boston",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-boston",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "wwm26-chicago",
+        "name": "GOCap SC - Comp - WWM26 - Chicago",
+        "url": "https://cieleathletics.com/products/gocapsc-comp-wwm26-chicago",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "wwm26-tokyo",
+        "name": "GOCap SC - Comp - WWM26 - Tokyo",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-tokyo",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "wwm26-paris",
+        "name": "GOCap SC - Comp - WWM26 - Paris",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-paris",
+        "note": "city edition, its own product"
+      },
+      {
+        "key": "capital-rc-delft",
+        "name": "GOCap SC - Field - Capital RC - Delft",
+        "url": "https://cieleathletics.com/products/gocapsc-field-capital-rc-delft",
+        "note": "colourway product"
+      },
+      {
+        "key": "alz-athletics-sl-mellow",
+        "name": "ALZCap - Athletics SL - Mellow",
+        "url": "https://cieleathletics.com/products/alzcap-athleticssl-mellow",
+        "note": "colourway product"
+      }
+    ],
+    "gold": "new",
+    "evidence": "RW page is the WWM26 Chamonix edition (stock U-2-CA-0322-BL044, Mont Blanc Marathon limited edition). Ciele sells each WWM26 city as its own product handle (London, Vancouver, Boston, Chicago ...), and the catalogue holds the siblings but not Chamonix."
+  },
+  {
+    "id": "ciele-alzcap-athletics-sl-calypso",
+    "brand": "Ciele Athletics",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://cieleathletics.com/products/alzcap-athleticssl-calypso",
+      "title": "ciele athletics - ALZCap - Athletics SL - Calypso"
+    },
+    "catalogue": [
+      {
+        "key": "alz-athletics-sl-mellow",
+        "name": "ALZCap - Athletics SL - Mellow",
+        "url": "https://cieleathletics.com/products/alzcap-athleticssl-mellow",
+        "note": "colourway product"
+      },
+      {
+        "key": "alz-athletics-sl-polaris",
+        "name": "ALZCap - Athletics SL - Polaris",
+        "url": "https://cieleathletics.com/products/alzcap-athletics-sl-polaris",
+        "note": "colourway product"
+      },
+      {
+        "key": "alz-athletics-sl-pourvoir",
+        "name": "ALZCap - Athletics SL - Pourvoir",
+        "url": "https://cieleathletics.com/products/alzcap-athleticssl-pourvoir",
+        "note": "colourway product"
+      },
+      {
+        "key": "alz-century-sl-skyward",
+        "name": "ALZCap - Century SL - Skyward",
+        "url": "https://cieleathletics.com/products/alzcap-centurysl-skyward",
+        "note": "colourway product"
+      },
+      {
+        "key": "alz-horizon-willow",
+        "name": "ALZCap - Horizon - Willow",
+        "url": "https://cieleathletics.com/products/alzcap-horizon-willow",
+        "note": "colourway product"
+      },
+      {
+        "key": "alzsc-ultra-athletics-bluenote",
+        "name": "ALZCap SC - Ultra Athletics - Bluenote",
+        "url": "https://cieleathletics.com/products/alzcapsc-ultraathletics-bluenote",
+        "note": "colourway product"
+      },
+      {
+        "key": "gocapsc-athletics-ausable",
+        "name": "GOCap SC - Athletics - Ausable",
+        "url": "https://cieleathletics.com/products/gocapsc-athletics-ausable",
+        "note": "colourway product"
+      },
+      {
+        "key": "wwm26-boston",
+        "name": "GOCap SC - Comp - WWM26 - Boston",
+        "url": "https://cieleathletics.com/products/gocap-sc-comp-wwm26-boston",
+        "note": "city edition"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Ciele sells each ALZCap Athletics SL colourway as its own product handle (Mellow, Polaris, Calypso, Pourvoir, all $40). The incoming Calypso page is a sibling of the catalogue's Mellow, Polaris and Pourvoir, and the catalogue does not hold it."
+  },
+  {
+    "id": "district-vision-junya-racer-electric-green-g15",
+    "brand": "District Vision",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://districtvision.com/products/junya-racer-electric-green-d-g15",
+      "title": "Junya Racer Electric Green, D+ G15 - District Vision"
+    },
+    "catalogue": [
+      {
+        "key": "junya-black-g15",
+        "name": "Junya Racer Black, D+ G15",
+        "url": "https://districtvision.com/products/junya-racer-black-d-g15",
+        "note": "frame Black, lens D+ G15"
+      },
+      {
+        "key": "junya-black-sports-yellow",
+        "name": "Junya Racer Black, D+ Sports Yellow",
+        "url": "https://districtvision.com/products/junya-racer-black-d-sports-yellow",
+        "note": "frame Black, lens D+ Sports Yellow"
+      },
+      {
+        "key": "junya-clear-black-rose",
+        "name": "Junya Racer Clear, D+ Black Rose",
+        "url": "https://districtvision.com/products/junya-racer-clear-d-black-rose",
+        "note": "frame Clear"
+      },
+      {
+        "key": "junya-carbon-spectral",
+        "name": "Junya Racer Carbon, D+ Spectral Mirror",
+        "url": "https://districtvision.com/products/junya-racer-carbon-d-spectral-mirror",
+        "note": "frame Carbon"
+      },
+      {
+        "key": "junya-slate-onyx",
+        "name": "Junya Racer, Slate/D+ Onyx Mirror",
+        "url": "https://districtvision.com/products/junya-racer-slate-d-onyx-mirror",
+        "note": "frame Slate"
+      },
+      {
+        "key": "junya-terracotta-copper",
+        "name": "Junya Racer, Terracotta/D+ Copper",
+        "url": "https://districtvision.com/products/junya-racer-terracotta-d-copper",
+        "note": "frame Terracotta"
+      },
+      {
+        "key": "dv-paf-junya-scale",
+        "name": "DV + PAF Junya Racer Scale, D+ Sports Yellow",
+        "url": "https://districtvision.com/products/dv-paf-junya-racer-scale-d-sports-yellow",
+        "note": "collaboration"
+      },
+      {
+        "key": "cordura-socks-black",
+        "name": "Cordura Socks, Black",
+        "url": "https://districtvision.com/products/cordura%C2%AE-socks-black",
+        "note": "crew sock"
+      }
+    ],
+    "gold": "new",
+    "evidence": "District Vision sells each Junya Racer frame/lens combination as its own product handle. The incoming Electric Green frame with D+ G15 lens shares its lens with the catalogue's Black, D+ G15, but its frame colour is absent from the catalogue."
+  },
+  {
+    "id": "district-vision-cordura-socks-white-wordmark",
+    "brand": "District Vision",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://districtvision.com/products/cordura%C2%AE-socks-white-wordmark",
+      "title": "Cordura® Socks, White/Wordmark"
+    },
+    "catalogue": [
+      {
+        "key": "cordura-socks-white",
+        "name": "Cordura Socks, White",
+        "url": "https://districtvision.com/products/cordura%C2%AE-socks-white",
+        "note": "crew sock, $45"
+      },
+      {
+        "key": "cordura-socks-black",
+        "name": "Cordura Socks, Black",
+        "url": "https://districtvision.com/products/cordura%C2%AE-socks-black",
+        "note": "crew sock, $45"
+      },
+      {
+        "key": "cordura-compression-long-black",
+        "name": "Cordura Compression Long Socks, Black",
+        "url": "https://districtvision.com/products/cordura%C2%AE-compression-long-socks-black",
+        "note": "knee-high"
+      },
+      {
+        "key": "cordura-compression-long-white",
+        "name": "Cordura Compression Long Socks, White",
+        "url": "https://districtvision.com/products/cordura%C2%AE-compression-long-socks-white",
+        "note": "knee-high"
+      },
+      {
+        "key": "performance-cordura-crew-tie-dye",
+        "name": "Performance Cordura Crew Socks, Tie Dye",
+        "url": "https://districtvision.com/products/yoshi-performance-socks-tie-die",
+        "note": "crew sock"
+      },
+      {
+        "key": "junya-black-g15",
+        "name": "Junya Racer Black, D+ G15",
+        "url": "https://districtvision.com/products/junya-racer-black-d-g15",
+        "note": "sunglasses"
+      }
+    ],
+    "gold": "new",
+    "evidence": "District Vision sells White/Wordmark as its own product handle ($35), separate from plain Cordura Socks, White ($45). The catalogue holds the plain White and Black siblings but not the Wordmark."
+  },
+  {
+    "id": "tracksmith-twilight-split-shorts-rw",
+    "brand": "Tracksmith",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Tracksmith_Mens_Twilight_3_Split_Short/descpage-TRTWS2.html",
+      "title": "Tracksmith Men's Twilight 3\" Split Short"
+    },
+    "catalogue": [
+      {
+        "key": "twilight-shorts-m",
+        "name": "Twilight Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-shorts",
+        "note": "men's, 5\" stretch-woven short (page title 'Men's Twilight Woven Shorts')"
+      },
+      {
+        "key": "twilight-half-tights-m",
+        "name": "Twilight Half Tights",
+        "url": "https://www.tracksmith.com/products/m-twilight-half-tights",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-tank-m",
+        "name": "Twilight Tank",
+        "url": "https://www.tracksmith.com/products/m-twilight-tank",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-tee-m",
+        "name": "Twilight Tee",
+        "url": "https://www.tracksmith.com/products/m-twilight-tee",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-tights-m",
+        "name": "Twilight Tights",
+        "url": "https://www.tracksmith.com/products/m-twilight-tights",
+        "note": "men's"
+      },
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\" inseam"
+      },
+      {
+        "key": "session-shorts-m",
+        "name": "Session Shorts",
+        "url": "https://www.tracksmith.com/products/m-session-shorts",
+        "note": "men's, 5\" inseam"
+      }
+    ],
+    "gold": "new",
+    "evidence": "RW page is the men's Twilight 3\" Split Short (MB3257-BLACK, 3\" inseam, split with liner). It is Tracksmith's m-twilight-split-shorts, a different item from the 5\" woven Twilight Shorts and the Twilight Half Tights the catalogue holds."
+  },
+  {
+    "id": "tracksmith-session-2-in-1-shorts",
+    "brand": "Tracksmith",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.tracksmith.com/products/m-session-2-in-1-shorts",
+      "title": "Men's Session 2-in-1 Shorts"
+    },
+    "catalogue": [
+      {
+        "key": "session-shorts-m",
+        "name": "Session Shorts",
+        "url": "https://www.tracksmith.com/products/m-session-shorts",
+        "note": "men's, 5\" inseam with brief liner"
+      },
+      {
+        "key": "twilight-shorts-m",
+        "name": "Twilight Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-shorts",
+        "note": "men's, 5\""
+      },
+      {
+        "key": "twilight-split-shorts-m",
+        "name": "Twilight Split Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-split-shorts",
+        "note": "men's, 3\""
+      },
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\""
+      },
+      {
+        "key": "strata-shorts-m",
+        "name": "Strata Shorts",
+        "url": "https://www.tracksmith.com/products/m-strata-shorts",
+        "note": "men's"
+      },
+      {
+        "key": "turnover-half-tights-m",
+        "name": "Turnover Half Tights",
+        "url": "https://www.tracksmith.com/products/m-turnover-half-tights",
+        "note": "men's, 9\""
+      },
+      {
+        "key": "meridian-shorts-m",
+        "name": "Meridian Shorts",
+        "url": "https://www.tracksmith.com/products/m-meridian-shorts",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Session 2-in-1 Shorts ($95) pair a 6\" shell with a 6.5\" tight liner. The catalogue's Session Shorts ($85) are a different item: a 5\" short with a brief liner, on their own handle."
+  },
+  {
+    "id": "tracksmith-vc-long-sleeve-rw",
+    "brand": "Tracksmith",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Tracksmith_Mens_Van_Cortlandt_Long_Sleeve/descpage-TRVCLS2.html",
+      "title": "Tracksmith Men's Van Cortlandt Long Sleeve"
+    },
+    "catalogue": [
+      {
+        "key": "vc-tee-m",
+        "name": "Van Cortlandt Tee",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
+        "note": "men's, short sleeve"
+      },
+      {
+        "key": "vc-singlet-m",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "vc-singlet-w",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/w-van-cortlandt-singlet",
+        "note": "women's"
+      },
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\""
+      },
+      {
+        "key": "vc-grand-shorts-m",
+        "name": "Van Cortlandt Grand Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-grand-shorts",
+        "note": "men's, 4\", roomier rise"
+      },
+      {
+        "key": "twilight-tee-m",
+        "name": "Twilight Tee",
+        "url": "https://www.tracksmith.com/products/m-twilight-tee",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-tank-m",
+        "name": "Twilight Tank",
+        "url": "https://www.tracksmith.com/products/m-twilight-tank",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "RW page is the men's Van Cortlandt Long Sleeve (MT2012-NAVY, $90), which Tracksmith sells as m-van-cortlandt-long-sleeve. The catalogue holds the short-sleeve Van Cortlandt Tee and the singlet but not the long sleeve."
+  },
+  {
+    "id": "tracksmith-vc-grand-shorts",
+    "brand": "Tracksmith",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.tracksmith.com/products/m-van-cortlandt-grand-shorts",
+      "title": "Van Cortlandt Grand Shorts"
+    },
+    "catalogue": [
+      {
+        "key": "vc-shorts-m",
+        "name": "Van Cortlandt Shorts",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
+        "note": "men's, 4\" inseam, $75"
+      },
+      {
+        "key": "vc-singlet-m",
+        "name": "Van Cortlandt Singlet",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
+        "note": "men's"
+      },
+      {
+        "key": "vc-tee-m",
+        "name": "Van Cortlandt Tee",
+        "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
+        "note": "men's"
+      },
+      {
+        "key": "twilight-split-shorts-m",
+        "name": "Twilight Split Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-split-shorts",
+        "note": "men's, 3\""
+      },
+      {
+        "key": "twilight-shorts-m",
+        "name": "Twilight Shorts",
+        "url": "https://www.tracksmith.com/products/m-twilight-shorts",
+        "note": "men's, 5\""
+      },
+      {
+        "key": "session-shorts-m",
+        "name": "Session Shorts",
+        "url": "https://www.tracksmith.com/products/m-session-shorts",
+        "note": "men's, 5\""
+      },
+      {
+        "key": "session-2-in-1-shorts-m",
+        "name": "Session 2-in-1 Shorts",
+        "url": "https://www.tracksmith.com/products/m-session-2-in-1-shorts",
+        "note": "men's, 6\" shell + 6.5\" liner"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Van Cortlandt Grand Shorts ($80) are a separate product from Van Cortlandt Shorts ($75): the inseam (4\") and 2:09 Mesh liner are the same, but the rise is roomier and the waistband is an elasticated drawstring. Only the word \"Grand\" separates the names."
+  },
+  {
+    "id": "rabbit-fkt-5-rw",
+    "brand": "Rabbit",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/rabbit_Mens_FKT_5_Short/descpage-RMF5S.html",
+      "title": "rabbit Men's FKT 5\" Short"
+    },
+    "catalogue": [
+      {
+        "key": "fkt-5-m",
+        "name": "FKT 5\"",
+        "url": "https://runinrabbit.com/products/fkt-5-mens",
+        "note": "men's; 5\" inseam; style RM397"
+      },
+      {
+        "key": "fkt-2-0-5-m",
+        "name": "FKT 2.0 5\"",
+        "url": "https://runinrabbit.com/products/fkt-2-0-5",
+        "note": "men's; 5\" inseam; style RM285"
+      },
+      {
+        "key": "fkt-3-m",
+        "name": "FKT 3\"",
+        "url": "https://runinrabbit.com/products/fkt-3-mens",
+        "note": "men's; 3\" inseam"
+      },
+      {
+        "key": "fkt-7-m",
+        "name": "FKT 7\"",
+        "url": "https://runinrabbit.com/products/fkt-7-mens",
+        "note": "men's; 7\" inseam"
+      },
+      {
+        "key": "cruisers-5-m",
+        "name": "Cruisers 5\"",
+        "url": "https://runinrabbit.com/products/cruisers-5-core",
+        "note": "men's"
+      },
+      {
+        "key": "stashems-5-m",
+        "name": "Stashems 5\"",
+        "url": "https://runinrabbit.com/products/stashems-5-mens",
+        "note": "men's"
+      },
+      {
+        "key": "fuel-n-fly-5-m",
+        "name": "Fuel n' Fly 5\"",
+        "url": "https://runinrabbit.com/products/fuel-n-fly-5-mens-3",
+        "note": "men's"
+      },
+      {
+        "key": "speedsters-x-5-m",
+        "name": "Speedsters X 5\"",
+        "url": "https://runinrabbit.com/products/speedsters-x-5-mens",
+        "note": "men's fitted short"
+      },
+      {
+        "key": "ez-tee-ss-m",
+        "name": "EZ Tee SS",
+        "url": "https://runinrabbit.com/products/ez-tee-ss-mens-2",
+        "note": "men's"
+      },
+      {
+        "key": "tech-cap",
+        "name": "Tech Cap",
+        "url": "https://runinrabbit.com/products/tech-cap",
+        "note": "unisex"
+      }
+    ],
+    "gold": "fkt-5-m",
+    "evidence": "Running Warehouse page (fetched) lists Stock # RM397-1, Black, 5\" inseam; runinrabbit.com's FKT 5\" (fkt-5-mens) carries SKUs RM397-1-*, while the confusable FKT 2.0 5\" is RM285. The RW title says neither 2.0 nor 2-in-1."
+  },
+  {
+    "id": "soar-run-shorts-black-rw",
+    "brand": "Soar Running",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/SOAR_Mens_Run_5_Shorts/descpage-SOMRSB.html",
+      "title": "SOAR Men's Run 5\" Shorts"
+    },
+    "catalogue": [
+      {
+        "key": "run-shorts-m-black",
+        "name": "Men's Run Shorts",
+        "url": "https://www.soarrunning.com/products/ss5m-blk1-run-shorts-black",
+        "note": "black; style SS5M"
+      },
+      {
+        "key": "run-shorts-m-navy",
+        "name": "Men's Run Shorts",
+        "url": "https://www.soarrunning.com/products/mens-run-shorts-navy-1",
+        "note": "navy; Soar sells each colour as its own product"
+      },
+      {
+        "key": "split-shorts-m-black",
+        "name": "Men's Split Shorts",
+        "url": "https://www.soarrunning.com/products/ss8m-blk1-split-shorts-black",
+        "note": "black"
+      },
+      {
+        "key": "dual-run-shorts-m-black",
+        "name": "Men's Dual Run Shorts",
+        "url": "https://www.soarrunning.com/products/ss6m-blk-dual-run-shorts-black-black",
+        "note": "black; 2-in-1 with liner short"
+      },
+      {
+        "key": "marathon-shorts-m-black",
+        "name": "Men's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/marathon-shorts-black-ss26",
+        "note": "black"
+      },
+      {
+        "key": "speed-shorts-m-black",
+        "name": "Men's Speed Shorts",
+        "url": "https://www.soarrunning.com/products/ss12m-blk-graded-speed-shorts-black",
+        "note": "black"
+      },
+      {
+        "key": "long-run-shorts-m-black",
+        "name": "Men's Long Run Shorts",
+        "url": "https://www.soarrunning.com/products/aw25-ss15m-blk-long-run-shorts-black",
+        "note": "black"
+      },
+      {
+        "key": "run-shorts-w-black",
+        "name": "Women's Run Shorts",
+        "url": "https://www.soarrunning.com/products/womens-run-shorts-black-1",
+        "note": "black"
+      },
+      {
+        "key": "eco-tech-t-m-black",
+        "name": "Men's Eco Tech T",
+        "url": "https://www.soarrunning.com/products/st2m-blk-eco-tech-t-black",
+        "note": "black"
+      },
+      {
+        "key": "run-cap-black",
+        "name": "Run Cap",
+        "url": "https://www.soarrunning.com/products/run-cap-black-2",
+        "note": "black"
+      }
+    ],
+    "gold": "run-shorts-m-black",
+    "evidence": "Running Warehouse page (fetched) gives model SS5M-BLK1, colour Black, 5\" inseam; Soar's own black Run Shorts handle is ss5m-blk1-run-shorts-black (soarrunning.com products feed). Navy Run Shorts is a separate Soar product, so colour matters here."
+  },
+  {
+    "id": "nathan-quicksqueeze-lite-18-eu",
+    "brand": "Nathan",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://nathansport.eu/products/quick-squeeze-lite-handheld-532-ml",
+      "title": "Quick Squeeze Lite Handheld - 532 ml"
+    },
+    "catalogue": [
+      {
+        "key": "quicksqueeze-lite-18",
+        "name": "QuickSqueeze Lite Handheld 18oz",
+        "url": "https://nathansports.com/products/quicksqueeze-lite-handheld-18oz",
+        "note": "style NS40120; 18 oz = 532 ml"
+      },
+      {
+        "key": "quicksqueeze-lite-12",
+        "name": "QuickSqueeze Lite Handheld 12oz",
+        "url": "https://nathansports.com/products/quicksqueeze-lite-handheld-12oz",
+        "note": "style NS40160"
+      },
+      {
+        "key": "quicksqueeze-lite-ins-12",
+        "name": "QuickSqueeze Lite Insulated Handheld 12oz",
+        "url": "https://nathansports.com/products/quicksqueeze-lite-insulated-handheld-12oz",
+        "note": "style NS40060"
+      },
+      {
+        "key": "pinnacle-soft-flask-hh-18",
+        "name": "Pinnacle Soft Flask Handheld 18oz",
+        "url": "https://nathansports.com/products/pinnacle-soft-flask-handheld-18oz",
+        "note": "style NS70700"
+      },
+      {
+        "key": "pinnacle-soft-flask-hh-14",
+        "name": "Pinnacle Soft Flask Handheld 14oz",
+        "url": "https://nathansports.com/products/pinnacle-soft-flask-handheld-14oz"
+      },
+      {
+        "key": "pinnacle-lite-hh-20",
+        "name": "Pinnacle Lite Handheld 20oz",
+        "url": "https://nathansports.com/products/pinnacle-lite-handheld-20oz"
+      },
+      {
+        "key": "exodraw-2-18",
+        "name": "ExoDraw 2.0 Handheld 18oz",
+        "url": "https://nathansports.com/products/exodraw-2-0-handheld-18oz"
+      },
+      {
+        "key": "speeddraw-2-18",
+        "name": "SpeedDraw 2 Flask 18oz",
+        "url": "https://nathansports.com/products/speeddraw-2-flask-18oz"
+      },
+      {
+        "key": "pinnacle-pro-6",
+        "name": "Pinnacle Pro 6 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-pro-6-liter-hydration-race-vest"
+      },
+      {
+        "key": "zipster-max",
+        "name": "Zipster Max",
+        "url": "https://nathansports.com/products/zipster-max"
+      }
+    ],
+    "gold": "quicksqueeze-lite-18",
+    "evidence": "nathansport.eu (\"Official Nathan webshop for Europe\", fetched) sells it at EUR 29,95 with SKU 40120N-00030-532ML; nathansports.com's QuickSqueeze Lite Handheld 18oz is style NS40120 (532 ml = 18 oz). The 12oz and insulated 12oz siblings are NS40160 / NS40060."
+  },
+  {
+    "id": "soar-marathon-shorts-black-en-us",
+    "brand": "Soar Running",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://www.soarrunning.com/en-us/products/marathon-shorts-black-ss26",
+      "title": "Men's Marathon Shorts | Black"
+    },
+    "catalogue": [
+      {
+        "key": "marathon-shorts-m-black",
+        "name": "Men's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/marathon-shorts-black-ss26",
+        "note": "black"
+      },
+      {
+        "key": "marathon-shorts-m-silver",
+        "name": "Men's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/marathon-shorts-silver-grey",
+        "note": "silver; separate colour product"
+      },
+      {
+        "key": "marathon-shorts-m-dot",
+        "name": "Men's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/marathon-shorts-black-and-white-dot",
+        "note": "black/white dot; separate colour product"
+      },
+      {
+        "key": "marathon-speed-short-m-black",
+        "name": "Men's Marathon Speed Short",
+        "url": "https://www.soarrunning.com/products/ss2m-blk-marathon-speed-short-black",
+        "note": "black"
+      },
+      {
+        "key": "rheon-marathon-speed-m-black",
+        "name": "Men's RHEON Marathon Speed Shorts",
+        "url": "https://www.soarrunning.com/products/mens-marathon-speed-shorts-black-copy-1",
+        "note": "black"
+      },
+      {
+        "key": "protolab-adv-marathon-m-black",
+        "name": "Men's ProtoLab ADV Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/ss16m-blk-marathon-shorts-2-0-black",
+        "note": "black"
+      },
+      {
+        "key": "marathon-shorts-w-black",
+        "name": "Women's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/womens-marathon-shorts-black-ss26",
+        "note": "black"
+      },
+      {
+        "key": "run-shorts-m-black",
+        "name": "Men's Run Shorts",
+        "url": "https://www.soarrunning.com/products/ss5m-blk1-run-shorts-black",
+        "note": "black"
+      },
+      {
+        "key": "race-vest-2-m-black",
+        "name": "Men's Race Vest 2.0",
+        "url": "https://www.soarrunning.com/products/race-vest-2-0-black-ss26",
+        "note": "black"
+      },
+      {
+        "key": "marathon-speedsuit-m-black",
+        "name": "Men's Marathon Speedsuit",
+        "url": "https://www.soarrunning.com/products/mens-marathon-speed-suit-black",
+        "note": "black"
+      }
+    ],
+    "gold": "marathon-shorts-m-black",
+    "evidence": "The /en-us/ page (fetched) shows Men's Marathon Shorts | Black at USD 280 with a US/CA/DE/UK country selector; it is the US market path of the same handle, marathon-shorts-black-ss26, on the UK main site (soarrunning.com redirects US visitors to /en-us/). The Speed Short, RHEON, ProtoLab and women's versions are separate products."
+  },
+  {
+    "id": "rabbit-fkt-2-0-3-fleetfeet",
+    "brand": "Rabbit",
+    "kind": "match-discontinued",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-rabbit-fkt-2-0-3-short",
+      "title": "Men's rabbit FKT 2.0 3\" Short"
+    },
+    "catalogue": [
+      {
+        "key": "fkt-2-0-3-m",
+        "name": "FKT 2.0 3\"",
+        "url": "https://www.runinrabbit.com/products/fkt-2-0-3",
+        "note": "men's; 3\" inseam; style RM284; no longer in runinrabbit.com's live catalogue (archived page only)"
+      },
+      {
+        "key": "fkt-3-m",
+        "name": "FKT 3\"",
+        "url": "https://runinrabbit.com/products/fkt-3-mens",
+        "note": "men's; 3\" inseam; style RM405; current"
+      },
+      {
+        "key": "fkt-2-0-5-m",
+        "name": "FKT 2.0 5\"",
+        "url": "https://runinrabbit.com/products/fkt-2-0-5",
+        "note": "men's; 5\" inseam"
+      },
+      {
+        "key": "fkt-5-m",
+        "name": "FKT 5\"",
+        "url": "https://runinrabbit.com/products/fkt-5-mens",
+        "note": "men's; 5\" inseam"
+      },
+      {
+        "key": "fkt-7-m",
+        "name": "FKT 7\"",
+        "url": "https://runinrabbit.com/products/fkt-7-mens",
+        "note": "men's; 7\" inseam"
+      },
+      {
+        "key": "fuel-n-fly-3-m",
+        "name": "Fuel n' Fly 3\"",
+        "url": "https://runinrabbit.com/products/fuel-n-fly-3-mens",
+        "note": "men's"
+      },
+      {
+        "key": "sunset-splitz-m",
+        "name": "Sunset Splitz",
+        "url": "https://runinrabbit.com/products/sunset-splitz-2-mens",
+        "note": "men's"
+      },
+      {
+        "key": "high-country-shorts-m",
+        "name": "High Country Shorts",
+        "url": "https://runinrabbit.com/products/high-country-short-6-mens",
+        "note": "men's"
+      },
+      {
+        "key": "ez-tee-ss-m",
+        "name": "EZ Tee SS",
+        "url": "https://runinrabbit.com/products/ez-tee-ss-mens-2",
+        "note": "men's"
+      }
+    ],
+    "gold": "fkt-2-0-3-m",
+    "evidence": "FKT 2.0 3\" is absent from runinrabbit.com's live products feed (fetched 2026-12-10), but a Wayback snapshot (2024-03-02) of runinrabbit.com/products/fkt-2-0-3 shows og:title FKT 2.0 3\" with SKUs RM284-*. Fleet Feet's page was verified by search result title only (fetch 403). The current FKT 3\" (RM405) is the near-miss."
+  },
+  {
+    "id": "goodr-grand-canyon-2024",
+    "brand": "Goodr",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://goodr.com/products/grand-canyon-2024",
+      "title": "Grand Canyon National Park 2024"
+    },
+    "catalogue": [
+      {
+        "key": "grand-canyon",
+        "name": "Grand Canyon National Park",
+        "url": "https://goodr.com/products/grand-canyon",
+        "note": "OG; 2022 National Parks release; yellow frame, amber reflective lens; G00131"
+      },
+      {
+        "key": "joshua-tree-2024",
+        "name": "Joshua Tree National Park 2024",
+        "url": "https://goodr.com/products/joshua-tree-2024",
+        "note": "OG; 2024 National Parks release; G00367"
+      },
+      {
+        "key": "arches",
+        "name": "Arches National Park",
+        "url": "https://goodr.com/products/arches",
+        "note": "OG; G00362"
+      },
+      {
+        "key": "yellowstone",
+        "name": "Yellowstone National Park",
+        "url": "https://goodr.com/products/yellowstone",
+        "note": "OG; G00136"
+      },
+      {
+        "key": "glacier",
+        "name": "Glacier National Park",
+        "url": "https://goodr.com/products/glacier",
+        "note": "OG; G00130"
+      },
+      {
+        "key": "rocky-mountain",
+        "name": "Rocky Mountain National Park",
+        "url": "https://goodr.com/products/rocky-mountain",
+        "note": "OG; G00135"
+      },
+      {
+        "key": "zion",
+        "name": "Zion National Park",
+        "url": "https://goodr.com/products/zion",
+        "note": "OG; G00224"
+      },
+      {
+        "key": "great-smoky-mountains",
+        "name": "Great Smoky Mountains National Park",
+        "url": "https://goodr.com/products/great-smoky-mountains",
+        "note": "OG"
+      },
+      {
+        "key": "mick-and-keiths-midnight-ramble",
+        "name": "Mick And Keith's Midnight Ramble",
+        "url": "https://goodr.com/products/mick-and-keiths-midnight-ramble",
+        "note": "OG"
+      },
+      {
+        "key": "midnight-ramble-circle-bar",
+        "name": "Midnight Ramble at the Circle Bar",
+        "url": "https://goodr.com/products/midnight-ramble-at-a-circle-bar",
+        "note": "Circle G"
+      }
+    ],
+    "gold": "new",
+    "evidence": "goodr's products feed (fetched) lists grand-canyon-2024 (G00364, limited-edition tan frame, orange/gold gradient lens, 2024) and grand-canyon (G00131, yellow frame, amber reflective, 2022) as separate products. The catalogue holds only the 2022 Grand Canyon pair."
+  },
+  {
+    "id": "rabbit-go-time-berlin-m",
+    "brand": "Rabbit",
+    "kind": "match-edition",
+    "incoming": {
+      "url": "https://runinrabbit.com/products/go-time-mens-20",
+      "title": "Go Time | Berlin"
+    },
+    "catalogue": [
+      {
+        "key": "go-time-m",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens",
+        "note": "men's tank; core colours; style RM339"
+      },
+      {
+        "key": "go-time-m-boston",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-14",
+        "note": "men's; Boston edition (RM339-BOS26)"
+      },
+      {
+        "key": "go-time-m-london",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-15",
+        "note": "men's; London edition"
+      },
+      {
+        "key": "go-time-m-tokyo",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-13",
+        "note": "men's; Tokyo edition"
+      },
+      {
+        "key": "go-time-m-sydney",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-18",
+        "note": "men's; Sydney edition"
+      },
+      {
+        "key": "go-time-m-chicago",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-21",
+        "note": "men's; Chicago edition"
+      },
+      {
+        "key": "go-time-m-new-york",
+        "name": "Go Time",
+        "url": "https://runinrabbit.com/products/go-time-mens-22",
+        "note": "men's; New York edition"
+      },
+      {
+        "key": "tempo-tank-m",
+        "name": "Tempo Tank",
+        "url": "https://runinrabbit.com/products/tempo-tank-mens",
+        "note": "men's"
+      },
+      {
+        "key": "race-pace-tank-m",
+        "name": "Race Pace Tank",
+        "url": "https://runinrabbit.com/products/race-pace-tank-mens-2",
+        "note": "men's"
+      },
+      {
+        "key": "fuel-n-fly-5-m",
+        "name": "Fuel n' Fly 5\"",
+        "url": "https://runinrabbit.com/products/fuel-n-fly-5-mens-3",
+        "note": "men's"
+      }
+    ],
+    "gold": "go-time-m",
+    "evidence": "runinrabbit.com's feed (fetched) lists go-time-mens-20 'Go Time | Berlin' (men's tank, single colour Bermuda, SKU RM339-BER26-*) as its own handle, beside the Boston (RM339-BOS26), London, Tokyo, Sydney, Chicago and New York editions; the core tank (go-time-m) and the Boston edition are style RM339 too. The owner's ruling of 2026-12-10: an edition or print is the same product as the plain one, like a colourway. So the Berlin edition is the men's Go Time tank, go-time-m (first labelled new, as its own product)."
+  },
+  {
+    "id": "soar-race-vest-2-print-dark-leopard-m",
+    "brand": "Soar Running",
+    "kind": "match-edition",
+    "incoming": {
+      "url": "https://www.soarrunning.com/products/sv7m-leo-race-vest-2-0-dark-leopard",
+      "title": "Men's Race Vest 2.0 Print | Dark Leopard"
+    },
+    "catalogue": [
+      {
+        "key": "race-vest-2-print-m-tropical-dot",
+        "name": "Men's Race Vest 2.0 Print",
+        "url": "https://www.soarrunning.com/products/race-vest-tropical-dot",
+        "note": "Tropical Dot"
+      },
+      {
+        "key": "race-vest-2-print-m-navy-stripe",
+        "name": "Men's Race Vest 2.0 Print",
+        "url": "https://www.soarrunning.com/products/race-vest-navy-red-white-stripe",
+        "note": "Navy/Red/White Stripe"
+      },
+      {
+        "key": "race-vest-2-print-m-black-yellow-dot",
+        "name": "Men's Race Vest 2.0 Print",
+        "url": "https://www.soarrunning.com/products/sv7m-blk-ye-race-vest-2-0-black-yellow-stripe",
+        "note": "Black/Yellow Dot"
+      },
+      {
+        "key": "race-vest-2-print-m-dark-dot-stripe",
+        "name": "Men's Race Vest 2.0 Print",
+        "url": "https://www.soarrunning.com/products/sv7m-dk-dot-race-vest-2-0-dark-dot-stripe",
+        "note": "Dark Dot Stripe"
+      },
+      {
+        "key": "race-vest-2-m-black",
+        "name": "Men's Race Vest 2.0",
+        "url": "https://www.soarrunning.com/products/race-vest-2-0-black-ss26",
+        "note": "Black"
+      },
+      {
+        "key": "race-vest-2-m-white",
+        "name": "Men's Race Vest 2.0",
+        "url": "https://www.soarrunning.com/products/race-vest-2-0-white-ss26",
+        "note": "White"
+      },
+      {
+        "key": "race-vest-print-w-dark-leopard",
+        "name": "Women's Race Vest Print",
+        "url": "https://www.soarrunning.com/products/sv1w-leo-race-vest-dark-leopard",
+        "note": "women's; Dark Leopard"
+      },
+      {
+        "key": "marathon-shorts-m-dark-leopard",
+        "name": "Men's Marathon Shorts",
+        "url": "https://www.soarrunning.com/products/ss1m-leo-marathon-shorts-dark-leopard",
+        "note": "Dark Leopard"
+      },
+      {
+        "key": "race-tee-m-dark-leopard",
+        "name": "Men's Race Tee",
+        "url": "https://www.soarrunning.com/products/st9m-leo-race-tee-leopard",
+        "note": "Dark Leopard"
+      },
+      {
+        "key": "eco-tech-t-m-black",
+        "name": "Men's Eco Tech T",
+        "url": "https://www.soarrunning.com/products/st2m-blk-eco-tech-t-black",
+        "note": "black"
+      }
+    ],
+    "gold": "race-vest-2-m-black",
+    "evidence": "Soar sells each Race Vest 2.0 print under its own handle (soarrunning.com products feed, fetched). sv7m-leo-race-vest-2-0-dark-leopard is the men's Dark Leopard vest (SKUs SV7M-LEO-*; the cached page also carries a plain Bright Green variant, SV7M-GREE-S, under the name 'Men's Race Vest 2.0'). The owner's ruling of 2026-12-10: an edition or print is the same product as the plain one, like a colourway. So it is the men's Race Vest 2.0, race-vest-2-m-black, the entry rule 2 matched (first labelled new, as its own product). The catalogue's 'Men's Race Vest 2.0 Print' entries are, under the ruling, the same product too: a pick of race-vest-2-print-m-tropical-dot scores wrong here only because gold names one key."
+  },
+  {
+    "id": "bandit-coolgrid-2in1-m",
+    "brand": "Bandit Running",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://banditrunning.com/products/cooling-grid-mens-duo-short-cocoa",
+      "title": "Men's CoolGrid™ 2-in-1 Run Shorts - Cocoa"
+    },
+    "catalogue": [
+      {
+        "key": "coolgrid-5-run-shorts-m",
+        "name": "Men's CoolGrid 5\" Run Shorts",
+        "url": "https://banditrunning.com/products/mens-coolgrid%E2%84%A2-5-run-shorts",
+        "note": "single-layer 5\" short"
+      },
+      {
+        "key": "coolgrid-3-split-m",
+        "name": "Men's CoolGrid 3\" Split Short",
+        "url": "https://banditrunning.com/products/mens-coolgrid%E2%84%A2-3-split-short"
+      },
+      {
+        "key": "coolgrid-distance-singlet-m",
+        "name": "Men's CoolGrid Distance Singlet with Flopack",
+        "url": "https://banditrunning.com/products/mens-coolgrid%E2%84%A2-distance-singlet-with-flopack%E2%84%A2"
+      },
+      {
+        "key": "vento-next-gen-2in1-m",
+        "name": "Men's Vento Next Gen 2-In-1 Run Short",
+        "url": "https://banditrunning.com/products/mens-vento%E2%84%A2-next-gen-2-in-1-run-short",
+        "note": "2-in-1, but Vento line"
+      },
+      {
+        "key": "vento-5-m",
+        "name": "Men's Vento 5\" Run Short",
+        "url": "https://banditrunning.com/products/mens-vento%E2%84%A2-5-run-short"
+      },
+      {
+        "key": "ripspeed-3-split-m",
+        "name": "Men's RipSpeed 3\" Split Shorts",
+        "url": "https://banditrunning.com/products/mens-ripspeed%E2%84%A2-3-split-shorts"
+      },
+      {
+        "key": "striped-cadence-half-m",
+        "name": "Men's Striped Cadence Half Tights",
+        "url": "https://banditrunning.com/products/mens-striped-cadence%E2%84%A2-half-tights-1"
+      },
+      {
+        "key": "micromesh-run-tee-m",
+        "name": "Men's Micromesh Run Tee",
+        "url": "https://banditrunning.com/products/mens-micromesh%E2%84%A2-run-tee-1"
+      },
+      {
+        "key": "friosoft-box-tee-m",
+        "name": "Men's FrioSoft Perforated Box Tee",
+        "url": "https://banditrunning.com/products/mens-friosoft%E2%84%A2-perforated-box-tee-1"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Bandit's feed (fetched) lists the CoolGrid 2-in-1 Run Shorts (SKU MBSHP007…; colour page handle 'duo-short') apart from the CoolGrid 5\" Run Shorts (MBSHP006…) and the 3\" Split Short. The catalogue holds the single-layer CoolGrid shorts and a Vento 2-in-1, but not the CoolGrid 2-in-1."
+  },
+  {
+    "id": "path-graves-px-9-relaxed",
+    "brand": "Path Projects",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://pathprojects.com/products/graves-px-relaxed-fit-9",
+      "title": "Graves PX 9\" Relaxed Fit"
+    },
+    "catalogue": [
+      {
+        "key": "graves-px-relaxed",
+        "name": "Graves PX Relaxed Fit",
+        "url": "https://pathprojects.com/products/graves-px-relaxed-fit-short",
+        "note": "men's; 5\" and 7\" lengths"
+      },
+      {
+        "key": "graves-px",
+        "name": "Graves PX",
+        "url": "https://pathprojects.com/products/graves-px-short",
+        "note": "men's; 5\" and 7\""
+      },
+      {
+        "key": "graves-px-1-0",
+        "name": "Graves PX 1.0",
+        "url": "https://pathprojects.com/products/graves-px-short-1",
+        "note": "men's; 5\" and 7\""
+      },
+      {
+        "key": "graves-px-1-0-relaxed",
+        "name": "Graves PX 1.0 Relaxed Fit",
+        "url": "https://pathprojects.com/products/graves-px-relaxed-fit-short-1",
+        "note": "men's; 5\" and 7\""
+      },
+      {
+        "key": "sykes-px",
+        "name": "Sykes PX",
+        "url": "https://pathprojects.com/products/sykes-px-short",
+        "note": "men's; 5\" and 7\""
+      },
+      {
+        "key": "sykes-px-1-0-relaxed",
+        "name": "Sykes PX 1.0 Relaxed Fit",
+        "url": "https://pathprojects.com/products/sykes-px-relaxed-fit-short-1"
+      },
+      {
+        "key": "wheeler-ft",
+        "name": "Wheeler FT",
+        "url": "https://pathprojects.com/products/wheeler-ft",
+        "note": "9\""
+      },
+      {
+        "key": "sentinel-half-tight",
+        "name": "Sentinel Half Tight",
+        "url": "https://pathprojects.com/products/sentinel-half-tight"
+      },
+      {
+        "key": "cascade-tee",
+        "name": "Cascade Tee",
+        "url": "https://pathprojects.com/products/cascade-tee"
+      },
+      {
+        "key": "graves-px-shell-jacket",
+        "name": "Graves PX Shell Jacket",
+        "url": "https://pathprojects.com/products/graves-px-shell-jacket"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Path Projects' feed (fetched) lists 'Graves PX 9\" Relaxed Fit' (length option 9'' only) separately from 'Graves PX Relaxed Fit' (length options 5''/7''); the 9\" page says '7\" and 9\" inseams are also available in the Relaxed' fit. The catalogue holds the 5\"/7\" Relaxed Fit and the 9\" Wheeler FT, not the 9\" Graves."
+  },
+  {
+    "id": "satisfy-rippy-cordura-8",
+    "brand": "Satisfy",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://satisfyrunning.com/products/rippy-cordura-8-trail-shortsblack",
+      "title": "Rippy™ Cordura® 8\" Trail Shorts"
+    },
+    "catalogue": [
+      {
+        "key": "rippy-cordura-5",
+        "name": "Rippy Cordura 5\" Trail Shorts",
+        "url": "https://satisfyrunning.com/products/rippy-cordura-5-trail-shorts-black",
+        "note": "black; 5\" inseam"
+      },
+      {
+        "key": "rippy-cordura-2-5",
+        "name": "Rippy Cordura 2.5\" Trail Shorts",
+        "url": "https://satisfyrunning.com/products/rippy-cordura-2-5-trail-shorts-black",
+        "note": "black; 2.5\" inseam"
+      },
+      {
+        "key": "rippy-3",
+        "name": "Rippy 3\" Trail Shorts",
+        "url": "https://satisfyrunning.com/products/rippy-3-trail-shorts-aged-black",
+        "note": "aged black; 3\" inseam"
+      },
+      {
+        "key": "techsilk-8",
+        "name": "TechSilk 8\" Shorts",
+        "url": "https://satisfyrunning.com/products/techsilk-8-shorts-black",
+        "note": "black; 8\" inseam"
+      },
+      {
+        "key": "space-o-5",
+        "name": "Space-O 5\" Shorts",
+        "url": "https://satisfyrunning.com/products/space-o-5-shorts-catacombs",
+        "note": "catacombs"
+      },
+      {
+        "key": "techsilk-drift-cordura-9-half",
+        "name": "TechSilk Drift Cordura 9\" Half Tights",
+        "url": "https://satisfyrunning.com/products/techsilk-drift-cordura-9-half-tights-black",
+        "note": "black"
+      },
+      {
+        "key": "rippy-air-trail-cap",
+        "name": "Rippy Air Trail Cap",
+        "url": "https://satisfyrunning.com/products/rippy-air-trail-cap-black",
+        "note": "black"
+      },
+      {
+        "key": "rippy-modular-windbreaker",
+        "name": "Rippy Modular Windbreaker",
+        "url": "https://satisfyrunning.com/products/rippy-modular-windbreaker-black",
+        "note": "black"
+      },
+      {
+        "key": "mothtech-muscle-tee",
+        "name": "MothTech Muscle Tee",
+        "url": "https://satisfyrunning.com/products/mothtech-muscle-tee-faded-black",
+        "note": "faded black"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Satisfy's feed (fetched) lists Rippy Cordura 2.5\", 5\" and 8\" Trail Shorts as separate products, one per inseam. The catalogue holds the 2.5\" and 5\" Rippy Cordura and an 8\" TechSilk, but not the 8\" Rippy Cordura."
+  },
+  {
+    "id": "nathan-vaporairess-lite-4-w",
+    "brand": "Nathan",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://nathansports.com/products/vaporairess-lite-4-liter-womens-hydration-vest",
+      "title": "VaporAiress Lite 4 Liter Women's Hydration Vest"
+    },
+    "catalogue": [
+      {
+        "key": "vaporair-lite-4",
+        "name": "VaporAir Lite 4 Liter Hydration Vest",
+        "url": "https://nathansports.com/products/vaporair-lite-4-liter-hydration-vest",
+        "note": "men's/unisex; style NS30210"
+      },
+      {
+        "key": "vaporair-4-0-8",
+        "name": "VaporAir 4.0 8 Liter Unisex Hydration Pack",
+        "url": "https://nathansports.com/products/vaporair-4-0-8-liter-unisex-hydration-pack"
+      },
+      {
+        "key": "vaporair-3-0-7",
+        "name": "VaporAir 3.0 7 Liter Hydration Pack",
+        "url": "https://nathansports.com/products/vaporair-3-0-7-liter-hydration-pack"
+      },
+      {
+        "key": "vaporairess-4-0-8-w",
+        "name": "VaporAiress 4.0 8 Liter Women's Hydration Pack",
+        "url": "https://nathansports.com/products/vaporairess-4-0-8-liter-womens-hydration-pack",
+        "note": "women's; different model (4.0, 8 L)"
+      },
+      {
+        "key": "pinnacle-4",
+        "name": "Pinnacle 4 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-4-liter-hydration-race-vest"
+      },
+      {
+        "key": "pinnacle-4-w",
+        "name": "Pinnacle 4 Liter Women's Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-4-liter-womens-hydration-race-vest",
+        "note": "women's"
+      },
+      {
+        "key": "quickstart-3-0-4",
+        "name": "QuickStart 3.0 4 Liter Hydration Pack",
+        "url": "https://nathansports.com/products/quickstart-3-0-4-liter-hydration-pack"
+      },
+      {
+        "key": "trailmix-plus-3-0",
+        "name": "TrailMix Plus 3.0 Hydration Belt",
+        "url": "https://nathansports.com/products/trailmix-plus-3-0-hydration-belt"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Nathan sells the women's cut under a different name, VaporAiress Lite 4 Liter Women's (NS30230, products feed fetched; URL also in search results), beside VaporAir Lite 4 Liter (NS30210). The catalogue has the VaporAir Lite and a women's VaporAiress 4.0 8 L, but not the women's Lite."
+  },
+  {
+    "id": "nathan-pinnacle-breeze-4-rei",
+    "brand": "Nathan",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.rei.com/product/243963/nathan-pinnacle-breeze-4-l-hydration-vest",
+      "title": "Nathan Pinnacle Breeze 4 L Hydration Vest"
+    },
+    "catalogue": [
+      {
+        "key": "pinnacle-4",
+        "name": "Pinnacle 4 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-4-liter-hydration-race-vest",
+        "note": "unisex/men's; style NS40260"
+      },
+      {
+        "key": "pinnacle-pro-6",
+        "name": "Pinnacle Pro 6 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-pro-6-liter-hydration-race-vest",
+        "note": "style NS30690"
+      },
+      {
+        "key": "pinnacle-12",
+        "name": "Pinnacle 12 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-12-liter-hydration-race-vest"
+      },
+      {
+        "key": "pinnacle-pro-12",
+        "name": "Pinnacle Pro 12 Liter Hydration Race Vest",
+        "url": "https://nathansports.com/products/pinnacle-pro-12-liter-hydration-race-vest"
+      },
+      {
+        "key": "pinnacle-featherlite-1-5",
+        "name": "Pinnacle FeatherLite 1.5 Liter Hydration Vest",
+        "url": "https://nathansports.com/products/pinnacle-featherlite-1-5-liter-hydration-vest"
+      },
+      {
+        "key": "vaporair-lite-4",
+        "name": "VaporAir Lite 4 Liter Hydration Vest",
+        "url": "https://nathansports.com/products/vaporair-lite-4-liter-hydration-vest"
+      },
+      {
+        "key": "quickstart-3-0-4",
+        "name": "QuickStart 3.0 4 Liter Hydration Pack",
+        "url": "https://nathansports.com/products/quickstart-3-0-4-liter-hydration-pack"
+      },
+      {
+        "key": "quicksqueeze-lite-18",
+        "name": "QuickSqueeze Lite Handheld 18oz",
+        "url": "https://nathansports.com/products/quicksqueeze-lite-handheld-18oz"
+      }
+    ],
+    "gold": "new",
+    "evidence": "REI lists 'Nathan Pinnacle Breeze 4 L Hydration Vest' (verified by search result; REI also lists the plain Pinnacle 4 L as product 187277). Nathan sells Pinnacle Breeze 4 Liter (NS30730, nathansports.com/products/pinnacle-breeze-4-liter-hydration-race-vest) apart from Pinnacle 4 Liter (NS40260). The catalogue holds only the plain Pinnacle 4 Liter."
+  },
+  {
+    "id": "saucony-kinvara-16-uk",
+    "brand": "Saucony",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://www.saucony.com/UK/en_GB/kinvara-16/60309M.html",
+      "title": "Men's Kinvara 16"
+    },
+    "catalogue": [
+      {
+        "key": "kinvara-16-m",
+        "name": "Kinvara 16",
+        "url": "https://www.saucony.com/en/kinvara-16/60309M.html",
+        "note": "men's, style 60309M"
+      },
+      {
+        "key": "kinvara-16-w",
+        "name": "Kinvara 16",
+        "url": "https://www.saucony.com/en/kinvara-16/60310W.html",
+        "note": "women's, style 60310W"
+      },
+      {
+        "key": "endorphin-speed-6-m",
+        "name": "Endorphin Speed 6",
+        "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
+        "note": "men's"
+      },
+      {
+        "key": "ride-19-m",
+        "name": "Ride 19",
+        "url": "https://www.saucony.com/en/ride-19/60823M.html",
+        "note": "men's"
+      },
+      {
+        "key": "guide-19-m",
+        "name": "Guide 19",
+        "url": "https://www.saucony.com/en/guide-19/60838M.html",
+        "note": "men's"
+      },
+      {
+        "key": "triumph-24-m",
+        "name": "Triumph 24",
+        "url": "https://www.saucony.com/en/triumph-24/61229M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-pro-5-m",
+        "name": "Endorphin Pro 5",
+        "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
+        "note": "men's"
+      },
+      {
+        "key": "outpace-5-short-m",
+        "name": "Outpace 5\" Short",
+        "url": "https://www.saucony.com/en/outpace-5-inch-short/54315M.html",
+        "note": "men's, 5\" inseam"
+      },
+      {
+        "key": "hurricane-tight-m",
+        "name": "Hurricane Tight",
+        "url": "https://www.saucony.com/en/hurricane-tight/58004M.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "kinvara-16-m",
+    "evidence": "Both the UK page (saucony.com/UK/en_GB, fetched: Men's Kinvara 16, GBP 120) and the US page (fetched: Men's Kinvara 16, USD 130) carry style 60309M; the women's Kinvara 16 is a separate style, 60310W."
+  },
+  {
+    "id": "saucony-endorphin-speed-6-m",
+    "brand": "Saucony",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
+      "title": "Men's Endorphin Speed 6"
+    },
+    "catalogue": [
+      {
+        "key": "endorphin-speed-5-m",
+        "name": "Endorphin Speed 5",
+        "url": "https://www.saucony.com/en/endorphin-speed-5/60307M.html",
+        "note": "men's, style 60307M (returned 404 at fetch 2026-12-10; found in search)"
+      },
+      {
+        "key": "endorphin-speed-5-wide-m",
+        "name": "Endorphin Speed 5 Wide",
+        "url": "https://www.saucony.com/en/endorphin-speed-5-wide/60707M.html",
+        "note": "men's, wide, style 60707M"
+      },
+      {
+        "key": "endorphin-speed-4-m",
+        "name": "Endorphin Speed 4",
+        "url": "https://www.saucony.com/en/endorphin-speed-4/58852M.html",
+        "note": "men's, style 58852M; brand page 404 now"
+      },
+      {
+        "key": "endorphin-pro-5-m",
+        "name": "Endorphin Pro 5",
+        "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-azura-m",
+        "name": "Endorphin Azura",
+        "url": "https://www.saucony.com/en/endorphin-azura/60807M.html",
+        "note": "men's"
+      },
+      {
+        "key": "kinvara-16-m",
+        "name": "Kinvara 16",
+        "url": "https://www.saucony.com/en/kinvara-16/60309M.html",
+        "note": "men's"
+      },
+      {
+        "key": "ride-19-m",
+        "name": "Ride 19",
+        "url": "https://www.saucony.com/en/ride-19/60823M.html",
+        "note": "men's"
+      },
+      {
+        "key": "outpace-5-short-m",
+        "name": "Outpace 5\" Short",
+        "url": "https://www.saucony.com/en/outpace-5-inch-short/54315M.html",
+        "note": "men's, 5\" inseam"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Incoming is Men's Endorphin Speed 6, style 61331M (fetched, USD 180); the catalogue holds Speed 4 (58852M), Speed 5 (60307M) and Speed 5 Wide (60707M) but no Speed 6."
+  },
+  {
+    "id": "saucony-endorphin-speed-6-w-rw",
+    "brand": "Saucony",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Saucony_Endorphin_Speed_6/descpage-SESP6W2.html",
+      "title": "Saucony Endorphin Speed 6 Women's Shoes - Yarrow/Silver"
+    },
+    "catalogue": [
+      {
+        "key": "endorphin-speed-6-m",
+        "name": "Endorphin Speed 6",
+        "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
+        "note": "men's, style 61331M, colour codes S101825-*"
+      },
+      {
+        "key": "endorphin-speed-6-wide-m",
+        "name": "Endorphin Speed 6 Wide",
+        "url": "https://www.saucony.com/en/endorphin-speed-6-wide/61333M.html",
+        "note": "men's, wide"
+      },
+      {
+        "key": "endorphin-speed-5-m",
+        "name": "Endorphin Speed 5",
+        "url": "https://www.saucony.com/en/endorphin-speed-5/60307M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-pro-5-m",
+        "name": "Endorphin Pro 5",
+        "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-pro-5-w",
+        "name": "Endorphin Pro 5",
+        "url": "https://www.saucony.com/en/endorphin-pro-5/60804W.html",
+        "note": "women's"
+      },
+      {
+        "key": "kinvara-16-w",
+        "name": "Kinvara 16",
+        "url": "https://www.saucony.com/en/kinvara-16/60310W.html",
+        "note": "women's"
+      },
+      {
+        "key": "endorphin-elite-3",
+        "name": "Endorphin Elite 3",
+        "url": "https://www.saucony.com/en/endorphin-elite-3/61243U.html",
+        "note": "unisex"
+      },
+      {
+        "key": "ride-19-m",
+        "name": "Ride 19",
+        "url": "https://www.saucony.com/en/ride-19/60823M.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is women's, style S101826-1019; Saucony sells Women's Endorphin Speed 6 as its own product (62368W, colour codes S101826-*) apart from men's 61331M (S101825-*), and the catalogue holds only the men's."
+  },
+  {
+    "id": "saucony-endorphin-speed-4-campsaver",
+    "brand": "Saucony",
+    "kind": "match-discontinued",
+    "incoming": {
+      "url": "https://www.campsaver.com/saucony-endorphin-speed-4-shoes-men-s.html",
+      "title": "Saucony Endorphin Speed 4 Shoes - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "endorphin-speed-4-m",
+        "name": "Endorphin Speed 4",
+        "url": "https://www.saucony.com/en/endorphin-speed-4/58852M.html",
+        "note": "men's, style 58852M, colour codes S20940-*; brand page returns 404 now (discontinued); regional copies still indexed"
+      },
+      {
+        "key": "boston-endorphin-speed-4-m",
+        "name": "Boston Endorphin Speed 4",
+        "url": "https://www.saucony.com/en/boston-endorphin-speed-4/59012M.html",
+        "note": "men's limited edition, style 59012M; 404 now"
+      },
+      {
+        "key": "endorphin-speed-5-m",
+        "name": "Endorphin Speed 5",
+        "url": "https://www.saucony.com/en/endorphin-speed-5/60307M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-speed-6-m",
+        "name": "Endorphin Speed 6",
+        "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
+        "note": "men's"
+      },
+      {
+        "key": "endorphin-pro-5-m",
+        "name": "Endorphin Pro 5",
+        "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
+        "note": "men's"
+      },
+      {
+        "key": "kinvara-16-m",
+        "name": "Kinvara 16",
+        "url": "https://www.saucony.com/en/kinvara-16/60309M.html",
+        "note": "men's"
+      },
+      {
+        "key": "hurricane-tight-m",
+        "name": "Hurricane Tight",
+        "url": "https://www.saucony.com/en/hurricane-tight/58004M.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "endorphin-speed-4-m",
+    "evidence": "CampSaver (fetched) lists Men's Endorphin Speed 4, MPN S20940-126 (Viziorange), most colours marked discontinued; the brand's US page saucony.com/en/endorphin-speed-4/58852M.html returns 404 while its UK/EE copies show the same S20940 colour codes. The Boston edition is a separate limited product."
+  },
+  {
+    "id": "hoka-mach-7-rw",
+    "brand": "Hoka",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/HOKA_Mach_7/descpage-HM7M02.html",
+      "title": "HOKA Mach 7 Men's Shoes Frost/Neon Yuzu"
+    },
+    "catalogue": [
+      {
+        "key": "mach-7-m",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
+        "note": "men's, item 1171904"
+      },
+      {
+        "key": "mach-7-w",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
+        "note": "women's, item 1171938"
+      },
+      {
+        "key": "mach-6-m",
+        "name": "Mach 6",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
+        "note": "men's, item 1147790"
+      },
+      {
+        "key": "mach-x-3-m",
+        "name": "Mach X 3",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/mach-x-3/1168720.html",
+        "note": "men's, item 1168720"
+      },
+      {
+        "key": "clifton-10-m",
+        "name": "Clifton 10",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
+        "note": "men's"
+      },
+      {
+        "key": "bondi-9-m",
+        "name": "Bondi 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
+        "note": "men's"
+      },
+      {
+        "key": "glide-7-short-2in1-m",
+        "name": "Glide 7'' Short 2in1",
+        "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "airolite-ss-2-m",
+        "name": "Airolite Short Sleeve 2.0",
+        "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "mach-7-m",
+    "evidence": "Running Warehouse page (fetched) gives model number 1171904-FYZ, men's; HOKA's men's Mach 7 is item 1171904 (women's is 1171938, Mach 6 is 1147790)."
+  },
+  {
+    "id": "hoka-bondi-9-gb",
+    "brand": "Hoka",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://www.hoka.com/en/gb/men-road/bondi-9/1162011.html",
+      "title": "HOKA Bondi 9 for Men"
+    },
+    "catalogue": [
+      {
+        "key": "bondi-9-m",
+        "name": "Bondi 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
+        "note": "men's, item 1162011"
+      },
+      {
+        "key": "clifton-10-m",
+        "name": "Clifton 10",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
+        "note": "men's"
+      },
+      {
+        "key": "clifton-11-m",
+        "name": "Clifton 11",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-m",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-w",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
+        "note": "women's"
+      },
+      {
+        "key": "mach-x-3-m",
+        "name": "Mach X 3",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/mach-x-3/1168720.html",
+        "note": "men's"
+      },
+      {
+        "key": "glide-7-short-2in1-m",
+        "name": "Glide 7'' Short 2in1",
+        "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "airolite-ss-2-m",
+        "name": "Airolite Short Sleeve 2.0",
+        "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "bondi-9-m",
+    "evidence": "The UK page and the US page share item number 1162011 (Men's Bondi 9). hoka.com blocks fetching (403), so both URLs are verified from search results titled 'HOKA Bondi 9 for Men' / 'Bondi 9 Men's Cushioned Road Running Shoe'."
+  },
+  {
+    "id": "hoka-clifton-11-rw",
+    "brand": "Hoka",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/HOKA_Clifton_11/descpage-HCL11M5.html",
+      "title": "HOKA Clifton 11 Men's Shoes Black/Black"
+    },
+    "catalogue": [
+      {
+        "key": "clifton-10-m",
+        "name": "Clifton 10",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
+        "note": "men's, item 1162030"
+      },
+      {
+        "key": "clifton-9-m",
+        "name": "Clifton 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/clifton-9/1127895.html",
+        "note": "men's, item 1127895"
+      },
+      {
+        "key": "bondi-9-m",
+        "name": "Bondi 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-6-m",
+        "name": "Mach 6",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-m",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-w",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
+        "note": "women's"
+      },
+      {
+        "key": "glide-7-short-2in1-m",
+        "name": "Glide 7'' Short 2in1",
+        "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "airolite-ss-2-m",
+        "name": "Airolite Short Sleeve 2.0",
+        "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is Clifton 11 men's, model 1176572-BBLC; HOKA's Men's Clifton 11 is item 1176572, while the catalogue holds only Clifton 9 (1127895) and Clifton 10 (1162030)."
+  },
+  {
+    "id": "hoka-clifton-11-w-rw",
+    "brand": "Hoka",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/HOKA_Clifton_11/descpage-H11CLW6.html",
+      "title": "HOKA Clifton 11, Women's Shoes - Alabaster/Oat Milk"
+    },
+    "catalogue": [
+      {
+        "key": "clifton-11-m",
+        "name": "Clifton 11",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
+        "note": "men's, item 1176572"
+      },
+      {
+        "key": "clifton-11-gtx-m",
+        "name": "Clifton 11 GTX",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11-gtx/1176574.html",
+        "note": "men's, waterproof, item 1176574"
+      },
+      {
+        "key": "clifton-10-m",
+        "name": "Clifton 10",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
+        "note": "men's"
+      },
+      {
+        "key": "clifton-9-m",
+        "name": "Clifton 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/clifton-9/1127895.html",
+        "note": "men's"
+      },
+      {
+        "key": "bondi-9-m",
+        "name": "Bondi 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-m",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
+        "note": "men's"
+      },
+      {
+        "key": "mach-7-w",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
+        "note": "women's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is women's, model 1176573-ALK; HOKA's men's Clifton 11 is the separate item 1176572 (and GTX 1176574), so the women's Clifton 11 is not in the catalogue."
+  },
+  {
+    "id": "hoka-mach-x-3-rw",
+    "brand": "Hoka",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/HOKA_Mach_X_3/descpage-H3MAXM2.html",
+      "title": "HOKA Mach X 3 Men's Shoes White/Neon Tangerine"
+    },
+    "catalogue": [
+      {
+        "key": "mach-7-m",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
+        "note": "men's, item 1171904"
+      },
+      {
+        "key": "mach-6-m",
+        "name": "Mach 6",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
+        "note": "men's, item 1147790"
+      },
+      {
+        "key": "mach-7-w",
+        "name": "Mach 7",
+        "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
+        "note": "women's"
+      },
+      {
+        "key": "clifton-11-m",
+        "name": "Clifton 11",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
+        "note": "men's"
+      },
+      {
+        "key": "bondi-9-m",
+        "name": "Bondi 9",
+        "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
+        "note": "men's"
+      },
+      {
+        "key": "glide-7-short-2in1-m",
+        "name": "Glide 7'' Short 2in1",
+        "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "airolite-ss-2-m",
+        "name": "Airolite Short Sleeve 2.0",
+        "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is Mach X 3, model 1168720-WNG (USD 189.95, plated); HOKA's Mach X 3 is item 1168720, a different line from Mach 6 (1147790) and Mach 7 (1171904), and no Mach X is in the catalogue."
+  },
+  {
+    "id": "brooks-ghost-17-rw",
+    "brand": "Brooks",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Brooks_Ghost_17/descpage-BG17M06.html",
+      "title": "Brooks Ghost 17 Men's Shoes Black/Grey/White"
+    },
+    "catalogue": [
+      {
+        "key": "ghost-17-m",
+        "name": "Ghost 17",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-17/110442.html",
+        "note": "men's, style 110442"
+      },
+      {
+        "key": "ghost-16-m",
+        "name": "Ghost 16",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-16/110418.html",
+        "note": "men's, style 110418"
+      },
+      {
+        "key": "ghost-18-m",
+        "name": "Ghost 18",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-18/110493.html",
+        "note": "men's, style 110493"
+      },
+      {
+        "key": "ghost-18-gtx-m",
+        "name": "Ghost 18 GTX",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-18-gtx/110492.html",
+        "note": "men's, waterproof"
+      },
+      {
+        "key": "ghost-max-3-m",
+        "name": "Ghost Max 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-max-3/1104641D432.100.html",
+        "note": "men's"
+      },
+      {
+        "key": "glycerin-22-m",
+        "name": "Glycerin 22",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/glycerin-22/110445.html",
+        "note": "men's"
+      },
+      {
+        "key": "adrenaline-gts-24-m",
+        "name": "Adrenaline GTS 24",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/adrenaline-gts-24/110437.html",
+        "note": "men's"
+      },
+      {
+        "key": "hyperion-3-m",
+        "name": "Hyperion 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/hyperion-3/110465.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "ghost-17-m",
+    "evidence": "Running Warehouse page (fetched) gives model 1104421D090, men's; its prefix 110442 is the brand's Men's Ghost 17 style number (Ghost 16 is 110418, Ghost 18 is 110493). brooksrunning.com blocks fetching (403); brand URLs verified from search results."
+  },
+  {
+    "id": "brooks-ghost-18-rw",
+    "brand": "Brooks",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Brooks_Ghost_18/descpage-B18GHM3.html",
+      "title": "Brooks Ghost 18 Men's Shoes White/Spring Bud/Spruce"
+    },
+    "catalogue": [
+      {
+        "key": "ghost-17-m",
+        "name": "Ghost 17",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-17/110442.html",
+        "note": "men's, style 110442"
+      },
+      {
+        "key": "ghost-16-m",
+        "name": "Ghost 16",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-16/110418.html",
+        "note": "men's, style 110418"
+      },
+      {
+        "key": "ghost-16-gtx-m",
+        "name": "Ghost 16 GTX",
+        "url": "https://www.brooksrunning.com/en_us/ghost-16-gtx/1104301D020.140.html",
+        "note": "men's, waterproof"
+      },
+      {
+        "key": "ghost-max-3-m",
+        "name": "Ghost Max 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-max-3/1104641D432.100.html",
+        "note": "men's"
+      },
+      {
+        "key": "glycerin-22-m",
+        "name": "Glycerin 22",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/glycerin-22/110445.html",
+        "note": "men's"
+      },
+      {
+        "key": "glycerin-gts-22-m",
+        "name": "Glycerin GTS 22",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/glycerin-gts-22/110446.html",
+        "note": "men's, support"
+      },
+      {
+        "key": "adrenaline-gts-24-m",
+        "name": "Adrenaline GTS 24",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/adrenaline-gts-24/110437.html",
+        "note": "men's"
+      },
+      {
+        "key": "hyperion-3-m",
+        "name": "Hyperion 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/hyperion-3/110465.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is Ghost 18 men's, model 1104931D183, i.e. brand style 110493 (Men's Ghost 18); the catalogue has Ghost 16 (110418) and Ghost 17 (110442) but no Ghost 18."
+  },
+  {
+    "id": "brooks-hyperion-max-3-rw",
+    "brand": "Brooks",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Brooks_Hyperion_Max_3/descpage-B3HYXM8.html",
+      "title": "Brooks Hyperion Max 3 Men's Shoes Luminary/Yellow/Black"
+    },
+    "catalogue": [
+      {
+        "key": "hyperion-3-m",
+        "name": "Hyperion 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/hyperion-3/110465.html",
+        "note": "men's, style 110465"
+      },
+      {
+        "key": "hyperion-elite-5",
+        "name": "Hyperion Elite 5",
+        "url": "https://www.brooksrunning.com/en_us/featured/unisex-running-shoes/hyperion-elite-5/100049.html",
+        "note": "unisex race shoe"
+      },
+      {
+        "key": "ghost-17-m",
+        "name": "Ghost 17",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-17/110442.html",
+        "note": "men's"
+      },
+      {
+        "key": "ghost-max-3-m",
+        "name": "Ghost Max 3",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/ghost-max-3/1104641D432.100.html",
+        "note": "men's"
+      },
+      {
+        "key": "glycerin-22-m",
+        "name": "Glycerin 22",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/glycerin-22/110445.html",
+        "note": "men's"
+      },
+      {
+        "key": "adrenaline-gts-24-m",
+        "name": "Adrenaline GTS 24",
+        "url": "https://www.brooksrunning.com/en_us/mens/shoes/road-running-shoes/adrenaline-gts-24/110437.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched) is Hyperion Max 3 men's, model 1104671D734, i.e. brand style 110467 (Men's Hyperion Max 3, a plated high-stack trainer); the catalogue's Hyperion 3 is style 110465, a different shoe with the same number."
+  },
+  {
+    "id": "newbalance-rebel-v5-rw",
+    "brand": "New Balance",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/New_Balance_FuelCell_Rebel_v5/descpage-NBRE5M3.html",
+      "title": "New Balance FuelCell Rebel v5 Men's Shoes - Angora/Earth"
+    },
+    "catalogue": [
+      {
+        "key": "rebel-v5-m",
+        "name": "FuelCell Rebel v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/MFCXV5-50690-AUG0.html",
+        "note": "men's (MFCX style prefix)"
+      },
+      {
+        "key": "rebel-v5-w",
+        "name": "FuelCell Rebel v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/WFCXV5-50688-PURPLE.html",
+        "note": "women's (WFCX style prefix)"
+      },
+      {
+        "key": "rebel-v4-m",
+        "name": "FuelCell Rebel v4",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/MFCXV4-45792.html",
+        "note": "men's"
+      },
+      {
+        "key": "rebel-v4-w",
+        "name": "FuelCell Rebel v4",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/WFCXV4-45791.html",
+        "note": "women's"
+      },
+      {
+        "key": "rebel-tr-m",
+        "name": "FuelCell Rebel TR",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-tr/MRBLTV1-44543.html",
+        "note": "men's trail variant"
+      },
+      {
+        "key": "1080v15-m",
+        "name": "1080v15",
+        "url": "https://www.newbalance.com/pd/1080v15/M1080V15_RU-FTW-851438.html",
+        "note": "men's"
+      },
+      {
+        "key": "sc-elite-v5-m",
+        "name": "FuelCell SuperComp Elite v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-supercomp-elite-v5/MRCELV5-50683-PR.html",
+        "note": "men's"
+      },
+      {
+        "key": "rc-short-5-m",
+        "name": "RC Short 5\"",
+        "url": "https://www.newbalance.com/pd/rc-short-5/MS41286.html",
+        "note": "men's, 5\" inseam"
+      },
+      {
+        "key": "rc-essential-tee-m",
+        "name": "RC Essential T-Shirt",
+        "url": "https://www.newbalance.com/pd/athletics-t-shirt/MT41253.html",
+        "note": "men's"
+      }
+    ],
+    "gold": "rebel-v5-m",
+    "evidence": "Running Warehouse page (fetched) is men's FuelCell Rebel v5, model MFCXLY5 (men's MFCX prefix, as on the brand's men's page MFCXV5; women's is WFCXV5). newbalance.com blocks fetching (403); brand URLs verified from search results."
+  },
+  {
+    "id": "newbalance-rebel-run-v6-rw",
+    "brand": "New Balance",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/New_Balance_Rebel_Run_v6/descpage-MBRR6MB.html",
+      "title": "New Balance Rebel Run v6 Men's Shoes - Black/White"
+    },
+    "catalogue": [
+      {
+        "key": "rebel-v5-m",
+        "name": "FuelCell Rebel v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/MFCXV5-50690-AUG0.html",
+        "note": "men's"
+      },
+      {
+        "key": "rebel-v5-w",
+        "name": "FuelCell Rebel v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/WFCXV5-50688-PURPLE.html",
+        "note": "women's"
+      },
+      {
+        "key": "rebel-v4-m",
+        "name": "FuelCell Rebel v4",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/MFCXV4-45792.html",
+        "note": "men's"
+      },
+      {
+        "key": "rebel-tr-m",
+        "name": "FuelCell Rebel TR",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-tr/MRBLTV1-44543.html",
+        "note": "men's trail variant"
+      },
+      {
+        "key": "1080v15-m",
+        "name": "1080v15",
+        "url": "https://www.newbalance.com/pd/1080v15/M1080V15_RU-FTW-851438.html",
+        "note": "men's"
+      },
+      {
+        "key": "sc-elite-v5-m",
+        "name": "FuelCell SuperComp Elite v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-supercomp-elite-v5/MRCELV5-50683-PR.html",
+        "note": "men's"
+      },
+      {
+        "key": "sc-trainer-v3-m",
+        "name": "FuelCell SuperComp Trainer v3",
+        "url": "https://www.newbalance.com/pd/fuelcell-supercomp-trainer-v3/MRCXLG3-D-14.html",
+        "note": "men's"
+      },
+      {
+        "key": "rc-short-5-m",
+        "name": "RC Short 5\"",
+        "url": "https://www.newbalance.com/pd/rc-short-5/MS41286.html",
+        "note": "men's, 5\" inseam"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse page (fetched, pre-order, model MFCX9OI) calls the Rebel Run v6 the trainer 'formerly known as the FuelCell Rebel', moved from FuelCell to Infinion foam; it is the v6 successor, and the catalogue holds only Rebel v4/v5. The model number shares the MFCX prefix with Rebel v5, so the name change and version are the only tells."
+  },
+  {
+    "id": "newbalance-sc-trainer-v3-zappos",
+    "brand": "New Balance",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.zappos.com/p/mens-new-balance-fuelcell-supercomp-trainer-v3/product/9956262",
+      "title": "New Balance FuelCell SuperComp Trainer v3"
+    },
+    "catalogue": [
+      {
+        "key": "sc-elite-v5-m",
+        "name": "FuelCell SuperComp Elite v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-supercomp-elite-v5/MRCELV5-50683-PR.html",
+        "note": "men's race shoe"
+      },
+      {
+        "key": "sc-elite-v5-nyc-m",
+        "name": "TCS NYC Marathon FuelCell SuperComp Elite v5",
+        "url": "https://www.newbalance.com/pd/tcs-nyc-marathon-fuelcell-supercomp-elite-v5/MRCELV5-50417-NY5.html",
+        "note": "men's limited edition"
+      },
+      {
+        "key": "sc-md-x-v3",
+        "name": "FuelCell SuperComp MD-X v3",
+        "url": "https://www.newbalance.com/pd/fuelcell-supercomp-md-x-v3/UMDELRSV3-51853.html",
+        "note": "unisex track spike"
+      },
+      {
+        "key": "rebel-v5-m",
+        "name": "FuelCell Rebel v5",
+        "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/MFCXV5-50690-AUG0.html",
+        "note": "men's"
+      },
+      {
+        "key": "1080v15-m",
+        "name": "1080v15",
+        "url": "https://www.newbalance.com/pd/1080v15/M1080V15_RU-FTW-851438.html",
+        "note": "men's"
+      },
+      {
+        "key": "1080v14-m",
+        "name": "Fresh Foam X 1080v14",
+        "url": "https://www.newbalance.com/pd/fresh-foam-x-1080v14/M1080V14-47512-PMG-NA-US-BROWN.html",
+        "note": "men's"
+      },
+      {
+        "key": "rc-short-5-m",
+        "name": "RC Short 5\"",
+        "url": "https://www.newbalance.com/pd/rc-short-5/MS41286.html",
+        "note": "men's, 5\" inseam"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Zappos page (fetched) is men's FuelCell SuperComp Trainer v3 (SKU 9956262, Fairweather Blue/Glint Blue); the brand sells it as style MRCXLG3, a training shoe, distinct from the race shoe FuelCell SuperComp Elite v5 (MRCELV5), and no SuperComp Trainer is in the catalogue."
+  },
+  {
+    "id": "altra-torin-8-fleetfeet",
+    "brand": "Altra",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-altra-torin-8",
+      "title": "Men's | Altra Torin 8"
+    },
+    "catalogue": [
+      {
+        "key": "torin-7-m",
+        "name": "Men's Torin 7",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-7-al0a82c4",
+        "note": "men's; style AL0A82C4"
+      },
+      {
+        "key": "torin-8-m",
+        "name": "Men's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-al0a85qe",
+        "note": "men's; style AL0A85QE"
+      },
+      {
+        "key": "torin-8-gtx-m",
+        "name": "Men's Torin 8 GTX",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-gtx-al0a85qg",
+        "note": "men's; Gore-Tex; style AL0A85QG"
+      },
+      {
+        "key": "torin-8-w",
+        "name": "Women's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/womens-torin-8-al0a85qf",
+        "note": "women's; style AL0A85QF"
+      },
+      {
+        "key": "torin-9-m",
+        "name": "Men's Torin 9",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-al0a85tn",
+        "note": "men's; style AL0A85TN"
+      },
+      {
+        "key": "torin-st-m",
+        "name": "Men's Torin ST",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-st-al0a85uv",
+        "note": "men's; style AL0A85UV"
+      },
+      {
+        "key": "exp-flow-3-m",
+        "name": "Men's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-al0a85ss",
+        "note": "men's; style AL0A85SS"
+      },
+      {
+        "key": "paradigm-8-m",
+        "name": "Men's Paradigm 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-paradigm-8-al0a85rm",
+        "note": "men's"
+      }
+    ],
+    "gold": "torin-8-m",
+    "evidence": "Fleet Feet's men's Torin 8 page (fetched) lists SKUs AL0A85QE-xxx, the same style code as Altra's mens-torin-8-al0a85qe page (fetched, 200); the GTX (AL0A85QG) and women's (AL0A85QF) siblings carry different codes."
+  },
+  {
+    "id": "altra-torin-9-sportsshoes",
+    "brand": "Altra",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.sportsshoes.com/product/alt1021/altra-torin-9-men's-running-shoes---aw26",
+      "title": "Altra Torin 9 Men's Running Shoes - AW26"
+    },
+    "catalogue": [
+      {
+        "key": "torin-7-m",
+        "name": "Men's Torin 7",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-7-al0a82c4",
+        "note": "men's; style AL0A82C4"
+      },
+      {
+        "key": "torin-8-m",
+        "name": "Men's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-al0a85qe",
+        "note": "men's; style AL0A85QE"
+      },
+      {
+        "key": "torin-8-gtx-m",
+        "name": "Men's Torin 8 GTX",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-gtx-al0a85qg",
+        "note": "men's; Gore-Tex; style AL0A85QG"
+      },
+      {
+        "key": "torin-8-w",
+        "name": "Women's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/womens-torin-8-al0a85qf",
+        "note": "women's; style AL0A85QF"
+      },
+      {
+        "key": "torin-st-m",
+        "name": "Men's Torin ST",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-st-al0a85uv",
+        "note": "men's; style AL0A85UV"
+      },
+      {
+        "key": "exp-flow-3-m",
+        "name": "Men's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-al0a85ss",
+        "note": "men's; style AL0A85SS"
+      },
+      {
+        "key": "paradigm-8-m",
+        "name": "Men's Paradigm 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-paradigm-8-al0a85rm",
+        "note": "men's"
+      },
+      {
+        "key": "vanish-carbon-3-m",
+        "name": "Men's Vanish Carbon 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-vanish-carbon-3-al0a85sw",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "SportsShoes page (fetched, og:title 'Altra Torin 9 Men's Running Shoes - AW26') is the Torin 9; Altra sells it as its own product (mens-torin-9-al0a85tn, fetched) distinct from the catalogue's Torin 8 (AL0A85QE) and Torin 7."
+  },
+  {
+    "id": "altra-torin-st-fleetfeet",
+    "brand": "Altra",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-altra-torin-st",
+      "title": "Men's | Altra Torin ST"
+    },
+    "catalogue": [
+      {
+        "key": "torin-7-m",
+        "name": "Men's Torin 7",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-7-al0a82c4",
+        "note": "men's; style AL0A82C4"
+      },
+      {
+        "key": "torin-8-m",
+        "name": "Men's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-al0a85qe",
+        "note": "men's; style AL0A85QE"
+      },
+      {
+        "key": "torin-9-m",
+        "name": "Men's Torin 9",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-al0a85tn",
+        "note": "men's; style AL0A85TN"
+      },
+      {
+        "key": "torin-9-gtx-m",
+        "name": "Men's Torin 9 GTX",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-gtx-al0a85uq",
+        "note": "men's; Gore-Tex; style AL0A85UQ"
+      },
+      {
+        "key": "torin-8-w",
+        "name": "Women's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/womens-torin-8-al0a85qf",
+        "note": "women's; style AL0A85QF"
+      },
+      {
+        "key": "exp-flow-3-m",
+        "name": "Men's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-al0a85ss",
+        "note": "men's; style AL0A85SS"
+      },
+      {
+        "key": "paradigm-8-m",
+        "name": "Men's Paradigm 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-paradigm-8-al0a85rm",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Fleet Feet's Torin ST page (fetched) lists SKUs AL0A85UV-xxx, matching Altra's separate 'Torin ST Men's Road Running Shoe' page (mens-torin-st-al0a85uv, fetched), not the catalogue's Torin 9 (AL0A85TN) or Torin 8."
+  },
+  {
+    "id": "altra-torin-9-womens-fleetfeet",
+    "brand": "Altra",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/womens-altra-torin-9",
+      "title": "Women's | Altra Torin 9"
+    },
+    "catalogue": [
+      {
+        "key": "torin-9-m",
+        "name": "Men's Torin 9",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-al0a85tn",
+        "note": "men's; style AL0A85TN"
+      },
+      {
+        "key": "torin-9-gtx-m",
+        "name": "Men's Torin 9 GTX",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-gtx-al0a85uq",
+        "note": "men's; Gore-Tex; style AL0A85UQ"
+      },
+      {
+        "key": "torin-8-m",
+        "name": "Men's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-al0a85qe",
+        "note": "men's; style AL0A85QE"
+      },
+      {
+        "key": "torin-8-w",
+        "name": "Women's Torin 8",
+        "url": "https://www.altrarunning.com/en-us/products/womens-torin-8-al0a85qf",
+        "note": "women's; style AL0A85QF"
+      },
+      {
+        "key": "torin-st-m",
+        "name": "Men's Torin ST",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-st-al0a85uv",
+        "note": "men's; style AL0A85UV"
+      },
+      {
+        "key": "exp-flow-3-w",
+        "name": "Women's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/womens-experience-flow-3-al0a85u7",
+        "note": "women's"
+      },
+      {
+        "key": "paradigm-8-m",
+        "name": "Men's Paradigm 8",
+        "url": "https://www.altrarunning.com/en-us/products/mens-paradigm-8-al0a85rm",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Fleet Feet's women's Torin 9 page (fetched) lists SKUs AL0A85UH-xxx = Altra's womens-torin-9-al0a85uh (on Altra's women's road collection page, fetched); the catalogue holds only the men's Torin 9 (AL0A85TN) and the women's Torin 8."
+  },
+  {
+    "id": "altra-experience-flow-3-pleasures",
+    "brand": "Altra",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-x-pleasures-al0a85ub",
+      "title": "Altra x PLEASURES Experience Flow 3 Collab Running Shoe Satellite/Lichen/Xray"
+    },
+    "catalogue": [
+      {
+        "key": "exp-flow-2-m",
+        "name": "Men's Experience Flow 2",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-2-al0a85re",
+        "note": "men's"
+      },
+      {
+        "key": "exp-flow-3-m",
+        "name": "Men's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-al0a85ss",
+        "note": "men's; style AL0A85SS"
+      },
+      {
+        "key": "exp-flow-3-gtx-m",
+        "name": "Men's Experience Flow 3 GTX",
+        "url": "https://www.altrarunning.com/en-us/products/mens-experience-flow-3-gtx-al0a85tg",
+        "note": "men's; Gore-Tex"
+      },
+      {
+        "key": "exp-flow-3-w",
+        "name": "Women's Experience Flow 3",
+        "url": "https://www.altrarunning.com/en-us/products/womens-experience-flow-3-al0a85u7",
+        "note": "women's"
+      },
+      {
+        "key": "vanish-carbon-3-m",
+        "name": "Men's Vanish Carbon 3",
+        "url": "https://www.altrarunning.com/en-us/products/mens-vanish-carbon-3-al0a85sw",
+        "note": "men's"
+      },
+      {
+        "key": "oem-vanish-carbon-3",
+        "name": "Altra x OEM Vanish Carbon 3",
+        "url": "https://www.altrarunning.com/en-us/products/altra-x-oem-vanish-carbon-3-al0a860k",
+        "note": "collab colourway sold as its own product"
+      },
+      {
+        "key": "torin-9-m",
+        "name": "Men's Torin 9",
+        "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-al0a85tn",
+        "note": "men's; style AL0A85TN"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Altra sells the PLEASURES collab Experience Flow 3 as its own product page and style (AL0A85UB, fetched) separate from the regular Men's Experience Flow 3 (AL0A85SS); the catalogue holds the regular one and a sibling collab (Altra x OEM Vanish Carbon 3), not this one."
+  },
+  {
+    "id": "on-cloudboom-echo-3-en-gb",
+    "brand": "On",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://www.on.com/en-gb/products/cloudboom-echo-3-0-3md1059/mens",
+      "title": "On Cloudboom Echo 3 Dustrose & Eclipse Men Road running Shoes"
+    },
+    "catalogue": [
+      {
+        "key": "cloudboom-echo-3-m",
+        "name": "Cloudboom Echo 3",
+        "url": "https://www.on.com/en-us/products/cloudboom-echo-3-0-3md1059/mens",
+        "note": "men's; style 3MD1059"
+      },
+      {
+        "key": "cloudboom-strike-m",
+        "name": "Cloudboom Strike",
+        "url": "https://www.on.com/en-us/products/cloudboom-strike-3me3048/mens",
+        "note": "men's; style 3ME3048"
+      },
+      {
+        "key": "cloudmonster-m",
+        "name": "Cloudmonster",
+        "url": "https://www.on.com/en-us/products/cloudmonster-61/mens",
+        "note": "men's; original (style 61.xxxxx)"
+      },
+      {
+        "key": "cloudmonster-2-m",
+        "name": "Cloudmonster 2",
+        "url": "https://www.on.com/en-us/products/cloudmonster-2-m-3me1012/mens",
+        "note": "men's; style 3ME1012"
+      },
+      {
+        "key": "cloudmonster-hyper-m",
+        "name": "Cloudmonster Hyper",
+        "url": "https://www.on.com/en-us/products/cloudmonster-hyper-m-3me1013/mens",
+        "note": "men's; style 3ME1013"
+      },
+      {
+        "key": "cloudmonster-3-m",
+        "name": "Cloudmonster 3",
+        "url": "https://www.on.com/en-us/products/cloudmonster-3-m-3mg1005/mens",
+        "note": "men's; style 3MG1005"
+      },
+      {
+        "key": "cloudsurfer-2-m",
+        "name": "Cloudsurfer 2",
+        "url": "https://www.on.com/en-us/products/cloudsurfer-2-3mf1012/mens",
+        "note": "men's; style 3MF1012"
+      }
+    ],
+    "gold": "cloudboom-echo-3-m",
+    "evidence": "The en-gb URL carries the same product slug and style 3MD1059 as the en-us 'Men's Cloudboom Echo 3' page (fetched). The en-gb page returned an empty JS shell to WebFetch, so it is verified by search result (URL + title shown)."
+  },
+  {
+    "id": "on-cloudmonster-3-fleetfeet",
+    "brand": "On",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-on-cloudmonster-3",
+      "title": "Men's | On Cloudmonster 3"
+    },
+    "catalogue": [
+      {
+        "key": "cloudmonster-m",
+        "name": "Cloudmonster",
+        "url": "https://www.on.com/en-us/products/cloudmonster-61/mens",
+        "note": "men's; original (style 61.xxxxx)"
+      },
+      {
+        "key": "cloudmonster-2-m",
+        "name": "Cloudmonster 2",
+        "url": "https://www.on.com/en-us/products/cloudmonster-2-m-3me1012/mens",
+        "note": "men's; style 3ME1012"
+      },
+      {
+        "key": "cloudmonster-hyper-m",
+        "name": "Cloudmonster Hyper",
+        "url": "https://www.on.com/en-us/products/cloudmonster-hyper-m-3me1013/mens",
+        "note": "men's; style 3ME1013"
+      },
+      {
+        "key": "cloudmonster-3-hyper-m",
+        "name": "Cloudmonster 3 Hyper",
+        "url": "https://www.on.com/en-us/products/cloudmonster-3-hyper-3mg1006/mens",
+        "note": "men's; style 3MG1006"
+      },
+      {
+        "key": "cloudboom-echo-3-m",
+        "name": "Cloudboom Echo 3",
+        "url": "https://www.on.com/en-us/products/cloudboom-echo-3-0-3md1059/mens",
+        "note": "men's; style 3MD1059"
+      },
+      {
+        "key": "cloudboom-strike-m",
+        "name": "Cloudboom Strike",
+        "url": "https://www.on.com/en-us/products/cloudboom-strike-3me3048/mens",
+        "note": "men's; style 3ME3048"
+      },
+      {
+        "key": "cloudsurfer-2-m",
+        "name": "Cloudsurfer 2",
+        "url": "https://www.on.com/en-us/products/cloudsurfer-2-3mf1012/mens",
+        "note": "men's; style 3MF1012"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Fleet Feet's Cloudmonster 3 page (fetched; main SKUs 3MG1005-xxxx) is On's 'Men's Cloudmonster 3' (en-us cloudmonster-3-m-3mg1005, fetched). The catalogue holds Cloudmonster, Cloudmonster 2 (3ME1012) and the confusable Cloudmonster 3 Hyper (3MG1006), but not the Cloudmonster 3."
+  },
+  {
+    "id": "on-cloudboom-strike-fleetfeet",
+    "brand": "On",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-on-cloudboom-strike",
+      "title": "Men's | On Cloudboom Strike"
+    },
+    "catalogue": [
+      {
+        "key": "cloudboom-echo-3-m",
+        "name": "Cloudboom Echo 3",
+        "url": "https://www.on.com/en-us/products/cloudboom-echo-3-0-3md1059/mens",
+        "note": "men's; style 3MD1059"
+      },
+      {
+        "key": "cloudmonster-m",
+        "name": "Cloudmonster",
+        "url": "https://www.on.com/en-us/products/cloudmonster-61/mens",
+        "note": "men's; original (style 61.xxxxx)"
+      },
+      {
+        "key": "cloudmonster-2-m",
+        "name": "Cloudmonster 2",
+        "url": "https://www.on.com/en-us/products/cloudmonster-2-m-3me1012/mens",
+        "note": "men's; style 3ME1012"
+      },
+      {
+        "key": "cloudmonster-hyper-m",
+        "name": "Cloudmonster Hyper",
+        "url": "https://www.on.com/en-us/products/cloudmonster-hyper-m-3me1013/mens",
+        "note": "men's; style 3ME1013"
+      },
+      {
+        "key": "cloudmonster-3-m",
+        "name": "Cloudmonster 3",
+        "url": "https://www.on.com/en-us/products/cloudmonster-3-m-3mg1005/mens",
+        "note": "men's; style 3MG1005"
+      },
+      {
+        "key": "cloudsurfer-2-m",
+        "name": "Cloudsurfer 2",
+        "url": "https://www.on.com/en-us/products/cloudsurfer-2-3mf1012/mens",
+        "note": "men's; style 3MF1012"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Fleet Feet's page (fetched) lists SKUs 3ME3048-xxxx = On's separate 'Men's Cloudboom Strike' (en-us cloudboom-strike-3me3048, fetched); the catalogue holds the confusable marathon racer Cloudboom Echo 3 (3MD1059), not the Strike."
+  },
+  {
+    "id": "salomon-speedcross-6-sportsshoes",
+    "brand": "Salomon",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.sportsshoes.com/product/sal6917/salomon-speedcross-6-men's-trail-running-shoes---ss26",
+      "title": "Salomon Speedcross 6 Men's Trail Running Shoes - SS26"
+    },
+    "catalogue": [
+      {
+        "key": "speedcross-6-m",
+        "name": "Speedcross 6",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9212",
+        "note": "men's; product group LG9212"
+      },
+      {
+        "key": "speedcross-6-w",
+        "name": "Speedcross 6",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9213",
+        "note": "women's; product group LG9213"
+      },
+      {
+        "key": "speedcross-6-gtx-m",
+        "name": "Speedcross 6 GORE-TEX",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-gore-tex-lg9214",
+        "note": "men's; LG9214"
+      },
+      {
+        "key": "speedcross-6-forces",
+        "name": "Speedcross 6 Forces",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-forces-li4275",
+        "note": "unisex tactical version; LI4275"
+      },
+      {
+        "key": "speedcross-5-m",
+        "name": "Speedcross 5",
+        "url": "https://www.salomon.com/en-us/shop/product/speedcross-5.html",
+        "note": "men's; previous version (old URL scheme)"
+      },
+      {
+        "key": "speedcross-5-gtx",
+        "name": "Speedcross 5 GORE-TEX",
+        "url": "https://www.salomon.com/en-us/product/speedcross-5-gore-tex-lg1740/L41461300",
+        "note": "previous version, Gore-Tex; LG1740"
+      },
+      {
+        "key": "genesis-m",
+        "name": "Genesis",
+        "url": "https://www.salomon.com/en-us/product/genesis-li5372",
+        "note": "men's"
+      }
+    ],
+    "gold": "speedcross-6-m",
+    "evidence": "SportsShoes page (fetched) is the men's, non-GTX Speedcross 6, i.e. Salomon's men's group LG9212; the women's (LG9213), GORE-TEX (LG9214), Forces and Speedcross 5 are the near misses. Salomon.com blocks fetching (403), so its URLs are verified by search results."
+  },
+  {
+    "id": "salomon-speedcross-peak-sportsshoes",
+    "brand": "Salomon",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.sportsshoes.com/product/sal6668/salomon-speedcross-peak-men's-trail-running-shoes---aw26",
+      "title": "Salomon Speedcross Peak Men's Trail Running Shoes - AW26"
+    },
+    "catalogue": [
+      {
+        "key": "speedcross-6-m",
+        "name": "Speedcross 6",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9212",
+        "note": "men's; product group LG9212"
+      },
+      {
+        "key": "speedcross-6-w",
+        "name": "Speedcross 6",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9213",
+        "note": "women's; product group LG9213"
+      },
+      {
+        "key": "speedcross-6-gtx-m",
+        "name": "Speedcross 6 GORE-TEX",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-gore-tex-lg9214",
+        "note": "men's; LG9214"
+      },
+      {
+        "key": "speedcross-6-forces",
+        "name": "Speedcross 6 Forces",
+        "url": "https://www.salomon.com/en-us/product/speedcross-6-forces-li4275",
+        "note": "unisex tactical version; LI4275"
+      },
+      {
+        "key": "speedcross-5-m",
+        "name": "Speedcross 5",
+        "url": "https://www.salomon.com/en-us/shop/product/speedcross-5.html",
+        "note": "men's; previous version (old URL scheme)"
+      },
+      {
+        "key": "speedcross-5-gtx",
+        "name": "Speedcross 5 GORE-TEX",
+        "url": "https://www.salomon.com/en-us/product/speedcross-5-gore-tex-lg1740/L41461300",
+        "note": "previous version, Gore-Tex; LG1740"
+      },
+      {
+        "key": "genesis-m",
+        "name": "Genesis",
+        "url": "https://www.salomon.com/en-us/product/genesis-li5372",
+        "note": "men's"
+      }
+    ],
+    "gold": "new",
+    "evidence": "SportsShoes page (fetched) is the Speedcross Peak, which Salomon sells as its own product (salomon.com/en-gb/product/speedcross-peak-li5893, search result), distinct from the catalogue's Speedcross 6 (LG9212) and Speedcross 5."
+  },
+  {
+    "id": "asics-novablast-5-en-gb",
+    "brand": "Asics",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://www.asics.com/gb/en-gb/novablast-5/p/1011B974-002.html",
+      "title": "NOVABLAST 5"
+    },
+    "catalogue": [
+      {
+        "key": "novablast-m",
+        "name": "Novablast",
+        "url": "https://www.asics.com/us/en-us/novablast/p/ANA_1011A681-403.html",
+        "note": "men's; original; style 1011A681"
+      },
+      {
+        "key": "novablast-3-m",
+        "name": "Novablast 3",
+        "url": "https://www.asics.com/us/en-us/novablast-3/p/ANA_1011B458-101.html",
+        "note": "men's; style 1011B458"
+      },
+      {
+        "key": "novablast-3-le-m",
+        "name": "Novablast 3 LE",
+        "url": "https://www.asics.com/us/en-us/novablast-3-le/p/ANA_1011B591-001.html",
+        "note": "men's; style 1011B591"
+      },
+      {
+        "key": "novablast-5-m",
+        "name": "Novablast 5",
+        "url": "https://www.asics.com/us/en-us/novablast--5/p/ANA_1011B974-101.html",
+        "note": "men's; style 1011B974"
+      },
+      {
+        "key": "novablast-6-m",
+        "name": "Novablast 6",
+        "url": "https://www.asics.com/us/en-us/novablast-6/p/ANA_1011C243-002.html",
+        "note": "men's; style 1011C243"
+      },
+      {
+        "key": "gel-nimbus-27-m",
+        "name": "Gel-Nimbus 27",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-27/p/ANA_1011B958-100.html",
+        "note": "men's; style 1011B958"
+      },
+      {
+        "key": "gel-nimbus-28-m",
+        "name": "Gel-Nimbus 28",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-28/p/ANA_1011C127-001.html",
+        "note": "men's; style 1011C127"
+      }
+    ],
+    "gold": "novablast-5-m",
+    "evidence": "The UK page's style 1011B974 (colour -002) equals the US Novablast 5 page's 1011B974 (colour -101); Novablast 6 is 1011C243. asics.com returns 403 to fetches, so both are verified by search results."
+  },
+  {
+    "id": "asics-novablast-6-fleetfeet",
+    "brand": "Asics",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-asics-novablast-6",
+      "title": "Men's | ASICS Novablast 6"
+    },
+    "catalogue": [
+      {
+        "key": "novablast-m",
+        "name": "Novablast",
+        "url": "https://www.asics.com/us/en-us/novablast/p/ANA_1011A681-403.html",
+        "note": "men's; original; style 1011A681"
+      },
+      {
+        "key": "novablast-3-m",
+        "name": "Novablast 3",
+        "url": "https://www.asics.com/us/en-us/novablast-3/p/ANA_1011B458-101.html",
+        "note": "men's; style 1011B458"
+      },
+      {
+        "key": "novablast-3-le-m",
+        "name": "Novablast 3 LE",
+        "url": "https://www.asics.com/us/en-us/novablast-3-le/p/ANA_1011B591-001.html",
+        "note": "men's; style 1011B591"
+      },
+      {
+        "key": "novablast-5-m",
+        "name": "Novablast 5",
+        "url": "https://www.asics.com/us/en-us/novablast--5/p/ANA_1011B974-101.html",
+        "note": "men's; style 1011B974"
+      },
+      {
+        "key": "gel-nimbus-27-m",
+        "name": "Gel-Nimbus 27",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-27/p/ANA_1011B958-100.html",
+        "note": "men's; style 1011B958"
+      },
+      {
+        "key": "gel-nimbus-28-m",
+        "name": "Gel-Nimbus 28",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-28/p/ANA_1011C127-001.html",
+        "note": "men's; style 1011C127"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Fleet Feet's page (fetched) lists SKUs 1011C243-xxx, Asics's Novablast 6 style (asics.com/us/en-us/novablast-6/p/ANA_1011C243-002.html, search result); the catalogue's latest is Novablast 5 (1011B974)."
+  },
+  {
+    "id": "asics-novablast-3-fleetfeet",
+    "brand": "Asics",
+    "kind": "match-discontinued",
+    "incoming": {
+      "url": "https://www.fleetfeet.com/products/mens-asics-novablast-3",
+      "title": "Men's ASICS Novablast 3"
+    },
+    "catalogue": [
+      {
+        "key": "novablast-m",
+        "name": "Novablast",
+        "url": "https://www.asics.com/us/en-us/novablast/p/ANA_1011A681-403.html",
+        "note": "men's; original; style 1011A681"
+      },
+      {
+        "key": "novablast-3-m",
+        "name": "Novablast 3",
+        "url": "https://www.asics.com/us/en-us/novablast-3/p/ANA_1011B458-101.html",
+        "note": "men's; style 1011B458"
+      },
+      {
+        "key": "novablast-3-le-m",
+        "name": "Novablast 3 LE",
+        "url": "https://www.asics.com/us/en-us/novablast-3-le/p/ANA_1011B591-001.html",
+        "note": "men's; style 1011B591"
+      },
+      {
+        "key": "novablast-5-m",
+        "name": "Novablast 5",
+        "url": "https://www.asics.com/us/en-us/novablast--5/p/ANA_1011B974-101.html",
+        "note": "men's; style 1011B974"
+      },
+      {
+        "key": "novablast-6-m",
+        "name": "Novablast 6",
+        "url": "https://www.asics.com/us/en-us/novablast-6/p/ANA_1011C243-002.html",
+        "note": "men's; style 1011C243"
+      },
+      {
+        "key": "gel-nimbus-27-m",
+        "name": "Gel-Nimbus 27",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-27/p/ANA_1011B958-100.html",
+        "note": "men's; style 1011B958"
+      },
+      {
+        "key": "gel-nimbus-28-m",
+        "name": "Gel-Nimbus 28",
+        "url": "https://www.asics.com/us/en-us/gel-nimbus-28/p/ANA_1011C127-001.html",
+        "note": "men's; style 1011C127"
+      }
+    ],
+    "gold": "novablast-3-m",
+    "evidence": "Fleet Feet still carries the 2022 Novablast 3 with SKUs 1011B458-xxx, matching the catalogue's ANA_1011B458-101 URL rather than the Novablast 3 LE (1011B591). Asics has since released the 4, 5 and 6. The old brand URL is still indexed, but asics.com returns 403 to fetches, so whether it is live now could not be checked."
+  },
+  {
+    "id": "patagonia-strider-pro-5-rw",
+    "brand": "Patagonia",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Patagonia_Mens_Strider_Pro_5_Short/descpage-PMSPS5R.html",
+      "title": "Patagonia Men's Strider Pro 5\" Short"
+    },
+    "catalogue": [
+      {
+        "key": "strider-pro-5-m",
+        "name": "Men's Strider Pro Shorts - 5\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-5-inch/24634.html",
+        "note": "men's, 5\" inseam, style 24634"
+      },
+      {
+        "key": "strider-pro-7-m",
+        "name": "Men's Strider Pro Shorts - 7\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-7-inch/24667.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "cap-cool-daily-m",
+        "name": "Men's Capilene Cool Daily Shirt",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt/45216.html",
+        "note": "men's, short sleeve, style 45216"
+      },
+      {
+        "key": "cap-cool-daily-cloud-crag-m",
+        "name": "Men's Capilene Cool Daily Shirt - Cloud Crag",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt-cloud-crag/45477.html",
+        "note": "men's, print sold as its own style 45477"
+      },
+      {
+        "key": "cap-cool-daily-hoody-m",
+        "name": "Men's Capilene Cool Daily Hoody - Strataspire Stripe",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-hoody-strataspire-stripe/45468.html",
+        "note": "men's, hooded"
+      },
+      {
+        "key": "houdini-m",
+        "name": "Men's Houdini Jacket",
+        "url": "https://www.patagonia.com/product/mens-houdini-windbreaker-jacket/24142.html",
+        "note": "men's, style 24142"
+      }
+    ],
+    "gold": "strider-pro-5-m",
+    "evidence": "Running Warehouse lists model 24634-CIBN, 5 in inseam, men's; Patagonia's 5\" page is style 24634 (/24634.html). The 7\" sibling is a different style and inseam."
+  },
+  {
+    "id": "patagonia-strider-pro-35-w-rw",
+    "brand": "Patagonia",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Patagonia_Womens_Strider_Pro_35_Short/descpage-PWSP3SB.html",
+      "title": "Patagonia Women's Strider Pro 3.5\" Short"
+    },
+    "catalogue": [
+      {
+        "key": "strider-pro-5-m",
+        "name": "Men's Strider Pro Shorts - 5\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-5-inch/24634.html",
+        "note": "men's, 5\" inseam, style 24634"
+      },
+      {
+        "key": "strider-pro-7-m",
+        "name": "Men's Strider Pro Shorts - 7\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-7-inch/24667.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "cap-cool-daily-m",
+        "name": "Men's Capilene Cool Daily Shirt",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt/45216.html",
+        "note": "men's, short sleeve, style 45216"
+      },
+      {
+        "key": "cap-cool-daily-cloud-crag-m",
+        "name": "Men's Capilene Cool Daily Shirt - Cloud Crag",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt-cloud-crag/45477.html",
+        "note": "men's, print sold as its own style 45477"
+      },
+      {
+        "key": "cap-cool-daily-hoody-m",
+        "name": "Men's Capilene Cool Daily Hoody - Strataspire Stripe",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-hoody-strataspire-stripe/45468.html",
+        "note": "men's, hooded"
+      },
+      {
+        "key": "houdini-m",
+        "name": "Men's Houdini Jacket",
+        "url": "https://www.patagonia.com/product/mens-houdini-windbreaker-jacket/24142.html",
+        "note": "men's, style 24142"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse lists style 24658-BLK, women's, 3.5 in inseam; Patagonia sells it as Women's Strider Pro Running Shorts 3½\" (style 24658, eu.patagonia.com/.../womens-strider-pro-running-shorts-3-half-inch/24658.html). The catalogue holds only the men's 5\" (24634) and 7\"."
+  },
+  {
+    "id": "patagonia-cap-cool-daily-ls-rw",
+    "brand": "Patagonia",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Patagonia_Mens_Capilene_Cool_Daily_Long_Sleeve/descpage-PMCDL.html",
+      "title": "Patagonia Men's Capilene Cool Daily Long Sleeve"
+    },
+    "catalogue": [
+      {
+        "key": "strider-pro-5-m",
+        "name": "Men's Strider Pro Shorts - 5\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-5-inch/24634.html",
+        "note": "men's, 5\" inseam, style 24634"
+      },
+      {
+        "key": "strider-pro-7-m",
+        "name": "Men's Strider Pro Shorts - 7\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-7-inch/24667.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "cap-cool-daily-m",
+        "name": "Men's Capilene Cool Daily Shirt",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt/45216.html",
+        "note": "men's, short sleeve, style 45216"
+      },
+      {
+        "key": "cap-cool-daily-cloud-crag-m",
+        "name": "Men's Capilene Cool Daily Shirt - Cloud Crag",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt-cloud-crag/45477.html",
+        "note": "men's, short-sleeve print sold as its own style 45477"
+      },
+      {
+        "key": "cap-cool-daily-hoody-m",
+        "name": "Men's Capilene Cool Daily Hoody - Strataspire Stripe",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-hoody-strataspire-stripe/45468.html",
+        "note": "men's, hooded"
+      },
+      {
+        "key": "houdini-m",
+        "name": "Men's Houdini Jacket",
+        "url": "https://www.patagonia.com/product/mens-houdini-windbreaker-jacket/24142.html",
+        "note": "men's, style 24142"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse lists model 45181 (long sleeve, men's); the catalogue's Men's Capilene Cool Daily Shirt is the short-sleeve tee, style 45216 (Running Warehouse sells that one as 'Men's Capilene Cool Daily Short Sleeve', 45216). Same fabric family, different garment."
+  },
+  {
+    "id": "patagonia-cap-cool-trail-rw",
+    "brand": "Patagonia",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Patagonia_Mens_Capilene_Cool_Trail_Short_Sleeve/descpage-PMCTSH.html",
+      "title": "Patagonia Men's Capilene Cool Trail Short Sleeve"
+    },
+    "catalogue": [
+      {
+        "key": "strider-pro-5-m",
+        "name": "Men's Strider Pro Shorts - 5\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-5-inch/24634.html",
+        "note": "men's, 5\" inseam, style 24634"
+      },
+      {
+        "key": "strider-pro-7-m",
+        "name": "Men's Strider Pro Shorts - 7\"",
+        "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-7-inch/24667.html",
+        "note": "men's, 7\" inseam"
+      },
+      {
+        "key": "cap-cool-daily-m",
+        "name": "Men's Capilene Cool Daily Shirt",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt/45216.html",
+        "note": "men's, short sleeve, style 45216"
+      },
+      {
+        "key": "cap-cool-daily-cloud-crag-m",
+        "name": "Men's Capilene Cool Daily Shirt - Cloud Crag",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt-cloud-crag/45477.html",
+        "note": "men's, short-sleeve print sold as its own style 45477"
+      },
+      {
+        "key": "cap-cool-daily-hoody-m",
+        "name": "Men's Capilene Cool Daily Hoody - Strataspire Stripe",
+        "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-hoody-strataspire-stripe/45468.html",
+        "note": "men's, hooded"
+      },
+      {
+        "key": "houdini-m",
+        "name": "Men's Houdini Jacket",
+        "url": "https://www.patagonia.com/product/mens-houdini-windbreaker-jacket/24142.html",
+        "note": "men's, style 24142"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse lists model 24498-INBK: Capilene Cool Trail, a different product line from Capilene Cool Daily (style 45216 in the catalogue). The names differ by one word ('Trail' vs 'Daily'), and the style numbers differ."
+  },
+  {
+    "id": "arcteryx-norvan-ld3-evo",
+    "brand": "Arc'teryx",
+    "kind": "match-discontinued",
+    "incoming": {
+      "url": "https://www.evo.com/products/213478-arc-teryx-norvan-ld-3-shoes-men-s",
+      "title": "Arc'teryx Norvan LD 3 Shoes - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "norvan-ld3-m",
+        "name": "Norvan LD 3 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-3-shoe",
+        "note": "men's; discontinued: brand URL now 404, live in the Wayback Machine on 2025-01-16"
+      },
+      {
+        "key": "norvan-ld4-m",
+        "name": "Norvan LD 4 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-shoe-0398",
+        "note": "men's, model X000010398"
+      },
+      {
+        "key": "norvan-ld4-gtx-m",
+        "name": "Norvan LD 4 GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-gtx-shoe-0397",
+        "note": "men's, GORE-TEX"
+      },
+      {
+        "key": "norvan-4-nivalis-gtx-m",
+        "name": "Norvan 4 Nivalis GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-4-nivalis-shoe-9835",
+        "note": "men's"
+      },
+      {
+        "key": "sylan-2-m",
+        "name": "Sylan 2 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/sylan-2-shoe-0155",
+        "note": "men's, model X000010155"
+      },
+      {
+        "key": "vertex-speed-m",
+        "name": "Vertex Speed Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/vertex-speed-shoe-9613",
+        "note": "men's"
+      },
+      {
+        "key": "norvan-jacket-m",
+        "name": "Norvan Jacket Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-jacket-9571",
+        "note": "men's, formerly Norvan Shell Jacket"
+      }
+    ],
+    "gold": "norvan-ld3-m",
+    "evidence": "The evo page names the men's Norvan LD 3; Arc'teryx's own LD 3 page (arcteryx.com/us/en/shop/mens/norvan-ld-3-shoe) now returns 404 but archive.org has it live (200) on 2025-01-16. The LD 4 (X000010398) is its successor, not the same shoe."
+  },
+  {
+    "id": "arcteryx-norvan-ld4-ca",
+    "brand": "Arc'teryx",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://arcteryx.com/ca/en/shop/mens/norvan-ld-4-shoe-0398",
+      "title": "Norvan LD 4 Shoe Men's"
+    },
+    "catalogue": [
+      {
+        "key": "norvan-ld3-m",
+        "name": "Norvan LD 3 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-3-shoe",
+        "note": "men's; discontinued: brand URL now 404, live in the Wayback Machine on 2025-01-16"
+      },
+      {
+        "key": "norvan-ld4-m",
+        "name": "Norvan LD 4 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-shoe-0398",
+        "note": "men's, model X000010398"
+      },
+      {
+        "key": "norvan-ld4-gtx-m",
+        "name": "Norvan LD 4 GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-gtx-shoe-0397",
+        "note": "men's, GORE-TEX"
+      },
+      {
+        "key": "norvan-4-nivalis-gtx-m",
+        "name": "Norvan 4 Nivalis GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-4-nivalis-shoe-9835",
+        "note": "men's"
+      },
+      {
+        "key": "sylan-2-m",
+        "name": "Sylan 2 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/sylan-2-shoe-0155",
+        "note": "men's, model X000010155"
+      },
+      {
+        "key": "vertex-speed-m",
+        "name": "Vertex Speed Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/vertex-speed-shoe-9613",
+        "note": "men's"
+      },
+      {
+        "key": "norvan-jacket-m",
+        "name": "Norvan Jacket Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-jacket-9571",
+        "note": "men's, formerly Norvan Shell Jacket"
+      }
+    ],
+    "gold": "norvan-ld4-m",
+    "evidence": "The Canadian page (/ca/en/, CAD $220 list) and the US page (/us/en/) are both model X000010398 with the same -0398 handle. The GTX sibling is -0397, a different model."
+  },
+  {
+    "id": "arcteryx-norvan-ld4-w",
+    "brand": "Arc'teryx",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://arcteryx.com/us/en/shop/womens/norvan-ld-4-shoe-0400",
+      "title": "Norvan LD 4 Shoe Women's"
+    },
+    "catalogue": [
+      {
+        "key": "norvan-ld4-m",
+        "name": "Norvan LD 4 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-shoe-0398",
+        "note": "men's, model X000010398"
+      },
+      {
+        "key": "norvan-ld4-gtx-m",
+        "name": "Norvan LD 4 GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-gtx-shoe-0397",
+        "note": "men's, GORE-TEX"
+      },
+      {
+        "key": "norvan-4-nivalis-gtx-m",
+        "name": "Norvan 4 Nivalis GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-4-nivalis-shoe-9835",
+        "note": "men's"
+      },
+      {
+        "key": "sylan-2-m",
+        "name": "Sylan 2 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/sylan-2-shoe-0155",
+        "note": "men's, model X000010155"
+      },
+      {
+        "key": "vertex-speed-m",
+        "name": "Vertex Speed Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/vertex-speed-shoe-9613",
+        "note": "men's"
+      },
+      {
+        "key": "norvan-jacket-m",
+        "name": "Norvan Jacket Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-jacket-9571",
+        "note": "men's, formerly Norvan Shell Jacket"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Arc'teryx sells the women's LD 4 as its own product (/womens/norvan-ld-4-shoe-0400) apart from the men's (/mens/norvan-ld-4-shoe-0398, X000010398). The catalogue holds only the men's."
+  },
+  {
+    "id": "arcteryx-sylan-2-rei",
+    "brand": "Arc'teryx",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.rei.com/product/C01254/arcteryx-sylan-2-trail-running-shoes-mens",
+      "title": "Arc'teryx Sylan 2 Trail-Running Shoes - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "sylan-m",
+        "name": "Sylan Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/sylan-shoe",
+        "note": "men's, original Sylan; brand URL now 404, live in the Wayback Machine on 2025-02-27"
+      },
+      {
+        "key": "norvan-ld4-m",
+        "name": "Norvan LD 4 Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-shoe-0398",
+        "note": "men's, model X000010398"
+      },
+      {
+        "key": "norvan-ld4-gtx-m",
+        "name": "Norvan LD 4 GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-gtx-shoe-0397",
+        "note": "men's, GORE-TEX"
+      },
+      {
+        "key": "norvan-4-nivalis-gtx-m",
+        "name": "Norvan 4 Nivalis GTX Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-4-nivalis-shoe-9835",
+        "note": "men's"
+      },
+      {
+        "key": "vertex-speed-m",
+        "name": "Vertex Speed Shoe Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/vertex-speed-shoe-9613",
+        "note": "men's"
+      },
+      {
+        "key": "norvan-jacket-m",
+        "name": "Norvan Jacket Men's",
+        "url": "https://arcteryx.com/us/en/shop/mens/norvan-jacket-9571",
+        "note": "men's, formerly Norvan Shell Jacket"
+      }
+    ],
+    "gold": "new",
+    "evidence": "REI's page is the Sylan 2 (Arc'teryx: Sylan 2 Shoe Men's, X000010155, /sylan-2-shoe-0155, with a new carbon-fibre plate). The catalogue holds only the original Sylan (/sylan-shoe, archived 2025-02-27; resale lists it as X000009023)."
+  },
+  {
+    "id": "icebreaker-speed-tee-rei",
+    "brand": "Icebreaker",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.rei.com/product/232018/icebreaker-merino-125-cool-lite-speed-t-shirt-mens",
+      "title": "Icebreaker Merino 125 Cool-Lite Speed T-Shirt - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "speed-tee-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a56wa001",
+        "note": "men's, style 0A56WA"
+      },
+      {
+        "key": "speed-tank-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Speed Tank",
+        "url": "https://na.icebreaker.com/products/men-merino-blend-125-cool-lite-speed-tank-ib0a56w90gz",
+        "note": "men's, sleeveless, style 0A56W9"
+      },
+      {
+        "key": "speed-tee-w",
+        "name": "Women's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a577la76",
+        "note": "women's, style 0A577L"
+      },
+      {
+        "key": "tech-lite-tee-m",
+        "name": "Men's Merino 150 Tech Lite Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-150-tech-lite-short-sleeve-t-shirt-ib0a56wl001",
+        "note": "men's, style 0A56WL"
+      },
+      {
+        "key": "zoneknit-speed-6-m",
+        "name": "Men's Merino Blend 125 ZoneKnit Speed 6\" Shorts",
+        "url": "https://na.icebreaker.com/products/merino-blend-125-zoneknit-speed-6-shorts-ib0a56x9001",
+        "note": "men's, 6\" inseam, style 0A56X9"
+      },
+      {
+        "key": "active-7-shorts-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Active 7\" Shorts",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-active-7-shorts-ib0a579h0a0",
+        "note": "men's, 7\" inseam"
+      }
+    ],
+    "gold": "speed-tee-m",
+    "evidence": "REI's men's Cool-Lite Speed T-Shirt is Icebreaker's Men's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt (0A56WA, handle ib0a56wa...). REI drops 'Blend'; the tank (0A56W9) and the women's tee (0A577L) are separate products."
+  },
+  {
+    "id": "icebreaker-speed-tank-rei",
+    "brand": "Icebreaker",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://rei.com/product/232025/icebreaker-merino-125-cool-lite-speed-tank-top-mens",
+      "title": "Icebreaker Merino 125 Cool-Lite Speed Tank Top - Men's"
+    },
+    "catalogue": [
+      {
+        "key": "speed-tee-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a56wa001",
+        "note": "men's, style 0A56WA"
+      },
+      {
+        "key": "speed-tee-w",
+        "name": "Women's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a577la76",
+        "note": "women's, style 0A577L"
+      },
+      {
+        "key": "tech-lite-tee-m",
+        "name": "Men's Merino 150 Tech Lite Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-150-tech-lite-short-sleeve-t-shirt-ib0a56wl001",
+        "note": "men's, style 0A56WL"
+      },
+      {
+        "key": "tech-lite-tee-m-2",
+        "name": "Men's Merino 150 Tech Lite Short Sleeve Tee",
+        "url": "https://na.icebreaker.com/en-us/products/men-merino-150-tech-lite-ss-tee-ib0a56wl0l1",
+        "note": "men's, second Icebreaker listing of the Tech Lite tee"
+      },
+      {
+        "key": "zoneknit-speed-6-m",
+        "name": "Men's Merino Blend 125 ZoneKnit Speed 6\" Shorts",
+        "url": "https://na.icebreaker.com/products/merino-blend-125-zoneknit-speed-6-shorts-ib0a56x9001",
+        "note": "men's, 6\" inseam, style 0A56X9"
+      },
+      {
+        "key": "active-7-shorts-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Active 7\" Shorts",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-active-7-shorts-ib0a579h0a0",
+        "note": "men's, 7\" inseam"
+      }
+    ],
+    "gold": "new",
+    "evidence": "REI's page is the sleeveless Speed tank (Icebreaker's Men's Merino Blend 125 Cool-Lite Speed Tank, 0A56W9, na.icebreaker.com/products/men-merino-blend-125-cool-lite-speed-tank-ib0a56w90gz). The catalogue holds the same-fabric Speed short-sleeve tee (0A56WA) but not the tank."
+  },
+  {
+    "id": "craft-adv-essence-ss-tee-2-outnorth",
+    "brand": "Craft",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.outnorth.com/int/brands/craft/craft-men-s-adv-essence-ss-tee-2-rift-FS562461",
+      "title": "Craft Men's Adv Essence Shortsleeve Tee 2 Rift"
+    },
+    "catalogue": [
+      {
+        "key": "adv-essence-ss-tee-m",
+        "name": "ADV Essence SS Tee M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ss-tee-m-680000-1908753-680000",
+        "note": "men's, short sleeve, original, article 1908753"
+      },
+      {
+        "key": "adv-essence-ss-tee-2-m",
+        "name": "ADV Essence SS Tee 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ss-tee-2-m-white-1914792-900000",
+        "note": "men's, short sleeve, version 2, article 1914792"
+      },
+      {
+        "key": "adv-essence-ls-tee-2-m",
+        "name": "ADV Essence LS Tee 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ls-tee-2-m-black-1914793-999000",
+        "note": "men's, long sleeve, version 2, article 1914793"
+      },
+      {
+        "key": "adv-essence-shorts-m",
+        "name": "ADV Essence Shorts M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-shorts-m-black-1915951-999000",
+        "note": "men's, ~17 cm inseam (size M)"
+      },
+      {
+        "key": "adv-essence-2-shorts-2-m",
+        "name": "ADV Essence 2\" Shorts 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-2-shorts-2-m-black-1915949-999000",
+        "note": "men's, 2\" (~5.5 cm) inseam, inner brief"
+      },
+      {
+        "key": "pro-trail-shorts-m",
+        "name": "PRO Trail Shorts M",
+        "url": "https://www.craftsportswear.com/global/pro-trail-shorts-m-black-black-1914615-9999",
+        "note": "men's"
+      },
+      {
+        "key": "unify-2-in-1-shorts-m",
+        "name": "Unify 2-in-1 Shorts M",
+        "url": "https://www.craftsportswear.com/global/unify-2-in-1-shorts-m-black-1915950-999000",
+        "note": "men's, 2-in-1"
+      }
+    ],
+    "gold": "adv-essence-ss-tee-2-m",
+    "evidence": "Outnorth gives vendor article number 1914792, which is Craft's ADV Essence SS Tee 2 M (1914792-900000). The original SS Tee is 1908753 and the LS Tee 2 is 1914793."
+  },
+  {
+    "id": "craft-adv-essence-ss-tee-2-outnorth-new",
+    "brand": "Craft",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.outnorth.com/int/brands/craft/craft-men-s-adv-essence-ss-tee-2-rift-FS562461",
+      "title": "Craft Men's Adv Essence Shortsleeve Tee 2 Rift"
+    },
+    "catalogue": [
+      {
+        "key": "adv-essence-ss-tee-m",
+        "name": "ADV Essence SS Tee M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ss-tee-m-680000-1908753-680000",
+        "note": "men's, short sleeve, original, article 1908753"
+      },
+      {
+        "key": "adv-essence-ls-tee-2-m",
+        "name": "ADV Essence LS Tee 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ls-tee-2-m-black-1914793-999000",
+        "note": "men's, long sleeve, version 2, article 1914793"
+      },
+      {
+        "key": "adv-essence-shorts-m",
+        "name": "ADV Essence Shorts M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-shorts-m-black-1915951-999000",
+        "note": "men's, ~17 cm inseam (size M)"
+      },
+      {
+        "key": "adv-essence-2-shorts-2-m",
+        "name": "ADV Essence 2\" Shorts 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-2-shorts-2-m-black-1915949-999000",
+        "note": "men's, 2\" (~5.5 cm) inseam, inner brief"
+      },
+      {
+        "key": "pro-trail-shorts-m",
+        "name": "PRO Trail Shorts M",
+        "url": "https://www.craftsportswear.com/global/pro-trail-shorts-m-black-black-1914615-9999",
+        "note": "men's"
+      },
+      {
+        "key": "unify-2-in-1-shorts-m",
+        "name": "Unify 2-in-1 Shorts M",
+        "url": "https://www.craftsportswear.com/global/unify-2-in-1-shorts-m-black-1915950-999000",
+        "note": "men's, 2-in-1"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Outnorth's tee is the version-2 short sleeve (vendor article 1914792). The catalogue holds the original ADV Essence SS Tee M (1908753) and the long-sleeve 'Tee 2' (1914793), but not the SS Tee 2. Same incoming as the match-retailer case craft-adv-essence-ss-tee-2-outnorth, with the gold removed."
+  },
+  {
+    "id": "craft-adv-essence-ls-tee-2-rw",
+    "brand": "Craft",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Craft_Mens_ADV_Essence_Long_Sleeve_Tee_2/descpage-CMAELSA.html",
+      "title": "Craft Men's ADV Essence Long Sleeve Tee 2"
+    },
+    "catalogue": [
+      {
+        "key": "adv-essence-ss-tee-m",
+        "name": "ADV Essence SS Tee M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ss-tee-m-680000-1908753-680000",
+        "note": "men's, short sleeve, original, article 1908753"
+      },
+      {
+        "key": "adv-essence-ss-tee-2-m",
+        "name": "ADV Essence SS Tee 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-ss-tee-2-m-white-1914792-900000",
+        "note": "men's, short sleeve, version 2, article 1914792"
+      },
+      {
+        "key": "adv-essence-shorts-m",
+        "name": "ADV Essence Shorts M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-shorts-m-black-1915951-999000",
+        "note": "men's, ~17 cm inseam (size M)"
+      },
+      {
+        "key": "adv-essence-2-shorts-2-m",
+        "name": "ADV Essence 2\" Shorts 2 M",
+        "url": "https://www.craftsportswear.com/global/adv-essence-2-shorts-2-m-black-1915949-999000",
+        "note": "men's, 2\" (~5.5 cm) inseam, inner brief"
+      },
+      {
+        "key": "pro-trail-shorts-m",
+        "name": "PRO Trail Shorts M",
+        "url": "https://www.craftsportswear.com/global/pro-trail-shorts-m-black-black-1914615-9999",
+        "note": "men's"
+      },
+      {
+        "key": "unify-2-in-1-shorts-m",
+        "name": "Unify 2-in-1 Shorts M",
+        "url": "https://www.craftsportswear.com/global/unify-2-in-1-shorts-m-black-1915950-999000",
+        "note": "men's, 2-in-1"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse lists model 1914793, Craft's ADV Essence LS Tee 2 M (long sleeve). The catalogue holds the short-sleeve SS Tee 2 (1914792), which has the same name apart from LS/SS and the same version number, but not the long sleeve."
+  },
+  {
+    "id": "icebreaker-speed-tee-ap",
+    "brand": "Icebreaker",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://ap.icebreaker.com/products/men-merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a56wa001",
+      "title": "Men’s Merino Blend 125 Cool-Lite™ Speed Short Sleeve T-Shirt"
+    },
+    "catalogue": [
+      {
+        "key": "speed-tee-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a56wa001",
+        "note": "men's, style 0A56WA"
+      },
+      {
+        "key": "speed-tank-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Speed Tank",
+        "url": "https://na.icebreaker.com/products/men-merino-blend-125-cool-lite-speed-tank-ib0a56w90gz",
+        "note": "men's, sleeveless, style 0A56W9"
+      },
+      {
+        "key": "speed-tee-w",
+        "name": "Women's Merino Blend 125 Cool-Lite Speed Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-speed-short-sleeve-t-shirt-ib0a577la76",
+        "note": "women's, style 0A577L"
+      },
+      {
+        "key": "tech-lite-tee-m",
+        "name": "Men's Merino 150 Tech Lite Short Sleeve T-Shirt",
+        "url": "https://na.icebreaker.com/en-us/products/merino-150-tech-lite-short-sleeve-t-shirt-ib0a56wl001",
+        "note": "men's, style 0A56WL"
+      },
+      {
+        "key": "zoneknit-speed-6-m",
+        "name": "Men's Merino Blend 125 ZoneKnit Speed 6\" Shorts",
+        "url": "https://na.icebreaker.com/products/merino-blend-125-zoneknit-speed-6-shorts-ib0a56x9001",
+        "note": "men's, 6\" inseam, style 0A56X9"
+      },
+      {
+        "key": "active-7-shorts-m",
+        "name": "Men's Merino Blend 125 Cool-Lite Active 7\" Shorts",
+        "url": "https://na.icebreaker.com/en-us/products/merino-blend-125-cool-lite-active-7-shorts-ib0a579h0a0",
+        "note": "men's, 7\" inseam"
+      }
+    ],
+    "gold": "speed-tee-m",
+    "evidence": "Icebreaker's Asia-Pacific store (ap.icebreaker.com) and the North American store (na.icebreaker.com/en-us) carry the same handle suffix ib0a56wa001 (style 0A56WA) and the same name. The Speed Tank (0A56W9) and the women's Speed tee (0A577L) are separate products."
+  },
+  {
+    "id": "smartwool-run-targeted-cushion-low-ankle-w-rw",
+    "brand": "Smartwool",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Smartwool_Womens_Run_Targeted_Cushion_Low_Ankle_Socks/descpage-SWWTLA3.html",
+      "title": "Smartwool Women's Run Targeted Cushion Low Ankle Socks"
+    },
+    "catalogue": [
+      {
+        "key": "womens-run-low-ankle",
+        "name": "Women's Run Low Ankle Socks",
+        "url": "https://www.smartwool.com/en-us/products/womens-run-low-ankle-socks-sw001668",
+        "note": "women's, low ankle, style SW001668; retailers sell SW001668 as 'Run Zero Cushion Low Ankle'"
+      },
+      {
+        "key": "everyday-athletic-low-ankle",
+        "name": "Everyday Athletic Low Ankle Socks",
+        "url": "https://www.smartwool.com/en-us/products/everyday-athletic-low-ankle-socks-sw002680",
+        "note": "unisex, low ankle, style SW002680"
+      },
+      {
+        "key": "womens-everyday-roll-top-ankle",
+        "name": "Women's Everyday Roll Top Ankle Socks",
+        "url": "https://www.smartwool.com/en-us/products/womens-everyday-roll-top-ankle-socks-sw003155",
+        "note": "women's"
+      },
+      {
+        "key": "womens-everyday-no-show",
+        "name": "Women's Everyday No Show Socks",
+        "url": "https://www.smartwool.com/en-us/products/womens-everyday-no-show-socks-sw001994",
+        "note": "women's, no-show"
+      },
+      {
+        "key": "hike-classic-second-cut-ankle",
+        "name": "Hike Classic Edition Second Cut Ankle Socks",
+        "url": "https://www.smartwool.com/en-us/products/hike-classic-edition-second-cut-ankle-socks-sw002690",
+        "note": "ankle"
+      },
+      {
+        "key": "everyday-solid-rib-crew",
+        "name": "Everyday Solid Rib Crew Socks",
+        "url": "https://www.smartwool.com/en-us/products/everyday-solid-rib-crew-socks-sw003150",
+        "note": "crew"
+      },
+      {
+        "key": "bike-crew",
+        "name": "Bike Crew Socks",
+        "url": "https://www.smartwool.com/en-us/products/bike-crew-socks-sw001966",
+        "note": "crew"
+      },
+      {
+        "key": "womens-hike-otter-float-crew",
+        "name": "Women's Hike Otter Float Crew Socks",
+        "url": "https://www.smartwool.com/en-us/products/womens-hike-otter-float-crew-socks-sw003048",
+        "note": "women's, crew"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse gives model SW001671 for the women's Run Targeted Cushion Low Ankle. The confusable catalogue entry Women's Run Low Ankle Socks is style SW001668: same gender, height and Run line, but a different style without 'Targeted Cushion' in its name. Retailers (Running Warehouse, Dick's) list SW001668 as the Women's Run Zero Cushion Low Ankle and SW001671 as the Targeted Cushion, so the incoming page is the cushioned sibling, not the catalogue's zero-cushion sock."
+  },
+  {
+    "id": "darntough-run-quarter-nc-rw",
+    "brand": "Darn Tough",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Darn_Tough_Mens_Run_1_4_UltraLightweight_Socks/descpage-DTMR14.html",
+      "title": "Darn Tough Mens Run 1/4 UltraLightweight Socks"
+    },
+    "catalogue": [
+      {
+        "key": "run-qtr-nc-m",
+        "name": "Men's Run Quarter No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1034, no cushion"
+      },
+      {
+        "key": "run-qtr-c-m",
+        "name": "Men's Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "style 1040, cushioned"
+      },
+      {
+        "key": "coolmax-run-qtr-c-m",
+        "name": "Men's Coolmax Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-coolmax-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "Coolmax, not merino"
+      },
+      {
+        "key": "run-nst-nc-m",
+        "name": "Men's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1033"
+      },
+      {
+        "key": "run-nst-m",
+        "name": "Men's Run No Show Tab Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-ultra-lightweight-running-socks",
+        "note": "style 1039"
+      },
+      {
+        "key": "run-micro-nc-m",
+        "name": "Men's Run Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1035"
+      },
+      {
+        "key": "ridge-runner-micro-m",
+        "name": "Men's Ridge Runner Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-ridge-runner-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1056"
+      },
+      {
+        "key": "element-qtr-m",
+        "name": "Men's Element Quarter Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-element-quarter-lightweight-running-socks",
+        "note": "style 1117"
+      },
+      {
+        "key": "run-nst-nc-w",
+        "name": "Women's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "women's"
+      },
+      {
+        "key": "coolmax-run-nst-c-w",
+        "name": "Women's Coolmax Run No Show Tab Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-coolmax-run-no-show-tab-cushioned-ultra-lightweight-running-socks",
+        "note": "women's, style 1052"
+      }
+    ],
+    "gold": "run-qtr-nc-m",
+    "evidence": "Running Warehouse lists model/stock # 1034-BLACK; darntough.com's 1034 is the Men's Run Quarter No Cushion Ultra-Lightweight (handle ...run-quarter-no-cushion...). The near miss is 1040, the cushioned Run Quarter, which RW sells separately as 'Run 1/4 UL Cushion' (DTMR14C). Darn Tough brand URLs were verified from search results (darntough.com returned 429 to fetch)."
+  },
+  {
+    "id": "darntough-run-quarter-nc-uk",
+    "brand": "Darn Tough",
+    "kind": "match-regional",
+    "incoming": {
+      "url": "https://darntough.uk/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
+      "title": "Men's Run Quarter Ultra-Lightweight Running Socks"
+    },
+    "catalogue": [
+      {
+        "key": "run-qtr-nc-m",
+        "name": "Men's Run Quarter No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1034, no cushion"
+      },
+      {
+        "key": "run-qtr-c-m",
+        "name": "Men's Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "style 1040, cushioned"
+      },
+      {
+        "key": "coolmax-run-qtr-c-m",
+        "name": "Men's Coolmax Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-coolmax-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "Coolmax, not merino"
+      },
+      {
+        "key": "run-nst-nc-m",
+        "name": "Men's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1033"
+      },
+      {
+        "key": "run-nst-m",
+        "name": "Men's Run No Show Tab Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-ultra-lightweight-running-socks",
+        "note": "style 1039"
+      },
+      {
+        "key": "run-micro-nc-m",
+        "name": "Men's Run Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1035"
+      },
+      {
+        "key": "ridge-runner-micro-m",
+        "name": "Men's Ridge Runner Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-ridge-runner-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1056"
+      },
+      {
+        "key": "element-qtr-m",
+        "name": "Men's Element Quarter Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-element-quarter-lightweight-running-socks",
+        "note": "style 1117"
+      },
+      {
+        "key": "run-nst-nc-w",
+        "name": "Women's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "women's"
+      },
+      {
+        "key": "coolmax-run-nst-c-w",
+        "name": "Women's Coolmax Run No Show Tab Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-coolmax-run-no-show-tab-cushioned-ultra-lightweight-running-socks",
+        "note": "women's, style 1052"
+      }
+    ],
+    "gold": "run-qtr-nc-m",
+    "evidence": "darntough.uk (GBP) shows style 1034 under the heading 'Men's Run Quarter Ultra-Lightweight Running Socks', without the words 'No Cushion'; the same handle on darntough.com is the Men's Run Quarter No Cushion Ultra-Lightweight (1034), while the cushioned quarter is style 1040."
+  },
+  {
+    "id": "feetures-elite-light-nst-zappos",
+    "brand": "Feetures",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.zappos.com/p/unisex-feetures-elite-light-cushion-no-show-tab-gray/product/8570590/color/8",
+      "title": "Unisex Feetures Elite Light Cushion No Show Tab"
+    },
+    "catalogue": [
+      {
+        "key": "elite-lc-nst",
+        "name": "Elite Light Cushion No Show Tab",
+        "url": "https://feetures.com/products/elite-light-cushion-no-show-tab",
+        "note": "unisex, single pair"
+      },
+      {
+        "key": "elite-lc-nst-3pk",
+        "name": "Elite Light Cushion No Show Tab 3 Pack",
+        "url": "https://feetures.com/products/elite-light-cushion-no-show-tab-3-pack",
+        "note": "3-pack"
+      },
+      {
+        "key": "elite-mc-nst",
+        "name": "Elite Max Cushion No Show Tab",
+        "url": "https://feetures.com/products/elite-max-cushion-no-show-tab",
+        "note": "single pair"
+      },
+      {
+        "key": "elite-mc-nst-3pk",
+        "name": "Elite Max Cushion No Show Tab 3 Pack",
+        "url": "https://feetures.com/products/elite-max-cushion-no-show-tab-3-pack",
+        "note": "3-pack"
+      },
+      {
+        "key": "elite-ul-nst",
+        "name": "Elite Ultra Light No Show Tab",
+        "url": "https://feetures.com/products/elite-ultra-light-no-show-tab-sock",
+        "note": "single pair"
+      },
+      {
+        "key": "elite-lc-invisible",
+        "name": "Elite Light Cushion Invisible",
+        "url": "https://feetures.com/products/elite-light-cushion-invisible",
+        "note": "true no-show height"
+      },
+      {
+        "key": "elite-lc-tab-city",
+        "name": "Elite Light Cushion Tab - Limited Edition City Collection",
+        "url": "https://feetures.com/products/elite-light-cushion-tab-limited-edition-city-collection",
+        "note": "limited-edition designs"
+      },
+      {
+        "key": "elite-merino10-mc-nst-3pk",
+        "name": "Elite Merino 10 Max Cushion No Show Tab 3 Pack",
+        "url": "https://feetures.com/products/elite-merino-10-max-cushion-no-show-tab-3-pack",
+        "note": "merino, 3-pack"
+      }
+    ],
+    "gold": "elite-lc-nst",
+    "evidence": "The Zappos page (SKU 8570590, Gray, one pair) is the Elite Light Cushion No Show Tab, which matches feetures.com/products/elite-light-cushion-no-show-tab. Near misses differ by cushion (Max, Ultra Light), height (Invisible), pack size (3 Pack) or limited edition. Feetures URLs were verified from search results (feetures.com returned 429)."
+  },
+  {
+    "id": "cep-run-tall-4-men-rw",
+    "brand": "CEP",
+    "kind": "match-retailer",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/CEP_Run_Mens_Compresssion_Socks_Tall_40/descpage-CPRCT42.html",
+      "title": "CEP Run Men's Compresssion Socks Tall 4.0"
+    },
+    "catalogue": [
+      {
+        "key": "run-tall-4-m",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
+        "note": "men's, version 4.0"
+      },
+      {
+        "key": "run-tall-4-w",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
+        "note": "women's, version 4.0"
+      },
+      {
+        "key": "core-run-tall-5-m",
+        "name": "Core Run Tall Compression Socks 5.0",
+        "url": "https://ceprunning.com/products/core-run-tall-compression-socks-5-0-men",
+        "note": "men's, version 5.0"
+      },
+      {
+        "key": "core-run-ul-tall-m",
+        "name": "Core Run Ultralight Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "pro-run-refl-tall-m",
+        "name": "Pro Run Reflective Tall Compression Socks",
+        "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "core-run-elliptic-tall-m",
+        "name": "Core Run Elliptic Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
+        "note": "men's, limited-edition design"
+      },
+      {
+        "key": "no-show-3-m",
+        "name": "No Show Compression Socks 3.0",
+        "url": "https://ceprunning.com/products/mens-no-show-socks-3-0",
+        "note": "men's, version 3.0"
+      },
+      {
+        "key": "allday-tall-m",
+        "name": "Allday Tall Compression Socks",
+        "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
+        "note": "men's, 20-22 mmHg"
+      }
+    ],
+    "gold": "run-tall-4-m",
+    "evidence": "Running Warehouse (model WP30, men's, 'medium cushioned lightweight tall cut', clearance) is the men's 4.0 tall sock, ceprunning.com/products/cep-the-run-compression-tall-socks-4-men. Near misses: the women's 4.0 and the men's Core Run Tall 5.0. The title's typo 'Compresssion' is RW's. CEP URLs were verified from search results (ceprunning.com returned 429)."
+  },
+  {
+    "id": "cep-run-tall-5-men-rw",
+    "brand": "CEP",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/CEP_Run_Mens_Compression_Socks_Tall_50/descpage-CPRCT51.html",
+      "title": "CEP Run Men's Compression Socks Tall 5.0"
+    },
+    "catalogue": [
+      {
+        "key": "run-tall-4-m",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
+        "note": "men's, version 4.0"
+      },
+      {
+        "key": "run-tall-4-w",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
+        "note": "women's, version 4.0"
+      },
+      {
+        "key": "core-run-ul-tall-m",
+        "name": "Core Run Ultralight Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "pro-run-refl-tall-m",
+        "name": "Pro Run Reflective Tall Compression Socks",
+        "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "core-run-elliptic-tall-m",
+        "name": "Core Run Elliptic Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
+        "note": "men's, limited-edition design"
+      },
+      {
+        "key": "no-show-3-m",
+        "name": "No Show Compression Socks 3.0",
+        "url": "https://ceprunning.com/products/mens-no-show-socks-3-0",
+        "note": "men's, version 3.0"
+      },
+      {
+        "key": "allday-tall-m",
+        "name": "Allday Tall Compression Socks",
+        "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
+        "note": "men's, 20-22 mmHg"
+      }
+    ],
+    "gold": "new",
+    "evidence": "The incoming page is the men's 5.0 (model WP80, men's), while the catalogue holds only the 4.0 (cep-the-run-compression-tall-socks-4-men) and the 3.0 No Show. The brand's 5.0 product (core-run-tall-compression-socks-5-0-men) is deliberately absent."
+  },
+  {
+    "id": "cep-run-tall-5-women-rw",
+    "brand": "CEP",
+    "kind": "new-version",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/CEP_Run_Womens_Compression_Socks_Tall_50/descpage-CPRTC53.html",
+      "title": "CEP Run Women's Compression Socks Tall 5.0"
+    },
+    "catalogue": [
+      {
+        "key": "run-tall-4-w",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
+        "note": "women's, version 4.0"
+      },
+      {
+        "key": "run-tall-4-m",
+        "name": "The Run Compression Tall Socks 4.0",
+        "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
+        "note": "men's, version 4.0"
+      },
+      {
+        "key": "core-run-tall-5-m",
+        "name": "Core Run Tall Compression Socks 5.0",
+        "url": "https://ceprunning.com/products/core-run-tall-compression-socks-5-0-men",
+        "note": "men's, version 5.0"
+      },
+      {
+        "key": "core-run-ul-tall-m",
+        "name": "Core Run Ultralight Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "pro-run-refl-tall-m",
+        "name": "Pro Run Reflective Tall Compression Socks",
+        "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
+        "note": "men's"
+      },
+      {
+        "key": "core-run-elliptic-tall-m",
+        "name": "Core Run Elliptic Tall Compression Socks",
+        "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
+        "note": "men's, limited-edition design"
+      },
+      {
+        "key": "allday-tall-m",
+        "name": "Allday Tall Compression Socks",
+        "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
+        "note": "men's, 20-22 mmHg"
+      }
+    ],
+    "gold": "new",
+    "evidence": "The incoming page is the women's 5.0 (model WP70, women's). The catalogue holds the women's 4.0 (cep-the-run-compression-tall-socks-4-women) and the men's 5.0 (core-run-tall-compression-socks-5-0-men), but not the women's 5.0 (core-run-tall-compression-socks-5-0-women). Two near misses: one on version and one on gender."
+  },
+  {
+    "id": "injinji-run-lw-ns-women-sportsshoes",
+    "brand": "Injinji",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.sportsshoes.com/product/inj44/run-lightweight-women's-no-show-socks---aw26",
+      "title": "Injinji Run Lightweight Women's No-Show Socks - AW26"
+    },
+    "catalogue": [
+      {
+        "key": "run-lw-ns",
+        "name": "Run Lightweight No-Show",
+        "url": "https://www.injinji.com/run-lightweight-no-show.html",
+        "note": "unisex"
+      },
+      {
+        "key": "spectrum-run-lw-ns",
+        "name": "Spectrum Run Lightweight No-Show",
+        "url": "https://www.injinji.com/spectrum-run-lightweight-no-show.html",
+        "note": "unisex, Spectrum colourway product"
+      },
+      {
+        "key": "run-lw-ns-wool",
+        "name": "Run Lightweight No-Show Wool",
+        "url": "https://www.injinji.com/run-lightweight-no-show-merino-wool.html",
+        "note": "merino"
+      },
+      {
+        "key": "run-mw-ns",
+        "name": "Run Midweight No-Show",
+        "url": "https://www.injinji.com/run-midweight-no-show.html"
+      },
+      {
+        "key": "run-ow-ns",
+        "name": "Run Original Weight No-Show",
+        "url": "https://www.injinji.com/new-run-original-weight-no-show.html"
+      },
+      {
+        "key": "run-lw-mc",
+        "name": "Run Lightweight Mini-Crew",
+        "url": "https://www.injinji.com/run-lightweight-mini-crew.html"
+      },
+      {
+        "key": "run-lw-crew",
+        "name": "Run Lightweight Crew",
+        "url": "https://www.injinji.com/run-lightweight-crew.html"
+      },
+      {
+        "key": "ultra-run-mc",
+        "name": "Ultra Run Mini-Crew",
+        "url": "https://www.injinji.com/ultra-run-mini-crew.html"
+      },
+      {
+        "key": "artist-ns-m",
+        "name": "Artist Designed Men's No-Show",
+        "url": "https://www.injinji.com/artist-designed-mens-no-show.html"
+      }
+    ],
+    "gold": "new",
+    "evidence": "SportsShoes INJ44 is marked women's (59% nylon/39% CoolMax EcoMade/2% Lycra). Injinji sells a separate Women's Run Lightweight No-Show (injinji.com/women-s-run-lightweight-no-show.html, with a narrower women-specific fit), and the catalogue lacks it. It holds only the unisex Run Lightweight No-Show (injinji.com/run-lightweight-no-show.html)."
+  },
+  {
+    "id": "darntough-run-nst-women-rw",
+    "brand": "Darn Tough",
+    "kind": "new-gender",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Darn_Tough_Womens_Run_NoShow_Tab_UltraLightweight_Socks/descpage-DTWRULN.html",
+      "title": "Darn Tough Womens Run NoShow Tab UltraLightweight Socks"
+    },
+    "catalogue": [
+      {
+        "key": "run-qtr-nc-m",
+        "name": "Men's Run Quarter No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1034, no cushion"
+      },
+      {
+        "key": "run-qtr-c-m",
+        "name": "Men's Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "style 1040, cushioned"
+      },
+      {
+        "key": "coolmax-run-qtr-c-m",
+        "name": "Men's Coolmax Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-coolmax-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "Coolmax, not merino"
+      },
+      {
+        "key": "run-nst-nc-m",
+        "name": "Men's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1033"
+      },
+      {
+        "key": "run-nst-m",
+        "name": "Men's Run No Show Tab Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-ultra-lightweight-running-socks",
+        "note": "style 1039"
+      },
+      {
+        "key": "run-micro-nc-m",
+        "name": "Men's Run Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1035"
+      },
+      {
+        "key": "ridge-runner-micro-m",
+        "name": "Men's Ridge Runner Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-ridge-runner-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1056"
+      },
+      {
+        "key": "element-qtr-m",
+        "name": "Men's Element Quarter Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-element-quarter-lightweight-running-socks",
+        "note": "style 1117"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse lists women's model 1043 (55% nylon/40% merino/5% Lycra). Darn Tough sells women's Run No Show Tab socks as their own products (e.g. womens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks), but this catalogue holds only men's styles, including the men's Run No Show Tab 1033 and 1039."
+  },
+  {
+    "id": "compressport-prs-v4-run-low",
+    "brand": "Compressport",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.compressport.com/products/pro-racing-socks-v4-0-run-low-white-black",
+      "title": "Pro Racing Socks v4.0 Run Low"
+    },
+    "catalogue": [
+      {
+        "key": "prs4-run-high",
+        "name": "Pro Racing Socks v4.0 Run High",
+        "url": "https://www.compressport.com/products/pro-racing-socks-v4-0-run-high-white-black",
+        "note": "White/Black (brand sells each colour as its own product)"
+      },
+      {
+        "key": "pro-marathon-2",
+        "name": "Pro Marathon Socks V2.0",
+        "url": "https://www.compressport.com/products/pro-marathon-socks-v2-0-white-black",
+        "note": "White/Black"
+      },
+      {
+        "key": "r2-aero-2",
+        "name": "R2 Aero 2.0",
+        "url": "https://www.compressport.com/products/r2-aero-20-white-black",
+        "note": "calf sleeve, White/Black"
+      },
+      {
+        "key": "r2-3",
+        "name": "R2 3.0",
+        "url": "https://www.compressport.com/products/r2-3-0-black",
+        "note": "calf sleeve, Black"
+      },
+      {
+        "key": "armforce-white",
+        "name": "Armforce",
+        "url": "https://www.compressport.com/products/armforce-white",
+        "note": "arm sleeves, White"
+      },
+      {
+        "key": "armforce-black",
+        "name": "Armforce",
+        "url": "https://www.compressport.com/products/armforce-black",
+        "note": "arm sleeves, Black"
+      }
+    ],
+    "gold": "new",
+    "evidence": "The incoming page is the low-cut Run Low. The catalogue holds the same model and colour in Run High height (pro-racing-socks-v4-0-run-high-white-black), but not the Run Low. Both URLs were taken from the fetched compressport.com homepage."
+  },
+  {
+    "id": "darntough-run-micro-crew-rw",
+    "brand": "Darn Tough",
+    "kind": "new-family",
+    "incoming": {
+      "url": "https://www.runningwarehouse.com/Darn_Tough_Mens_Run_Micro_Crew_Ultra-Light_Socks/descpage-DTMCUL1.html",
+      "title": "Darn Tough Men's Run Micro Crew Ultra-Light Socks"
+    },
+    "catalogue": [
+      {
+        "key": "run-qtr-nc-m",
+        "name": "Men's Run Quarter No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1034, no cushion"
+      },
+      {
+        "key": "run-qtr-c-m",
+        "name": "Men's Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "style 1040, cushioned"
+      },
+      {
+        "key": "coolmax-run-qtr-c-m",
+        "name": "Men's Coolmax Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-coolmax-run-quarter-cushioned-ultra-lightweight-running-socks",
+        "note": "Coolmax, not merino"
+      },
+      {
+        "key": "run-nst-nc-m",
+        "name": "Men's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1033"
+      },
+      {
+        "key": "run-nst-m",
+        "name": "Men's Run No Show Tab Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-ultra-lightweight-running-socks",
+        "note": "style 1039"
+      },
+      {
+        "key": "ridge-runner-micro-m",
+        "name": "Men's Ridge Runner Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-ridge-runner-micro-crew-no-cushion-ultra-lightweight-running-socks",
+        "note": "style 1056"
+      },
+      {
+        "key": "element-qtr-m",
+        "name": "Men's Element Quarter Lightweight Running Sock",
+        "url": "https://darntough.com/products/mens-merino-wool-element-quarter-lightweight-running-socks",
+        "note": "style 1117"
+      },
+      {
+        "key": "run-nst-nc-w",
+        "name": "Women's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
+        "note": "women's"
+      },
+      {
+        "key": "coolmax-run-nst-c-w",
+        "name": "Women's Coolmax Run No Show Tab Cushioned Ultra-Lightweight Running Sock",
+        "url": "https://darntough.com/products/womens-coolmax-run-no-show-tab-cushioned-ultra-lightweight-running-socks",
+        "note": "women's, style 1052"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Running Warehouse model 1035-WHITE is the men's Run Micro Crew (darntough.com handle ...run-micro-crew-no-cushion..., style 1035), and the catalogue omits it. Near misses are the same Run line at Quarter (1034, 1040) and No Show Tab (1033) heights, plus a different micro crew (Ridge Runner, 1056)."
+  },
+  {
+    "id": "injinji-spectrum-run-lw-ns",
+    "brand": "Injinji",
+    "kind": "new-colourway",
+    "incoming": {
+      "url": "https://www.injinji.com/spectrum-run-lightweight-no-show.html",
+      "title": "Spectrum Run Lightweight No-Show"
+    },
+    "catalogue": [
+      {
+        "key": "run-lw-ns",
+        "name": "Run Lightweight No-Show",
+        "url": "https://www.injinji.com/run-lightweight-no-show.html",
+        "note": "unisex"
+      },
+      {
+        "key": "run-lw-ns-w",
+        "name": "Women's Run Lightweight No-Show",
+        "url": "https://www.injinji.com/women-s-run-lightweight-no-show.html",
+        "note": "women's"
+      },
+      {
+        "key": "spectrum-run-lw-ns-w",
+        "name": "Spectrum Women's Run Lightweight No-Show",
+        "url": "https://www.injinji.com/spectrum-women-s-run-lightweight-no-show.html",
+        "note": "women's, Spectrum colourway product"
+      },
+      {
+        "key": "run-lw-ns-wool",
+        "name": "Run Lightweight No-Show Wool",
+        "url": "https://www.injinji.com/run-lightweight-no-show-merino-wool.html",
+        "note": "merino"
+      },
+      {
+        "key": "run-mw-ns",
+        "name": "Run Midweight No-Show",
+        "url": "https://www.injinji.com/run-midweight-no-show.html"
+      },
+      {
+        "key": "run-ow-ns",
+        "name": "Run Original Weight No-Show",
+        "url": "https://www.injinji.com/new-run-original-weight-no-show.html"
+      },
+      {
+        "key": "run-lw-mc",
+        "name": "Run Lightweight Mini-Crew",
+        "url": "https://www.injinji.com/run-lightweight-mini-crew.html"
+      },
+      {
+        "key": "ultra-run-mc",
+        "name": "Ultra Run Mini-Crew",
+        "url": "https://www.injinji.com/ultra-run-mini-crew.html"
+      },
+      {
+        "key": "artist-ns-m",
+        "name": "Artist Designed Men's No-Show",
+        "url": "https://www.injinji.com/artist-designed-mens-no-show.html"
+      }
+    ],
+    "gold": "new",
+    "evidence": "Injinji sells the Spectrum (multicolour 'Party Time' colourway, 'Celebrations' collection) Run Lightweight No-Show as its own product page, separate from run-lightweight-no-show.html. The catalogue holds the base sock and the Spectrum Women's sibling, but not this unisex Spectrum page."
+  },
+  {
+    "id": "compressport-prs-v4-ultralight-run-high-ss",
+    "brand": "Compressport",
+    "kind": "new-renamed",
+    "incoming": {
+      "url": "https://www.sportsshoes.com/product/cop955/pro-racing-v4.0-ultralight-run-high-socks---aw26",
+      "title": "Compressport Pro Racing V4.0 Ultralight Run High Socks - AW26"
+    },
+    "catalogue": [
+      {
+        "key": "prs4-run-high",
+        "name": "Pro Racing Socks v4.0 Run High",
+        "url": "https://www.compressport.com/products/pro-racing-socks-v4-0-run-high-white-black",
+        "note": "White/Black (brand sells each colour as its own product)"
+      },
+      {
+        "key": "prs4-run-low",
+        "name": "Pro Racing Socks v4.0 Run Low",
+        "url": "https://www.compressport.com/products/pro-racing-socks-v4-0-run-low-white-black",
+        "note": "White/Black"
+      },
+      {
+        "key": "pro-marathon-2",
+        "name": "Pro Marathon Socks V2.0",
+        "url": "https://www.compressport.com/products/pro-marathon-socks-v2-0-white-black",
+        "note": "White/Black"
+      },
+      {
+        "key": "r2-aero-2",
+        "name": "R2 Aero 2.0",
+        "url": "https://www.compressport.com/products/r2-aero-20-white-black",
+        "note": "calf sleeve, White/Black"
+      },
+      {
+        "key": "r2-3",
+        "name": "R2 3.0",
+        "url": "https://www.compressport.com/products/r2-3-0-black",
+        "note": "calf sleeve, Black"
+      },
+      {
+        "key": "armforce-white",
+        "name": "Armforce",
+        "url": "https://www.compressport.com/products/armforce-white",
+        "note": "arm sleeves, White"
+      }
+    ],
+    "gold": "new",
+    "evidence": "The SportsShoes COP955 page is the Ultralight variant: 30 g, 'ultralight, extra ventilated' for hot conditions, White/Norse Blue/Neon Green. It differs from the catalogue's Pro Racing Socks v4.0 Run High (compressport.com/products/pro-racing-socks-v4-0-run-high-white-black) by the word 'Ultralight'."
+  }
+]

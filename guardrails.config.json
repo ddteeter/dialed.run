@@ -46,6 +46,16 @@
       "count": 1
     },
     {
+      "key": "eval/match/records.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- an eval record's zod fields; it rhymes with other zod objects only in shape, unrelated data",
+      "reason": "Design 364's eval (#1678): pageFactsSchema (a page's facts) and the read-trace record's fields match each other and closet's closetFiltersInput on a run of short zod fields alone: unrelated data, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 2
+    },
+    {
+      "key": "eval/match/cases.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a catalogue entry's zod schema; it rhymes with the corpus page schema only in shape, unrelated data",
+      "reason": "Design 364's eval (#1678): the match set's catalogue-entry schema matches eval/corpus.ts's corpus-page schema on a four-field zod object with an inferred type alone: different data, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/matching/rename.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
       "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
       "count": 2
