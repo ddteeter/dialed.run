@@ -66,7 +66,8 @@ function ignoreInput(): void {
 /**
 The sheet's three rows (Design 428): the usual start, now, another time.
 */
-type TimeChoice = "usual" | "now" | "other";
+const TIME_CHOICES = ["usual", "now", "other"] as const;
+type TimeChoice = (typeof TIME_CHOICES)[number];
 
 export interface CallHeaderProps {
   day: CallDay;
@@ -264,7 +265,9 @@ function TimeRows({
       name="call-time-choice"
       legend={SCREEN_WORDS.time}
       options={
-        usual === undefined ? ["now", "other"] : ["usual", "now", "other"]
+        usual === undefined
+          ? TIME_CHOICES.filter((choice) => choice !== "usual")
+          : TIME_CHOICES
       }
       optionLabels={{
         usual: SCREEN_WORDS.usual,
