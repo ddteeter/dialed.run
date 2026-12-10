@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 
-import { accountDeletionInput } from "./garments";
+import { accountDeletionInput, accountDeletionSchema } from "./garments";
 
 /**
  * What a token may read, fixed when it is made: `everything` the runner's
@@ -45,6 +45,14 @@ The longest name a token may carry.
 export const API_TOKEN_NAME_MAX = 40;
 
 /**
+ * The name's refusals: Round 30 #6c's for an empty one, and a placeholder
+ * (design 346) for one too long, which the field's own limit makes rare.
+ */
+export const API_TOKEN_NAME_MISSING =
+  "Name the token so you can tell it apart.";
+const API_TOKEN_NAME_TOO_LONG = `Keep the name to ${String(API_TOKEN_NAME_MAX)} characters.`;
+
+/**
  * How many unrevoked tokens one runner may hold, and how many they may
  * make in a day (`api-token-runner`).
  */
@@ -61,7 +69,11 @@ export const API_TOKENS_MADE_PER_DAY = 10;
  */
 export function apiTokenCreateInput() {
   return z.object({
-    name: z.string().trim().min(1).max(API_TOKEN_NAME_MAX),
+    name: z
+      .string()
+      .trim()
+      .min(1, API_TOKEN_NAME_MISSING)
+      .max(API_TOKEN_NAME_MAX, API_TOKEN_NAME_TOO_LONG),
     scope: z.enum(apiTokenScopes).default("everything"),
     expiresOn: z.iso.date().optional(),
     currentPassword: accountDeletionInput().shape.currentPassword,
@@ -74,4 +86,28 @@ One token, by id: Revoke's input.
 */
 export function apiTokenIdInput() {
   return z.object({ tokenId: z.string().min(1).max(64) });
+}
+
+/**
+ * Create's sheet, before the press's key: an empty date field is no
+ * expiry. An account with no password sends none.
+ */
+export function apiTokenForm() {
+  return apiTokenCreateInput()
+    .omit({ idempotencyKey: true })
+    .extend({
+      expiresOn: z
+        .union([z.literal(""), z.iso.date()])
+        .transform((day) => (day === "" ? undefined : day)),
+    });
+}
+
+/**
+ * The sheet for an account with a password, which proves itself with it,
+ * as Delete account does.
+ */
+export function apiTokenFormWithPassword() {
+  return apiTokenForm().extend({
+    currentPassword: accountDeletionSchema().shape.currentPassword,
+  });
 }

@@ -20,6 +20,7 @@ import {
   accountSectionSearch,
   deskAccessSearch,
   DELETE_REAUTH_RETURN,
+  TOKEN_REAUTH_RETURN,
   EMAIL_LINK_LANDINGS,
   gateOnHandle,
   homeIfNothingToSay,
@@ -412,6 +413,33 @@ describe("accountSectionSearch and the way back from Google (ACC-9)", () => {
     expect(DELETE_REAUTH_RETURN).toBe("/account/sign-in?deleting=1");
   });
 
+  it("is creating only on the way back from Create token's sign-in (design 346)", () => {
+    expect(accountSectionSearch.parse({ creating: "1" })).toStrictEqual({
+      creating: true,
+    });
+    expect(accountSectionSearch.parse({ creating: true }).creating).toBe(true);
+    for (const creating of [false, "0", "yes", undefined]) {
+      expect(accountSectionSearch.parse({ creating }).creating).toBeUndefined();
+    }
+    // Neither flag stands for the other.
+    expect(
+      accountSectionSearch.parse({ creating: 1 }).deleting,
+    ).toBeUndefined();
+    expect(TOKEN_REAUTH_RETURN).toBe("/account/tokens?creating=1");
+  });
+
+  it("carries the token a link asks to revoke, and drops anything else", () => {
+    expect(accountSectionSearch.parse({ revoke: "01TOKEN" })).toStrictEqual({
+      revoke: "01TOKEN",
+    });
+    expect(
+      accountSectionSearch.parse({ revoke: "x".repeat(64) }).revoke,
+    ).toHaveLength(64);
+    for (const revoke of ["", "x".repeat(65), 7, ["a", "b"]]) {
+      expect(accountSectionSearch.parse({ revoke }).revoke).toBeUndefined();
+    }
+  });
+
   it("knows a dead export link only by its own word (round 28 #15)", () => {
     expect(accountSectionSearch.parse({ export: "expired" }).export).toBe(
       "expired",
@@ -656,8 +684,14 @@ describe("the link searches", () => {
 });
 
 describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
-  it("are four, each with its heading, and anything else is X1", () => {
-    for (const section of ["sign-in", "email", "password", "notifications"]) {
+  it("are five, each with its heading, and anything else is X1", () => {
+    for (const section of [
+      "sign-in",
+      "email",
+      "password",
+      "notifications",
+      "tokens",
+    ]) {
       expect(accountSectionOrNotFound(section)).toBe(section);
     }
     expect(ACCOUNT_SECTION_TITLES).toStrictEqual({
@@ -665,6 +699,7 @@ describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
       email: "Email",
       password: "Password",
       notifications: "Notifications",
+      tokens: "API tokens",
     });
     // Round 62 · 361.2: Account's own pages go back to it; Account and
     // Notifications are Settings' rows, and go back there.
@@ -673,6 +708,7 @@ describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
       email: "account",
       password: "account",
       notifications: "settings",
+      tokens: "account",
     });
     let thrown: unknown;
     try {

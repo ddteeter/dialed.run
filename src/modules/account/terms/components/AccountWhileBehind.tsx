@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
-import { Mono } from "../../../../ui";
+import { Icon, Mono } from "../../../../ui";
 
 /**
  * Settings › Account while the runner is behind on the terms (round 30
@@ -39,6 +39,8 @@ export function AccountUnlessBehindOnTerms({
  *   to change this." in TYPE.small `--muted` and no band, "because nothing
  *   failed", and a link back to the prompt. The editing controls leave the
  *   tab order because there are none.
+ * - **API tokens stays open** (D-103): the list shows and Revoke works,
+ *   and its Create waits for Accept, so its row is a link, not a value.
  * - **Sign out everywhere stays live**, "because it's a safety action",
  *   and **Export and Delete run their normal flows** (D-95), so the route
  *   hands in the same three it gives the ordinary page.
@@ -83,6 +85,16 @@ export function AccountWhileBehind({
           value={isStravaConnected ? "Connected" : "Not connected"}
         />
       </ul>
+      <Link
+        to="/account/$section"
+        params={{ section: "tokens" }}
+        data-part="tokens-link"
+        className="target flex items-center justify-between gap-3 border-b border-hairline py-3 text-body font-semibold text-ink no-underline"
+      >
+        API tokens
+        {/* Drawn, not said: the link is already the way in. */}
+        <Icon name="forward" size={16} className="text-muted" />
+      </Link>
       {signOutEverywhere}
       {dataExport}
       {deletion}

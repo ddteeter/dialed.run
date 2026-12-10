@@ -836,12 +836,18 @@ export function AccountIndex({
   account,
   username,
   confirmBand,
+  liveTokens,
   signOutEverywhere,
   dataExport,
   deletion,
 }: Readonly<{
   account: { email: string; isVerified: boolean; hasPassword: boolean };
   username: string | undefined;
+  /**
+   * The runner's read tokens that still work, for the API tokens row
+   * (Round 70 #411.12): expired and revoked ones are not counted.
+   */
+  liveTokens: number;
   /**
    * Round 26 #11's nag — "Confirm your email to share runs. Resend link" —
    * which draws nothing once the address is confirmed (route's to wire).
@@ -892,6 +898,20 @@ export function AccountIndex({
             verb="Change"
           />
         ) : undefined}
+        {/* Round 70 #411.12: after Password, before Sign out everywhere,
+            its value the live count, and a row that goes somewhere. */}
+        <SettingsRow
+          to="/account/$section"
+          params={{ section: "tokens" }}
+          label="API tokens"
+          value={
+            liveTokens === 0 ? (
+              "None"
+            ) : (
+              <Mono step="xs">{`${String(liveTokens)} live`}</Mono>
+            )
+          }
+        />
         {/* R55·182.2: Sign out everywhere is the last SIGN-IN row,
             "Every device". */}
         <li>{signOutEverywhere}</li>

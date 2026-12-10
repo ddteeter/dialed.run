@@ -16,9 +16,11 @@ import {
   apiTokensOf,
   createApiToken,
   revokeApiToken,
-  type ApiTokenEffects,
 } from "../../src/modules/auth/api-tokens";
-import { createApiToken as createThroughFile } from "../../src/modules/auth/api-tokens/create";
+import {
+  createApiToken as createThroughFile,
+  type ApiTokenEffects,
+} from "../../src/modules/auth/api-tokens/create";
 import {
   apiTokenHash,
   isSignedApiToken,

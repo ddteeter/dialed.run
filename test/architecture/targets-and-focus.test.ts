@@ -276,6 +276,9 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
+      // API tokens' behind-the-terms hint, round 30 #4a's line as the
+      // read-only account's: "Accept the Terms to change this. Accept".
+      "src/modules/auth/api-tokens/components/ApiTokens.tsx",
       "src/modules/auth/components/auth-page.tsx",
       // Au2's "No code? Request access" (round 26 #20).
       "src/modules/auth/components/auth-page.tsx",
