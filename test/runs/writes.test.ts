@@ -145,13 +145,48 @@ describe("retryFailedImport", () => {
     const theirs = await failedImport();
     const { deps, recorded } = importDeps(theirs.id, { sendFails: true });
     expect(await retryFailedImport(db(), theirs.id, deps)).toBe("retried");
-    expect(await importOf(theirs.id)).toMatchObject({ status: "pending" });
+    // No message carries the claim, so the row is no claim's (#1607).
+    const retried = await importOf(theirs.id);
+    expect(retried?.status).toBe("pending");
+    expect(retried?.claimedBy).toBeNull();
     expect(recorded.reported).toHaveLength(1);
     expect(recorded.reported[0]?.context).toStrictEqual({
       surface: "desk-retry-import",
       importId: theirs.id,
     });
   });
+
+  it.each([
+    ["its own message claimed it after all", "processing", "own"],
+    ["another message claimed it last", "pending", "another"],
+  ] as const)(
+    "keeps the claim when a failed send finds %s",
+    async (_what, status, whose) => {
+      const theirs = await failedImport();
+      const { deps } = importDeps(theirs.id);
+      const kept: { claim: string | undefined } = { claim: undefined };
+      const raced = {
+        ...deps,
+        queue: {
+          send: async (job: ImportJob) => {
+            kept.claim = whose === "own" ? job.claimId : newUlid();
+            await db()
+              .update(imports)
+              .set({ status, claimedBy: kept.claim })
+              .where(eq(imports.id, theirs.id));
+            throw new Error("queue timed out");
+          },
+        },
+      };
+
+      await retryFailedImport(db(), theirs.id, raced);
+
+      expect(await importOf(theirs.id)).toMatchObject({
+        status,
+        claimedBy: kept.claim,
+      });
+    },
+  );
 
   it("settles the row and sends nothing when the file has gone", async () => {
     const theirs = await failedImport();
