@@ -7,7 +7,7 @@ import {
   gaveUpUpsert,
   shortRawError,
 } from "../ops/gave-up";
-import { products, productSnapshots } from "../../db/schema-core";
+import { productLinks, products, productSnapshots } from "../../db/schema-core";
 import type { PrimaryCoreDb } from "../../env";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
@@ -193,12 +193,13 @@ async function latestSnapshot(
   productId: string,
   since: number,
   askedAt?: number,
+  also?: SQL,
 ) {
   const reusable = reusableSnapshot(since, askedAt);
   const [row] = await db
     .select()
     .from(productSnapshots)
-    .where(and(eq(productSnapshots.productId, productId), reusable))
+    .where(and(eq(productSnapshots.productId, productId), reusable, also))
     .orderBy(desc(productSnapshots.fetchedAt))
     .limit(1);
   return row;
@@ -375,6 +376,24 @@ async function fetchAndStore(
 }
 
 /**
+ * No page fetched before the one the product reads was added (design 364
+ * §3): a re-read of a brand's link that the sweep re-sends, with no
+ * `askedAt`, must not read the retailer's page stored an hour before.
+ */
+function fetchedSinceAdded(db: Db, productId: string, sourceUrl: string) {
+  const addedMs = db
+    .select({ ms: sql<number>`${productLinks.firstSeenAt} * 1000` })
+    .from(productLinks)
+    .where(
+      and(
+        eq(productLinks.productId, productId),
+        eq(productLinks.url, sourceUrl),
+      ),
+    );
+  return gte(productSnapshots.fetchedAt, sql`coalesce((${addedMs}), 0)`);
+}
+
+/**
  * The work for a `pending` product: a stored page `latestSnapshot` allows,
  * or a fresh fetch — `deferred` when the hour's fetches or model calls are
  * spent (`spend-limit.ts`), and the row stays `pending` for the hourly
@@ -392,6 +411,7 @@ async function extractPending(
     productId,
     Date.now() - REUSE_WINDOW_MS,
     job.askedAt,
+    fetchedSinceAdded(deps.db, productId, sourceUrl),
   );
   if (recent !== undefined) {
     const stored = await readSnapshot(recent.r2Key);

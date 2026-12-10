@@ -102,13 +102,16 @@ views {
         **If it fails:** an answer the model gives that cannot be read fails the read, one try, acked. An HTTP or network error throws, and the queue retries.
       '''
     }
-    // source: src/modules/enrichment/link-reads/consume.ts finishRead (the update held to pending); src/lib/contracts/products.ts validExtracted
-    cf.app.enrichment.readConsumer -> cf.coreDb 'writes what it found on the read: pending to done' {
+    // source: src/modules/enrichment/link-reads/consume.ts finishRead, matchPage (the update held to pending, coalesce on product_id); src/lib/contracts/products.ts validExtracted
+    cf.app.enrichment.readConsumer -> cf.coreDb 'writes what it found on the read, and the product the page matched: pending to done' {
       notes '''
-        **Guard: only while `pending`.** A read another delivery finished keeps its answer.
+        **Guard: only while `pending`.** A read another delivery finished keeps its answer, and a product a save named while it ran stays the read\'s.
+
+        A read no save has named first asks which existing product its page is. A match names that product on the read, so the next poll or paste fills from it as a catalogue hit. No match names none, and makes no product.
 
         The answer is kept on the read\'s own row, the shared one, so the next runner who pastes the link fills from it with no fetch.
       '''
+      navigateTo linkReadMatch
     }
     // source: src/modules/enrichment/functions.ts linkReadQuery; src/modules/enrichment/link-reads/reads.ts startingValuesFor; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/closet/components/link-fill.ts useLinkRead, POLL_EVERY_MS, withFill
     runner -> cf.app.enrichment.readPoll 'asks how the read stands, every 2 seconds' {
@@ -122,21 +125,94 @@ views {
       // source: src/modules/closet/service.ts productLinkFor; src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/enrichment/link-reads/reading.ts readingProductIds; src/modules/closet/components/link-fill.ts useGarmentValues
       runner -> cf.app.closet.saveGarment 'had saved it, naming the product on the read' {
         notes '''
-          **Guard: the read\'s first product stays.** A read is used only for the product whose page it is. The save names its product on the read only while the read names none, asks for no enrichment of its own, and the closet\'s tile reads [READING] for the deadline. A running read that names another product leaves this one to its own enrichment, and a read the consumer finished in between is applied by the save.
+          **Guard: the read\'s first product stays.** A read is used only for the product whose page it is. The save names its product on the read only while the read names none, asks for no enrichment of its own, and the closet\'s tile reads [READING] for the deadline. A running read that names another product leaves this one to its own enrichment, and a read the consumer finished in between is applied by the save, when its link is the page the product reads.
 
           **What the runner typed is the floor.** A switch the read may still answer is saved unstated, so the product\'s answer shows through on the piece.
         '''
         navigateTo enrichmentStory
       }
-      // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/lib/contracts/products.ts READ_DEADLINE_S (120); src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyReadTo; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction; src/modules/products/fill-pieces.ts fillPiecesSavedSince
+      // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/lib/contracts/products.ts READ_DEADLINE_S (120); src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName, recordLinkRead; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction; src/modules/products/fill-pieces.ts fillPiecesSavedSince
       cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to that product, and fills the pieces saved meanwhile, inside two minutes of the claim' {
         notes '''
-          **Guard: the ledger, and the recorded page.** What the read found is written through the product\'s ledger, which keeps every field a person typed or corrected, and then the page is recorded against the product. That record marks it applied, so a redelivery or a replayed save applies it once. The product is `done`. The pieces saved since the claim take its type and layer where they have none.
+          **Guard: the page the product reads, the ledger, and the recorded page.** A read is applied only when its link is the page the product reads, so a retailer\'s page never overwrites what the brand\'s own page said. What it found is written through the product\'s ledger, which keeps every field a person typed or corrected. The read is recorded on its link, and a page on the brand\'s own list names the product. Last, the page is recorded against the product. That record marks it applied, so a redelivery or a replayed save applies it once. The product is `done`. The pieces saved since the claim take its type and layer where they have none.
 
           **Timing boundary: two minutes from the claim.** A read that lands later is kept on its row alone, and fills no piece. The next save that links it applies it.
         '''
         navigateTo linkReadRecovery
       }
+    }
+  }
+
+  dynamic view linkReadMatch {
+    title 'A read\'s page finds the product it is'
+
+    include
+      cf.coreDb with {
+        description 'Brands, their domains, products, their links and codes, and the match log'
+      }
+
+    // source: src/modules/enrichment/link-reads/consume.ts finishRead, matchPage; src/modules/products/matching/page.ts matchPage, READ_MATCH
+    cf.app.enrichment.readConsumer -> cf.app.products.matching 'asks which existing product the page is, when no save has named one' {
+      notes '''
+        **Timing boundary: after the ladder and the model, in the consumer.** Nobody waits on it.
+
+        The match model is switched off until its eval passes, so only the rules below answer, and what they leave is new.
+      '''
+    }
+    // source: src/modules/products/matching/page.ts matchPage; src/modules/products/links/store.ts brandOfDomain; src/modules/products/links/roles.ts domainAndParents; src/modules/products/matching/brands.ts brandNamed
+    cf.app.products.matching -> cf.coreDb 'finds the brand: the landed page\'s domain on a brand\'s list, or a brand already of the page\'s name' {
+      notes '''
+        **Guard: a read never makes a brand.** A page whose brand nobody has typed matches nothing, and nothing is logged.
+
+        A domain on a brand\'s list, or under one, makes the brand whatever the page says, and only then are its style numbers trusted.
+      '''
+    }
+    // source: src/modules/products/matching/decide.ts decide, productNamed; src/modules/products/matching/codes.ts trustedCodes, productOfCodes; src/modules/products/matching/names.ts cleanName
+    cf.app.products.matching -> cf.coreDb 'looks for a product of the brand by a trusted code, then by the cleaned name' {
+      notes '''
+        **Guard: only a trusted code.** A GTIN is trusted from any page, a style number only from the brand\'s own. Then the name, with the brand and the shop taken off, against the brand\'s product names.
+      '''
+    }
+    // source: src/modules/products/matching/decide.ts productsOfBrand, MAX_SCORED (2000), asked; src/modules/products/matching/score.ts nearest, nearness, NEAR (0.5), MAX_CANDIDATES (8)
+    cf.app.products.matching -> cf.coreDb 'scores the brand\'s products by the words they share: none near is new' {
+      notes '''
+        **Bounded.** At most 2,000 of the brand\'s active products are scored, in memory. A product is near when it shares more than half the shorter name\'s words, and at most 8 of the nearest would go to the model.
+
+        **Degrade, don\'t fail.** With the model off, near products are new too. A doubtful case makes a duplicate, never a wrong match.
+      '''
+    }
+    // source: src/modules/products/matching/decide.ts matchProduct (productMatchDecisions); src/db/schema-core.ts productMatchDecisions
+    cf.app.products.matching -> cf.coreDb 'logs the decision: product_match_decisions' {
+      notes '''
+        Every decision is a row, new included: what came in, the products weighed, the rule that answered, and the product it matched. No user id.
+
+        **Not atomic with the next step.** A delivery that ends between them is matched again, and logged again.
+      '''
+    }
+    // source: src/modules/products/matching/page.ts matchPage; src/modules/products/links/store.ts addProductLink, recordLinkRead, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/matching/codes.ts mapCodes (onConflictDoNothing); src/db/schema-core.ts product_links_product_url
+    cf.app.products.matching -> cf.coreDb 'on a match: keeps the link, maps its trusted codes, records the read on the link' {
+      notes '''
+        **Guard: one row a page, and the first mapping.** A link is kept once a product, up to 10, and a code already mapped keeps its product. A repeat changes nothing.
+
+        The product\'s `source_url` follows the page it now reads, so a brand\'s page read OK takes over from a retailer\'s.
+      '''
+    }
+    // source: src/modules/enrichment/link-reads/consume.ts finishRead (coalesce on product_id, the update held to pending)
+    cf.app.enrichment.readConsumer -> cf.coreDb 'writes what it found and the matched product on the read: pending to done' {
+      notes '''
+        **Guard: only while `pending`,** and a product a save named meanwhile stays.
+
+        **Not atomic with the step before.** If this write fails, the link and codes stay with the product, and the queue\'s retry matches the page again.
+      '''
+    }
+    // source: src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken; src/modules/enrichment/link-reads/state.ts isWithinDeadline
+    cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to the matched product, inside two minutes, when it is the page the product reads' {
+      notes '''
+        **Guard: the page the product reads, the ledger, and the recorded page,** as for a product a save named.
+
+        A page on the brand\'s own list names the product as the brand does, unless a person corrected the name on the Desk, or another product of the brand has that name. That case is logged as `name_taken`, with both products, for a merge.
+      '''
+      navigateTo linkReadStory
     }
   }
 
@@ -195,10 +271,12 @@ views {
       }
     }
     opt 'the read lands after its two minutes' {
-      // source: src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo
+      // source: src/modules/enrichment/link-reads/consume.ts finishRead, matchPage; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo, isReadsPick
       cf.app.enrichment.readConsumer -> cf.coreDb 'keeps the answer on the read alone' {
         notes '''
-          A piece saved mid-read keeps what its runner typed, and its product, never claimed, is asked for nothing. The next save that links the product applies the finished read then, with no fetch, and the next paste of the link fills what the product leaves blank from it.
+          A piece saved mid-read keeps what its runner typed, and its product, never claimed, is asked for nothing. The next save that links the product applies the finished read then, with no fetch, if its link is still the page the product reads, and the next paste of the link fills what the product leaves blank from it.
+
+          A read no save named still asks which product its page is, and a match is named on the read, its link kept, but nothing is applied to it.
         '''
       }
     }

@@ -115,6 +115,12 @@ async function pendingProduct(
     .update(products)
     .set({ extractionStatus: "pending", ...overrides })
     .where(eq(products.id, product.id));
+  // Known by its page from the start: a page stored at any time in a test
+  // was stored after the link was added, as in production.
+  await client
+    .update(productLinks)
+    .set({ firstSeenAt: 1 })
+    .where(eq(productLinks.productId, product.id));
   return product.id;
 }
 
@@ -2234,6 +2240,36 @@ describe("handleEnrichmentBatch: a person's ask fetches a fresh page", () => {
     expect(snapshots.map(({ rung }) => rung)).toEqual(
       expect.arrayContaining(["llm", "none"]),
     );
+  });
+
+  it("reads no page stored before the brand's link it now reads was added (design 364 §3)", async () => {
+    const productId = await pendingProduct();
+    // The retailer's page, read twenty minutes ago and still reusable…
+    await storedPage(productId, 20 * 60 * 1000, "text");
+    // …then a save added the brand's page, which the product now reads.
+    const brandPage = "https://brand.example.com/products/tee";
+    await db()
+      .update(products)
+      .set({ sourceUrl: brandPage })
+      .where(eq(products.id, productId));
+    await db()
+      .insert(productLinks)
+      .values({
+        id: newUlid(),
+        productId,
+        url: brandPage,
+        urlKey: "brand.example.com/products/tee",
+        domain: "brand.example.com",
+        firstSeenAt: nowSeconds() - 60,
+      });
+    const fetchImpl = serving(PAGE);
+
+    // The sweep's send: no askedAt.
+    await consumeSent([{ type: "enrich", productId }], depsWith(fetchImpl));
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const brandLink = await linkOf(productId, brandPage);
+    expect(brandLink?.readOk).toBe(true);
   });
 
   it("still reads a page no rung has read when the sweep sends the job", async () => {

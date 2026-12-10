@@ -276,8 +276,8 @@ product_match_decisions  -- one row per match decision (§7); no user id
                        -- name_taken (a brand's page named a product as
                        -- another of the brand is named; for #392)
   model, probability, threshold, tokens, error   -- NULLABLE; rule 4 only
-  product_id  text     -- NULLABLE; matched or made; null on a read that
-                       -- matched nothing
+  product_id  text     -- NULLABLE; the product matched (for name_taken,
+                       -- the one renamed); null when nothing matched
 ```
 
 Rules (design 364): a product's links have two jobs, derived at the time

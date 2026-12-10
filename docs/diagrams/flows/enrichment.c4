@@ -23,18 +23,20 @@ views {
         **Guard: the denylist, before the product.** A link the denylist refuses fails the save before the shared product is found or made, so it never becomes a product\'s link and asks for nothing. Wherever a garment is linked, confirming included, a denied link is left out and the product is linked without it.
       '''
     }
-    // source: src/modules/products/service.ts resolveProduct, createOrGetProduct (onConflictDoUpdate, coalesce on source_url)
-    cf.app.closet.saveGarment -> cf.coreDb 'finds or makes the shared product, keeps its link' {
+    // source: src/modules/products/service.ts resolveProduct, SAVE_MATCH, createOrGetProduct (onConflictDoNothing), withSavedLink; src/modules/products/matching/decide.ts matchProduct, productNamed, nearest; src/modules/products/matching/names.ts cleanName; src/modules/products/links/store.ts addProductLink, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/links/roles.ts linkRoles
+    cf.app.closet.saveGarment -> cf.coreDb 'matches the shared product, or makes it, and keeps the link among its links' {
       notes '''
-        **Guard: create-if-missing on the normalized brand and name.** Products are shared rows. The first link a product gets stays its link; a later paste does not replace it.
+        **Guard: the match, then create-if-missing on the normalized brand and name.** Products are shared rows. A product of the brand with the name the save gives, its brand and shop taken off, is that product. A near name would go to the match model, with 3 seconds; the model is switched off, so it is new, and is made under the cleaned name. Every decision writes a `product_match_decisions` row.
+
+        **Every link is kept,** one row a page, up to 10 a product. The product\'s `source_url` follows the page it reads: the brand\'s own link while it is not known to fail, ahead of a retailer\'s that read OK.
       '''
     }
-    // source: src/modules/closet/service.ts productLinkFor (allowedLink); src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/reads.ts readRowOf; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction
+    // source: src/modules/closet/service.ts productLinkFor (allowedLink); src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/reads.ts readRowOf; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyUnlessRecorded, isReadsPick, applyReadTo, recordLinkRead, takeBrandName; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction
     cf.app.closet.saveGarment -> cf.app.enrichment.linkReads 'uses the link\'s read, when it was pasted first' {
       notes '''
         **Guard: one read a link.** A link pasted before the save has a read, and the save uses it rather than fetching the page again.
 
-        A finished read with an answer is applied to the product now: its page is recorded against the product, and what it found is written through the product\'s ledger. A read still running gets the product\'s id, and applies itself if it lands inside its two minutes. Either way nothing is asked or counted below.
+        **Guard: only the page the product reads.** A finished read with an answer is applied to the product now when its link is the page the product reads: what it found is written through the product\'s ledger, the read is recorded on its link, a page on the brand\'s own list names the product, and its page is recorded against the product. A retailer\'s read never overwrites the brand\'s page. A read still running gets the product\'s id, and applies itself if it lands inside its two minutes. Either way nothing is asked or counted below.
 
         A link with no read, a read that failed, or one that finished with nothing asks for enrichment as before.
       '''
@@ -57,6 +59,16 @@ views {
 
         **This column is the recovery marker.** `pending` means the product still owes an extraction.
       '''
+    }
+    opt 'the product was read already, and the page it now reads never was' {
+      // source: src/modules/enrichment/enqueue.ts enqueueEnrichment (extractionStatus done); src/modules/enrichment/request.ts requestReread, claimAndSend (exists on productLinks, lastReadAt null)
+      cf.app.enrichment.request -> cf.coreDb 'claims it back to read that page: done to pending' {
+        notes '''
+          **Guard: the claim, held to an unread link.** Only while the link `source_url` names has no read on it, so once a link: a brand\'s link that arrived after a retailer\'s page was read.
+
+          **Bounded.** Not counted against the runner. The consumer counts it against the hour\'s page fetches and model calls, shared by everyone.
+        '''
+      }
     }
     // source: src/modules/enrichment/request.ts requestEnrichment (queue.send, askedAt); src/modules/enrichment/sweep.ts redispatchStalledEnrichments, ENRICHMENT_STALL_GRACE_S (15 minutes); src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
     cf.app.enrichment.request -[async]-> cf.enrichmentQueue 'sends EnrichJob: the product id and when it was asked' {
@@ -99,7 +111,7 @@ views {
 
         **Bounded.** A fresh fetch spends one of 200 page fetches an hour, shared by everyone. Over that, the job is acked and the product stays `pending` for the sweep.
 
-        **If the page refuses** (a 404, a private host, too large, a 403 with no proxy): the product is marked `failed`, the job is acked, and the queue does not retry it. Inside the product\'s first day the failure is parked with one try counted, for the sweep; past it, it goes on the Desk\'s Gave up in the same batch.
+        **If the page refuses** (a 404, a private host, too large, a 403 with no proxy): the product is marked `failed`, the job is acked, and the queue does not retry it. Inside the product\'s first day the failure is parked with one try counted, for the sweep; past it, it goes on the Desk\'s Gave up in the same batch. The link is recorded as not read, so the product reads another of its links next, if it has one that has not failed.
       '''
       navigateTo enrichmentExtraction
     }
@@ -109,6 +121,14 @@ views {
         **Guard: the ledger.** The update only lands if the product\'s extraction ledger is the one this job read. A job that lost the race throws, and its retry starts from the stored page.
 
         **What a runner entered is the floor.** Enrichment fills a field only where nobody else has written it.
+      '''
+    }
+    // source: src/modules/enrichment/consume.ts extractFrom, fetchAndExtract, takeBrandName, recordLinkRead; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken; src/modules/products/links/store.ts recordLinkRead, followReads
+    cf.app.enrichment.consumer -> cf.coreDb 'takes the brand\'s name, and records the read on its link' {
+      notes '''
+        **Guard: only the brand\'s own page renames.** A page on the brand\'s list names the product as the brand does, unless a person corrected the name on the Desk, or another product of the brand has it: that is logged as `name_taken` for a merge.
+
+        **Not atomic with the write-back.** If either write fails, the redelivery finds the product `done` and stops: the name stays, and the link stays unread, so the next save that names it may ask for it again.
       '''
     }
   }
@@ -126,7 +146,7 @@ views {
       notes '''
         **Bounded.** 10 seconds a hop, at most 5 redirects (a meta refresh counts as one), at most 6 MB of page. Every hop is checked before it is fetched, and no address, the proxy\'s included, may be longer than 2,048 characters. A page with more than 512 tags open at once is refused.
 
-        **If it fails:** the try is failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
+        **If it fails:** the try is failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The link is recorded as not read, so the product\'s pick moves to a link that has not failed, if it has one. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
       '''
     }
     opt 'the shop refuses a Worker (401, 403, 429, 503 or 520), a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
@@ -139,12 +159,14 @@ views {
         '''
       }
     }
-    // source: src/modules/enrichment/consume.ts fetchAndStore, isLandingDenied, dropSource; src/modules/enrichment/home-landing.ts isHomeLanding, LOCALE_ROOT; src/modules/ops/desk/queues.ts enrichmentDeps; src/modules/safety/rules/denylist.ts isDeniedOnLanding
+    // source: src/modules/enrichment/consume.ts fetchAndStore, isLandingDenied, dropSource, dropProductLink; src/modules/products/links/store.ts dropProductLink, followReads; src/modules/enrichment/home-landing.ts isHomeLanding, LOCALE_ROOT; src/modules/ops/desk/queues.ts enrichmentDeps; src/modules/safety/rules/denylist.ts isDeniedOnLanding
     cf.app.enrichment.consumer -> cf.coreDb 'records where the link landed and checks it against the denylist' {
       notes '''
         **Guard: an upsert on the link.** A landing on another domain is recorded in `link_landings`. A landing with no readable domain counts as denied.
 
-        **If the landing is denied, or is the shop\'s home page:** nothing from the page is kept. A home page is a path of `/` or a locale\'s root, where a shop sends a product it no longer sells. The product lets go of the link and goes back to `none`, so the next runner\'s link can ask again.
+        **If the landing is denied, or is the shop\'s home page:** nothing from the page is kept. A home page is a path of `/` or a locale\'s root, where a shop sends a product it no longer sells. The product goes back to `none`, then lets go of that one link, and its `source_url` moves to the next link it reads, or to none. The next save asks again, of that link or the next runner\'s.
+
+        **Not atomic.** `none` goes first: a delivery that ends between the two leaves the link for the next read to drop again, never a `pending` product with no link.
       '''
     }
     // source: src/modules/enrichment/snapshot.ts putSnapshot
@@ -173,6 +195,22 @@ views {
     }
     // source: src/modules/enrichment/consume.ts fetchAndExtract, runLadder, extractFrom (the rung update); src/modules/products/apply-extraction.ts applyExtraction
     cf.app.enrichment.consumer -> cf.coreDb 'writes the rung and the specs back: pending to done'
+    // source: src/modules/enrichment/consume.ts extractFrom, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken
+    cf.app.enrichment.consumer -> cf.coreDb 'takes the brand\'s name, when the page is on the brand\'s list' {
+      notes '''
+        **Guard: the name is free.** The rename lands only while no other product of the brand has the name and no person corrected it on the Desk. A taken name is logged as `name_taken`, with both products, for a merge.
+
+        A page stored earlier and read again here renames too.
+      '''
+    }
+    // source: src/modules/enrichment/consume.ts fetchAndExtract, recordLinkRead, processEnrichJob (PageFetchError); src/modules/products/links/store.ts recordLinkRead, followReads; src/modules/products/links/roles.ts linkRoles
+    cf.app.enrichment.consumer -> cf.coreDb 'records the read on the link it read: read OK, and its stock' {
+      notes '''
+        Only after a fresh fetch: a stored page read again records nothing on the link. A failed fetch records the link as not read OK.
+
+        The product\'s `source_url` follows its pick, so a brand\'s link that read OK stays the page it reads.
+      '''
+    }
     // source: src/modules/enrichment/consume.ts processEnrichJob, gaveUpClear (the batch after the write-back)
     cf.app.enrichment.consumer -> cf.coreDb 'clears any give-up left from earlier tries' {
       notes '''
@@ -190,7 +228,7 @@ views {
       }
 
     try {
-      // source: src/modules/enrichment/request.ts requestEnrichment (queue.send)
+      // source: src/modules/enrichment/request.ts requestEnrichment, requestReread, claimAndSend (queue.send)
       cf.app.enrichment.request -[async]-> cf.enrichmentQueue 'sends EnrichJob'
     }
     catch 'the send fails, or the Worker dies first' {
@@ -202,9 +240,13 @@ views {
           **No age or try ceiling on `pending`.** A product the consumer cannot finish (the page budget is spent, or the dead-letter mark throws) is sent again every hour, and each firing\'s report counts it, until the consumer runs. Then a failure past the first day goes straight to Gave up.
         '''
       }
-      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/lib/sql/queue-batch.ts redispatchEach
+      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/lib/sql/queue-batch.ts redispatchEach; src/modules/enrichment/consume.ts reusableSnapshot, fetchedSinceAdded, extractStored
       cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends them again' {
-        notes 'Safe to repeat: the consumer works only a `pending` product, and reuses a page stored in the last hour or not yet read.'
+        notes '''
+          Safe to repeat: the consumer works only a `pending` product, and reuses a page stored in the last hour or not yet read.
+
+          A re-read of a new link is found the same way. Its re-send carries no `askedAt`, but no page stored before that link was added is reused, so the new link is fetched.
+        '''
       }
     }
     loop 'at least once: up to 3 retries' {
@@ -212,9 +254,9 @@ views {
       cf.enrichmentQueue -[async]-> cf.app.enrichment.consumer 'delivers EnrichJob'
       // source: src/modules/enrichment/consume.ts processEnrichJob
       cf.app.enrichment.consumer -> cf.coreDb 'reads the product, or stops'
-      // source: src/modules/enrichment/consume.ts extractPending, latestSnapshot, reusableSnapshot, REUSE_WINDOW_MS
+      // source: src/modules/enrichment/consume.ts extractPending, latestSnapshot, reusableSnapshot, fetchedSinceAdded, REUSE_WINDOW_MS
       cf.app.enrichment.consumer -> cf.mediaBucket 'reads the page stored in the last hour, or not yet read' {
-        notes 'A job a person asked for (a paste, a garment save or the Desk\'s Retry) carries `askedAt` and reads only a page stored since then, so its retries reuse its own fetch and nothing older. The sweep\'s re-send carries none, so it takes the last hour\'s page or one not yet read.'
+        notes 'A job a person asked for (a paste, a garment save or the Desk\'s Retry) carries `askedAt` and reads only a page stored since then, so its retries reuse its own fetch and nothing older. The sweep\'s re-send carries none, so it takes the last hour\'s page or one not yet read. Either way, never a page stored before the link it reads was added.'
       }
     }
     opt 'every retry failed' {
@@ -236,6 +278,8 @@ views {
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'claims failed products back to pending' {
         notes '''
           A claim, not just a send: the consumer ignores a product that is not `pending`. Hourly inside the product\'s first day, while it has fewer than 6 tries: a dead letter counts 4 (one for each delivery), a failed fetch or an unreadable answer 1. Past the cap it waits out its day `failed`.
+
+          A failed fetch recorded its link as not read, so the retry reads the link the product now picks, another one when it has one that has not failed.
 
           The closet\'s link line says "retrying" by the same rule.
         '''

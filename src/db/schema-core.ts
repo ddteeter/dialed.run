@@ -938,9 +938,10 @@ export const productCodes = /*#__PURE__*/ sqliteTable(
  * eval's source of hard cases. Shop data with no user id, KEPT (owner,
  * call 3). Additive.
  *
- * `product_id` is the product it matched, or the one made for it; null on
- * a read that matched nothing, which makes no product. `facts` and
- * `candidates` are JSON.
+ * `product_id` is the product it matched; null when nothing matched,
+ * since a save logs before it creates (the made product has the row's
+ * brand and the facts' name). For `name_taken`, the product a brand's
+ * page would have renamed. `facts` and `candidates` are JSON.
  */
 export const productMatchDecisions = /*#__PURE__*/ sqliteTable(
   "product_match_decisions",
