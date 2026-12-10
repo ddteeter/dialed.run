@@ -65,7 +65,7 @@ export const apiTokensQuery = createServerFn({ method: "GET" }).handler(
  * notice goes (D-113), and the proof Delete account takes.
  */
 export const createApiTokenFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => apiTokenCreateInput.parse(data))
+  .validator((data: unknown) => apiTokenCreateInput().parse(data))
   .handler(async ({ data }) => {
     const userId = await verifiedUserId();
     const { signedInAt } = await requireSignedInSince();
@@ -93,7 +93,7 @@ export const createApiTokenFn = createServerFn({ method: "POST" })
  * the list is.
  */
 export const revokeApiTokenFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => apiTokenIdInput.parse(data))
+  .validator((data: unknown) => apiTokenIdInput().parse(data))
   .handler(async ({ data }) =>
     revokeApiToken(
       primaryCoreDb(),

@@ -2,7 +2,8 @@
  * A read token's own words (design 346 §Tokens): what a runner names it,
  * what it may read, when it stops, and how many a runner may hold. Here,
  * not in `modules/auth`, so Settings' form reads the same rules the
- * server parses with.
+ * server parses with. Its schemas are built on call, never cached, as the
+ * account forms' are (design 363, #570).
  */
 import { z } from "zod";
 
@@ -58,15 +59,19 @@ export const API_TOKENS_MADE_PER_DAY = 10;
  * an account that has one. `idempotencyKey` is law 8b's, minted when the
  * sheet opens.
  */
-export const apiTokenCreateInput = z.object({
-  name: z.string().trim().min(1).max(API_TOKEN_NAME_MAX),
-  scope: z.enum(apiTokenScopes).default("everything"),
-  expiresOn: z.iso.date().optional(),
-  currentPassword: accountDeletionInput.shape.currentPassword,
-  idempotencyKey: z.string().min(1).max(64),
-});
+export function apiTokenCreateInput() {
+  return z.object({
+    name: z.string().trim().min(1).max(API_TOKEN_NAME_MAX),
+    scope: z.enum(apiTokenScopes).default("everything"),
+    expiresOn: z.iso.date().optional(),
+    currentPassword: accountDeletionInput().shape.currentPassword,
+    idempotencyKey: z.string().min(1).max(64),
+  });
+}
 
 /**
 One token, by id: Revoke's input.
 */
-export const apiTokenIdInput = z.object({ tokenId: z.string().min(1).max(64) });
+export function apiTokenIdInput() {
+  return z.object({ tokenId: z.string().min(1).max(64) });
+}
