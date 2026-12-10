@@ -25,15 +25,13 @@ the top-left tile (#1736).
 ## Approach
 
 **1. Width-aware types.** Every NAV row's 620 and 1040 columns are `swap`,
-`panel` or `cut`, and a row is `cut` at width exactly when it is `cut` at
-390. That holds for all 26 rows, and a test reads it out of `motion.js`.
+`panel` or `cut`, and a row is `cut` at width exactly when it is `cut` at 390. That holds for all 26 rows, and a test reads it out of `motion.js`.
 So at width (`BREAKPOINT.wide`, 720 and up) the resolver answers:
 
 - `cut` where the phone answers `cut` or nothing;
 - `swap` for every other edge, with no `nav-back`, since swap is symmetric.
 
-`panel` at width plays as `swap`. **Guess, pending Design (the next item
-number):** R54·168.1 and R56·245 withdrew the centred panels at width, so
+`panel` at width plays as `swap`. **Guess, pending Design 432 (#1751):** R54·168.1 and R56·245 withdrew the centred panels at width, so
 notifications, the Call, onboarding and A1 now render in the same centred
 column as everything else. NAV's own reason for `swap` ("detail is a
 reflow in the column") then applies to them too. `nav-panel` has no CSS,
@@ -48,7 +46,7 @@ rules out.
   the server. `router.tsx` keeps a single reference.
 
 **2. #1736: reproduce first.** Record a slowed group switch frame by frame
-before choosing a fix. Suspects: `useIsRowFull` reads the *new* count
+before choosing a fix. Suspects: `useIsRowFull` reads the _new_ count
 while the old tiles are still held (the Add tile changes shape
 mid-collapse); the closet's loader re-runs on every search change; the
 hook's FLIP baseline. The fix and its test follow from what the frames
@@ -80,9 +78,9 @@ show. If the cause is not in the hook, its doc comment says so.
 ## Issues
 
 - Closes: #1739, #1738, #1736. #1737 is Design 430, not built here.
-- Opens: none yet.
+- Opens: #1751 (Design 432, `panel` at width), filed by coordinator-30.
 
 ## Open questions
 
 - Design: at width, do the NAV rows marked `panel` play `swap`, now that
-  the panels are withdrawn? Building that guess; sent to coordinator-30.
+  the panels are withdrawn? Design 432, #1751. Building that guess.

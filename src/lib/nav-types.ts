@@ -102,10 +102,9 @@ const TABS = ["/feed", "/closet", "/call", "/feed/me"] as const;
  * Every edge this app can produce, at 390. **First match wins**, so the
  * specific rows come before the general ones.
  *
- * NAV's 620 and 1040 columns are `swap`/`panel` against the Desktop
- * Contract's panes and panels, which do not exist yet — task 115 creates
- * those layouts and inherits those columns. `panel` has no router-level
- * instance at 390 either: its two phone rows are *Garment detail → Retire
+ * NAV's 620 and 1040 columns are not rows here: they follow from these.
+ * `viewTransitionTypes` says how, and why (#1739). `panel` has no
+ * router-level instance at 390 either: its two phone rows are *Garment detail → Retire
  * / delete confirm*, which NAV itself marks "not yet built", and *Anywhere
  * → Report / block*, which is already `ReportSheet` — and `panel` is
  * defined as "same physics as Sheet / drawer", so that row is built, just
@@ -373,17 +372,45 @@ export function navTypeFor(
 }
 
 /**
+ * Which of NAV's columns the window is in: `phone` is the 390 column,
+ * below `BREAKPOINT.wide`; `wide` is the 620 and 1040 columns, from it up.
+ * The two wide columns are one here because they answer alike (below).
+ */
+export type NavWidth = "phone" | "wide";
+
+/**
  * The view-transition type names this edge activates, or `undefined` for no
  * transition at all.
  *
  * `undefined` rather than TanStack's `false`: "no transition" is a fact
  * about the edge, and `false` is how one framework spells it. The spelling
  * is applied once, at the boundary below.
+ *
+ * **At width every edge that moves is a `swap`** (#1739). Every NAV row's
+ * 620 and 1040 columns are `swap`, `panel` or `cut`, and a row is `cut` at
+ * width exactly when it is `cut` at 390. `test/lib/nav-types.test.ts`
+ * reads both facts out of `design/motion.js`. So the rows above are enough:
+ * whatever they type as a move becomes `swap`, and what they leave still
+ * stays still. Before this, a laptop played the phone's push. The new page
+ * started 8px to the right and slid back, which the owner saw as the left
+ * edge jumping (#1738), and there was no fade.
+ *
+ * `panel` at width plays as `swap`. **A guess, pending Design 432 (#1751):**
+ * R54·168.1 and R56·245 withdrew the centred panels at width, so the
+ * screens NAV drew as panels (notifications, the Call, onboarding, A1) now
+ * render in the one centred column, which is NAV's own reason for `swap`
+ * ("detail is a reflow in the column"). `nav-panel` has no rules in
+ * `ui/motion.css`, so typing it would play the browser's default
+ * full-page crossfade, which the NEVER list forbids.
+ *
+ * No `nav-back` at width: swap is symmetric ("neither screen is forward"),
+ * and `motion.css` gives it no reverse.
  */
 export function viewTransitionTypes(
   from: string | undefined,
   to: string,
   isBack: boolean,
+  width: NavWidth,
   // Mutable, because that is the shape TanStack's `ViewTransitionOptions`
   // declares and it hands the array straight to `startViewTransition`.
 ): string[] | undefined {
@@ -393,6 +420,7 @@ export function viewTransitionTypes(
   // up twice left an optional chain that could never be taken.
   const row = rowFor(from, to, isBack);
   if (row === undefined || row.type === "cut") return undefined;
+  if (width === "wide") return ["nav-swap"];
 
   return (row.reversed ?? false) === isBack
     ? [`nav-${row.type}`]
@@ -424,18 +452,21 @@ interface NavLocation {
  * is answered before the history indexes are compared rather than by
  * inventing an index to compare against.
  */
-export function viewTransitionTypesFor({
-  fromLocation,
-  toLocation,
-}: {
+export interface NavChange {
   readonly fromLocation?: NavLocation | undefined;
   readonly toLocation: NavLocation;
-}): string[] | false {
+}
+
+export function viewTransitionTypesFor(
+  { fromLocation, toLocation }: NavChange,
+  width: NavWidth,
+): string[] | false {
   return fromLocation === undefined
     ? false
     : (viewTransitionTypes(
         fromLocation.pathname,
         toLocation.pathname,
         toLocation.state.__TSR_index < fromLocation.state.__TSR_index,
+        width,
       ) ?? false);
 }
