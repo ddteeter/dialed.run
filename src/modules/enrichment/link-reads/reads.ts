@@ -169,6 +169,7 @@ async function claimRead(
         createdAt: now,
         tries: sql`NULL`,
         snapshotR2Key: sql`NULL`,
+        landedUrl: sql`NULL`,
       },
     );
     return wasClaimed ? existing.id : undefined;

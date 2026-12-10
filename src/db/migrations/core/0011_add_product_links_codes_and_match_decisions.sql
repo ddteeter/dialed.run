@@ -186,3 +186,19 @@ FROM (
   )
 ) AS `seed`
 JOIN `brands` ON `brands`.`normalized` = `seed`.`normalized`;
+--> statement-breakpoint
+ALTER TABLE `link_reads` ADD `landed_url` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `name_corrected_at` integer;--> statement-breakpoint
+-- Design 364 section 3. A name the Desk already corrected keeps its lock:
+-- when its last applied name correction was decided, or filed if no
+-- decision time was kept.
+UPDATE `products` SET `name_corrected_at` = (
+  SELECT max(coalesce(`decided_at`, `created_at`)) FROM `product_corrections`
+  WHERE `product_corrections`.`product_id` = `products`.`id`
+    AND `field` = 'name' AND `status` = 'applied'
+)
+WHERE EXISTS (
+  SELECT 1 FROM `product_corrections`
+  WHERE `product_corrections`.`product_id` = `products`.`id`
+    AND `field` = 'name' AND `status` = 'applied'
+);

@@ -11,9 +11,10 @@ import { matchProduct, type MatchDeps } from "./decide";
  */
 export interface PageRead {
   /**
-   * The page's landed address, or undefined when it is not known (a read
-   * resumed from its stored page): an unknown landing is no brand's page,
-   * so only its GTINs are trusted and its brand is the one it names.
+   * The page's landed address, or undefined when it is not known (a page
+   * stored before its read kept the landing): an unknown landing is no
+   * brand's page, so only its GTINs are trusted and its brand is the one
+   * it names.
    */
   landed: string | undefined;
   extracted: ExtractedProduct;

@@ -380,7 +380,11 @@ export async function applyCorrection({
       normalizeIdentity(key.value),
     ));
   if (isTaken) return { outcome: "name_taken" };
-  const patch = productPatch(key.field, key.value);
+  // A name the Desk applied is locked on the product (design 364 §3): a
+  // brand's page does not rename it after, however the correction fares.
+  const patch = isName
+    ? { ...productPatch(key.field, key.value), nameCorrectedAt: nowSeconds() }
+    : productPatch(key.field, key.value);
   const named = isName ? key.value : product.name;
   const db = primaryCoreDb();
   // Held to a runner still waiting on the value as the batch runs: a

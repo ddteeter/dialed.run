@@ -1043,6 +1043,8 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "applied" });
     const applied = await productRow(productId);
     expect(applied.weight).toBe("light");
+    // Only a name is locked against the brand's page (design 364 §3).
+    expect(applied.nameCorrectedAt).toBe(NOTHING);
     for (const who of [ada, bo]) {
       const [row] = await rowsOf(who.userId);
       expect(row).toMatchObject({
@@ -1080,6 +1082,7 @@ describe("Apply (R48·130)", () => {
     const { productId } = await product();
     const ada = await owner(productId);
     await file(ada, productId, "name", "AFO Mid Layer");
+    const before = nowSeconds();
     await applyCorrection({
       actorId: "op",
       key: { productId, field: "name", value: "AFO Mid Layer" },
@@ -1087,6 +1090,9 @@ describe("Apply (R48·130)", () => {
     const row = await productRow(productId);
     expect(row.name).toBe("AFO Mid Layer");
     expect(row.normalizedName).toBe("afo mid layer");
+    // Locked against the brand's page, on the product (design 364 §3).
+    expect(row.nameCorrectedAt).toBeGreaterThanOrEqual(before);
+    expect(row.nameCorrectedAt).toBeLessThanOrEqual(nowSeconds());
     const [bell] = await bellOf(ada.userId);
     expect(bell?.body).toBe("We fixed the name on AFO Mid Layer. Thanks.");
   });
@@ -1104,6 +1110,7 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "name_taken" });
     const kept = await productRow(productId);
     expect(kept.name).toBe("AFO Middle Layer");
+    expect(kept.nameCorrectedAt).toBe(NOTHING);
     const rows = await rowsOf(ada.userId);
     expect(rows[0]?.status).toBe("waiting");
     expect(await bellOf(ada.userId)).toHaveLength(0);

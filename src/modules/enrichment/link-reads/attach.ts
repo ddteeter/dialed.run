@@ -30,9 +30,10 @@ type ReadRow = typeof linkReads.$inferSelect;
  *
  * **Where the page landed decides what it may say for the brand** (design
  * 364 §3–4): only a landing on the brand's list names the product or maps
- * its style numbers; its GTINs are mapped from any page. `landed` is
- * undefined when the landing is not known (a save, a redelivery, a page
- * read back from R2: it is not kept), and an unknown landing is no
+ * its style numbers; its GTINs are mapped from any page. The landing is
+ * the read's own (`landed_url`, design 364 §4), so a save, a redelivery
+ * and a page read back from R2 know it as a fresh fetch does. A read
+ * finished before it was kept has none, and an unknown landing is no
  * brand's page, so a retailer a brand's link redirected to never names
  * the product or vouches for a code.
  *
@@ -44,10 +45,10 @@ export async function applyReadTo(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
-  landed: string | undefined,
 ): Promise<void> {
   const rung = read.rung ?? "none";
   const extracted = storedExtraction(read.extracted);
+  const landed = read.landedUrl ?? undefined;
   await applyExtraction(db, productId, extracted, rung);
   // The brand's own page names the product (design 364 §3).
   if (landed !== undefined) {
@@ -115,7 +116,6 @@ export async function applyIfOwed(
   db: PrimaryCoreDb,
   read: ReadRow,
   now: number,
-  landed: string | undefined,
 ): Promise<void> {
   const { productId, snapshotR2Key } = read;
   if (
@@ -124,7 +124,7 @@ export async function applyIfOwed(
     !isWithinDeadline(read.claimedAt, now)
   )
     return;
-  await applyUnlessRecorded(db, read, productId, landed);
+  await applyUnlessRecorded(db, read, productId);
   // The pieces saved while it ran take what has no default (390.2).
   await fillPiecesSavedSince(db, productId, read.claimedAt ?? read.createdAt);
 }
@@ -144,7 +144,6 @@ async function applyUnlessRecorded(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
-  landed: string | undefined,
 ): Promise<"applied" | "none"> {
   // `IS`, not `=`, so a read with no page needs no branch of its own: a
   // snapshot's key is never null, so `IS NULL` finds nothing and the read
@@ -161,7 +160,7 @@ async function applyUnlessRecorded(
   );
   if (recorded !== undefined) return "applied";
   if (!(await isReadsPick(db, productId, read.url))) return "none";
-  await applyReadTo(db, read, productId, landed);
+  await applyReadTo(db, read, productId);
   return "applied";
 }
 
@@ -202,6 +201,6 @@ export async function useReadOnSave(
   if (latest.status === "pending") {
     return latest.productId === productId ? "waiting" : "none";
   }
-  // A save does not know where the read's page landed.
-  return applyUnlessRecorded(db, latest, productId, undefined);
+  // The read's row says where its page landed (design 364 §4).
+  return applyUnlessRecorded(db, latest, productId);
 }

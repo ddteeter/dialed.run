@@ -1,10 +1,9 @@
-import { and, eq, exists, ne, not, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, ne, not, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { PrimaryCoreDb } from "../../../env";
 import {
   brands,
-  productCorrections,
   productMatchDecisions,
   products,
 } from "../../../db/schema-core";
@@ -12,7 +11,6 @@ import { domainOf } from "../../../lib/domain";
 import { newUlid } from "../../../lib/ids";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { nowSeconds } from "../../../lib/now";
-import { qualified } from "../../../lib/sql/qualified";
 import { brandDomainsOf, isBrandDomain } from "../links";
 import { cleanName } from "./names";
 
@@ -54,7 +52,9 @@ export async function takeBrandName(
   const freeToName = and(
     eq(products.id, productId),
     not(nameTakenBy(db, product.brandId, identity)),
-    not(nameCorrected(db)),
+    // A name a person corrected on the Desk (R48·130), which a page does
+    // not undo: the lock is on the product, which outlives the correction.
+    isNull(products.nameCorrectedAt),
   );
   const [renamed] = await db
     .update(products)
@@ -80,24 +80,6 @@ function nameTakenBy(db: PrimaryCoreDb, brandId: string, identity: string) {
       .select({ one: sql`1` })
       .from(other)
       .where(named),
-  );
-}
-
-/**
-A name a person corrected on the Desk (R48·130), which a page does not undo.
-*/
-function nameCorrected(db: PrimaryCoreDb) {
-  const thisProduct = qualified(products, products.id);
-  const corrected = and(
-    eq(productCorrections.productId, thisProduct),
-    eq(productCorrections.field, "name"),
-    eq(productCorrections.status, "applied"),
-  );
-  return exists(
-    db
-      .select({ one: sql`1` })
-      .from(productCorrections)
-      .where(corrected),
   );
 }
 

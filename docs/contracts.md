@@ -226,6 +226,9 @@ extracted          text          -- NULLABLE JSON, written only by 107's
                                  -- how "never overwrite a human edit" is
                                  -- decided without a per-column flag
 extraction_status  text          -- enum: none | pending | done | failed
+name_corrected_at  int           -- NULLABLE; when the Desk applied a name
+                                 -- correction: a brand's page no longer
+                                 -- renames it (design 364 §3)
 status             text          -- 'active' | 'hidden' (106 moderation —
                                  -- product names are UGC, D-26)
 created_by         text FK -> users
@@ -314,6 +317,9 @@ status           text     -- enum: pending | done | failed
 extracted        text     -- NULLABLE JSON (extractedProductSchema)
 rung             text     -- NULLABLE; as product_snapshots.rung
 snapshot_r2_key  text     -- NULLABLE; the page, under link-reads/{id}/
+landed_url       text     -- NULLABLE; where that page's fetch landed, which
+                          -- says whether it was the brand's (design 364 §4);
+                          -- null for one stored before it was kept: no brand's
 product_id       text     -- NULLABLE; the product a save named. Set once:
                           -- a later paste of the link fills from it
 claimed_at       int      -- NULLABLE; starts the two-minute deadline (390.3)

@@ -748,6 +748,11 @@ export const products = /*#__PURE__*/ sqliteTable(
     // is waiting to be listed. Both are cleared on success and on listing.
     extractionError: text("extraction_error"),
     extractionTries: integer("extraction_tries"),
+    // When the Desk applied a name correction (R48·130): a brand's page
+    // does not rename the product after it (design 364 §3). On the row, not
+    // read from the correction, which the filer's account deletion purges.
+    // Additive.
+    nameCorrectedAt: integer("name_corrected_at"),
     status: text("status", { enum: ["active", "hidden"] })
       .notNull()
       .default("active"),
@@ -842,6 +847,10 @@ export const linkReads = /*#__PURE__*/ sqliteTable(
       enum: ["jsonld", "shopify", "og", "text", "llm", "none"],
     }),
     snapshotR2Key: text("snapshot_r2_key"),
+    // Where the fetch landed (design 364 §4): whether the page was the
+    // brand's own decides which codes are trusted and whether it names the
+    // product, on a save or a resumed read as on a fresh one. Additive.
+    landedUrl: text("landed_url"),
     productId: text("product_id"),
     claimedAt: integer("claimed_at"),
     tries: integer("tries"),

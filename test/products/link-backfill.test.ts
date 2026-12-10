@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
-import { products, productLinks } from "../../src/db/schema-core";
+import {
+  productCorrections,
+  products,
+  productLinks,
+} from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { domainOf } from "../../src/lib/domain";
 import { newUlid } from "../../src/lib/ids";
@@ -20,13 +24,13 @@ const migrations: Record<string, string> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-function backfillStatement(): string {
+function backfillStatement(
+  marker = "INSERT OR IGNORE INTO `product_links` (`id`",
+): string {
   const [sql] = Object.values(migrations);
   const statement = String(sql)
     .split("--> statement-breakpoint")
-    .find((part) =>
-      part.includes("INSERT OR IGNORE INTO `product_links` (`id`"),
-    );
+    .find((part) => part.includes(marker));
   if (statement === undefined) throw new Error("no backfill statement");
   return statement;
 }
@@ -94,5 +98,83 @@ describe("the product_links backfill", () => {
       .from(productLinks)
       .where(eq(productLinks.productId, id));
     expect(rows).toEqual([]);
+  });
+});
+
+async function productNamed(name: string): Promise<string> {
+  const id = newUlid();
+  await drizzle(env.DIALED_CORE)
+    .insert(products)
+    .values({
+      id,
+      brandId: "b",
+      name,
+      normalizedName: `${name.toLowerCase()} ${id}`,
+      createdBy: "u",
+      createdAt: 1,
+    });
+  return id;
+}
+
+async function correction(
+  productId: string,
+  field: "name" | "weight",
+  status: "applied" | "waiting" | "declined",
+  createdAt: number,
+  decidedAt?: number,
+): Promise<void> {
+  await drizzle(env.DIALED_CORE).insert(productCorrections).values({
+    id: newUlid(),
+    userId: newUlid(),
+    garmentId: newUlid(),
+    productId,
+    field,
+    value: "x",
+    status,
+    idempotencyKey: newUlid(),
+    createdAt,
+    decidedAt,
+  });
+}
+
+async function lockOf(productId: string) {
+  const [row] = await drizzle(env.DIALED_CORE)
+    .select({ at: products.nameCorrectedAt })
+    .from(products)
+    .where(eq(products.id, productId));
+  return row?.at;
+}
+
+/**
+ * The same migration locked every name the Desk had already corrected
+ * (design 364 §3): `name_corrected_at` is when its last applied name
+ * correction was decided, or filed where no decision time was kept.
+ */
+describe("the name_corrected_at backfill", () => {
+  it("takes the newest applied name correction's decision, or its filing without one", async () => {
+    const decided = await productNamed("Decided");
+    await correction(decided, "name", "applied", 100, 500);
+    await correction(decided, "name", "applied", 300, 400);
+    const undecided = await productNamed("Undecided");
+    await correction(undecided, "name", "applied", 700);
+    await correction(undecided, "name", "applied", 200, 600);
+    await env.DIALED_CORE.prepare(
+      backfillStatement("SET `name_corrected_at`"),
+    ).run();
+    expect(await lockOf(decided)).toBe(500);
+    expect(await lockOf(undecided)).toBe(700);
+  });
+
+  it("leaves a product unlocked with only another field's, or no applied, name correction", async () => {
+    const other = await productNamed("Other");
+    await correction(other, "weight", "applied", 100, 200);
+    await correction(other, "name", "waiting", 300);
+    await correction(other, "name", "declined", 400, 500);
+    const none = await productNamed("None");
+    await env.DIALED_CORE.prepare(
+      backfillStatement("SET `name_corrected_at`"),
+    ).run();
+    expect(await lockOf(other)).toBeNull();
+    expect(await lockOf(none)).toBeNull();
   });
 });

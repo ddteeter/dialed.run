@@ -112,8 +112,23 @@ describe("takeBrandName (design 364 §3)", () => {
   it("keeps a name a person corrected on the Desk, and logs nothing", async () => {
     const { brand, domain, ids } = await brandAt("Rover T");
     const [id = ""] = ids;
+    await db()
+      .update(products)
+      .set({ nameCorrectedAt: 1 })
+      .where(eq(products.id, id));
+    expect(
+      await takeBrandName(db(), id, `https://${domain}/rover`, "Rover Tee"),
+    ).toBe("kept");
+    expect(await nameOf(id)).toMatchObject({ name: "Rover T" });
+    expect(await logOf(brand.id)).toEqual([]);
+  });
+
+  it("keeps the lock once the correction is purged with its filer's account", async () => {
+    const { brand, domain, ids } = await brandAt("Rover T");
+    const [id = ""] = ids;
+    const correctionId = newUlid();
     await db().insert(productCorrections).values({
-      id: newUlid(),
+      id: correctionId,
       userId: newUlid(),
       garmentId: newUlid(),
       productId: id,
@@ -123,6 +138,13 @@ describe("takeBrandName (design 364 §3)", () => {
       idempotencyKey: newUlid(),
       createdAt: 1,
     });
+    await db()
+      .update(products)
+      .set({ nameCorrectedAt: 1 })
+      .where(eq(products.id, id));
+    await db()
+      .delete(productCorrections)
+      .where(eq(productCorrections.id, correctionId));
     expect(
       await takeBrandName(db(), id, `https://${domain}/rover`, "Rover Tee"),
     ).toBe("kept");
@@ -130,12 +152,13 @@ describe("takeBrandName (design 364 §3)", () => {
     expect(await logOf(brand.id)).toEqual([]);
   });
 
-  it("renames despite a correction to another field, or one still waiting", async () => {
+  it("renames whatever correction rows say: the lock is the product's own column", async () => {
     const { domain, ids } = await brandAt("Rover T");
     const [id = ""] = ids;
     for (const [field, status] of [
       ["weight", "applied"],
       ["name", "waiting"],
+      ["name", "applied"],
     ] as const) {
       await db().insert(productCorrections).values({
         id: newUlid(),

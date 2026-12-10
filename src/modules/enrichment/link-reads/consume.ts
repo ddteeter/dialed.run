@@ -25,9 +25,10 @@ interface Page {
   html: string;
   url: string;
   /**
-   * Where the fetch landed, or undefined for a page read back from R2,
-   * whose landing is not kept: an unknown landing is no brand's page
-   * (`matchPage`, `applyReadTo`).
+   * Where the fetch landed, kept on the row with the page (design 364
+   * §4), so a page read back from R2 knows it too. Undefined for a page
+   * stored before the landing was kept: an unknown landing is no brand's
+   * page (`matchPage`, `applyReadTo`).
    */
   landed: string | undefined;
   /**
@@ -71,8 +72,7 @@ export async function processReadJob(
   );
   if (row?.status === "done") {
     // A redelivery: the apply after `done` threw, or this is a duplicate.
-    // Its landing is not kept, so it is no brand's page.
-    await applyIfOwed(deps.db, row, nowSeconds(), undefined);
+    await applyIfOwed(deps.db, row, nowSeconds());
     return;
   }
   if (row?.status !== "pending") return;
@@ -107,7 +107,12 @@ async function pageFor(
   if (row.snapshotR2Key !== null) {
     const html = await readSnapshot(row.snapshotR2Key);
     if (html !== undefined) {
-      return { html, url: row.url, landed: undefined, key: row.snapshotR2Key };
+      return {
+        html,
+        url: row.url,
+        landed: row.landedUrl ?? undefined,
+        key: row.snapshotR2Key,
+      };
     }
   }
   return (await canSpendPageFetch(deps.db))
@@ -133,7 +138,9 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    .set({ snapshotR2Key: key })
+    // Where it landed, with the page, so a try that reads it back knows
+    // whether it was the brand's (design 364 §4).
+    .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
   return {
     html: page.html,
@@ -174,6 +181,8 @@ async function finishRead(
       status: "done",
       extracted: JSON.stringify(validExtracted(result.extracted)),
       snapshotR2Key: page.key,
+      // With its own page's landing, as the page's key is.
+      landedUrl: page.landed,
       rung,
       tries: sql`NULL`,
       // A save's naming since the row was read stays: it is the runner's.
@@ -185,7 +194,7 @@ async function finishRead(
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")))
     .returning();
   if (done !== undefined) {
-    await applyIfOwed(deps.db, done, nowSeconds(), page.landed);
+    await applyIfOwed(deps.db, done, nowSeconds());
   }
 }
 
