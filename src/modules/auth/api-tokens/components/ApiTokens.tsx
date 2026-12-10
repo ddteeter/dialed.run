@@ -13,6 +13,7 @@ import {
   ConfirmSheet,
   Dotted,
   FormStatus,
+  focusOnMount,
   Mono,
   SECONDARY_PILL,
   useControlAction,
@@ -193,7 +194,9 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
             close();
             setSaid(revokedSentence(open.token.name, open.isFromEmail));
             // The row and its Revoke are gone: the list takes the focus.
-            listRef.current?.focus();
+            // The ref is empty only once the page has gone, and ui's
+            // focusOnMount already skips that case.
+            focusOnMount(listRef.current);
           }}
           onClose={close}
         />

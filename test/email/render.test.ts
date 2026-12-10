@@ -988,6 +988,25 @@ describe("renderEmail", () => {
     }
   });
 
+  it("sets an email's lines one to a line, with a break between each and none before the first", () => {
+    const made = renderEmail(
+      {
+        kind: "api_token_created",
+        tokenId: "t1",
+        name: "Build script",
+        scope: "everything",
+        createdAt: "Fri Jan 15, 08:00 UTC",
+      },
+      { origin: ORIGIN },
+    );
+    expect(made.html).toContain(
+      "<span>Name: Build script</span><span><br/>Reads: Everything</span><span><br/>Made: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
+    );
+    expect(made.text).toContain(
+      "nothing to do.\n\nName: Build script\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
+    );
+  });
+
   it("gives the reason line to the optional email only", () => {
     const verify = renderEmail(
       { kind: "verify_email", url: `${ORIGIN}/account/verify?token=t` },

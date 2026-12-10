@@ -71,6 +71,13 @@ describe("hasExpired and liveTokenCount", () => {
         NOW,
       ),
     ).toBe(2);
+    // More live than expired, so counting the expired ones would show.
+    expect(
+      liveTokenCount(
+        [token(), token({ expiresAt: NOW + 1 }), token({ expiresAt: NOW })],
+        NOW,
+      ),
+    ).toBe(2);
     expect(liveTokenCount([], NOW)).toBe(0);
   });
 });

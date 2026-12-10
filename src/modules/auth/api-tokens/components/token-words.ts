@@ -28,7 +28,7 @@ export function tokenDay(
  * has.
  */
 export function hasExpired(token: ApiTokenView, now: number): boolean {
-  return token.expiresAt !== undefined && now >= token.expiresAt;
+  return now >= (token.expiresAt ?? Infinity);
 }
 
 /**

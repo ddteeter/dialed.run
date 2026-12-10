@@ -27,6 +27,22 @@ const NO_ROWS = {
   tokens: [],
 };
 
+/**
+Each column of a sheet, by its file and name, with what it says it holds.
+*/
+function aboutsOf(sheet: {
+  readonly file: string;
+  readonly columns: readonly {
+    readonly name: string;
+    readonly about: string;
+  }[];
+}): { column: string; about: string }[] {
+  return sheet.columns.map(({ name, about }) => ({
+    column: `${sheet.file} ${name}`,
+    about,
+  }));
+}
+
 describe("buildSheets", () => {
   it("names what each sheet holds, and what its id column is for", () => {
     const sheets = buildSheets(NO_ROWS);
@@ -59,6 +75,23 @@ describe("buildSheets", () => {
     expect(sheets.termsSheet.about).toBe(
       "every version of the terms you accepted, oldest first.",
     );
+  });
+
+  it("says what every column of every sheet holds, in a sentence", () => {
+    const sheets = buildSheets(NO_ROWS);
+    const described = [
+      sheets.profileSheet,
+      sheets.runsSheet,
+      sheets.entriesSheet,
+      sheets.kitSheet,
+      sheets.garmentsSheet,
+      sheets.draftsSheet,
+      sheets.termsSheet,
+      sheets.tokensSheet,
+    ].flatMap((sheet) => aboutsOf(sheet));
+    for (const { column, about } of described) {
+      expect(about, column).toMatch(/\.$/u);
+    }
   });
 
   it("writes terms.csv from the acceptances it is handed (D-95)", () => {

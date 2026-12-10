@@ -101,11 +101,18 @@ async function replayed(
   userId: string,
   tokenId: string | undefined,
 ): Promise<ApiTokenCreated> {
-  if (tokenId === undefined) throw changedSinceLoaded();
+  // A key the batch found and this read does not reads `IS NULL`, which
+  // no row is, as ops' answeredRow reads it.
+  const none = sql`NULL`;
   const [token] = await db
     .select(VIEW_COLUMNS)
     .from(apiTokens)
-    .where(and(eq(apiTokens.userId, userId), eq(apiTokens.id, tokenId)))
+    .where(
+      and(
+        eq(apiTokens.userId, userId),
+        sql`${apiTokens.id} IS ${tokenId ?? none}`,
+      ),
+    )
     .limit(1);
   if (token === undefined) throw changedSinceLoaded();
   return { status: "replayed", token: viewOf(token) };

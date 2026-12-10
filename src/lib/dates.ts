@@ -302,7 +302,8 @@ const QUARTER_HOUR_S = 900;
 export function startOfDayAfter(day: string, timeZone?: string): number {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   const nextMidnightUtc = Date.UTC(year, month - 1, date + 1) / 1000;
-  const next = isoCalendarDay(nextMidnightUtc, "UTC");
+  // The day after `day`: with no zone, `isoCalendarDay` reads UTC.
+  const next = isoCalendarDay(nextMidnightUtc);
   let at = nextMidnightUtc - ZONE_REACH_S;
   while (isoCalendarDay(at, timeZone) < next) at += QUARTER_HOUR_S;
   return at;

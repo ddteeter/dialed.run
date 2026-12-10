@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { account } from "../../src/db/schema-auth";
 import {
   apiTokens,
+  idempotencyKeys,
   outbox,
   rateLimits,
   userProfiles,
 } from "../../src/db/schema-core";
+import { env } from "../../src/env";
 import { API_TOKENS_HELD_MAX } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
@@ -370,6 +372,46 @@ describe("createApiToken", () => {
     await expect(
       createApiToken(db, request, fx.effects, NOW),
     ).rejects.toStrictEqual(changedSinceLoaded());
+    await fx.settled();
+  });
+
+  it("refuses a press whose key the batch met but the read after it does not", async () => {
+    const fx = effectsFor(fakeMail());
+    const { userId } = await seedUser();
+    const request = press(userId);
+    // A copy of the press keys it just before the batch, and the key is
+    // gone again by the time the batch's miss reads it.
+    const copy = beforeNextWriteBatch(() =>
+      db.insert(idempotencyKeys).values({
+        userId,
+        kind: "api_token",
+        idempotencyKey: request.idempotencyKey,
+        targetId: newUlid(),
+        createdAt: NOW,
+      }),
+    );
+    const batch = vi.spyOn(env.DIALED_CORE, "batch");
+    const keyed = batch.getMockImplementation();
+    if (keyed === undefined) throw new Error("no batch hook");
+    // A guard that misses rolls the batch back by failing it, so the key
+    // goes in a finally: after the batch, whether it threw or not.
+    batch.mockImplementation(async (statements) => {
+      try {
+        return await keyed(statements);
+      } finally {
+        if (copy.fired()) {
+          await db
+            .delete(idempotencyKeys)
+            .where(eq(idempotencyKeys.userId, userId));
+        }
+      }
+    });
+
+    await expect(
+      createApiToken(db, request, fx.effects, NOW),
+    ).rejects.toStrictEqual(changedSinceLoaded());
+    expect(copy.fired()).toBe(true);
+    expect(await rowsOf(userId)).toStrictEqual([]);
     await fx.settled();
   });
 

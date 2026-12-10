@@ -4,10 +4,19 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import {
   API_TOKEN_NAME_MISSING,
@@ -16,20 +25,29 @@ import {
 import { currentPasswordLimited } from "../../src/lib/contracts";
 import { viewerClockLabel } from "../../src/lib/dates";
 import { nowSeconds } from "../../src/lib/now";
-import { SECONDARY_PILL } from "../../src/ui";
+import { INK_PILL, SECONDARY_PILL } from "../../src/ui";
 import {
   ApiTokens,
   TOKENS_WORDS,
   revokedSentence,
 } from "../../src/modules/auth/api-tokens/components/ApiTokens";
 import type { ApiTokensProps } from "../../src/modules/auth/api-tokens/components/ApiTokens";
-import { CREATE_WORDS } from "../../src/modules/auth/api-tokens/components/CreateTokenSheet";
+import {
+  CREATE_WORDS,
+  CreateTokenSheet,
+} from "../../src/modules/auth/api-tokens/components/CreateTokenSheet";
 import {
   COPIED_HOLD_MS,
   SHOWN_ONCE_WORDS,
 } from "../../src/modules/auth/api-tokens/components/ShownOnceSheet";
 import type { ApiTokenCreated } from "../../src/modules/auth/api-tokens/create";
 import type { ApiTokenView } from "../../src/modules/auth/api-tokens/view";
+import { carriedSince } from "../ui/carry-spy";
+
+vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
+  const { spyOnCarry } = await import("../ui/carry-spy");
+  return spyOnCarry(await importOriginal());
+});
 
 /**
  * Settings › Account › API tokens (Round 30 #6a–6e; Round 70 #411.1–.6;
@@ -92,6 +110,19 @@ async function page(over: Partial<ApiTokensProps> = {}) {
   };
 }
 
+/**
+The page's own status region, which says what a revoke did.
+*/
+function pageStatus(): Element | null {
+  return document.querySelector("[data-part='api-tokens'] > [role='status']");
+}
+
+function formOf(sheet: HTMLElement): HTMLFormElement {
+  const form = sheet.querySelector("form");
+  if (form === null) throw new Error("The sheet has no form.");
+  return form;
+}
+
 async function openCreate(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Create a token" }));
   return screen.getByRole("dialog", { name: "Create a token" });
@@ -122,6 +153,23 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     const create = screen.getByRole("button", { name: "Create a token" });
     expect(create.className).toBe(`target self-start px-5 ${SECONDARY_PILL}`);
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The status region says nothing until a revoke, and the list can take
+    // focus from script without joining the Tab order.
+    expect(pageStatus()).toBeEmptyDOMElement();
+    expect(document.querySelector("[data-part='api-tokens']")).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+  });
+
+  it("draws no expiry for a token that never expires, and no empty mono in its place", async () => {
+    await page({ tokens: [token()] });
+    const row = screen.getByRole("listitem");
+    expect(row).not.toHaveTextContent(/Expire/u);
+    expect(row).toHaveTextContent(/Made \w{3} \d+ · Used never/u);
+    const monos = [...row.querySelectorAll(".font-mono")];
+    expect(monos).not.toHaveLength(0);
+    expect(monos.filter((mono) => mono.textContent === "")).toEqual([]);
   });
 
   it("draws each token's name, Revoke, what it reads and its dates", async () => {
@@ -203,6 +251,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
       exact: false,
     });
     expect(hint).toHaveClass("text-small", "text-muted");
+    expect(hint.textContent).toBe(`${TOKENS_WORDS.behindOnTerms} Accept`);
     expect(within(hint).getByRole("link", { name: "Accept" })).toHaveAttribute(
       "href",
       "/account/terms",
@@ -369,6 +418,10 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     });
     expect(group).toHaveAttribute("data-state", "reauth");
     expect(group).toHaveTextContent(CREATE_WORDS.needsGoogle);
+    // A group the refusal's focus can land on, outside the Tab order, and
+    // described by its sentence.
+    expect(group).toHaveAttribute("tabindex", "-1");
+    expect(group).toHaveAccessibleDescription(CREATE_WORDS.needsGoogle);
     expect(
       within(group).getByRole("button", { name: "Continue with Google" }),
     ).toBeVisible();
@@ -386,6 +439,50 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     expect(
       screen.queryByRole("dialog", { name: "Copy your token" }),
     ).toBeNull();
+  });
+
+  it("carries the settings through a lapsed session (Au7)", async () => {
+    const { user } = await page();
+    carriedSince();
+    await openCreate(user);
+    expect(carriedSince()).toStrictEqual(["settings"]);
+  });
+
+  it("keeps the browser's own submit from leaving the page", async () => {
+    const { user } = await page();
+    const sheet = await openCreate(user);
+    const form = formOf(sheet);
+    const submit = createEvent.submit(form);
+    fireEvent(form, submit);
+    expect(submit.defaultPrevented).toBe(true);
+  });
+
+  it("says the token is made, in its own region, before it hands it on", async () => {
+    const made: ApiTokenCreated = {
+      status: "created",
+      token: token({ id: "01NEW", name: "Home sheet" }),
+      value: VALUE,
+    };
+    const onMade = vi.fn();
+    render(
+      <CreateTokenSheet
+        hasPassword={false}
+        create={() => Promise.resolve(made)}
+        reauth={undefined}
+        viewer={{ homeZone: "UTC" }}
+        onMade={onMade}
+        onClose={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup();
+    const sheet = screen.getByRole("dialog", { name: "Create a token" });
+    const status = formOf(sheet).querySelector(":scope > [role='status']");
+    expect(status).toBeEmptyDOMElement();
+    await fillAndCreate(user, sheet, "");
+    await waitFor(() => {
+      expect(onMade).toHaveBeenCalledWith(made);
+    });
+    expect(status?.textContent).toBe("Token made.");
   });
 
   it("opens Create again on the way back from Google", async () => {
@@ -407,6 +504,17 @@ async function shownOnce() {
 }
 
 describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
+  it("at rest offers Copy and Done as pills, and says nothing", async () => {
+    const { shown } = await shownOnce();
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    expect(copy).toHaveAttribute("data-state", "rest");
+    expect(copy.className).toBe(`target ${SECONDARY_PILL}`);
+    expect(within(shown).getByRole("button", { name: "Done" }).className).toBe(
+      `target ${INK_PILL}`,
+    );
+    expect(within(shown).getByRole("status")).toBeEmptyDOMElement();
+  });
+
   it("copies the token, holds [ Copied ] for two seconds and says so", async () => {
     const { user, shown } = await shownOnce();
     // userEvent's own clipboard, which `setup()` installs.
@@ -449,6 +557,72 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     );
   });
 
+  it("keeps a refused copy's words past the hold, even one that cut a copied hold short", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "copied");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS / 2);
+    });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "refused");
+    });
+    // Past the copied hold's end, and past a whole hold of its own: a
+    // refused copy waits for the next press.
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS + 100);
+    });
+    expect(copy).toHaveAttribute("data-state", "refused");
+    expect(copy).toHaveTextContent("Select it and copy");
+  });
+
+  it("says to copy it yourself even where the page has no selection to give", async () => {
+    const { user, shown } = await shownOnce();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+      new Error("denied"),
+    );
+    // A frame with no browsing context has no selection: `getSelection`
+    // answers null, parsed here rather than written.
+    vi.spyOn(globalThis, "getSelection").mockReturnValue(
+      z.null().parse(JSON.parse("null")),
+    );
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveTextContent("Select it and copy");
+    });
+  });
+
+  it("selects nothing when the sheet closed before the browser refused", async () => {
+    const { user, shown } = await shownOnce();
+    const refused = Promise.withResolvers<undefined>();
+    vi.spyOn(navigator.clipboard, "writeText").mockReturnValueOnce(
+      refused.promise,
+    );
+    const selection = globalThis.getSelection();
+    if (selection === null) throw new Error("The page has no selection.");
+    const selectAll = vi.spyOn(selection, "selectAllChildren");
+    await user.click(within(shown).getByRole("button", { name: "Copy" }));
+    await user.click(within(shown).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => {
+      refused.reject(new Error("denied"));
+      await new Promise<void>((settle) => {
+        globalThis.setTimeout(() => {
+          settle();
+        }, 0);
+      });
+    });
+    expect(selectAll).not.toHaveBeenCalled();
+  });
+
   it("closes only on Done, and the token leaves the page with it", async () => {
     const { user, shown } = await shownOnce();
     await user.keyboard("{Escape}");
@@ -471,9 +645,15 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(replay).toHaveTextContent(SHOWN_ONCE_WORDS.replayed);
     expect(replay).toHaveTextContent("Home sheet · SHARED ONLY");
     expect(replay).not.toHaveTextContent(VALUE);
-    await user.click(
-      within(replay).getByRole("button", { name: "Revoke and make another" }),
+    // Revoke and make another is the ink pill; Done the outline one.
+    const remake = within(replay).getByRole("button", {
+      name: "Revoke and make another",
+    });
+    expect(remake.className).toBe(`target ${INK_PILL}`);
+    expect(within(replay).getByRole("button", { name: "Done" }).className).toBe(
+      `target ${SECONDARY_PILL}`,
     );
+    await user.click(remake);
     await waitFor(() => {
       expect(revoke).toHaveBeenCalledWith({ data: { tokenId: "01OLD" } });
     });
@@ -537,9 +717,10 @@ describe("ApiTokens: Revoke (Round 30 #6e, #6f)", () => {
     });
     expect(revoke).toHaveBeenCalledWith({ data: { tokenId: "01TOKENA" } });
     expect(onChanged).toHaveBeenCalledOnce();
-    expect(
-      document.querySelector("[data-part='api-tokens'] > [role='status']"),
-    ).toHaveTextContent(revokedSentence("biglongrun build", false));
+    // From the row, not the email: no word about the password.
+    expect(pageStatus()?.textContent).toBe(
+      revokedSentence("biglongrun build", false),
+    );
     expect(document.querySelector("[data-part='api-tokens']")).toHaveFocus();
   });
 

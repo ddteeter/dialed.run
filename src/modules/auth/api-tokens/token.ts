@@ -15,7 +15,12 @@ const PREFIX = "drn_";
  */
 const PART = 43;
 
-const SHAPE = new RegExp(`^${PREFIX}[A-Za-z0-9_-]{${String(PART * 2)}}$`, "u");
+/**
+ * No `u` flag, as `usernameShape` has none: the class is pure ASCII and
+ * the pattern has no `.`, `\p{}` or `i`, so the flag changes no match,
+ * and an inert argument is a mutant no input can kill.
+ */
+const SHAPE = new RegExp(`^${PREFIX}[A-Za-z0-9_-]{${String(PART * 2)}}$`);
 
 function base64Url(bytes: Uint8Array): string {
   // 32 bytes are 44 base64 characters, the last of them padding.

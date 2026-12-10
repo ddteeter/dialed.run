@@ -102,6 +102,22 @@ describe("the operation table", () => {
         row.handle({ params: { a }, query: {} }),
       ).resolves.toStrictEqual({ answer: "not-found" });
     }
+    // A broken escape names nothing, even where the row would take the
+    // parameter missing: it is not dropped and read as absent.
+    const optional = operation({
+      id: "optional",
+      path: "/v1/optional/:a?",
+      scheme: "none",
+      params: z.strictObject({ a: z.string().optional() }),
+      query: z.strictObject({}),
+      run: () => "ran",
+    });
+    await expect(
+      optional.handle({ params: {}, query: {} }),
+    ).resolves.toStrictEqual({ answer: "body", body: "ran" });
+    await expect(
+      optional.handle({ params: { a: "%zz" }, query: {} }),
+    ).resolves.toStrictEqual({ answer: "not-found" });
     // A parameter the row does not declare, and one it declares missing.
     await expect(
       row.handle({ params: { a: "x", b: "y" }, query: {} }),
