@@ -32,6 +32,7 @@ import {
   isNull,
   lt,
   lte,
+  notExists,
   or,
   sql,
 } from "drizzle-orm";
@@ -52,7 +53,9 @@ import {
 } from "../../../db/schema-core";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { guarded } from "../../../lib/sql/batch-guard";
 import { qualified } from "../../../lib/sql/qualified";
+import { rowWhere } from "../../../lib/sql/row-where";
 
 import { hiddenNoticeTo } from "../notices";
 import { settleOpenReviews } from "../review";
@@ -130,12 +133,18 @@ export interface CopyrightHoldRecord {
 /**
  * The takedown's hide, as statements for its batch: the hold, and the
  * subject moved to `removed` from whatever it was.
+ *
+ * The hide is guarded (#1605): a Remove or the runner's own delete that
+ * lands between the takedown's read and this batch leaves nothing to
+ * hide, and then nothing here lands either — no hold over material
+ * already deleted, no audit row, no notice, no strike. The caller answers
+ * `already_removed` (`commit`'s `{ ok: false }`).
  */
 function copyrightHoldWrites(
   db: Db,
   record: CopyrightHoldRecord,
   now = nowSeconds(),
-): [BatchItem<"sqlite">, BatchItem<"sqlite">] {
+): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
   return [
     db.insert(copyrightHolds).values({
       id: newUlid(),
@@ -144,7 +153,11 @@ function copyrightHoldWrites(
       hiddenAt: now,
       purgeAt: now + COPYRIGHT_HOLD_SECONDS,
     }),
-    heldOutOfSight(db, record.subjectType, record.subjectId),
+    ...guarded(
+      db,
+      heldOutOfSight(db, record.subjectType, record.subjectId),
+      "held-subject",
+    ),
   ];
 }
 
@@ -157,28 +170,28 @@ function heldOutOfSight(
   db: Db,
   subjectType: HeldSubjectType,
   subjectId: string,
-): BatchItem<"sqlite"> {
+) {
   return hideWriters[subjectType](db, subjectId);
 }
 
 /**
 The subject's own column moved to `removed`, from whatever it was.
 */
-const hideWriters: Record<
-  HeldSubjectType,
-  (db: Db, subjectId: string) => BatchItem<"sqlite">
-> = {
-  entry: (db, subjectId) =>
+const hideWriters = {
+  entry: (db: Db, subjectId: string) =>
     db
       .update(outfitEntries)
       .set({ moderationStatus: "removed" })
       .where(eq(outfitEntries.id, subjectId)),
-  photo: (db, subjectId) =>
+  photo: (db: Db, subjectId: string) =>
     db
       .update(entryPhotos)
       .set({ screenStatus: heldPhotoStatus })
       .where(eq(entryPhotos.id, subjectId)),
-};
+} as const satisfies Record<
+  HeldSubjectType,
+  (db: Db, subjectId: string) => BatchItem<"sqlite">
+>;
 
 /**
  * A hold's statuses while it is live: the material is hidden, or its
@@ -258,7 +271,7 @@ export async function takeDownHoldOf(
   return {
     kind: "keep",
     statements: (actionId) => [
-      takenDownWrite(db, { ...subject, ownerId: target.ownerId }, actionId),
+      ...takenDownWrite(db, { ...subject, ownerId: target.ownerId }, actionId),
       heldOutOfSight(db, input.subjectType, input.subjectId),
       settleOpenReviews(
         db,
@@ -407,21 +420,43 @@ async function wasTakenDownHeld(
  * lands. No hold's end gives the subject back, and the sweep deletes it
  * once no live hold keeps its kit (`takenDownSubjectsDue`) — the next
  * sweep, for a take-down that landed after the last hold ended.
+ *
+ * Only while no row names the subject yet, and guarded (#1606): two
+ * decisions of one held subject both read `wasTakenDownHeld` before
+ * either writes, and a batch is one write transaction, so the second
+ * inserts nothing and its whole batch — audit row and notices with it —
+ * rolls back. The caller answers `already_removed`.
+ * `held_take_downs_subject` keys the check.
  */
 function takenDownWrite(
   db: Db,
   subject: KeptSubject & { readonly ownerId: string },
   actionId: string,
   now = nowSeconds(),
-): BatchItem<"sqlite"> {
-  return db.insert(heldTakeDowns).values({
-    actionId,
-    subjectType: subject.subjectType,
-    subjectId: subject.subjectId,
-    entryId: subject.entryId,
-    ownerId: subject.ownerId,
-    createdAt: now,
-  });
+) {
+  const named = and(
+    eq(heldTakeDowns.subjectType, subject.subjectType),
+    eq(heldTakeDowns.subjectId, subject.subjectId),
+  );
+  const firstOfIt = notExists(
+    db
+      .select({ one: sql`1` })
+      .from(heldTakeDowns)
+      .where(named),
+  );
+  const row = rowWhere(
+    heldTakeDowns,
+    {
+      actionId,
+      subjectType: subject.subjectType,
+      subjectId: subject.subjectId,
+      entryId: subject.entryId,
+      ownerId: subject.ownerId,
+      createdAt: now,
+    },
+    firstOfIt,
+  );
+  return guarded(db, db.insert(heldTakeDowns).select(row), "held-take-down");
 }
 
 /**

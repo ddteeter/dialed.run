@@ -542,8 +542,8 @@ function rethrow(error: unknown): never {
 /**
  * One take-down's batch: the audit row, the plan's statements, what a
  * quarantine keeps and what a Remove tells, then the bytes. A hold's
- * refusal of the delete goes to `whenHeld`; any other failure is passed
- * on (`passedOn`).
+ * refusal of the delete goes to `whenHeld`; a plan's guard that missed
+ * answers `already_removed`; any other failure is passed on (`passedOn`).
  */
 async function landTakeDown(
   db: PrimaryCoreDb,
@@ -574,7 +574,7 @@ async function landTakeDown(
     runId: target.runId,
   });
   try {
-    await commit(
+    const landed = await commit(
       db,
       [
         audit,
@@ -595,6 +595,10 @@ async function landTakeDown(
       ],
       report,
     );
+    // A guard in the plan missed (#1605, #1606): the subject went, or
+    // another take-down recorded it, between the read and this batch, so
+    // nothing was written.
+    if (!landed.ok) return "already_removed";
   } catch (error: unknown) {
     if (isHeldRefusal(error)) return whenHeld(error);
     await passedOn(

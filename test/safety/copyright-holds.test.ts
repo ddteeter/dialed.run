@@ -8,6 +8,7 @@ import {
   copyrightHolds,
   entryPhotos,
   heldTakeDowns,
+  moderationActions,
   notifications,
   outbox,
   outfitEntries,
@@ -1618,6 +1619,117 @@ describe("a hold that opens while a take-down is in flight (#1205)", () => {
 
     expect(await photoRow(photoId)).toBeUndefined();
     expect(await takenDown()).toStrictEqual([]);
+  });
+});
+
+/**
+The audit rows written for a subject, by action.
+*/
+async function actionsOn(subjectId: string) {
+  const rows = await core()
+    .select({ action: moderationActions.action })
+    .from(moderationActions)
+    .where(eq(moderationActions.subjectId, subjectId));
+  return rows.map((row) => row.action);
+}
+
+/**
+The bell rows a subject's author was sent about it.
+*/
+async function noticesAbout(subjectId: string) {
+  const rows = await core()
+    .select({ kind: notifications.kind })
+    .from(notifications)
+    .where(eq(notifications.subjectId, subjectId));
+  return rows.map((row) => row.kind);
+}
+
+describe("a subject that goes while its take-down is in flight (#1605, #1606)", () => {
+  it("opens no copyright hold over a photo a Remove deleted since the read", async () => {
+    const { photoId } = await posted();
+    const raced = racedBy(async () => {
+      await removeWith(core(), "photo", photoId);
+    });
+
+    const outcome = await moderateContent(
+      raced,
+      {
+        actorId: "desk",
+        action: "takedown",
+        subjectType: "photo",
+        subjectId: photoId,
+        reason: "copyright",
+        notice: "Acme Photo Co, ref 7",
+      },
+      quiet,
+    );
+
+    expect(outcome).toBe("already_removed");
+    expect(
+      await core()
+        .select()
+        .from(copyrightHolds)
+        .where(eq(copyrightHolds.subjectId, photoId)),
+    ).toStrictEqual([]);
+    expect(await actionsOn(photoId)).toStrictEqual(["remove"]);
+    expect(await noticesAbout(photoId)).toStrictEqual(["content_removed"]);
+  });
+
+  it("opens no copyright hold over a kit deleted since the read", async () => {
+    const { entryId } = await posted();
+    const raced = racedBy(async () => {
+      await removeWith(core(), "entry", entryId);
+    });
+
+    const outcome = await moderateContent(
+      raced,
+      {
+        actorId: "desk",
+        action: "takedown",
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "copyright",
+      },
+      quiet,
+    );
+
+    expect(outcome).toBe("already_removed");
+    expect(
+      await core()
+        .select()
+        .from(copyrightHolds)
+        .where(eq(copyrightHolds.subjectId, entryId)),
+    ).toStrictEqual([]);
+    expect(await actionsOn(entryId)).toStrictEqual(["remove"]);
+  });
+
+  it("records a held take-down once when two decisions race on it", async () => {
+    const { photoId, key } = await posted();
+    await takeDown("photo", photoId);
+    await core().delete(notifications);
+    const raced = racedBy(async () => {
+      expect(await removeWith(core(), "photo", photoId)).toBe("removed");
+    });
+
+    expect(await removeWith(raced, "photo", photoId)).toBe("already_removed");
+
+    expect(await takenDown()).toStrictEqual([
+      { subjectType: "photo", subjectId: photoId },
+    ]);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown", "remove"]);
+    expect(await noticesAbout(photoId)).toStrictEqual(["content_removed"]);
+    expect(await holdStatus(photoId)).toBe("hidden");
+    expect(await isStored(key)).toBe(true);
+  });
+
+  it("still records a take-down of a held kit beside its photo's", async () => {
+    const { entryId, photoId } = await posted();
+    await takeDown("photo", photoId);
+    await removeWith(core(), "photo", photoId);
+
+    expect(await removeWith(core(), "entry", entryId)).toBe("removed");
+
+    expect(await takenDown()).toHaveLength(2);
   });
 });
 
