@@ -15,6 +15,7 @@ export {
   dropProductLink,
   linkRolesOf,
   MAX_LINKS_PER_PRODUCT,
+  pinLinkWhere,
   recordLinkRead,
   type ProductLinkRow,
   type ProductRef,

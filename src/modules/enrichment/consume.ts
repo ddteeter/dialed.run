@@ -8,10 +8,16 @@ import {
   shortRawError,
 } from "../ops/gave-up";
 import { products, productSnapshots } from "../../db/schema-core";
+import type { PrimaryCoreDb } from "../../env";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { consumeEach } from "../../lib/sql/queue-batch";
 import { applyExtraction, type ApplyReport } from "../products";
+import {
+  dropProductLink,
+  recordLinkRead,
+  type ProductRef,
+} from "../products/links";
 import { abandonedBefore } from "./abandon";
 import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
 import { fetchProductPage } from "./fetch-page";
@@ -256,15 +262,25 @@ async function extractFrom(
 /**
  * A read that landed somewhere denied (R-176, design 171), or on the
  * shop's home page (`isHomeLanding`): nothing it found is kept, and the
- * product lets go of the link. Back to `none` with no `source_url`, so the
- * next runner's link becomes its source and asks again — not `failed`,
- * which the sweep would re-drive into the same page every hour for a day.
+ * product lets go of the link (design 364 §2). Back to `none`, so the next
+ * save asks again — of the next link, which `source_url` now names, or of
+ * the next runner's when this was the only one — and not `failed`, which
+ * the sweep would re-drive into the same page every hour for a day.
+ *
+ * `none` first: a delivery that ends between the two writes leaves the
+ * link for the next read to drop again, where the other order would leave
+ * a `pending` product with no link, which fails.
  */
-async function dropSource(db: Db, productId: string): Promise<void> {
+async function dropSource(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+  sourceUrl: string,
+): Promise<void> {
   await db
     .update(products)
-    .set({ sourceUrl: sql`NULL`, extractionStatus: "none" })
-    .where(eq(products.id, productId));
+    .set({ extractionStatus: "none" })
+    .where(eq(products.id, product.id));
+  await dropProductLink(db, product, sourceUrl);
 }
 
 /**
@@ -282,11 +298,12 @@ async function dropSource(db: Db, productId: string): Promise<void> {
  */
 async function fetchAndExtract(
   deps: EnrichmentDeps,
-  productId: string,
+  product: ProductRef,
   sourceUrl: string,
 ): Promise<"deferred" | undefined> {
+  const productId = product.id;
   const stored = await beforeStored(() =>
-    fetchAndStore(deps, productId, sourceUrl),
+    fetchAndStore(deps, product, sourceUrl),
   );
   if (stored === undefined) return undefined;
   const { page, id } = stored;
@@ -303,6 +320,12 @@ async function fetchAndExtract(
     page.html,
     result,
   );
+  // What the read found, on the link it read (design 364 §2): its roles
+  // read it, so a page that answered keeps its place.
+  await recordLinkRead(deps.db, product, sourceUrl, {
+    ok: true,
+    availability: result.extracted.availability,
+  });
   return undefined;
 }
 
@@ -312,7 +335,7 @@ async function fetchAndExtract(
  */
 async function fetchAndStore(
   deps: EnrichmentDeps,
-  productId: string,
+  product: ProductRef,
   sourceUrl: string,
 ): Promise<
   { page: Awaited<ReturnType<typeof fetchProductPage>>; id: string } | undefined
@@ -320,20 +343,20 @@ async function fetchAndStore(
   const page = await fetchProductPage(sourceUrl, {
     fetchImpl: deps.fetchImpl ?? fetch,
     proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => canSpendProxyFor(deps.db, productId),
+    claimProxy: () => canSpendProxyFor(deps.db, product.id),
   });
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
     (await deps.isLandingDenied(sourceUrl, page.finalUrl)) ||
     isHomeLanding(page.finalUrl)
   ) {
-    await dropSource(deps.db, productId);
+    await dropSource(deps.db, product, sourceUrl);
     return;
   }
   const fetchedAt = Date.now();
-  const r2Key = await putSnapshot(productId, page.html, fetchedAt);
+  const r2Key = await putSnapshot(product.id, page.html, fetchedAt);
   const id = await recordSnapshot(deps.db, {
-    productId,
+    productId: product.id,
     url: page.finalUrl,
     r2Key,
     rung: "none",
@@ -351,6 +374,7 @@ async function fetchAndStore(
 async function extractPending(
   deps: EnrichmentDeps,
   job: EnrichJob,
+  product: ProductRef,
   sourceUrl: string,
 ): Promise<"deferred" | undefined> {
   const { productId } = job;
@@ -369,7 +393,7 @@ async function extractPending(
     }
   }
   return (await canSpendPageFetch(deps.db))
-    ? fetchAndExtract(deps, productId, sourceUrl)
+    ? fetchAndExtract(deps, product, sourceUrl)
     : "deferred";
 }
 
@@ -391,12 +415,19 @@ async function processEnrichJob(
     // the row; a hand-edited one goes through the same door as any other
     // bad URL — a terminal `PageFetchError`, reported, and the row failed —
     // rather than a private branch that fails it silently.
-    const outcome = await extractPending(deps, job, String(row.sourceUrl));
+    const outcome = await extractPending(deps, job, row, String(row.sourceUrl));
     if (outcome === "deferred") return;
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "enrichment-fetch", productId });
     await markFailed(deps.db, row, error);
+    // A page that would not come is a link that did not read (design 364
+    // §2), so the product's roles move to a link that did, and the sweep's
+    // next try reads that one. A model that could not answer says nothing
+    // of the link.
+    if (error instanceof PageFetchError) {
+      await recordLinkRead(deps.db, row, String(row.sourceUrl), { ok: false });
+    }
     return;
   }
   // A product the Desk listed as given up is off it, and one with a

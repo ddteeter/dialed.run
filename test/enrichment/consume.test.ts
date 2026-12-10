@@ -9,6 +9,7 @@ import {
   linkReads,
   products,
   productSnapshots,
+  productLinks,
 } from "../../src/db/schema-core";
 import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
 import { env, primaryCoreDb } from "../../src/env";
@@ -20,6 +21,7 @@ import {
 } from "../../src/modules/enrichment/consume";
 import { createOrGetBrand } from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
+import { addProductLink } from "../../src/modules/products/links";
 import {
   DEAD_LETTER_REASON,
   MAX_RAW_ERROR_LENGTH,
@@ -113,6 +115,31 @@ async function pendingProduct(
     .set({ extractionStatus: "pending", ...overrides })
     .where(eq(products.id, product.id));
   return product.id;
+}
+
+/**
+ * A second link of the product's, from another shop, first seen after the
+ * one under test: `reads` reaches it only when the first will not read.
+ */
+const OTHER_SHOP = "https://other.example.com/products/tee";
+
+async function withOtherShop(productId: string): Promise<void> {
+  const { brandId } = await rowOf(productId);
+  await addProductLink(db(), { id: productId, brandId }, OTHER_SHOP);
+  await db()
+    .update(productLinks)
+    .set({ readOk: true, lastReadAt: 1 })
+    .where(eq(productLinks.url, OTHER_SHOP));
+}
+
+async function linkOf(productId: string, url = URL_UNDER_TEST) {
+  const [link] = await db()
+    .select()
+    .from(productLinks)
+    .where(
+      and(eq(productLinks.productId, productId), eq(productLinks.url, url)),
+    );
+  return link;
 }
 
 async function rowOf(productId: string) {
@@ -254,6 +281,30 @@ describe("handleEnrichmentBatch: the happy path", () => {
     expect(snapshot).toMatchObject({ url: URL_UNDER_TEST, rung: "llm" });
     const stored = await env.MEDIA.get(snapshot?.r2Key ?? "");
     expect(await stored?.text()).toBe(PAGE);
+    // The read is the link's (design 364 §2): it read, and said no stock.
+    const link = await linkOf(productId);
+    expect(link?.readOk).toBe(true);
+    expect(link?.lastReadAt).toBeGreaterThan(0);
+    expect(link?.availability).toBeNull();
+  });
+
+  it("keeps what the page's offers said of stock on the link it read", async () => {
+    const productId = await pendingProduct();
+    const page = `<html><head><script type="application/ld+json">${JSON.stringify(
+      {
+        "@type": "Product",
+        name: "Tee",
+        offers: { availability: "https://schema.org/OutOfStock" },
+      },
+    )}</script></head><body>${COMPOSITION}</body></html>`;
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(serving(page)),
+    );
+
+    const link = await linkOf(productId);
+    expect(link?.availability).toBe("out_of_stock");
   });
 
   it("answers a redelivery from the snapshot it already has, without fetching", async () => {
@@ -421,6 +472,23 @@ describe("handleEnrichmentBatch: where the link landed (R-176)", () => {
     expect(row.extractionTries).toBeNull();
     // Denied wherever it would show, as a link typed there is.
     expect(await isDeniedLink(URL_UNDER_TEST)).toBe(true);
+  });
+
+  it("lets go of that link only, and the product's next link is its source", async () => {
+    await denyDomain("spam.example", newUlid(), "spam");
+    const productId = await pendingProduct();
+    await withOtherShop(productId);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(redirectingTo("https://spam.example/tee")),
+    );
+
+    const row = await rowOf(productId);
+    expect(row.extractionStatus).toBe("none");
+    expect(row.sourceUrl).toBe(OTHER_SHOP);
+    expect(await linkOf(productId)).toBeUndefined();
+    expect(await linkOf(productId, OTHER_SHOP)).toBeDefined();
   });
 
   it("lets the link go when it lands on the shop's home page, asking no model", async () => {
@@ -625,6 +693,23 @@ describe("handleEnrichmentBatch: failures", () => {
       expect.objectContaining({ name: "PageFetchError" }),
       { surface: "enrichment-fetch", productId },
     );
+  });
+
+  it("marks the link unread, and the product's reads move to one that read", async () => {
+    const productId = await pendingProduct();
+    await withOtherShop(productId);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(serving("blocked", 403)),
+    );
+
+    const link = await linkOf(productId);
+    expect(link?.readOk).toBe(false);
+    expect(link?.lastReadAt).toBeGreaterThan(0);
+    const row = await rowOf(productId);
+    expect(row.extractionStatus).toBe("failed");
+    expect(row.sourceUrl).toBe(OTHER_SHOP);
   });
 
   it("fails the try and acks when the network throws before the page is stored", async () => {
@@ -2170,7 +2255,10 @@ describe("handleEnrichmentBatch: a model answer that is not an object", () => {
       { surface: "enrichment-fetch", productId },
     );
     const [kept] = await snapshotsOf(productId);
-    expect(kept?.rung).toBe("none");
+    expect(kept?.rung).toBe("none"); // The page came, so the link read; a model that could not answer says
+    // nothing of it.
+    const link = await linkOf(productId);
+    expect(link?.readOk).toBeNull();
   });
 
   it("lists it past the product's day with the page's reason and the answer's error", async () => {

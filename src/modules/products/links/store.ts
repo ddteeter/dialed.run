@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { brandDomains, productLinks, products } from "../../../db/schema-core";
@@ -6,6 +6,7 @@ import { domainOf } from "../../../lib/domain";
 import type { LinkAvailability } from "../../../lib/contracts/product-links";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { rowWhere } from "../../../lib/sql/row-where";
 import { linkRoles, type LinkRoles } from "./roles";
 import { urlKey } from "./url-key";
 
@@ -69,6 +70,45 @@ export async function addProductLink(
       .onConflictDoNothing();
   }
   return followReads(db, product);
+}
+
+/**
+ * The Desk's link correction (R48·130, design 364 §2): the link a runner
+ * filed and an operator applied is the product's, ahead of every pick its
+ * reads would make. Kept past the cap, since one a person chose is the one
+ * link that must stay, and pinned now, so the newest pin is the pick.
+ *
+ * A statement for the correction's own batch, landing only if `onlyIf`
+ * holds as it runs (`rowWhere`), so the pin and the applied value are one
+ * write. Undefined for a link with no https domain, which no row can hold.
+ */
+export function pinLinkWhere(
+  db: PrimaryCoreDb,
+  productId: string,
+  url: string,
+  onlyIf: SQL,
+  now = nowSeconds(),
+) {
+  const domain = domainOf(url);
+  if (domain === undefined) return;
+  const row = {
+    id: newUlid(),
+    productId,
+    url,
+    urlKey: urlKey(url),
+    domain,
+    firstSeenAt: now,
+    pinnedAt: now,
+  };
+  // batch-unguarded -- held to the caller's own condition (`onlyIf`), so a
+  // miss is the correction not applying, which its caller reports
+  return db
+    .insert(productLinks)
+    .select(rowWhere(productLinks, row, onlyIf))
+    .onConflictDoUpdate({
+      target: [productLinks.productId, productLinks.urlKey],
+      set: { pinnedAt: now },
+    });
 }
 
 /**

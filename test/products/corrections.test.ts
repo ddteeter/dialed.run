@@ -16,6 +16,7 @@ import {
   idempotencyKeys,
   notifications,
   productCorrections,
+  productLinks,
   products,
   rateLimits,
   userProfiles,
@@ -53,6 +54,10 @@ import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import {
+  addProductLink,
+  recordLinkRead,
+} from "../../src/modules/products/links";
 import { deleteAllFrom, makeItem, makeUser } from "../feed/helpers";
 import { resetTables } from "../feed/helpers";
 
@@ -63,7 +68,12 @@ function core() {
 }
 
 beforeEach(async () => {
-  await deleteAllFrom(core(), [productCorrections, products, brands]);
+  await deleteAllFrom(core(), [
+    productCorrections,
+    productLinks,
+    products,
+    brands,
+  ]);
   await resetTables();
 });
 
@@ -134,6 +144,14 @@ async function bellOf(userId: string) {
     .select()
     .from(notifications)
     .where(eq(notifications.userId, userId));
+}
+
+async function linksOf(productId: string) {
+  return core()
+    .select()
+    .from(productLinks)
+    .where(eq(productLinks.productId, productId))
+    .orderBy(productLinks.firstSeenAt, productLinks.url);
 }
 
 async function productRow(productId: string) {
@@ -906,6 +924,57 @@ describe("Apply (R48·130)", () => {
     expect(await bellOf(filers[99]?.userId ?? "")).toHaveLength(1);
   });
 
+  it("pins an applied link, so the product's reads keep it (design 364 §2)", async () => {
+    const { productId, brandId } = await product();
+    const ref = { id: productId, brandId };
+    await addProductLink(core(), ref, "https://janji.com/afo", 100);
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value: "https://shop.example/afo" },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const pinned = await linksOf(productId);
+    expect(pinned.map((link) => [link.url, typeof link.pinnedAt])).toEqual([
+      ["https://janji.com/afo", "object"],
+      ["https://shop.example/afo", "number"],
+    ]);
+    // A read of another link moves the pick only among the unpinned.
+    await recordLinkRead(core(), ref, "https://janji.com/afo", { ok: true });
+    const after = await productRow(productId);
+    expect(after.sourceUrl).toBe("https://shop.example/afo");
+  });
+
+  it("re-pins a link the product already has, without a second row", async () => {
+    const { productId, brandId } = await product();
+    await addProductLink(
+      core(),
+      { id: productId, brandId },
+      "https://shop.example/afo",
+      100,
+    );
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    await applyCorrection({
+      actorId: "op",
+      key: { productId, field: "link", value: "https://shop.example/afo" },
+    });
+    const [link, ...rest] = await linksOf(productId);
+    expect(rest).toEqual([]);
+    expect(link?.firstSeenAt).toBe(100);
+    expect(link?.pinnedAt).toBeGreaterThan(100);
+  });
+
+  it("pins nothing for a correction to another field", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await file(ada, productId, "weight", "light");
+    await applyCorrection({ actorId: "op", key: weightLight(productId) });
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
   it("writes nothing for a value no runner is waiting on (SA-L11)", async () => {
     const { productId } = await product();
     const ada = await owner(productId);
@@ -918,6 +987,7 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "changed" });
     const productAfter = await productRow(productId);
     expect(productAfter.sourceUrl).toBe(NOTHING);
+    expect(await linksOf(productId)).toEqual([]);
     const [row] = await rowsOf(ada.userId);
     expect(row?.status).toBe("waiting");
     expect(await bellOf(ada.userId)).toStrictEqual([]);
