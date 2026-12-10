@@ -41,7 +41,6 @@ function utility(stylesheet: string, name: string): string {
  * ClosetGrid's is, for the reason `reflowFrames` gives.
  */
 const GRID_CSS = `
-:root { --dur-move: 220ms; --ease-exit: cubic-bezier(0.4, 0, 1, 1); }
 ul { isolation: isolate; display: grid; grid-template-columns: repeat(2, 180px); gap: 12px;
   margin: 0; padding: 0; list-style: none; }
 .tile { border: 1px solid; overflow: hidden; }
@@ -160,7 +159,11 @@ async function framesOfSwitch(
 
 const mounted: Root[] = [];
 const style = document.createElement("style");
+// The whole of motion.css first, for its tokens: a browser skips the
+// `@utility` blocks it does not know, so only the lifted classes below
+// carry them.
 style.textContent = [
+  motionCss,
   GRID_CSS,
   utility(motionCss, "collapsing-row"),
   utility(a11yCss, "target"),
