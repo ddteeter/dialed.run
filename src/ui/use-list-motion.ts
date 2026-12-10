@@ -73,6 +73,15 @@ export function movesBetween(
  * every move to a 90ms opacity change, and 0.35 is the floor the breathing
  * brackets already use — a dip and back, rather than out and in, because
  * the row is still in the list and always was.
+ *
+ * **A travelling row goes under the rows that arrived** (`zIndex: -1` for
+ * the travel, inside the list's own stacking context, which is why the
+ * list must be `isolate`). Otherwise it paints above them, since a moving
+ * row is a layer of its own and an arrival is not. A filter that keeps
+ * the old first tile and adds a new one then drew the old tile over the
+ * new one on the first frame and slid it off across the rest (#1736).
+ * Which of the two should show is **a guess, pending Design 433
+ * (#1754)**: this one changes no timing and adds no move.
  */
 export function reflowFrames(
   move: Readonly<{ dx: number; dy: number }>,
@@ -80,8 +89,8 @@ export function reflowFrames(
 ): Keyframe[] {
   if (isReduced) return [{ opacity: 0.35 }, { opacity: 1 }];
   return [
-    { translate: `${String(move.dx)}px ${String(move.dy)}px` },
-    { translate: "0 0" },
+    { translate: `${String(move.dx)}px ${String(move.dy)}px`, zIndex: -1 },
+    { translate: "0 0", zIndex: -1 },
   ];
 }
 
@@ -194,7 +203,8 @@ function play(moves: readonly Move[], isReduced: boolean): void {
  * what is left.
  *
  * The caller renders `shown` instead of its own filtered array, puts
- * `listRef` on the element whose direct children are the rows, and gives
+ * `listRef` on the element whose direct children are the rows, makes that
+ * element `isolate` (see `reflowFrames`), and gives
  * each row `ROW_CLASS` with `data-leaving` from `leaving`. A child without
  * the class is not a row: it is never measured and never moved.
  *

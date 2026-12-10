@@ -169,9 +169,10 @@ describe("movesBetween", () => {
 
 describe("reflowFrames and reflowTiming", () => {
   it("travels to the doctrine's move/snap when motion is allowed", () => {
+    // Under the rows that arrived, for the whole travel (#1754).
     expect(reflowFrames({ dx: -6, dy: 100 }, false)).toEqual([
-      { translate: "-6px 100px" },
-      { translate: "0 0" },
+      { translate: "-6px 100px", zIndex: -1 },
+      { translate: "0 0", zIndex: -1 },
     ]);
     expect(reflowTiming(false)).toEqual({
       duration: DURATION.move,
@@ -263,7 +264,10 @@ describe("useListMotion", () => {
     // into the space `b` left.
     expect(spy.animate).toHaveBeenCalledTimes(1);
     expect(spy.animate).toHaveBeenCalledWith(
-      [{ translate: "0px 100px" }, { translate: "0 0" }],
+      [
+        { translate: "0px 100px", zIndex: -1 },
+        { translate: "0 0", zIndex: -1 },
+      ],
       { duration: DURATION.move, easing: EASING.snap },
     );
   });
@@ -296,7 +300,10 @@ describe("useListMotion", () => {
     });
     // `b` arrived and is not animated — it has nowhere to have come from.
     expect(spy.animate).toHaveBeenCalledWith(
-      [{ translate: "0px -100px" }, { translate: "0 0" }],
+      [
+        { translate: "0px -100px", zIndex: -1 },
+        { translate: "0 0", zIndex: -1 },
+      ],
       { duration: DURATION.move, easing: EASING.snap },
     );
   });

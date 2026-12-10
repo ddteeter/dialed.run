@@ -483,7 +483,7 @@ function Tiles({
       // Two tracks on the phone at every count (Round 55 · 188): two
       // 180px tracks and the gap do not fit 358px, so auto-fill alone
       // gave one.
-      className="m-0 grid list-none grid-cols-2 gap-3 p-0 wide:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
+      className="isolate m-0 grid list-none grid-cols-2 gap-3 p-0 wide:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
     >
       {shown.map((view) => (
         <li

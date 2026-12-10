@@ -37,11 +37,12 @@ function utility(stylesheet: string, name: string): string {
 
 /**
  * A tile with the closet tile's shape: a link's tap target (`target`) with
- * a border, around content the collapse clips.
+ * a border, around content the collapse clips. The list is `isolate`, as
+ * ClosetGrid's is, for the reason `reflowFrames` gives.
  */
 const GRID_CSS = `
 :root { --dur-move: 220ms; --ease-exit: cubic-bezier(0.4, 0, 1, 1); }
-ul { display: grid; grid-template-columns: repeat(2, 180px); gap: 12px;
+ul { isolation: isolate; display: grid; grid-template-columns: repeat(2, 180px); gap: 12px;
   margin: 0; padding: 0; list-style: none; }
 .tile { border: 1px solid; overflow: hidden; }
 .tile > span { display: block; block-size: 200px; }
@@ -59,6 +60,10 @@ interface Cell {
   */
   readonly isMoving: boolean;
   readonly isLeaving: boolean;
+  /**
+  Whether the cell is what is painted at its own centre.
+  */
+  readonly isOnTop: boolean;
 }
 
 /**
@@ -110,6 +115,11 @@ function paint(): Frame {
       isMoving: child.getAnimations().length > 0,
       isLeaving:
         child instanceof HTMLElement && child.dataset.leaving === "true",
+      isOnTop:
+        document
+          .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          ?.closest("li")
+          ?.isSameNode(child) ?? false,
     };
   });
 }
@@ -227,6 +237,23 @@ describe("a closet group switch, frame by frame (#1736)", () => {
 
     expect(folding.length).toBeGreaterThan(0);
     expect(Math.min(...folding.map((cell) => cell.height))).toBeLessThan(44);
+  });
+
+  it("never draws a travelling tile over one that arrived (#1754)", async () => {
+    // A group to All: B1 was first and is now fifth, T1 arrives first. The
+    // old first tile was drawn over the new one, then slid off across the
+    // other arrivals.
+    const arrived = new Set(["T1", "T2", "T3"]);
+    const frames = await framesOfSwitch(
+      ["B1", "B2"],
+      ["T1", "T2", "T3", "B1", "B2"],
+      300,
+    );
+
+    const covered = frames.flatMap((frame) =>
+      frame.filter((cell) => arrived.has(cell.key) && !cell.isOnTop),
+    );
+    expect(covered.map((cell) => cell.key)).toEqual([]);
   });
 
   it("still moves the tiles that stay", async () => {

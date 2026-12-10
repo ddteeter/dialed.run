@@ -542,6 +542,21 @@ describe("ClosetGrid: one flat grid (§6c.10)", () => {
       "wide:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]",
     );
   });
+
+  it("is its own stacking context, so a reflowing tile goes under the new ones and no further", async () => {
+    // `useListMotion` sends a travelling tile to z-index -1 (#1754).
+    // Inside the grid that is under the tiles that arrived; without it,
+    // it would be under the page.
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([harrier])}
+      />,
+    );
+
+    expect(gridElement()).toHaveClass("isolate");
+  });
 });
 
 describe("ClosetGrid: a photo being checked (R-69, round 27 #21)", () => {
