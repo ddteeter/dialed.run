@@ -2680,6 +2680,120 @@ describe("ChoiceList, read-only", () => {
   });
 });
 
+describe("ChoiceList, one option at a time (Design 428)", () => {
+  /**
+   * The hour sheet's rows: NOW drawn on TOMORROW but not open to a pick,
+   * USUAL with its time as a note, OTHER TIME with a select beside it.
+   */
+  const OPTIONS = ["usual", "now", "other"] as const;
+  const LABELS = { usual: "Usual", now: "Now", other: "Other time" };
+
+  function renderRows(
+    onChange: (value: "usual" | "now" | "other") => void,
+    extra: {
+      value?: "usual" | "now" | "other";
+      readOnly?: boolean;
+    } = {},
+  ) {
+    return render(
+      <ChoiceList
+        name="when"
+        legend="Time"
+        options={OPTIONS}
+        optionLabels={LABELS}
+        optionNotes={{
+          usual: { shown: "6:15 AM", said: "6:15 in the morning" },
+        }}
+        optionHints={{ now: "Today only" }}
+        optionUnavailable={["now"]}
+        optionAside={{
+          other: (
+            <select aria-label="Which time">
+              <option>Pick</option>
+            </select>
+          ),
+        }}
+        value={extra.value ?? "usual"}
+        field={restingField}
+        onChange={onChange}
+        readOnly={extra.readOnly}
+      />,
+    );
+  }
+
+  it("announces an unavailable option as such, keeps it focusable, and passes no pick on", async () => {
+    const onChange = vi.fn();
+    renderRows(onChange);
+    const now = screen.getByRole("radio", { name: "Now Today only" });
+
+    expect(now).toHaveAttribute("aria-disabled", "true");
+    expect(now).not.toBeDisabled();
+    // Its words in the muted ink; the open ones are not.
+    expect(screen.getByText("Now")).toHaveClass("text-muted");
+    expect(screen.getByText("Other time")).not.toHaveClass("text-muted");
+    await userEvent.click(now);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: /^Usual/ })).toBeChecked();
+
+    // The others stay open.
+    expect(
+      screen.getByRole("radio", { name: "Other time" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(screen.getByRole("radio", { name: "Other time" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("other");
+  });
+
+  it("still closes every option when the whole group is read-only", async () => {
+    const onChange = vi.fn();
+    renderRows(onChange, { readOnly: true });
+
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).toHaveAttribute("aria-disabled", "true");
+    }
+    await userEvent.click(screen.getByRole("radio", { name: "Other time" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("gives a note only to the options that have one, heard with the option", () => {
+    renderRows(vi.fn());
+
+    expect(
+      screen.getByRole("radio", { name: "Usual 6:15 in the morning" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: "Other time" }),
+    ).toBeInTheDocument();
+    const notes = document.querySelectorAll("label .ml-auto");
+    expect(notes).toHaveLength(1);
+  });
+
+  it("puts an aside beside its option's label, outside it, whatever is checked", () => {
+    renderRows(vi.fn(), { value: "usual" });
+    const aside = screen.getByRole("combobox", { name: "Which time" });
+    const label = screen
+      .getByRole("radio", { name: "Other time" })
+      .closest("label");
+    const row = aside.closest("[data-part='option-with-aside']");
+
+    expect(label).not.toContainElement(aside);
+    expect(row).toContainElement(label);
+    expect(row).toHaveClass(
+      "flex",
+      "items-center",
+      "border-t",
+      "has-[:checked]:inset-ring-2",
+    );
+    expect(label).toHaveClass("target", "flex-1", "cursor-pointer", "py-3");
+    // Only the option with an aside is so wrapped.
+    expect(
+      document.querySelectorAll("[data-part='option-with-aside']"),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole("radio", { name: "Now Today only" }).closest("label"),
+    ).toHaveClass("has-[:checked]:inset-ring-2");
+  });
+});
+
 describe("ChoiceList's chip layout (§AH)", () => {
   const OPTIONS = ["navy", "red"] as const;
   const LABELS = { navy: "Navy", red: "Red" };

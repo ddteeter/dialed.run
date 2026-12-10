@@ -45,17 +45,18 @@ export const SCREEN_WORDS = {
   effort: "Effort",
   // 363.5: under C0b's card.
   logRun: "Log a run",
-  // Design 428 (#1697), a guess on C1a's sheet less its place: the hour
-  // sheet's title, its two rows, and the press that asks.
-  sheetTitle: "When?",
+  // Design 428 (#1697, Round 71): the hour sheet's title, its rows, NOW's
+  // line on TOMORROW, the other time's empty choice, and the press that
+  // asks.
+  sheetTitle: "When",
   day: "Day",
   time: "Time",
   now: "Now",
   usual: "Usual",
   otherTime: "Other time",
-  // The other time's empty choice, as every optional select reads it.
-  notSet: "Not set",
-  makeCall: "Make the call",
+  todayOnly: "Today only",
+  pick: "Pick",
+  showHour: "Show this hour",
 } as const;
 
 /**

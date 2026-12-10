@@ -13,9 +13,10 @@ import { SCREEN_WORDS } from "../words";
  * NONE YET in the muted ink. No meter, strip, legend or count in all:
  * C0b's card carries the count toward the Call.
  *
- * Under C0b's card below the threshold, and under the Call above it. The
- * bands are read from the provider's observations, so the credit stays
- * under the rungs (D-144; Design 429 places it). With no band, nothing.
+ * Under C0b's card below the threshold, and under the Call above it
+ * (C0a). The bands are read from the provider's observations, so the
+ * credit sits directly under the last rung, at TYPE.small (D-144; Design
+ * 429). With no band, nothing.
  */
 export function CoverageRungs({
   rungs,
@@ -30,7 +31,7 @@ export function CoverageRungs({
         ))}
       </ul>
       <div className="pt-2">
-        <WeatherAttribution />
+        <WeatherAttribution isSmall />
       </div>
     </section>
   );
