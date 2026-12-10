@@ -135,25 +135,33 @@ export interface CopyrightHoldRecord {
  * The takedown's hide, as statements for its batch: the hold, and the
  * subject moved to `removed` from whatever it was.
  *
- * The hide is guarded (#1605): a Remove or the runner's own delete that
- * lands between the takedown's read and this batch leaves nothing to
- * hide, and then nothing here lands either — no hold over material
- * already deleted, no audit row, no notice, no strike. The caller answers
- * `already_removed` (`commit`'s `{ ok: false }`).
+ * Both are guarded, and the caller answers `already_removed` on a miss
+ * (`commit`'s `{ ok: false }`), with nothing written — no audit row, no
+ * notice, no strike:
+ *
+ * - the hold lands only as the subject's one live hold: a second takedown
+ *   planned beside it finds `copyright_holds_live_subject` taken;
+ * - the hide only while the subject is there (#1605): a Remove or the
+ *   runner's own delete that lands between the read and this batch
+ *   leaves nothing to hide, and no hold opens over deleted material.
  */
 function copyrightHoldWrites(
   db: Db,
   record: CopyrightHoldRecord,
   now = nowSeconds(),
 ): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
-  return [
-    db.insert(copyrightHolds).values({
+  const hold = db
+    .insert(copyrightHolds)
+    .values({
       id: newUlid(),
       ...record,
       status: "hidden",
       hiddenAt: now,
       purgeAt: now + COPYRIGHT_HOLD_SECONDS,
-    }),
+    })
+    .onConflictDoNothing();
+  return [
+    ...guarded(db, hold, "one-live-hold"),
     ...guarded(
       db,
       heldOutOfSight(db, record.subjectType, record.subjectId),
@@ -273,7 +281,13 @@ export async function takeDownHoldOf(
     kind: "keep",
     statements: (actionId) => [
       ...takenDownWrite(db, { ...subject, ownerId: target.ownerId }, actionId),
-      heldOutOfSight(db, input.subjectType, input.subjectId),
+      // Guarded like the copyright hide: a subject gone since the read
+      // (a hold restored, then an ordinary Remove) records nothing.
+      ...guarded(
+        db,
+        heldOutOfSight(db, input.subjectType, input.subjectId),
+        "kept-subject",
+      ),
       settleOpenReviews(
         db,
         input.subjectType,

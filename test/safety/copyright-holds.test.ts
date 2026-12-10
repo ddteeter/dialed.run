@@ -1862,6 +1862,54 @@ describe("a subject that goes while its take-down is in flight (#1605, #1606)", 
     expect(await isStored(key)).toBe(true);
   });
 
+  it("answers already removed to a second copyright takedown planned beside the first", async () => {
+    const { photoId } = await posted();
+    const raced = racedBy(async () => {
+      expect(await takeDown("photo", photoId)).toBe("removed");
+    });
+
+    const outcome = await moderateContent(
+      raced,
+      {
+        actorId: "desk",
+        action: "takedown",
+        subjectType: "photo",
+        subjectId: photoId,
+        reason: "copyright",
+      },
+      quiet,
+    );
+
+    expect(outcome).toBe("already_removed");
+    expect(
+      await core()
+        .select({ id: copyrightHolds.id })
+        .from(copyrightHolds)
+        .where(eq(copyrightHolds.subjectId, photoId)),
+    ).toHaveLength(1);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown"]);
+    expect(await noticesAbout(photoId)).toStrictEqual(["content_removed"]);
+  });
+
+  it("records nothing for a held take-down whose subject a Remove deleted after the hold ended", async () => {
+    const { photoId } = await posted();
+    await takeDown("photo", photoId);
+    await core().delete(notifications);
+    const raced = racedBy(async () => {
+      await core()
+        .update(copyrightHolds)
+        .set({ status: "restored" })
+        .where(eq(copyrightHolds.subjectId, photoId));
+      expect(await removeWith(core(), "photo", photoId)).toBe("removed");
+    });
+
+    expect(await removeWith(raced, "photo", photoId)).toBe("already_removed");
+
+    expect(await takenDown()).toStrictEqual([]);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown", "remove"]);
+    expect(await noticesAbout(photoId)).toStrictEqual(["content_removed"]);
+  });
+
   it("still records a take-down of a held kit beside its photo's", async () => {
     const { entryId, photoId } = await posted();
     await takeDown("photo", photoId);
