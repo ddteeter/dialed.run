@@ -11,7 +11,7 @@
  * fibres at 70%, as `docs/contracts.md` records beside the enum.
  */
 export const FIELD_GUIDE = {
-  name: "The product's name as its brand names it, without the brand, the shop or the colour.",
+  name: "The product's name as its brand names it, without the brand, the shop or the colour. Keep a gender word (Men's, Women's): it can be a different product.",
   brand: "The brand that makes the product.",
   categoryHint: "What kind of garment the product is.",
   type: "The garment's shape. Null if none of the options fits the product.",

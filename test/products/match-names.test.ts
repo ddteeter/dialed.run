@@ -37,6 +37,37 @@ describe("cleanName (design 364 §6)", () => {
     expect(cleanName("Rover | Tee | Janji", undefined)).toBe("Rover | Tee");
   });
 
+  it.each([
+    ["Men's | ASICS Novablast 3", "ASICS", "Men's Novablast 3"],
+    [
+      "Women's | ASICS Novablast 3 | Fleet Feet",
+      "ASICS",
+      "Women's Novablast 3",
+    ],
+    ["mens – Rover Tee", "Janji", "mens Rover Tee"],
+    ["Men’s — Janji Rover Tee", "Janji", "Men’s Rover Tee"],
+    ["Unisex | Rover Tee", undefined, "Unisex Rover Tee"],
+    ["Kids' | Rover Tee | Shop", "Janji", "Kids' Rover Tee"],
+    ["Rover Tee | Men's", "Janji", "Rover Tee"],
+  ])(
+    "keeps a gender a shop leads with, in front: %j (brand %j) to %j",
+    (name, brand, cleaned) => {
+      expect(cleanName(name, brand)).toBe(cleaned);
+    },
+  );
+
+  it.each([
+    ["Men's Rover | Janji", "Men's Rover"],
+    ["Mensa | Rover Tee", "Mensa"],
+    ["xMen's | Rover Tee", "xMen's"],
+    ["Men's |Rover Tee", "Men's |Rover Tee"],
+  ])(
+    "leads with a gender only when it is a whole segment: %j to %j",
+    (name, cleaned) => {
+      expect(cleanName(name, "Janji")).toBe(cleaned);
+    },
+  );
+
   it("keeps a lone separator's name when the brand is all that is left", () => {
     expect(cleanName("Janji | Shop", "Janji")).toBe("Janji");
   });

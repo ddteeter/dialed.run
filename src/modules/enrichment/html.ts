@@ -49,6 +49,11 @@ export interface PageRead {
    * fragment.
    */
   readonly text: readonly string[];
+  /**
+   * The first `<title>`'s text, trimmed: the head's, since a page's own
+   * title comes before any inline SVG's. Undefined for none or an empty one.
+   */
+  readonly title: string | undefined;
 }
 
 /**
@@ -89,6 +94,10 @@ export function readPage(html: string): PageRead {
   // Tags open now. The parser reports a close for every tag it pops,
   // void ones included, so this follows its stack exactly.
   let open = 0;
+  // The first <title> only: an inline SVG's later one is not the page's,
+  // even when the page's own is empty.
+  let title: string | undefined;
+  let titleIs: "ahead" | "open" | "read" = "ahead";
 
   const flush = (): void => {
     if (node !== "") text.push(node);
@@ -104,7 +113,11 @@ export function readPage(html: string): PageRead {
         );
       }
       flush();
-      if (name === "meta") metas.push(attribs);
+      if (name === "meta") {
+        metas.push(attribs);
+      } else if (name === "title" && titleIs === "ahead") {
+        titleIs = "open";
+      }
       const keep = KEEP_BODY_OF.get(name);
       if (keep !== undefined) code = { attribs, body: "", keep };
     },
@@ -117,6 +130,10 @@ export function readPage(html: string): PageRead {
     },
     onclosetag() {
       open -= 1;
+      if (titleIs === "open") {
+        title = node.trim() || undefined;
+        titleIs = "read";
+      }
       flush();
       if (code?.keep === true) {
         scripts.push({ attribs: code.attribs, body: code.body });
@@ -128,7 +145,7 @@ export function readPage(html: string): PageRead {
   parser.end();
   flush();
 
-  return { scripts, metas, text };
+  return { scripts, metas, text, title };
 }
 
 /**

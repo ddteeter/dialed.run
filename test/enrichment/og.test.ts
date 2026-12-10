@@ -130,3 +130,56 @@ describe("the Open Graph rung", () => {
     });
   });
 });
+
+function page(title: string, og: string): string {
+  return `<html><head><title>${title}</title>${meta("og:title", og)}</head><body><svg><title>Cart</title></svg></body></html>`;
+}
+
+describe("the Open Graph rung: a tag the whole site carries (design 364)", () => {
+  const RW = new URL(
+    "https://www.runningwarehouse.com/Brooks-Ghost-17/descpage-BG17M06.html",
+  );
+  it("reads the <title> when og:title shares no word with it or the address", () => {
+    const html = page(
+      "Brooks Ghost 17 Men's Shoes Black/Grey/White | Running Warehouse",
+      "Contact us via LiveChat!",
+    );
+    expect(openGraphExtractor.extract(RW, html)?.name).toBe(
+      "Brooks Ghost 17 Men's Shoes Black/Grey/White | Running Warehouse",
+    );
+  });
+
+  it("keeps an og:title that shares a word with the <title>", () => {
+    const html = page("Rover Half-Zip | Shop", "The Rover");
+    expect(openGraphExtractor.extract(PAGE, html)?.name).toBe("The Rover");
+  });
+
+  it("keeps an og:title that shares a word with the address, under a shop-only <title>", () => {
+    const html = page("Janji", "Rover Half-Zip");
+    const url = new URL("https://janji.com/products/rover-half-zip");
+    expect(openGraphExtractor.extract(url, html)?.name).toBe("Rover Half-Zip");
+    // The host is not the address's words: a shop's name there proves nothing.
+    const host = new URL("https://rover.example.com/p/1");
+    expect(openGraphExtractor.extract(host, html)?.name).toBe("Janji");
+  });
+
+  it("reads whichever of the two the page has", () => {
+    expect(
+      openGraphExtractor.extract(PAGE, "<title> Rover Tee </title>")?.name,
+    ).toBe("Rover Tee");
+    expect(
+      openGraphExtractor.extract(PAGE, meta("og:title", "Rover Tee"))?.name,
+    ).toBe("Rover Tee");
+    expect(
+      openGraphExtractor.extract(
+        PAGE,
+        `<title> </title>${meta("og:title", "Rover Tee")}`,
+      )?.name,
+    ).toBe("Rover Tee");
+  });
+
+  it("compares words, not case or punctuation", () => {
+    const html = page("ROVER, half-zip", "rover!");
+    expect(openGraphExtractor.extract(PAGE, html)?.name).toBe("rover!");
+  });
+});

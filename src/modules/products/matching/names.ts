@@ -8,11 +8,24 @@
  *
  * Only what is plainly a title's frame goes, and never the whole name: a
  * name that is nothing but its brand, or nothing but one segment, stays
- * as it was.
+ * as it was. A shop that leads with the gender ("Men's | ASICS Novablast
+ * 3", Fleet Feet) keeps it, in front: "Men's Novablast 3".
  */
 export function cleanName(name: string, brand: string | undefined): string {
-  return withoutBrand(withoutShop(name.trim()), brand);
+  const framed = withoutShop(name.trim());
+  const lead = GENDER_LEAD.exec(framed);
+  if (lead === null) return withoutBrand(framed, brand);
+  const rest = framed.slice(lead[0].length);
+  return `${lead[1] ?? ""} ${withoutBrand(rest, brand)}`;
 }
+
+/**
+ * A gender as a title's own segment. Not "Men's Rover Tee": a gender
+ * inside a segment is the name's, and stays where it is.
+ */
+const GENDER = `(?:wo)?men['’]?s|unisex|kids['’]?`;
+const GENDER_ONLY = new RegExp(`^(?:${GENDER})$`, "iu");
+const GENDER_LEAD = new RegExp(`^(${GENDER}) [|–—] `, "iu");
 
 /**
  * The separators a shop puts between a product and its own name, spaced
@@ -23,7 +36,10 @@ const SHOP_SEPARATORS = [" | ", " – ", " — "];
 
 function withoutShop(name: string): string {
   const cut = Math.max(...SHOP_SEPARATORS.map((bar) => name.lastIndexOf(bar)));
-  return cut === -1 ? name : name.slice(0, cut).trim();
+  if (cut === -1) return name;
+  const before = name.slice(0, cut).trim();
+  // "Men's | Novablast 3": what follows the gender is the product.
+  return GENDER_ONLY.test(before) ? name : before;
 }
 
 function withoutBrand(name: string, brand: string | undefined): string {
