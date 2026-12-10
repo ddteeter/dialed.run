@@ -73,6 +73,38 @@ describe("apiTokenCreateInput", () => {
     ).toStrictEqual(["Keep the name to 40 characters."]);
   });
 
+  it("takes a name's hidden controls out before it counts it", () => {
+    // An override, a zero-width space and a word joiner, all taken out;
+    // forty letters around them still fit.
+    const longest = "n".repeat(API_TOKEN_NAME_MAX);
+    expect(
+      apiTokenCreateInput().parse({
+        name: `\u{202E}x${longest.slice(1)}\u{200B}\u{2060}`,
+        idempotencyKey: KEY,
+      }).name,
+    ).toBe(`x${longest.slice(1)}`);
+    expect(
+      apiTokenCreateInput().parse({ name: "\u{202E}x", idempotencyKey: KEY })
+        .name,
+    ).toBe("x");
+  });
+
+  it("refuses a name with a control character in it, and says so", () => {
+    for (const name of ["a\nb", "a\0b", "a\tb", "a\u{85}b"]) {
+      expect(
+        messagesOf(
+          apiTokenCreateInput().safeParse({ name, idempotencyKey: KEY }),
+        ),
+        JSON.stringify(name),
+      ).toStrictEqual(["Keep the name on one line."]);
+    }
+    // One at either end is whitespace the trim takes first.
+    expect(
+      apiTokenCreateInput().parse({ name: "\nSheets\t", idempotencyKey: KEY })
+        .name,
+    ).toBe("Sheets");
+  });
+
   it("holds the press's key to 1 to 64 characters", () => {
     expect(isKeyAccepted("k")).toBe(true);
     expect(isKeyAccepted("k".repeat(64))).toBe(true);

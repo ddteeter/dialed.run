@@ -476,12 +476,14 @@ const CONTENT: {
   api_token_created: (template, { origin }) => {
     // Round 70 #411.7 (owner, 2026-12-06) in Round 30 #6f's frame. The
     // body's first sentence is the subject's; its second and the foot are
-    // 6f's, the foot amended because the link asks before it revokes.
+    // 6f's, the foot amended because the link asks before it revokes. The
+    // name is quoted (design 346 §Tokens): a runner chose it, so a name
+    // that reads as a link or an instruction reads as a name.
     return {
       subject: "A read token was made on your account",
       body: "A read token was made on your account. If that was you, there's nothing to do.",
       lines: [
-        `Name: ${template.name}`,
+        `Name: “${template.name}”`,
         `Reads: ${API_TOKEN_SCOPE_WORDS[template.scope].label}`,
         `Made: ${template.createdAt}`,
         `Expires: ${template.expiresOn ?? "Never"}`,

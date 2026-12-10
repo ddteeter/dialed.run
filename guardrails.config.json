@@ -41,6 +41,11 @@
   ],
   "sanctionedSuppressions": [
     {
+      "key": "src/modules/account/export-build/export.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables",
+      "reason": "Owner, 2026-12-10 (design 346 PR 3, #1747): a rhyme, not a copy. The export reads api_tokens' six exported columns, never the hash (security-audit's review); closet drafts' listDrafts reads closet_drafts for its fill. Two tables, two modules, each changing with its own sheet; fallow 3.34 matches drizzle select/from/where/orderBy builders across tables.",
+      "count": 1
+    },
+    {
       "key": "src/routes/runs/new.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two signed-in routes with a Promise.all loader and a BelledLayout shell are the same route shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids",
       "reason": "A1 and the runs list (runs/index.tsx): the route-shape grant, same class as the ten already here (runs/manual.tsx, call/index.tsx, safety/review.tsx and the rest). server-functions-are-glue REQUIRES a route to be createFileRoute + a loader + a shell and forbids the branching that would make two differ. Plan 152 phase 1 added the Garmin flag to A1's loader, which made it a Promise.all like the runs list's. The alternative, one shared units-and-bell loader exported for every signed-in route, is a module-ownership change wider than this PR. Owner's call, 2026-10-25.",
       "count": 1

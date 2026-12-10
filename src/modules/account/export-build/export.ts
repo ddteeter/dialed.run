@@ -137,9 +137,18 @@ export async function exportData(db: Db, userId: string) {
     ),
     // Every read token they made, oldest first (design 346); two made in
     // one second in the order they were made. The sheet writes what each
-    // is called, what it reads and when: never the hash.
+    // is called, what it reads and when: never the hash, which is not
+    // read at all.
     db
-      .select()
+      .select({
+        name: apiTokens.name,
+        scope: apiTokens.scope,
+        // fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables
+        createdAt: apiTokens.createdAt,
+        lastUsedAt: apiTokens.lastUsedAt,
+        expiresAt: apiTokens.expiresAt,
+        revokedAt: apiTokens.revokedAt,
+      })
       .from(apiTokens)
       .where(eq(apiTokens.userId, userId))
       .orderBy(asc(apiTokens.createdAt), asc(apiTokens.id)),

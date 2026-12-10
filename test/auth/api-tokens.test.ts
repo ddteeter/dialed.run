@@ -55,6 +55,27 @@ describe("a read token's text", () => {
     await expect(isSignedApiToken(swapped, SECRET)).resolves.toBe(false);
   });
 
+  it("has one spelling: a part's last character keeps its two low bits zero", async () => {
+    const alphabet =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const ends = [4 + 42, 4 + 43 + 42];
+    for (const { token } of minted) {
+      for (const at of ends) {
+        const index = alphabet.indexOf(token.charAt(at));
+        expect(index % 4, token).toBe(0);
+        // The same 256 bits, written with the low bits set: `atob` reads
+        // all three as the token, and none of them is its spelling.
+        for (const low of [1, 2, 3]) {
+          const respelled = `${token.slice(0, at)}${alphabet.charAt(index + low)}${token.slice(at + 1)}`;
+          await expect(
+            isSignedApiToken(respelled, SECRET),
+            respelled,
+          ).resolves.toBe(false);
+        }
+      }
+    }
+  });
+
   it("refuses anything without a token's shape, before any signature", async () => {
     const { token } = await mintApiToken(SECRET);
     for (const shaped of [

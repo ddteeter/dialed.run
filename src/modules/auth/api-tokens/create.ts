@@ -60,7 +60,8 @@ export interface ApiTokenRequest extends ProofAsked {
 
 export interface ApiTokenEffects extends OwedMail {
   /**
-  `API_TOKEN_SECRET`; unset, Create is refused before anything is written.
+  `API_TOKEN_SECRET`; unset or empty, Create is refused before anything is
+  written.
   */
   readonly secret: string | undefined;
 }
@@ -219,7 +220,10 @@ export async function createApiToken(
   now = nowSeconds(),
 ): Promise<ApiTokenCreated> {
   const { secret } = effects;
-  if (secret === undefined) throw new Error("API_TOKEN_SECRET is not set");
+  // An empty value is a secret nobody set, and signs as weakly as none.
+  if (secret === undefined || secret === "") {
+    throw new Error("API_TOKEN_SECRET is not set");
+  }
   const press = await provedPress(db, request, "api_token", {
     now,
     repeat: replayed,

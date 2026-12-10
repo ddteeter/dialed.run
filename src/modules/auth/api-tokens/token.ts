@@ -16,11 +16,19 @@ const PREFIX = "drn_";
 const PART = 43;
 
 /**
+ * One part as `base64Url` writes it. 43 characters carry 258 bits and 32
+ * bytes are 256, so the last character's low two bits are always zero:
+ * it is one of these sixteen, and a token has the one spelling its
+ * maker wrote (`atob` alone would read the two bits past).
+ */
+const CANONICAL = `[A-Za-z0-9_-]{${String(PART - 1)}}[AEIMQUYcgkosw048]`;
+
+/**
  * No `u` flag, as `usernameShape` has none: the class is pure ASCII and
  * the pattern has no `.`, `\p{}` or `i`, so the flag changes no match,
  * and an inert argument is a mutant no input can kill.
  */
-const SHAPE = new RegExp(`^${PREFIX}[A-Za-z0-9_-]{${String(PART * 2)}}$`);
+const SHAPE = new RegExp(`^${PREFIX}${CANONICAL}${CANONICAL}$`);
 
 function base64Url(bytes: Uint8Array): string {
   // 32 bytes are 44 base64 characters, the last of them padding.

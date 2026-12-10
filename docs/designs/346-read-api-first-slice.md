@@ -359,6 +359,10 @@ only `require-user.ts` calls `gatesFor`
   whatever address the account has, as `email_changed` and
   `account_closed` do) and `PREFERENCE_OF` has none (transactional,
   D-104). `ops/owed-email/still-true.ts` marks the kind `"always"`.
+  Because the email links there, `/account/tokens` is one of
+  `EMAIL_LINK_LANDINGS` and so opens without a handle: a runner with no
+  handle, or one a moderator renamed, may make and revoke tokens (the
+  owner, 2026-12-10: fine as is).
 - **The recovery screens list live tokens.** Change password's done
   state, and Sign out everywhere's row in Settings (beside its button,
   which signs the runner out at once, so the list is read before it),
@@ -608,7 +612,12 @@ above.
    `last_used_at` and the revoked-token report; the recovery screens' token
    lists and the `reset_password` email's; `lib/contracts/api-v1/reads.ts`.
    A token reads nothing before this PR, so the recovery lists ship with
-   it. _Tested by_ `test/auth/token-holder.test.ts`,
+   it. The frame switches exhaustively on `operation.scheme` (a `never`
+   default, no fallthrough), and the gate runs inside `runInD1Scope`
+   between match and handle, so a 401 comes before a 400; a table test
+   sends every `apiToken` row with no `Authorization` and gets a 401 with
+   a bare `Bearer` challenge, its handler never called (PR 3 left this
+   for here, where `tokenHolder` is built). _Tested by_ `test/auth/token-holder.test.ts`,
    `test/api/{pieces,rate-limit,last-used,d1-order}.test.ts`,
    bindings-conformance, the recovery screens' dom tests, and the
    journey's step reading `/v1/pieces` with the minted token through the

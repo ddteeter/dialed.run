@@ -445,11 +445,24 @@ describe("exportData and exportFiles", () => {
         [`imports/${userId}/${duplicateUpload}.tcx`, 23],
       ]),
     };
-    const { texts, objects } = exportFiles(
-      await exportData(db, userId),
-      stored,
-      NOW,
+    const data = await exportData(db, userId);
+    // The hash is not even read: each token comes back as the six things
+    // the sheet writes.
+    expect(
+      data.tokens.map((token) =>
+        Object.keys(token).toSorted((left, right) => left.localeCompare(right)),
+      ),
+    ).toStrictEqual(
+      Array.from({ length: 2 }, () => [
+        "createdAt",
+        "expiresAt",
+        "lastUsedAt",
+        "name",
+        "revokedAt",
+        "scope",
+      ]),
     );
+    const { texts, objects } = exportFiles(data, stored, NOW);
 
     expect(texts.map((text) => text.name)).toStrictEqual([
       "README.txt",

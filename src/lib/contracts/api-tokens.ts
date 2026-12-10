@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 
+import { withoutHiddenControls } from "./common";
 import { accountDeletionInput, accountDeletionSchema } from "./garments";
 
 /**
@@ -51,6 +52,18 @@ export const API_TOKEN_NAME_MAX = 40;
 export const API_TOKEN_NAME_MISSING =
   "Name the token so you can tell it apart.";
 const API_TOKEN_NAME_TOO_LONG = `Keep the name to ${String(API_TOKEN_NAME_MAX)} characters.`;
+/**
+ * A placeholder too (design 346): a name with a control character in it,
+ * a line break or a NUL, which the one-line field cannot type, so only a
+ * hand-made request meets it.
+ */
+const API_TOKEN_NAME_CONTROL = "Keep the name on one line.";
+
+/**
+ * A C0 or C1 control: the name is printed in the email, the list and the
+ * export, and none of them has a use for one.
+ */
+const CONTROL = /\p{Cc}/u;
 
 /**
  * How many unrevoked tokens one runner may hold, and how many they may
@@ -71,7 +84,9 @@ export function apiTokenCreateInput() {
   return z.object({
     name: z
       .string()
+      .overwrite(withoutHiddenControls)
       .trim()
+      .refine((name) => !CONTROL.test(name), API_TOKEN_NAME_CONTROL)
       .min(1, API_TOKEN_NAME_MISSING)
       .max(API_TOKEN_NAME_MAX, API_TOKEN_NAME_TOO_LONG),
     scope: z.enum(apiTokenScopes).default("everything"),

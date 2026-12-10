@@ -1000,10 +1000,10 @@ describe("renderEmail", () => {
       { origin: ORIGIN },
     );
     expect(made.html).toContain(
-      "<span>Name: Build script</span><span><br/>Reads: Everything</span><span><br/>Made: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
+      "<span>Name: “Build script”</span><span><br/>Reads: Everything</span><span><br/>Made: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
     );
     expect(made.text).toContain(
-      "nothing to do.\n\nName: Build script\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
+      "nothing to do.\n\nName: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
     );
   });
 

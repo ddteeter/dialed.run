@@ -55,7 +55,7 @@ export interface Operation {
  * A row's schema for its path's parameters or its query: a strict object,
  * so a member it does not declare is refused. (zod's `$strict` and
  * `$strip` have one shape, so the type names the intent and
- * `test/api/operations.test.ts`' table test holds each row to it.)
+ * `test/api/serve.test.ts`' table test holds each row to it.)
  */
 type StrictObject<Shape extends z.core.$ZodLooseShape> = z.ZodObject<
   Shape,

@@ -230,10 +230,10 @@ describe("createApiToken", () => {
     // Round 70 #411.7, one fact a line; the runner's clock is UTC while
     // they have no place.
     expect(said(mail)).toContain(
-      "A read token was made on your account. If that was you, there's nothing to do. Name: Build script Reads: Everything Made: Fri Jan 15, 08:00 UTC Expires: Never ",
+      "A read token was made on your account. If that was you, there's nothing to do. Name: “Build script” Reads: Everything Made: Fri Jan 15, 08:00 UTC Expires: Never ",
     );
     expect(sent?.text).toContain(
-      "Name: Build script\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never",
+      "Name: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never",
     );
     expect(said(mail)).toContain(
       `This wasn’t me — revoke it [https://dialed.test/account/tokens?revoke=${token.id}]`,
@@ -313,18 +313,21 @@ describe("createApiToken", () => {
     expect(await rowsOf(userId)).toStrictEqual([]);
   });
 
-  it("refuses with no secret, before anything is asked or written", async () => {
-    const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
-    const request = press(userId);
-    await withPassword(userId);
+  it("refuses with no secret, or an empty one, before anything is asked or written", async () => {
+    for (const secret of [undefined, ""]) {
+      const fx = effectsFor(fakeMail());
+      const { userId } = await seedUser();
+      const request = press(userId);
+      await withPassword(userId);
 
-    const unset = { ...fx.effects, secret: undefined };
-    await expect(createApiToken(db, request, unset, NOW)).rejects.toThrow(
-      "API_TOKEN_SECRET is not set",
-    );
-    expect(request.checkPassword).not.toHaveBeenCalled();
-    expect(await rowsOf(userId)).toStrictEqual([]);
+      const unset = { ...fx.effects, secret };
+      await expect(
+        createApiToken(db, request, unset, NOW),
+        JSON.stringify(secret),
+      ).rejects.toThrow("API_TOKEN_SECRET is not set");
+      expect(request.checkPassword).not.toHaveBeenCalled();
+      expect(await rowsOf(userId)).toStrictEqual([]);
+    }
   });
 
   it("answers a repeat of the press with its token, without the value, and writes nothing", async () => {
