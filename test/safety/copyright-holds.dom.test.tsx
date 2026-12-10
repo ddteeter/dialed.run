@@ -395,7 +395,7 @@ describe("CopyrightHolds", () => {
     async (which, subject, label, question, yes, sentence) => {
       const act = vi
         .fn<CaseOverFn>()
-        .mockResolvedValue({ outcome: "recorded" });
+        .mockResolvedValue({ outcome: "recorded", isWaiting: false });
       renderHolds(
         { ...inCourt(), subjectType: subject },
         {
@@ -454,7 +454,9 @@ describe("CopyrightHolds", () => {
   );
 
   it("says what a settled row did above the holds still left", async () => {
-    const act = vi.fn<CaseOverFn>().mockResolvedValue({ outcome: "recorded" });
+    const act = vi
+      .fn<CaseOverFn>()
+      .mockResolvedValue({ outcome: "recorded", isWaiting: false });
     render(
       <CopyrightHolds
         holds={[inCourt(), held({ id: "01JABCDEFGHJKMNPQRSTVWXYZ1" })]}
@@ -484,6 +486,30 @@ describe("CopyrightHolds", () => {
     expect(
       document.querySelectorAll("[data-part='copyright-hold']"),
     ).toHaveLength(1);
+  });
+
+  it("says a kit's delete waits on its photo's own hold (#1604)", async () => {
+    const waiting =
+      "Case over. A photo on it is still held, so it is deleted once that hold ends.";
+    renderHolds(inCourt(), {
+      counterNotice: vi.fn<CounterFn>(),
+      courtAction: vi.fn<CourtFn>(),
+      caseOver: {
+        remove: vi
+          .fn<CaseOverFn>()
+          .mockResolvedValue({ outcome: "recorded", isWaiting: true }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Case over: delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete it" }));
+
+    await waitFor(() => {
+      expect(part("copyright-hold")).toBeNull();
+    });
+    expect(part("holds-said")?.textContent).toBe(waiting);
+    expect(screen.getByRole("status")).toHaveTextContent(waiting);
   });
 
   it.each([

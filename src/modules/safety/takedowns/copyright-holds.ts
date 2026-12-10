@@ -796,7 +796,12 @@ interface NotHeld {
   readonly outcome: "not_held" | "gone";
 }
 
-export type CaseOverOutcome = NotHeld | { readonly outcome: "recorded" };
+/**
+ * What "Case over" answers. `isWaiting`: the case is over, but its delete
+ * waits on a photo's own hold (#1604) — never for a restore.
+ */
+export type CaseOverOutcome =
+  NotHeld | { readonly outcome: "recorded"; readonly isWaiting: boolean };
 
 /**
  * A hold the litigation hold still keeps (D-146): hidden, with a court
@@ -834,7 +839,9 @@ export async function restoreAfterCase(
     settledAt: now,
     caseClosedBy: actorId,
   });
-  return claimed.length > 0 ? { outcome: "recorded" } : whyNotHeld(db, holdId);
+  return claimed.length > 0
+    ? { outcome: "recorded", isWaiting: false }
+    : whyNotHeld(db, holdId);
 }
 
 export type CaseOverClaim =

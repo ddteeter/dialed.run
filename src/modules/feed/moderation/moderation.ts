@@ -792,7 +792,7 @@ export async function sweepCopyrightHolds(
 ): Promise<void> {
   await restoreDueHolds(db, now);
   const { purges, takenDown } = await sweepClaims(db, now);
-  for (const hold of purges) await purgeHeld(db, hold, now, report);
+  for (const hold of purges) await didPurgeHeld(db, hold, now, report);
   for (const due of takenDown) await deleteTakenDown(db, due, report);
 }
 
@@ -831,23 +831,60 @@ async function deleteTakenDown(
 /**
  * A claimed hold deleted with the statements a Remove uses, the R2 debt
  * and `purged` in one batch — the bytes and the photo's fingerprint (C16)
- * go with it.
+ * go with it. Says whether it did.
+ *
+ * **A kit's purge waits on a photo's own hold** (#1604; owner,
+ * 2026-12-10): while a photo on the kit has a hold still `hidden`, the
+ * batch is refused (`failsWhileHeld`) and nothing is written. The kit's
+ * hold stays `purging`, and the sweep takes it over again once its lease
+ * runs out, until the photo's hold ends. A photo's hold already `purging`
+ * does not hold the kit: its photo is owed a delete either way, and two
+ * purges never wait on each other.
  */
-async function purgeHeld(
+async function didPurgeHeld(
   db: PrimaryCoreDb,
   hold: ClaimedPurge,
   now: number,
   report: Report,
-): Promise<void> {
-  await commit(
-    db,
+): Promise<boolean> {
+  const statements: Statements = [
+    ...deletions(db, hold, hold),
     // batch-unguarded -- the hold was claimed for this purge, so a miss is a
-    // takeover that purged it first, and then the deletions before it matched
-    // nothing either
-    [...deletions(db, hold, hold), purgedWrite(db, hold.id, now)],
-    mediaDebts(hold.ownerId, [hold.entryId]),
-    report,
+    // takeover that purged it first, and then the deletions before it
+    // matched nothing either
+    purgedWrite(db, hold.id, now),
+  ];
+  const refusal = photoHoldsOn(db, hold);
+  try {
+    await commit(
+      db,
+      // Where in the batch does not matter: a refusal fails all of it.
+      refusal === undefined ? statements : [refusal, ...statements],
+      mediaDebts(hold.ownerId, [hold.entryId]),
+      report,
+    );
+  } catch (error: unknown) {
+    if (!isHeldRefusal(error)) throw error;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * For a kit's purge, the statement that refuses it while a photo on the
+ * kit has its own hold still hidden. Nothing for a photo's purge.
+ */
+function photoHoldsOn(
+  db: PrimaryCoreDb,
+  hold: Pick<ClaimedPurge, "subjectType" | "entryId">,
+) {
+  if (hold.subjectType !== "entry") return;
+  const photoHeld = and(
+    eq(copyrightHolds.status, "hidden"),
+    eq(copyrightHolds.subjectType, "photo"),
+    eq(copyrightHolds.entryId, hold.entryId),
   );
+  return failsWhileHeld(db, photoHeld);
 }
 
 /**
@@ -855,7 +892,9 @@ async function purgeHeld(
  * material deleted now, as its purge would have. The claim is
  * `safety`'s; a delete whose batch fails stays `purging` for the sweep
  * to take over, so a second click answers `gone` and never deletes
- * twice.
+ * twice. A kit with a photo still under its own hold is not deleted yet
+ * (`didPurgeHeld`): the case is over, and `isWaiting` says the sweep deletes
+ * it once the photo's hold ends.
  */
 export async function deleteAfterCase(
   db: PrimaryCoreDb,
@@ -866,6 +905,6 @@ export async function deleteAfterCase(
 ): Promise<CaseOverOutcome> {
   const claim = await claimPurgeAfterCase(db, actorId, holdId, now);
   if (claim.outcome !== "claimed") return claim;
-  await purgeHeld(db, claim.hold, now, report);
-  return { outcome: "recorded" };
+  const isPurged = await didPurgeHeld(db, claim.hold, now, report);
+  return { outcome: "recorded", isWaiting: !isPurged };
 }
