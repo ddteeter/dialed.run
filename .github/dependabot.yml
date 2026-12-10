@@ -39,10 +39,6 @@ updates:
       # move with that pin, by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # vite 8.4 grows the client entry chunk past its budget (#1679). Held
-      # until #1679 finds why; remove this entry when it merges.
-      - dependency-name: "vite"
-        update-types: ["version-update:semver-minor"]
     groups:
       security:
         applies-to: security-updates
