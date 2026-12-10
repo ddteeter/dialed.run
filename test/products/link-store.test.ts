@@ -7,7 +7,9 @@ import { newUlid } from "../../src/lib/ids";
 import {
   addProductLink,
   brandDomainsOf,
+  brandOfDomain,
   dropProductLink,
+  isReadsPick,
   linkRolesOf,
   MAX_LINKS_PER_PRODUCT,
   recordLinkRead,
@@ -248,5 +250,66 @@ describe("createOrGetProduct and its links", () => {
     });
     expect(again.sourceUrl).toBe("https://shop.com/tee");
     expect(await sourceOf(product.id)).toBe("https://shop.com/tee");
+  });
+});
+
+describe("brandOfDomain", () => {
+  it("finds the brand of a domain on its list, or of one it sits under", async () => {
+    const { brand, domain } = await productOfBrand();
+    expect(await brandOfDomain(db(), domain)).toEqual({
+      id: brand.id,
+      name: brand.name,
+    });
+    expect(await brandOfDomain(db(), `eu.shop.${domain}`)).toEqual({
+      id: brand.id,
+      name: brand.name,
+    });
+    expect(await brandOfDomain(db(), `not${domain}`)).toBeUndefined();
+  });
+
+  it("takes the nearest listed domain when two brands list a host and its parent", async () => {
+    const parent = await productOfBrand();
+    const child = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    await db()
+      .insert(brandDomains)
+      .values({
+        domain: `kids.${parent.domain}`,
+        brandId: child.id,
+        addedBy: "seed",
+        createdAt: 1,
+      });
+    expect(await brandOfDomain(db(), `www.kids.${parent.domain}`)).toEqual({
+      id: child.id,
+      name: child.name,
+    });
+    expect(await brandOfDomain(db(), `www.${parent.domain}`)).toEqual({
+      id: parent.brand.id,
+      name: parent.brand.name,
+    });
+  });
+});
+
+describe("isReadsPick", () => {
+  it("is the product's reads pick, compared as links are kept", async () => {
+    const { product, domain } = await productOfBrand();
+    await addProductLink(db(), product, "https://shop.example/tee", 1);
+    await addProductLink(db(), product, `https://${domain}/tee/`, 2);
+    await recordLinkRead(db(), product, `https://${domain}/tee/`, { ok: true });
+    expect(
+      await isReadsPick(db(), product.id, `https://www.${domain}/tee?ref=x`),
+    ).toBe(true);
+    expect(
+      await isReadsPick(db(), product.id, "https://shop.example/tee"),
+    ).toBe(false);
+  });
+
+  it("is no pick for a product with no links, or none at all", async () => {
+    const { product } = await productOfBrand();
+    expect(
+      await isReadsPick(db(), product.id, "https://shop.example/tee"),
+    ).toBe(false);
+    expect(
+      await isReadsPick(db(), "no-such-product", "https://shop.example/tee"),
+    ).toBe(false);
   });
 });

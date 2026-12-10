@@ -11,7 +11,9 @@ import type { ProductCode } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
+  brandNamed,
   mapCodes,
+  matchPage,
   matchProduct,
   MAX_CANDIDATES,
   NEAR,
@@ -402,5 +404,47 @@ describe("matchProduct", () => {
       expect(row.createdAt).toBeGreaterThanOrEqual(before);
       expect(row.id).not.toBe("");
     }
+  });
+});
+
+describe("brandNamed", () => {
+  it("finds a brand by its identity, and is nothing for a blank name", async () => {
+    const { brand } = await brandWith();
+    expect(await brandNamed(db(), `  ${brand.name.toUpperCase()}™`)).toEqual({
+      id: brand.id,
+      name: brand.name,
+    });
+    expect(await brandNamed(db(), "™")).toBeUndefined();
+  });
+});
+
+describe("matchPage", () => {
+  it("settles a page with no name by its code, and keeps its link", async () => {
+    const { brand, ids } = await brandWith("Rover Tee");
+    const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
+    await mapCodes(db(), brand.id, ids[0] ?? "", [gtin]);
+    const matched = await matchPage(db(), {
+      url: "https://shop.example/rover",
+      landed: "https://shop.example/rover?variant=1",
+      extracted: { brand: brand.name, codes: [gtin] },
+    });
+    expect(matched?.id).toBe(ids[0]);
+    const [logged] = await logOf(brand.id);
+    expect(logged).toMatchObject({ path: "read", rule: "code" });
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      name: "",
+      domain: "shop.example",
+      isBrandPage: false,
+    });
+  });
+
+  it("is nothing for a page that names no brand", async () => {
+    expect(
+      await matchPage(db(), {
+        url: "https://shop.example/rover",
+        landed: "https://shop.example/rover",
+        extracted: { name: "Rover Tee" },
+      }),
+    ).toBeUndefined();
   });
 });

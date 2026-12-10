@@ -17,6 +17,7 @@ import {
   canSpendProxyFor,
   isModelCallSpent,
 } from "../spend-limit";
+import { matchPage } from "../../products/matching";
 import { applyIfOwed } from "./attach";
 
 type ReadRow = typeof linkReads.$inferSelect;
@@ -143,6 +144,16 @@ async function finishRead(
 ): Promise<void> {
   const result = (deps.ladder ?? runLadder)(new URL(page.url), page.html);
   const rung = await rungAfterModel(deps.model, result, page);
+  // An existing product the page is, unless a save named one while it ran
+  // (design 364 §5): F then fills from that product, a catalogue hit.
+  const matched =
+    row.productId === null
+      ? await matchPage(deps.db, {
+          url: row.url,
+          landed: page.url,
+          extracted: result.extracted,
+        })
+      : undefined;
   const [done] = await deps.db
     .update(linkReads)
     .set({
@@ -151,6 +162,11 @@ async function finishRead(
       snapshotR2Key: page.key,
       rung,
       tries: sql`NULL`,
+      // A save's naming since the row was read stays: it is the runner's.
+      productId:
+        matched === undefined
+          ? undefined
+          : sql`coalesce(${linkReads.productId}, ${matched.id})`,
     })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")))
     .returning();

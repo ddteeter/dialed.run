@@ -1,3 +1,4 @@
+export { brandNamed } from "./brands";
 export { mapCodes, trustedCodes } from "./codes";
 export {
   matchProduct,
@@ -8,4 +9,5 @@ export {
   type ModelAnswer,
 } from "./decide";
 export { cleanName } from "./names";
+export { matchPage, type PageRead } from "./page";
 export { MAX_CANDIDATES, NEAR, type Candidate } from "./score";

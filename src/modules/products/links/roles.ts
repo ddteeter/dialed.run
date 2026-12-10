@@ -81,10 +81,17 @@ export function isBrandDomain(
   domain: string,
   brandDomains: ReadonlySet<string>,
 ): boolean {
+  return domainAndParents(domain).some((one) => brandDomains.has(one));
+}
+
+/**
+ * A domain and each it sits under, nearest first: "eu.janji.com",
+ * "janji.com", "com". A brand's list names its home domain, and its
+ * subdomains are its own.
+ */
+export function domainAndParents(domain: string): string[] {
   const labels = domain.split(".");
-  return labels.some((_, index) =>
-    brandDomains.has(labels.slice(index).join(".")),
-  );
+  return labels.map((_, index) => labels.slice(index).join("."));
 }
 
 /**

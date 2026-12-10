@@ -4,6 +4,7 @@ import type { PrimaryCoreDb } from "../../../env";
 import { linkReads, productSnapshots } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
+import { isReadsPick } from "../../products/links";
 import { recordSnapshot } from "../snapshot";
 import { storedExtraction } from "./fill";
 import { isWithinDeadline } from "./state";
@@ -73,12 +74,17 @@ export async function applyIfOwed(
  * product, which it writes last: a redelivery, or a save replayed under
  * its key, applies nothing twice. A read with no stored page has no mark
  * and is applied.
+ *
+ * **Only from the page the product reads** (design 364 §2, `isReadsPick`):
+ * a retailer's page read for a product whose brand page reads is not
+ * applied, so it never overwrites the brand's facts: `none` then, and
+ * `applied` when the read is the product's, applied now or before.
  */
 async function applyUnlessRecorded(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
-): Promise<void> {
+): Promise<"applied" | "none"> {
   // `IS`, not `=`, so a read with no page needs no branch of its own: a
   // snapshot's key is never null, so `IS NULL` finds nothing and the read
   // is applied.
@@ -92,13 +98,16 @@ async function applyUnlessRecorded(
     productSnapshots.id,
     thisPage,
   );
-  if (recorded !== undefined) return;
+  if (recorded !== undefined) return "applied";
+  if (!(await isReadsPick(db, productId, read.url))) return "none";
   await applyReadTo(db, read, productId);
+  return "applied";
 }
 
 /**
  * What a save does with its link's read: `applied` when the read had
- * finished with an answer (named and applied now), `waiting` when it is
+ * finished with an answer (named and applied now, or before), `none` too
+ * when the product reads another of its links, `waiting` when it is
  * still running and names this product (the consumer applies it if it
  * lands inside the deadline), and `none` when there is no read to use, so
  * the product's own enrichment is asked for as it always was. A running
@@ -132,6 +141,5 @@ export async function useReadOnSave(
   if (latest.status === "pending") {
     return latest.productId === productId ? "waiting" : "none";
   }
-  await applyUnlessRecorded(db, latest, productId);
-  return "applied";
+  return applyUnlessRecorded(db, latest, productId);
 }

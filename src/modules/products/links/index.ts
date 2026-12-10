@@ -11,8 +11,10 @@ export {
 export { urlKey } from "./url-key";
 export {
   addProductLink,
+  brandOfDomain,
   brandDomainsOf,
   dropProductLink,
+  isReadsPick,
   linkRolesOf,
   MAX_LINKS_PER_PRODUCT,
   pinLinkWhere,

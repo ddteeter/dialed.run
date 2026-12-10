@@ -46,6 +46,16 @@
       "count": 1
     },
     {
+      "key": "src/modules/products/links/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape",
+      "reason": "Design 364 (#1678): brandOfDomain (brand_domains joined to brands, for the brand whose list holds a host) and isReadsPick (a product's brand, for its reads pick) match feed's entries.ts and retract.ts joins and runs' retryFailedWeather on drizzle's select/from/innerJoin/where and firstColumnWhere shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 2
+    },
+    {
+      "key": "src/modules/products/matching/brands.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a brand by its identity; it rhymes with onboarding's aggregate-prefs read only in query shape",
+      "reason": "Design 364 (#1678): brandNamed (a brand by its normalized name, without creating it) matches onboarding's aggregate-prefs countInTotals read on drizzle's select/from/where/limit shape alone. Owner's call, 2026-12-10.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/matching/codes.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the drizzle join-and-filter idiom; it rhymes with band-signals.ts bandSignalsForEntry only in shape, over unrelated tables",
       "reason": "Design 364 (#1678): productOfCodes finds the product a brand's code is mapped to (product_codes joined to products). fallow's semantic mode matches it with feed's bandSignalsForEntry (a kit's items scoped to their owner) on drizzle's select/from/innerJoin/where(and(eq…)) shape alone: unrelated tables, modules and purposes, no reason to change together. Owner's call, 2026-12-10.",
       "count": 1

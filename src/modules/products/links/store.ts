@@ -1,13 +1,19 @@
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
-import { brandDomains, productLinks, products } from "../../../db/schema-core";
+import {
+  brandDomains,
+  brands,
+  productLinks,
+  products,
+} from "../../../db/schema-core";
 import { domainOf } from "../../../lib/domain";
 import type { LinkAvailability } from "../../../lib/contracts/product-links";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
-import { linkRoles, type LinkRoles } from "./roles";
+import { domainAndParents, linkRoles, type LinkRoles } from "./roles";
 import { urlKey } from "./url-key";
 
 /**
@@ -168,6 +174,31 @@ export async function linkRolesOf(
 }
 
 /**
+ * Whether a link is the page a product reads (design 364 §2): a finished
+ * read is applied to a product only from that page, so a retailer's read
+ * never overwrites what the brand's own page said. Compared by `urlKey`,
+ * as links are kept. A product that is not there has no pick.
+ */
+// fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
+export async function isReadsPick(
+  db: PrimaryCoreDb,
+  productId: string,
+  url: string,
+): Promise<boolean> {
+  const brandId = await firstColumnWhere(
+    db,
+    products,
+    products.brandId,
+    eq(products.id, productId),
+  );
+  const { reads } = await linkRolesOf(db, {
+    id: productId,
+    brandId: String(brandId),
+  });
+  return reads !== undefined && urlKey(reads.url) === urlKey(url);
+}
+
+/**
  * A brand's own domains, for a match decision on a page of the brand's
  * (design 364 §4–5).
  */
@@ -185,6 +216,33 @@ function domainsOfBrand(db: ReadDb, brandId: string) {
     .select({ domain: brandDomains.domain })
     .from(brandDomains)
     .where(eq(brandDomains.brandId, brandId));
+}
+
+/**
+ * The brand whose own site a host is (design 364 §5): a link's domain on
+ * brand B's list makes the brand B, whatever the page's `brand` says. The
+ * nearest listed domain wins, so a subdomain one brand lists is that
+ * brand's though another lists the parent.
+ */
+export async function brandOfDomain(
+  db: ReadDb,
+  domain: string,
+): Promise<Readonly<{ id: string; name: string }> | undefined> {
+  const candidates = domainAndParents(domain);
+  // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
+  const rows = await db
+    .select({ domain: brandDomains.domain, id: brands.id, name: brands.name })
+    .from(brandDomains)
+    .innerJoin(brands, eq(brands.id, brandDomains.brandId))
+    // in-list-bounded -- one entry a label of a host, and a host past
+    // MAX_HOST_LABELS is refused before it is a link
+    .where(inArray(brandDomains.domain, candidates));
+  const nearest = candidates
+    .map((one) => rows.find((row) => row.domain === one))
+    .find((row) => row !== undefined);
+  return nearest === undefined
+    ? undefined
+    : { id: nearest.id, name: nearest.name };
 }
 
 /**

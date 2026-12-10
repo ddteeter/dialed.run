@@ -19,7 +19,12 @@ import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
 import { hasWrittenSpecs } from "./apply-extraction";
 import { addProductLink } from "./links";
-import { cleanName, matchProduct, type MatchDeps } from "./matching";
+import {
+  brandNamed,
+  cleanName,
+  matchProduct,
+  type MatchDeps,
+} from "./matching";
 import { domainOf } from "../../lib/domain";
 import { newUlid } from "../../lib/ids";
 import { normalizeIdentity } from "../../lib/normalize";
@@ -246,13 +251,7 @@ export async function productsForBrand(
   brandName: string,
   limit = AUTOCOMPLETE_LIMIT,
 ): Promise<{ id: string; name: string }[]> {
-  const normalized = normalizeIdentity(brandName);
-  if (normalized === "") return [];
-  const [brand] = await db
-    .select({ id: brands.id })
-    .from(brands)
-    .where(eq(brands.normalized, normalized))
-    .limit(1);
+  const brand = await brandNamed(db, brandName);
   return brand === undefined
     ? []
     : db
