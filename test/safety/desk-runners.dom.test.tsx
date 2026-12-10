@@ -717,6 +717,8 @@ describe("a flagged account (D-161 1, R47·124) and PENDING DELETE (PR#126-1)", 
       runners: [{ ...ada, flaggedAt: FLAGGED_AT }],
     });
     const invalidate = vi.spyOn(router, "invalidate");
+    // The page's region says nothing until something happens (rule 08).
+    expect(pageStatus().textContent).toBe("");
     await user.click(screen.getByRole("button", { name: "@ada" }));
 
     await user.click(screen.getByRole("button", { name: "Keep account" }));

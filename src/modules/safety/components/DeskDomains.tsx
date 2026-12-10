@@ -75,7 +75,7 @@ function DenyDomainForm({
    * page has one status and it holds the latest outcome (#1636 A29). A new
    * object each Undeny, so the same sentence twice is said twice.
    */
-  undenied: Readonly<{ sentence: string }>;
+  undenied: Readonly<{ sentence: string }> | undefined;
 }>) {
   const [domain, setDomain] = useState("");
   const [reason, setReason] = useState("");
@@ -104,7 +104,7 @@ function DenyDomainForm({
   });
   const { announce } = form;
   useEffect(() => {
-    announce(undenied.sentence);
+    if (undenied !== undefined) announce(undenied.sentence);
   }, [announce, undenied]);
   const values = { domain, reason };
   // Only the site asked about is sent, and a site not yet asked about is
@@ -287,9 +287,10 @@ export function DeskDomains({
 }>): JSX.Element {
   const router = useRouter();
   const [said, setSaid] = useState("");
-  const [undenied, setUndenied] = useState<{ sentence: string }>({
-    sentence: "",
-  });
+  // Nothing undenied yet, so nothing for the region to say on arrival.
+  const [undenied, setUndenied] = useState<
+    Readonly<{ sentence: string }> | undefined
+  >();
   // Each Undeny's row leaves, so focus goes to the heading: a new key
   // mounts it again, and the ref focuses it as it mounts.
   const [undenies, setUndenies] = useState(0);
