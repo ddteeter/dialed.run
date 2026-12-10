@@ -201,7 +201,7 @@ function HourSheet({
   const [picked, pick] = useState<SheetPick>(() => ({
     day,
     choice: at === usual ? "usual" : "other",
-    other: at === usual ? NO_CHOICE : listedOther(at),
+    other: listedOther(at),
   }));
   return (
     <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
@@ -371,9 +371,12 @@ function listedOther(at: string): string {
 
 /**
  * The hour on show held to the list's ends: before 4:00 AM is 4:00 AM,
- * after 10:00 PM is 10:00 PM. Every hour shown is a quarter hour.
+ * after 10:00 PM is 10:00 PM. Every hour shown is a quarter hour. The
+ * middle of the three, sorted: "HH:MM" sorts as the clock does.
  */
 function clampedOther(at: string): string {
-  if (at < FIRST_OTHER) return FIRST_OTHER;
-  return at > LAST_OTHER ? LAST_OTHER : at;
+  return (
+    [FIRST_OTHER, at, LAST_OTHER].toSorted((a, b) => a.localeCompare(b))[1] ??
+    at
+  );
 }

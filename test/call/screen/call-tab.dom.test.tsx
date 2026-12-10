@@ -547,10 +547,30 @@ describe("the hour sheet", () => {
     expect(other.value).toBe("07:30");
   });
 
+  it("keeps a time chosen while another row is checked, and asks for it again", () => {
+    const onAsk = header({ day: "tomorrow", at: "06:15", usual: "06:15" });
+    const sheet = openSheet();
+    const other = otherTime(sheet);
+
+    fireEvent.change(other, { target: { value: "17:45" } });
+    fireEvent.click(within(sheet).getByRole("radio", { name: /^Usual/ }));
+    expect(other.value).toBe("");
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Other time" }));
+
+    expect(other.value).toBe("17:45");
+    showHour(sheet);
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith({
+      day: "tomorrow",
+      at: "17:45",
+    });
+  });
+
   it("sets the hour shown when OTHER TIME is checked with no time, held to the list", () => {
     for (const [at, expected] of [
       ["06:15", "06:15"],
       ["03:45", "04:00"],
+      ["04:00", "04:00"],
+      ["22:00", "22:00"],
       ["23:00", "22:00"],
     ] as const) {
       const onAsk = header({ day: "tomorrow", at, usual: at });
