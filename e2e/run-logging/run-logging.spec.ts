@@ -98,9 +98,11 @@ async function dropTcx(page: Page, name: string, file: URL): Promise<Locator> {
     mimeType: "application/vnd.garmin.tcx+xml",
     buffer: readFileSync(file),
   });
-  await expect(page.getByText(`Parsed · ${name}`)).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(page.getByText(`Parsed · ${name}`, { exact: true })).toBeVisible(
+    {
+      timeout: 20_000,
+    },
+  );
   return page.locator('[data-slot="parsed-card"]');
 }
 
@@ -306,7 +308,9 @@ test.describe("A1 at the phone's width", () => {
         mimeType: "application/gpx+xml",
         buffer: gpx(fileStart, 6),
       });
-      await expect(page.getByText("Parsed · morning_run.gpx")).toBeVisible({
+      await expect(
+        page.getByText("Parsed · morning_run.gpx", { exact: true }),
+      ).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.locator('[data-slot="conditions"]')).toContainText(

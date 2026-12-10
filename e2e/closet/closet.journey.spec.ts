@@ -131,7 +131,7 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await page.getByLabel("Hex").fill("#1F2A44");
   await page.getByRole("button", { name: "Use this" }).click();
   await expect(
-    page.getByRole("button", { name: "Exact shade · #1f2a44" }),
+    page.getByRole("button", { name: "Exact shade, #1f2a44" }),
   ).toBeVisible();
 
   // Ruling 17: Size, Colorway, then the photo well, then the save. The
@@ -280,8 +280,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
 
   await scene(page, "C · GROUP narrows the grid, and the heading names it");
   await filters.getByRole("link", { name: /^Shoes/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Closet, 1 · Shoes",
+  // Drawn "1 · Shoes", said with a comma (#1639's glyph check).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Closet, 1, Shoes",
   );
   await expect(
     page.getByRole("link", { name: /Nike Pegasus 41/ }),
@@ -358,19 +359,20 @@ test("add garments with product identity -> detail in round 22's order -> retire
   const chips = page.locator("nav[data-part='chips']");
   await expect(chips).toBeVisible();
   await expect(filters).toBeHidden();
-  const worksAtChip = chips.getByRole("button", { name: "Works at · Any" });
+  const worksAtChip = chips.getByRole("button", { name: "Works at, Any" });
   await worksAtChip.click();
   await expect(worksAtChip).toHaveAttribute("aria-expanded", "true");
   await expect(chips.getByRole("slider", { name: "Lowest" })).toBeVisible();
-  const groupChip = chips.getByRole("button", { name: "Group · All" });
+  const groupChip = chips.getByRole("button", { name: "Group, All" });
   await groupChip.click();
   await expect(worksAtChip).toHaveAttribute("aria-expanded", "false");
   await chips.getByRole("link", { name: /^Outer/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Closet, 1 · Outer",
+  // Drawn "1 · Outer", said with a comma (#1639's glyph check).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Closet, 1, Outer",
   );
   await expect(
-    chips.getByRole("button", { name: "Group · Outer" }),
+    chips.getByRole("button", { name: "Group, Outer" }),
   ).toBeVisible();
   // The group's control stays open under its chip after a pick. With a
   // group chosen it holds TYPE too, whose first choice is also All.

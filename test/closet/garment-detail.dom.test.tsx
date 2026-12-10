@@ -465,7 +465,9 @@ describe("GarmentDetail: composition names its source (round 43 #94)", () => {
     );
 
     const kicker = screen.getByRole("heading", { name: /composition/i });
-    expect(kicker).toHaveTextContent("Composition · from janji.com");
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(drawnText(kicker)).toBe("Composition · from janji.com");
+    expect(saidText(kicker)).toBe("Composition, from janji.com");
     expect(screen.getByText("janji.com")).toHaveClass("normal-case");
   });
 

@@ -14,6 +14,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { expect, test } from "../support/a11y";
 import { storageStateFor } from "../support/accounts";
 import { cellsOf, hydrated, openBoard } from "../support/conformance";
+import { drawnTextsOf } from "../support/drawn-text";
 import { withLocalDb } from "../support/local-db";
 import { closetUserId } from "./closet-seed";
 
@@ -384,16 +385,20 @@ test("F at the desk · the rail card is round 26's rows, newest first, marked, u
   await page.getByRole("radio", { name: "Half-zip" }).check();
   const card = '[data-part="rail"] section';
   await expect(
-    page.locator(card).getByText("Same name · Retired"),
+    page.locator(card).getByText("Same name · Retired", { exact: true }),
   ).toBeVisible();
 
   // Round 40 C4 sets the title as a heading in sentence case. Round 56 ·
   // 248 names the closet's group rather than the category and type, so
   // the board's "TOP · HALF-ZIP" is now its group's word.
   expect(drawnTitle).toBe("ALREADY IN YOUR CLOSET · TOP · HALF-ZIP");
-  await expect(page.locator(`${card} > h2`)).toHaveText(
-    "Already in your closet · Tops",
+  // The dot drawn, a comma said (#1639's glyph sweep).
+  await expect(page.locator(`${card} > h2`)).toHaveAccessibleName(
+    "Already in your closet, Tops",
   );
+  expect(await drawnTextsOf(page.locator(`${card} > h2`))).toStrictEqual([
+    "Already in your closet · Tops",
+  ]);
   const rows = await cellsOf(page, `${card} ul`);
   // The closet may hold other tops from other specs, so read the board's
   // three among them by name and run count. Round 56 · 248 orders them in use first,

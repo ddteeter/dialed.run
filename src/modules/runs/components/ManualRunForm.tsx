@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
-import { metresPer } from "../../../lib/contracts/measures";
+import { metresPer, UNIT_NAMES } from "../../../lib/contracts/measures";
 import { isOneOf } from "../../../lib/narrow";
 import {
   FlowStep,
@@ -65,21 +65,20 @@ const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
 };
 
 /**
- * The distance box's name as it is said, the drawn label's words first:
- * "(mi)" is read as letters, "m i" (#1634 A31). The drawn label stays the
- * box's `<label>`, and the error summary's drawn row, which says this.
+ * The distance box's label, drawn with its unit's mark and said with the
+ * unit's word, the drawn label's words first: "(mi)" is read as letters,
+ * "m i" (#1634 A31). Both the box's `<label>` and the error summary's row
+ * draw the one and say the other, so "(mi)" is never heard (#1639).
  */
-const DISTANCE_SAID: Readonly<Record<DistanceUnit, string>> = {
-  km: "Distance in kilometres",
-  mi: "Distance in miles",
-};
-
 function labelsFor(unit: DistanceUnit) {
   return {
     title: "Title",
     startedAt: "Started",
     durationS: "Minutes",
-    distanceM: { shown: DISTANCE_LABELS[unit], said: DISTANCE_SAID[unit] },
+    distanceM: {
+      shown: DISTANCE_LABELS[unit],
+      said: `Distance in ${UNIT_NAMES.distance[unit]}`,
+    },
   };
 }
 
@@ -244,13 +243,12 @@ export function ManualRunForm({
           <div className="flex-1">
             <FormField
               name="distanceM"
-              label={labels.distanceM.shown}
+              label={<Spoken {...labels.distanceM} />}
               error={form.fieldErrors.distanceM}
             >
               <input
                 {...form.field("distanceM")}
                 id="distanceM"
-                aria-label={labels.distanceM.said}
                 type="number"
                 min="0.1"
                 step="0.01"

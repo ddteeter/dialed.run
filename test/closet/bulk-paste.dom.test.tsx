@@ -37,6 +37,7 @@ import type {
 import { nowSeconds } from "../../src/lib/now";
 import { INK_PILL } from "../../src/ui";
 import { expectChip } from "../ui/hiviz-chip";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 const CHICAGO = { homeZone: "America/Chicago" };
 
@@ -317,7 +318,11 @@ describe("BulkPaste", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "2 drafts" }),
     ).toBeVisible();
-    expect(screen.getByText("1 filled · 1 needs you")).toBeVisible();
+    // Drawn with its dot, said with a comma (#1639's glyph check).
+    const counts = screen.getByText("1 filled · 1 needs you").parentElement;
+    expect(counts).toBeVisible();
+    expect(drawnText(counts)).toBe("1 filled · 1 needs you");
+    expect(saidText(counts)).toBe("1 filled, 1 needs you");
     const [first, second] = screen.getAllByRole("link");
     expect(first).toHaveAttribute("href", "/closet/drafts/d1");
     expect(first).toHaveTextContent("Merino half-zip");

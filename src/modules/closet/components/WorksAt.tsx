@@ -8,9 +8,11 @@ import {
   degrees,
   openSpanInUnit,
   spanInUnit,
+  tempUnitMark,
+  UNIT_NAMES,
   worksAtForms,
 } from "../../../lib/contracts/measures";
-import { Bracketed, Mono, MONO_CASED_CLASS, Spoken } from "../../../ui";
+import { Bracketed, dotted, Mono, MONO_CASED_CLASS, Spoken } from "../../../ui";
 import type { ClosetSearch } from "../inputs";
 import { useIsHydrated } from "../../../ui/use-is-hydrated";
 import { HiddenSearch } from "./HiddenSearch";
@@ -52,8 +54,6 @@ export function worksAtLabel(
 ): { shown: string; said: string } | undefined {
   return worksAtForms({ lowC: search.from, highC: search.to }, tempUnit);
 }
-
-const UNIT_MARK: Readonly<Record<TempUnit, string>> = { f: "°F", c: "°C" };
 
 function EndField({
   name,
@@ -571,7 +571,7 @@ function WorksAtHeading({
   room,
   children,
 }: Readonly<{
-  label: string;
+  label: ReactNode;
   labelRef: RefObject<HTMLHeadingElement | null>;
   /**
   The value's unseen room, once the closet has a span to show.
@@ -651,9 +651,17 @@ export function WorksAt({
       <WorksAtHeading
         // #109h: the no-script fields' label names the unit they take
         // (`WORKS AT · °F`); with no span there are no numbers for a unit
-        // to belong to, and no value to show.
+        // to belong to, and no value to show. Said "Works at, Fahrenheit":
+        // the dot a comma and the lone mark its word (#1639's glyph check).
         label={
-          span === undefined ? WORKS_AT : `${WORKS_AT} · ${UNIT_MARK[tempUnit]}`
+          span === undefined ? (
+            WORKS_AT
+          ) : (
+            <Spoken
+              shown={dotted(WORKS_AT, tempUnitMark(tempUnit)).shown}
+              said={dotted(WORKS_AT, UNIT_NAMES.temp[tempUnit]).said}
+            />
+          )
         }
         labelRef={labelRef}
         room={

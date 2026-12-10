@@ -10,6 +10,7 @@ import type { JSX, ReactNode } from "react";
 
 import {
   ControlFailureBand,
+  Dotted,
   FormStatus,
   GarmentWords,
   HiVizChip,
@@ -209,7 +210,9 @@ function DraftsList({
         <h2 id="drafts-heading" className="m-0 font-display text-title">
           {draftsHeading(rows.length)}
         </h2>
-        <Mono step="xs">{countLine(rows)}</Mono>
+        <Mono step="xs">
+          <Dotted parts={countLine(rows)} />
+        </Mono>
       </div>
       <ul
         role="list"

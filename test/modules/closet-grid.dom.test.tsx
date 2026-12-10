@@ -704,7 +704,8 @@ describe("ClosetGrid: the tile's photo and record (board C, round 27 #31b)", () 
     const record = partOf(tileOf(/^Tracksmith Harrier/), "tile-record");
     expect(drawnText(record)).toBe("No verdict yet · 229 km");
     // "km" is read letter by letter (#1581).
-    expect(saidText(record)).toBe("No verdict yet · 229 kilometres");
+    // The dot said as a comma (#1639's glyph check).
+    expect(saidText(record)).toBe("No verdict yet, 229 kilometres");
   });
 
   it("leaves the mileage off until there is a first mile", async () => {
@@ -1357,9 +1358,10 @@ describe("ClosetGrid: the rail (R-94)", () => {
 
   it("narrows the grid by group and heads it N · Group", async () => {
     await grid({ group: "bottoms" });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "1 · Bottoms",
-    );
+    const heading = screen.getByRole("heading", { level: 1 });
+    // Drawn with its dot, said with a comma (#1639's glyph check).
+    expect(drawnText(heading)).toBe("1 · Bottoms");
+    expect(heading).toHaveAccessibleName("Closet, 1, Bottoms");
     expect(cells()).toStrictEqual(["Tights", "Add a piece"]);
   });
 
@@ -1394,7 +1396,7 @@ describe("ClosetGrid: the rail (R-94)", () => {
     );
     const filtered = document.querySelector("[data-part='filtered']");
     expect(drawnText(filtered)).toBe("Filtered: [5–10°] · Covered");
-    expect(saidText(filtered)).toBe("Filtered: 5 to 10 degrees · Covered");
+    expect(saidText(filtered)).toBe("Filtered: 5 to 10 degrees, Covered");
     // Filtered, and something matches: no "nothing matches".
     expect(document.querySelector("[data-part='no-matches']")).toBeNull();
   });
@@ -1457,9 +1459,9 @@ describe("ClosetGrid: the rail (R-94)", () => {
 
 describe("closetHeading", () => {
   it("counts pieces with no group, and names the group once one is set", () => {
-    expect(closetHeading(47, undefined)).toBe("47 pieces");
-    expect(closetHeading(1, undefined)).toBe("1 piece");
-    expect(closetHeading(8, "hands_head")).toBe("8 · Hands / head");
+    expect(closetHeading(1, undefined)).toStrictEqual(["1 piece"]);
+    expect(closetHeading(8, "hands_head")).toStrictEqual(["8", "Hands / head"]);
+    expect(closetHeading(47, undefined)).toStrictEqual(["47 pieces"]);
   });
 });
 
@@ -1864,8 +1866,11 @@ describe("ClosetGrid: a piece's type (R-33)", () => {
         search={{ group: "tops", type: "halfZip" }}
       />,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    expect(drawnText(screen.getByRole("heading", { level: 1 }))).toBe(
       "1 · Half-zip",
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      "Closet, 1, Half-zip",
     );
     expect(cells()).toStrictEqual(["Rover", "Add a piece"]);
     expect(
@@ -1884,6 +1889,9 @@ describe("ClosetGrid: a piece's type (R-33)", () => {
 
 describe("closetHeading with a type", () => {
   it("names the type in place of the group", () => {
-    expect(closetHeading(3, "tops", "halfZip")).toBe("3 · Half-zip");
+    expect(closetHeading(3, "tops", "halfZip")).toStrictEqual([
+      "3",
+      "Half-zip",
+    ]);
   });
 });

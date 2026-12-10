@@ -4,7 +4,14 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../../lib/dates";
-import { Bracketed, dotted, Mono, MONO_CASED_CLASS } from "../../../../ui";
+import {
+  Bracketed,
+  Dot,
+  dotted,
+  Mono,
+  MONO_CASED_CLASS,
+  Spoken,
+} from "../../../../ui";
 import {
   garmentMatchActionInput,
   type GarmentMatchActionValues,
@@ -259,7 +266,7 @@ function Matches({
             <Mono step="xs">{distanceLabel(match.distance)}</Mono>
             {match.isPrivate ? (
               <>
-                {" · "}
+                <Dot />
                 <Bracketed>private</Bracketed>
               </>
             ) : undefined}
@@ -293,7 +300,13 @@ function RemovedTile({
       </span>
       <span className={CAPTION_CLASS}>
         <Mono step="xs">
-          {`${bitsLabel(image.distance)} · removed ${monthDayLabel(image.removedAt)}`}
+          {/* The dot is drawn, a comma said (#1639). */}
+          <Spoken
+            {...dotted(
+              bitsLabel(image.distance),
+              `removed ${monthDayLabel(image.removedAt)}`,
+            )}
+          />
         </Mono>
       </span>
       <Owner handle={image.handle} />

@@ -12,6 +12,7 @@ import {
   neutralColorNames,
 } from "../../src/lib/contracts";
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { keepAsPicked } from "../photo-steps";
 
 const formProps = {
@@ -196,14 +197,19 @@ describe("the shade sheet, wired into the form", () => {
     expect(screen.getByRole("button", { name: "Exact shade" })).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Exact shade" }));
+    // The sheet's line names the colour, the dot said as a comma
+    // (#1639's glyph check).
+    const line = screen.getByText("Navy · optional").parentElement;
+    expect(drawnText(line)).toBe("Navy · optional");
+    expect(saidText(line)).toBe("Navy, optional");
     await user.type(screen.getByLabelText("Hex"), "#1f2a44");
     await user.click(screen.getByRole("button", { name: "Use this" }));
 
     // After: it carries the value, so the runner can see it without
-    // reopening the sheet.
-    expect(
-      screen.getByRole("button", { name: "Exact shade · #1f2a44" }),
-    ).toBeVisible();
+    // reopening the sheet. Drawn with its dot, said with a comma.
+    const shade = screen.getByRole("button", { name: "Exact shade, #1f2a44" });
+    expect(shade).toBeVisible();
+    expect(drawnText(shade)).toBe("Exact shade · #1f2a44");
   });
 
   it("gives the hex back when it is cleared", async () => {
@@ -215,7 +221,7 @@ describe("the shade sheet, wired into the form", () => {
     await user.click(screen.getByRole("button", { name: "Use this" }));
 
     await user.click(
-      screen.getByRole("button", { name: "Exact shade · #1f2a44" }),
+      screen.getByRole("button", { name: "Exact shade, #1f2a44" }),
     );
     await user.click(screen.getByRole("button", { name: "Clear" }));
 

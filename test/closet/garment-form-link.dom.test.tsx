@@ -157,7 +157,8 @@ function isTagged(element: HTMLElement): boolean {
 
 const nameBox = () => screen.getByLabelText("Model / name");
 const brandBox = () => screen.getByLabelText("Brand");
-const linkBox = () => screen.getByLabelText("Product link · optional");
+const linkBox = () =>
+  screen.getByRole("textbox", { name: "Product link, optional" });
 const select = (label: string) => screen.getByLabelText(label);
 function firstOption(label: string): string | undefined {
   const element = select(label);
@@ -343,7 +344,9 @@ describe("F opened from a read that filled", () => {
     renderLinked({ readId: "R1", state: "filled", values: FULL });
 
     expect(linkBox()).toHaveValue(LINK);
-    expect(screen.getAllByLabelText("Product link · optional")).toHaveLength(1);
+    expect(
+      screen.getAllByRole("textbox", { name: "Product link, optional" }),
+    ).toHaveLength(1);
     const form = linkBox().closest("form");
     const first = form?.querySelector("input, select");
     expect(first).toBe(linkBox());

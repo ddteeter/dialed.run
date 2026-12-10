@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
-import { MONO_CLASS } from "../../../../ui";
+import { dotted, MONO_CLASS, Spoken } from "../../../../ui";
 
 /**
  * "STRAVA REMINDERS · ON ›", on a line under the runs list's title (Round
@@ -20,8 +20,10 @@ export function StravaRemindersLine({
       to="/runs/strava"
       className={`target inline-flex items-center self-start ${MONO_CLASS.xs} text-ink underline underline-offset-4`}
     >
-      Strava reminders · {connected ? "On" : "Off"}
-      {/* The › is drawn, not said. */}
+      {/* The dot is drawn, a comma said (#1639): whole, since each of a
+          flex line's pieces is a word of its own to a screen reader. The
+          › is drawn, not said. */}
+      <Spoken {...dotted("Strava reminders", connected ? "On" : "Off")} />
       <span aria-hidden="true">&nbsp;&rsaquo;</span>
     </Link>
   );

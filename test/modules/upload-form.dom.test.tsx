@@ -47,6 +47,7 @@ import {
   runSummary,
 } from "./run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "./spoken-text";
 
 vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
   const { spyOnCarry } = await import("../ui/carry-spy");
@@ -1286,8 +1287,12 @@ describe("A1: the parsed card", () => {
     expect(was.nextElementSibling).toHaveTextContent(
       "41 degrees Fahrenheit, damp, feels like 36 degrees",
     );
-    expect(was.parentElement).toHaveTextContent(
-      /^Was 41°F damp · feels 36°41 degrees Fahrenheit, damp, feels like 36 degrees · at 6:04 AM$/u,
+    // Drawn with its dot, said with a comma (#1639's glyph check).
+    expect(drawnText(was.parentElement)).toBe(
+      "Was 41°F damp · feels 36° · at 6:04 AM",
+    );
+    expect(saidText(was.parentElement)).toBe(
+      "Was 41 degrees Fahrenheit, damp, feels like 36 degrees, at 6:04 AM",
     );
     // WAS is still the provider's reading, so it keeps its credit (D-144).
     expect(queryWeatherCredit(block)).not.toBeNull();
@@ -1550,7 +1555,7 @@ describe("A1: the parsed card", () => {
       if (found === null) throw new Error("not fetching yet");
       return found;
     });
-    expect(block).toHaveTextContent(/Was no weatherno weather · at /u);
+    expect(drawnText(block)).toMatch(/Was no weather · at /u);
     expect(
       within(block).getByText("no weather", { ignore: ".sr-only" }),
     ).toHaveAttribute("aria-hidden", "true");
@@ -1705,7 +1710,12 @@ describe("A1: a run already logged", () => {
     const card = parsedCard();
     expect(card).toContainElement(kicker);
     expect(card).toHaveAttribute("data-state", "duplicate");
-    expect(within(card).getByText("MORNING_RUN_0829.GPX")).toBeVisible();
+    // The strip's line, not Replace's hidden copy of it.
+    expect(
+      within(card).getByText("MORNING_RUN_0829.GPX", {
+        ignore: "script, style, [hidden]",
+      }),
+    ).toBeVisible();
     expect(within(card).getByText("6.2 mi · 51:38")).toBeVisible();
     expect(within(card).getByText("Sat Aug 29")).toBeVisible();
     expect(within(card).getByText("6:04 AM")).toBeVisible();
@@ -1903,11 +1913,12 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     const line = document.querySelector("[data-part='file-line']");
     expect(line).not.toHaveAttribute("aria-hidden");
     expect(drawnFileLine()).toHaveAttribute("aria-hidden", "true");
-    expect(drawnFileLine()).toHaveTextContent("Parsed · run.gpx");
-    // Still Replace's description: a description is read from hidden words.
+    expect(drawnText(drawnFileLine())).toBe("Parsed · run.gpx");
+    // Still Replace's description: a description is read from hidden words,
+    // and only the said ones, never the hidden dot (#1639).
     expect(
       screen.getByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed · run.gpx");
+    ).toHaveAccessibleDescription("Parsed, run.gpx");
     // One region on the step: the card mounts none of its own.
     expect(screen.getAllByRole("status")).toHaveLength(1);
 
@@ -2178,7 +2189,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await waitFor(() => {
       expect(told()).toHaveTextContent(
-        /^Reading Garmin · Sat Aug 29, 6\.2 miles, 51 minutes 38 seconds\.$/u,
+        /^Reading Garmin, Sat Aug 29, 6\.2 miles, 51 minutes 38 seconds\.$/u,
       );
     });
   });
@@ -2302,13 +2313,20 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
     const replace = await screen.findByRole("button", { name: "Replace" });
     expect(replace).toHaveTextContent(/^Replace$/u);
     const line = document.querySelector("[data-part='file-line']");
-    expect(line).toHaveTextContent(/^Parsed · MORNING_RUN\.GPX$/u);
-    // The words themselves, inside `Drawn`: a description is read from a
-    // node it names even while hidden, never from a hidden node inside one.
-    const words = drawnFileLine()?.firstElementChild;
-    expect(words?.id).toBeTruthy();
-    expect(replace).toHaveAttribute("aria-describedby", words?.id);
-    expect(replace).toHaveAccessibleDescription("Parsed · MORNING_RUN.GPX");
+    // The dot is drawn, a comma said (#1639).
+    expect(drawnText(line)).toBe("Parsed · MORNING_RUN.GPX");
+    expect(saidText(drawnFileLine()?.firstElementChild)).toBe(
+      "Parsed, MORNING_RUN.GPX",
+    );
+    // Its own hidden copy of the said words: a description is read from a
+    // node it names even while hidden, and from every hidden node inside
+    // one, so the drawn dot would be read too.
+    const words = document.querySelector(
+      `[id="${CSS.escape(replace.getAttribute("aria-describedby") ?? "")}"]`,
+    );
+    expect(words).toHaveAttribute("hidden");
+    expect(words).toHaveTextContent(/^Parsed, MORNING_RUN\.GPX$/u);
+    expect(replace).toHaveAccessibleDescription("Parsed, MORNING_RUN.GPX");
   });
 
   it("describes a Garmin import by where it came from", async () => {
@@ -2319,7 +2337,7 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
 
     expect(
       await screen.findByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed · From Garmin");
+    ).toHaveAccessibleDescription("Parsed, From Garmin");
   });
 });
 

@@ -60,7 +60,8 @@ function reading(answer: LinkRead) {
 
 const pasteBox = () => screen.getByLabelText("Paste a product link");
 const continuePill = () => screen.getByRole("button", { name: "Continue" });
-const linkBox = () => screen.findByLabelText("Product link · optional");
+const linkBox = () =>
+  screen.findByRole("textbox", { name: "Product link, optional" });
 const band = () => document.querySelector("[data-part='read-missed']");
 
 async function paste(value: string) {
@@ -213,7 +214,9 @@ describe("the first step", () => {
     });
     expect(pasteBox()).toHaveFocus();
     expect(screen.getByRole("status")).toHaveTextContent(DENIED_LINK);
-    expect(screen.queryByLabelText("Product link · optional")).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Product link, optional" }),
+    ).toBeNull();
   });
 });
 
@@ -271,7 +274,9 @@ describe("F from the first step", () => {
       return shown;
     });
     expect(failed).toHaveTextContent(/^Nothing saved/u);
-    expect(screen.queryByLabelText("Product link · optional")).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Product link, optional" }),
+    ).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 

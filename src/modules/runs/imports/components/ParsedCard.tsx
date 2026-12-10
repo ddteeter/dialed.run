@@ -11,6 +11,9 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   describedByFor,
+  Dot,
+  Dotted,
+  dotted,
   Drawn,
   focusOnMount,
   FormFailureBand,
@@ -118,14 +121,22 @@ export const ALREADY_LOGGED = "Already logged";
  * while the region holds that sentence its words are `ui`'s `Drawn`,
  * hidden, and they are heard again once the region says something else.
  * A description is read from hidden words, so Replace keeps it either way.
+ *
+ * The facts are drawn with a dot and said with a comma (#1639). Replace's
+ * description is its own hidden copy of the said words: pointed at the
+ * drawn line while `Drawn` hides it, a description would read the hidden
+ * dot as well as the comma.
  */
 function FileStrip({
-  label,
+  facts,
   onReplace,
   isHeard,
   takesFocus,
 }: Readonly<{
-  label: string;
+  /**
+  What the strip says of the file: "Parsed" and its name, or the name.
+  */
+  facts: readonly string[];
   onReplace: () => void;
   /**
   Whether the step's status region is saying this line right now.
@@ -146,14 +157,16 @@ function FileStrip({
         data-part="file-line"
         className="min-w-0 truncate"
       >
-        {/* Replace names the words themselves: a description is read from
-            a node it points at even while that node is hidden, never from
-            a hidden node inside one. */}
         <Drawn isHeard={isHeard}>
-          <Mono id={lineId} step="xs" className="text-quiet">
-            {label}
+          <Mono step="xs" className="text-quiet">
+            <Dotted parts={facts} />
           </Mono>
         </Drawn>
+      </span>
+      {/* Replace's description: read from a node it points at even while
+          that node is hidden. */}
+      <span id={lineId} hidden>
+        {dotted(...facts).said}
       </span>
       <button
         type="button"
@@ -341,7 +354,9 @@ function WeatherFor({
       </Mono>
       <Mono step="xs" className="text-quiet">
         Was <Spoken {...was} />
-        {` · at ${at}`}
+        {/* The dot said as a comma (#1639's glyph check). */}
+        <Dot />
+        {`at ${at}`}
       </Mono>
       {isProviders ? <WeatherAttribution /> : undefined}
     </div>
@@ -557,7 +572,7 @@ export function ParsedCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          label={`Parsed · ${filename}`}
+          facts={["Parsed", filename]}
           onReplace={onReplace}
           isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}
@@ -787,7 +802,7 @@ export function DuplicateCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          label={filename}
+          facts={[filename]}
           onReplace={onReplace}
           isHeard={false}
           takesFocus

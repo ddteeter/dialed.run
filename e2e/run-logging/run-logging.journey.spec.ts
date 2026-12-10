@@ -198,7 +198,9 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     await expect(page).toHaveURL(/\/runs\/new$/u);
 
     await scene(page, "The parsed card lands where the drop zone was");
-    await expect(page.getByText("Parsed · morning_run.gpx")).toBeVisible({
+    await expect(
+      page.getByText("Parsed · morning_run.gpx", { exact: true }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     await expect(page).toHaveURL(/\/runs\/new$/u);

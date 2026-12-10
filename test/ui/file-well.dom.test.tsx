@@ -7,6 +7,7 @@ import {
   type FileWellCopy,
   type FileWellProps,
 } from "../../src/ui/FileWell";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * The one well A1 and every photo share — round 22, item 8, drawn once:
@@ -49,6 +50,15 @@ function renderWell({
     />,
   );
   return onFiles;
+}
+
+/**
+The kicker's id: the first the empty well's input is described by.
+*/
+function kickerIdOf(input: HTMLElement): string {
+  const [kicker] = input.getAttribute("aria-describedby")?.split(" ") ?? [];
+  if (kicker === undefined) throw new Error("no kicker");
+  return kicker;
 }
 
 function well(): HTMLElement {
@@ -98,6 +108,23 @@ describe("FileWell: empty", () => {
     );
     // Two ids and no empty third where a message would go.
     expect(input.getAttribute("aria-describedby")?.split(" ")).toHaveLength(2);
+  });
+
+  it("says a kicker drawn one way and said another, its dot as a comma", () => {
+    // The glyph sweep (owner, 2026-12-10, #1639): a reader that speaks
+    // punctuation said "middle dot" in the description.
+    renderWell({
+      copy: { kicker: { shown: "Photo · optional", said: "Photo, optional" } },
+    });
+
+    const input = screen.getByLabelText(/Add a photo/);
+    expect(input).toHaveAccessibleDescription(
+      "Photo, optional Flat on the floor works best.",
+    );
+    const kicker = document.querySelector(
+      `[id='${CSS.escape(kickerIdOf(input))}']`,
+    );
+    expect(drawnText(kicker)).toBe("Photo · optional");
   });
 
   it("puts the focus ring on the box, because the input cannot show one", () => {

@@ -57,7 +57,7 @@ test("import a run from Garmin: the picker, the credit, the watch's effort", asy
     // ---- A1 · the picker ----------------------------------------------
     await scene(page, "A1 · the owner's last runs on Garmin, under the well");
     const picker = page.getByRole("region", {
-      name: "IMPORT FROM GARMIN · LAST 10",
+      name: "IMPORT FROM GARMIN, LAST 10",
     });
     const imports = picker.getByRole("button", { name: "Import", exact: true });
     await expect(imports).toHaveCount(3, { timeout: 20_000 });

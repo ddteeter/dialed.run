@@ -11,7 +11,15 @@ import {
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { worksAtForms } from "../../../lib/contracts/measures";
-import { Dot, dotted, GarmentWords, Mono, RailCard, Spoken } from "../../../ui";
+import {
+  Dot,
+  dotted,
+  Dotted,
+  GarmentWords,
+  Mono,
+  RailCard,
+  Spoken,
+} from "../../../ui";
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
@@ -110,15 +118,13 @@ function isSameName(
 function flagsOf(
   view: ClosetItemView,
   typed: { brand: string; name: string },
-): string {
+): string[] {
   return [
     isSameName(view, typed) ? "Same name" : undefined,
     // The word alone, as Round 56 · 248 draws the tag: round 28 #13's
     // "RETIRED MAR 2026" took more than half a 390 row (R2-CLOSET-02).
     view.item.retired ? "Retired" : undefined,
-  ]
-    .filter((flag) => flag !== undefined)
-    .join(" · ");
+  ].filter((flag) => flag !== undefined);
 }
 
 function Row({
@@ -166,11 +172,11 @@ function Row({
           <RecordLine view={view} tempUnit={tempUnit} />
         </Mono>
       </span>
-      {flags === "" ? undefined : (
+      {flags.length === 0 ? undefined : (
         // Ink, not the cold hue (round 28 #13): hue means verdict, and a
-        // match is not one.
+        // match is not one. The dot drawn, a comma said (#1639).
         <Mono step="xs" className="ml-auto shrink-0 text-ink">
-          {flags}
+          <Dotted parts={flags} />
         </Mono>
       )}
     </li>
@@ -279,7 +285,10 @@ export function AlreadyInCloset({
     type === undefined ? CATEGORY_PLURALS[category] : garmentTypePlurals[type];
   return (
     <RailCard
-      title={`Already in your closet · ${uiGroupLabels()[group]}`}
+      // The dot drawn, a comma said (owner, 2026-12-10, #1639).
+      title={
+        <Dotted parts={["Already in your closet", uiGroupLabels()[group]]} />
+      }
       isHeading
     >
       {/* A group is absent rather than empty: closetNearby lists only a

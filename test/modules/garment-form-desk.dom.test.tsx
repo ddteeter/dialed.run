@@ -154,7 +154,7 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
     if (card === null) throw new Error("no rail");
     expect(
       within(card).getByRole("heading", {
-        name: "Already in your closet · Tops",
+        name: "Already in your closet, Tops",
       }),
     ).toBeInTheDocument();
     expect(within(card).getByText("Janji Rover Half-zip")).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
     if (card === null) throw new Error("no rail");
     expect(
       within(card).getByRole("heading", {
-        name: "Already in your closet · Bottoms",
+        name: "Already in your closet, Bottoms",
       }),
     ).toBeInTheDocument();
     expect(within(card).getByText("Split shorts")).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
     await user.selectOptions(screen.getByLabelText("Layer"), "outer");
     expect(
       within(railCard()).getByRole("heading", {
-        name: "Already in your closet · Outer",
+        name: "Already in your closet, Outer",
       }),
     ).toBeInTheDocument();
     expect(within(railCard()).getByText("Old shell")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
     await user.selectOptions(screen.getByLabelText("Category"), "shoes");
     expect(
       within(railCard()).getByRole("heading", {
-        name: "Already in your closet · Shoes",
+        name: "Already in your closet, Shoes",
       }),
     ).toBeInTheDocument();
   });
@@ -317,7 +317,7 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
 
     expect(
       within(railCard()).getByRole("heading", {
-        name: "Already in your closet · Tops",
+        name: "Already in your closet, Tops",
       }),
     ).toBeInTheDocument();
     expect(names()).toStrictEqual(["Old half-zip", "Janji Rover Half-zip"]);
@@ -356,7 +356,7 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
     ).toBeNull();
     expect(
       within(railCard()).getByRole("heading", {
-        name: "Already in your closet · Tops",
+        name: "Already in your closet, Tops",
       }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add to closet" }));

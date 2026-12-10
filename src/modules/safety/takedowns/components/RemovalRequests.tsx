@@ -6,6 +6,7 @@ import { z } from "zod";
 import { declineReasonField } from "../../rules/contracts";
 import {
   Bracketed,
+  Dotted,
   dotted,
   FormElement,
   FormFailureBand,
@@ -465,7 +466,10 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
           <span className="flex flex-col gap-1">
             <span className="text-label uppercase">
               <Mono step="xs">
-                From {request.signature} · signed · good faith
+                {/* The dots are drawn, commas said (#1639). */}
+                <Dotted
+                  parts={[`From ${request.signature}`, "signed", "good faith"]}
+                />
               </Mono>
             </span>
             {request.description === undefined ? undefined : (

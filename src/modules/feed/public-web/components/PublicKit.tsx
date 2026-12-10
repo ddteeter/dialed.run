@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
 import {
+  Dotted,
   GarmentWords,
   Mono,
   Spoken,
@@ -103,7 +104,8 @@ function Conditions({ kit }: Readonly<{ kit: PublicKit }>) {
       </div>
       {conditions === undefined ? undefined : (
         <Mono step="xs" className="text-muted">
-          Feels like · Sky
+          {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+          <Dotted parts={["Feels like", "Sky"]} />
         </Mono>
       )}
     </div>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { colorHexSchema } from "../../../lib/contracts";
-import { ACTION_PILL, Mono, SECONDARY_PILL, Sheet } from "../../../ui";
+import { ACTION_PILL, Dotted, Mono, SECONDARY_PILL, Sheet } from "../../../ui";
 
 /**
  * Level 2 of design round 11 §AH — the exact shade.
@@ -161,7 +161,10 @@ export function ShadeSheet({
     <Sheet open={open} onClose={onClose} label="Exact shade">
       <div className="flex flex-col gap-4">
         <p className="m-0 text-muted">
-          <Mono step="xs">{colorName} · optional</Mono>
+          <Mono step="xs">
+            {/* The dot said as a comma (#1639's glyph check). */}
+            <Dotted parts={[colorName, "optional"]} />
+          </Mono>
         </p>
 
         {photoUrl === undefined ? undefined : (

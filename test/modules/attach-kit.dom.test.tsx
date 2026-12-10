@@ -447,11 +447,12 @@ describe("AttachKit: the rail at the desk (round 25)", () => {
     expect(rail()).toHaveClass("hidden", "desk:flex");
     // A3's card (Round 55 · 242): the run's day and time on its own zone,
     // how far and how long, then the reading.
-    expect(
-      within(rail()).getByRole("heading", {
-        name: "This run · Sat Aug 29 · 6:04 AM",
-      }),
-    ).toBeInTheDocument();
+    const heading = within(rail()).getByRole("heading", {
+      name: "This run, Sat Aug 29, 6:04 AM",
+    });
+    // The dots are drawn, the commas said (#1639).
+    expect(drawnText(heading)).toBe("This run · Sat Aug 29 · 6:04 AM");
+    expect(saidText(heading)).toBe("This run, Sat Aug 29, 6:04 AM");
     const reading = within(rail()).getByText("41°F damp · feels 37°");
     expect(reading.parentElement).toHaveClass("text-dialed-text");
     // Round 52 #158: both of the rail's lines are said in words.
@@ -474,7 +475,7 @@ describe("AttachKit: the rail at the desk (round 25)", () => {
 
     expect(
       within(rail()).getByRole("heading", {
-        name: "This run · Sat Aug 29 · 7:04 AM",
+        name: "This run, Sat Aug 29, 7:04 AM",
       }),
     ).toBeInTheDocument();
   });
@@ -489,7 +490,7 @@ describe("AttachKit: the rail at the desk (round 25)", () => {
 
     expect(
       within(rail()).getByRole("heading", {
-        name: "This run · Sat Aug 29 · 11:04 AM UTC",
+        name: "This run, Sat Aug 29, 11:04 AM UTC",
       }),
     ).toBeInTheDocument();
   });
@@ -1205,6 +1206,14 @@ describe("AttachKit: A2b, one category as a sheet", () => {
     const sheet = document.querySelector("dialog");
     expect(sheet).toHaveAttribute("aria-label", "Pick");
     expect(sheet).not.toHaveAttribute("open");
+  });
+
+  it("draws All's › and says only All, the button named for its category", async () => {
+    await renderWithRouter(attach());
+
+    const all = screen.getByRole("button", { name: "All Tops" });
+    expect(drawnText(all)).toBe("All ›");
+    expect(saidText(all)).toBe("All ");
   });
 
   it("never filters a category when the run has no conditions", async () => {

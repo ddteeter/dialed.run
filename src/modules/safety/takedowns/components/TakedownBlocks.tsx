@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import { monthDayLabel } from "../../../../lib/dates";
 import {
   Bracketed,
+  Dotted,
   ListSection,
   Mono,
   QUIET_PILL,
@@ -60,13 +61,14 @@ export function TakedownBlocks({
 /**
  * What a block is known by: an address by itself, a network by the
  * address on the request it was blocked from, when that is still kept.
+ * Its facts, drawn with a dot between them and said with a comma (#1639).
  */
-function blockNamed(block: TakedownBlockListed): string {
+function blockNamed(block: TakedownBlockListed): string[] {
   const when = `blocked ${monthDayLabel(block.createdAt)}`;
-  if (block.kind === "email") return `${block.key} · ${when}`;
+  if (block.kind === "email") return [block.key, when];
   return block.address === undefined
-    ? when
-    : `from a request by ${block.address} · ${when}`;
+    ? [when]
+    : [`from a request by ${block.address}`, when];
 }
 
 function BlockRow({
@@ -84,7 +86,9 @@ function BlockRow({
     <li data-part="takedown-block" className={RECORD_PANEL}>
       <span className="text-micro text-ink wrap-anywhere">
         <Bracketed step="xs">{KIND_WORD[block.kind]}</Bracketed>
-        <Mono step="xs">{blockNamed(block)}</Mono>
+        <Mono step="xs">
+          <Dotted parts={blockNamed(block)} />
+        </Mono>
       </span>
       {said !== undefined && (
         <p

@@ -173,6 +173,8 @@ describe("the public kit, signed out", () => {
       within(conditions ?? document.body).getByText("38 degrees, damp"),
     ).toHaveClass("sr-only", "normal-case");
     expect(screen.getByText("Feels like · Sky")).toBeVisible();
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    expect(screen.getByText("Feels like, Sky")).toHaveClass("sr-only");
     const chip = screen.getByText("A bit cold").closest("span[data-part]");
     expect(chip).toHaveAttribute("data-part", "verdict-chip");
     expect(chip).toHaveClass("rounded-pill", "border", "bg-action");
@@ -269,9 +271,10 @@ describe("the public kit, signed out", () => {
     await show(kitPage(KIT));
 
     expect(document.querySelector('[data-part="caption"]')).toBeNull();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "The kit · 2" }),
-    ).toBeVisible();
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    const kit = screen.getByRole("heading", { level: 2, name: "The kit, 2" });
+    expect(kit).toBeVisible();
+    expect(drawnText(kit)).toBe("The kit · 2");
     const linked = link("Tracksmith Brighton Base Layer");
     expect(linked).toHaveAttribute("href", "https://tracksmith.com/brighton");
     expect(linked).not.toHaveAttribute("target");
@@ -320,7 +323,7 @@ describe("the public kit, signed out", () => {
     }));
     await show(kitPage({ ...BARE, pieces }));
     expect(
-      screen.getByRole("heading", { level: 2, name: "The kit · 7" }),
+      screen.getByRole("heading", { level: 2, name: "The kit, 7" }),
     ).toBeVisible();
     expect(document.querySelector("details")).toBeNull();
     expect(screen.getByText("Piece 7").closest("ul")?.children).toHaveLength(7);

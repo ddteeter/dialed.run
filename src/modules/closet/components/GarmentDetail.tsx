@@ -18,6 +18,7 @@ import {
   COLUMN,
   ControlFailureBand,
   Dot,
+  Dotted,
   FileWell,
   FormStatus,
   GarmentWords,
@@ -329,7 +330,7 @@ function Colorway({
   item,
 }: Readonly<{ item: WardrobeItemRow }>): JSX.Element | undefined {
   const words = [item.colorName, item.color].filter(
-    (word) => word !== null && word !== "",
+    (word): word is string => word !== null && word !== "",
   );
   if (words.length === 0) return undefined;
   return (
@@ -344,7 +345,10 @@ function Colorway({
           style={{ backgroundColor: item.colorHex }}
         />
       )}
-      <Mono step="xs">{words.join(" · ")}</Mono>
+      {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+      <Mono step="xs">
+        <Dotted parts={words} />
+      </Mono>
     </p>
   );
 }
@@ -472,7 +476,9 @@ function PairsWith({
   return (
     <section data-part="pairs-with" className="flex flex-col gap-2">
       <h2 className="m-0 text-muted">
-        <Mono step="xs">Pairs with · when dialed</Mono>
+        <Mono step="xs">
+          <Dotted parts={["Pairs with", "when dialed"]} />
+        </Mono>
       </h2>
       <ul role="list" className="m-0 flex list-none flex-wrap gap-2 p-0">
         {detail.pairedItems.map((pair) => (
@@ -480,9 +486,14 @@ function PairsWith({
             key={pair.item.id}
             className="rounded-pill border border-ink px-3 py-1"
           >
-            {/* Heard as drawn, the count bare: the heading says what it
-                counts (R59·323). */}
-            <Mono step="xs">{`${pair.item.name} · ${String(pair.count)}`}</Mono>
+            {/* The count bare: the heading says what it counts
+                (R59·323). The dot drawn, a comma said, and the name's
+                marks said as words (owner, 2026-12-10, #1639). */}
+            <Mono step="xs">
+              <GarmentWords drawn={pair.item.name} />
+              <Dot />
+              {String(pair.count)}
+            </Mono>
           </li>
         ))}
       </ul>

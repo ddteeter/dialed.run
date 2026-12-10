@@ -16,6 +16,8 @@ import {
 } from "../../../lib/contracts/measures";
 import {
   Bracketed,
+  Dot,
+  Dotted,
   Icon,
   Mono,
   PhoneBell,
@@ -316,7 +318,8 @@ function TileRecord({
           <DialedCount summary={summary} />
           {miles === undefined ? undefined : (
             <>
-              {" · "}
+              {/* The dot said as a comma (#1639's glyph check). */}
+              <Dot />
               {/* "412 miles" said, not "412 m i" (#1581). */}
               <Spoken {...miles} />
             </>
@@ -551,19 +554,21 @@ export function closetScreen(
 }
 
 /**
- * The heading: `47 pieces`, or once a group is set `14 · Tops` — one rule
- * for all six, since "Hands / head" has no plural (owner, 2026-11-05) —
- * and once a type is, `3 · Half-zip` by the same rule (Design 409, round 70).
+ * The heading's parts: `47 pieces`, or once a group is set `14 · Tops` —
+ * one rule for all six, since "Hands / head" has no plural (owner,
+ * 2026-11-05) — and once a type is, `3 · Half-zip` by the same rule
+ * (Design 409, round 70). Rendered by `Dotted`, so the dot is drawn and
+ * said as a comma (#1639's glyph check).
  */
 export function closetHeading(
   count: number,
   group: UiGroup | undefined,
   type?: GarmentType,
-) {
-  if (group === undefined) return piecesHeading(count);
+): readonly string[] {
+  if (group === undefined) return [piecesHeading(count)];
   const label =
     type === undefined ? uiGroupLabels()[group] : garmentTypeLabels[type];
-  return `${String(count)} · ${label}`;
+  return [String(count), label];
 }
 
 /**
@@ -586,7 +591,9 @@ function FilteredLine({
         </Bracketed>
       )}
       {range === undefined || coverage === undefined ? undefined : (
-        <Mono step="xs">{" · "}</Mono>
+        <Mono step="xs">
+          <Dot />
+        </Mono>
       )}
       {coverage === undefined ? undefined : (
         <Mono step="xs">{coverageWords[coverage]}</Mono>
@@ -838,7 +845,13 @@ export function ClosetGrid({
               {isEmpty ? (
                 <Bracketed>Nothing in here yet</Bracketed>
               ) : (
-                closetHeading(screen.visible.length, search.group, search.type)
+                <Dotted
+                  parts={closetHeading(
+                    screen.visible.length,
+                    search.group,
+                    search.type,
+                  )}
+                />
               )}
             </h1>
             {/* From 720 the Retired switch, then the phone's bell, the

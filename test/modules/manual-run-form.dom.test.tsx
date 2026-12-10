@@ -99,9 +99,13 @@ describe("ManualRunForm: what it sends", () => {
     const minutes = screen.getByLabelText("Minutes");
     await user.clear(minutes);
     await user.type(minutes, "42");
-    const distance = screen.getByLabelText("Distance (km)");
     // Drawn "(km)", said in words, the label's own word first (#1634 A31).
-    expect(distance).toHaveAccessibleName("Distance in kilometres");
+    const distance = screen.getByRole("spinbutton", {
+      name: "Distance in kilometres",
+    });
+    expect(drawnText(document.querySelector("label[for='distanceM']"))).toBe(
+      "Distance (km)",
+    );
     await user.clear(distance);
     await user.type(distance, "7.5");
     await user.click(
@@ -126,15 +130,21 @@ describe("ManualRunForm: what it sends", () => {
       <ManualRunForm distanceUnit="mi" submitRun={submitRun} />,
     );
 
-    expect(screen.queryByLabelText("Distance (km)")).toBeNull();
+    expect(
+      screen.queryByRole("spinbutton", { name: "Distance in kilometres" }),
+    ).toBeNull();
     await fillValid(user);
-    const distance = screen.getByLabelText("Distance (mi)");
+    const distance = screen.getByRole("spinbutton", {
+      name: "Distance in miles",
+    });
     expect(distance).toHaveAttribute("name", "distanceM");
-    // "(mi)" is read "m i": the name says miles (#1634 A31).
-    expect(distance).toHaveAccessibleName("Distance in miles");
-    expect(document.querySelector("label[for='distanceM']")).toHaveTextContent(
-      /^Distance \(mi\)$/u,
-    );
+    // "(mi)" is read "m i": the label is drawn with it and says miles, so
+    // the box is named in words and the label is never heard as letters
+    // (#1634 A31, #1639).
+    const label = document.querySelector("label[for='distanceM']");
+    expect(drawnText(label)).toBe("Distance (mi)");
+    expect(saidText(label)).toBe("Distance in miles");
+    expect(distance).not.toHaveAttribute("aria-label");
     await user.clear(distance);
     await user.type(distance, "5");
     await user.click(
@@ -401,7 +411,9 @@ describe("ManualRunForm: what it refuses", () => {
     );
 
     // Two fields wrong, so the summary draws: no start, and no distance.
-    await user.clear(screen.getByLabelText("Distance (mi)"));
+    await user.clear(
+      screen.getByRole("spinbutton", { name: "Distance in miles" }),
+    );
     await user.click(
       screen.getByRole("button", { name: "Next, pick the outfit" }),
     );
@@ -508,10 +520,9 @@ describe("ManualRunForm: what it refuses", () => {
       "name",
       "startedAt",
     );
-    expect(screen.getByLabelText("Distance (km)")).toHaveAttribute(
-      "name",
-      "distanceM",
-    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Distance in kilometres" }),
+    ).toHaveAttribute("name", "distanceM");
     expect(screen.getByLabelText(/Effort/)).toHaveAttribute("name", "effort");
     // And the start is empty rather than pre-filled with a time the user
     // did not run at.

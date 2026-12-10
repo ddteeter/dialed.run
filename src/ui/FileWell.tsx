@@ -3,6 +3,7 @@ import type { JSX, Ref } from "react";
 
 import { FieldMessage, inFlight, PendingLabel } from "./form";
 import { Mono } from "./Mono";
+import { Spoken } from "./Spoken";
 import { useFileDrop } from "./use-file-drop";
 import { messageIdFor } from "./use-form-submit";
 
@@ -61,9 +62,11 @@ const WELL_OVER = `${WELL_MARKED} bg-panel`;
  */
 export interface FileWellCopy {
   /**
-  The mono line above the title — "PHOTO · OPTIONAL", "GPX / TCX / FIT".
-  */
-  kicker: string;
+   * The mono line above the title — "PHOTO · OPTIONAL", "GPX / TCX / FIT":
+   * words, or `dotted`'s drawn and said halves, so a dot is said as a
+   * comma (owner, 2026-12-10, #1639's glyph sweep).
+   */
+  kicker: string | Readonly<{ shown: string; said: string }>;
   /**
   The rest title, and the control's accessible name.
   */
@@ -319,7 +322,11 @@ export function FileWell(props: Readonly<FileWellProps>): JSX.Element {
         className={`target ${wellClass(drop.isOver, error)}`}
       >
         <Mono id={ids.kicker} step="xs" className="text-muted">
-          {copy.kicker}
+          {typeof copy.kicker === "string" ? (
+            copy.kicker
+          ) : (
+            <Spoken {...copy.kicker} />
+          )}
         </Mono>
         <span id={ids.title} className="text-lead font-bold text-ink">
           <PendingLabel

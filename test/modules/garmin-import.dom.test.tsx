@@ -12,6 +12,7 @@ import type {
 } from "../../src/modules/runs/garmin/service";
 import type { ImportOutcome } from "../../src/modules/runs/imports/imports";
 import { SAT_MORNING, renderWithRouter, runSummary } from "./run-fixtures";
+import { drawnText, saidText } from "./spoken-text";
 
 /**
  * Import from Garmin on A1 (plan 160; design G3): the owner's last ten
@@ -65,7 +66,7 @@ function a1(
 }
 
 function section(): HTMLElement {
-  return screen.getByRole("region", { name: "IMPORT FROM GARMIN · LAST 10" });
+  return screen.getByRole("region", { name: "IMPORT FROM GARMIN, LAST 10" });
 }
 
 describe("A1: Import from Garmin (G3)", () => {
@@ -83,6 +84,15 @@ describe("A1: Import from Garmin (G3)", () => {
     });
     // The rest of A1 is untouched by it.
     expect(document.querySelector("[data-part='drop-zone']")).not.toBeNull();
+  });
+
+  it("draws its heading with a dot and says it with a comma (#1639's glyph check)", async () => {
+    const picker = vi.fn(never<GarminPicker | undefined>);
+    await renderWithRouter(a1(actions({ picker })));
+
+    const heading = within(section()).getByRole("heading", { level: 2 });
+    expect(drawnText(heading)).toBe("IMPORT FROM GARMIN · LAST 10");
+    expect(saidText(heading)).toBe("IMPORT FROM GARMIN, LAST 10");
   });
 
   it("breathes three rows while it asks Garmin, once", async () => {

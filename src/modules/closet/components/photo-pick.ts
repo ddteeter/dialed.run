@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 import { photoFormatWords } from "../../../lib/photo-constraints";
-import type { FileWell } from "../../../ui";
+import { dotted, type FileWell } from "../../../ui";
 
 /**
  * The garment photo well's six lines (round 22, item 8), for both places
@@ -12,7 +12,8 @@ import type { FileWell } from "../../../ui";
  * words is how one of them would stop saying what the other says.
  */
 export const GARMENT_PHOTO_COPY = {
-  kicker: "Photo · optional",
+  // The dot drawn, a comma said (owner, 2026-12-10, #1639).
+  kicker: dotted("Photo", "optional"),
   label: "Add a photo",
   wideLabel: "Drop a photo, or browse",
   overLabel: "Let go to add it",

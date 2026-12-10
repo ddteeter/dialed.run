@@ -35,6 +35,8 @@ import {
   ChoiceList,
   classifyFailure,
   ControlFailureBand,
+  dotted,
+  Dotted,
   FileWell,
   FormErrorSummary,
   FormFailureBand,
@@ -126,7 +128,8 @@ const LABELS = {
   colorName: "Color",
   colorHex: "Hex",
   visibilityLevel: "Visibility",
-  productUrl: "Product link · optional",
+  // The dot drawn, a comma said (owner, 2026-12-10, #1639).
+  productUrl: dotted("Product link", "optional"),
 };
 
 /**
@@ -1128,7 +1131,7 @@ function LinkField({
     <TextField
       name="productUrl"
       action={lead?.isReading === true ? <ReadingMark /> : undefined}
-      label={LABELS.productUrl}
+      label={<Spoken {...LABELS.productUrl} />}
       type="url"
       placeholder="brand.com/product…"
       hint={lead === undefined ? BY_HAND_LINK_HINT : undefined}
@@ -1375,8 +1378,14 @@ function ExactShade({
         className="target cursor-pointer self-start border-none bg-transparent p-0 text-quiet underline underline-offset-4"
       >
         <Mono step="sm">
-          Exact shade
-          {values.colorHex === "" ? "" : ` · ${values.colorHex}`}
+          {/* The dot said as a comma (#1639's glyph check). */}
+          <Dotted
+            parts={
+              values.colorHex === ""
+                ? ["Exact shade"]
+                : ["Exact shade", values.colorHex]
+            }
+          />
         </Mono>
       </button>
       <ShadeSheet

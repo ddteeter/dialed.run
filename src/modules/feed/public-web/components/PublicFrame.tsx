@@ -6,7 +6,14 @@ import {
   MARKETING_INVITE_URL,
   MARKETING_ORIGIN,
 } from "../../../../lib/marketing";
-import { ACTION_PILL, Icon, INK_PILL_INLINE, Mono, Page } from "../../../../ui";
+import {
+  ACTION_PILL,
+  Dotted,
+  Icon,
+  INK_PILL_INLINE,
+  Mono,
+  Page,
+} from "../../../../ui";
 import { SignedOutFrame } from "../../../../ui/SignedOutFrame";
 
 /**
@@ -350,7 +357,8 @@ export function PieceSection<Piece extends { readonly name: string }>({
   const heading = (
     <Heading className="m-0">
       <Mono step="xs" className="text-muted">
-        {`${title} · ${String(pieces.length)}`}
+        {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+        <Dotted parts={[title, String(pieces.length)]} />
       </Mono>
     </Heading>
   );

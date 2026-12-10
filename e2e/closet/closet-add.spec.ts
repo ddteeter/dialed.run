@@ -201,7 +201,7 @@ test("F at the desk · what is already in your closet, by category and type", as
     const rail = page.locator("[data-part='rail']");
     // Round 56 · 248: the card is the closet's group, by its word.
     const tops = rail.getByRole("heading", {
-      name: "Already in your closet · Tops",
+      name: "Already in your closet, Tops",
     });
     await expect(tops).toBeVisible();
     await expect(rail.getByText(`Patagonia ${jacket.name}`)).toBeVisible();
@@ -222,7 +222,7 @@ test("F at the desk · what is already in your closet, by category and type", as
     // this spec's own row: the journey's retired shoes may be there too.
     await page.getByLabel("Category").selectOption("shoes");
     await expect(
-      rail.getByRole("heading", { name: "Already in your closet · Shoes" }),
+      rail.getByRole("heading", { name: "Already in your closet, Shoes" }),
     ).toBeVisible();
     const retired = rail
       .getByRole("listitem")

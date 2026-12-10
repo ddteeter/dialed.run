@@ -3,10 +3,15 @@ import { useState } from "react";
 
 import type { ManualSky, Units } from "../../../lib/contracts";
 import { manualSkies } from "../../../lib/contracts";
-import { bandForms, tempUnitMark } from "../../../lib/contracts/measures";
+import {
+  bandForms,
+  tempUnitMark,
+  UNIT_NAMES,
+} from "../../../lib/contracts/measures";
 import {
   ChoiceList,
   ControlFailureBand,
+  dotted,
   FormErrorSummary,
   FormFailureBand,
   FormStatus,
@@ -234,7 +239,14 @@ function SetConditionsForm({
           as R2b draws it (#1135 RUNS-04). */}
       <ChoiceList
         name="bandFloorC"
-        legend={`How warm · ${tempUnitMark(units.temp)}`}
+        // Drawn "How warm · °F", said "How warm, Fahrenheit": the dot a
+        // comma and the lone mark its word (#1639's glyph check).
+        legend={
+          <Spoken
+            shown={dotted("How warm", tempUnitMark(units.temp)).shown}
+            said={dotted("How warm", UNIT_NAMES.temp[units.temp]).said}
+          />
+        }
         layout="chip-grid"
         options={BAND_OPTIONS}
         optionLabels={bandLabels}

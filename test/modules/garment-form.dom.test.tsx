@@ -648,7 +648,12 @@ describe("GarmentForm: no product link for v1 (round 22, item 17)", () => {
   it("draws round 43's link field after the model, with its hint and placeholder", () => {
     renderForm();
 
-    const link = screen.getByLabelText(/Product link · optional/);
+    // The dot drawn, a comma said (#1639's glyph sweep).
+    const link = screen.getByRole("textbox", {
+      name: "Product link, optional",
+    });
+    const label = document.querySelector(`label[for='${CSS.escape(link.id)}']`);
+    expect(drawnText(label)).toContain("Product link · optional");
     expect(link).toHaveAttribute("type", "url");
     expect(link).toHaveAttribute("placeholder", "brand.com/product…");
     expect(
