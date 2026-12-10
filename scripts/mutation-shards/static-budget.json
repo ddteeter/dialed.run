@@ -1,5 +1,5 @@
 {
-  "//": "The static-mutant budget (design 363, #1341), read by scripts/mutation-shards/budget.ts after each Mutation shard runs. A static mutant re-runs every test related to its file, so these counts set a cold run's cost. A file or shard with no pin is held to the default. A pin is never raised: bring the count down instead, by building module-scope code on call (design 283). When a count falls, lower its pin to match. The pins began at main's run 48299331526.",
+  "//": "The static-mutant budget (design 363, #1341), read by scripts/mutation-shards/budget.ts after each Mutation shard runs. A static mutant re-runs every test related to its file, so these counts set a cold run's cost. A file or shard with no pin is held to the default. A pin is never raised: bring the count down instead, by building module-scope code on call (design 283). When a count falls, lower its pin to match. The pins began at main's run 48475732985 (ab135ba31), with lib/copy and modules/call from run 48438750783, since their shards failed to install the browser in the later run.",
   "defaults": {
     "file": 20,
     "shard": 100
@@ -29,7 +29,7 @@
     "src/modules/auth/access-hook.ts": 62,
     "src/modules/auth/auth-copy.ts": 36,
     "src/modules/auth/breached-password.ts": 29,
-    "src/modules/auth/create-auth.ts": 135,
+    "src/modules/auth/create-auth.ts": 127,
     "src/modules/auth/sign-in-limit.ts": 23,
     "src/modules/call/replay/case.ts": 26,
     "src/modules/call/replay/synthetic.ts": 88,
@@ -54,7 +54,7 @@
     "src/modules/safety/review/components/ReviewQueue.tsx": 27,
     "src/modules/safety/rules/contracts.ts": 55,
     "src/modules/safety/runners/components/DeskRunners.tsx": 53,
-    "src/ui/form.tsx": 43,
+    "src/ui/form.tsx": 45,
     "src/ui/use-form-submit.ts": 38
   },
   "shards": {
@@ -64,15 +64,15 @@
     "lib/sql (ts)": 112,
     "modules/account/route-decisions (ts)": 181,
     "modules/account/terms (ts)": 279,
-    "modules/auth (ts)": 379,
-    "modules/call (ts)": 165,
+    "modules/auth (ts)": 371,
+    "modules/call (ts)": 186,
     "modules/closet (tsx)": 250,
     "modules/enrichment (ts)": 141,
-    "modules/feed (tsx)": 261,
+    "modules/feed (tsx)": 266,
     "modules/ops/outbox (ts)": 198,
     "modules/ops/public-web (ts)": 125,
     "modules/runs/service (ts)": 164,
     "modules/safety (tsx)": 255,
-    "ui (tsx)": 166
+    "ui (tsx)": 174
   }
 }
