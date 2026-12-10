@@ -32,6 +32,7 @@ import {
   isNull,
   lt,
   lte,
+  ne,
   notExists,
   or,
   sql,
@@ -798,7 +799,7 @@ interface NotHeld {
 
 /**
  * What "Case over" answers. `isWaiting`: the case is over, but its delete
- * waits on a photo's own hold (#1604) — never for a restore.
+ * waits on another hold on the kit (#1604) — never for a restore.
  */
 export type CaseOverOutcome =
   NotHeld | { readonly outcome: "recorded"; readonly isWaiting: boolean };
@@ -875,6 +876,32 @@ How long a claimed purge may sit before the next sweep takes it over.
 */
 const PURGE_LEASE_SECONDS = 60 * 60;
 
+/**
+ * The other hold on a purge's kit that keeps its material while it is
+ * still hidden (#1604; owner, 2026-12-10): for a kit's hold, a photo's own
+ * hold on it; for a photo's, its kit's. Only `hidden`: a hold already
+ * purging owes its delete too, so two purges never wait on each other.
+ * For the purge's batch, as `failsWhileHeld`'s condition.
+ */
+export function keptByAnotherHold(
+  hold: Pick<ClaimedPurge, "subjectType" | "entryId">,
+): SQL | undefined {
+  return and(
+    eq(copyrightHolds.status, "hidden"),
+    eq(copyrightHolds.entryId, hold.entryId),
+    ne(copyrightHolds.subjectType, hold.subjectType),
+  );
+}
+
+/**
+ * `keptByAnotherHold`, as a column of the hold's own row: a stale purge
+ * still waiting is not taken over, so waiting purges never fill a page.
+ */
+function notWaiting(): SQL {
+  const hold = copyrightHolds;
+  return sql`not exists (select 1 from ${copyrightHolds} as "other" where "other"."entry_id" = ${qualified(hold, hold.entryId)} and "other"."status" = 'hidden' and "other"."subject_type" <> ${qualified(hold, hold.subjectType)})`;
+}
+
 export interface ClaimedPurge {
   readonly id: string;
   readonly subjectType: HeldSubjectType;
@@ -900,7 +927,9 @@ export const COPYRIGHT_PURGE_PAGE = 50;
  * The sweep's purge claim: holds 30 days old with no counter-notice
  * recorded move to `purging`, and so do purges an earlier sweep claimed
  * and did not finish, at most a page of them (`COPYRIGHT_PURGE_PAGE`),
- * soonest purge first. A counter-notice keeps a hold from the purge
+ * soonest purge first. A purge that waits on another hold on its kit
+ * (`keptByAnotherHold`) is taken over only once that hold ends, so the
+ * waiting never fill the page (#1604). A counter-notice keeps a hold from the purge
  * either way: until its restore, or, once a court action follows it,
  * until the Desk ends the case (D-146). One statement, the page chosen
  * inside it, so two sweeps never claim the same hold; the claim's moment
@@ -918,6 +947,7 @@ async function claimDuePurges(
   const stale = and(
     eq(copyrightHolds.status, "purging"),
     lt(copyrightHolds.settledAt, now - PURGE_LEASE_SECONDS),
+    notWaiting(),
   );
   const page = db
     .select({ id: copyrightHolds.id })

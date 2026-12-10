@@ -488,29 +488,41 @@ describe("CopyrightHolds", () => {
     ).toHaveLength(1);
   });
 
-  it("says a kit's delete waits on its photo's own hold (#1604)", async () => {
-    const waiting =
-      "Case over. A photo on it is still held, so it is deleted once that hold ends.";
-    renderHolds(inCourt(), {
-      counterNotice: vi.fn<CounterFn>(),
-      courtAction: vi.fn<CourtFn>(),
-      caseOver: {
-        remove: vi
-          .fn<CaseOverFn>()
-          .mockResolvedValue({ outcome: "recorded", isWaiting: true }),
-      },
-    });
-    const user = userEvent.setup();
+  it.each([
+    [
+      "entry",
+      "Case over. A photo on it is still held, so it is deleted once that hold ends.",
+    ],
+    [
+      "photo",
+      "Case over. Its kit is still held, so it is deleted once that hold ends.",
+    ],
+  ] as const)(
+    "says a %s's delete waits on the other hold on its kit (#1604)",
+    async (subjectType, waiting) => {
+      renderHolds(held({ ...inCourt(), subjectType }), {
+        counterNotice: vi.fn<CounterFn>(),
+        courtAction: vi.fn<CourtFn>(),
+        caseOver: {
+          remove: vi
+            .fn<CaseOverFn>()
+            .mockResolvedValue({ outcome: "recorded", isWaiting: true }),
+        },
+      });
+      const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Case over: delete" }));
-    await user.click(screen.getByRole("button", { name: "Delete it" }));
+      await user.click(
+        screen.getByRole("button", { name: "Case over: delete" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Delete it" }));
 
-    await waitFor(() => {
-      expect(part("copyright-hold")).toBeNull();
-    });
-    expect(part("holds-said")?.textContent).toBe(waiting);
-    expect(screen.getByRole("status")).toHaveTextContent(waiting);
-  });
+      await waitFor(() => {
+        expect(part("copyright-hold")).toBeNull();
+      });
+      expect(part("holds-said")?.textContent).toBe(waiting);
+      expect(screen.getByRole("status")).toHaveTextContent(waiting);
+    },
+  );
 
   it.each([
     ["Case over: delete", "Delete it for good? It can't be put back."],

@@ -4,6 +4,7 @@ export {
   claimPurgeAfterCase,
   failsWhileHeld,
   isHeldRefusal,
+  keptByAnotherHold,
   LIVE_HOLD,
   purgedWrite,
   restoreDueHolds,

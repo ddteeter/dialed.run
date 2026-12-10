@@ -1638,7 +1638,7 @@ async function kitAndPhotoHeld() {
   return { ...posting, photoHold, kitHold };
 }
 
-describe("a kit's purge while a photo on it has its own hold (#1604)", () => {
+describe("a purge while another hold on its kit is hidden (#1604)", () => {
   it("waits at the sweep's purge, then deletes the day after the photo's hold ends", async () => {
     const { entryId, photoId, key, photoHold, kitHold } =
       await kitAndPhotoHeld();
@@ -1651,9 +1651,14 @@ describe("a kit's purge while a photo on it has its own hold (#1604)", () => {
     expect(await isStored(key)).toBe(true);
     expect(await mediaDebts()).toBe(0);
 
-    // Still waiting a day on, when the sweep takes the purge over.
+    // Still waiting a day on, and not taken over: a waiting purge does
+    // not fill the sweep's page.
     await sweepCopyrightHolds(core(), kitHold.purgeAt + DAY, quiet);
     expect(await entryStatus(entryId)).toBe("removed");
+    expect(await holdOf(entryId)).toMatchObject({
+      status: "purging",
+      settledAt: kitHold.purgeAt,
+    });
 
     await restoreAfterCase(core(), "op", photoHold.id, kitHold.purgeAt + DAY);
     await sweepCopyrightHolds(core(), kitHold.purgeAt + 2 * DAY, quiet);
@@ -1720,16 +1725,40 @@ describe("a kit's purge while a photo on it has its own hold (#1604)", () => {
     expect(await entryStatus(other.entryId)).toBeUndefined();
   });
 
-  it("does not hold a photo's own purge to its kit", async () => {
+  it("holds a photo's purge to its kit's own hold, then deletes it once that ends", async () => {
     const posting = await posted();
     await takeDown("photo", posting.photoId);
     await takeDown("entry", posting.entryId);
+    const kitHold = await inCourt(posting.entryId);
     const photoHold = await holdOf(posting.photoId);
 
     await sweepCopyrightHolds(core(), photoHold.purgeAt, quiet);
 
+    expect(await photoRow(posting.photoId)).toBeDefined();
+    expect(await isStored(posting.key)).toBe(true);
+    expect(await holdStatus(posting.photoId)).toBe("purging");
+
+    await restoreAfterCase(core(), "op", kitHold.id, photoHold.purgeAt + DAY);
+    await sweepCopyrightHolds(core(), photoHold.purgeAt + 2 * DAY, quiet);
+
     expect(await photoRow(posting.photoId)).toBeUndefined();
     expect(await holdStatus(posting.photoId)).toBe("purged");
+    expect(await entryStatus(posting.entryId)).toBe("ok");
+  });
+
+  it("Case over: delete on a photo waits on its kit's hold", async () => {
+    const posting = await posted();
+    await takeDown("entry", posting.entryId);
+    await takeDown("photo", posting.photoId);
+    await inCourt(posting.entryId);
+    const photoHold = await inCourt(posting.photoId);
+
+    expect(
+      await deleteAfterCase(core(), "op", photoHold.id, 5000, quiet),
+    ).toStrictEqual({ outcome: "recorded", isWaiting: true });
+
+    expect(await photoRow(posting.photoId)).toBeDefined();
+    expect(await holdStatus(posting.photoId)).toBe("purging");
   });
 });
 

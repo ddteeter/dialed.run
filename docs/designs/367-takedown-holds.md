@@ -10,14 +10,18 @@ the Desk's runner filters and counts read every account (#1602).
 
 ## Approach
 
-- **#1604, a kit's purge waits on a photo's hold** (owner, 2026-12-10:
-  "wait"). `didPurgeHeld`'s batch carries `failsWhileHeld` on a `hidden` hold
-  on a photo of the kit. It checks `hidden` only, never `purging`, so two
-  purges cannot wait on each other. A refused purge stays `purging`, and
-  the sweep takes it over after the lease, every day until the photo's hold
-  ends. `deleteAfterCase` answers `recorded` with `isWaiting`. The Desk shows
-  "Case over. A photo on it is still held, so it is deleted once that hold
-  ends." (owner, 2026-12-10).
+- **#1604, a purge waits on the other hold on its kit** (owner,
+  2026-12-10: "wait", and the converse). A kit's purge waits while a
+  photo on it has its own `hidden` hold, and a photo's while its kit's
+  does (`keptByAnotherHold`, as `failsWhileHeld` in `didPurgeHeld`'s
+  batch). It checks `hidden` only, never `purging`, so two purges cannot
+  wait on each other. A refused purge stays `purging`. The claim's
+  stale take-over skips a purge still waiting, so waiting purges never
+  fill the page of 50. `deleteAfterCase` answers `recorded` with
+  `isWaiting`. The Desk says "Case over. A photo on it is still held, so
+  it is deleted once that hold ends." for a kit, and "Case over. Its kit
+  is still held, so it is deleted once that hold ends." for a photo
+  (owner, 2026-12-10).
 - **#1605, no hold over deleted material.** `copyrightHoldWrites` wraps the
   hide in `guarded()`, so a subject deleted since the read rolls the batch
   back. `landTakeDown` reads `commit`'s `{ ok: false }` and answers

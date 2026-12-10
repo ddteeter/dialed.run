@@ -92,6 +92,7 @@ import {
   claimPurgeAfterCase,
   failsWhileHeld,
   isHeldRefusal,
+  keptByAnotherHold,
   LIVE_HOLD,
   purgedWrite,
   restoreDueHolds,
@@ -833,13 +834,11 @@ async function deleteTakenDown(
  * and `purged` in one batch — the bytes and the photo's fingerprint (C16)
  * go with it. Says whether it did.
  *
- * **A kit's purge waits on a photo's own hold** (#1604; owner,
- * 2026-12-10): while a photo on the kit has a hold still `hidden`, the
- * batch is refused (`failsWhileHeld`) and nothing is written. The kit's
- * hold stays `purging`, and the sweep takes it over again once its lease
- * runs out, until the photo's hold ends. A photo's hold already `purging`
- * does not hold the kit: its photo is owed a delete either way, and two
- * purges never wait on each other.
+ * **A purge waits on the other hold on its kit** (#1604; owner,
+ * 2026-12-10): a kit's on a photo's own hold, a photo's on its kit's,
+ * while that hold is still `hidden` (`keptByAnotherHold`). The batch is
+ * refused (`failsWhileHeld`) and nothing is written; the hold stays
+ * `purging`, and the sweep takes it over once the other hold ends.
  */
 async function didPurgeHeld(
   db: PrimaryCoreDb,
@@ -847,19 +846,18 @@ async function didPurgeHeld(
   now: number,
   report: Report,
 ): Promise<boolean> {
-  const statements: Statements = [
-    ...deletions(db, hold, hold),
-    // batch-unguarded -- the hold was claimed for this purge, so a miss is a
-    // takeover that purged it first, and then the deletions before it
-    // matched nothing either
-    purgedWrite(db, hold.id, now),
-  ];
-  const refusal = photoHoldsOn(db, hold);
   try {
     await commit(
       db,
-      // Where in the batch does not matter: a refusal fails all of it.
-      refusal === undefined ? statements : [refusal, ...statements],
+      [
+        // Where in the batch does not matter: a refusal fails all of it.
+        failsWhileHeld(db, keptByAnotherHold(hold)),
+        ...deletions(db, hold, hold),
+        // batch-unguarded -- the hold was claimed for this purge, so a miss is a
+        // takeover that purged it first, and then the deletions before it
+        // matched nothing either
+        purgedWrite(db, hold.id, now),
+      ],
       mediaDebts(hold.ownerId, [hold.entryId]),
       report,
     );
@@ -871,30 +869,13 @@ async function didPurgeHeld(
 }
 
 /**
- * For a kit's purge, the statement that refuses it while a photo on the
- * kit has its own hold still hidden. Nothing for a photo's purge.
- */
-function photoHoldsOn(
-  db: PrimaryCoreDb,
-  hold: Pick<ClaimedPurge, "subjectType" | "entryId">,
-) {
-  if (hold.subjectType !== "entry") return;
-  const photoHeld = and(
-    eq(copyrightHolds.status, "hidden"),
-    eq(copyrightHolds.subjectType, "photo"),
-    eq(copyrightHolds.entryId, hold.entryId),
-  );
-  return failsWhileHeld(db, photoHeld);
-}
-
-/**
  * The Desk's "Case over: delete" (D-146): a litigation hold ends with the
  * material deleted now, as its purge would have. The claim is
  * `safety`'s; a delete whose batch fails stays `purging` for the sweep
  * to take over, so a second click answers `gone` and never deletes
- * twice. A kit with a photo still under its own hold is not deleted yet
- * (`didPurgeHeld`): the case is over, and `isWaiting` says the sweep deletes
- * it once the photo's hold ends.
+ * twice. Material another hold on its kit still keeps is not deleted yet
+ * (`didPurgeHeld`): the case is over, and `isWaiting` says the sweep
+ * deletes it once that hold ends.
  */
 export async function deleteAfterCase(
   db: PrimaryCoreDb,
