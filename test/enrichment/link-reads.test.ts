@@ -1262,6 +1262,33 @@ describe("a save with a link that was read first", () => {
       type: "tee",
       extractionStatus: "done",
     });
+    // The read is its link's too (design 364 §2).
+    const [read] = await db()
+      .select()
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(read).toMatchObject({ url: link, readOk: true });
+    expect(read?.availability).toBeNull();
+    expect(read?.lastReadAt).toBeGreaterThan(0);
+  });
+
+  it("keeps what an applied read said of stock on its link", async () => {
+    const link = aLink();
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      extracted: JSON.stringify({ ...MODEL_ANSWER, availability: "in_stock" }),
+    });
+    const productId = await aProduct({ sourceUrl: link });
+    expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
+      "applied",
+    );
+    const [read] = await db()
+      .select({ availability: productLinks.availability })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(read?.availability).toBe("in_stock");
   });
 
   it("applies a finished read once, however often the save is replayed", async () => {

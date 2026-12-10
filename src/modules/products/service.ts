@@ -6,13 +6,28 @@
  * pages is lane 107's; this module only owns identity + the fields a user
  * can type directly.
  */
-import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { PrimaryCoreDb } from "../../env";
 
-import { brands, products, wardrobeItems } from "../../db/schema-core";
+import {
+  brands,
+  products,
+  productSnapshots,
+  wardrobeItems,
+} from "../../db/schema-core";
 import { fabricPartsSchema, type FabricPart } from "../../lib/contracts";
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
@@ -435,7 +450,8 @@ export interface ProductForDetail {
    * 163, round 43 #94): its status, whether it wrote anything, when the
    * product was made and how many tries have failed (the sweep retries a
    * failure inside its first day and under a cap, #881), and the page it
-   * read, whose domain E names once the denylist allows it.
+   * read, whose domain E names once the denylist allows it: the page its
+   * facts last came from, or the one it is reading.
    */
   readonly extraction: Readonly<{
     status: ProductRow["extractionStatus"];
@@ -446,11 +462,15 @@ export interface ProductForDetail {
   }>;
 }
 
+// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape
 export async function getProductForDetail(
   db: Db,
   productId: string,
 ): Promise<ProductForDetail | undefined> {
-  const row = await firstRowWhere(db, products, eq(products.id, productId));
+  const [[row], [applied]] = await db.batch([
+    db.select().from(products).where(eq(products.id, productId)).limit(1),
+    lastReadPage(db, productId),
+  ]);
   if (row === undefined) return;
   return {
     defaults: {
@@ -470,9 +490,29 @@ export async function getProductForDetail(
       hasSpecs: hasWrittenSpecs(row.extracted),
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
-      sourceUrl: row.sourceUrl ?? undefined,
+      sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
     },
   };
+}
+
+/**
+ * The page the product's facts last came from: its newest snapshot a rung
+ * read (design 364 §3). Not `source_url`, which moves to a brand's link as
+ * it arrives, before it is read: F names the page that said what it shows,
+ * and while a brand's page is still to be read that is the retailer's.
+ */
+function lastReadPage(db: Db, productId: string) {
+  return db
+    .select({ url: productSnapshots.url })
+    .from(productSnapshots)
+    .where(
+      and(
+        eq(productSnapshots.productId, productId),
+        ne(productSnapshots.rung, "none"),
+      ),
+    )
+    .orderBy(desc(productSnapshots.fetchedAt))
+    .limit(1);
 }
 
 /**

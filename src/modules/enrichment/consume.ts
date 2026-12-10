@@ -18,6 +18,7 @@ import {
   recordLinkRead,
   type ProductRef,
 } from "../products/links";
+import { takeBrandName } from "../products/matching";
 import { abandonedBefore } from "./abandon";
 import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
 import { fetchProductPage } from "./fetch-page";
@@ -256,7 +257,15 @@ async function extractFrom(
     .update(productSnapshots)
     .set({ rung })
     .where(eq(productSnapshots.id, snapshot.id));
-  return applyExtraction(deps.db, productId, result.extracted, rung);
+  const report = await applyExtraction(
+    deps.db,
+    productId,
+    result.extracted,
+    rung,
+  );
+  // The brand's own page names the product (design 364 §3).
+  await takeBrandName(deps.db, productId, snapshot.url, result.extracted.name);
+  return report;
 }
 
 /**

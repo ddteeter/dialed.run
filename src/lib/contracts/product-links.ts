@@ -27,7 +27,9 @@ export type MatchPath = (typeof MATCH_PATHS)[number];
 /**
  * Which rule answered (design 364 §5): a trusted code, the identity as
  * today, no product of the brand close enough to ask about, the model,
- * or the model's fallback to a new product.
+ * or the model's fallback to a new product. And one outcome that is not a
+ * match (§3): a brand's page named a product as another of the brand is
+ * already named, kept for the merging #392 will do.
  */
 export const MATCH_RULES = [
   "code",
@@ -35,5 +37,6 @@ export const MATCH_RULES = [
   "far",
   "model",
   "fallback",
+  "name_taken",
 ] as const;
 export type MatchRule = (typeof MATCH_RULES)[number];

@@ -1,9 +1,20 @@
-import { and, eq, isNotNull, lte, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
-import { products } from "../../db/schema-core";
+import { productLinks, products } from "../../db/schema-core";
 import { nowSeconds } from "../../lib/now";
 import { didClaim } from "../../lib/sql/claim";
+import { qualified } from "../../lib/sql/qualified";
 import { abandonedBefore } from "./abandon";
 import type { EnrichmentMessage } from "./queue-messages";
 
@@ -75,18 +86,47 @@ export async function retryFailedEnrichment(
   return claimAndSend(db, productId, deps);
 }
 
+/**
+ * Read a product once more, from a link it has never read (design 364
+ * §3): a brand's link that arrived after a retailer's page was read, and
+ * is now what the product reads (`linkRoles`). Claimed `done` to
+ * `pending` only while that link has no read, so it happens once a link;
+ * counted against the hour's fetches and model calls when the consumer
+ * runs, not against the runner who saved it.
+ */
+export async function requestReread(
+  db: Db,
+  productId: string,
+  deps: RequestDeps,
+): Promise<RequestOutcome> {
+  // Qualified: in the subquery an unqualified `id` is the link's own.
+  const itsUnreadSource = and(
+    eq(productLinks.productId, qualified(products, products.id)),
+    eq(productLinks.url, qualified(products, products.sourceUrl)),
+    isNull(productLinks.lastReadAt),
+  );
+  const unreadSource = exists(
+    db
+      .select({ one: sql`1` })
+      .from(productLinks)
+      .where(itsUnreadSource),
+  );
+  return claimAndSend(db, productId, deps, unreadSource, ["done"]);
+}
+
 async function claimAndSend(
   db: Db,
   productId: string,
   deps: RequestDeps,
   also?: SQL,
+  from: readonly ("none" | "failed" | "done")[] = ["none", "failed"],
 ): Promise<RequestOutcome> {
   const wasClaimed = await didClaim(
     db,
     products,
     { id: products.id, status: products.extractionStatus },
     productId,
-    ["none", "failed"],
+    from,
     { extractionStatus: "pending" },
     and(isNotNull(products.sourceUrl), also),
   );

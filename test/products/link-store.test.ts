@@ -103,7 +103,7 @@ describe("product links: adding", () => {
   });
 
   it("sets source_url to the oldest link until one is read", async () => {
-    const { product, domain } = await productOfBrand();
+    const { product } = await productOfBrand();
     const client = db();
     const first = await addProductLink(
       client,
@@ -114,11 +114,40 @@ describe("product links: adding", () => {
     const second = await addProductLink(
       client,
       product,
-      `https://${domain}/p`,
+      "https://other.com/p",
       2,
     );
     expect(first).toBe("https://shop.com/p");
     expect(second).toBe("https://shop.com/p");
+    expect(await sourceOf(product.id)).toBe("https://shop.com/p");
+  });
+
+  it("moves source_url to a brand link as it arrives, to be read (design 364 §3)", async () => {
+    const { product, domain } = await productOfBrand();
+    const client = db();
+    await addProductLink(client, product, "https://shop.com/p", 1);
+    await recordLinkRead(
+      client,
+      product,
+      "https://shop.com/p",
+      { ok: true },
+      2,
+    );
+    const moved = await addProductLink(
+      client,
+      product,
+      `https://${domain}/p`,
+      3,
+    );
+    expect(moved).toBe(`https://${domain}/p`);
+    // A brand page that will not read gives the pick back.
+    await recordLinkRead(
+      client,
+      product,
+      `https://${domain}/p`,
+      { ok: false },
+      4,
+    );
     expect(await sourceOf(product.id)).toBe("https://shop.com/p");
   });
 });
@@ -136,7 +165,8 @@ describe("product links: reads", () => {
       { ok: true },
       5,
     );
-    expect(await sourceOf(product.id)).toBe("https://shop.com/p");
+    // Unread, the brand's link is already what the product reads.
+    expect(await sourceOf(product.id)).toBe(`https://${domain}/p`);
     await recordLinkRead(
       client,
       product,
@@ -216,7 +246,7 @@ describe("product links: brand domains", () => {
 
 describe("createOrGetProduct and its links", () => {
   it("keeps a second runner's link without moving what the product reads", async () => {
-    const { brand, domain } = await productOfBrand();
+    const { brand } = await productOfBrand();
     const client = db();
     const first = await createOrGetProduct(client, {
       brandId: brand.id,
@@ -227,7 +257,7 @@ describe("createOrGetProduct and its links", () => {
     const second = await createOrGetProduct(client, {
       brandId: brand.id,
       name: "half tights",
-      sourceUrl: `https://${domain}/half-tights`,
+      sourceUrl: "https://other.com/half-tights",
       createdBy: "u2",
     });
     expect(second.id).toBe(first.id);
@@ -235,7 +265,7 @@ describe("createOrGetProduct and its links", () => {
     expect(second.sourceUrl).toBe("https://shop.com/half-tights");
     const links = await linksOf(first.id);
     expect(new Set(links.map((row) => row.domain))).toEqual(
-      new Set([domain, "shop.com"]),
+      new Set(["other.com", "shop.com"]),
     );
   });
 

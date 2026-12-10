@@ -46,6 +46,16 @@
       "count": 1
     },
     {
+      "key": "src/modules/products/matching/rename.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
+      "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 2
+    },
+    {
+      "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape",
+      "reason": "Design 364 \u00a73 (#1678): getProductForDetail's batch of a product row and the newest page a rung read matches products/links' linkRolesOf batch of a product's links and its brand's domains on drizzle's batch/select/from/where shape alone: different reads for different screens, no reason to change together. Owner's call, 2026-12-10.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/links/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape",
       "reason": "Design 364 (#1678): brandOfDomain (brand_domains joined to brands, for the brand whose list holds a host) and isReadsPick (a product's brand, for its reads pick) match feed's entries.ts and retract.ts joins and runs' retryFailedWeather on drizzle's select/from/innerJoin/where and firstColumnWhere shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
       "count": 2

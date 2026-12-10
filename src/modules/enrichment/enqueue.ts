@@ -1,6 +1,11 @@
 import { env, type PrimaryCoreDb } from "../../env";
 import { readRowOf, useReadOnSave } from "./link-reads";
-import { isClaimable, requestEnrichment, type RequestOutcome } from "./request";
+import {
+  isClaimable,
+  requestEnrichment,
+  requestReread,
+  type RequestOutcome,
+} from "./request";
 import type { RequestDeps } from "./request";
 import { canSpendRunnerRequest } from "./spend-limit";
 
@@ -52,6 +57,14 @@ export async function enqueueEnrichment(
       const read = await readRowOf(db, product.sourceUrl);
       if ((await useReadOnSave(db, read, productId)) !== "none") {
         return "skipped";
+      }
+      // A product read already, whose page is now one it has never read:
+      // a brand's link that arrived after a retailer's (design 364 §3).
+      if (product.extractionStatus === "done") {
+        return await requestReread(db, productId, {
+          queue: env.ENRICHMENT_QUEUE,
+          captureException,
+        });
       }
     }
     // In this order: a request that could not go is never counted.

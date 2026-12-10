@@ -53,6 +53,22 @@ describe("linkRoles", () => {
     expect(picks(links)).toEqual({ reads: "brand", shows: "brand" });
   });
 
+  it("reads a brand link not yet read over a retailer's read OK, and shows the retailer's (design 364 §3)", () => {
+    const links = [
+      link("retail", { readOk: true, lastReadAt: 900 }),
+      link("brand", { domain: "brand.com", firstSeenAt: 200 }),
+    ];
+    expect(picks(links)).toEqual({ reads: "brand", shows: "retail" });
+  });
+
+  it("reads the brand link read OK over one of the brand's not yet read", () => {
+    const links = [
+      link("unread", { domain: "brand.com", firstSeenAt: 900 }),
+      link("read", { domain: "brand.co.uk", readOk: true, lastReadAt: 100 }),
+    ];
+    expect(picks(links).reads).toBe("read");
+  });
+
   it("reads a retailer's link read OK when the brand's failed", () => {
     const links = [
       link("brand", { domain: "brand.com", readOk: false, lastReadAt: 900 }),

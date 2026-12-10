@@ -30,14 +30,17 @@ export interface LinkRoles<Link extends KnownLink = KnownLink> {
  * Pick a product's `reads` and `shows` links, each by the first rule that
  * finds one:
  *
- * | role    | pick, in order                                                                    |
- * | ------- | --------------------------------------------------------------------------------- |
- * | `reads` | pinned; brand link read OK; retailer link read OK; oldest link                     |
+ * | role    | pick, in order                                                                     |
+ * | ------- | ---------------------------------------------------------------------------------- |
+ * | `reads` | pinned; brand link not known to fail; retailer link read OK; oldest link           |
  * | `shows` | pinned; brand link read OK and in stock; retailer likewise; brand link; oldest link |
  *
  * Among several links a rule finds, the one read last wins, then the one
  * seen last. "In stock" is "not out of stock": a page whose offers said
- * nothing is not taken to be sold out.
+ * nothing is not taken to be sold out. A brand link not yet read is what
+ * the product reads, so a brand's page that arrives after a retailer's is
+ * read once (design 364 §3, `requestReread`); one that fails gives the
+ * pick back. It is shown only once it has read OK.
  *
  * **Derived at the time of asking, never stored.** Whether a link is the
  * brand's is its domain looked up in `brandDomains` now (`isBrandDomain`),
@@ -59,7 +62,7 @@ export function linkRoles<Link extends KnownLink>(
   return {
     reads:
       pinned ??
-      latest(readOk.filter((link) => isBrand(link))) ??
+      latest(links.filter((link) => isBrand(link) && link.readOk !== false)) ??
       latest(readOk.filter((link) => !isBrand(link))) ??
       oldest,
     shows:

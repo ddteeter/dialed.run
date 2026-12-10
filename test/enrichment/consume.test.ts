@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  brandDomains,
   domainDenylist,
   rateLimits,
   gaveUp,
@@ -286,6 +287,36 @@ describe("handleEnrichmentBatch: the happy path", () => {
     expect(link?.readOk).toBe(true);
     expect(link?.lastReadAt).toBeGreaterThan(0);
     expect(link?.availability).toBeNull();
+    // A shop's page names no product (design 364 §3).
+    expect(row.name).toMatch(/^Tee /);
+  });
+
+  it("names the product as the brand's own page does (design 364 §3)", async () => {
+    const client = db();
+    const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
+    const domain = `${newUlid().toLowerCase()}.example`;
+    await client
+      .insert(brandDomains)
+      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
+    const product = await createOrGetProduct(client, {
+      brandId: brand.id,
+      name: "Merino Tee LS",
+      sourceUrl: `https://${domain}/products/tee`,
+      createdBy: newUlid(),
+    });
+    await client
+      .update(products)
+      .set({ extractionStatus: "pending" })
+      .where(eq(products.id, product.id));
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(product.id)]),
+      depsWith(serving(PAGE)),
+    );
+
+    const row = await rowOf(product.id);
+    expect(row.extractionStatus).toBe("done");
+    expect(row.name).toBe("Repeat Merino Tech Tee");
   });
 
   it("keeps what the page's offers said of stock on the link it read", async () => {

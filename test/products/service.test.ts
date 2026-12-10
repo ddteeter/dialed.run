@@ -14,11 +14,14 @@ import {
   searchBrands,
 } from "../../src/modules/products/service";
 import {
+  brandDomains,
   brands,
   productMatchDecisions,
   products,
+  productSnapshots,
   wardrobeItems,
 } from "../../src/db/schema-core";
+import { addProductLink } from "../../src/modules/products/links";
 import type { MatchModel } from "../../src/modules/products/matching";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
@@ -859,5 +862,69 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
       createdBy: newUlid(),
     });
     expect(product).toEqual(existing);
+  });
+});
+
+async function snapshot(
+  productId: string,
+  url: string,
+  rung: "none" | "jsonld",
+  fetchedAt: number,
+) {
+  await db()
+    .insert(productSnapshots)
+    .values({
+      id: newUlid(),
+      productId,
+      url,
+      r2Key: `products/${productId}/${String(fetchedAt)}.html`,
+      rung,
+      fetchedAt,
+    });
+}
+
+describe("the page a product's specs came from (design 364 §3)", () => {
+  it("names the retailer's page while the brand's is still to be read", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const domain = `${newUlid().toLowerCase()}.example`;
+    await db()
+      .insert(brandDomains)
+      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
+    const product = await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    await snapshot(
+      product.id,
+      "https://shop.example.com/rover",
+      "jsonld",
+      1000,
+    );
+    // The brand's link arrives: it is what the product reads next.
+    await addProductLink(db(), product, `https://${domain}/rover`);
+    await snapshot(product.id, `https://${domain}/rover`, "none", 2000);
+
+    const before = await getProductForDetail(db(), product.id);
+    expect(before?.extraction.sourceUrl).toBe("https://shop.example.com/rover");
+
+    await snapshot(product.id, `https://${domain}/rover`, "jsonld", 3000);
+    const after = await getProductForDetail(db(), product.id);
+    expect(after?.extraction.sourceUrl).toBe(`https://${domain}/rover`);
+  });
+
+  it("names the page it is reading before any has been read", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const product = await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    const detail = await getProductForDetail(db(), product.id);
+    expect(detail?.extraction.sourceUrl).toBe("https://shop.example.com/rover");
+    const other = await getProductForDetail(db(), `no-such-${newUlid()}`);
+    expect(other).toBeUndefined();
   });
 });

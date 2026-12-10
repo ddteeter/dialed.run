@@ -9,6 +9,7 @@ import { enqueueEnrichment } from "../../src/modules/enrichment/enqueue";
 import { ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY } from "../../src/modules/enrichment/spend-limit";
 import { captureException } from "../../src/modules/ops/sentry";
 import { createOrGetBrand } from "../../src/modules/products";
+import { recordLinkRead } from "../../src/modules/products/links";
 import { createOrGetProduct } from "../../src/modules/products/service";
 
 /**
@@ -171,3 +172,64 @@ async function countOf(runner: string): Promise<number | undefined> {
     );
   return row?.count;
 }
+
+async function doneProduct() {
+  const product = await productWithUrl();
+  const [done] = await db()
+    .update(products)
+    .set({ extractionStatus: "done" })
+    .where(eq(products.id, product.id))
+    .returning();
+  if (done === undefined) throw new Error("no product");
+  return done;
+}
+
+describe("enqueueEnrichment: a page the product has never read (design 364 §3)", () => {
+  it("reads a done product again when the save names the page it now reads", async () => {
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send");
+    const product = await doneProduct();
+    expect(
+      await enqueueEnrichment(
+        db(),
+        product,
+        newUlid(),
+        captureException,
+        String(product.sourceUrl),
+      ),
+    ).toBe("queued");
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "enrich", productId: product.id }),
+    );
+  });
+
+  it("does not, once that page has been read, nor for a save naming another", async () => {
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send");
+    const product = await doneProduct();
+    expect(
+      await enqueueEnrichment(
+        db(),
+        product,
+        newUlid(),
+        captureException,
+        "https://elsewhere.example.com/tee",
+      ),
+    ).toBe("skipped");
+    await recordLinkRead(
+      db(),
+      product,
+      String(product.sourceUrl),
+      { ok: true },
+      1,
+    );
+    expect(
+      await enqueueEnrichment(
+        db(),
+        product,
+        newUlid(),
+        captureException,
+        String(product.sourceUrl),
+      ),
+    ).toBe("skipped");
+    expect(send).not.toHaveBeenCalled();
+  });
+});

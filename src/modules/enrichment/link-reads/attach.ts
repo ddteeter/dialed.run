@@ -1,10 +1,11 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
-import { linkReads, productSnapshots } from "../../../db/schema-core";
+import { linkReads, products, productSnapshots } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
-import { isReadsPick } from "../../products/links";
+import { isReadsPick, recordLinkRead } from "../../products/links";
+import { takeBrandName } from "../../products/matching";
 import { recordSnapshot } from "../snapshot";
 import { storedExtraction } from "./fill";
 import { isWithinDeadline } from "./state";
@@ -31,7 +32,24 @@ export async function applyReadTo(
   productId: string,
 ): Promise<void> {
   const rung = read.rung ?? "none";
-  await applyExtraction(db, productId, storedExtraction(read.extracted), rung);
+  const extracted = storedExtraction(read.extracted);
+  await applyExtraction(db, productId, extracted, rung);
+  // The brand's own page names the product (design 364 §3).
+  await takeBrandName(db, productId, read.url, extracted.name);
+  // The read is its link's too (design 364 §2): read OK, and what its
+  // offers said, so the link can be shown.
+  const brandId = await firstColumnWhere(
+    db,
+    products,
+    products.brandId,
+    eq(products.id, productId),
+  );
+  await recordLinkRead(
+    db,
+    { id: productId, brandId: String(brandId) },
+    read.url,
+    { ok: true, availability: extracted.availability },
+  );
   if (read.snapshotR2Key !== null) {
     await recordSnapshot(db, {
       productId,
