@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
 import { products } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
 import { abandonedBefore } from "../../src/modules/enrichment/abandon";
@@ -21,7 +20,7 @@ import { createOrGetProduct } from "../../src/modules/products/service";
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const NOW = 1_800_000_000;

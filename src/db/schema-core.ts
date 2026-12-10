@@ -36,6 +36,12 @@ import {
   CORRECTION_STATUSES,
 } from "../lib/contracts/product-corrections";
 import {
+  LINK_AVAILABILITIES,
+  MATCH_PATHS,
+  MATCH_RULES,
+  PRODUCT_CODE_KINDS,
+} from "../lib/contracts/product-links";
+import {
   index,
   integer,
   primaryKey,
@@ -852,6 +858,107 @@ export const linkReads = /*#__PURE__*/ sqliteTable(
       .on(t.claimedAt)
       .where(sql`${t.status} = 'pending'`),
   ],
+);
+
+/**
+ * A brand's own web domains (design 364 §1): a link on one of them is the
+ * brand's, and outranks a retailer's in `linkRoles`. A regional store
+ * (`<brand>.co.uk`) is a row like the home site. `domain` is in
+ * `domainOf`'s form.
+ *
+ * **Data, grown by PR** (owner, 2026-12-08, call 2): seeded for the
+ * curated brands by migration, and nothing adds a row at run time, so a
+ * look-alike shop cannot make itself a brand's link. `added_by` says which
+ * list a row came from (`seed`). Additive: a new table.
+ */
+export const brandDomains = /*#__PURE__*/ sqliteTable(
+  "brand_domains",
+  {
+    domain: text("domain").primaryKey(),
+    brandId: text("brand_id").notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  // A brand's own domains, for its match decisions.
+  (t) => [index("brand_domains_brand").on(t.brandId)],
+);
+
+/**
+ * The links a product is known by (design 364 §2), at most
+ * `MAX_LINKS_PER_PRODUCT`: a row is added when a save, a read or a Desk
+ * correction ties a link to a product. Which link a product reads and
+ * which it shows are derived (`linkRoles`), never stored. Additive.
+ *
+ * - **No user id**, as with `link_reads`: a link is the shop's page.
+ * - `url_key` is the link with its query, fragment, `www.` and trailing
+ *   slash taken off, so one page is one row however it was pasted.
+ * - `read_ok`, `last_read_at` and `availability` are what the last read of
+ *   this link found; null until one has.
+ * - `pinned_at` is a later Desk choice, and outranks every other pick.
+ */
+export const productLinks = /*#__PURE__*/ sqliteTable(
+  "product_links",
+  {
+    id: text("id").primaryKey(),
+    productId: text("product_id").notNull(),
+    url: text("url").notNull(),
+    urlKey: text("url_key").notNull(),
+    domain: text("domain").notNull(),
+    firstSeenAt: integer("first_seen_at").notNull(),
+    lastReadAt: integer("last_read_at"),
+    readOk: integer("read_ok", { mode: "boolean" }),
+    availability: text("availability", { enum: LINK_AVAILABILITIES }),
+    pinnedAt: integer("pinned_at"),
+  },
+  (t) => [uniqueIndex("product_links_product_url").on(t.productId, t.urlKey)],
+);
+
+/**
+ * A product's codes (design 364 §4): a GTIN for one size and colour, or a
+ * style number, mapped up to the product, so a page carrying any of them
+ * finds it. Only a trusted code is kept: a GTIN from any page, a style
+ * number only from the brand's own. The first product a code is mapped to
+ * keeps it. KEPT, as shop data with no user id (owner, call 3). Additive.
+ */
+export const productCodes = /*#__PURE__*/ sqliteTable(
+  "product_codes",
+  {
+    brandId: text("brand_id").notNull(),
+    kind: text("kind", { enum: PRODUCT_CODE_KINDS }).notNull(),
+    code: text("code").notNull(),
+    productId: text("product_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.brandId, t.kind, t.code] })],
+);
+
+/**
+ * Every match decision (design 364 §7): what came in, the products it was
+ * weighed against, the rule that answered and, when the model was asked,
+ * what it said. The evidence a later merge or split works from, and the
+ * eval's source of hard cases. Shop data with no user id, KEPT (owner,
+ * call 3). Additive.
+ *
+ * `product_id` is the product it matched, or the one made for it; null on
+ * a read that matched nothing, which makes no product. `facts` and
+ * `candidates` are JSON.
+ */
+export const productMatchDecisions = /*#__PURE__*/ sqliteTable(
+  "product_match_decisions",
+  {
+    id: text("id").primaryKey(),
+    createdAt: integer("created_at").notNull(),
+    brandId: text("brand_id").notNull(),
+    path: text("path", { enum: MATCH_PATHS }).notNull(),
+    facts: text("facts").notNull(),
+    candidates: text("candidates").notNull(),
+    rule: text("rule", { enum: MATCH_RULES }).notNull(),
+    model: text("model"),
+    probability: real("probability"),
+    threshold: real("threshold"),
+    productId: text("product_id"),
+    tokens: integer("tokens"),
+    error: text("error"),
+  },
 );
 
 /**

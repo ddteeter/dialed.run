@@ -1,0 +1,174 @@
+import { and, eq, sql } from "drizzle-orm";
+
+import type { PrimaryCoreDb } from "../../../env";
+import { brandDomains, productLinks, products } from "../../../db/schema-core";
+import { domainOf } from "../../../lib/domain";
+import type { LinkAvailability } from "../../../lib/contracts/product-links";
+import { newUlid } from "../../../lib/ids";
+import { nowSeconds } from "../../../lib/now";
+import { linkRoles, type LinkRoles } from "./roles";
+import { urlKey } from "./url-key";
+
+/**
+A handle for a read alone: the primary or a replica.
+*/
+type ReadDb = Pick<PrimaryCoreDb, "select" | "batch">;
+export type ProductLinkRow = typeof productLinks.$inferSelect;
+
+/**
+ * The product a link belongs to: its id, and its brand, whose domains
+ * decide its roles. Every caller holds the row already, so the brand is
+ * not read again.
+ */
+export type ProductRef = Readonly<{ id: string; brandId: string }>;
+
+/**
+ * The most links a product keeps (design 364 §2). Past it a new link is
+ * not kept: ten pages of one product is already more than its roles can
+ * use, and the cap keeps a product's links one small read.
+ */
+export const MAX_LINKS_PER_PRODUCT = 10;
+
+/**
+ * Tie a link to a product (design 364 §2): a save, a read or a Desk
+ * correction named it. One row a page (`urlKey`), so the same page pasted
+ * again changes nothing; a link with no https domain, or one past
+ * `MAX_LINKS_PER_PRODUCT`, is not kept.
+ *
+ * Then `source_url` follows the `reads` pick (`followReads`), so a Worker
+ * rolled back to before `product_links` still reads the right page; the
+ * answer is the `source_url` it now holds (undefined for no such product).
+ *
+ * **The cap is read, then written.** Two saves at once can each see nine
+ * and make it eleven, which costs a row, not a wrong answer; holding it
+ * in SQL would cost every save a statement it never needs.
+ */
+export async function addProductLink(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+  url: string,
+  now = nowSeconds(),
+): Promise<string | null | undefined> {
+  const domain = domainOf(url);
+  if (domain === undefined) return followReads(db, product);
+  const kept = await db.$count(
+    productLinks,
+    eq(productLinks.productId, product.id),
+  );
+  if (kept < MAX_LINKS_PER_PRODUCT) {
+    await db
+      .insert(productLinks)
+      .values({
+        id: newUlid(),
+        productId: product.id,
+        url,
+        urlKey: urlKey(url),
+        domain,
+        firstSeenAt: now,
+      })
+      .onConflictDoNothing();
+  }
+  return followReads(db, product);
+}
+
+/**
+ * What a read of one of a product's links found (design 364 §2): whether
+ * it read, when, and what its offers said. Changes the product's roles,
+ * so `source_url` follows. A link the product does not have is no row,
+ * and changes nothing but the follow.
+ */
+export async function recordLinkRead(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+  url: string,
+  read: Readonly<{ ok: boolean; availability?: LinkAvailability | undefined }>,
+  now = nowSeconds(),
+): Promise<void> {
+  await db
+    .update(productLinks)
+    .set({
+      readOk: read.ok,
+      lastReadAt: now,
+      availability: read.availability ?? sql`NULL`,
+    })
+    .where(ofProductPage(product.id, url));
+  await followReads(db, product);
+}
+
+/**
+ * Let go of a link: it landed somewhere denied, or on its shop's home
+ * page (R-176, `isHomeLanding`), so nothing it says is the product's. The
+ * next pick takes over, or the product has none.
+ */
+export async function dropProductLink(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+  url: string,
+): Promise<void> {
+  await db.delete(productLinks).where(ofProductPage(product.id, url));
+  await followReads(db, product);
+}
+
+/**
+ * A product's links and its roles (`linkRoles`), read in one round trip
+ * with its brand's domains.
+ */
+export async function linkRolesOf(
+  db: ReadDb,
+  product: ProductRef,
+): Promise<LinkRoles<ProductLinkRow>> {
+  const [links, domains] = await db.batch([
+    db
+      .select()
+      .from(productLinks)
+      .where(eq(productLinks.productId, product.id)),
+    domainsOfBrand(db, product.brandId),
+  ]);
+  return linkRoles(links, new Set(domains.map((row) => row.domain)));
+}
+
+/**
+ * A brand's own domains, for a match decision on a page of the brand's
+ * (design 364 §4–5).
+ */
+export async function brandDomainsOf(
+  db: ReadDb,
+  brandId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await domainsOfBrand(db, brandId);
+  return new Set(rows.map((row) => row.domain));
+}
+
+// fallow-ignore-next-line code-duplication -- a one-column select of a brand's domains; it rhymes with invites.ts codeStanding only in token shape, two unrelated tables
+function domainsOfBrand(db: ReadDb, brandId: string) {
+  return db
+    .select({ domain: brandDomains.domain })
+    .from(brandDomains)
+    .where(eq(brandDomains.brandId, brandId));
+}
+
+/**
+ * `source_url` set to the `reads` pick, or cleared when there is none,
+ * and what it now holds returned. Expand→contract (design 364, owner
+ * call 3): while the column lives, it says what a Worker that knows only
+ * it should read.
+ */
+async function followReads(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+): Promise<string | null | undefined> {
+  const { reads } = await linkRolesOf(db, product);
+  const [row] = await db
+    .update(products)
+    .set({ sourceUrl: reads?.url ?? sql`NULL` })
+    .where(eq(products.id, product.id))
+    .returning({ sourceUrl: products.sourceUrl });
+  return row?.sourceUrl;
+}
+
+function ofProductPage(productId: string, url: string) {
+  return and(
+    eq(productLinks.productId, productId),
+    eq(productLinks.urlKey, urlKey(url)),
+  );
+}

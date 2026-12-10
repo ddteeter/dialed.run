@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import {
   afterEach,
   beforeEach,
@@ -24,7 +23,7 @@ import {
 } from "../../src/db/schema-core";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { NotFoundError } from "../../src/lib/errors";
 import { FIELD_REFUSAL_CODE } from "../../src/lib/field-refusal";
@@ -60,7 +59,7 @@ import { resetTables } from "../feed/helpers";
 const NOTHING = z.null().parse(JSON.parse("null"));
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 beforeEach(async () => {

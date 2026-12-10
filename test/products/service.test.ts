@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
@@ -20,7 +20,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 describe("products: brand create-if-missing", () => {
@@ -614,7 +614,7 @@ describe("products: one read for garment detail", () => {
 });
 
 function recordingDb(): {
-  client: ReturnType<typeof db>;
+  client: Parameters<typeof searchBrands>[0];
   last: () => { sql: string; params: unknown[] };
 } {
   const seen: { sql: string; params: unknown[] }[] = [];

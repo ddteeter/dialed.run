@@ -33,7 +33,7 @@ import {
 } from "../../src/db/schema-core";
 import { rateLimit, verification } from "../../src/db/schema-auth";
 import { weatherForecasts } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { configuredDeployment } from "../ops/configured-deployment";
 import type { RateLimitKind } from "../../src/lib/contracts/rate-limits";
 import { newUlid, type Ulid } from "../../src/lib/ids";
@@ -103,7 +103,7 @@ function aState(id: string, offset: number) {
 }
 
 function coreDb() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 async function insertImport(

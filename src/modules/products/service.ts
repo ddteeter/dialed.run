@@ -10,12 +10,15 @@ import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import type { PrimaryCoreDb } from "../../env";
+
 import { brands, products, wardrobeItems } from "../../db/schema-core";
 import { fabricPartsSchema, type FabricPart } from "../../lib/contracts";
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
 import { hasWrittenSpecs } from "./apply-extraction";
+import { addProductLink } from "./links";
 import { newUlid } from "../../lib/ids";
 import { normalizeIdentity } from "../../lib/normalize";
 import { nowSeconds } from "../../lib/now";
@@ -159,28 +162,28 @@ export interface CreateProductInput {
 }
 
 /**
- * Create-if-missing on UNIQUE(brand_id, normalized_name) (D-30). The first
- * caller with a sourceUrl seeds `source_url`, and later callers never
- * overwrite it (enrichment owns refreshing product fields, not this path).
+ * Create-if-missing on UNIQUE(brand_id, normalized_name) (D-30), and the
+ * caller's link tied to the product, new or found (design 364 §2).
  *
- * **"First with a link", not "first".** A product made from a typed brand
- * and model has no link, and a link pasted for it later is the first
- * pasted link there is (contracts: "first pasted product URL"). Without
- * filling it here, `requestEnrichment` — which needs a `source_url` — would
- * skip that product for good, and every product made before its first
- * link was one (design 163, owner Q1). Filled only where NULL, so a
- * product whose first link failed keeps it.
+ * **Every link is kept, and `source_url` is the `reads` pick.** It used to
+ * be the first link ever pasted (`coalesce`), often a retailer's, and the
+ * brand's own page could never take over. Now each link joins
+ * `product_links` (`addProductLink`), and `source_url` follows the pick,
+ * so `requestEnrichment`, which needs one, reads the page `linkRoles`
+ * chose. A product made before its first link gets it here, as it did.
  */
 export async function createOrGetProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   input: CreateProductInput,
 ): Promise<ProductRow> {
   const normalizedName = normalizeIdentity(input.name);
   if (normalizedName === "") {
     throw new Error("Product name must contain at least one letter or digit.");
   }
-  return insertThenRead(
+  const row = await insertThenRead(
     () =>
+      // batch-unguarded -- `insertThenRead` awaits it alone, then reads the
+      // product whichever caller made it
       db
         .insert(products)
         .values({
@@ -188,18 +191,12 @@ export async function createOrGetProduct(
           brandId: input.brandId,
           name: input.name.trim(),
           normalizedName,
-          sourceUrl: input.sourceUrl,
           extractionStatus: "none",
           status: "active",
           createdBy: input.createdBy,
           createdAt: nowSeconds(),
         })
-        .onConflictDoUpdate({
-          ...PRODUCT_IDENTITY_CONFLICT,
-          set: {
-            sourceUrl: sql`coalesce(${products.sourceUrl}, excluded.source_url)`,
-          },
-        }),
+        .onConflictDoNothing(PRODUCT_IDENTITY_CONFLICT),
     () =>
       db
         .select()
@@ -212,6 +209,11 @@ export async function createOrGetProduct(
         )
         .limit(1),
   );
+  if (input.sourceUrl === undefined) return row;
+  // Null only where the row had none either: a link not kept (not https)
+  // on a product with no other.
+  const sourceUrl = await addProductLink(db, row, input.sourceUrl);
+  return { ...row, sourceUrl: sourceUrl ?? row.sourceUrl };
 }
 
 export interface ResolveProductInput {
@@ -324,7 +326,7 @@ export async function newRowsFor(
 }
 
 export async function resolveProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   input: ResolveProductInput,
 ): Promise<{ brand: BrandRow; product: ProductRow }> {
   const brand = await createOrGetBrand(db, input.brandName);
