@@ -26,7 +26,7 @@ jobs:
       startsWith(github.head_ref, 'dependabot/npm_and_yarn/') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       # Audit first (design 196): reports the hosts this job reaches and

@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   guardrails:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
