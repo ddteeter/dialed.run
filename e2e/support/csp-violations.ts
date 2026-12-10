@@ -20,8 +20,9 @@ import { z } from "zod";
  * byte of each document parses; a binding hands each one to the test as it
  * fires, so a navigation cannot lose it. The browser's console line
  * catches a violation where no listener sees one (one before the
- * listener, or on a page with scripts off). A report-only policy fires
- * both, so this sees today what enforcing the policy would block.
+ * listener, or on a page with scripts off). The enforced policy (#362)
+ * fires both as it blocks; a report-only one, as it was before, fires
+ * them too.
  *
  * **Workers are not watched.** A worker runs no init script, and
  * Playwright passes on only a worker's own `console` calls, not the

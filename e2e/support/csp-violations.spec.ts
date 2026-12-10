@@ -4,7 +4,7 @@
  * this is what shows that silence means something.
  *
  * The probe pages are served by `page.route` with the app's own policy
- * (report-only today, as the app sends it), so the browser judges them as
+ * (enforced, as the app sends it), so the browser judges them as
  * it judges the app's.
  */
 import { expect } from "@playwright/test";
@@ -28,8 +28,8 @@ const NONCE = "cHJvYmUtbm9uY2UtMTIzNA==";
 /**
  * A page with one inline script the policy admits (it carries the nonce,
  * and marks the page when the browser raises a violation) and one it
- * refuses (it does not). Report-only lets the second run anyway, so
- * nothing here depends on whether the policy blocks.
+ * refuses (it does not). The event fires whether the policy blocks the
+ * second or only reports it, so nothing here depends on which.
  */
 const PROBE = `<!doctype html><html lang="en"><title>probe</title><main>
 <script nonce="${NONCE}">addEventListener("securitypolicyviolation", () => { document.documentElement.dataset.violated = "yes"; });</script>

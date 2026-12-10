@@ -11,7 +11,7 @@ dropped (SAF-7, D-69). Four are partial. Separately, eight register rows
 or decisions tagged before-public are not built. Both lists are below.
 
 Request access (ACC-5) is already built, Turnstile-guarded, and listed on
-Desk D7. The CSP (OPS-8) is built but still **report-only**.
+Desk D7. The CSP (OPS-8) is enforced (#362, design 366).
 
 **Out of scope here:**
 
@@ -45,7 +45,7 @@ public once Microsoft approves, and the CSP flip at the public gate. The
 | R-142             | done (C2, #184)                  | Deletes on disconnect, deauthorize and purge were already built; C2 made the 7-day prune count from the first failure.                                             |
 | R-140             | done (#188)                      | Takedown wording: the barrel export, the `content_removed` email variant, and `notice` passing `input.action`.                                                     |
 | R-145 (c) / D-117 | done (#188)                      | The Review row should list the runner's other photos. (a) and (d) ride #169.                                                                                       |
-| OPS-8             | report-only; flip drafted (#186) | Enforcing it means flipping `CSP_HEADER` in `ops/edge/security-headers.ts` and the copy in `public/_headers`.                                                      |
+| OPS-8             | enforced (#362), on tests (#849) | Enforcing it means flipping `CSP_HEADER` in `ops/edge/security-headers.ts` and the copy in `public/_headers`.                                                      |
 
 Drift worth folding in while a lane is in the file (all three fixed in
 #186 and #187):

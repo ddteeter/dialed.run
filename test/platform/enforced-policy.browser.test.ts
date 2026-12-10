@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { enforcedPolicy } from "../../src/modules/ops/edge/security-headers";
+import { contentSecurityPolicy } from "../../src/modules/ops/edge/security-headers";
 
 /**
  * What Chromium does with the policy the app enforces (SA-M40, design
- * 228): a page under it reaches its own origin and nothing else, so no
- * library the page loads sends anything off the app.
+ * 228; the whole policy since #362): a page under it reaches its own
+ * origin and nothing else, so no library the page loads sends anything
+ * off the app.
  *
  * `test/ops/security-headers.test.ts` pins the header and its value. This
  * pins that a browser given that value refuses the connection, which no
@@ -16,7 +17,7 @@ import { enforcedPolicy } from "../../src/modules/ops/edge/security-headers";
  * a `<meta>` policy ignores it, and says so in the console.
  */
 function policyForMeta(): string {
-  return enforcedPolicy()
+  return contentSecurityPolicy(undefined)
     .split("; ")
     .filter((directive) => !directive.startsWith("frame-ancestors "))
     .join("; ");
