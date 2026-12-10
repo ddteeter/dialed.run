@@ -269,15 +269,16 @@ describe("VerdictBacklog: what a row offers", () => {
     expect(day?.id).not.toBe("");
     const use = screen.getByRole("button", { name: "Use" });
     expect(use).toHaveTextContent(/^Use$/u);
-    // Round 71 · 417: Use is described by its "Same as …?" line first, the
-    // kit it takes, then the day, with no new words.
+    // Round 71 · 417: Use is described by the run's day, then its "Same as
+    // …?" line, the kit it takes, with no new words. Day first: after the
+    // question, a bare day read as a second date with nothing between.
     const same = screen.getByText(/^Same as$/u);
     expect(use).toHaveAttribute(
       "aria-describedby",
-      `${same.id} ${String(day?.id)}`,
+      `${String(day?.id)} ${same.id}`,
     );
     expect(use).toHaveAccessibleDescription(
-      `${same.textContent} ${String(day?.textContent)}`,
+      `${String(day?.textContent)} ${same.textContent}`,
     );
     // …and Pick is heard "Pick a kit", still drawn "Pick".
     const pick = screen.getByRole("link", { name: "Pick a kit" });

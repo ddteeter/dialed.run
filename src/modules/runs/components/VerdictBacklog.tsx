@@ -244,7 +244,9 @@ function OutfitCell({
           </span>
           <button
             type="button"
-            aria-describedby={`${dayId}-same ${dayId}`}
+            // The row's day first, then the kit it takes (Round 71 · 417):
+            // the other order left the day hanging after the question.
+            aria-describedby={`${dayId} ${dayId}-same`}
             onClick={() => {
               onUse(suggestion);
             }}

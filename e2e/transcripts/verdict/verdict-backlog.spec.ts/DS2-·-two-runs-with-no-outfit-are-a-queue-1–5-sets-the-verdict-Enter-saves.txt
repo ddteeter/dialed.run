@@ -65,7 +65,7 @@ cell, Same as :day, :month #? Use Pick a kit
 Same as
 :day, :month #
 ?
-button, Use, Same as :day, :month #? :day :month #
+button, Use, :day :month # Same as :day, :month #?
 link, Pick a kit, :day :month #
 Pick
 a kit
