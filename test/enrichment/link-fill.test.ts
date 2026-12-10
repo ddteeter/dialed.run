@@ -27,6 +27,21 @@ const BLANK_PRODUCT: ProductFacts = {
 };
 
 describe("fillFromExtracted", () => {
+  it("fills the brand's name for the product, not the page's title (design 364 §6)", () => {
+    expect(
+      fillFromExtracted({
+        name: "Path Projects Graves PX Shell Jacket | Running Warehouse",
+        brand: "Path Projects",
+      }),
+    ).toStrictEqual({
+      name: "Graves PX Shell Jacket",
+      brand: "Path Projects",
+    });
+    expect(fillFromExtracted({ brand: "Path Projects" })).toStrictEqual({
+      brand: "Path Projects",
+    });
+  });
+
   it("fills the page's fields and nothing it did not state", () => {
     expect(
       fillFromExtracted({

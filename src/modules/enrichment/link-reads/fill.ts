@@ -12,6 +12,7 @@ import {
   layeredAttributes,
   type ExtractedProduct,
 } from "../../../lib/contracts";
+import { cleanName } from "../../products/matching";
 
 /**
  * What a link fills on F (design 318, Design 390.2): the fields a page can
@@ -83,8 +84,14 @@ function validFill(candidate: Record<string, unknown>): LinkFill {
 What a read's extraction fills.
 */
 export function fillFromExtracted(extracted: ExtractedProduct): LinkFill {
+  // The brand's name for it, not the page's title (design 364 §6).
+  const name =
+    extracted.name === undefined
+      ? undefined
+      : cleanName(extracted.name, extracted.brand);
   return validFill({
     ...extracted,
+    name,
     ...categoryAndType(extracted.categoryHint, extracted.type),
   });
 }
