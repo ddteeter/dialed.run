@@ -145,6 +145,8 @@ describe("ClosetGrid: the empty closet (ruling 16)", () => {
       <ClosetGrid tempUnit="c" distanceUnit="km" listing={listing([])} />,
     );
     expect(tile().closest("li")).toHaveClass("col-span-full");
+    // No tile is leaving an empty closet, so its one cell is drawn (#1736).
+    expect(tile().closest("li")).not.toHaveClass("invisible");
     expect(tile()).toHaveClass("h-full", "min-h-14", "font-bold", "text-ink");
   });
 
@@ -200,6 +202,89 @@ describe("ClosetGrid: the empty closet (ruling 16)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Closet, 0 pieces" }),
     ).toBeVisible();
+  });
+});
+
+/**
+The Add tile's grid cell.
+*/
+function addCell(): HTMLElement | null {
+  return tile().closest("li");
+}
+
+/**
+ * The closet on a router whose search is its filters, as the route wires
+ * it, opened on `group` and returned with a way to switch to another.
+ */
+async function switchableGrid(group: ClosetSearch["group"]) {
+  const rootRoute = createRootRoute({
+    validateSearch: closetSearch,
+    component: function Page() {
+      return (
+        <ClosetGrid
+          tempUnit="c"
+          distanceUnit="km"
+          listing={listing([harrier, genericTop, genericTights])}
+          search={rootRoute.useSearch()}
+        />
+      );
+    },
+  });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({
+      initialEntries: [group === undefined ? "/" : `/?group=${group}`],
+    }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  return {
+    switchTo: (next: ClosetSearch) =>
+      router.navigate({ to: "/", search: next }),
+  };
+}
+
+describe("ClosetGrid: the Add cell during a group switch (#1736)", () => {
+  it("is not drawn while every tile is leaving, then follows the new ones", async () => {
+    // Tops (two tiles: a full row, so Add is a row of its own) to bottoms
+    // (one tile: Add beside it). Every top leaves, so the collapse folds
+    // the whole grid and Add, drawn, rode up into the first cell.
+    const { switchTo } = await switchableGrid("tops");
+    expect(addCell()).not.toHaveClass("invisible");
+
+    await switchTo({ group: "bottoms" });
+
+    // Mid-collapse: hidden, and still the shape it has beside the two
+    // tiles on screen, not the one tile still to come.
+    expect(addCell()).toHaveClass("invisible", "col-span-full");
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: /Harrier/u })).toBeNull();
+    });
+    expect(addCell()).not.toHaveClass("invisible");
+    expect(addCell()).not.toHaveClass("col-span-full");
+
+    // And back: the one bottom leaves, and Add, beside it, is hidden in
+    // that shape.
+    await switchTo({ group: "tops" });
+
+    expect(addCell()).toHaveClass("invisible");
+    expect(addCell()).not.toHaveClass("col-span-full");
+  });
+
+  it("stays drawn when some tiles stay, and keeps their shape until they go", async () => {
+    // All (three: Add beside the last) to tops (two: a full row). The
+    // tights leave, the tops stay, so the grid is never empty.
+    const { switchTo } = await switchableGrid(undefined);
+    expect(addCell()).not.toHaveClass("col-span-full");
+
+    await switchTo({ group: "tops" });
+
+    expect(addCell()).not.toHaveClass("invisible");
+    expect(addCell()).not.toHaveClass("col-span-full");
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: /Tights/u })).toBeNull();
+    });
+    expect(addCell()).toHaveClass("col-span-full");
   });
 });
 

@@ -54,7 +54,8 @@ interface Row {
 function Harness({
   items,
   detached = false,
-}: Readonly<{ items: readonly Row[]; detached?: boolean }>) {
+  tail = false,
+}: Readonly<{ items: readonly Row[]; detached?: boolean; tail?: boolean }>) {
   const { shown, leaving, listRef } = useListMotion(items, (row) => row.id);
   return (
     // The leaving set is the hook's other half of the contract, and a
@@ -72,6 +73,8 @@ function Harness({
           {row.label}
         </li>
       ))}
+      {/* The closet's Add cell: after the rows, and not one of them. */}
+      {tail ? <li data-testid="tail">Add</li> : undefined}
     </ul>
   );
 }
@@ -263,6 +266,21 @@ describe("useListMotion", () => {
       [{ translate: "0px 100px" }, { translate: "0 0" }],
       { duration: DURATION.move, easing: EASING.snap },
     );
+  });
+
+  it("never moves a child that is not a row (#1736)", async () => {
+    // The tail comes up 100px with `c`, by layout. Only `c` is a row, so
+    // only `c` travels: the closet's Add cell is in no surface of the
+    // doctrine's map, and moved with the rows it slid across new tiles.
+    const { rerender } = render(<Harness items={THREE} tail />);
+    spy.animate.mockClear();
+
+    rerender(<Harness items={WITHOUT_B} tail />);
+    await waitFor(() => {
+      expect(screen.queryByTestId("b")).toBeNull();
+    });
+
+    expect(spy.animate.mock.contexts).toEqual([screen.getByTestId("c")]);
   });
 
   it("reflows immediately when rows arrive, with no hold and no re-enter", async () => {

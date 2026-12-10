@@ -1,0 +1,222 @@
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import motionCss from "../../src/ui/motion.css?raw";
+import { ROW_CLASS, useListMotion } from "../../src/ui/use-list-motion";
+
+/**
+ * A closet group switch, watched frame by frame in a real browser (#1736).
+ *
+ * happy-dom lays nothing out and runs no transition, so the hook's own
+ * tests (`list-motion.dom.test.tsx`) assert what it decides. They cannot
+ * see what is painted. This draws a two-track grid like the closet's,
+ * with its trailing Add cell. The rows wear the real `collapsing-row`
+ * rules, read out of `ui/motion.css`, and the test samples every frame
+ * of a switch.
+ */
+
+/**
+ * `collapsing-row`, from the stylesheet. It is a Tailwind `@utility`,
+ * which only the app's build turns into a class; this project has no
+ * Tailwind, so the block is lifted out and written as the class it
+ * becomes. Nested rules are native CSS in Chromium.
+ */
+function collapsingRowCss(): string {
+  const start = motionCss.indexOf("@utility collapsing-row {");
+  const end = motionCss.indexOf("\n}\n", start);
+  expect([start, end].every((index) => index > -1)).toBe(true);
+  return motionCss
+    .slice(start, end + 2)
+    .replace("@utility collapsing-row", ".collapsing-row");
+}
+
+/**
+ * A tile with the closet tile's shape: a border, then padded content the
+ * collapse clips, so a row folds down to its border as the real one does.
+ */
+const GRID_CSS = `
+:root { --dur-move: 220ms; --ease-exit: cubic-bezier(0.4, 0, 1, 1); }
+ul { display: grid; grid-template-columns: repeat(2, 180px); gap: 12px;
+  margin: 0; padding: 0; list-style: none; }
+.tile { border: 1px solid; overflow: hidden; }
+.tile > span { display: block; block-size: 200px; }
+.add { block-size: 200px; }
+`;
+
+interface Cell {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /**
+  Whether anything is animating the cell itself.
+  */
+  readonly isMoving: boolean;
+}
+
+/**
+One painted frame: each cell where it is drawn, relative to the grid.
+*/
+type Frame = readonly Cell[];
+
+function Grid({ items }: Readonly<{ items: readonly string[] }>) {
+  const { shown, leaving, listRef } = useListMotion(items, (key) => key);
+  return createElement(
+    "ul",
+    { ref: listRef },
+    ...shown.map((key) =>
+      createElement(
+        "li",
+        {
+          key,
+          "data-key": key,
+          className: ROW_CLASS,
+          "data-leaving": leaving.has(key) ? "true" : undefined,
+        },
+        createElement(
+          "div",
+          { className: "tile" },
+          createElement("span", {}, key),
+        ),
+      ),
+    ),
+    createElement(
+      "li",
+      { key: "add", "data-key": "add" },
+      createElement("div", { className: "add" }),
+    ),
+  );
+}
+
+function paint(): Frame {
+  const grid = document.querySelector("ul");
+  if (grid === null) return [];
+  const origin = grid.getBoundingClientRect();
+  return [...grid.children].map((child) => {
+    const box = child.getBoundingClientRect();
+    return {
+      key: child instanceof HTMLElement ? String(child.dataset.key) : "",
+      x: Math.round(box.x - origin.x),
+      y: Math.round(box.y - origin.y),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+      isMoving: child.getAnimations().length > 0,
+    };
+  });
+}
+
+async function nextFrame(): Promise<void> {
+  await new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+  });
+}
+
+/**
+ * Every frame for `ms` after the switch from `before` to `after`.
+ */
+async function framesOfSwitch(
+  before: readonly string[],
+  after: readonly string[],
+  ms: number,
+): Promise<Frame[]> {
+  const host = document.createElement("div");
+  document.body.replaceChildren(host);
+  const root = createRoot(host);
+  mounted.push(root);
+  flushSync(() => {
+    root.render(createElement(Grid, { items: before }));
+  });
+  await nextFrame();
+  flushSync(() => {
+    root.render(createElement(Grid, { items: after }));
+  });
+  const frames: Frame[] = [];
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    await nextFrame();
+    frames.push(paint());
+  }
+  return frames;
+}
+
+const mounted: Root[] = [];
+const style = document.createElement("style");
+style.textContent = GRID_CSS + collapsingRowCss();
+// `head.append(style)`, spelled this way for the reason
+// `test/lib/zod-jitless.browser.test.ts` gives.
+document.head.replaceChildren(...document.head.childNodes, style);
+
+afterEach(() => {
+  for (const root of mounted.splice(0)) root.unmount();
+  document.body.replaceChildren();
+});
+
+function isOverlapping(a: Cell, b: Cell): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
+function addCell(frame: Frame): Cell {
+  const add = frame.find((cell) => cell.key === "add");
+  if (add === undefined) throw new Error("no Add cell in the frame");
+  return add;
+}
+
+/**
+ * Three switches, one of each kind: every tile leaves (one group to
+ * another), some stay and others arrive (a group to All), and some stay
+ * and others leave (All to a group). One row's worth to two, so the Add
+ * cell changes rows as well as places.
+ */
+const SWITCHES = [
+  ["one group to another", ["T1", "T2"], ["B1", "B2", "B3"]],
+  ["a group to All", ["B1", "B2"], ["T1", "T2", "B1", "B2"]],
+  ["All to a group", ["T1", "T2", "B1"], ["B1"]],
+] as const;
+
+describe("a closet group switch, frame by frame (#1736)", () => {
+  it.each(SWITCHES)(
+    "%s never draws the Add cell over a tile",
+    async (_name, before, after) => {
+      const frames = await framesOfSwitch(before, after, 600);
+
+      for (const frame of frames) {
+        const add = addCell(frame);
+        const covered = frame.filter(
+          (cell) =>
+            cell.key !== "add" && cell.height > 2 && isOverlapping(add, cell),
+        );
+        expect(covered.map((cell) => cell.key)).toEqual([]);
+      }
+    },
+  );
+
+  it.each(SWITCHES)(
+    "%s gives the Add cell no move of its own",
+    async (_name, before, after) => {
+      const frames = await framesOfSwitch(before, after, 600);
+
+      expect(frames.filter((frame) => addCell(frame).isMoving)).toEqual([]);
+    },
+  );
+
+  it("still moves the tiles that stay", async () => {
+    // The other half of the line drawn above: a row is measured and moved
+    // as before, so the fix did not stop the reflow along with Add.
+    const frames = await framesOfSwitch(["B1", "B2"], ["T1", "T2", "B1"], 300);
+
+    expect(
+      frames.some((frame) =>
+        frame.some((cell) => cell.key === "B1" && cell.isMoving),
+      ),
+    ).toBe(true);
+  });
+});

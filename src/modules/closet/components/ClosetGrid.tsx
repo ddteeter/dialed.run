@@ -21,6 +21,7 @@ import {
   Icon,
   Mono,
   PhoneBell,
+  ROW_CLASS,
   Spoken,
   useListMotion,
 } from "../../../ui";
@@ -110,9 +111,29 @@ function piecesHeading(count: number): string {
 const ADD_CLASS =
   "target flex h-full items-center justify-center gap-2 rounded-tile border border-dashed border-hairline-2 p-3 text-body font-bold text-ink no-underline";
 
-function AddTile({ isRow }: Readonly<{ isRow: boolean }>): JSX.Element {
+/**
+ * The Add cell's class: a row of its own when the last row is full, and
+ * not drawn while the grid is emptying.
+ *
+ * **Emptying** is a switch in which every tile on screen is leaving, such
+ * as one group to another. The collapse folds every row away, so with
+ * nothing left above it the cell rode up into the first cell for the
+ * whole collapse, and the runner saw Add where their first piece had been
+ * (#1736). The cell is in no surface of the doctrine's map, so it gets no
+ * move of its own to hide that. It is simply not drawn until the new
+ * tiles are, and then it is drawn in its place after them.
+ */
+function addClass(isRow: boolean, isEmptying: boolean): string | undefined {
+  if (isEmptying) return isRow ? "invisible col-span-full" : "invisible";
+  return isRow ? "col-span-full" : undefined;
+}
+
+function AddTile({
+  isRow,
+  isEmptying,
+}: Readonly<{ isRow: boolean; isEmptying: boolean }>): JSX.Element {
   return (
-    <li data-part="add" className={isRow ? "col-span-full" : undefined}>
+    <li data-part="add" className={addClass(isRow, isEmptying)}>
       <Link
         to="/closet/new"
         className={isRow ? `${ADD_CLASS} min-h-14` : ADD_CLASS}
@@ -446,7 +467,12 @@ function Tiles({
   distanceUnit,
 }: Readonly<TilesProps>): JSX.Element {
   const { shown, leaving, listRef } = useListMotion(items, itemKey);
-  const isRowFull = useIsRowFull(listRef, items.length);
+  // The tiles on screen, not the filter's: while the old ones collapse,
+  // Add keeps the shape it has beside them, and takes the new count's
+  // when the new tiles are drawn (#1736).
+  const isRowFull = useIsRowFull(listRef, shown.length);
+  const isEmptying =
+    shown.length > 0 && shown.every((view) => leaving.has(view.item.id));
   return (
     <ul
       role="list"
@@ -462,7 +488,7 @@ function Tiles({
       {shown.map((view) => (
         <li
           key={view.item.id}
-          className="collapsing-row"
+          className={ROW_CLASS}
           data-leaving={leaving.has(view.item.id) ? "true" : undefined}
         >
           <Tile
@@ -473,7 +499,7 @@ function Tiles({
           />
         </li>
       ))}
-      <AddTile isRow={isRowFull} />
+      <AddTile isRow={isRowFull} isEmptying={isEmptying} />
     </ul>
   );
 }

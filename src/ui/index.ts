@@ -124,7 +124,7 @@ export {
   PHOTO_STILL_ON,
   usePhotoPick,
 } from "./use-photo-pick";
-export { useListMotion } from "./use-list-motion";
+export { ROW_CLASS, useListMotion } from "./use-list-motion";
 export { GarminAttribution } from "./GarminAttribution";
 export { CREDIT_LABEL, WeatherAttribution } from "./WeatherAttribution";
 export { verdictHue, verdictTextHue } from "./verdict-hue";

@@ -158,9 +158,21 @@ function refreshed<TItem>(
 
 const NOTHING: ReadonlySet<string> = new Set<string>();
 
+/**
+ * The class every row wears, and the only children the hook measures.
+ *
+ * A list may end in something that is not a row: the closet's Add cell
+ * follows its last tile. That cell is in no surface of the doctrine's map,
+ * so it must not move of its own accord. Measured with the rows, it was
+ * FLIPped with them: after a group switch it slid diagonally across the
+ * new tiles from the first cell, where the collapse had left it (#1736).
+ */
+export const ROW_CLASS = "collapsing-row";
+
 function positionsOf(root: Element): Map<Element, Point> {
   const found = new Map<Element, Point>();
   for (const child of root.children) {
+    if (!child.classList.contains(ROW_CLASS)) continue;
     const { x, y } = child.getBoundingClientRect();
     found.set(child, { x, y });
   }
@@ -183,7 +195,8 @@ function play(moves: readonly Move[], isReduced: boolean): void {
  *
  * The caller renders `shown` instead of its own filtered array, puts
  * `listRef` on the element whose direct children are the rows, and gives
- * each row `collapsing-row` with `data-leaving` from `leaving`.
+ * each row `ROW_CLASS` with `data-leaving` from `leaving`. A child without
+ * the class is not a row: it is never measured and never moved.
  *
  * **Driven by the rows' keys, not by array identity** — see `keysDiffer`.
  */
