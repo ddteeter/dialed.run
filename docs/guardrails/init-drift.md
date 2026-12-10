@@ -16,8 +16,8 @@ This file is the repo's, not guardrails'. `init` does not write it.
   not the merge would write anything.
 - A warning that `core.hooksPath` is already set. The hooks are active.
 
-Checked on 0.14.0, 0.14.1, 0.14.2, 0.15.0, 0.16.0, 0.17.0, 0.18.2 and
-0.19.1. At 0.19.1 `init --apply` also rewrites `.codex/hooks.json` (the
+Checked on 0.14.0, 0.14.1, 0.14.2, 0.15.0, 0.16.0, 0.17.0, 0.18.2,
+0.19.1 and 0.23.0. At 0.19.1 and later `init --apply` also rewrites `.codex/hooks.json` (the
 same hooks, reordered) and drops `reports/guardrails-run.json` from
 `.gitignore`: discard both.
 At 0.18.2 the plan also showed `update` on the two crushing-mutants
