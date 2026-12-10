@@ -6,11 +6,9 @@
  */
 import { createHash } from "node:crypto";
 
-import type { Page } from "@playwright/test";
-import { z } from "zod";
-
 import { CSP_HEADER } from "../../src/modules/ops/edge/security-headers";
 import { storageStateFor } from "../support/accounts";
+import { visitHydrated } from "../support/csp-violations";
 import { expect, test } from "../support/a11y";
 
 test.describe("anyone who is not an operator", () => {
@@ -105,65 +103,6 @@ function scriptHashes(html: string): string[] {
   return [...new Set(inlineScriptBodies(html).map((script) => sha256(script)))];
 }
 
-/**
-Where the init script leaves what it saw, read back once the page is up.
-*/
-const VIOLATIONS_KEY = "__dialedCspViolations";
-
-/**
-Every CSP violation the browser raises while loading `path`, as one line
-each, once the page answers with `status` and has hydrated.
-
-Two witnesses, because each misses something. The
-`securitypolicyviolation` event carries the directive and the source, and
-the listener is registered by an init script, so it is in place before the
-first byte of the document parses. Chromium's console line catches
-whatever fires where no listener can see it. The page is read only after
-`html[data-hydrated]`: a policy that blocked the framework's own scripts
-would never get there, and that is a failure too.
-*/
-async function violationsVisiting(
-  page: Page,
-  path: string,
-  status: number,
-): Promise<string[]> {
-  const logged: string[] = [];
-  page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) {
-      logged.push(message.text());
-    }
-  });
-  await page.addInitScript((key) => {
-    const seen: string[] = [];
-    Object.defineProperty(globalThis, key, { value: seen });
-    globalThis.addEventListener(
-      "securitypolicyviolation",
-      (event) => {
-        seen.push(
-          `${event.disposition} ${event.effectiveDirective}: ${event.blockedURI} at ${event.sourceFile}:${String(event.lineNumber)}`,
-        );
-      },
-      { capture: true },
-    );
-  }, VIOLATIONS_KEY);
-
-  const response = await page.goto(path);
-  expect(response?.status()).toBe(status);
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-
-  const seen = z
-    .array(z.string())
-    .parse(
-      await page.evaluate(
-        (key): unknown => Reflect.get(globalThis, key),
-        VIOLATIONS_KEY,
-      ),
-    );
-  return [...seen, ...logged];
-}
-
 test.describe("security headers (OPS-8)", () => {
   test("a page carries every one", async ({ request }) => {
     const response = await request.get("/auth/login");
@@ -217,18 +156,18 @@ test.describe("security headers (OPS-8)", () => {
         status: 404,
       },
     ]) {
-      test(`${name}, signed out`, async ({ page }) => {
-        expect(await violationsVisiting(page, path, status)).toStrictEqual([]);
+      test(`${name}, signed out`, async ({ page, cspViolations }) => {
+        await visitHydrated(page, path, status);
+        expect(cspViolations.seen()).toStrictEqual([]);
       });
     }
 
     test.describe("signed in", () => {
       test.use({ storageState: storageStateFor("closet") });
 
-      test("the closet", async ({ page }) => {
-        expect(await violationsVisiting(page, "/closet", 200)).toStrictEqual(
-          [],
-        );
+      test("the closet", async ({ page, cspViolations }) => {
+        await visitHydrated(page, "/closet", 200);
+        expect(cspViolations.seen()).toStrictEqual([]);
       });
     });
   });
@@ -295,8 +234,10 @@ test.describe("security headers (OPS-8)", () => {
     for (const path of [NOT_PUBLIC, "/@nosuchrunner"]) {
       test(`${path} raises no violation in a browser, and hydrates`, async ({
         page,
+        cspViolations,
       }) => {
-        expect(await violationsVisiting(page, path, 404)).toStrictEqual([]);
+        await visitHydrated(page, path, 404);
+        expect(cspViolations.seen()).toStrictEqual([]);
       });
     }
 
@@ -305,10 +246,10 @@ test.describe("security headers (OPS-8)", () => {
 
       test("runs the swap into the app, which only hydration can do", async ({
         page,
+        cspViolations,
       }) => {
-        expect(await violationsVisiting(page, NOT_PUBLIC, 404)).toStrictEqual(
-          [],
-        );
+        await visitHydrated(page, NOT_PUBLIC, 404);
+        expect(cspViolations.seen()).toStrictEqual([]);
         await expect(
           page.getByRole("link", { name: "Look in the app" }),
         ).toBeVisible();

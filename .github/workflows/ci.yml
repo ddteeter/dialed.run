@@ -200,6 +200,10 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - if: env.RUN == 'true'
         run: npx playwright install --with-deps chromium
+      # The build leg also runs the CSP's WebKit spec (#849, design 366;
+      # owner, 2026-12-10): playwright.config.ts's `webkit` project.
+      - if: env.RUN == 'true' && matrix.server == 'preview'
+        run: npx playwright install --with-deps webkit
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
       # the `browser` vitest project fetches it over HTTP. `npm test` stages
       # it through `pretest`; anything that reaches vitest by another road —

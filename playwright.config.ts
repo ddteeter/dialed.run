@@ -137,6 +137,26 @@ const auditProjects = isCapturing
     ]
   : [];
 
+/**
+ * The CSP in WebKit (#849 item 3, design 366; owner, 2026-12-10): Safari
+ * reads a policy on its own terms, and MediaPipe's `'wasm-unsafe-eval'`
+ * is where it would differ. A small spec, on the build only
+ * (`E2E_SERVER=preview`), since that is what ships; CI installs WebKit
+ * beside Chromium for it. The Chromium projects never see these specs.
+ */
+const WEBKIT_SPECS = "**/*.webkit.spec.ts";
+const webkitProjects =
+  server === "preview"
+    ? [
+        {
+          name: "webkit",
+          testMatch: WEBKIT_SPECS,
+          dependencies: ["demo-setup"],
+          use: { browserName: "webkit" as const },
+        },
+      ]
+    : [];
+
 export default defineConfig({
   testDir: "e2e",
   // A capture shoots every new state four times, page-height, inside the
@@ -192,6 +212,7 @@ export default defineConfig({
         "scratch/**",
         WALKTHROUGHS,
         AUDIT_SPECS,
+        WEBKIT_SPECS,
       ],
       // **Depends on `demo-setup` so a signed-in spec can live here.**
       //
@@ -264,6 +285,7 @@ export default defineConfig({
     },
     ...walkthroughProjects,
     ...auditProjects,
+    ...webkitProjects,
   ],
   webServer: [
     {
