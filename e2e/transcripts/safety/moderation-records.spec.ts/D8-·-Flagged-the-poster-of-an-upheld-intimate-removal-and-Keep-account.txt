@@ -106,8 +106,6 @@ row, No runner in Flagged matches "poster_#@example.com". Search all runners
 cell, No runner in Flagged matches "poster_#@example.com". Search all runners, column span #
 No runner in Flagged matches "poster_#@example.com".
 link, Search all runners
-Search all runners
-end of link, Search all runners
 end of cell, No runner in Flagged matches "poster_#@example.com". Search all runners, column span #
 end of row, No runner in Flagged matches "poster_#@example.com". Search all runners
 end of rowgroup

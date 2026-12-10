@@ -24,6 +24,8 @@ link, Notifications
 Notifications
 end of link, Notifications
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 link, Account

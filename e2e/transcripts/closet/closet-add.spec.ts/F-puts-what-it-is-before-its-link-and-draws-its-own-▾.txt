@@ -43,8 +43,8 @@ Brand
 combobox, Brand, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name
-Product link · optional
-textbox, Product link · optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
+Product link, optional
+textbox, Product link, optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
 We'll read the shop's page for what it's made of. Needs a brand and model.
 end of group, What is it?
 group, Attributes
@@ -124,15 +124,17 @@ Size
 textbox, Size
 Colorway
 textbox, Colorway
-Photo · optional
+Photo, optional
 Add a photo
 Flat on the floor works best. JPG, PNG or WebP.
-Add a photo, Photo · optional Flat on the floor works best. JPG, PNG or WebP.
+Add a photo, Photo, optional Flat on the floor works best. JPG, PNG or WebP.
 button, Add to closet
 Add to closet
 end of button, Add to closet
 end of form
-heading, Already in your closet · Tops, level 2
+heading, Already in your closet, Tops, level 2
+Already in your closet, Tops
+end of heading, Already in your closet, Tops, level 2
 paragraph
 No tops yet.
 end of paragraph
@@ -150,9 +152,9 @@ Closet
 end of link, Closet, current item
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
-button, Add a run
-+ Add
-end of button, Add a run
+button, Log a run
+Log
+end of button, Log a run
 end of listitem, level 1, position 3, set size 5
 listitem, level 1, position 4, set size 5
 link, Call

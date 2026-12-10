@@ -24,6 +24,8 @@ link, Notifications
 Notifications
 end of link, Notifications
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 status
@@ -49,8 +51,8 @@ Brand
 combobox, Brand, Nike, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name, Pegasus #
-Product link · optional
-textbox, Product link · optional, https://bit.ly/pegasus#, That link isn't allowed here. Remove it to save the rest., invalid
+Product link, optional
+textbox, Product link, optional, https://bit.ly/pegasus#, That link isn't allowed here. Remove it to save the rest., invalid
 That link isn't allowed here. Remove it to save the rest.
 end of group, What is it?
 group, Attributes
@@ -105,15 +107,17 @@ Size
 textbox, Size
 Colorway
 textbox, Colorway
-Photo · optional
+Photo, optional
 Drop a photo, or browse
 Flat on the floor works best. JPG, PNG or WebP.
-Drop a photo, or browse, Photo · optional Flat on the floor works best. JPG, PNG or WebP.
+Drop a photo, or browse, Photo, optional Flat on the floor works best. JPG, PNG or WebP.
 button, Add to closet
 Add to closet
 end of button, Add to closet
 end of form
-heading, Already in your closet · Shoes, level 2
+heading, Already in your closet, Shoes, level 2
+Already in your closet, Shoes
+end of heading, Already in your closet, Shoes, level 2
 paragraph
 No shoes yet.
 end of paragraph

@@ -24,6 +24,8 @@ link, Notifications, current page
 Notifications
 end of link, Notifications, current page
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 heading, Notifications, level 1

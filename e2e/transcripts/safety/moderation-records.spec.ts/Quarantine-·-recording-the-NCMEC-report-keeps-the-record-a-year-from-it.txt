@@ -88,15 +88,14 @@ Quarantine, #
 end of heading, Quarantine, #, level 2
 list
 listitem, level 1, position 1, set size 1
-entry · :id Quarantine
+entry, :id Quarantine
 Held :month # #
 Uploader
 :id
 Kept until
 :month # #
 reported to NCMEC :month # #
-·
-E#E-#
+report number E#E-#
 status
 Report recorded.
 end of status

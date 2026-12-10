@@ -24,6 +24,8 @@ link, Notifications
 Notifications
 end of link, Notifications
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 status
@@ -66,8 +68,8 @@ Brand
 combobox, Brand, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name
-Product link · optional
-textbox, Product link · optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
+Product link, optional
+textbox, Product link, optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
 We'll read the shop's page for what it's made of. Needs a brand and model.
 end of group, What is it?
 group, Attributes
@@ -155,7 +157,9 @@ button, Add to closet
 Add to closet
 end of button, Add to closet
 end of form
-heading, Already in your closet · Tops, level 2
+heading, Already in your closet, Tops, level 2
+Already in your closet, Tops
+end of heading, Already in your closet, Tops, level 2
 paragraph
 No tops yet.
 end of paragraph

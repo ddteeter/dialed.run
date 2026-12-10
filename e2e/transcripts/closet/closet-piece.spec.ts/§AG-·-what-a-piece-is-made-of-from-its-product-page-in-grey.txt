@@ -24,12 +24,14 @@ link, Notifications
 Notifications
 end of link, Notifications
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 status
 link, Closet
 paragraph
-Top · Jacket
+Top, Jacket
 end of paragraph
 heading, Patagonia Houdini Jacket, level 1
 link, Shop page
@@ -45,10 +47,10 @@ paragraph
 Works at
 # to # degrees
 end of paragraph
-heading, Composition · from patagonia.com, level 2
-Composition · from
+heading, Composition, from patagonia.com, level 2
+Composition, from
 patagonia.com
-end of heading, Composition · from patagonia.com, level 2
+end of heading, Composition, from patagonia.com, level 2
 term
 Body
 end of term
@@ -59,7 +61,7 @@ term
 Underarm
 end of term
 definition
-#% polyester · #% elastane
+#% polyester, #% elastane
 end of definition
 paragraph
 As labelled by

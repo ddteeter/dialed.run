@@ -24,10 +24,12 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
-heading, Add a run, level 1
-button, Replace, Parsed · paused_at_the_light.tcx
+heading, Log a run, level 1
+button, Replace, Parsed, paused_at_the_light.tcx
 paragraph
 #.# miles, # minutes
 end of paragraph

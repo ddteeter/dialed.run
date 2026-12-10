@@ -86,7 +86,7 @@ list
 listitem, level 2, position 1, set size 1
 Removed
 :id
-# bit · removed :month #
+# bit, removed :month #
 link, @poster_#
 end of listitem, level 2, position 1, set size 1
 end of list

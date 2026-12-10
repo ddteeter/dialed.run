@@ -24,6 +24,8 @@ link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
 button, Log a run
+Log a run
+end of button, Log a run
 end of banner
 main
 link, Back to run
@@ -65,9 +67,9 @@ Not now —
 link, leave it in the queue
 .
 end of paragraph
-heading, This run · :day :month # · #:# UTC, level 2
-This run · :day :month # · #:# UTC
-end of heading, This run · :day :month # · #:# UTC, level 2
+heading, This run, :day :month #, #:# UTC, level 2
+This run, :day :month #, #:# UTC
+end of heading, This run, :day :month #, #:# UTC, level 2
 #.# miles, # minutes # seconds
 # degrees Fahrenheit, dry, feels like # degrees
 heading, In # to # degrees, dry, level 2
