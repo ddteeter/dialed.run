@@ -1555,10 +1555,11 @@ describe("A1: the parsed card", () => {
       if (found === null) throw new Error("not fetching yet");
       return found;
     });
-    expect(drawnText(block)).toMatch(/Was no weather · at /u);
-    expect(
-      within(block).getByText("no weather", { ignore: ".sr-only" }),
-    ).toHaveAttribute("aria-hidden", "true");
+    const was = within(block).getByText("no weather", { ignore: ".sr-only" });
+    expect(was).toHaveAttribute("aria-hidden", "true");
+    // Drawn and said in the same words: there is no measure to read out.
+    expect(drawnText(was.parentElement)).toMatch(/^Was no weather · at /u);
+    expect(saidText(was.parentElement)).toMatch(/^Was no weather, at /u);
     // Nothing of the provider's on show, so nothing to credit.
     expect(queryWeatherCredit(block)).toBeNull();
     pending.resolve("moved");

@@ -529,6 +529,27 @@ describe("Au2 · Google in the invite stage", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps a Turnstile refusal under Google as NOT SENT, not the page's Not created", async () => {
+    client.social.mockResolvedValue({
+      data: undefined,
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
+    });
+    const { user, leave } = await signUpPage();
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    const band = await waitFor(() => {
+      const found = part("control-failure");
+      expect(found).toHaveTextContent(TURNSTILE_REFUSED);
+      return found;
+    });
+    // A refusal with words of its own keeps them: only a band that would
+    // open "Not signed in" opens Not created on Au2.
+    expect(band).toHaveTextContent(/^Not sent/u);
+    expect(band).not.toHaveTextContent("Not created");
+    expect(leave).not.toHaveBeenCalled();
+  });
+
   it("puts item 23's notice over the form when Google signed in a closed account from Au2", async () => {
     await signUpPage({ returnedError: "ACCOUNT_CLOSED" });
     expect(part("account-closed")).toHaveTextContent(
