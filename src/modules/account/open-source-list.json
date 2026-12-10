@@ -112,7 +112,7 @@
     },
     {
       "name": "@garmin/fitsdk",
-      "version": "21.222.0",
+      "version": "21.223.0",
       "licence": "@garmin/fitsdk licence",
       "copyright": "Garmin International, Inc.",
       "project": "https://github.com/garmin/fit-javascript-sdk#readme"
@@ -852,14 +852,14 @@
     },
     {
       "name": "tldts",
-      "version": "7.6.3",
+      "version": "7.6.4",
       "licence": "MIT",
       "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
       "project": "https://github.com/remusao/tldts#readme"
     },
     {
       "name": "tldts-core",
-      "version": "7.6.3",
+      "version": "7.6.4",
       "licence": "MIT",
       "copyright": "2017 Thomas Parisot, 2018 Rémi Berson",
       "project": "https://github.com/remusao/tldts#readme"
