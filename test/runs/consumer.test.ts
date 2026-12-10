@@ -55,6 +55,7 @@ import { retryFailedImport } from "../../src/modules/runs/writes";
 import {
   reminderFromSubject,
   reminderSubject,
+  type ImportJob,
 } from "../../src/modules/runs/queue-messages";
 import {
   gaveUpRow,
@@ -778,9 +779,35 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     expect(await statusOf(heldByNone)).toBe("processing");
   });
 
-  it("fails a pending row whoever claimed it last", async () => {
-    // A message that threw on every delivery put the row back each time;
-    // the row carries the last claimant's id and is nobody's now.
+  it("fails a pending row its own message put back, or none claimed", async () => {
+    // A message that threw on every delivery put the row back each time,
+    // under its own claim; its dead letter is the end of it.
+    const deps = makeDeps();
+    const claimId = newUlid();
+    const putBack = await seedImport(deps.db, newUlid(), validTcx, "tcx");
+    await deps.db
+      .update(imports)
+      .set({ claimedBy: claimId })
+      .where(eq(imports.id, putBack));
+    const neverClaimed = await seedImport(deps.db, newUlid(), validTcx, "tcx");
+
+    await handleImportsDlqBatch(
+      fakeBatch([
+        { body: { type: "import", importId: putBack, claimId } },
+        {
+          body: { type: "import", importId: neverClaimed, claimId: newUlid() },
+        },
+      ]).batch,
+      deps,
+      4,
+    );
+
+    expect(await statusOf(putBack)).toBe("failed");
+    expect(await statusOf(neverClaimed)).toBe("failed");
+  });
+
+  it("leaves a pending row another message claimed last to that message (#1607)", async () => {
+    // It is still being redelivered, or is dead-lettered in its own turn.
     const deps = makeDeps();
     const importId = await seedImport(deps.db, newUlid(), validTcx, "tcx");
     await deps.db
@@ -795,7 +822,49 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
       4,
     );
 
+    expect(await statusOf(importId)).toBe("pending");
+  });
+
+  it("leaves a Desk Retry to its own message when the failed attempt's dead letter comes again (#1607)", async () => {
+    const deps = makeDeps();
+    const userId = newUlid();
+    const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+    const stale = { type: "import" as const, importId, claimId: newUlid() };
+    await deps.db
+      .update(imports)
+      .set({ status: "processing", claimedBy: stale.claimId })
+      .where(eq(imports.id, importId));
+    const deadLetter = () =>
+      handleImportsDlqBatch(fakeBatch([{ body: stale }]).batch, deps, 4);
+    await deadLetter();
     expect(await statusOf(importId)).toBe("failed");
+    await markAllRead(userId);
+    const sent: ImportJob[] = [];
+    await retryFailedImport(primaryCoreDb(), importId, {
+      settle: () => gaveUpClear(primaryCoreDb(), "import", importId),
+      queue: {
+        send: (job) => {
+          sent.push(job);
+          return Promise.resolve();
+        },
+      },
+      importFileExists: () => Promise.resolve(true),
+      report: deps.captureException,
+    });
+
+    // Its first delivery's ack was lost: delivered again before the
+    // retried message claims the row.
+    await deadLetter();
+
+    const row = await importRowOf(importId);
+    expect(row).toMatchObject({
+      status: "pending",
+      claimedBy: sent[0]?.claimId,
+    });
+    expect(row?.failureReason).toBeNull();
+    expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
+    const retried = await deliverAt(importId, 1, sent[0]?.claimId);
+    expect(retried.row?.status).toBe("done");
   });
 
   it.each([
@@ -1254,20 +1323,23 @@ describe("what the consumer tells the runner", () => {
 
     // The Desk's Retry, then a failure of a different kind: its sentence
     // is the one the runner must read now.
+    const sent: ImportJob[] = [];
     expect(
       await retryFailedImport(primaryCoreDb(), importId, {
         settle: () => gaveUpClear(primaryCoreDb(), "import", importId),
-        queue: { send: () => Promise.resolve() },
+        queue: {
+          send: (job) => {
+            sent.push(job);
+            return Promise.resolve();
+          },
+        },
         importFileExists: () => Promise.resolve(true),
         report: deps.captureException,
       }),
     ).toBe("retried");
+    // The retried message's own dead letter.
     const deadLetter = () =>
-      handleImportsDlqBatch(
-        fakeBatch([{ body: { type: "import", importId } }]).batch,
-        deps,
-        4,
-      );
+      handleImportsDlqBatch(fakeBatch([{ body: sent[0] }]).batch, deps, 4);
     await deadLetter();
 
     expect(await importFailedNotices(userId)).toStrictEqual([

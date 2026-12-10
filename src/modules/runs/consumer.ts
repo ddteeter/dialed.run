@@ -11,7 +11,7 @@
  * entry) so a test can make it fail.
  */
 import type { PrimaryCoreDb } from "../../env";
-import { and, eq, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { dlqBatchHandler } from "../ops/gave-up";
@@ -253,11 +253,17 @@ function fileGoes(
  * only thing that will ever remember it). The daily drain deletes it.
  *
  * Only while the row is still `job`'s to fail, as the batch runs (#1327):
- * `pending`, or `processing` under its claim. The caller decided from a
- * read, and another message for the import (the sweep's, the Desk's
- * Retry) can claim or conclude the row before the batch. Then the guard
- * misses and nothing here lands: that message owns the row now. Run the
- * batch with `runGuarded`.
+ * `pending` or `processing`, under its claim or, while `pending`, under
+ * none. The caller decided from a read, and another message for the
+ * import (the sweep's, the Desk's Retry) can claim or conclude the row
+ * before the batch. Then the guard misses and nothing here lands: that
+ * message owns the row now. Run the batch with `runGuarded`.
+ *
+ * A `pending` row another message claimed last is that message's too
+ * (#1607): it is still being redelivered, or is dead-lettered in its own
+ * turn. The Desk's Retry writes its new message's claim as it puts the
+ * row back (`retryFailedImport`), so a dead letter of the attempt before
+ * it, delivered again, leaves the retried row alone.
  */
 function failImportWrites(
   deps: Pick<ConsumerDeps, "db" | "owe">,
@@ -266,10 +272,17 @@ function failImportWrites(
   reason: string,
 ) {
   const { db } = deps;
-  const heldHere = and(eq(imports.status, "processing"), heldBy(job));
+  const unclaimed = and(
+    eq(imports.status, "pending"),
+    isNull(imports.claimedBy),
+  );
+  const claimedHere = and(
+    inArray(imports.status, ["pending", "processing"]),
+    heldBy(job),
+  );
   const stillOurs = and(
     eq(imports.id, importRow.id),
-    or(eq(imports.status, "pending"), heldHere),
+    or(unclaimed, claimedHere),
   );
   return [
     ...guarded(

@@ -128,6 +128,9 @@ describe("retryFailedImport", () => {
       type: "import",
       importId: theirs.id,
     });
+    // The row holds the claim of the message sent for it (#1607).
+    expect(retried?.claimedBy).toBe(recorded.sent[0]?.claimId);
+    expect(retried?.claimedBy).toMatch(/^[0-9A-Z]{26}$/u);
     expect(recorded.reported).toStrictEqual([]);
   });
 
