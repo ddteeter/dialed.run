@@ -14,6 +14,7 @@ import {
   RECORD_PANEL,
   RecordHead,
 } from "../../../../ui";
+import { useFocusWhen } from "../../components/use-focus-when";
 import { ncmecReportInput } from "../../inputs";
 import type { QuarantineSummary, recordNcmecReport } from "../quarantine";
 
@@ -103,6 +104,12 @@ function QuarantineRow({
   const [held, setHeld] = useState(record);
   const [isGone, setIsGone] = useState(false);
   const [reportId, setReportId] = useState(record.ncmecReportId ?? "");
+  // A recording takes the form, and the button that had focus, out of the
+  // row, so focus goes to the line that now says it was reported (#1636
+  // A41). Only after a recording here: a row reported before the page
+  // loaded leaves focus where the page put it.
+  const [isRecorded, setIsRecorded] = useState(false);
+  const focusReported = useFocusWhen(isRecorded);
   const form = useFormSubmit({
     carry: "page",
     schema: ncmecReportInput(),
@@ -117,6 +124,7 @@ function QuarantineRow({
     // Only a recording reaches here: `gone` is answered above.
     onSuccess: (result) => {
       setHeld({ ...held, ...result });
+      setIsRecorded(true);
     },
   });
   return (
@@ -139,7 +147,12 @@ function QuarantineRow({
         <span data-part="retain-until" className="text-micro text-ink">
           <Mono step="xs">Kept until {yearDayLabel(held.retainUntil)}</Mono>
         </span>
-        <span data-part="ncmec" className="text-micro text-ink">
+        <span
+          ref={focusReported}
+          data-part="ncmec"
+          tabIndex={-1}
+          className="text-micro text-ink"
+        >
           <Bracketed>
             {held.ncmecReportedAt === null
               ? "not reported to NCMEC"

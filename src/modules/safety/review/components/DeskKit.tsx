@@ -10,6 +10,7 @@ import { measuredLine } from "../../../../lib/contracts/measures";
 import { clockLabel, monthDayLabel } from "../../../../lib/dates";
 import {
   Bracketed,
+  dotted,
   Icon,
   Mono,
   MONO_CASED_CLASS,
@@ -169,8 +170,11 @@ function KitList({
   );
 }
 
-function photosTitle(kit: Kit): string {
-  return `Photos · ${String(kit.photos.length)}`;
+/**
+ * The dot drawn, a comma said (#1639 A9).
+ */
+function photosTitle(kit: Kit): Readonly<{ shown: string; said: string }> {
+  return dotted("Photos", String(kit.photos.length));
 }
 
 /**

@@ -79,9 +79,9 @@ heading, Their other photos, level 3
 Their other photos
 end of heading, Their other photos, level 3
 No other photos from this runner.
-heading, Matching photos · any runner · #, level 3
-Matching photos · any runner · #
-end of heading, Matching photos · any runner · #, level 3
+heading, Matching photos, any runner, #, level 3
+Matching photos, any runner, #
+end of heading, Matching photos, any runner, #, level 3
 list
 listitem, level 2, position 1, set size 1
 Removed

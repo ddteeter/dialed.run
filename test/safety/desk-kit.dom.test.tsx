@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { DeskKit } from "../../src/modules/safety/review/components/DeskKit";
 import type { DeskKit as Kit } from "../../src/modules/safety/review/desk-kit";
+import { drawnText } from "../modules/spoken-text";
 import { renderWithRouter } from "../modules/run-fixtures";
 
 /**
@@ -271,9 +272,9 @@ describe("DeskKit", () => {
   it("serves every photo through the reviewer route, with its id, and says which is not yet screened", async () => {
     await renderWithRouter(<DeskKit kit={kit()} />);
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Photos · 2" }),
-    ).toBeInTheDocument();
+    // The dot drawn, a comma said (#1639 A9).
+    const photos = screen.getByRole("heading", { level: 2, name: "Photos, 2" });
+    expect(drawnText(photos)).toBe("Photos · 2");
     const images = screen.getAllByRole("img");
     expect(images.map((image) => image.getAttribute("src"))).toStrictEqual([
       "/desk/review-photo/entries/u/k/1",

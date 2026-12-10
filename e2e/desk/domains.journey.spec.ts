@@ -66,7 +66,7 @@ test("an operator denies a domain and undenies it", async ({ page }) => {
     await page
       .getByLabel("Domain", { exact: true })
       .fill(`https://www.${site}/page?x=1`);
-    await page.getByLabel("Why · for you only").fill("journey: fake shop");
+    await page.getByLabel("Why, for you only").fill("journey: fake shop");
     await page.getByRole("button", { name: "Deny domain" }).click();
     await expect(
       page.getByText(

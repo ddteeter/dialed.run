@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { JSX, ReactNode, Ref } from "react";
 
-import { Mono, shortId } from "../../../../ui";
+import { dotted, Mono, shortId, Spoken } from "../../../../ui";
 import type { OtherPhoto, OtherPhotos as Others } from "../other-photos";
 import { useKitOriginSearch } from "./kit-origin";
 import { reviewPhotoSrc } from "./review-photo-src";
@@ -47,7 +47,7 @@ export function OtherPhotos({
       title={
         total === 0
           ? "Their other photos"
-          : `Their other photos · ${String(total)}`
+          : dotted("Their other photos", String(total))
       }
     >
       {photos.length === 0 ? (
@@ -83,7 +83,8 @@ export function OtherPhotos({
  * count, then the list or the sentence standing in for it. `titleRef`
  * makes the heading a place focus can be put by script (MATCHING PHOTOS,
  * once its last garment tile is decided — round 42 #89); it is a heading,
- * not a control, so never a tab stop.
+ * not a control, so never a tab stop. A title with a dot in it comes as
+ * `dotted`'s pair: the dot drawn, a comma said (#1639 A9).
  */
 export function PhotoSection({
   part,
@@ -93,7 +94,7 @@ export function PhotoSection({
   children,
 }: Readonly<{
   part: string;
-  title: string;
+  title: string | Readonly<{ shown: string; said: string }>;
   /**
    * Where the section sits under Review's h1: 2 beside the page's own
    * lists (Held in the last day), 3 inside a row of one of them (a row's
@@ -112,7 +113,9 @@ export function PhotoSection({
         tabIndex={titleRef === undefined ? undefined : -1}
         className="text-label uppercase"
       >
-        <Mono step="xs">{title}</Mono>
+        <Mono step="xs">
+          {typeof title === "string" ? title : <Spoken {...title} />}
+        </Mono>
       </Heading>
       {children}
     </div>
@@ -141,7 +144,14 @@ function MorePhotos({
           search={{ query: handle, filter: "all" }}
           className="target text-ink"
         >
-          <Mono step="sm">{`${count} · Open @${handle} in Runners`}</Mono>
+          {/* The "+" and the dot drawn, not said (#1634 A37's "+",
+              #1639 A9's dot): "3 more, Open @x in Runners". */}
+          <Mono step="sm">
+            <Spoken
+              shown={`${count} · Open @${handle} in Runners`}
+              said={`${String(more)} more, Open @${handle} in Runners`}
+            />
+          </Mono>
         </Link>
       )}
     </span>

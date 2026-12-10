@@ -103,13 +103,14 @@ describe("ClosetGrid: the empty closet (ruling 16)", () => {
       <ClosetGrid tempUnit="c" distanceUnit="km" listing={listing([])} />,
     );
 
-    // Drawn in brackets, said without them (D-150).
+    // Drawn in brackets, said without them (D-150), and heard as the
+    // Closet's (#1635 A39).
     const heading = screen.getByRole("heading", {
       level: 1,
-      name: "Nothing in here yet",
+      name: "Closet, Nothing in here yet",
     });
     expect(heading).toBeVisible();
-    expect(heading).toHaveTextContent("[Nothing in here yet]");
+    expect(drawnText(heading)).toBe("[Nothing in here yet]");
     expect(
       screen.getByText(
         "Add what you run in most. Three pieces is enough to start.",
@@ -184,7 +185,7 @@ describe("ClosetGrid: the empty closet (ruling 16)", () => {
 
     expect(screen.queryByText(/Nothing in here yet/)).toBeNull();
     expect(
-      screen.getByRole("heading", { level: 1, name: "0 pieces" }),
+      screen.getByRole("heading", { level: 1, name: "Closet, 0 pieces" }),
     ).toBeVisible();
   });
 });
@@ -213,9 +214,13 @@ describe("ClosetGrid: the heading row", () => {
         listing={listing([harrier, genericTop, retiredTee])}
       />,
     );
-    expect(
-      screen.getByRole("heading", { level: 1, name: "2 pieces" }),
-    ).toBeVisible();
+    // Heard as the Closet's, drawn as the count alone (#1635 A39).
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Closet, 2 pieces",
+    });
+    expect(heading).toBeVisible();
+    expect(drawnText(heading)).toBe("2 pieces");
   });
 
   it("says one piece, not one pieces", async () => {
@@ -227,7 +232,7 @@ describe("ClosetGrid: the heading row", () => {
       />,
     );
     expect(
-      screen.getByRole("heading", { level: 1, name: "1 piece" }),
+      screen.getByRole("heading", { level: 1, name: "Closet, 1 piece" }),
     ).toBeVisible();
   });
 
@@ -968,7 +973,7 @@ describe("ClosetGrid: the enrichment nudge", () => {
       />,
     );
     expect(
-      screen.getByRole("heading", { level: 1, name: "2 pieces" }),
+      screen.getByRole("heading", { level: 1, name: "Closet, 2 pieces" }),
     ).toBeVisible();
     expect(screen.getByText(/still generic/)).toHaveTextContent(/^1 of 2 /);
   });

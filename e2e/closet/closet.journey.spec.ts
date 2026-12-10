@@ -280,7 +280,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
 
   await scene(page, "C · GROUP narrows the grid, and the heading names it");
   await filters.getByRole("link", { name: /^Shoes/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 · Shoes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Closet, 1 · Shoes",
+  );
   await expect(
     page.getByRole("link", { name: /Nike Pegasus 41/ }),
   ).toBeVisible();
@@ -293,7 +295,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
     filters.getByRole("link", { name: /^All/ }),
   ).toHaveAccessibleName("All 2");
   await filters.getByRole("link", { name: /^All/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 pieces");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Closet, 2 pieces",
+  );
 
   // WORKS AT in the runner's unit, and the bar is the control (round 46
   // #109h); the URL holds Celsius. End on the lower thumb: from the
@@ -342,7 +346,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
     page.getByText("Nothing in your closet matches these filters."),
   ).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 pieces");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Closet, 2 pieces",
+  );
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
   // #109b: below 1040, one chip per group reading GROUP · VALUE; a tap
@@ -360,7 +366,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await groupChip.click();
   await expect(worksAtChip).toHaveAttribute("aria-expanded", "false");
   await chips.getByRole("link", { name: /^Outer/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 · Outer");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Closet, 1 · Outer",
+  );
   await expect(
     chips.getByRole("button", { name: "Group · Outer" }),
   ).toBeVisible();
@@ -373,7 +381,9 @@ test("add garments with product identity -> detail in round 22's order -> retire
     .getByRole("link", { name: /^All/ })
     .click();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 pieces");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Closet, 2 pieces",
+  );
 
   // Into a piece and back out of it (task 117). Browser back rather than a
   // link, because that is the gesture the reversal is read from.

@@ -158,6 +158,16 @@ function Site({ domain }: Readonly<{ domain: string | undefined }>) {
 }
 
 /**
+ * Where lent values are heard as coming from: the site their specs were
+ * read from, or the maker's page when there is no site to name. "The
+ * page" alone named nothing a listener had heard (#1635 A32, owner,
+ * 2026-12-08).
+ */
+function sourceSaid(source = "the maker's page"): string {
+  return source;
+}
+
+/**
  * Round 43 #94's one line under the link: what enrichment made of it, as
  * a bracketed statement and, where the round gives one, a clause after.
  * `hasLentWords` keeps "grey values are from the page" to when there are
@@ -181,7 +191,7 @@ function outcomeParts(
         clause: hasLentWords ? (
           <Spoken
             shown="Grey values are from the page"
-            said="Some values are from the page"
+            said={`Some values are from ${sourceSaid(outcome.source)}`}
           />
         ) : undefined,
       };
@@ -738,6 +748,7 @@ function CompositionSection({
 }>): JSX.Element | undefined {
   const { item, composition } = detail;
   const words = attributeWords(detail.effective, item);
+  const lentFrom = `, from ${sourceSaid(detail.linkDetail.specSource)}`;
   const wrong =
     correction === undefined || item.productId === null ? undefined : (
       <WrongLink
@@ -792,7 +803,7 @@ function CompositionSection({
                 {/* Grey is not the only channel (#1118): a lent word is
                     heard with where it came from (owner, 2026-12-03). */}
                 {isLent ? (
-                  <span className="sr-only">, from the page</span>
+                  <span className="sr-only">{lentFrom}</span>
                 ) : undefined}
               </span>
             </span>
@@ -827,6 +838,10 @@ function WrongLink({
         // alone after Works at, the bare word sounded like a challenge to
         // the range.
         aria-describedby={labelId}
+        // Named for what it does, "Wrong?" still first (#1635 A14, owner,
+        // 2026-12-08), and heard as opening a sheet.
+        aria-label="Wrong? Suggest a correction"
+        aria-haspopup="dialog"
         onClick={() => {
           setOpened((count) => count + 1);
         }}

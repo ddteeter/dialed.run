@@ -38,7 +38,7 @@ paragraph
 Specs from
 patagonia.com
 ,
-Some values are from the page
+Some values are from patagonia.com
 end of paragraph
 No runs yet
 paragraph
@@ -65,14 +65,14 @@ paragraph
 As labelled by
 Patagonia
 end of paragraph
-button, Wrong?, Patagonia Houdini Jacket
+button, Wrong? Suggest a correction, Patagonia Houdini Jacket, has popup dialog
 Wrong?
-end of button, Wrong?, Patagonia Houdini Jacket
+end of button, Wrong? Suggest a correction, Patagonia Houdini Jacket, has popup dialog
 paragraph
 lightweight
 ,
 synthetic
-, from the page
+, from patagonia.com
 end of paragraph
 link, Edit, Patagonia Houdini Jacket
 button, Retire, Patagonia Houdini Jacket

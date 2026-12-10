@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DeskRunners,
+  keptSaid,
   metaLine,
   renameMessage,
 } from "../../src/modules/safety/runners/components/DeskRunners";
@@ -525,6 +526,28 @@ function NextList({
 }
 
 /**
+ * The page's status region, outside the pane: what it says outlives the
+ * pane (#1636 A5).
+ */
+function pageStatus(): HTMLElement {
+  const pane = screen.queryByRole("complementary");
+  const [region, ...others] = screen
+    .getAllByRole("status")
+    .filter((status) => pane?.contains(status) !== true);
+  if (region === undefined || others.length > 0) {
+    throw new Error("not one region outside the pane");
+  }
+  return region;
+}
+
+/**
+The page's h1.
+*/
+function runnersHeading(): HTMLElement {
+  return screen.getByRole("heading", { level: 1, name: "Runners" });
+}
+
+/**
  * D8 under a URL whose query the test swaps, as Back between two searches
  * does: "Next query" draws the next one, "Same query" draws this one again.
  */
@@ -694,6 +717,8 @@ describe("a flagged account (D-161 1, R47·124) and PENDING DELETE (PR#126-1)", 
       runners: [{ ...ada, flaggedAt: FLAGGED_AT }],
     });
     const invalidate = vi.spyOn(router, "invalidate");
+    // The page's region says nothing until something happens (rule 08).
+    expect(pageStatus().textContent).toBe("");
     await user.click(screen.getByRole("button", { name: "@ada" }));
 
     await user.click(screen.getByRole("button", { name: "Keep account" }));
@@ -707,6 +732,80 @@ describe("a flagged account (D-161 1, R47·124) and PENDING DELETE (PR#126-1)", 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "@ada" })).toHaveFocus();
     });
+    // Said by the page's region, since nothing drawn says it (#1636 A5).
+    expect(pageStatus()).toHaveTextContent(
+      "Kept @ada's account. The flag is cleared.",
+    );
+  });
+
+  it("says Keep by the runner's handle, or their email with none (#1636 A5)", () => {
+    expect(keptSaid(ada)).toBe("Kept @ada's account. The flag is cleared.");
+    expect(keptSaid(bo)).toBe(
+      "Kept bo@example.com's account. The flag is cleared.",
+    );
+  });
+
+  it("still says Keep, and puts focus on the h1, once the reload has taken the runner off the list (#1636 A5)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <NextList lists={[[{ ...ada, flaggedAt: FLAGGED_AT }, bo], [bo]]} />,
+    );
+    expect(runnersHeading()).toHaveAttribute("tabindex", "-1");
+    await user.click(screen.getByRole("button", { name: "@ada" }));
+    await user.click(screen.getByRole("button", { name: "Keep account" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "@ada" })).toHaveFocus();
+    });
+    expect(runnersHeading()).not.toHaveFocus();
+
+    // The reload, as Flagged draws it: the runner, and their pane, gone.
+    await user.click(screen.getByRole("button", { name: "Next list" }));
+
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(runnersHeading()).toHaveFocus();
+    expect(pageStatus()).toHaveTextContent(
+      "Kept @ada's account. The flag is cleared.",
+    );
+  });
+
+  it("leaves focus off the h1 when the reload still draws the runner", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <NextList
+        lists={[
+          [{ ...ada, flaggedAt: FLAGGED_AT }, bo],
+          [ada, bo],
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "@ada" }));
+    await user.click(screen.getByRole("button", { name: "Keep account" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "@ada" })).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Next list" }));
+
+    expect(runnersHeading()).not.toHaveFocus();
+  });
+
+  it("leaves focus off the h1 for a later list that leaves the runner out", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(
+      <NextList
+        lists={[[{ ...ada, flaggedAt: FLAGGED_AT }, bo], [ada, bo], [bo]]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "@ada" }));
+    await user.click(screen.getByRole("button", { name: "Keep account" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "@ada" })).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Next list" }));
+    await user.click(screen.getByRole("button", { name: "Next list" }));
+
+    expect(runnersHeading()).not.toHaveFocus();
   });
 
   it("hands focus to the name after a ban of a flagged runner too", async () => {
@@ -758,6 +857,7 @@ describe("a flagged account (D-161 1, R47·124) and PENDING DELETE (PR#126-1)", 
 
     expect(await screen.findByText("Still flagged")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "@ada" })).not.toHaveFocus();
+    expect(pageStatus()).toHaveTextContent(/^Still flagged\. /u);
   });
 
   it("starts each flagged runner's flag afresh", async () => {
@@ -776,9 +876,11 @@ describe("a flagged account (D-161 1, R47·124) and PENDING DELETE (PR#126-1)", 
     await user.click(screen.getByRole("button", { name: "Keep account" }));
     expect(await screen.findByText("Still flagged")).toBeInTheDocument();
 
+    expect(pageStatus()).toHaveTextContent(/^Still flagged\. /u);
     await user.click(screen.getByRole("button", { name: "@di" }));
 
     expect(screen.queryByText("Still flagged")).not.toBeInTheDocument();
+    expect(pageStatus()).toBeEmptyDOMElement();
   });
 
   it("hands focus to the name once, not to a later list that draws the row again", async () => {

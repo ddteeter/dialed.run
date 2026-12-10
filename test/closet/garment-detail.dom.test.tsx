@@ -320,13 +320,34 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     const said = [
       ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
     ].at(-1);
-    expect(said).toHaveTextContent(/^Some values are from the page$/u);
+    // Said with the site, as each lent word is (#1635 A32).
+    expect(said).toHaveTextContent(/^Some values are from janji\.com$/u);
     expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     expect(said?.previousElementSibling).toHaveTextContent(
       /^Grey values are from the page$/u,
     );
     expect(screen.getByText("midweight")).toHaveClass("text-quiet");
     expect(screen.getByText("synthetic")).toHaveClass("text-ink");
+  });
+
+  it("says lent values are the maker's page's when there is no site to name (#1635 A32)", async () => {
+    await renderWithRouter(
+      linked(
+        {
+          link: LINK,
+          outcome: { kind: "found", source: undefined },
+          specSource: undefined,
+        },
+        { item: { weight: unset() } },
+      ),
+    );
+    const said = [
+      ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
+    ].at(-1);
+    expect(said).toHaveTextContent(/^Some values are from the maker's page$/u);
+    expect(said?.previousElementSibling).toHaveTextContent(
+      /^Grey values are from the page$/u,
+    );
   });
 });
 
@@ -376,21 +397,36 @@ describe("GarmentDetail: which words the page lent (round 43 #94)", () => {
     expect(screen.getByText("water resistant")).toHaveClass("text-quiet");
     expect(screen.getByText("hi-viz")).toHaveClass("text-ink");
     // #1118: grey is not the only channel. Each lent word is heard with
-    // where it came from, and only a lent one (owner, 2026-12-03).
+    // where it came from, and only a lent one (owner, 2026-12-03). With
+    // no site to name it is the maker's page (#1635 A32).
     const lent = ["synthetic", "wind resistant", "water resistant"];
     for (const word of lent) {
-      expect(screen.getByText(word)).toHaveTextContent(
-        `${word}, from the page`,
+      expect(saidText(screen.getByText(word))).toBe(
+        `${word}, from the maker's page`,
       );
-      expect(
-        screen.getByText(word).querySelector(".sr-only"),
-      ).toHaveTextContent(", from the page");
+      expect(drawnText(screen.getByText(word))).toBe(word);
     }
     for (const word of ["midweight", "hi-viz"]) {
       expect(screen.getByText(word)).toHaveTextContent(
         new RegExp(`^${word}$`, "u"),
       );
     }
+  });
+
+  it("names the site a lent word was read from (#1635 A32)", async () => {
+    await renderWithRouter(
+      linked(
+        { link: undefined, outcome: undefined, specSource: "janji.com" },
+        { item: { fabric: unset() } },
+      ),
+    );
+
+    const lent = screen.getByText("synthetic");
+    expect(saidText(lent)).toBe("synthetic, from janji.com");
+    expect(drawnText(lent)).toBe("synthetic");
+    expect(lent).toHaveClass("text-quiet");
+    // The runner's own word is heard as drawn.
+    expect(saidText(screen.getByText("midweight"))).toBe("midweight");
   });
 
   it("inks wind and water the runner answered themselves", async () => {
@@ -525,13 +561,27 @@ function withCorrection(
   return { element, actions };
 }
 
+/**
+WRONG?'s name: the drawn word first, then what it does (#1635 A14).
+*/
+const WRONG = "Wrong? Suggest a correction";
+
 describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
   const COMPOSITION = { verbatim: "100% merino", parts: [] };
+
+  it("is drawn as the word, heard as what it does, and says it opens a sheet (#1635 A14)", async () => {
+    const { element } = withCorrection({ composition: COMPOSITION });
+    await renderWithRouter(element);
+    const wrong = screen.getByRole("button", { name: WRONG });
+    expect(wrong).toHaveAttribute("aria-haspopup", "dialog");
+    // Nothing drawn changes: the word and its chevron.
+    expect(drawnText(wrong)).toBe("Wrong? ›");
+  });
 
   it("sits on the composition's labelled line and opens the sheet for this piece's product", async () => {
     const { element, actions } = withCorrection({ composition: COMPOSITION });
     await renderWithRouter(element);
-    const wrong = screen.getByRole("button", { name: "Wrong?" });
+    const wrong = screen.getByRole("button", { name: WRONG });
     expect(wrong.closest("section")).toHaveTextContent("Made of");
     // #1125: described by the piece, as Edit, Retire and Delete are, so
     // it is heard as about this piece, not as a challenge to the line
@@ -552,7 +602,7 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
   it("stands alone when there is no composition to hang it on", async () => {
     const { element } = withCorrection({});
     await renderWithRouter(element);
-    const wrong = screen.getByRole("button", { name: "Wrong?" });
+    const wrong = screen.getByRole("button", { name: WRONG });
     expect(wrong.closest("section")).toBeNull();
     expect(wrong.closest("[data-part='composition']")).not.toBeNull();
     // C-05: at the left in a row of its own, not stretched and centred.
@@ -568,14 +618,14 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
       composition: COMPOSITION,
     });
     await renderWithRouter(element);
-    expect(screen.queryByRole("button", { name: "Wrong?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: WRONG })).toBeNull();
   });
 
   it("is not offered without the route's actions", async () => {
     await renderWithRouter(
       linked(detail.linkDetail, { composition: COMPOSITION }),
     );
-    expect(screen.queryByRole("button", { name: "Wrong?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: WRONG })).toBeNull();
   });
 
   it("opens a fresh sheet after the last one closed", async () => {
@@ -583,7 +633,7 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     await renderWithRouter(element);
     // The page's own confirm sheets, there before WRONG? opens one.
     const shut = document.querySelectorAll("dialog").length;
-    fireEvent.click(screen.getByRole("button", { name: "Wrong?" }));
+    fireEvent.click(screen.getByRole("button", { name: WRONG }));
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(
@@ -592,7 +642,7 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     });
     // Closed is gone, not a shut dialog left behind.
     expect(document.querySelectorAll("dialog")).toHaveLength(shut);
-    fireEvent.click(screen.getByRole("button", { name: "Wrong?" }));
+    fireEvent.click(screen.getByRole("button", { name: WRONG }));
     expect(
       await screen.findByRole("heading", { name: "What's wrong with it?" }),
     ).toBeVisible();

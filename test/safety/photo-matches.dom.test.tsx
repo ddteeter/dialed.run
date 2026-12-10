@@ -16,6 +16,7 @@ import type { RemovedImage } from "../../src/modules/safety/review/removed-finge
 import type { QueueRow } from "../../src/modules/safety/review/review";
 import type { PendingTakedownRequest } from "../../src/modules/safety/takedowns/takedown-requests";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { drawnText } from "../modules/spoken-text";
 import { sourceTag } from "../ui/bracketed";
 
 /**
@@ -91,12 +92,15 @@ describe("PhotoMatches", () => {
     const block = part("photo-matches");
     expect(block).toHaveTextContent(/^Matching photos · any runner · 3/u);
     // Inside a row of Review's h2 list: a heading of its own, one down.
+    // The dots are drawn, commas said (#1639 A9).
+    const heading = screen.getByRole("heading", {
+      level: 3,
+      name: "Matching photos, any runner, 3",
+    });
+    expect(drawnText(heading)).toBe("Matching photos · any runner · 3");
     expect(
-      screen.getByRole("heading", {
-        level: 3,
-        name: "Matching photos · any runner · 3",
-      }),
-    ).toBeInTheDocument();
+      within(heading).getByText("Matching photos · any runner · 3"),
+    ).toHaveAttribute("aria-hidden", "true");
     const links = within(block ?? document.body)
       .getAllByRole("link")
       .filter((link) => link.dataset.part !== "match-owner");
@@ -230,9 +234,12 @@ describe("PhotoMatches", () => {
         found={{ fingerprinted: true, isCutOff: false, matches: [] }}
       />,
     );
-    expect(part("photo-matches")).toHaveTextContent(
+    expect(drawnText(part("photo-matches"))).toBe(
       "Matching photos · any runnerNo matching photos from any runner.",
     );
+    expect(
+      screen.getByRole("heading", { name: "Matching photos, any runner" }),
+    ).toBeInTheDocument();
   });
 
   it("says when there was nothing to match by, rather than that nothing matched", async () => {
@@ -241,7 +248,7 @@ describe("PhotoMatches", () => {
         found={{ fingerprinted: false, isCutOff: false, matches: [] }}
       />,
     );
-    expect(part("photo-matches")).toHaveTextContent(
+    expect(drawnText(part("photo-matches"))).toBe(
       "Matching photos · any runnerNo fingerprint to match by: the photo is gone, or older than fingerprints.",
     );
   });
@@ -748,9 +755,9 @@ describe("a garment match's takedown", () => {
       .fn<DecideMatch>()
       .mockResolvedValue({ outcome: "removed" });
     await renderWithRouter(<PhotoMatches found={found} decide={decide} />);
-    const kicker = screen.getByText(
-      /^Matching photos · any runner · 2$/u,
-    ).parentElement;
+    const kicker = screen.getByRole("heading", {
+      name: "Matching photos, any runner, 2",
+    });
     expect(kicker).toHaveAttribute("tabindex", "-1");
     expect(kicker).not.toHaveFocus();
 
@@ -761,7 +768,7 @@ describe("a garment match's takedown", () => {
     await waitFor(() => {
       expect(kicker).toHaveFocus();
     });
-    expect(kicker).toHaveTextContent(/^Matching photos · any runner · 1$/u);
+    expect(kicker).toHaveAccessibleName("Matching photos, any runner, 1");
     expect(tiles()).toHaveLength(1);
   });
 

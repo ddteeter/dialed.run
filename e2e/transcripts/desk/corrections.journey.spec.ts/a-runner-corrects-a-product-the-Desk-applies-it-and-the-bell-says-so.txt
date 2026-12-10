@@ -47,12 +47,12 @@ paragraph
 As labelled by
 Janji
 end of paragraph
-button, Wrong?, Janji AFO Middle Layer #
+button, Wrong? Suggest a correction, Janji AFO Middle Layer #, has popup dialog
 Wrong?
-end of button, Wrong?, Janji AFO Middle Layer #
+end of button, Wrong? Suggest a correction, Janji AFO Middle Layer #, has popup dialog
 paragraph
 lightweight
-, from the page
+, from the maker's page
 end of paragraph
 link, Edit, Janji AFO Middle Layer #
 button, Retire, Janji AFO Middle Layer #

@@ -100,6 +100,22 @@ async function settledTryAgain(): Promise<HTMLElement> {
   return again;
 }
 
+/**
+The reason's field, by the name a screen reader hears.
+*/
+function reasonField(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Why, for you only" });
+}
+
+/**
+The page's drawn line of what last changed.
+*/
+function statusLine(text: string): HTMLElement {
+  return screen.getByText(text, {
+    selector: "[data-part='status-line'] *",
+  });
+}
+
 async function fillIn(
   user: ReturnType<typeof userEvent.setup>,
   domain: string,
@@ -108,7 +124,7 @@ async function fillIn(
   if (domain !== "")
     await user.type(screen.getByLabelText("Domain", { exact: true }), domain);
   if (reason !== "") {
-    await user.type(screen.getByLabelText("Why · for you only"), reason);
+    await user.type(reasonField(), reason);
   }
 }
 
@@ -127,13 +143,30 @@ describe("Deny domain", () => {
       "autocomplete",
       "off",
     );
-    expect(screen.getByLabelText("Why · for you only")).toHaveAttribute(
-      "autocomplete",
-      "off",
-    );
+    expect(reasonField()).toHaveAttribute("autocomplete", "off");
     expect(
       screen.getByRole("button", { name: "Deny domain" }),
     ).toBeInTheDocument();
+  });
+
+  it("draws the reason's label with a dot and says a comma (#1639 A9)", async () => {
+    const { user } = await renderDomains();
+    const label = document.querySelector(
+      `label[for="${CSS.escape(reasonField().id)}"]`,
+    );
+    if (!(label instanceof HTMLElement)) throw new TypeError("no label");
+    expect(drawnText(label)).toBe("Why · for you only");
+    expect(within(label).getByText("Why · for you only")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    // The error summary names it the same way.
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    expect(
+      await screen.findByRole("button", {
+        name: "Why, for you only — Say why.",
+      }),
+    ).toBeVisible();
   });
 
   it("posts, so an unhydrated press never puts the reason in a URL (#1313)", async () => {
@@ -197,17 +230,19 @@ describe("Deny domain", () => {
     expect(within(form).getByRole("status")).toHaveTextContent(
       "spam.example denied.",
     );
-    expect(
-      screen.getByText("spam.example denied.", {
-        selector: "[data-part='status-line'] *",
-      }),
-    ).toBeVisible();
+    // Drawn under the form, and heard once, from the region (#1636 A29).
+    expect(statusLine("spam.example denied.")).toBeVisible();
+    expect(statusLine("spam.example denied.")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(deny).toHaveBeenCalledOnce();
     expect(sentBy(deny)).toStrictEqual([
       { domain: "spam.example", reason: "fraud" },
     ]);
     expect(screen.getByLabelText("Domain", { exact: true })).toHaveValue("");
-    expect(screen.getByLabelText("Why · for you only")).toHaveValue("");
+    expect(reasonField()).toHaveValue("");
     expect(screen.queryByText(/New links to it/u)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Deny domain" }),
@@ -232,7 +267,7 @@ describe("Deny domain", () => {
     const { deny, user } = await renderDomains();
     await fillIn(user, "spam.example", "fraud");
     await user.click(screen.getByRole("button", { name: "Deny domain" }));
-    await user.type(screen.getByLabelText("Why · for you only"), "!");
+    await user.type(reasonField(), "!");
 
     expect(screen.queryByText(/New links to it/u)).toBeNull();
     expect(screen.getByRole("button", { name: "Deny domain" })).toBeVisible();
@@ -503,9 +538,17 @@ describe("the list of denied domains", () => {
 
     sent.resolve({ undenied: true });
 
+    // One status on the page, the form's, holds it; the drawn line is
+    // heard from there, once (#1636 A29).
     await waitFor(() => {
-      expect(screen.getAllByText("bit.ly undenied.")).toHaveLength(2);
+      expect(screen.getByRole("status")).toHaveTextContent("bit.ly undenied.");
     });
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(statusLine("bit.ly undenied.")).toBeVisible();
+    expect(statusLine("bit.ly undenied.")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(undeny).toHaveBeenCalledWith({
       data: { domain: "bit.ly", createdAt: DAY - 86_400 },
     });
@@ -526,7 +569,96 @@ describe("the list of denied domains", () => {
     await waitFor(() => {
       expect(heading()).toHaveFocus();
     });
-    expect(screen.getAllByText("spam.example undenied.")).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "spam.example undenied.",
+    );
+  });
+
+  it("names each Undeny's domain in its description (#1636 A28)", async () => {
+    await renderDomains();
+    expect(
+      within(rowAt(0)).getByRole("button", {
+        name: "Undeny",
+        description: "spam.example",
+      }),
+    ).toBeVisible();
+    expect(
+      within(rowAt(1)).getByRole("button", {
+        name: "Undeny",
+        description: "bit.ly",
+      }),
+    ).toBeVisible();
+  });
+
+  it("says an Undeny after a Deny in the one status, not the stale denial (#1636 A29)", async () => {
+    const { user } = await renderDomains();
+    await fillIn(user, "new.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(screen.getByRole("button", { name: "Deny new.example" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "new.example denied.",
+      );
+    });
+
+    await user.click(within(rowAt(1)).getByRole("button", { name: "Undeny" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("bit.ly undenied.");
+    });
+    expect(screen.getByRole("status")).not.toHaveTextContent("new.example");
+  });
+
+  it("says the same Undeny again after a Deny between them", async () => {
+    const { user } = await renderDomains();
+    const undenyShortener = async () => {
+      await user.click(
+        within(rowAt(1)).getByRole("button", { name: "Undeny" }),
+      );
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "bit.ly undenied.",
+        );
+      });
+    };
+    await undenyShortener();
+    await fillIn(user, "bit.ly", "spam");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(screen.getByRole("button", { name: "Deny bit.ly" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("bit.ly denied.");
+    });
+
+    await undenyShortener();
+  });
+
+  it("draws the last outcome for a reader too once the region says something else", async () => {
+    const deny = vi
+      .fn<DenyFn>()
+      .mockResolvedValueOnce({ denied: true })
+      .mockRejectedValueOnce(new Error("down"));
+    const { user } = await renderDomains({ deny });
+    await fillIn(user, "first.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny first.example" }),
+    );
+    await waitFor(() => {
+      expect(statusLine("first.example denied.")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+    });
+    await fillIn(user, "second.example", "fraud");
+    await user.click(screen.getByRole("button", { name: "Deny domain" }));
+    await user.click(
+      screen.getByRole("button", { name: "Deny second.example" }),
+    );
+    await settledTryAgain();
+
+    expect(statusLine("first.example denied.")).not.toHaveAttribute(
+      "aria-hidden",
+    );
   });
 
   it("says on its row when an Undeny fails", async () => {

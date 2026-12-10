@@ -36,9 +36,9 @@ No runs yet
 paragraph
 Untested
 end of paragraph
-button, Wrong?, ミズノ ウエーブライダー #
+button, Wrong? Suggest a correction, ミズノ ウエーブライダー #, has popup dialog
 Wrong?
-end of button, Wrong?, ミズノ ウエーブライダー #
+end of button, Wrong? Suggest a correction, ミズノ ウエーブライダー #, has popup dialog
 link, Edit, ミズノ ウエーブライダー #
 button, Retire, ミズノ ウエーブライダー #
 button, Delete, ミズノ ウエーブライダー #

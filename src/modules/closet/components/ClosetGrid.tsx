@@ -827,6 +827,9 @@ export function ClosetGrid({
               tabIndex={-1}
               className="m-0 font-display text-title"
             >
+              {/* Neither the count nor the empty line said which page this
+                  is (#1635 A39, owner, 2026-12-08). */}
+              <span className="sr-only">Closet, </span>
               {isEmpty ? (
                 <Bracketed>Nothing in here yet</Bracketed>
               ) : (

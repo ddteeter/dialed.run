@@ -13,9 +13,9 @@ No runs yet
 paragraph
 Untested
 end of paragraph
-button, Wrong?, Janji Rover Half-zip
+button, Wrong? Suggest a correction, Janji Rover Half-zip, has popup dialog
 Wrong?
-end of button, Wrong?, Janji Rover Half-zip
+end of button, Wrong? Suggest a correction, Janji Rover Half-zip, has popup dialog
 link, Edit, Janji Rover Half-zip
 button, Retire, Janji Rover Half-zip
 button, Delete, Janji Rover Half-zip

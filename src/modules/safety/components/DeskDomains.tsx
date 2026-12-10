@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../lib/dates";
@@ -8,7 +8,6 @@ import {
   ControlFailureBand,
   DeskForm,
   dotted,
-  FormStatus,
   inFlight,
   Mono,
   PendingLabel,
@@ -24,9 +23,13 @@ import { denyDomainInput } from "../inputs";
 import type { DeniedDomain } from "../rules";
 
 /**
- * The form's labels, which the error summary names each field by.
+ * The form's labels, which the error summary names each field by. The
+ * reason's dot is drawn and said as a comma (#1639 A9).
  */
-const LABELS = { domain: "Domain", reason: "Why · for you only" } as const;
+const LABELS = {
+  domain: "Domain",
+  reason: dotted("Why", "for you only"),
+} as const;
 
 type Deny = (input: {
   data: { domain: string; reason: string; idempotencyKey: string };
@@ -58,7 +61,22 @@ function siteToDeny(values: {
 function DenyDomainForm({
   deny,
   onDenied,
-}: Readonly<{ deny: Deny; onDenied: (site: string) => Promise<void> }>) {
+  said,
+  undenied,
+}: Readonly<{
+  deny: Deny;
+  onDenied: (site: string) => Promise<void>;
+  /**
+  The page's line of what last changed, drawn under the form.
+  */
+  said: string;
+  /**
+   * The last Undeny's sentence, which borrows this form's region, so the
+   * page has one status and it holds the latest outcome (#1636 A29). A new
+   * object each Undeny, so the same sentence twice is said twice.
+   */
+  undenied: Readonly<{ sentence: string }> | undefined;
+}>) {
   const [domain, setDomain] = useState("");
   const [reason, setReason] = useState("");
   const [asked, setAsked] = useState<string | undefined>();
@@ -84,6 +102,10 @@ function DenyDomainForm({
       await onDenied(site);
     },
   });
+  const { announce } = form;
+  useEffect(() => {
+    if (undenied !== undefined) announce(undenied.sentence);
+  }, [announce, undenied]);
   const values = { domain, reason };
   // Only the site asked about is sent, and a site not yet asked about is
   // asked about first. Refused fields are sent too, so the form says why:
@@ -94,7 +116,7 @@ function DenyDomainForm({
     if (site === asked) void form.submit(values);
     else setAsked(site);
   };
-  return (
+  const deskForm = (
     <DeskForm
       // Try again goes the same way: after a Cancel or an edit it asks
       // again, rather than resend what the failed submit held.
@@ -136,7 +158,7 @@ function DenyDomainForm({
       />
       <TextField
         name="reason"
-        label={LABELS.reason}
+        label={<Spoken {...LABELS.reason} />}
         value={reason}
         onChange={(value) => {
           setReason(value);
@@ -153,6 +175,18 @@ function DenyDomainForm({
         </p>
       )}
     </DeskForm>
+  );
+  return (
+    <>
+      {deskForm}
+      <p data-part="status-line" className="m-0">
+        {/* Drawn, and heard from the form's region while it says the same
+            (#1123), so the outcome is heard once (#1636 A29). */}
+        <Mono step="xs" isUnheard={form.status === said}>
+          {said}
+        </Mono>
+      </p>
+    </>
   );
 }
 
@@ -194,17 +228,21 @@ function DomainRow({
     onSuccess: () => onUndenied(row.domain),
   });
   const foot = addedLine(row);
+  // Each Undeny is heard with the domain it frees (#1636 A28), as
+  // GarmentDetail's Edit and Retire are with their garment (#1125).
+  const domainId = useId();
   return (
     <li
       data-part="denied-domain"
       className="flex flex-col gap-1 border-b border-hairline py-3"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-3">
-        <Mono step="sm" className="wrap-anywhere">
+        <Mono id={domainId} step="sm" className="wrap-anywhere">
           {row.domain}
         </Mono>
         <button
           type="button"
+          aria-describedby={domainId}
           {...inFlight(control.pending)}
           onClick={() => {
             void control.run();
@@ -249,7 +287,10 @@ export function DeskDomains({
 }>): JSX.Element {
   const router = useRouter();
   const [said, setSaid] = useState("");
-  const [undenied, setUndenied] = useState("");
+  // Nothing undenied yet, so nothing for the region to say on arrival.
+  const [undenied, setUndenied] = useState<
+    Readonly<{ sentence: string }> | undefined
+  >();
   // Each Undeny's row leaves, so focus goes to the heading: a new key
   // mounts it again, and the ref focuses it as it mounts.
   const [undenies, setUndenies] = useState(0);
@@ -271,11 +312,9 @@ export function DeskDomains({
           await router.invalidate();
           setSaid(`${site} denied.`);
         }}
+        said={said}
+        undenied={undenied}
       />
-      <p data-part="status-line" className="m-0">
-        <Mono step="xs">{said}</Mono>
-      </p>
-      <FormStatus>{undenied}</FormStatus>
       {/* Design 379: DENIED · N over the list, newest first. Muted, as
           Access's "Requests · N" is. */}
       <h2 id="desk-denied" className="m-0">
@@ -297,7 +336,7 @@ export function DeskDomains({
               await router.invalidate();
               const sentence = `${domain} undenied.`;
               setSaid(sentence);
-              setUndenied(sentence);
+              setUndenied({ sentence });
               setUndenies((count) => count + 1);
             }}
           />

@@ -12,6 +12,7 @@ import type {
 import type { QueueRow } from "../../src/modules/safety/review/review";
 import type { PendingTakedownRequest } from "../../src/modules/safety/takedowns/takedown-requests";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * D-117 (R-145 c): a Review row about an intimate image lists the same
@@ -46,9 +47,16 @@ describe("OtherPhotos", () => {
     const block = part("other-photos");
     expect(block).toHaveTextContent(/^Their other photos · 2/u);
     // Inside a row of Review's h2 list: a heading of its own, one down.
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Their other photos · 2" }),
-    ).toBeInTheDocument();
+    // The dot is drawn, a comma said (#1639 A9).
+    const heading = screen.getByRole("heading", {
+      level: 3,
+      name: "Their other photos, 2",
+    });
+    expect(drawnText(heading)).toBe("Their other photos · 2");
+    expect(within(heading).getByText("Their other photos · 2")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     // Each named by its id, so a screen reader does not hear one name twice.
     const links = within(block ?? document.body).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toStrictEqual([
@@ -102,11 +110,13 @@ describe("OtherPhotos", () => {
     expect(part("other-photos")).toHaveTextContent(/^Their other photos · 14/u);
     // Only MATCHING PHOTOS' kicker takes focus by script (round 42 #89).
     expect(
-      screen.getByText(/^Their other photos · 14$/u).parentElement,
+      screen.getByRole("heading", { name: "Their other photos, 14" }),
     ).not.toHaveAttribute("tabindex");
+    // Drawn with its "+" and dot, said without them (#1634 A37, #1639 A9).
     const more = screen.getByRole("link", {
-      name: "+ 12 more · Open @maya_runs in Runners",
+      name: "12 more, Open @maya_runs in Runners",
     });
+    expect(drawnText(more)).toBe("+ 12 more · Open @maya_runs in Runners");
     expect(more).toHaveAttribute(
       "href",
       "/desk/runners?query=maya_runs&filter=all",
