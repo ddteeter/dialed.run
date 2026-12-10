@@ -517,7 +517,6 @@ function HoldAction<
    * What a recording says, when it depends on what the action answered;
    * otherwise `sentences.recorded`.
    */
-  // optional-step -- only a case's end words its recording from the answer
   recordedSaid?: (result: R) => string;
   onRecorded: (result: R) => void;
   onSaid: (sentence: string) => void;

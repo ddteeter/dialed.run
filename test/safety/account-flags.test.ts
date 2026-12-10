@@ -27,7 +27,7 @@ import { removalStatements } from "../../src/modules/safety/rules/contracts";
 import type { ModerationAction } from "../../src/modules/safety/rules/moderation-actions";
 import {
   deskRunners,
-  runnersWhere,
+  runnersAmong,
   type RunnersFilter,
 } from "../../src/modules/safety/runners/runners";
 import { noPurge } from "../purge-spy";
@@ -103,7 +103,7 @@ async function flaggedCount(): Promise<number> {
 async function listed(filter: RunnersFilter["filter"]) {
   const accounts = await listAccounts(core(), {
     query: undefined,
-    only: runnersWhere(filter),
+    among: runnersAmong(filter),
   });
   return deskRunners(core(), accounts, async (chunk) =>
     deletionLinksOf(core(), chunk),

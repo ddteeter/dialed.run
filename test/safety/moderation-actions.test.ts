@@ -70,7 +70,7 @@ import { banUser, unbanUser } from "../../src/modules/safety/runners/bans";
 import {
   deskRunners,
   runnerCounts,
-  runnersWhere,
+  runnersAmong,
   type RunnersFilter,
 } from "../../src/modules/safety/runners/runners";
 import {
@@ -255,7 +255,7 @@ async function deskList(filter: {
 }) {
   const accounts = await listAccounts(core(), {
     query: filter.query,
-    only: runnersWhere(filter.filter),
+    among: runnersAmong(filter.filter),
   });
   return deskRunners(core(), accounts, async (chunk) =>
     deletionLinksOf(core(), chunk),

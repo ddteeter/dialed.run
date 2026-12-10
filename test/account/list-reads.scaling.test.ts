@@ -23,7 +23,7 @@ import { exportData } from "../../src/modules/account/export-build/export";
 import { accessDesk } from "../../src/modules/account/access/invites";
 import {
   deskRunners,
-  runnersWhere,
+  runnersAmong,
 } from "../../src/modules/safety/runners/runners";
 import { cacheKeyFor } from "../../src/modules/weather/store";
 
@@ -92,7 +92,7 @@ The Desk's runner page as its loader reads it: the accounts, their runners' fact
 async function deskPage() {
   const accounts = await listAccounts(core(), {
     query: undefined,
-    only: runnersWhere("all"),
+    among: runnersAmong("all"),
   });
   const [runners, total] = await Promise.all([
     deskRunners(core(), accounts, async (chunk) =>

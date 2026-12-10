@@ -4,9 +4,9 @@
  *
  * **Safety reads only what is safety's.** The accounts come from
  * `modules/account` (`listAccounts`) and the run counts from `modules/runs`
- * (`runCountsOf`); what this adds is the filter, as SQL on the account's
- * id so it narrows before account's `LIMIT`, and each row's reports and
- * state. The route's server function wires the three together, because
+ * (`runCountsOf`); what this adds is the filter, as the rows that name
+ * its accounts, read from the filter's own table and index (#1602), and
+ * each row's reports and state. The route's server function wires the three together, because
  * account reaches `ops`, which reaches safety — an import from here would
  * be a cycle.
  *
@@ -14,9 +14,10 @@
  * number says whether the account itself is the problem, not whether one
  * of their photos was.
  */
-import { and, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import {
   accountDeletions,
@@ -27,7 +28,7 @@ import { readInChunks } from "../../../lib/chunked";
 import { maskedAddress } from "../../email";
 import { runCountsOf } from "../../runs";
 
-import { flaggedAtOf, flaggedWhere } from "./account-flags";
+import { flaggedAmong, flaggedAtOf } from "./account-flags";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
@@ -106,25 +107,43 @@ export interface RunnersFilter {
 const onProfile = eq(reports.subjectType, "profile");
 
 /**
- * D8's filter as a condition on the account's id, for `listAccounts`'
- * `only`: Reported has a report on the profile, Flagged an open flag
- * (`account-flags.ts`), Closed is banned. All is no condition at all.
+ * The rows that name a filter's accounts, as account's `listAccounts` and
+ * `accountCount` take them (`AccountsAmong` in `modules/account`).
  */
-export function runnersWhere(
-  filter: RunnersFilter["filter"],
-): ((userId: SQLWrapper) => SQL) | undefined {
-  return filterSql[filter];
+export interface RunnersAmong {
+  readonly table: SQLiteTable;
+  readonly userId: SQLiteColumn;
+  readonly where: SQL | undefined;
 }
 
-const filterSql: Readonly<
-  Record<RunnersFilter["filter"], ((userId: SQLWrapper) => SQL) | undefined>
+/**
+ * D8's filter as the rows that name its accounts, each read through its
+ * own index (#1602): Reported, the reports on a profile
+ * (`reports_subject`); Closed, the banned profiles
+ * (`user_profiles_banned_at`); Flagged, the removals that flag their
+ * owner (`account-flags.ts`). All is no filter at all.
+ */
+export function runnersAmong(
+  filter: RunnersFilter["filter"],
+): RunnersAmong | undefined {
+  return filterAmong[filter]?.();
+}
+
+const filterAmong: Readonly<
+  Record<RunnersFilter["filter"], (() => RunnersAmong) | undefined>
 > = {
   all: undefined,
-  reported: (userId) =>
-    sql`EXISTS (SELECT 1 FROM ${reports} WHERE ${onProfile} AND ${reports.subjectId} = ${userId})`,
-  flagged: flaggedWhere,
-  closed: (userId) =>
-    sql`EXISTS (SELECT 1 FROM ${userProfiles} WHERE ${userProfiles.userId} = ${userId} AND ${isNotNull(userProfiles.bannedAt)})`,
+  reported: () => ({
+    table: reports,
+    userId: reports.subjectId,
+    where: onProfile,
+  }),
+  flagged: flaggedAmong,
+  closed: () => ({
+    table: userProfiles,
+    userId: userProfiles.userId,
+    where: isNotNull(userProfiles.bannedAt),
+  }),
 };
 
 /**
@@ -136,17 +155,17 @@ export type RunnerCounts = Readonly<Record<RunnersFilter["filter"], number>>;
  * Round 28 #8: every filter link carries its whole-table count, whatever
  * is searched. `countOf` is account's `accountCount`, handed in by the
  * route's server function (an import from here would be a cycle), and each
- * count reads the filter's own condition, so a count and its list cannot
+ * count reads the filter's own rows, so a count and its list cannot
  * disagree.
  */
 export async function runnerCounts(
-  countOf: (only: ((userId: SQLWrapper) => SQL) | undefined) => Promise<number>,
+  countOf: (among: RunnersAmong | undefined) => Promise<number>,
 ): Promise<RunnerCounts> {
   const [all, reported, closed, flagged] = await Promise.all([
-    countOf(filterSql.all),
-    countOf(filterSql.reported),
-    countOf(filterSql.closed),
-    countOf(filterSql.flagged),
+    countOf(runnersAmong("all")),
+    countOf(runnersAmong("reported")),
+    countOf(runnersAmong("closed")),
+    countOf(runnersAmong("flagged")),
   ]);
   return { all, reported, closed, flagged };
 }

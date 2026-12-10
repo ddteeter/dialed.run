@@ -11,11 +11,11 @@ the Desk's runner filters and counts read every account (#1602).
 ## Approach
 
 - **#1604, a kit's purge waits on a photo's hold** (owner, 2026-12-10:
-  "wait"). `purgeHeld`'s batch carries `failsWhileHeld` on a `hidden` hold
+  "wait"). `didPurgeHeld`'s batch carries `failsWhileHeld` on a `hidden` hold
   on a photo of the kit. It checks `hidden` only, never `purging`, so two
   purges cannot wait on each other. A refused purge stays `purging`, and
   the sweep takes it over after the lease, every day until the photo's hold
-  ends. `deleteAfterCase` answers a new outcome, `waiting`. The Desk shows
+  ends. `deleteAfterCase` answers `recorded` with `isWaiting`. The Desk shows
   "Case over. A photo on it is still held, so it is deleted once that hold
   ends." (owner, 2026-12-10).
 - **#1605, no hold over deleted material.** `copyrightHoldWrites` wraps the
@@ -38,10 +38,12 @@ the Desk's runner filters and counts read every account (#1602).
   still fail as before. The retried row carries the new claim, so the old
   dead letter misses.
 - **#1602, filters driven by their own index.** A filter becomes the set of
-  matching ids (`reports_subject`, `user_profiles_banned_at`,
-  `moderation_actions_owner`), joined out to `user` in that order. The page
-  sorts only the matches, and each count counts only them. The
-  unfiltered page and total stay as they are.
+  matching ids (`reports_subject`, `user_profiles_banned_at`), joined out
+  to `user` in that order (`CROSS JOIN`). The page sorts only the
+  matches, and each count counts only them. The unfiltered page and total
+  stay as they are. Flagged reads the removals in `moderation_actions`,
+  and no index narrows that read to the intimate ones. So it grows with
+  removals, not accounts; a watch issue tracks it.
 
 ## Contract touches
 
