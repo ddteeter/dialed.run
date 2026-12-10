@@ -397,8 +397,18 @@
     min-height: 0;
   }
 
+  /* The floor is lifted again on the leaving row, where it outranks
+   * whatever sits in it. The closet's tile is a link, and links wear
+   * `target` (a11y.css: `min-height: 44px`), which ties with `> *` above
+   * and comes later. The collapse stopped at the tap target's floor: four
+   * 44px strips, then gone in one frame (#1736). A row that is leaving
+   * has nothing left to tap. */
   &[data-leaving="true"] {
     grid-template-rows: 0fr;
+
+    > * {
+      min-height: 0;
+    }
   }
 }
 

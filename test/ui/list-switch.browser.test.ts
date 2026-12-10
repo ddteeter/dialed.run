@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import a11yCss from "../../src/ui/a11y.css?raw";
 import motionCss from "../../src/ui/motion.css?raw";
 import { ROW_CLASS, useListMotion } from "../../src/ui/use-list-motion";
 
@@ -19,23 +20,24 @@ import { ROW_CLASS, useListMotion } from "../../src/ui/use-list-motion";
  */
 
 /**
- * `collapsing-row`, from the stylesheet. It is a Tailwind `@utility`,
- * which only the app's build turns into a class; this project has no
- * Tailwind, so the block is lifted out and written as the class it
- * becomes. Nested rules are native CSS in Chromium.
+ * A Tailwind `@utility` out of one of the app's stylesheets, as the class
+ * it becomes. Only the app's build turns a utility into a class, and this
+ * project has no Tailwind, so the block is lifted out and renamed: the
+ * rules under test are the app's own, not a copy. Nested rules are native
+ * CSS in Chromium.
  */
-function collapsingRowCss(): string {
-  const start = motionCss.indexOf("@utility collapsing-row {");
-  const end = motionCss.indexOf("\n}\n", start);
+function utility(stylesheet: string, name: string): string {
+  const start = stylesheet.indexOf(`@utility ${name} {`);
+  const end = stylesheet.indexOf("\n}\n", start);
   expect([start, end].every((index) => index > -1)).toBe(true);
-  return motionCss
-    .slice(start, end + 2)
-    .replace("@utility collapsing-row", ".collapsing-row");
+  const head = `@utility ${name}`;
+  const block = stylesheet.slice(start + head.length, end + 2);
+  return `.${name}${block}`;
 }
 
 /**
- * A tile with the closet tile's shape: a border, then padded content the
- * collapse clips, so a row folds down to its border as the real one does.
+ * A tile with the closet tile's shape: a link's tap target (`target`) with
+ * a border, around content the collapse clips.
  */
 const GRID_CSS = `
 :root { --dur-move: 220ms; --ease-exit: cubic-bezier(0.4, 0, 1, 1); }
@@ -56,6 +58,7 @@ interface Cell {
   Whether anything is animating the cell itself.
   */
   readonly isMoving: boolean;
+  readonly isLeaving: boolean;
 }
 
 /**
@@ -79,7 +82,7 @@ function Grid({ items }: Readonly<{ items: readonly string[] }>) {
         },
         createElement(
           "div",
-          { className: "tile" },
+          { className: "tile target" },
           createElement("span", {}, key),
         ),
       ),
@@ -105,6 +108,8 @@ function paint(): Frame {
       width: Math.round(box.width),
       height: Math.round(box.height),
       isMoving: child.getAnimations().length > 0,
+      isLeaving:
+        child instanceof HTMLElement && child.dataset.leaving === "true",
     };
   });
 }
@@ -145,7 +150,11 @@ async function framesOfSwitch(
 
 const mounted: Root[] = [];
 const style = document.createElement("style");
-style.textContent = GRID_CSS + collapsingRowCss();
+style.textContent = [
+  GRID_CSS,
+  utility(motionCss, "collapsing-row"),
+  utility(a11yCss, "target"),
+].join("\n");
 // `head.append(style)`, spelled this way for the reason
 // `test/lib/zod-jitless.browser.test.ts` gives.
 document.head.replaceChildren(...document.head.childNodes, style);
@@ -207,6 +216,18 @@ describe("a closet group switch, frame by frame (#1736)", () => {
       expect(frames.filter((frame) => addCell(frame).isMoving)).toEqual([]);
     },
   );
+
+  it("folds a leaving tile past its tap target's floor", async () => {
+    // A tile is a link, and a link's `target` holds it at 44px tall. The
+    // collapse stopped there: strips, then gone in one frame.
+    const frames = await framesOfSwitch(["T1", "T2"], ["B1"], 400);
+    const folding = frames.flatMap((frame) =>
+      frame.filter((cell) => cell.key === "T1" && cell.isLeaving),
+    );
+
+    expect(folding.length).toBeGreaterThan(0);
+    expect(Math.min(...folding.map((cell) => cell.height))).toBeLessThan(44);
+  });
 
   it("still moves the tiles that stay", async () => {
     // The other half of the line drawn above: a row is measured and moved
