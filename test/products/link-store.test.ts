@@ -10,11 +10,13 @@ import {
   brandOfDomain,
   dropProductLink,
   isReadsPick,
-  linkRolesOf,
-  MAX_LINKS_PER_PRODUCT,
   pinLinkWhere,
   recordLinkRead,
 } from "../../src/modules/products/links";
+import {
+  linkRolesOf,
+  MAX_LINKS_PER_PRODUCT,
+} from "../../src/modules/products/links/store";
 import {
   createOrGetBrand,
   createOrGetProduct,

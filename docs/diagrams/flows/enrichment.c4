@@ -123,7 +123,7 @@ views {
         **What a runner entered is the floor.** Enrichment fills a field only where nobody else has written it.
       '''
     }
-    // source: src/modules/enrichment/consume.ts extractFrom, fetchAndExtract, takeBrandName, recordLinkRead; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken; src/modules/products/links/store.ts recordLinkRead, followReads
+    // source: src/modules/enrichment/consume.ts extractFrom, fetchAndExtract, takeBrandName, recordLinkRead; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrectedAt, logIfTaken; src/modules/products/links/store.ts recordLinkRead, followReads
     cf.app.enrichment.consumer -> cf.coreDb 'takes the brand\'s name, and records the read on its link' {
       notes '''
         **Guard: only the brand\'s own page renames.** A page on the brand\'s list names the product as the brand does, unless a person corrected the name on the Desk, or another product of the brand has it: that is logged as `name_taken` for a merge.
@@ -195,7 +195,7 @@ views {
     }
     // source: src/modules/enrichment/consume.ts fetchAndExtract, runLadder, extractFrom (the rung update); src/modules/products/apply-extraction.ts applyExtraction
     cf.app.enrichment.consumer -> cf.coreDb 'writes the rung and the specs back: pending to done'
-    // source: src/modules/enrichment/consume.ts extractFrom, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken
+    // source: src/modules/enrichment/consume.ts extractFrom, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrectedAt, logIfTaken
     cf.app.enrichment.consumer -> cf.coreDb 'takes the brand\'s name, when the page is on the brand\'s list' {
       notes '''
         **Guard: the name is free.** The rename lands only while no other product of the brand has the name and no person corrected it on the Desk. A taken name is logged as `name_taken`, with both products, for a merge.

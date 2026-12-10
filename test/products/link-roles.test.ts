@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { isBrandDomain } from "../../src/modules/products/links";
 import {
-  isBrandDomain,
   linkRoles,
   type KnownLink,
-} from "../../src/modules/products/links";
+} from "../../src/modules/products/links/roles";
 
 const BRAND = new Set(["brand.com", "brand.co.uk"]);
 

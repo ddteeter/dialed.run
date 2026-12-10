@@ -208,12 +208,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     owner: "products",
     others: {
       enrichment: {
-        update: [
-          "extractionStatus",
-          "extractionError",
-          "extractionTries",
-          "sourceUrl",
-        ],
+        update: ["extractionStatus", "extractionError", "extractionTries"],
         why: "enrichment's columns of the product (design 260 §5)",
       },
       safety: { update: ["status"], why: statusColumn },

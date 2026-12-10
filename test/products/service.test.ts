@@ -28,7 +28,7 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { addProductLink } from "../../src/modules/products/links";
-import type { MatchModel } from "../../src/modules/products/matching";
+import type { MatchModel } from "../../src/modules/products/matching/decide";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";

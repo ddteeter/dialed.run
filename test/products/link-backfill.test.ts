@@ -10,7 +10,7 @@ import {
 import { env } from "../../src/env";
 import { domainOf } from "../../src/lib/domain";
 import { newUlid } from "../../src/lib/ids";
-import { urlKey } from "../../src/modules/products/links";
+import { urlKey } from "../../src/modules/products/links/url-key";
 
 /**
  * The migration that added `product_links` backfilled it from

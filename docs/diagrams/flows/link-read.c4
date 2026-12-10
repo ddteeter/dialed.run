@@ -205,7 +205,7 @@ views {
         **Not atomic with the step before.** If this write fails, the link and codes stay with the product, and the queue\'s retry matches the page again.
       '''
     }
-    // source: src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrected, logIfTaken; src/modules/enrichment/link-reads/state.ts isWithinDeadline
+    // source: src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrectedAt, logIfTaken; src/modules/enrichment/link-reads/state.ts isWithinDeadline
     cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to the matched product, inside two minutes, when it is the page the product reads' {
       notes '''
         **Guard: the page the product reads, the ledger, and the recorded page,** as for a product a save named.

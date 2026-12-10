@@ -18,13 +18,17 @@ import {
   mapCodes,
   matchPage,
   matchProduct,
+  trustedCodes,
+} from "../../src/modules/products/matching";
+import {
   MAX_CANDIDATES,
   NEAR,
-  trustedCodes,
+} from "../../src/modules/products/matching/score";
+import {
   type MatchFacts,
   type MatchModel,
   type ModelAnswer,
-} from "../../src/modules/products/matching";
+} from "../../src/modules/products/matching/decide";
 import { productOfCodes } from "../../src/modules/products/matching/codes";
 import { nearest, nearness } from "../../src/modules/products/matching/score";
 import {
