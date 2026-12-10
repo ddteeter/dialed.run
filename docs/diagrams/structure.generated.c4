@@ -63,6 +63,7 @@ model {
       terms = module 'account/terms'
       verification = module 'account/verification'
     }
+    api = module 'api'
     auth = module 'auth' {
       expiredRows = module 'auth/expired-rows'
     }

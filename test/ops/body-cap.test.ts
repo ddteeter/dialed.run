@@ -190,8 +190,11 @@ describe("boundedRequest", () => {
 
   it("is what the Worker entry hands the app, before anything reads the body", () => {
     const code = withoutComments(serverSource);
+    // The app's side of dispatchOf (design 346): the request without its
+    // Authorization header. The API's side answers GET alone and never
+    // reads a body.
     const bounded = code.indexOf(
-      "const bounded = await boundedRequest(request);",
+      "const bounded = await boundedRequest(side.request);",
     );
     expect(bounded).toBeGreaterThan(0);
     expect(code.indexOf("startFetch(bounded")).toBeGreaterThan(bounded);

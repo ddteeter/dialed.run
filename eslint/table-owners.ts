@@ -50,6 +50,7 @@ type ColumnOf<N extends TableName> = N extends TableName
  */
 export const AREAS = [
   "account",
+  "api",
   "auth",
   "call",
   "closet",

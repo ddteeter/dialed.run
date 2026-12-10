@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  API_PROBLEMS,
+  apiProblemCodes,
+  apiProblemSchema,
+  problemType,
+} from "../../src/lib/contracts/api-v1/problems";
+import { jsonResponse, problemResponse } from "../../src/modules/api/problems";
+
+/**
+ * The API's errors (design 346): a code table every caller switches on,
+ * each code with its status, Round 70's title and a `type` made from it.
+ */
+describe("the problem codes", () => {
+  it("are the codes design 346 names, each with its status", () => {
+    expect(
+      Object.fromEntries(
+        apiProblemCodes.map((code) => [code, API_PROBLEMS[code].status]),
+      ),
+    ).toStrictEqual({
+      INVALID_REQUEST: 400,
+      INVALID_TOKEN: 401,
+      TOKEN_REVOKED: 401,
+      TOKEN_EXPIRED: 401,
+      ACCOUNT_UNAVAILABLE: 403,
+      NOT_FOUND: 404,
+      METHOD_NOT_ALLOWED: 405,
+      RATE_LIMITED: 429,
+      INTERNAL: 500,
+      UPSTREAM_UNAVAILABLE: 503,
+    });
+    expect(Object.keys(API_PROBLEMS)).toStrictEqual([...apiProblemCodes]);
+  });
+
+  it("carry Round 70's titles, word for word", () => {
+    expect(
+      Object.fromEntries(
+        apiProblemCodes.map((code) => [code, API_PROBLEMS[code].title]),
+      ),
+    ).toStrictEqual({
+      INVALID_REQUEST: "That isn’t a value we can read.",
+      INVALID_TOKEN: "No token, or one we don’t know.",
+      TOKEN_REVOKED: "This token was revoked.",
+      TOKEN_EXPIRED: "This token expired.",
+      ACCOUNT_UNAVAILABLE: "This account is closed.",
+      NOT_FOUND: "Nothing here.",
+      METHOD_NOT_ALLOWED: "This API only reads.",
+      RATE_LIMITED: "Too many requests. Try again in a minute.",
+      INTERNAL: "Something broke on our side.",
+      UPSTREAM_UNAVAILABLE: "Conditions aren’t available right now.",
+    });
+  });
+
+  it("make each type from the code, in kebab case, under the API's origin", () => {
+    expect(problemType("NOT_FOUND")).toBe(
+      "https://api.dialed.run/problems/not-found",
+    );
+    expect(problemType("UPSTREAM_UNAVAILABLE")).toBe(
+      "https://api.dialed.run/problems/upstream-unavailable",
+    );
+    expect(problemType("INTERNAL")).toBe(
+      "https://api.dialed.run/problems/internal",
+    );
+  });
+});
+
+describe("problemResponse", () => {
+  it("answers each code as a problem a caller can parse, never stored", async () => {
+    for (const code of apiProblemCodes) {
+      const response = problemResponse(code);
+      expect(response.status).toBe(API_PROBLEMS[code].status);
+      expect(response.headers.get("content-type")).toBe(
+        "application/problem+json",
+      );
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      const body: unknown = await response.json();
+      expect(apiProblemSchema.parse(body)).toStrictEqual(body);
+      expect(body).toStrictEqual({
+        type: problemType(code),
+        title: API_PROBLEMS[code].title,
+        status: API_PROBLEMS[code].status,
+        code,
+      });
+    }
+  });
+
+  it("adds a detail, issues and headers when given, and cannot be told to cache", async () => {
+    const response = problemResponse("INVALID_REQUEST", {
+      detail: "limit isn’t a value we can read.",
+      issues: [{ path: ["limit"], code: "invalid_type" }],
+      headers: { "retry-after": "60", "cache-control": "public" },
+    });
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("content-type")).toBe(
+      "application/problem+json",
+    );
+    expect(await response.json()).toStrictEqual({
+      type: problemType("INVALID_REQUEST"),
+      title: API_PROBLEMS.INVALID_REQUEST.title,
+      status: 400,
+      code: "INVALID_REQUEST",
+      detail: "limit isn’t a value we can read.",
+      issues: [{ path: ["limit"], code: "invalid_type" }],
+    });
+  });
+
+  it("leaves detail out when it is undefined", async () => {
+    const response = problemResponse("NOT_FOUND", { detail: undefined });
+    expect(Object.keys(await response.json())).not.toContain("detail");
+  });
+});
+
+describe("jsonResponse", () => {
+  it("answers a 200 JSON body, never stored", async () => {
+    const response = jsonResponse({ a: 1 });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    await expect(response.json()).resolves.toStrictEqual({ a: 1 });
+  });
+});
+
+describe("apiProblemSchema", () => {
+  it("drops a member the contract does not name, and refuses an unknown code", () => {
+    const valid = {
+      type: problemType("NOT_FOUND"),
+      title: "Nothing here.",
+      status: 404,
+      code: "NOT_FOUND",
+    };
+    expect(apiProblemSchema.safeParse(valid).success).toBe(true);
+    expect(apiProblemSchema.parse({ ...valid, extra: 1 })).toStrictEqual(valid);
+    expect(apiProblemSchema.safeParse({ ...valid, code: "NOPE" }).success).toBe(
+      false,
+    );
+    expect(
+      apiProblemSchema.parse({
+        ...valid,
+        issues: [{ path: ["a"], code: "x", message: "m" }],
+      }),
+    ).toStrictEqual({ ...valid, issues: [{ path: ["a"], code: "x" }] });
+    expect(
+      apiProblemSchema.safeParse({
+        ...valid,
+        issues: [{ path: [1], code: "x" }],
+      }).success,
+    ).toBe(false);
+  });
+});

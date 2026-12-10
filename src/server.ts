@@ -9,6 +9,8 @@ import {
   defaultStreamHandler,
 } from "@tanstack/react-start/server";
 
+import { env } from "./env";
+import { dispatchOf, OPERATIONS, serveApi } from "./modules/api";
 import { handleQueueBatch, handleScheduled } from "./modules/dispatch";
 import {
   captureException,
@@ -80,6 +82,27 @@ export default {
       // SA-L05: a body is bounded before anything reads it (body-cap.ts).
       const url = new URL(request.url);
       const context = requestContext(url.pathname);
+      // Design 346: the API's host, or `/v1/` on a local origin, is the
+      // read API, without the request's cookies; the app's host is the
+      // app, without its `Authorization`; any other host is refused.
+      const side = dispatchOf(request, env.BETTER_AUTH_URL);
+      if (side.side === "refuse") {
+        return await secureResponse(
+          new Response(undefined, { status: 421 }),
+          context.nonce,
+          context.marker,
+        );
+      }
+      if (side.side === "api") {
+        const api = side.request;
+        const answered = await timeRequest(
+          api,
+          () =>
+            serveApi(api, { operations: OPERATIONS, report: captureException }),
+          timing,
+        );
+        return await secureResponse(answered, context.nonce, context.marker);
+      }
       // A server-function path with no id is answered here: the
       // framework reads that path before any response is built.
       if (isServerFnWithoutId(url)) {
@@ -89,7 +112,7 @@ export default {
           context.marker,
         );
       }
-      const bounded = await boundedRequest(request);
+      const bounded = await boundedRequest(side.request);
       if (bounded instanceof Response) {
         return await secureResponse(bounded, context.nonce, context.marker);
       }

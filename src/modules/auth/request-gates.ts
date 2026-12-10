@@ -15,11 +15,13 @@
  * once per request (#565); the decisions are ./terms-gate's,
  * ./leaving-gate's and ./session-user's, as they were.
  *
- * Outside a TanStack request, a gate reads a valid session and refuses
- * none, but the instance's cookie plugin needs TanStack to write one: a
- * cookie naming a session that is gone throws, and a password change's
- * new session is lost (design 346, for #765). `require-user.ts` is the
- * only caller until #765 settles both.
+ * Outside a TanStack request the gates decide as they do inside one, but
+ * the instance's cookie plugin writes through TanStack and swallows the
+ * failure, so every cookie Better Auth sets is lost: the clearing of one
+ * naming a gone session, a refreshed session's, and a password change's
+ * new session (design 346, for #765). `require-user.ts` is the only
+ * caller until #765 decides from that, and
+ * `test/architecture/request-gates.test.ts` holds it there.
  *
  * Not on auth's `index.ts`, whose parent door is pinned: a server
  * function reaches these through `require-user.ts`'s names, which are.

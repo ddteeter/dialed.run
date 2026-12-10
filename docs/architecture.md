@@ -267,8 +267,16 @@ real — delete the row — rather than waiting out a token's expiry.
 **One mechanism for both surfaces.** A route loader and a server function are
 both just requests carrying that cookie, and server functions are RPC to the
 same origin, so the cookie rides along with no extra work. That is why a
-single session lookup serves the UI and the "API" — there is no second
-credential and no bearer-token path.
+single session lookup serves the UI and its server functions.
+
+**A second host, kept apart (design 346).** `api.dialed.run` serves the read
+API's `GET /v1/…` (`modules/api`). `server.ts` asks `dispatchOf` which side a
+request is for before anything else: the API's host goes to `serveApi` without
+its `Cookie` header, the app's host goes to TanStack Start without its
+`Authorization` header, and any other host is a 421. So the session cookie is
+read on the app's host alone, and a read token (from design 346's PR 4) on the
+API's alone. On a local `http` origin the API is mounted under `/v1/` on the
+app's host instead, for dev and e2e.
 
 Four entry points, all in `modules/auth`, differing only in what they do when
 there is no session:
@@ -727,6 +735,6 @@ now — `RunSource`, `WeatherProvider`, and the nullable recommender-ready
 columns (`effort`, `thermal_level`, garment attributes, `est_temp_*`) are the
 only seams built ahead of need, deliberately.
 
-**Designed, post-launch**: the personal read API (bearer tokens, read-only,
-`api.dialed.run/v1`) for the owner's blog — `docs/designs/130-read-api.md`, built
-after the friends stage (R-126).
+**Being built**: the personal read API (read-only tokens, `api.dialed.run/v1`)
+for the owner's blog — `docs/designs/130-read-api.md`, built as the first
+slice of the iOS API by `docs/designs/346-read-api-first-slice.md` (#438).
