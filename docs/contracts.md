@@ -196,9 +196,11 @@ brand_id           text FK -> brands
 name               text          -- model name ("Rover Half-Zip")
 normalized_name    text          -- UNIQUE(brand_id, normalized_name);
                                  -- create-if-missing dedup key (D-30)
-source_url         text          -- NULLABLE; first pasted product URL;
-                                 -- cleared when its read lands on a denied
-                                 -- site (R-176), so the next paste fills it
+source_url         text          -- NULLABLE; the page the product reads:
+                                 -- its links' `reads` pick (design 364 §2),
+                                 -- kept in step by every link write. A
+                                 -- copy, read by enrichment; the links are
+                                 -- the truth (contract step: a later wave)
 category_hint      text          -- NULLABLE garment category enum value
 type               text          -- NULLABLE garment type; the source of
                                  -- wardrobe_items.type, filled by enrichment
@@ -235,6 +237,58 @@ brand+name gets the existing row. Garments inherit product attributes as
 defaults where their own columns are NULL (application logic, not triggers).
 Social-proof counts ("worn by N runners") derive **only from shared (`runners`)
 outfit_entries** — never from closet linkage (D-29).
+
+### product_links, product_codes, brand_domains, product_match_decisions (design 364)
+
+```
+product_links            -- every page a product is known by
+  id            text PK
+  product_id    text FK -> products
+  url           text     -- as productLinkSchema stores it
+  url_key       text     -- UNIQUE(product_id, url_key): host without www,
+                         -- path without a trailing slash, no query
+  domain        text
+  first_seen_at int
+  last_read_at  int      -- NULLABLE; the last read of this page
+  read_ok       int      -- NULLABLE 0/1; whether that read gave a page
+  availability  text     -- NULLABLE enum: in_stock | out_of_stock, from
+                         -- the page's offers at that read
+  pinned_at     int      -- NULLABLE; a Desk link correction pins it
+
+product_codes            -- PK(brand_id, kind, code); the first product keeps it
+  brand_id   text FK -> brands
+  kind       text      -- enum: gtin | mpn | sku | group
+  code       text
+  product_id text FK -> products
+
+brand_domains            -- a brand's own sites; subdomains are the brand's
+  domain     text PK
+  brand_id   text FK -> brands
+  added_by   text      -- 'seed' or the Desk user who added it
+  created_at int
+
+product_match_decisions  -- one row per match decision (§7); no user id
+  id, created_at, brand_id
+  path        text     -- enum: read | save
+  facts       text     -- JSON: what came in
+  candidates  text     -- JSON: [{ id, name, score? }]
+  rule        text     -- enum: code | exact | far | model | fallback |
+                       -- name_taken (a brand's page named a product as
+                       -- another of the brand is named; for #392)
+  model, probability, threshold, tokens, error   -- NULLABLE; rule 4 only
+  product_id  text     -- NULLABLE; matched or made; null on a read that
+                       -- matched nothing
+```
+
+Rules (design 364): a product's links have two jobs, derived at the time
+of asking and never stored (`linkRoles`). `reads` is the pinned link, then
+a brand link not known to fail, then a retailer's link read OK, then the
+oldest. `shows` is the pinned link, then a brand link read OK and in stock,
+then a retailer's likewise, then a brand link, then the oldest. A finished
+read is applied to a product only from its `reads` page. A code is
+trusted when it is a GTIN, from any page, or a style number (mpn, sku,
+group) from the brand's own page. A read never creates a brand. All four
+tables are shop data with no user id, and are KEPT (owner, call 3).
 
 ### product_snapshots (retention — lane 107)
 
@@ -681,6 +735,10 @@ export const extractedProductSchema = z.object({
   windResistant: z.boolean().optional(),
   waterResistant: z.boolean().optional(),
   imageUrl: z.string().url().optional(),
+  // design 364 §4: the page's GTINs and style numbers, at most 100
+  codes: z.array(productCodeSchema).max(MAX_PRODUCT_CODES).optional(),
+  // what the page's offers said at this read (linkRoles' "in stock")
+  availability: z.enum(LINK_AVAILABILITIES).optional(),
   extras: z.record(z.string(), z.unknown()).optional(), // preserved verbatim in products.extracted
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;

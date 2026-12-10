@@ -273,3 +273,72 @@ report's pairs.
 ## Open questions
 
 None.
+
+## Built: PR 1 (#1678), where it diverged from the plan
+
+**Links and their two jobs (§2, §3).**
+
+- **A finished read is applied only from the product's `reads` page**
+  (`isReadsPick`). A retailer's read never overwrites what the brand's own
+  page said; the save asks for the product's own read instead.
+- **`reads` takes a brand link not known to fail**, whether never read or
+  last read OK, ahead of a retailer's link read OK. This is a guess against
+  §3, approved by the coordinator: under the table as written, an unread
+  brand link could never become the pick, so §3's re-read had no path.
+  `shows` still needs a brand link read OK.
+- **`source_url` stays on the pick** and moves as a brand link arrives.
+  F's spec source (`getProductForDetail`) is the newest snapshot a rung
+  read, so between the save and the brand page's read, F still names the
+  retailer whose facts it shows (the coordinator's condition).
+- **The re-read is `requestReread`.** A save naming a page the product has
+  never read claims a `done` product back to `pending` once, while that
+  link has no read. It counts against the hour's fetch and model limits,
+  not the runner's. A failed fetch records `read_ok` false, and the pick
+  moves back.
+- **A brand's list covers its subdomains.** `brandOfDomain` takes the
+  nearest listed domain, so `eu.brand.com` is the brand's.
+- **Availability** comes from the JSON-LD and Shopify offers and is
+  recorded on the link each read came from. `shows`' "in stock" means
+  "not out of stock".
+- **A denied landing drops that one link**, sets the status to `none`,
+  and the pick moves to the next link.
+- **Link writes take a `ProductRef`** (`{ id, brandId }`): every write
+  recomputes the pick and keeps `source_url` in step.
+- **A Desk link correction pins its link**, as a guess the coordinator
+  approved. The pin goes in the same batch as the value, under the
+  correction's `stillWaited` condition; the newest pin wins, and a pin is
+  kept past the link cap. Removing a pin today takes another correction.
+
+**Matching (§5, §6).**
+
+- **A read never creates a brand.** `matchPage` takes the brand from the
+  landed page's domain on a brand's list, or else from an existing brand
+  of the page's name.
+- **A save that creates** does so under the cleaned name (`resolveProduct`),
+  and maps no codes, because a save carries none.
+- **The brand's own page names the product** (`takeBrandName`, §3) unless
+  a person corrected the name on the Desk. When another product of the
+  brand already has that name, nothing is renamed, and a
+  `product_match_decisions` row with the rule `name_taken` records both
+  ids for #392 (the coordinator's ruling).
+- **`cleanName` keeps a gender that leads as its own segment**, in front:
+  "Men's | ASICS Novablast 3" becomes "Men's Novablast 3". The eval found
+  Fleet Feet's titles cut down to "Men's".
+- **The Open Graph rung gives way to the page's `<title>`** when the
+  `og:title` shares no word with it or with the address. Running
+  Warehouse's `og:title` is "Contact us via LiveChat!" on every product
+  page. A deploy step lists rows already named that way
+  (`docs/launch/deployment-plan/364-product-links.md`).
+- **The name guide adds "Keep a gender word"**, after the re-score found
+  "Men's" dropped.
+- **An edition or print is the same product** as the plain one, like a
+  colourway (owner, 2026-12-10). The eval's labels follow this ruling.
+
+**Shape.**
+
+- `products/links/` and `products/matching/` are sub-modules.
+- The products parent door is pinned at 15 in
+  `test/architecture/module-shape.json`, which records the first split.
+- Seven fallow grants (owner, 2026-12-10) cover reads that match feed,
+  runs, onboarding, safety and invites reads in drizzle's query shape only.
+  The PR body lists them.
