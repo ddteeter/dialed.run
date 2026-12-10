@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   cronCheckpoints,
@@ -92,6 +92,19 @@ function silenceWarn() {
 function mockFetchJson(body: unknown) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(body));
 }
+
+/**
+ * Each test's clock stands still at the moment it starts. A window opens
+ * on the hour (`startedForWindowAge`), so its age is whole hours plus the
+ * minutes past this one; a test that read the clock before 06:00 and a
+ * cron that read it after saw a window five hours old become six, and
+ * the give-up counted one try for it instead of five (a Stryker dry run
+ * failed exactly so, at 06:00:00 UTC). A test that moves the clock
+ * itself still does, over this.
+ */
+beforeEach(() => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.now());
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
