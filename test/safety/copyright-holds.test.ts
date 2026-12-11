@@ -1697,6 +1697,20 @@ describe("a purge while another hold on its kit is hidden (#1604)", () => {
     expect(await holdStatus(posting.entryId)).toBe("purged");
   });
 
+  it("lets a purge's batch fail for any other reason, and leaves it purging", async () => {
+    const posting = await posted();
+    await takeDown("entry", posting.entryId);
+    const kitHold = await inCourt(posting.entryId);
+    const broken = racedBy(() => Promise.reject(new Error("D1 is down")));
+
+    await expect(
+      deleteAfterCase(broken, "op", kitHold.id, 5000, quiet),
+    ).rejects.toThrow(/^D1 is down$/u);
+
+    expect(await holdStatus(posting.entryId)).toBe("purging");
+    expect(await entryStatus(posting.entryId)).toBe("removed");
+  });
+
   it("does not wait on a photo's hold already purging", async () => {
     const { entryId, photoId, kitHold } = await kitAndPhotoHeld();
     await core()

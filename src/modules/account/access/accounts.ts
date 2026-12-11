@@ -74,9 +74,7 @@ The distinct accounts a filter names, as a table to read them from.
 */
 function matched(db: Db, among: NamingRows) {
   return db
-    .selectDistinct({
-      userId: sql<string>`${among.userId}`.as("matched_user_id"),
-    })
+    .selectDistinct({ userId: among.userId })
     .from(among.table)
     .where(among.where)
     .as("matched");
@@ -136,10 +134,12 @@ export async function accountCount(
 ): Promise<number> {
   if (among === undefined) return db.$count(user);
   const accounts = matched(db, among);
-  const [row] = await db
+  const rows = await db
     .select({ accounts: count() })
     .from(accounts)
     .crossJoin(user)
     .where(eq(user.id, accounts.userId));
-  return row?.accounts ?? 0;
+  // A count is one row; the sum reads it with no fallback for a row that
+  // cannot be missing.
+  return rows.reduce((total, row) => total + row.accounts, 0);
 }

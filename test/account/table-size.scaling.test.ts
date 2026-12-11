@@ -1,3 +1,4 @@
+import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -6,6 +7,7 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { profileReportReasons } from "../../src/lib/contracts/report-reasons";
+import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   ACCOUNTS_PAGE,
@@ -153,6 +155,72 @@ describe("the Desk's runner filters beside a thousand accounts (#1602)", () => {
         count: 1,
       });
       expectUnmoved(measured);
+    },
+  );
+});
+
+/**
+ * Each query a read sends, in order, as the D1 client logged it.
+ */
+function recordingDb() {
+  const seen: { sql: string; params: unknown[] }[] = [];
+  const client = drizzle(env.DIALED_CORE, {
+    logger: {
+      logQuery(sql, params) {
+        seen.push({ sql, params });
+      },
+    },
+  });
+  return { client, seen };
+}
+
+/**
+ * The first steps of a query's plan: the filter's rows, then the account
+ * each names.
+ */
+async function leadOf(query: {
+  sql: string;
+  params: unknown[];
+}): Promise<string[]> {
+  const plan = await env.DIALED_CORE.prepare(`EXPLAIN QUERY PLAN ${query.sql}`)
+    .bind(...query.params)
+    .all<{ detail: string }>();
+  return plan.results.map((row) => row.detail).slice(0, 4);
+}
+
+describe("the Desk's runner filters, as planned (#1602)", () => {
+  it.each([
+    [
+      "reported",
+      "SEARCH reports USING COVERING INDEX reports_subject (subject_type=?)",
+    ],
+    [
+      "closed",
+      "SEARCH user_profiles USING INDEX user_profiles_banned_at (banned_at>?)",
+    ],
+  ] as const)(
+    "%s: its page and its count read the filter's rows first, then each account by its key",
+    async (filter, itsIndex) => {
+      const { client, seen } = recordingDb();
+      const among = runnersAmong(filter);
+
+      await listAccounts(client, { among });
+      await accountCount(client, among);
+
+      const [page, counted] = seen;
+      expect(seen).toHaveLength(2);
+      expect(await leadOf(page ?? { sql: "", params: [] })).toStrictEqual([
+        "CO-ROUTINE matched",
+        itsIndex,
+        "SCAN matched",
+        "SEARCH user USING INDEX sqlite_autoindex_user_1 (id=?)",
+      ]);
+      expect(await leadOf(counted ?? { sql: "", params: [] })).toStrictEqual([
+        "CO-ROUTINE matched",
+        itsIndex,
+        "SCAN matched",
+        "SEARCH user USING COVERING INDEX sqlite_autoindex_user_1 (id=?)",
+      ]);
     },
   );
 });

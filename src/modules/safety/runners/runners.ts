@@ -151,7 +151,8 @@ export async function runnerCounts(
   countOf: (among: NamingRows | undefined) => Promise<number>,
 ): Promise<RunnerCounts> {
   const [all, reported, closed, flagged] = await Promise.all([
-    countOf(runnersAmong("all")),
+    // All is no filter at all.
+    countOf(undefined),
     countOf(runnersAmong("reported")),
     countOf(runnersAmong("closed")),
     countOf(runnersAmong("flagged")),

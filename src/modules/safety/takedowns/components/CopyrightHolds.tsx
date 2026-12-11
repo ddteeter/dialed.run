@@ -203,7 +203,7 @@ function caseOverSaid(
   result: CaseOverOutcome,
   subject: CopyrightHoldSummary["subjectType"],
 ): string {
-  return result.outcome === "recorded" && result.isWaiting
+  return result.isWaiting === true
     ? deleteWaiting(subject)
     : sentences.recorded;
 }
@@ -453,7 +453,6 @@ function CaseOver({
         label={end.yes}
         sentences={sentences}
         act={acts[asking]}
-        recordedSaid={(result) => caseOverSaid(sentences, result, subject)}
         onRecorded={(result) => {
           onSettled(caseOverSaid(sentences, result, subject));
         }}
@@ -499,7 +498,6 @@ function HoldAction<
   label,
   sentences,
   act,
-  recordedSaid,
   onRecorded,
   onSaid,
   fields,
@@ -510,11 +508,6 @@ function HoldAction<
   label: string;
   sentences: Readonly<Record<K | "recorded", string>>;
   act: HoldAct<R, V>;
-  /**
-   * What a recording says, when it depends on what the action answered;
-   * otherwise `sentences.recorded`.
-   */
-  recordedSaid?: (result: R) => string;
   onRecorded: (result: R) => void;
   onSaid: (sentence: string) => void;
   fields?: (
@@ -522,13 +515,11 @@ function HoldAction<
   ) => ReactNode;
   also?: ReactNode;
 }>): JSX.Element {
-  const said = (result: R): string =>
-    recordedSaid?.(result) ?? sentences.recorded;
   const form = useFormSubmit({
     carry: "page",
     schema,
     action: (submitted: V) => act({ data: submitted }),
-    successMessage: said,
+    successMessage: sentences.recorded,
     refusal: {
       matches: (result: R) => result.outcome !== "recorded",
       answer: (result: R) => {
@@ -536,7 +527,7 @@ function HoldAction<
       },
     },
     onSuccess: (result: R) => {
-      onSaid(said(result));
+      onSaid(sentences.recorded);
       onRecorded(result);
     },
   });

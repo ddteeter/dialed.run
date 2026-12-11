@@ -349,7 +349,7 @@ async function preservation(
 
 /**
  * How a take-down goes: its statements for the batch, given the audit
- * row's id, and whether the bytes stay. `undefined` for a repeat.
+ * row's id, and whether the bytes stay.
  */
 interface TakeDownPlan {
   readonly keepsBytes: boolean;
@@ -367,10 +367,9 @@ async function takeDownPlanOf(
   db: Db,
   input: ModerateInput,
   target: Target,
-): Promise<TakeDownPlan | undefined> {
+): Promise<TakeDownPlan> {
   const hold = await takeDownHoldOf(db, input, target);
-  // A repeat answers nothing, and so does a kind this does not know.
-  switch (hold?.kind) {
+  switch (hold.kind) {
     case "none": {
       return {
         keepsBytes: false,
@@ -385,7 +384,6 @@ async function takeDownPlanOf(
       return { keepsBytes: true, statements: hold.statements };
     }
   }
-  return undefined;
 }
 
 /**
@@ -506,7 +504,6 @@ export async function moderateContent(
       : "not_found";
   }
   const plan = await takeDownPlanOf(db, input, target);
-  if (plan === undefined) return "already_removed";
   const outcome = await landTakeDown(db, input, target, plan, report, () =>
     keptAfterAll(db, input, target, report),
   );
@@ -528,9 +525,7 @@ async function keptAfterAll(
   report: Report,
 ): Promise<ModerateOutcome> {
   const replanned = await takeDownPlanOf(db, input, target);
-  return replanned === undefined
-    ? "already_removed"
-    : landTakeDown(db, input, target, replanned, report, rethrow);
+  return landTakeDown(db, input, target, replanned, report, rethrow);
 }
 
 /**

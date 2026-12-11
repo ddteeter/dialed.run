@@ -212,14 +212,13 @@ export const LIVE_HOLD = ["hidden", "purging"] as const;
 /**
  * How a takedown goes, as the holds see it (D-130; owner, 2026-11-21):
  *
- * - nothing, for a repeat — a copyright takedown of what a live hold
- *   already holds, or a take-down of a held subject already taken down
- *   (`held_take_downs` names it);
  * - `keep` — the bytes stay, and its statements say how: a copyright
  *   takedown writes the hold and the hide, for 30 days; a Remove or a
  *   removal request's takedown of material a live hold keeps writes its
  *   own `held_take_downs` row (`takenDownWrite`), hides the subject, and
- *   settles its open Review rows, a kit's photos' too, by the moderator;
+ *   settles its open Review rows, a kit's photos' too, by the moderator.
+ *   A repeat is not read for here: its batch's guards find it and roll
+ *   it back (`copyrightHoldWrites`, `takenDownWrite`);
  * - `none` — nothing held it at the read, so the caller deletes it, with
  *   `whileNotKept` in the delete's batch: a statement that fails the
  *   batch if a hold keeping the material opened since (#1205), as the
@@ -253,10 +252,9 @@ export async function takeDownHoldOf(
   db: Db,
   input: TakeDownRequest,
   target: { readonly ownerId: string; readonly entryId: string },
-): Promise<TakeDownHold | undefined> {
+): Promise<TakeDownHold> {
   const subject = { ...input, entryId: target.entryId };
   if (isCopyrightTakedown(input.action, input.reason)) {
-    if (await isCopyrightHeld(db, input.subjectType, input.subjectId)) return;
     return {
       kind: "keep",
       statements: (moderationActionId) =>
@@ -276,7 +274,6 @@ export async function takeDownHoldOf(
       whileNotKept: [failsWhileHeld(db, covering(subject))],
     };
   }
-  if (await wasTakenDownHeld(db, subject)) return;
   return {
     kind: "keep",
     statements: (actionId) => [
@@ -330,29 +327,6 @@ export async function sweepClaims(
   await forgetGoneTakeDowns(db);
   const purges = await claimDuePurges(db, now);
   return { purges, takenDown: await takenDownSubjectsDue(db) };
-}
-
-/**
- * Whether a live hold already covers this subject, so a second takedown
- * answers "already removed" (`copyright_holds_live_subject`).
- */
-async function isCopyrightHeld(
-  db: Db,
-  subjectType: HeldSubjectType,
-  subjectId: string,
-): Promise<boolean> {
-  const rows = await db
-    .select({ id: copyrightHolds.id })
-    .from(copyrightHolds)
-    .where(
-      and(
-        eq(copyrightHolds.subjectType, subjectType),
-        eq(copyrightHolds.subjectId, subjectId),
-        inArray(copyrightHolds.status, [...LIVE_HOLD]),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
 }
 
 /**
@@ -410,37 +384,19 @@ async function isKept(db: Db, subject: KeptSubject): Promise<boolean> {
 }
 
 /**
- * Whether this very subject was already taken down while held, so a
- * second take-down of it answers "already removed". A take-down of a kit
- * whose photo was taken down, or of a photo on a kit taken down, is not a
- * repeat: it records its own action and its own row.
- */
-async function wasTakenDownHeld(
-  db: Db,
-  subject: KeptSubject,
-): Promise<boolean> {
-  const taken = await db.$count(
-    heldTakeDowns,
-    and(
-      eq(heldTakeDowns.subjectType, subject.subjectType),
-      eq(heldTakeDowns.subjectId, subject.subjectId),
-    ),
-  );
-  return taken > 0;
-}
-
-/**
  * A take-down of held material, for its batch (owner, 2026-11-21): its
  * own `held_take_downs` row, whatever the holds are by the time the batch
  * lands. No hold's end gives the subject back, and the sweep deletes it
  * once no live hold keeps its kit (`takenDownSubjectsDue`) — the next
  * sweep, for a take-down that landed after the last hold ended.
  *
- * Only while no row names the subject yet, and guarded (#1606): two
- * decisions of one held subject both read `wasTakenDownHeld` before
- * either writes, and a batch is one write transaction, so the second
- * inserts nothing and its whole batch — audit row and notices with it —
- * rolls back. The caller answers `already_removed`.
+ * Only while no row names the subject yet, and guarded (#1606): a
+ * second take-down of this very subject, whenever it was decided, inserts
+ * nothing, and a batch is one write transaction, so its whole batch —
+ * audit row and notices with it — rolls back. The caller answers
+ * `already_removed`. A take-down of a kit whose photo was taken down, or
+ * of a photo on a kit taken down, is not a repeat: it records its own
+ * action and its own row.
  * `held_take_downs_subject` keys the check.
  */
 function takenDownWrite(
@@ -813,10 +769,13 @@ interface NotHeld {
 
 /**
  * What "Case over" answers. `isWaiting`: the case is over, but its delete
- * waits on another hold on the kit (#1604) — never for a restore.
+ * waits on another hold on the kit (#1604) — never for a restore. An
+ * answer that recorded nothing carries none, so a reader asks
+ * `isWaiting` alone.
  */
 export type CaseOverOutcome =
-  NotHeld | { readonly outcome: "recorded"; readonly isWaiting: boolean };
+  | (NotHeld & { readonly isWaiting?: never })
+  | { readonly outcome: "recorded"; readonly isWaiting: boolean };
 
 /**
  * A hold the litigation hold still keeps (D-146): hidden, with a court
