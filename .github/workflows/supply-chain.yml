@@ -49,7 +49,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -88,7 +88,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -144,7 +144,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -169,7 +169,7 @@ jobs:
           fi
 
       - if: steps.touched.outputs.run == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true

@@ -47,7 +47,7 @@ jobs:
       reviewed: ${{ steps.diff.outputs.reviewed }}
       comment: ${{ steps.screen.outputs.comment }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: block
           disable-sudo: true
@@ -154,7 +154,7 @@ jobs:
       # `show_full_output` stays off: these logs are public.
       - id: claude
         if: steps.diff.outputs.reviewed == 'true'
-        uses: anthropics/claude-code-action@v1.0.292
+        uses: anthropics/claude-code-action@v1.0.294
         env:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
         with:
@@ -273,7 +273,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
