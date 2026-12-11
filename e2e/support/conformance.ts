@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-import type { Page } from "@playwright/test";
+import type { ConsoleMessage, Page, Route } from "@playwright/test";
 
 /**
  * Composition conformance: does the built screen match the board?
@@ -366,6 +366,69 @@ export async function fillsOf(
 }
 
 /**
+ * What a board fetches from a CDN as it boots: `support.js` loads React
+ * and ReactDOM from unpkg on every page (and Babel, for a board that
+ * imports JSX), pinned to a version and to its SRI hash (#1769).
+ */
+const BOARD_CDN = "https://unpkg.com/**";
+
+/**
+ * Where the first fetch of each of those files is kept, for every later
+ * board in this run and the next. A Playwright context starts with an
+ * empty HTTP cache, so without this every conformance test fetched React
+ * from unpkg again, and a slow or refused answer on a CI runner left the
+ * board without React and the test waiting out its 30 s (#1769). The
+ * browser still checks each file against the board's SRI hash, so a
+ * kept file that is not the pinned one fails the load, not the reading.
+ */
+const BOARD_CDN_CACHE = "node_modules/.cache/board-cdn";
+
+/**
+ * The longest one fetch from the CDN may take before the board is given
+ * up on. Locally it answers in ~150 ms.
+ */
+const BOARD_CDN_FETCH_MS = 10_000;
+
+/**
+ * The longest a board may take to draw its first frame once loaded. A
+ * board boots in ~250 ms locally with React already kept (`goto` to first
+ * frame), and Chromium on a loaded runner is several times slower, not a
+ * hundred: well past that is a board that will never boot, and failing it
+ * at 15 s leaves the test the rest of its 30 to report why.
+ */
+const BOARD_BOOT_MS = 15_000;
+
+/**
+ * Answers a board's CDN request from the kept copy, fetching and keeping
+ * it on the first ask. Only a 200 is kept; anything else passes through
+ * as it came, and the board's own load fails on it.
+ */
+async function serveBoardCdn(route: Route): Promise<void> {
+  const url = route.request().url();
+  const kept = `${BOARD_CDN_CACHE}/${encodeURIComponent(url)}`;
+  if (existsSync(kept)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      // The board loads each file `crossorigin` with an SRI hash, which
+      // needs CORS, as unpkg itself answers.
+      headers: { "access-control-allow-origin": "*" },
+      body: readFileSync(kept),
+    });
+    return;
+  }
+  const response = await route.fetch({
+    timeout: BOARD_CDN_FETCH_MS,
+    maxRetries: 2,
+  });
+  if (response.status() === 200) {
+    mkdirSync(BOARD_CDN_CACHE, { recursive: true });
+    writeFileSync(kept, await response.body());
+  }
+  await route.fulfill({ response });
+}
+
+/**
  * Opens an artboard with the app's fonts, at the device width.
  *
  * **The fonts are the subtle part.** The boards `<link>` Google Fonts and
@@ -390,6 +453,10 @@ export async function fillsOf(
  * caller's frame is there.
  * The fonts are checked only after that: before the frames exist there
  * is no text asking for a face, so the status reads `loaded` at once.
+ *
+ * **React comes from the run's own copy** (#1769): the CDN files a board
+ * boots on are fetched once and kept (`serveBoardCdn`), and the frames get
+ * `BOARD_BOOT_MS`, with the board's own error if it gave one.
  */
 export async function openBoard(
   page: Page,
@@ -397,24 +464,27 @@ export async function openBoard(
   appOrigin: string,
 ): Promise<void> {
   await page.setViewportSize({ width: 1600, height: 1200 });
-  // `.href` straight from the URL: `BOARDS` is already a `file:` URL, so
-  // routing through `pathToFileURL(…pathname)` encodes the space in
-  // "Product Screens.dc.html" a second time and asks for `%2520`.
-  await page.goto(new URL(board, BOARDS).href);
-  // `split`/`join` rather than `replaceAll`: a non-literal replacement is
-  // a lint error, because `$&` and its siblings are special inside a
-  // replacement string and `appOrigin` is a URL that could carry one.
-  const faces = readFileSync(
-    new URL("../../src/ui/fonts.css", import.meta.url),
-    "utf8",
-  )
-    .split('url("/fonts/')
-    .join(`url("${appOrigin}/fonts/`);
-  await page.addStyleTag({ content: faces });
-  await page
-    .locator("#dc-root [data-screen-label]")
-    .first()
-    .waitFor({ state: "attached" });
+  await page.route(BOARD_CDN, serveBoardCdn);
+  const failures: string[] = [];
+  const onConsole = (message: ConsoleMessage): void => {
+    if (message.type() === "error" && message.text().startsWith("[dc]")) {
+      failures.push(message.text());
+    }
+  };
+  page.on("console", onConsole);
+  try {
+    // `.href` straight from the URL: `BOARDS` is already a `file:` URL, so
+    // routing through `pathToFileURL(…pathname)` encodes the space in
+    // "Product Screens.dc.html" a second time and asks for `%2520`.
+    await page.goto(new URL(board, BOARDS).href);
+    await addAppFaces(page, appOrigin);
+    await framesDrawn(page, board, failures);
+  } finally {
+    page.off("console", onConsole);
+    // The app this page goes on to load is not the board's, and a route
+    // makes Playwright intercept every request the page sends.
+    await page.unroute(BOARD_CDN, serveBoardCdn);
+  }
   // Not `page.evaluate(() => document.fonts.ready)`:
   // `unicorn/isolated-functions` rejects a callback that reaches
   // `document`, because the callback runs in the browser where this
@@ -425,6 +495,48 @@ export async function openBoard(
   await page.waitForFunction(
     "document.body.offsetHeight >= 0 && document.fonts.status === 'loaded'",
   );
+}
+
+/**
+ * The app's own faces on the board, from the app's origin (above).
+ */
+async function addAppFaces(page: Page, appOrigin: string): Promise<void> {
+  // `split`/`join` rather than `replaceAll`: a non-literal replacement is
+  // a lint error, because `$&` and its siblings are special inside a
+  // replacement string and `appOrigin` is a URL that could carry one.
+  const faces = readFileSync(
+    new URL("../../src/ui/fonts.css", import.meta.url),
+    "utf8",
+  )
+    .split('url("/fonts/')
+    .join(`url("${appOrigin}/fonts/`);
+  await page.addStyleTag({ content: faces });
+}
+
+/**
+ * Waits for the board's first frame inside `#dc-root` (above), for at most
+ * `BOARD_BOOT_MS`, and says why when it does not come: the board's own
+ * `[dc]` console error (React that never arrived, a boot that threw) is
+ * the reason a frame never attached, so the failure carries it.
+ */
+async function framesDrawn(
+  page: Page,
+  board: string,
+  failures: readonly string[],
+): Promise<void> {
+  try {
+    await page
+      .locator("#dc-root [data-screen-label]")
+      .first()
+      .waitFor({ state: "attached", timeout: BOARD_BOOT_MS });
+  } catch (error) {
+    const why =
+      failures.length === 0 ? "" : ` The board said: ${failures.join(" | ")}`;
+    throw new Error(
+      `${board} drew no frame within ${String(BOARD_BOOT_MS)} ms (#1769).${why}`,
+      { cause: error },
+    );
+  }
 }
 
 /**
