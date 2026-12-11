@@ -352,7 +352,7 @@ None.
 
 - **An unconfirmed paste changes no shared product.** `matchPage` only logs its decision and names the read's product, so F fills from the catalogue. The confirmed save adds the link, maps the trusted codes and records the read.
 - **The landing is kept** (`link_reads.landed_url`). A resumed read, or a read applied on a save, is judged on where it landed. A row from before this column counts as not the brand's page: GTINs only, and no rename.
-- **A Desk name correction locks the name on the product** (`products.name_corrected_at`), not on the filer's correction row, which account deletion purges (owner, 2026-12-10). Migration 0011 backfills the column from today's applied corrections.
+- **A Desk name correction locks the name on the product** (`products.name_corrected_at`), not on the filer's correction row, which account deletion purges (owner, 2026-12-10). Migration 0012 backfills the column from today's applied corrections.
 - **The consumer's order.** The consumer renames, records the read and maps codes before the write that marks the product `done`, so a failure is redone on redelivery. A brand page that arrives while a retailer's read is in flight is read afterwards (`rereadIfOwed`).
 - **`followReads` writes the pick only if the links are unchanged** since it read them. The later write runs its own `followReads`.
 - **Rule 2 and the shared-row count also look up the name as given**, so a legacy product stored under its uncleaned name is still found.

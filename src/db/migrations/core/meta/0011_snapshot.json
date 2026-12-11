@@ -1733,13 +1733,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "landed_url": {
-          "name": "landed_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "product_id": {
           "name": "product_id",
           "type": "text",
@@ -2797,13 +2790,6 @@
         },
         "extraction_tries": {
           "name": "extraction_tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "name_corrected_at": {
-          "name": "name_corrected_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
