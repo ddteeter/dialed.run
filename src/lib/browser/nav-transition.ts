@@ -1,16 +1,16 @@
 import { viewTransitionTypesFor } from "../nav-types";
-import type { NavChange, NavWidth } from "../nav-types";
+import type { NavChange } from "../nav-types";
 import { WIDE_MEDIA_QUERY } from "./vitals";
 
 /**
- * Which of NAV's columns the window is in right now: `BREAKPOINT.wide`, the
- * same query the layout's own `wide:` variant answers.
+ * Whether the window is in NAV's wide columns right now: `BREAKPOINT.wide`,
+ * the same query the layout's own `wide:` variant answers.
  *
  * Asked at each navigation rather than once, because a window that has
  * been resized since the last one is in the column it is in now.
  */
-function widthNow(): NavWidth {
-  return matchMedia(WIDE_MEDIA_QUERY).matches ? "wide" : "phone";
+function isWideNow(): boolean {
+  return matchMedia(WIDE_MEDIA_QUERY).matches;
 }
 
 /**
@@ -23,5 +23,5 @@ function widthNow(): NavWidth {
  * tested on its own; this adds only the window.
  */
 export function navTransitionTypes(change: NavChange): string[] | false {
-  return viewTransitionTypesFor(change, widthNow());
+  return viewTransitionTypesFor(change, isWideNow());
 }

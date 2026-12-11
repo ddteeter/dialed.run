@@ -372,13 +372,6 @@ export function navTypeFor(
 }
 
 /**
- * Which of NAV's columns the window is in: `phone` is the 390 column,
- * below `BREAKPOINT.wide`; `wide` is the 620 and 1040 columns, from it up.
- * The two wide columns are one here because they answer alike (below).
- */
-export type NavWidth = "phone" | "wide";
-
-/**
  * The view-transition type names this edge activates, or `undefined` for no
  * transition at all.
  *
@@ -405,12 +398,16 @@ export type NavWidth = "phone" | "wide";
  *
  * No `nav-back` at width: swap is symmetric ("neither screen is forward"),
  * and `motion.css` gives it no reverse.
+ *
+ * `isWide` is which of NAV's columns the window is in: false is the 390
+ * column, below `BREAKPOINT.wide`; true is the 620 and 1040 columns, from
+ * it up, one here because they answer alike.
  */
 export function viewTransitionTypes(
   from: string | undefined,
   to: string,
   isBack: boolean,
-  width: NavWidth,
+  isWide: boolean,
   // Mutable, because that is the shape TanStack's `ViewTransitionOptions`
   // declares and it hands the array straight to `startViewTransition`.
 ): string[] | undefined {
@@ -420,7 +417,7 @@ export function viewTransitionTypes(
   // up twice left an optional chain that could never be taken.
   const row = rowFor(from, to, isBack);
   if (row === undefined || row.type === "cut") return undefined;
-  if (width === "wide") return ["nav-swap"];
+  if (isWide) return ["nav-swap"];
 
   return (row.reversed ?? false) === isBack
     ? [`nav-${row.type}`]
@@ -459,7 +456,7 @@ export interface NavChange {
 
 export function viewTransitionTypesFor(
   { fromLocation, toLocation }: NavChange,
-  width: NavWidth,
+  isWide: boolean,
 ): string[] | false {
   return fromLocation === undefined
     ? false
@@ -467,6 +464,6 @@ export function viewTransitionTypesFor(
         fromLocation.pathname,
         toLocation.pathname,
         toLocation.state.__TSR_index < fromLocation.state.__TSR_index,
-        width,
+        isWide,
       ) ?? false);
 }

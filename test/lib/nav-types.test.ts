@@ -40,7 +40,7 @@ const contract = withoutComments(doctrine);
  * only for them.
  */
 function typeOf(from: string | undefined, to: string, isBack = false): string {
-  const types = viewTransitionTypes(from, to, isBack, "phone");
+  const types = viewTransitionTypes(from, to, isBack, false);
   return types === undefined ? "cut" : types.join("+").replaceAll("nav-", "");
 }
 
@@ -374,7 +374,7 @@ describe("NAV's wide columns (#1739)", () => {
 The types an edge activates in the wide columns.
 */
 function wide(from: string, to: string, isBack = false) {
-  return viewTransitionTypes(from, to, isBack, "wide");
+  return viewTransitionTypes(from, to, isBack, true);
 }
 
 describe("viewTransitionTypes at width", () => {
@@ -398,7 +398,7 @@ describe("viewTransitionTypes at width", () => {
     expect(wide("/closet/g1", "/closet/g1")).toBeUndefined();
     expect(wide("/closet", "/nowhere/at/all")).toBeUndefined();
     expect(
-      viewTransitionTypes(undefined, "/closet/g1", false, "wide"),
+      viewTransitionTypes(undefined, "/closet/g1", false, true),
     ).toBeUndefined();
   });
 
@@ -406,13 +406,13 @@ describe("viewTransitionTypes at width", () => {
     expect(
       viewTransitionTypesFor(
         { fromLocation: at("/closet", 3), toLocation: at("/closet/g1", 4) },
-        "wide",
+        true,
       ),
     ).toEqual(["nav-swap"]);
     expect(
       viewTransitionTypesFor(
         { fromLocation: at("/closet", 3), toLocation: at("/feed", 4) },
-        "wide",
+        true,
       ),
     ).toBe(false);
   });
@@ -425,35 +425,36 @@ describe("viewTransitionTypes", () => {
     // boundary below. Either way the router calls the update directly and
     // the browser never snapshots the viewport.
     expect(
-      viewTransitionTypes("/feed", "/closet", false, "phone"),
+      viewTransitionTypes("/feed", "/closet", false, false),
     ).toBeUndefined();
     expect(
-      viewTransitionTypes(undefined, "/feed", false, "phone"),
+      viewTransitionTypes(undefined, "/feed", false, false),
     ).toBeUndefined();
   });
 
   it("names the type, and says when it is reversed", () => {
-    expect(
-      viewTransitionTypes("/closet", "/closet/g1", false, "phone"),
-    ).toEqual(["nav-push"]);
+    expect(viewTransitionTypes("/closet", "/closet/g1", false, false)).toEqual([
+      "nav-push",
+    ]);
     // "Back reverses both" — carried as a second type so the CSS says in
     // one place what reverses and what does not, rather than doubling the
     // rules.
-    expect(viewTransitionTypes("/closet/g1", "/closet", true, "phone")).toEqual(
-      ["nav-push", "nav-back"],
-    );
-    expect(viewTransitionTypes("/feed", "/runs/new", false, "phone")).toEqual([
+    expect(viewTransitionTypes("/closet/g1", "/closet", true, false)).toEqual([
+      "nav-push",
+      "nav-back",
+    ]);
+    expect(viewTransitionTypes("/feed", "/runs/new", false, false)).toEqual([
       "nav-rise",
     ]);
     expect(
-      viewTransitionTypes("/auth/login", "/auth/signup", false, "phone"),
+      viewTransitionTypes("/auth/login", "/auth/signup", false, false),
     ).toEqual(["nav-swap"]);
   });
 
   it("stays a cut on the way back too", () => {
     // Back out of a tab switch is still a tab switch.
     expect(
-      viewTransitionTypes("/closet", "/feed", true, "phone"),
+      viewTransitionTypes("/closet", "/feed", true, false),
     ).toBeUndefined();
     // …and the boundary turns that into the `false` the router reads.
     expect(
@@ -462,7 +463,7 @@ describe("viewTransitionTypes", () => {
           fromLocation: at("/closet", 2),
           toLocation: at("/feed", 1),
         },
-        "phone",
+        false,
       ),
     ).toBe(false);
   });
@@ -641,7 +642,7 @@ describe("viewTransitionTypesFor", () => {
           fromLocation: at("/closet", 3),
           toLocation: at("/closet/g1", 4),
         },
-        "phone",
+        false,
       ),
     ).toEqual(["nav-push"]);
 
@@ -654,7 +655,7 @@ describe("viewTransitionTypesFor", () => {
           fromLocation: at("/closet/g1", 4),
           toLocation: at("/closet", 3),
         },
-        "phone",
+        false,
       ),
     ).toEqual(["nav-push", "nav-back"]);
   });
@@ -664,10 +665,10 @@ describe("viewTransitionTypesFor", () => {
     // fallback must not read as "this went backwards" — index 0 is a real
     // index, so a `?? 0` here would call the very first navigation a back.
     expect(
-      viewTransitionTypesFor({ toLocation: at("/feed/entry/e1", 0) }, "phone"),
+      viewTransitionTypesFor({ toLocation: at("/feed/entry/e1", 0) }, false),
     ).toBe(false);
     expect(
-      viewTransitionTypesFor({ toLocation: at("/runs/new", 0) }, "phone"),
+      viewTransitionTypesFor({ toLocation: at("/runs/new", 0) }, false),
     ).toBe(false);
   });
 
@@ -681,7 +682,7 @@ describe("viewTransitionTypesFor", () => {
           fromLocation: at("/closet", 3),
           toLocation: at("/closet/g1", 3),
         },
-        "phone",
+        false,
       ),
     ).toEqual(["nav-push"]);
   });
@@ -695,7 +696,7 @@ describe("viewTransitionTypesFor", () => {
           fromLocation: at("/closet", 1),
           toLocation: at("/runs/new", 2),
         },
-        "phone",
+        false,
       ),
     ).toEqual(["nav-rise"]);
   });
