@@ -486,10 +486,13 @@ function Tiles({
       className="isolate m-0 grid list-none grid-cols-2 gap-3 p-0 wide:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
     >
       {shown.map((view) => (
+        // A leaving tile folds below its link's 44px, so it is no longer a
+        // target: `inert` takes it out of focus and taps while it goes.
         <li
           key={view.item.id}
           className={ROW_CLASS}
           data-leaving={leaving.has(view.item.id) ? "true" : undefined}
+          inert={leaving.has(view.item.id)}
         >
           <Tile
             view={view}

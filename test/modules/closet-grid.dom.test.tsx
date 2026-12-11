@@ -1227,6 +1227,10 @@ describe("ClosetGrid: retired pieces behind the switch", () => {
     expect(leaving).toHaveAttribute("data-leaving", "true");
     const staying = screen.getByRole("link", { name: /Harrier/ }).closest("li");
     expect(staying).not.toHaveAttribute("data-leaving");
+    // A tile on its way out is no longer a target: it folds below 44px,
+    // so it can be neither focused nor tapped while it does.
+    expect(leaving).toHaveAttribute("inert");
+    expect(staying).not.toHaveAttribute("inert");
   });
 
   it("opens already showing them when the caller asks", async () => {

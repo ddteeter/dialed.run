@@ -211,6 +211,9 @@ export function installChecker(options: CheckerOptions): void {
   function smallTargets(): PageFinding[] {
     const found: PageFinding[] = [];
     for (const element of document.querySelectorAll(INTERACTIVE)) {
+      // Inert is out of reach on purpose, as the Tab walk counts it: a
+      // list row on its way out folds below 44px.
+      if (element.closest("[inert]") !== null) continue;
       const box = dom.hitBox(element);
       if (box === undefined || dom.isInlineInText(element)) continue;
       if (box.width < options.minTarget || box.height < options.minTarget) {

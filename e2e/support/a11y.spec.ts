@@ -32,6 +32,7 @@ const PLANTED = `<!doctype html>
   <p><a data-target="inline" href="/credit" style="display:inline-block">Credit</a></p>
   <style>.seam{position:relative;height:32px;width:80px}.seam::before{content:"";position:absolute;inset:-6px 0}</style>
   <button class="seam">Chip</button>
+  <div inert><a href="/gone" style="display:block;width:180px;height:12px">Leaving</a></div>
   <input type="file" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)" aria-label="Photo">
 </main>
 </body>
@@ -57,8 +58,8 @@ test("finds each planted problem, and only those", async ({ page, a11y }) => {
     "target-44",
   ]);
   // The small one is the 20px button, not the label-wrapped checkbox, the
-  // inline links, the 32px chip whose ::before makes 44, or the hidden
-  // file input.
+  // inline links, the 32px chip whose ::before makes 44, the hidden
+  // file input, or the inert link folding away.
   expect(found.find((finding) => finding.rule === "target-44")?.node).toBe(
     "button",
   );

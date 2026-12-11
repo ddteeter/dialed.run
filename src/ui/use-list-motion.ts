@@ -205,7 +205,8 @@ function play(moves: readonly Move[], isReduced: boolean): void {
  * The caller renders `shown` instead of its own filtered array, puts
  * `listRef` on the element whose direct children are the rows, makes that
  * element `isolate` (see `reflowFrames`), and gives
- * each row `ROW_CLASS` with `data-leaving` from `leaving`. A child without
+ * each row `ROW_CLASS` with `data-leaving` from `leaving`, and `inert`
+ * while it leaves: it folds below a tap target. A child without
  * the class is not a row: it is never measured and never moved.
  *
  * **Driven by the rows' keys, not by array identity** — see `keysDiffer`.
