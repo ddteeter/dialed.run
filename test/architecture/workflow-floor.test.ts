@@ -571,6 +571,16 @@ describe("a PR's mutation shard", () => {
     expect(mutate).toContain("npx stryker run --incremental");
   });
 
+  it("is held to its static-mutant budget, read from the report even when the score is red (#1341)", () => {
+    expect(mutate).toContain(
+      `        if: "!cancelled() && hashFiles('reports/stryker-incremental.json') != ''"
+        env:
+          SHARD: \${{ matrix.name }}
+        run: npx tsx scripts/mutation-shards.ts --static-budget reports/stryker-incremental.json "$SHARD" | tee -a "$GITHUB_STEP_SUMMARY"
+`,
+    );
+  });
+
   it("keeps its report in no Actions cache", () => {
     expect(mutate).not.toContain("actions/cache");
   });

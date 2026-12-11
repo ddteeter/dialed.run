@@ -25,6 +25,8 @@
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { firstLoad } from "./bundle-closure";
+
 const ASSETS = path.join("dist", "client", "assets");
 
 /**
@@ -105,19 +107,29 @@ if (withDevtools.length > 0) {
 }
 
 /**
- * MediaPipe is 11 MB of WASM loader behind a dynamic import, and the entry
- * chunk is what every visitor downloads before anything renders. If the
- * dynamic import is ever flattened — a stray top-level import, a bundler
- * setting — the cost moves to the first paint of the home page for a
- * feature only the photo step uses.
+ * MediaPipe is 11 MB of WASM loader behind a dynamic import, and the first
+ * load (the entry chunk and every chunk it imports statically, which the
+ * browser fetches before anything runs) is what every visitor downloads.
+ * If the dynamic import is ever flattened — a stray top-level import, a
+ * bundler setting — the cost moves to the first page for a feature only
+ * the photo step uses. Checked over the whole first load, not the entry
+ * file alone: a bundler may put a flattened import in either (#1679).
  */
 const entry = names.filter((name) => /^index-.*\.js$/.test(name));
 if (entry.length === 0) throw new Error("no entry chunk found");
 
-for (const name of entry) {
-  if (/FilesetResolver|vision_wasm_internal/.test(read(name))) {
+const firstLoads = entry.map((name) => ({
+  name,
+  files: firstLoad(name, read),
+}));
+
+for (const { name, files } of firstLoads) {
+  const holding = files.filter((file) =>
+    /FilesetResolver|vision_wasm_internal/.test(read(file)),
+  );
+  if (holding.length > 0) {
     throw new Error(
-      `@mediapipe/tasks-vision is in the ENTRY chunk ${name} — it must stay behind its dynamic import`,
+      `@mediapipe/tasks-vision is in the first load of ${name} (${holding.join(", ")}): it must stay behind its dynamic import`,
     );
   }
 }
@@ -132,44 +144,47 @@ if (names.every((name) => !name.includes("vision_bundle"))) {
 }
 
 /**
- * **The entry chunk's size budget.** Every visitor downloads the entry
- * chunk before anything renders, and nothing else here notices it
- * growing: the markers above catch server-only code, not a client
- * dependency that is merely large, or a dynamic import someone flattened
- * that no marker names. The production-readiness audit (§performance)
- * found the bundle guarded against leaks and not by size.
- *
- * Measured 2026-09-30 (task 125): **269,735 bytes** raw, 85.5 kB gzipped.
- * The budget is that plus ~10 kB of headroom. Raw bytes rather than
- * gzipped, because raw is what the build decides and gzip is what the
- * zlib on the machine decides.
+ * **The first load's size budget.** Every visitor downloads the entry
+ * chunk and every chunk it imports statically before anything runs, and
+ * nothing else here notices that growing: the markers above catch
+ * server-only code, not a client dependency that is merely large, or a
+ * dynamic import someone flattened that no marker names. The
+ * production-readiness audit (§performance) found the bundle guarded
+ * against leaks and not by size. Raw bytes rather than gzipped, because
+ * raw is what the build decides and gzip is what the zlib on the machine
+ * decides.
  *
  * **Raising it** is a one-line change here, and it should be a decision,
- * not a reflex: say in the PR what grew and why it has to be in the entry
- * rather than behind a dynamic import (the MediaPipe split above is the
- * worked example), and re-measure with `npm run build`, which prints the
- * size on every run.
+ * not a reflex: say in the PR what grew and why it has to be in the first
+ * load rather than behind a dynamic import (the MediaPipe split above is
+ * the worked example), and re-measure with `npm run build`, which prints
+ * the size on every run.
  *
- * **Raised to 290,000 on 2026-12-02** (design 319, owner-approved): the
- * entry chunk measured 280,080 bytes. It holds the route tree, where every
- * route's path, its loader and the server-function stubs that loader
- * calls are bundled, and only its component is split out. Wave 24 added
- * routes and loaders (24a's link-first add, 319's drafts list and draft
- * page), and a loader is in the entry because the router runs it before
- * any of the route's chunks load. The components themselves stay split
- * out.
+ * **The whole first load since 2026-12-08** (#1679, design 363, owner's
+ * call). It weighed the entry file alone: 269,735 bytes on 2026-09-30
+ * (task 125), and a budget of 290,000 from 2026-12-02 (design 319). That
+ * file statically imported 43 more chunks, so a first visit downloaded
+ * 44 files, 708,744 bytes, while the check passed at 280,620. vite 8.4's
+ * Rolldown merges those chunks into the entry: 2 files, 699,443 bytes,
+ * less than before, and the one-file check failed at 698,853. The budget
+ * is the 8.3 figure plus the ~3% headroom the old one had. #1712 moves
+ * the sign-in client and TanStack Query out of the first load and lowers
+ * it; #1713 looks into zod's smaller build.
  */
-const ENTRY_BUDGET_BYTES = 290_000;
+const FIRST_LOAD_BUDGET_BYTES = 730_000;
 
-for (const name of entry) {
-  const bytes = statSync(path.join(ASSETS, name)).size;
-  if (bytes > ENTRY_BUDGET_BYTES) {
+for (const { name, files } of firstLoads) {
+  const bytes = files.reduce(
+    (sum, file) => sum + statSync(path.join(ASSETS, file)).size,
+    0,
+  );
+  if (bytes > FIRST_LOAD_BUDGET_BYTES) {
     throw new Error(
-      `the entry chunk ${name} is ${String(bytes)} bytes, over its ${String(ENTRY_BUDGET_BYTES)}-byte budget — see ENTRY_BUDGET_BYTES in scripts/check-bundle.ts`,
+      `the first load of ${name} (${String(files.length)} files) is ${String(bytes)} bytes, over its ${String(FIRST_LOAD_BUDGET_BYTES)}-byte budget — see FIRST_LOAD_BUDGET_BYTES in scripts/check-bundle.ts`,
     );
   }
   console.log(
-    `entry chunk ${name}: ${String(bytes)} of ${String(ENTRY_BUDGET_BYTES)} bytes`,
+    `first load of ${name}: ${String(files.length)} files, ${String(bytes)} of ${String(FIRST_LOAD_BUDGET_BYTES)} bytes`,
   );
 }
 
