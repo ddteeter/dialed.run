@@ -61,6 +61,11 @@ jobs:
       - name: Verify registry signatures
         run: npm audit signatures
 
+      # packages.microsoft.com sometimes answers 403 on its apt index on the
+      # 24.04 images, failing the install below; Playwright's packages come
+      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       # `npm test` runs three vitest projects and one of them, `browser`,
       # drives a real Chromium through @vitest/browser-playwright — it is
       # the only place blur/detect.ts's MediaPipe model actually loads.
@@ -187,6 +192,12 @@ jobs:
           cache: npm
       - if: env.RUN == 'true'
         run: npm ci
+      # packages.microsoft.com sometimes answers 403 on its apt index on the
+      # 24.04 images, failing the install below; Playwright's packages come
+      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
+      - if: env.RUN == 'true'
+        name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - if: env.RUN == 'true'
         run: npx playwright install --with-deps chromium
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
@@ -669,6 +680,11 @@ jobs:
       - name: Install dependencies, scripts off
         run: npm ci --ignore-scripts
 
+      # packages.microsoft.com sometimes answers 403 on its apt index on the
+      # 24.04 images, failing the install below; Playwright's packages come
+      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 

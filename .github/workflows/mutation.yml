@@ -277,6 +277,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # packages.microsoft.com sometimes answers 403 on its apt index on the
+      # 24.04 images, failing the install below; Playwright's packages come
+      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       # Stryker runs vitest, and vitest runs all three projects —
       # including `browser`, which is where eight of blur/detect.ts's
       # mutants are killed. A shard without a browser cannot kill them and

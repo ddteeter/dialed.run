@@ -70,6 +70,12 @@ const SETUP_RUNS: readonly {
     prefix: "npx playwright install",
     reason: "the browser is already installed",
   },
+  // #1752: a runner's apt source, dropped before that install. Run here,
+  // it would ask for sudo to delete a file this machine does not have.
+  {
+    prefix: "sudo rm -f /etc/apt/sources.list.d/",
+    reason: "a runner's apt source, not this machine's",
+  },
 ];
 
 interface Line {
