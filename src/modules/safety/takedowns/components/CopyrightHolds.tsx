@@ -187,14 +187,13 @@ type CaseEnd = keyof typeof CASE_OVER;
  * "Case over: delete" while another hold on the kit still keeps it
  * (#1604; owner, 2026-12-10): the case is over, and the sweep deletes it
  * once that hold ends. A kit waits on a photo's own hold, a photo on its
- * kit's.
+ * kit's. Built on call, so its words are not static mutants (design 363).
  */
-const DELETE_WAITING: Readonly<
-  Record<CopyrightHoldSummary["subjectType"], string>
-> = {
-  entry: "Case over. The entry is deleted once its photo's hold ends.",
-  photo: "Case over. The photo is deleted once its entry's hold ends.",
-};
+function deleteWaiting(subject: CopyrightHoldSummary["subjectType"]): string {
+  return subject === "entry"
+    ? "Case over. The entry is deleted once its photo's hold ends."
+    : "Case over. The photo is deleted once its entry's hold ends.";
+}
 
 /**
 What a case's end says once it is recorded.
@@ -205,7 +204,7 @@ function caseOverSaid(
   subject: CopyrightHoldSummary["subjectType"],
 ): string {
   return result.outcome === "recorded" && result.isWaiting
-    ? DELETE_WAITING[subject]
+    ? deleteWaiting(subject)
     : sentences.recorded;
 }
 
