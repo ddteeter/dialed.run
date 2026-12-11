@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #16161A; -webkit-font-smoothing: antialiased; }
+  a { color: #FF2D8A; text-decoration: none; }
+  a:hover { color: #F5FF3D; }
+</style>
+</helmet>
+<div style="font-family: Archivo, Helvetica, sans-serif; background: #16161A; color: #F4F3EF; padding: 48px 40px 88px;">
+  <div style="max-width: 1420px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px;">
+
+    <div style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 28px; border-bottom: 1px solid #2A2A31;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #8B8B93;">
+        <span>Round 71 &nbsp;/&nbsp; Screen-reader audit + Call follow-ups · 412–429 · 2026-12-08</span>
+        <span style="color: #FF2D8A;">dialed.run</span>
+      </div>
+      <h1 style="font-family: 'Archivo Black', sans-serif; font-size: clamp(34px, 5vw, 62px); line-height: 0.94; letter-spacing: -0.03em; margin: 0; max-width: 1120px; text-transform: uppercase;">Name the thing. Drop the gesture.</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #8B8B93; max-width: 860px; text-wrap: pretty;">Eighteen items. Drawn frames cover the items whose drawn text or layout changes. Dashed pink marks the change.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">427 · 428 · 429 · The Call</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">427 · 429 · C0b · 8 OF 15 · SOME DON'T COUNT</span>
+          <div data-screen-label="427 C0b" style="width: 360px; min-height: 560px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 18px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 18px; letter-spacing: -0.01em; color: #B9B8AE;">The Call</span>
+            <div style="background: #F5FF3D; color: #0B0B0E; padding: 18px 16px; display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em;">UNTIL YOUR FIRST CALL</span>
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 34px; line-height: 0.98; letter-spacing: -0.025em;">7 more verdicts</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; outline: 1px dashed #FF2D8A; outline-offset: 3px;">8 of 15 verdicts counted</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #00E0C6;">YOUR COVERAGE</span>
+              <sc-for list="{{ ladder }}" as="l" hint-placeholder-count="4">
+                <div style="display: flex; justify-content: space-between; align-items: center; min-height: 36px; border-bottom: 1px solid #2A2A31;">
+                  <span style="font-size: 14px; font-weight: 600;">{{ l.b }}</span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: {{ l.c }};">{{ l.n }}</span>
+                </div>
+              </sc-for>
+              <span style="font-size: 12px; color: #8B8B93; outline: 1px dashed #FF2D8A; outline-offset: 3px;">Weather data provided by <span style="text-decoration: underline; color: #B9B8AE;">Visual Crossing</span></span>
+            </div>
+            <span style="margin-top: auto; height: 48px; border-radius: 999px; background: #F4F3EF; color: #0B0B0E; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Log a run</span>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">427: R69's board line was wrong; the build is right. 362's line shows only when verdicts exist and none count. At 8 counted the card ends on the count. 429: credit line under the last rung, before "Log a run".</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">427 · C0b · 3 VERDICTS, NONE COUNT</span>
+          <div data-screen-label="427 C0b none" style="width: 360px; background: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 18px;">
+            <span style="font-family: 'Archivo Black', sans-serif; font-size: 18px; letter-spacing: -0.01em; color: #B9B8AE;">The Call</span>
+            <div style="background: #F5FF3D; color: #0B0B0E; padding: 18px 16px; display: flex; flex-direction: column; gap: 8px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em;">UNTIL YOUR FIRST CALL</span>
+              <span style="font-family: 'Archivo Black', sans-serif; font-size: 34px; line-height: 0.98; letter-spacing: -0.025em;">15 more verdicts</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600;">0 of 15 verdicts counted</span>
+              <span style="font-size: 13px; line-height: 1.45; outline: 1px dashed #FF2D8A; outline-offset: 3px;">Verdicts count on runs with conditions. Yours so far have none.</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">362's line, its only case.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">428 · THE HOUR SHEET · FROM THE DAY PILL</span>
+          <div data-screen-label="428 hour sheet" style="width: 360px; background: #0B0B0E; padding: 0; display: flex; flex-direction: column;">
+            <div style="height: 120px; background: #16161A; opacity: 0.6;"></div>
+            <div style="background: #F4F3EF; color: #0B0B0E; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-family: 'Archivo Black', sans-serif; font-size: 20px; letter-spacing: -0.01em;">When</span>
+                <span style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 18px;">✕</span>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #0B0B0E; border-radius: 999px; overflow: hidden;">
+                <span style="height: 44px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; font-weight: 600;">TODAY</span>
+                <span style="height: 44px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; font-weight: 600; background: #0B0B0E; color: #F4F3EF;">TOMORROW</span>
+              </div>
+              <div style="display: flex; flex-direction: column; border-top: 1px solid #0B0B0E; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+                <sc-for list="{{ hours }}" as="h" hint-placeholder-count="3">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid #D9D8D0;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #0B0B0E; background: {{ h.dot }};"></span>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; font-weight: 600; color: {{ h.fg }};">{{ h.l }}</span>
+                    </div>
+                    <span style="font-size: 13px; color: #4E4E44;">{{ h.v }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <span style="height: 48px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700;">Show this hour</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Confirmed with one change: NOW is drawn on TOMORROW but disabled, not removed, so rows don't jump. OTHER TIME opens a native select of quarter hours, 4:00 AM–10:00 PM.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">412 · 414 · 420 · Drawn text that changes</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+        <div style="flex: 0 0 380px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">412 · DESK › RUNNERS · FILTER FLAGGED · "kestrel"</span>
+          <div data-screen-label="412 Desk" style="width: 380px; background: #F4F3EF; color: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+                <span style="height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #0B0B0E; background: {{ f.bg }}; color: {{ f.fg }}; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em;">{{ f.l }}</span>
+              </sc-for>
+            </div>
+            <span style="height: 44px; border: 1px solid #0B0B0E; display: flex; align-items: center; padding: 0 12px; font-size: 15px;">kestrel</span>
+            <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+              <span style="font-size: 15px; font-weight: 600;">No runner in Flagged matches "kestrel".</span>
+              <span style="font-size: 14px; text-decoration: underline; color: #0B0B0E;">Search all runners</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed. The handle/email hint shows only under All. "Nobody in {Filter}." stays for an empty filter with no query.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">420 · A1 · DUPLICATE-FILE RECEIPT</span>
+          <div data-screen-label="420 A1" style="width: 360px; background: #F4F3EF; color: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="border: 1px solid #0B0B0E; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #4E4E44;">ALREADY LOGGED · TUE 6:12 AM</span>
+              <span style="font-size: 14px; line-height: 1.5;">This file matches a run you've logged.</span>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+                <span style="font-size: 14px;">Wrong file?</span>
+                <span style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #0B0B0E; display: flex; align-items: center; font-size: 14px; font-weight: 600;">Choose another file</span>
+              </div>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed: the receipt holds its own button, so nothing points "above". It opens the same picker as REPLACE.</p>
+        </div>
+
+        <div style="flex: 0 0 360px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93;">414 · TAB BAR &lt;1040 · TOP BAR ≥1040</span>
+          <div data-screen-label="414 shell" style="width: 360px; background: #F4F3EF; color: #0B0B0E; padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid #0B0B0E; padding-top: 8px;">
+              <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+                <span style="height: 48px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; font-weight: {{ t.w }}; outline: {{ t.o }}; outline-offset: 2px;">{{ t.l }}</span>
+              </sc-for>
+            </div>
+            <div style="display: flex; justify-content: flex-end; outline: 1px dashed #FF2D8A; outline-offset: 4px;">
+              <span style="height: 40px; padding: 0 16px; border-radius: 999px; background: #0B0B0E; color: #F4F3EF; display: flex; align-items: center; font-size: 14px; font-weight: 700;">+ Log a run</span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8B8B93; text-wrap: pretty;">Changed: one name, "Log a run". The phone draws "+ Log"; both are named "Log a run". It matches C0b and A1.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #2A2A31;">
+      <span style="font-family: 'Archivo Black', sans-serif; font-size: 30px; letter-spacing: -0.02em; text-transform: uppercase;">Rulings · Round 71</span>
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="7">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #8B8B93; padding-top: 12px;">{{ g.h }}</span>
+          <div style="display: flex; flex-direction: column; border: 1px solid #2A2A31;">
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 120px) minmax(0, 1fr); gap: 20px; padding: 14px 16px; border-top: 1px solid #2A2A31; background: #0B0B0E; align-items: baseline;">
+                <span style="font-size: 15px; font-weight: 600;">{{ r.q }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{ r.vc }};">{{ r.v }}</span>
+                <span style="font-size: 14px; line-height: 1.55; color: #DEDDD6; text-wrap: pretty;">{{ r.a }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const C = '#00E0C6', A = '#F5FF3D', D = '#FF2D8A';
+    const R = (q, v, a) => ({ q, v, a, vc: v.startsWith('CONFIRM') || v === 'NOTED' ? C : v.includes('DRAWN') ? D : A });
+    const ladder = [{ b: 'Below 0°', n: '[3 VERDICTS]', c: '#DEDDD6' }, { b: '0–5°', n: '[4 VERDICTS]', c: '#DEDDD6' }, { b: '5–10°', n: '[1 VERDICT]', c: '#DEDDD6' }, { b: '10–15°', n: 'NONE YET', c: '#8B8B93' }];
+    const hours = [
+      { l: 'USUAL', v: '6:15 AM', dot: '#0B0B0E', fg: '#0B0B0E' },
+      { l: 'NOW', v: 'Today only', dot: 'transparent', fg: '#8B8B93' },
+      { l: 'OTHER TIME', v: 'Pick ▾', dot: 'transparent', fg: '#0B0B0E' },
+    ];
+    const filters = [
+      { l: 'ALL', bg: 'transparent', fg: '#0B0B0E' }, { l: 'FLAGGED', bg: '#0B0B0E', fg: '#F4F3EF' },
+      { l: 'CLOSED', bg: 'transparent', fg: '#0B0B0E' }, { l: 'NEW', bg: 'transparent', fg: '#0B0B0E' },
+    ];
+    const tabs = [
+      { l: 'CALL', w: 400, o: 'none' }, { l: 'RUNS', w: 400, o: 'none' }, { l: '+ LOG', w: 700, o: '1px dashed #FF2D8A' },
+      { l: 'CLOSET', w: 400, o: 'none' }, { l: 'FEED', w: 400, o: 'none' },
+    ];
+    const groups = [
+      { h: 'NOTICES', rows: [
+        R('Every-device sign-out name', 'NOTED', '"Sign out every device", visible "Sign out" first, lines as description. Overrides round 52.'),
+        R('Hidden-only fixes', 'NOTED', 'The owner rules those. Later rounds will bring drawn versions if picked.'),
+        R('D-144 on the rungs', 'NOTED', 'Applied in 429.'),
+      ]},
+      { h: 'SIGN-IN AND CREATE ACCOUNT', rows: [
+        R('421 · Refusal kicker', 'CHANGED', '"Not created. One field needs a fix." Matches the page\u2019s Google refusals. Sign-in keeps "Not signed in".'),
+        R('422 · Totals line', 'CHANGED', '"Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings." Drops "on dialed.run": the visitor is already on it.'),
+      ]},
+      { h: 'SETTINGS AND ONBOARDING', rows: [
+        R('425 · Unit choices', 'CONFIRMED', 'Symbols stay drawn; heard as "Fahrenheit", "Celsius", "miles", "kilometres" (spelling follows the runner\u2019s locale: "kilometers" in en-US).'),
+        R('426 · Password value', 'CHANGED', '"Set" when one exists; "Not set · Google sign-in" when the account has only Google. A state, like the other rows. The row still ends in "Change" (or "Set one").'),
+      ]},
+      { h: 'THE CLOSET', rows: [
+        R('415 · Refused link', 'CHANGED', '"That link isn\u2019t allowed here. Remove it to save the rest." Drops "use the shop\u2019s own page": it implies a reason and may also be refused.'),
+        R('416 · WRONG? legend', 'CHANGED', '"What\u2019s wrong?" The error summary: "Choose what\u2019s wrong."'),
+        R('423 · Show retired', 'CHANGED', '"Show retired (N)" as its name at every width. The phone keeps drawing "Retired (N)". Amends R54·166.3.'),
+        R('424 · Delete sheet', 'CHANGED', '"Its record in N temperature bands". 1 reads "1 temperature band".'),
+      ]},
+      { h: 'LOGGING A RUN', rows: [
+        R('417 · Use · Pick', 'CONFIRMED', 'Nothing drawn changes. Use is described by its "Same as …?" line; Pick is heard "Pick a kit".'),
+        R('418 · Note while retiming', 'CHANGED', 'While the start-time row is open the note reads "Never typed by hand. Set the start and we\u2019ll get the weather for it." It returns to #1128\u2019s line when the row closes.'),
+        R('420 · Duplicate receipt', 'CHANGED · DRAWN', '"Wrong file?" then its own secondary button "Choose another file", opening the same picker as REPLACE. No "tap", no "above".'),
+      ]},
+      { h: 'THE DESK', rows: [
+        R('412 · Search under a filter', 'CHANGED · DRAWN', 'Under a filter: \u2018No runner in Flagged matches "q".\u2019 then the link "Search all runners" (keeps the query, sets All). Handle/email hint only under All. "Nobody in {Filter}." stays for an empty filter with no query.'),
+        R('413 · Case-over line', 'CHANGED', '"Case over. The photo is back." / "Case over. The photo is deleted."'),
+        R('419 · Report number', 'CHANGED', 'Drawn "reported to NCMEC {date} · report E…"; the dot hidden from screen readers, heard "report number E…".'),
+      ]},
+      { h: 'THE SHELL', rows: [
+        R('414 · Launcher name', 'CHANGED · DRAWN', 'One word: Log. Top bar "+ Log a run"; tab bar draws "+ Log". Both named "Log a run". Amends Round 15.'),
+      ]},
+      { h: 'THE CALL', rows: [
+        R('427 · C0b\u2019s last line', 'CHANGED', 'The build is right; Round 69\u2019s board drew a stray line. C0b carries 362\u2019s count always, and its line "Verdicts count on runs with conditions. Yours so far have none." only when verdicts exist and none count. Otherwise no last line.'),
+        R('428 · Hour sheet', 'CHANGED · DRAWN', 'Title "When", ✕. TODAY / TOMORROW segment, then rows USUAL · 6:15 AM, NOW, OTHER TIME. Default: the usual start\u2019s next occurrence. NOW is drawn on TOMORROW but disabled ("Today only"). OTHER TIME: a native select, quarter hours 4:00 AM\u201310:00 PM. "Show this hour" applies and closes.'),
+        R('429 · Coverage credit', 'DRAWN', '"Weather data provided by Visual Crossing", linked, MONO-free TYPE.small muted, directly under the last rung, before "Log a run". Same on C0a\u2019s YOUR COVERAGE.'),
+      ]},
+    ];
+    return { ladder, hours, filters, tabs, groups };
+  }
+}
+</script>
+</body>
+</html>
