@@ -72,7 +72,8 @@ tests, 2026-11-06), so every spec costs every PR.
 | accessibility                 | none of its own                                    | never as a spec. The a11y fixture rides on every e2e test (axe, Tab walk, reflow, transcript)                                                                                                                                                                 | —                                                                       |
 
 What to do about accessibility instead: review your screens' transcript
-diff under `e2e/transcripts/` with the `a11y-judgment` skill. When CI's
+diff under `e2e/transcripts/` with the `a11y-judgment` skill. Beside that
+review, `test/architecture/transcripts-heard.node.test.ts` gates what a rule can decide in the transcripts (its header lists the checks), so a re-recorded transcript that breaks one fails `npm test`. When CI's
 coverage teardown fails with "no spec visits it", the fix is a step in the
 journey that owns that flow, or, for an endpoint with no page, a line in
 `e2e/a11y-coverage.json`'s `unvisited` with the reason.
@@ -138,6 +139,28 @@ behaviour, not tests that merely execute it.
   (without it every mutant survives and the score is `0.00`), and
   `assetsInclude: ["**/*.bin"]` (without it stryker's vitest cannot parse the
   photo fixture and will not start).
+
+## The static-mutant budget
+
+A static mutant runs at module load, so Stryker cannot tell which test
+covers it and re-runs every test related to its file for each one: they
+set a shard's cold time (design 363, #1341). After each Mutation shard,
+the step **"Hold the shard to its static-mutant budget"** counts them
+from the report's own `static` flag (`scripts/mutation-shards/budget.ts`)
+against `scripts/mutation-shards/static-budget.json`: a default per file
+and per shard, and a pin for each that was already over. Read the file
+for the numbers.
+
+- **Red** means a file in the shard, or the shard's total, has more static
+  mutants than its pin or the default. The step's summary names which.
+  The fix is to build the module-scope code on call (a schema, a table,
+  a lookup made inside a function the first time it is needed), as
+  design 283 did for the email kinds. No shard split reaches inside one
+  file.
+- **A pin is never raised.** When a count falls, the summary says
+  "Under its pin"; lower that pin to the count.
+- The step also prints the static mutants' worker-minutes. They are not
+  gated: they swing from run to run, and the count does not.
 
 ## The push-gate analyzer is not the ratchet
 
