@@ -825,47 +825,55 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     expect(await statusOf(importId)).toBe("pending");
   });
 
-  it("leaves a Desk Retry to its own message when the failed attempt's dead letter comes again (#1607)", async () => {
-    const deps = makeDeps();
-    const userId = newUlid();
-    const importId = await seedImport(deps.db, userId, validTcx, "tcx");
-    const stale = { type: "import" as const, importId, claimId: newUlid() };
-    await deps.db
-      .update(imports)
-      .set({ status: "processing", claimedBy: stale.claimId })
-      .where(eq(imports.id, importId));
-    const deadLetter = () =>
-      handleImportsDlqBatch(fakeBatch([{ body: stale }]).batch, deps, 4);
-    await deadLetter();
-    expect(await statusOf(importId)).toBe("failed");
-    await markAllRead(userId);
-    const sent: ImportJob[] = [];
-    await retryFailedImport(primaryCoreDb(), importId, {
-      settle: () => gaveUpClear(primaryCoreDb(), "import", importId),
-      queue: {
-        send: (job) => {
-          sent.push(job);
-          return Promise.resolve();
+  it.each([
+    ["its message", false, (sent: ImportJob[]) => sent[0]?.claimId],
+    ["the sweep's message once its send failed", true, () => newUlid()],
+  ] as const)(
+    "a dead letter of the attempt before a Desk Retry, delivered again, leaves the row to %s (#1607)",
+    async (_whose, doesSendFail, carrierOf) => {
+      const deps = makeDeps();
+      const userId = newUlid();
+      const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+      const stale = { type: "import" as const, importId, claimId: newUlid() };
+      await deps.db
+        .update(imports)
+        .set({ status: "processing", claimedBy: stale.claimId })
+        .where(eq(imports.id, importId));
+      const deadLetter = () =>
+        handleImportsDlqBatch(fakeBatch([{ body: stale }]).batch, deps, 4);
+      await deadLetter();
+      expect(await statusOf(importId)).toBe("failed");
+      await markAllRead(userId);
+      const sent: ImportJob[] = [];
+      await retryFailedImport(primaryCoreDb(), importId, {
+        settle: () => gaveUpClear(primaryCoreDb(), "import", importId),
+        queue: {
+          send: (job) => {
+            sent.push(job);
+            return doesSendFail
+              ? Promise.reject(new Error("queue timed out"))
+              : Promise.resolve();
+          },
         },
-      },
-      importFileExists: () => Promise.resolve(true),
-      report: deps.captureException,
-    });
+        importFileExists: () => Promise.resolve(true),
+        report: deps.captureException,
+      });
 
-    // Its first delivery's ack was lost: delivered again before the
-    // retried message claims the row.
-    await deadLetter();
+      // Its first delivery's ack was lost: delivered again before the
+      // retried message claims the row, or the sweep's does.
+      await deadLetter();
 
-    const row = await importRowOf(importId);
-    expect(row).toMatchObject({
-      status: "pending",
-      claimedBy: sent[0]?.claimId,
-    });
-    expect(row?.failureReason).toBeNull();
-    expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
-    const retried = await deliverAt(importId, 1, sent[0]?.claimId);
-    expect(retried.row?.status).toBe("done");
-  });
+      const row = await importRowOf(importId);
+      expect(row).toMatchObject({
+        status: "pending",
+        claimedBy: sent[0]?.claimId,
+      });
+      expect(row?.failureReason).toBeNull();
+      expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
+      const retried = await deliverAt(importId, 1, carrierOf(sent));
+      expect(retried.row?.status).toBe("done");
+    },
+  );
 
   it.each([
     ["concluded", { status: "done" as const, claimedBy: sql`NULL` }],

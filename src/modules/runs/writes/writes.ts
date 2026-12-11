@@ -44,8 +44,8 @@ export interface ImportRetryDeps {
  * the file is to be read again, and reading it owes its deletion (D-116) — and
  * `import` is sent. The row takes the new message's claim as it goes back
  * (#1607), so a dead letter of the attempt that failed it, delivered
- * again, finds the row another message's and leaves it alone; a send
- * that fails gives the claim up again. A send that fails leaves the import `pending`, which
+ * again, finds the row another message's and leaves it alone, even when
+ * the send failed and the sweep re-drives it. A send that fails leaves the import `pending`, which
  * the stalled-import sweep re-dispatches, so the send's failure is
  * reported rather than thrown. A retry that fails again re-owes the
  * deletion, as every failure does.
@@ -98,22 +98,13 @@ export async function retryFailedImport(
   try {
     await deps.queue.send(job);
   } catch (error) {
+    // The row keeps the claim no message carries: a dead letter of the
+    // attempt before still leaves it alone (#1607), and the stalled-import
+    // sweep's message claims any `pending` row, whoever claimed it last.
     deps.report(error, {
       surface: "desk-retry-import",
       importId: importRow.id,
     });
-    // No message carries this claim, so the row goes back to no claim's:
-    // the stalled-import sweep's message, or its dead letter, owns it.
-    await db
-      .update(imports)
-      .set({ claimedBy: sql`NULL` })
-      .where(
-        and(
-          eq(imports.id, importRow.id),
-          eq(imports.status, "pending"),
-          eq(imports.claimedBy, job.claimId),
-        ),
-      );
   }
   return "retried";
 }
