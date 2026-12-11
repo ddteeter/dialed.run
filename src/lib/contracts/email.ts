@@ -24,6 +24,7 @@ import {
   address,
   contentRemoved,
   deletionLink,
+  apiTokenCreated,
   deletionScheduled,
   digest,
   removalDue,
@@ -92,6 +93,7 @@ export function emailTemplateSchema() {
     removalReminder(),
     removalReminderSummary(),
     takedownValve(),
+    apiTokenCreated(),
   ]);
 }
 
@@ -155,6 +157,7 @@ const PREFERENCE_OF: Readonly<
   removal_reminder_summary: undefined,
   takedown_valve: undefined,
   export_ready: undefined,
+  api_token_created: undefined,
 };
 
 /**
@@ -194,6 +197,9 @@ const CONFIRMED_ADDRESS_REQUIRED: Readonly<Record<EmailKind, boolean>> = {
   removal_reminder_summary: false,
   takedown_valve: false,
   export_ready: false,
+  // A security notice goes to whatever address the account has, as
+  // `email_changed` and `account_closed` do (design 346 §Tokens).
+  api_token_created: false,
 };
 
 export function requiresConfirmedAddress(kind: EmailKind): boolean {

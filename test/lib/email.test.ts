@@ -7,6 +7,7 @@ import {
   notificationSettingsSchema,
   preferenceFor,
 } from "../../src/lib/contracts/email";
+import { API_TOKEN_NAME_MAX } from "../../src/lib/contracts/api-tokens";
 import { EMAIL_MAX_LENGTH } from "../../src/lib/contracts/garments";
 
 /**
@@ -228,6 +229,58 @@ describe("export_ready", () => {
     expect(isExportTokenAccepted("0123456789abcdef0123456789abcdef0")).toBe(
       false,
     );
+  });
+});
+
+describe("api_token_created (design 346)", () => {
+  const forever = {
+    kind: "api_token_created",
+    tokenId: "01JTOKEN0000000000000000000",
+    name: "Build script",
+    scope: "shared_and_public",
+    createdAt: "Fri Jan 15, 08:00 UTC",
+  };
+  const made = { ...forever, expiresOn: "Mon, Mar 1" };
+
+  it("parses back to exactly itself, with or without an expiry", () => {
+    expect(emailTemplateSchema().safeParse(made)).toStrictEqual({
+      success: true,
+      data: made,
+    });
+    expect(emailTemplateSchema().safeParse(forever)).toStrictEqual({
+      success: true,
+      data: forever,
+    });
+  });
+
+  it("takes a name of one to forty characters, as Create does", () => {
+    for (const name of ["n", "n".repeat(API_TOKEN_NAME_MAX)]) {
+      expect(
+        emailTemplateSchema().safeParse({ ...made, name }).success,
+        name,
+      ).toBe(true);
+    }
+    expect(
+      emailTemplateSchema().safeParse({
+        ...made,
+        name: "n".repeat(API_TOKEN_NAME_MAX + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses an empty id, name, made time or expiry, and a scope it does not know", () => {
+    for (const payload of [
+      { ...made, tokenId: "" },
+      { ...made, name: "" },
+      { ...made, createdAt: "" },
+      { ...made, expiresOn: "" },
+      { ...made, scope: "public" },
+    ]) {
+      expect(
+        emailTemplateSchema().safeParse(payload).success,
+        JSON.stringify(payload),
+      ).toBe(false);
+    }
   });
 });
 

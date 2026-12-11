@@ -1,11 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
+import { env, primaryCoreDb, waitUntil } from "../../env";
 import { changePasswordSchema } from "../../lib/contracts";
+import {
+  apiTokenCreateInput,
+  apiTokenIdInput,
+} from "../../lib/contracts/api-tokens";
+import { settleOwedEmail } from "../ops/owed-email";
+import { captureException } from "../ops/sentry";
+import { apiTokensOf, createApiToken, revokeApiToken } from "./api-tokens";
 import { sessionOrRedirect } from "./require-session";
 import { requestSession } from "./session";
 import { signedInOf } from "./signed-in";
-import { changeCurrentPassword, requireUserId } from "./require-user";
+import {
+  changeCurrentPassword,
+  checkCurrentPassword,
+  requireSignedInSince,
+  requireUserId,
+  requireUserIdBeforeTerms,
+  verifiedUserId,
+} from "./require-user";
 
 /**
  * Session for the current request; null when signed out. Read once per
@@ -34,6 +49,57 @@ export const changeCredentialFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => changePasswordSchema().parse(data))
   .handler(async ({ data }) =>
     changeCurrentPassword(await requireUserId(), data),
+  );
+
+/**
+ * Settings › API tokens' list (design 346): the runner's unrevoked
+ * tokens. Before the terms, so a runner behind on them can still see and
+ * revoke what reads their account.
+ */
+export const apiTokensQuery = createServerFn({ method: "GET" }).handler(
+  async () => apiTokensOf(primaryCoreDb(), await requireUserIdBeforeTerms()),
+);
+
+/**
+ * Create (design 346 §Tokens): a confirmed address, where the token's one
+ * notice goes (D-113), and the proof Delete account takes.
+ */
+export const createApiTokenFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => apiTokenCreateInput().parse(data))
+  .handler(async ({ data }) => {
+    const userId = await verifiedUserId();
+    const { signedInAt } = await requireSignedInSince();
+    return createApiToken(
+      primaryCoreDb(),
+      {
+        ...data,
+        expiresOn: data.expiresOn,
+        currentPassword: data.currentPassword,
+        userId,
+        signedInAt,
+        checkPassword: checkCurrentPassword,
+      },
+      {
+        keepAlive: waitUntil,
+        report: captureException,
+        settle: settleOwedEmail,
+        secret: env.API_TOKEN_SECRET,
+      },
+    );
+  });
+
+/**
+ * Revoke: one of the runner's tokens stops at once. Before the terms, as
+ * the list is.
+ */
+export const revokeApiTokenFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => apiTokenIdInput().parse(data))
+  .handler(async ({ data }) =>
+    revokeApiToken(
+      primaryCoreDb(),
+      await requireUserIdBeforeTerms(),
+      data.tokenId,
+    ),
   );
 
 /**

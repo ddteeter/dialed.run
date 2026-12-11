@@ -15,6 +15,7 @@ import {
   deviceTimeZone,
   homeZoneOf,
   startAtTimeOfDay,
+  startOfDayAfter,
   timeOfDay,
   viewerClockDayLabel,
   viewerClockLabel,
@@ -514,6 +515,47 @@ describe("viewerClockDayLabel", () => {
     );
     expect(viewerClockDayLabel(EIGHT_PM + HOUR, viewer, EIGHT_PM)).toBe(
       "3:00 AM UTC",
+    );
+  });
+});
+
+function at(iso: string): number {
+  return Date.parse(iso) / 1000;
+}
+
+describe("startOfDayAfter (design 346: a token's chosen expiry)", () => {
+  it("is the next midnight in UTC, with no zone or with UTC", () => {
+    expect(startOfDayAfter("2026-12-31")).toBe(at("2027-01-01T00:00:00Z"));
+    expect(startOfDayAfter("2026-01-31", "UTC")).toBe(
+      at("2026-02-01T00:00:00Z"),
+    );
+  });
+
+  it("is the next midnight on the zone's own clock, either side of UTC", () => {
+    expect(startOfDayAfter("2026-12-08", "America/Chicago")).toBe(
+      at("2026-12-09T06:00:00Z"),
+    );
+    // The two ends of the offsets, and one on a quarter hour.
+    expect(startOfDayAfter("2026-12-08", "Pacific/Kiritimati")).toBe(
+      at("2026-12-08T10:00:00Z"),
+    );
+    expect(startOfDayAfter("2026-12-08", "Pacific/Pago_Pago")).toBe(
+      at("2026-12-09T11:00:00Z"),
+    );
+    expect(startOfDayAfter("2026-12-08", "Asia/Kathmandu")).toBe(
+      at("2026-12-08T18:15:00Z"),
+    );
+  });
+
+  it("follows the clock the day ends on, across a change", () => {
+    // Chicago goes forward at 2 AM on Mar 8: the day before ends on CST.
+    expect(startOfDayAfter("2026-03-07", "America/Chicago")).toBe(
+      at("2026-03-08T06:00:00Z"),
+    );
+    // Santiago goes forward at midnight on Sep 6, which has no 00:00: the
+    // day starts at 01:00, 23:59 on the 5th plus a minute.
+    expect(startOfDayAfter("2026-09-05", "America/Santiago")).toBe(
+      at("2026-09-06T04:00:00Z"),
     );
   });
 });

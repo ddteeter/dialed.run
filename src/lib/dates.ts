@@ -283,6 +283,32 @@ export function previousCalendarDay(
   return calendarDay(before, timeZone);
 }
 
+// Literals, as `HOUR_S` is: every zone's offset is within 14 hours of
+// UTC, and every offset and clock change is a whole quarter hour.
+const ZONE_REACH_S = 54_000;
+const QUARTER_HOUR_S = 900;
+
+/**
+ * The first instant of the calendar day after `day` (`2026-12-31`) in a
+ * zone, UTC when none: when something that lasts through `day` there
+ * stops (a read token's chosen expiry, design 346).
+ *
+ * Found by stepping a quarter hour at a time from a moment that is still
+ * `day` or earlier in every zone, rather than by subtracting an offset: a
+ * zone whose clocks go forward at midnight has no 00:00 that day, and the
+ * first instant of the day is the one the step finds. Every day starts on
+ * a quarter hour, so no step passes it.
+ */
+export function startOfDayAfter(day: string, timeZone?: string): number {
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  const nextMidnightUtc = Date.UTC(year, month - 1, date + 1) / 1000;
+  // The day after `day`: with no zone, `isoCalendarDay` reads UTC.
+  const next = isoCalendarDay(nextMidnightUtc);
+  let at = nextMidnightUtc - ZONE_REACH_S;
+  while (isoCalendarDay(at, timeZone) < next) at += QUARTER_HOUR_S;
+  return at;
+}
+
 function minutesOf(hhmm: string): number {
   const [hours = 0, minutes = 0] = hhmm.split(":").map(Number);
   return hours * 60 + minutes;

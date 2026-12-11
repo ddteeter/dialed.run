@@ -34,6 +34,9 @@ export const EMAIL_LINK_LANDINGS: readonly string[] = [
   "/account/confirm-access",
   "/account/deletion",
   "/takedown/confirm",
+  // A read token's "This wasn't me" (design 346): it asks before it
+  // revokes, and Revoke stays open behind the terms (D-103).
+  "/account/tokens",
   "/privacy",
   "/terms",
   "/copyright",
@@ -281,24 +284,42 @@ export function checkEmailView(
 export const DELETE_REAUTH_RETURN = "/account/sign-in?deleting=1";
 
 /**
- * The account pages' search: only whether this load is the way back from
- * that sign-in. Anything else is ignored.
+ * Where a Google re-authentication for making a read token comes back
+ * to (design 346): API tokens, with the create sheet open again.
  */
-export const accountSectionSearch = z.object({
-  // `true` or absent, never `false`: the router writes a parsed search
-  // back into the URL, and a `deleting=false` there would read as present
-  // on the next load and open the sheet on every visit. And the `true` it
-  // writes back must parse as `true` again: `deleting=1` is rewritten to
-  // `deleting=true` before the page renders, and a schema that refused
-  // that dropped the parameter, so the sheet never reopened (found by
-  // round 40 C1's demo).
-  deleting: z
+export const TOKEN_REAUTH_RETURN = "/account/tokens?creating=1";
+
+/**
+ * A search flag that is `true` or absent, never `false`: the router
+ * writes a parsed search back into the URL, and a `deleting=false` there
+ * would read as present on the next load and open the sheet on every
+ * visit. And the `true` it writes back must parse as `true` again:
+ * `deleting=1` is rewritten to `deleting=true` before the page renders,
+ * and a schema that refused that dropped the parameter, so the sheet
+ * never reopened (found by round 40 C1's demo).
+ */
+function returnFlag() {
+  return z
     .unknown()
     .optional()
     .transform((value) => {
-      const deletingValues: readonly unknown[] = [true, 1, "1"];
-      return deletingValues.includes(value) ? (true as const) : undefined;
-    }),
+      const flagValues: readonly unknown[] = [true, 1, "1"];
+      return flagValues.includes(value) ? (true as const) : undefined;
+    });
+}
+
+/**
+ * The account pages' search: whether this load is the way back from one
+ * of those sign-ins, the token an email's link asks to revoke, and an
+ * export link's refusal. Anything else is ignored.
+ */
+export const accountSectionSearch = z.object({
+  // Back from Delete account's Google sign-in.
+  deleting: returnFlag(),
+  // Back from Create token's Google sign-in.
+  creating: returnFlag(),
+  // The token a "This wasn't me" link names. Anything else is dropped.
+  revoke: z.string().min(1).max(64).optional().catch(undefined),
   // A refused export link lands here (round 28 #15): `expired` or absent,
   // whatever else the URL says, so the row reads "That link doesn't work
   // any more." only when a download sent it.
@@ -312,8 +333,8 @@ export const accountSectionSearch = z.object({
 
 /**
  * The account's settings pages (ACC-7, ACC-8, ACC-11), one route like
- * Settings' own sections: U1 Account ("sign-in"), and its Email and
- * Password, and Notifications. Every email footer's "Email settings" is
+ * Settings' own sections: U1 Account ("sign-in"), and its Email,
+ * Password and API tokens, and Notifications. Every email footer's "Email settings" is
  * `/account/notifications`.
  */
 const accountSectionSchema = z.enum([
@@ -321,6 +342,7 @@ const accountSectionSchema = z.enum([
   "email",
   "password",
   "notifications",
+  "tokens",
 ]);
 
 export type AccountSection = z.infer<typeof accountSectionSchema>;
@@ -345,6 +367,7 @@ export const ACCOUNT_SECTION_TITLES: Readonly<Record<AccountSection, string>> =
     email: "Email",
     password: "Password",
     notifications: "Notifications",
+    tokens: "API tokens",
   };
 
 /**
@@ -359,6 +382,7 @@ export const ACCOUNT_SECTION_BACKS: Readonly<
   email: "account",
   password: "account",
   notifications: "settings",
+  tokens: "account",
 };
 
 /**

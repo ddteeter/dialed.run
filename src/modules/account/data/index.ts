@@ -19,3 +19,4 @@ export {
   reopenHeldBy,
   sendDeletionLink,
 } from "./deletion-link";
+export { provedPress, type ProofAsked, type ProofRefusal } from "./proof";

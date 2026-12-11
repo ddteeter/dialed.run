@@ -33,6 +33,7 @@ const ROWS: readonly Operation[] = [
     id: "things",
     path: "/v1/things/:thingId",
     scheme: "none",
+    params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
     query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
     run: ({ params, query }) => ({ params, query }),
   }),
@@ -40,9 +41,10 @@ const ROWS: readonly Operation[] = [
     id: "range",
     path: "/v1/range",
     scheme: "none",
+    params: z.strictObject({}),
     // A rule over the whole query (a range's ends) raises an issue with no
     // path, before the one naming a parameter.
-    query: z.object({ to: z.string().optional() }).check((context) => {
+    query: z.strictObject({ to: z.string().optional() }).check((context) => {
       context.issues.push(
         { code: "custom", message: "ends", input: context.value, path: [] },
         { code: "custom", message: "to", input: context.value, path: ["to"] },
@@ -54,6 +56,7 @@ const ROWS: readonly Operation[] = [
     id: "scoped",
     path: "/v1/scoped",
     scheme: "none",
+    params: z.strictObject({}),
     query: z.strictObject({}),
     run: () => {
       // A request cache holds only inside a D1 scope.
@@ -66,6 +69,7 @@ const ROWS: readonly Operation[] = [
     id: "boom",
     path: "/v1/boom",
     scheme: "none",
+    params: z.strictObject({}),
     query: z.strictObject({}),
     run: () => {
       throw new Error("the operation's own secret detail");
@@ -159,6 +163,31 @@ describe("serveApi", () => {
     });
   });
 
+  it("hands a row its path's parameters percent-decoded", async () => {
+    const response = await served("/v1/things/a%20b%C3%A9");
+    await expect(response.json()).resolves.toStrictEqual({
+      params: { thingId: "a bé" },
+      query: {},
+    });
+  });
+
+  it("answers a path parameter its row refuses as not found, before the query", async () => {
+    for (const path of [
+      "/v1/things/ABC",
+      "/v1/things/a%2Fb",
+      "/v1/things/%E0%A4%A",
+      "/v1/things/%zz?limit=five",
+      "/v1/things/ABC?sneaky=1",
+    ]) {
+      const response = await served(path);
+      const text = await response.clone().text();
+      const problem = await problemOf(response, "NOT_FOUND");
+      expect(problem.detail).toBeUndefined();
+      expect(problem.issues).toBeUndefined();
+      expect(text).not.toContain("sneaky");
+    }
+  });
+
   it("refuses a parameter that fails its schema, naming it in the detail", async () => {
     const problem = await problemOf(
       await served("/v1/things/a?limit=five"),
@@ -203,6 +232,22 @@ describe("serveApi", () => {
         { path: [], code: "unrecognized_keys" },
       ]);
       expect(text).not.toContain(name);
+    }
+  });
+
+  it("refuses an unknown parameter on every row of the table, echoing none of it", async () => {
+    expect(OPERATIONS.length).toBeGreaterThan(0);
+    for (const { path } of OPERATIONS) {
+      const response = await served(`${path}?zzz=1`, {
+        deps: { operations: OPERATIONS, report: vi.fn() },
+      });
+      const text = await response.clone().text();
+      const problem = await problemOf(response, "INVALID_REQUEST");
+      expect(problem.issues).toContainEqual({
+        path: [],
+        code: "unrecognized_keys",
+      });
+      expect(text).not.toContain("zzz");
     }
   });
 

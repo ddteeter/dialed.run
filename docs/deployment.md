@@ -756,6 +756,13 @@ npx wrangler rollback <version-id> --message "<why>"
   there, and so are messages it queued. A bad write needs the restore
   below, and a bad R2 delete needs §10.
 - **It does not undo migrations either** (below).
+- **It does not detach a Custom Domain.** A rollback moves the version,
+  not the routes: `api.dialed.run` stays attached. A version from before
+  design 346's dispatch (PR #1719) has no API side, so on that host it
+  serves the whole app until the next deploy. Past that version, roll
+  forward instead; or, if a rollback must go that far, first remove
+  `api.dialed.run` under the Worker's Settings › Domains & Routes, and
+  let the next deploy's `wrangler triggers deploy` attach it again.
 
 ### Restoring a database (D1 Time Travel)
 

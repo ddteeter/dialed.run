@@ -14,6 +14,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { rateLimits } from "../../../db/schema-core";
 import { SIGN_IN_TRIES, SIGN_IN_WINDOW_S } from "../../../lib/contracts/access";
+import { API_TOKENS_MADE_PER_DAY } from "../../../lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../../lib/contracts/email";
 import {
   HANDLE_CLAIMS_PER_HOUR,
@@ -390,8 +391,9 @@ const DAY_S = 24 * 60 * 60;
  * is), a runner's "delete scheduled" emails (their id), Au5's
  * confirmed asks and confirm links per address (lowercased), the
  * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
- * shared brand and product rows a runner's saves make (their id), and
- * a runner's handle claims (their id).
+ * shared brand and product rows a runner's saves make (their id), a
+ * runner's handle claims (their id), and the read tokens a runner makes
+ * (their id).
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -412,6 +414,7 @@ const LIMIT_OF = {
     windowS: DAY_S,
   },
   "handle-runner": { limit: HANDLE_CLAIMS_PER_HOUR, windowS: SEND_WINDOW_S },
+  "api-token-runner": { limit: API_TOKENS_MADE_PER_DAY, windowS: DAY_S },
 } as const satisfies Partial<
   Record<RateLimitKind, Readonly<{ limit: number; windowS: number }>>
 >;

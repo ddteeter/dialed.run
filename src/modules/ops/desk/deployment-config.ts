@@ -56,6 +56,7 @@ const BY_NEED: Readonly<
   yes: {
     var: ["BETTER_AUTH_URL", "TURNSTILE_SITE_KEY"],
     secret: [
+      "API_TOKEN_SECRET",
       "BETTER_AUTH_SECRET",
       "VISUAL_CROSSING_API_KEY",
       "OPENAI_API_KEY",

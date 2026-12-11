@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
+import { API_ORIGIN } from "../../src/lib/api-origin";
 import { smokeTarget } from "./target";
 
 const target = smokeTarget(process.env);
@@ -40,6 +41,17 @@ test("the override reaches the uploaded version, and it is healthy", async ({
   // The smoke account is no operator, so it reads `ok` without the why
   // (design 237); `ok` is false whenever anything is missing or stale.
   expect(body).toMatchObject({ ok: true });
+});
+
+test("the read API's host answers /v1/meta from the same Worker (design 346)", async ({
+  request,
+}) => {
+  // The API's own host, which the deploy attaches beside the app's. The
+  // override header rides on this request too, so it reaches the uploaded
+  // version; /v1/meta needs no token and writes nothing.
+  const response = await request.get(`${API_ORIGIN}/v1/meta`);
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toStrictEqual({ apiVersion: 1 });
 });
 
 test("the signed-out landing renders and hydrates", async ({ page }) => {

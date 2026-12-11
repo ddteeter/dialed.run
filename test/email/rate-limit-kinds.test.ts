@@ -84,6 +84,7 @@ describe("the rate-limit kinds", () => {
       indoor: true,
     });
     await claimLimit(db, "handle-runner", runner, NOW);
+    await countLimit(db, "api-token-runner", runner, NOW);
 
     const keys = await countedKeys(db);
     expect(keys).toStrictEqual(
@@ -114,6 +115,7 @@ describe("the rate-limit kinds", () => {
         `shared-row-runner:${runner}`,
         `manual-run-runner:${runner}`,
         `handle-runner:${runner}`,
+        `api-token-runner:${runner}`,
       ].toSorted((a, b) => a.localeCompare(b)),
     );
     const kinds = new Set(keys.map((key) => key.slice(0, key.indexOf(":"))));

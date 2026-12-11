@@ -5,7 +5,9 @@
  * (ACC-10: Get a copy, Preparing, the queued ZIP, Download, a dead link), Delete account with Keep inside
  * the week (ACC-9; round 27 #14, round 28 #12), the way back from Google
  * and NOT KEPT once the purge has begun (round 40 C1), "Confirm your email first"
- * from Change email while unconfirmed (round 29 #11–12), and O0's re-pick after a
+ * from Change email while unconfirmed (round 29 #11–12), Settings › Account ›
+ * API tokens (Round 30 #6, design 346: make one, see it once, revoke it),
+ * and O0's re-pick after a
  * moderator's rename (ACC-12; round 27 #16) — one journey, one video.
  *
  * Exactly one test() per journey spec (see e2e/auth/auth.journey.spec.ts).
@@ -277,6 +279,44 @@ test("account settings -> change password -> reminder emails off and on -> sign 
 
   // Back in, with the password changed above.
   await logIn(page, email, `${PASSPHRASE}-2`);
+
+  await scene(page, "API tokens: make one, see it once, revoke it");
+  await page.goto("/account/sign-in");
+  await hydrated(page);
+  // Round 70 #411.12: Account's row, with nothing live yet.
+  const tokensRow = page.getByRole("link", { name: /^API tokens/u });
+  await expect(tokensRow).toContainText("None");
+  await tokensRow.click();
+  await expect(page).toHaveURL(/\/account\/tokens/u, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "API tokens" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await hydrated(page);
+  await page.getByRole("button", { name: "Create a token" }).click();
+  const making = page.getByRole("dialog", { name: "Create a token" });
+  await making.getByLabel("Name").fill("Journey build");
+  await making.getByLabel("Your password").fill(`${PASSPHRASE}-2`);
+  await making.getByRole("button", { name: "Create token" }).click();
+  // Round 30 #6d: shown once, whole, and Done is the only way out.
+  const shown = page.getByRole("dialog", { name: "Copy your token" });
+  await expect(shown.locator("[data-part='token-value']")).toHaveText(
+    /^drn_\S{80,}$/u,
+    { timeout: 15_000 },
+  );
+  await shown.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("[data-part='token-value']")).toHaveCount(0);
+  const row = page.getByRole("listitem").filter({ hasText: "Journey build" });
+  await expect(row).toContainText("[EVERYTHING]");
+  await expect(row).toContainText(/Used never/iu);
+  await row.getByRole("button", { name: "Revoke Journey build" }).click();
+  const confirm = page.getByRole("dialog", {
+    name: "Revoke “Journey build”?",
+  });
+  await confirm.getByRole("button", { name: "Revoke" }).click();
+  await expect(row).toHaveCount(0, { timeout: 15_000 });
+  await expect(
+    page.getByRole("button", { name: "Create a token" }),
+  ).toBeVisible();
 
   await scene(
     page,

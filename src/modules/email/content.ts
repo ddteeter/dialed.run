@@ -18,6 +18,7 @@ import {
   ruleLine,
   type CommunityRule,
 } from "../../lib/contracts/community-rules";
+import { API_TOKEN_SCOPE_WORDS } from "../../lib/contracts/api-tokens";
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
@@ -43,6 +44,11 @@ export interface EmailContent {
   The body: one or two sentences, above the button.
   */
   readonly body: string;
+  /**
+   * Facts set out one to a line under the body, each "Label: value": a
+   * read token's name, scope and times (Round 70 #411.7).
+   */
+  readonly lines?: readonly string[] | undefined;
   /**
   Absent only where the board draws none — the ban email.
   */
@@ -465,6 +471,28 @@ const CONTENT: {
       body: STRAVA_DISCONNECTED_LINE,
       button: { label: "Connect again", href: `${origin}/runs/strava` },
       foot: "Runs you already added stay.",
+    };
+  },
+  api_token_created: (template, { origin }) => {
+    // Round 70 #411.7 (owner, 2026-12-06) in Round 30 #6f's frame. The
+    // body's first sentence is the subject's; its second and the foot are
+    // 6f's, the foot amended because the link asks before it revokes. The
+    // name is quoted (design 346 §Tokens): a runner chose it, so a name
+    // that reads as a link or an instruction reads as a name.
+    return {
+      subject: "A read token was made on your account",
+      body: "A read token was made on your account. If that was you, there's nothing to do.",
+      lines: [
+        `Name: “${template.name}”`,
+        `Reads: ${API_TOKEN_SCOPE_WORDS[template.scope].label}`,
+        `Made: ${template.createdAt}`,
+        `Expires: ${template.expiresOn ?? "Never"}`,
+      ],
+      button: {
+        label: "This wasn’t me — revoke it",
+        href: `${origin}/account/tokens?revoke=${encodeURIComponent(template.tokenId)}`,
+      },
+      foot: "It asks before it revokes the token. Then change your password.",
     };
   },
   deletion_scheduled: (template, { origin }) => {

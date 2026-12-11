@@ -10,3 +10,49 @@
   parameter the operation declares. An unknown parameter gets the title
   alone, so the API never echoes a name the caller made up (owner,
   2026-12-07, on #1655).
+
+## Built for Settings › Account › API tokens (wave 29, design 346, PR 3)
+
+Round 30 #6 draws the screen, and Round 70 #411 (owner, 2026-12-06)
+gives the words the boards lacked. Built to both, with these
+differences and placeholders:
+
+- **The email (411.7) is sent in Round 30 #6f's frame.** Its body is
+  the subject's sentence, then 6f's "If that was you, there's nothing to
+  do." Then come 411.7's Name, Reads, Made and Expires lines, one to a
+  line. The button reads "This wasn’t me — revoke it", and the foot
+  reads "It asks before it revokes the token. Then change your
+  password." 6f's foot, "That revokes the token straight away", would
+  be untrue, because the link opens a confirm (the round 27 emails rule,
+  which 6f itself cites). That also narrows D-104's "a link that revokes
+  it".
+- **"This wasn't me" lands on API tokens, not Account.** 6f says it
+  shows Account after the revoke, with "Revoked. Change your password
+  next." It shows the tokens page, where the revoke happened, and the
+  status says "Revoked {name}. Change your password next." An id that
+  is not one of the runner's own live tokens opens nothing and names
+  nothing.
+- **What a row says a token reads.** 6b drew `[INCLUDES PRIVATE]` in ink
+  and `SHARED ONLY` in `--muted`. With 411.2's scopes, Everything is
+  bracketed in ink, `[EVERYTHING]`, because it is the one to notice, and
+  Shared and public only is `SHARED ONLY`, muted (411.5's short word).
+- **An expired row's "warning ink" is `--cold-text`.** No token is
+  named for warning, and `--cold-text` is the ink a stop already uses
+  (Revoke, Delete).
+- **A failed revoke bands inside the confirm, not the row.** 6b puts
+  NOT REVOKED in the row, but 6e opens a confirm first. The confirm stays
+  open with the band and Try again (`ConfirmSheet`), as every other
+  destructive confirm does.
+- **The replay sheet's heading is the token's name**, under 411.6's
+  ALREADY MADE kicker, since the board names no heading.
+- **The Account row's value (411.12)** is the count in mono, `2 LIVE`, or
+  "None", with the chevron (a row that goes somewhere, R55·182.1).
+- **Behind on the terms**, Account's read-only page gains an "API
+  tokens" link (D-103: the list shows and Revoke works). It sits after
+  the read-only rows and before Sign out everywhere.
+- **Placeholders (design 346):** the name's too-long error, "Keep the
+  name to 40 characters."; the day limit, "You’ve made 10 tokens today.
+  Make another tomorrow."; Copy's announcements, "Token copied." and
+  "Not copied. The token is selected: copy it yourself."; the export
+  sheet's column notes in `tokens.csv` (411.11 gives only the README
+  line).

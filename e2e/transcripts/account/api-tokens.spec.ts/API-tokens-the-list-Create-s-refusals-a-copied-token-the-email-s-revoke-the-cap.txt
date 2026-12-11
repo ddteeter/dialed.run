@@ -1,0 +1,128 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+link, Account
+Account
+end of link, Account
+heading, API tokens, level 1
+status
+paragraph
+A token lets your own tools read your dialed.run data. For example, a blog can show how a jacket did.
+end of paragraph
+list
+listitem, level 1, position 1, set size 10
+Race calendar
+button, Revoke Race calendar
+Revoke
+end of button, Revoke Race calendar
+SHARED ONLY
+Made :month #, Used never
+Expires :month #, #
+end of listitem, level 1, position 1, set size 10
+listitem, level 1, position 2, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 2, set size 10
+listitem, level 1, position 3, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 3, set size 10
+listitem, level 1, position 4, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 4, set size 10
+listitem, level 1, position 5, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 5, set size 10
+listitem, level 1, position 6, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 6, set size 10
+listitem, level 1, position 7, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 7, set size 10
+listitem, level 1, position 8, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 8, set size 10
+listitem, level 1, position 9, set size 10
+Script #
+button, Revoke Script #
+Revoke
+end of button, Revoke Script #
+EVERYTHING
+Made :month #, Used never
+end of listitem, level 1, position 9, set size 10
+listitem, level 1, position 10, set size 10
+Blog widget
+button, Revoke Blog widget
+Revoke
+end of button, Revoke Blog widget
+SHARED ONLY
+Made :month #, #, Used never
+Expires :month #, #
+end of listitem, level 1, position 10, set size 10
+end of list
+paragraph
+You have # tokens, the most there can be. Revoke one to make another.
+end of paragraph
+end of main
+status
+end of document

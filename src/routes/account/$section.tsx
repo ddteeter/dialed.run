@@ -24,15 +24,21 @@ import {
   ACCOUNT_SECTION_BACKS,
   ACCOUNT_SECTION_TITLES,
   DELETE_REAUTH_RETURN,
+  TOKEN_REAUTH_RETURN,
   accountSectionOrNotFound,
   accountSectionSearch,
 } from "../../modules/account/client";
+import { ApiTokens } from "../../modules/auth/api-tokens/components/ApiTokens";
+import { liveTokenCount } from "../../modules/auth/api-tokens/components/token-words";
 import { signOutEverywhere } from "../../modules/auth/client";
 import { ChangePassword } from "../../modules/auth/components/ChangePassword";
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
 import {
+  apiTokensQuery,
   changeCredentialFn,
+  createApiTokenFn,
   requireSession,
+  revokeApiTokenFn,
 } from "../../modules/auth/functions";
 import {
   GoogleButton,
@@ -46,11 +52,12 @@ import {
   NotificationSettings,
 } from "../../modules/onboarding/components/Settings";
 import { PickedSubPage } from "../../modules/onboarding/components/SettingsSubPage";
+import { nowSeconds } from "../../lib/now";
 
 /**
  * The account's settings pages, one route as Settings' own sections are
- * (ACC-7, ACC-8, ACC-11): U1 Account at `sign-in`, its Email and Password,
- * and Notifications — where every email footer's "Email settings" lands.
+ * (ACC-7, ACC-8, ACC-11): U1 Account at `sign-in`, its Email, Password and
+ * API tokens (design 346), and Notifications — where every email footer's "Email settings" lands.
  * An unknown section is X1. Behind on the terms, U1 is read only, with
  * Sign out everywhere, Get a copy and Delete account live (round 30 #4a;
  * D-95); the root's gate keeps the other sections closed.
@@ -61,17 +68,23 @@ export const Route = createFileRoute("/account/$section")({
     // Signed in first: a signed-out visitor to a bad section is sent to
     // log in, not told the page does not exist.
     await requireSession(location);
+    const section = accountSectionOrNotFound(params.section);
     return {
-      section: accountSectionOrNotFound(params.section),
+      section,
       page: await accountPageQuery(),
       bell: await bellStateFn(),
+      // Read only where they show: the Account row's count, and the list.
+      tokens:
+        section === "sign-in" || section === "tokens"
+          ? await apiTokensQuery()
+          : [],
     };
   },
   component: AccountSectionRoute,
 });
 
 function AccountSectionRoute() {
-  const { section, page, bell } = Route.useLoaderData();
+  const { section, page, bell, tokens } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate();
@@ -80,6 +93,16 @@ function AccountSectionRoute() {
   const google = useGoogleSignIn({
     callbackURL: DELETE_REAUTH_RETURN,
     errorCallbackURL: DELETE_REAUTH_RETURN,
+    returnedError: undefined,
+    leave: (url) => {
+      globalThis.location.assign(url);
+    },
+  });
+  // The same for Create token's proof (design 346): back to API tokens,
+  // with the create sheet open again.
+  const tokenGoogle = useGoogleSignIn({
+    callbackURL: TOKEN_REAUTH_RETURN,
+    errorCallbackURL: TOKEN_REAUTH_RETURN,
     returnedError: undefined,
     leave: (url) => {
       globalThis.location.assign(url);
@@ -144,6 +167,7 @@ function AccountSectionRoute() {
         <AccountIndex
           account={page.account}
           username={page.username}
+          liveTokens={liveTokenCount(tokens, nowSeconds())}
           confirmBand={
             <ConfirmEmailBand
               account={page.account}
@@ -167,6 +191,20 @@ function AccountSectionRoute() {
       <ChangePassword
         change={changeCredentialFn}
         viewer={page.account.viewer}
+      />
+    ),
+    tokens: (
+      <ApiTokens
+        tokens={tokens}
+        viewer={page.account.viewer}
+        hasPassword={page.account.hasPassword}
+        isBehindOnTerms={page.isBehindOnTerms}
+        create={createApiTokenFn}
+        revoke={revokeApiTokenFn}
+        reauth={<GoogleButton google={tokenGoogle} />}
+        isReturningFromGoogle={search.creating === true}
+        revokeAsked={search.revoke}
+        onChanged={() => router.invalidate()}
       />
     ),
     notifications: (

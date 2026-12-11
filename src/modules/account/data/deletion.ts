@@ -42,39 +42,15 @@ import { purgePublicPagesFor } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { settleOwedEmail } from "../../ops/owed-email";
 import { disconnectStrava } from "../../runs";
-import { ownAccountView } from "./account-view";
-import type { OwedMail, PasswordCheck } from "../verification";
+import type { OwedMail } from "../verification";
+import { provedPress, type ProofAsked, type ProofRefusal } from "./proof";
 
 type Db = ReturnType<typeof drizzle>;
 
-/**
- * How recent a Google sign-in must be to stand in for a password (round
- * 27 #14: "Google-only: the field is replaced by 'Continue with Google'
- * to re-authenticate").
- */
-export const FRESH_SIGN_IN_S = 10 * 60;
-
 export type DeletionResult =
-  | { readonly status: "scheduled"; readonly purgeAfter: number }
-  | { readonly status: "wrong-password" }
-  | { readonly status: "password-limited"; readonly until: number }
-  | { readonly status: "reauth" };
+  ProofRefusal | { readonly status: "scheduled"; readonly purgeAfter: number };
 
-export interface DeletionRequest {
-  readonly userId: string;
-  /**
-  What the sheet's field held — absent for an account with no password.
-  */
-  readonly currentPassword: string | undefined;
-  /**
-   * Whether it is this account's password, within the limit on tries —
-   * `auth`'s `checkCurrentPassword`, wired by the server function.
-   */
-  readonly checkPassword: (password: string) => Promise<PasswordCheck>;
-  /**
-  When this request's session was made, in epoch seconds.
-  */
-  readonly signedInAt: number;
+export interface DeletionRequest extends ProofAsked {
   /**
    * The sheet's press (law 8b, design 325): minted when the sheet opens,
    * resent by every retry of it.
@@ -127,28 +103,6 @@ export function deletionDay(epochSeconds: number, viewer: ViewerZone): string {
 }
 
 /**
- * The proof a deletion needs: the current password, or — for an account
- * made with Google, which has none — a Google sign-in within the last ten
- * minutes. `undefined` when it is proved.
- */
-async function refusal(
-  db: Db,
-  request: DeletionRequest,
-  now: number,
-): Promise<Exclude<DeletionResult, { status: "scheduled" }> | undefined> {
-  const { hasPassword } = await ownAccountView(db, request.userId);
-  if (!hasPassword) {
-    const age = now - request.signedInAt;
-    return age <= FRESH_SIGN_IN_S ? undefined : { status: "reauth" };
-  }
-  const check = await request.checkPassword(request.currentPassword ?? "");
-  if (check.status === "own") return undefined;
-  return check.status === "wrong"
-    ? { status: "wrong-password" }
-    : { status: "password-limited", until: check.until };
-}
-
-/**
  * A repeat of a deletion press, which writes nothing: the date its key
  * names while the runner's pending request still has it, or refused when
  * it was kept since. A key the batch found and this read does not (its
@@ -185,16 +139,13 @@ export async function requestAccountDeletion(
   effects: DeletionEffects,
   now = nowSeconds(),
 ): Promise<DeletionResult> {
-  const refused = await refusal(db, request, now);
-  if (refused !== undefined) return refused;
-  const { userId } = request;
-  const keyed = {
-    userId,
-    kind: "deletion",
-    key: request.idempotencyKey,
-  } as const;
-  const answered = await keyedTarget(db, keyed);
-  if (answered !== undefined) return repeatedRequest(db, userId, answered);
+  const press = await provedPress(db, request, "deletion", {
+    now,
+    repeat: repeatedRequest,
+  });
+  if (press.status !== "proved") return press;
+  const { keyed } = press;
+  const { userId } = keyed;
   const existing = await pendingDeletionOf(db, userId);
   const purgeAfter = existing?.purgeAfter ?? now + DELETION_GRACE_S;
   const day = deletionDay(purgeAfter, await viewerZone(db, userId));

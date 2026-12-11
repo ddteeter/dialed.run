@@ -11,7 +11,7 @@ views {
         description 'The account_deletions row is the durable marker'
       }
 
-    // source: src/modules/account/functions.ts requestDeletionFn; src/modules/account/data/deletion.ts requestAccountDeletion, refusal
+    // source: src/modules/account/functions.ts requestDeletionFn; src/modules/account/data/deletion.ts requestAccountDeletion; src/modules/account/data/proof.ts provedPress, proofRefusal
     runner -> cf.app.account.deletionRequest 'asks to delete the account, and proves it is them' {
       notes '''
         A request that does not prove it is the runner changes nothing and says why.

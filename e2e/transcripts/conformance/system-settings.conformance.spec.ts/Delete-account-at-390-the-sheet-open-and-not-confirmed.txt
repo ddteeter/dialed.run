@@ -11,33 +11,39 @@ heading, Sign-in, level 2
 Sign-in
 end of heading, Sign-in, level 2
 list
-listitem, level 1, position 1, set size 4
+listitem, level 1, position 1, set size 5
 link, Email closet-#@example.com Change
 Email
 closet-#@example.com
 Change
 end of link, Email closet-#@example.com Change
-end of listitem, level 1, position 1, set size 4
-listitem, level 1, position 2, set size 4
+end of listitem, level 1, position 1, set size 5
+listitem, level 1, position 2, set size 5
 link, Username @closet_# Change
 Username
 @closet_#
 Change
 end of link, Username @closet_# Change
-end of listitem, level 1, position 2, set size 4
-listitem, level 1, position 3, set size 4
+end of listitem, level 1, position 2, set size 5
+listitem, level 1, position 3, set size 5
 link, Password Set Change
 Password
 Set
 Change
 end of link, Password Set Change
-end of listitem, level 1, position 3, set size 4
-listitem, level 1, position 4, set size 4
+end of listitem, level 1, position 3, set size 5
+listitem, level 1, position 4, set size 5
+link, API tokens None
+API tokens
+None
+end of link, API tokens None
+end of listitem, level 1, position 4, set size 5
+listitem, level 1, position 5, set size 5
 button, Sign out every device, Every device Signs out your phone and other browsers
 Sign out
 every device
 end of button, Sign out every device, Every device Signs out your phone and other browsers
-end of listitem, level 1, position 4, set size 4
+end of listitem, level 1, position 5, set size 5
 end of list
 heading, Your data, level 2
 Your data

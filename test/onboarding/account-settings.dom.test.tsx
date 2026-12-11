@@ -44,6 +44,7 @@ describe("AccountIndex (U1 Account)", () => {
         }}
         username="maya_runs"
         confirmBand={<p>the band</p>}
+        liveTokens={2}
         signOutEverywhere={<button type="button">everywhere</button>}
         dataExport={
           <li>
@@ -89,8 +90,36 @@ describe("AccountIndex (U1 Account)", () => {
       .getByRole("heading", { name: "Sign-in" })
       .closest("section");
     const rows = signIn?.querySelectorAll("li");
-    expect(rows).toHaveLength(4);
-    expect(rows?.[3]).toHaveTextContent(/^everywhere$/u);
+    expect(rows).toHaveLength(5);
+    expect(rows?.[4]).toHaveTextContent(/^everywhere$/u);
+    // Round 70 #411.12: API tokens after Password, before Sign out
+    // everywhere, with the live count in mono, a row that goes somewhere.
+    expect(rows?.[3]).toContainElement(tokensRow());
+    const tokens = tokensRow();
+    expect(tokens).toHaveAttribute("href", "/account/tokens");
+    expect(tokens).toHaveTextContent(/^API tokens2 live$/u);
+    expect(within(tokens).getByText("2 live")).toHaveClass("font-mono");
+    expect(tokens.querySelector("svg")).not.toBeNull();
+  });
+
+  it("says None on the API tokens row when no token works (Round 70 #411.12)", async () => {
+    await renderWithRouter(
+      <AccountIndex
+        account={{
+          email: "maya@example.com",
+          isVerified: true,
+          hasPassword: true,
+        }}
+        username="maya_runs"
+        confirmBand={undefined}
+        liveTokens={0}
+        signOutEverywhere={undefined}
+        dataExport={undefined}
+        deletion={undefined}
+      />,
+    );
+    expect(tokensRow()).toHaveTextContent(/^API tokensNone$/u);
+    expect(tokensRow().querySelector(".font-mono")).toBeNull();
   });
 
   it("puts the export row under Your data (ACC-10)", async () => {
@@ -103,6 +132,7 @@ describe("AccountIndex (U1 Account)", () => {
         }}
         username="maya_runs"
         confirmBand={undefined}
+        liveTokens={0}
         signOutEverywhere={undefined}
         dataExport={
           <li>
@@ -128,6 +158,7 @@ describe("AccountIndex (U1 Account)", () => {
         }}
         username={undefined}
         confirmBand={undefined}
+        liveTokens={1}
         signOutEverywhere={undefined}
         dataExport={undefined}
         deletion={undefined}
@@ -142,8 +173,14 @@ describe("AccountIndex (U1 Account)", () => {
       "Not picked",
     );
     expect(screen.queryByRole("link", { name: /^Password/u })).toBeNull();
+    // One live token is still counted, in the row's own words.
+    expect(tokensRow()).toHaveTextContent(/^API tokens1 live$/u);
   });
 });
+
+function tokensRow(): HTMLElement {
+  return screen.getByRole("link", { name: /^API tokens/u });
+}
 
 type SaveReminder = Parameters<typeof NotificationSettings>[0]["save"];
 

@@ -85,6 +85,30 @@ describe("AccountWhileBehind (round 30 #4a)", () => {
     ]) {
       expect(screen.getByRole("button", { name })).toBeVisible();
     }
+    // D-103: API tokens stays open, its list and Revoke live, so its row
+    // is a way in rather than a value with the hint; it comes after the
+    // read-only rows and before the live three.
+    const tokens = screen.getByRole("link", { name: "API tokens" });
+    expect(tokens).toHaveAttribute("href", "/account/tokens");
+    expect(tokens).toHaveAttribute("data-part", "tokens-link");
+    expect(within(tokens).queryByText(HINT, { exact: false })).toBeNull();
+    const parts = [
+      ...(document.querySelector("[data-part='account-while-behind']")
+        ?.children ?? []),
+    ];
+    expect(
+      parts.map((part) =>
+        part instanceof HTMLElement
+          ? (part.dataset.part ?? part.textContent)
+          : "",
+      ),
+    ).toStrictEqual([
+      "read-only",
+      "tokens-link",
+      "Sign out everywhere",
+      "Get a copy",
+      "Delete account",
+    ]);
   });
 
   it("has no Password row for an account with no password, and says when no handle is picked or Strava is not connected", async () => {

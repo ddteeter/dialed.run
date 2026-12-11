@@ -65,6 +65,7 @@ model {
     }
     api = module 'api'
     auth = module 'auth' {
+      apiTokens = module 'auth/api-tokens'
       expiredRows = module 'auth/expired-rows'
     }
     call = module 'call' {
@@ -225,8 +226,16 @@ model {
   cf.app.auth -[imports]-> cf.app.ops.edge
   cf.app.auth -[imports]-> cf.app.ops.limits
   cf.app.auth -[imports]-> cf.app.ops.outbox
+  cf.app.auth -[wiring]-> cf.app.ops.owedEmail
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.auth.apiTokens -[imports]-> cf.app.account.data
+  cf.app.auth.apiTokens -[imports]-> cf.app.account.verification
+  cf.app.auth.apiTokens -[imports]-> cf.app.email
+  cf.app.auth.apiTokens -[imports]-> cf.app.notifications
+  cf.app.auth.apiTokens -[imports]-> cf.app.ops.createKeys
+  cf.app.auth.apiTokens -[imports]-> cf.app.ops.limits
+  cf.app.auth.apiTokens -[imports]-> cf.app.ops.outbox
   cf.app.call -[wiring]-> cf.app.auth
   cf.app.call -[wiring]-> cf.app.ops.sentry
   cf.app.call -[wiring]-> cf.app.weather

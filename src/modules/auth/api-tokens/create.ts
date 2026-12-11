@@ -1,0 +1,259 @@
+/**
+ * Making a read token (design 346 §Tokens): Settings' Create, proved as
+ * Delete account is, then one guarded batch that claims the press's key,
+ * inserts the token while the runner holds fewer than
+ * `API_TOKENS_HELD_MAX` unrevoked ones, counts the day's creates, and
+ * owes the `api_token_created` email while that count allows the token
+ * (D-104, law 8c). A miss of any of the three rolls the batch back, and
+ * each answers as itself.
+ *
+ * The value leaves here once, in the answer, and is never stored, logged
+ * or emailed: the row keeps its SHA-256.
+ */
+import { and, count, eq, isNull, lt, sql } from "drizzle-orm";
+
+import { apiTokens } from "../../../db/schema-core";
+import type { PrimaryCoreDb } from "../../../env";
+import {
+  API_TOKENS_HELD_MAX,
+  type ApiTokenScope,
+} from "../../../lib/contracts/api-tokens";
+import {
+  isoCalendarDay,
+  proseDayLabel,
+  startOfDayAfter,
+  viewerDayTimeLabel,
+  type ViewerZone,
+} from "../../../lib/dates";
+import { newUlid } from "../../../lib/ids";
+import { nowSeconds } from "../../../lib/now";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { rowWhere } from "../../../lib/sql/row-where";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import {
+  provedPress,
+  type ProofAsked,
+  type ProofRefusal,
+} from "../../account/data";
+import type { OwedMail } from "../../account/verification";
+import { emailDebt } from "../../email";
+import { homeZoneOnly } from "../../notifications";
+import { keyRow, keyedTarget, type CreateKind } from "../../ops/create-keys";
+import { countLimit, limitAllowed } from "../../ops/limits";
+import {
+  outboxInsertWhere,
+  oweOutbox,
+  type OutboxDebt,
+} from "../../ops/outbox";
+import { mintApiToken } from "./token";
+import { viewOf, VIEW_COLUMNS, type ApiTokenView } from "./view";
+
+export interface ApiTokenRequest extends ProofAsked {
+  readonly name: string;
+  readonly scope: ApiTokenScope;
+  /**
+  The last day it works, `2026-12-31`, in the runner's zone; none never expires.
+  */
+  readonly expiresOn: string | undefined;
+  readonly idempotencyKey: string;
+}
+
+export interface ApiTokenEffects extends OwedMail {
+  /**
+  `API_TOKEN_SECRET`; unset or empty, Create is refused before anything is
+  written.
+  */
+  readonly secret: string | undefined;
+}
+
+export type ApiTokenCreated =
+  | ProofRefusal
+  /**
+  Made: `value` is shown once and never again.
+  */
+  | {
+      readonly status: "created";
+      readonly token: ApiTokenView;
+      readonly value: string;
+    }
+  /**
+  A repeat of a press that made one: that token, without its value.
+  */
+  | { readonly status: "replayed"; readonly token: ApiTokenView }
+  | { readonly status: "held-max" }
+  | { readonly status: "day-limit" }
+  | { readonly status: "expiry-not-after-today" };
+
+/**
+What a guard that missed means, by its label.
+*/
+const MISSED = {
+  "api-token-cap": { status: "held-max" },
+  "api-token-day": { status: "day-limit" },
+} as const satisfies Record<string, ApiTokenCreated>;
+
+/**
+ * The token a press's key made, for a repeat of it. A key the batch found
+ * and this read does not, or whose token is gone, is not one a page can
+ * be answered with: refused as out of date.
+ */
+async function replayed(
+  db: PrimaryCoreDb,
+  userId: string,
+  tokenId: string | undefined,
+): Promise<ApiTokenCreated> {
+  // A key the batch found and this read does not reads `IS NULL`, which
+  // no row is, as ops' answeredRow reads it.
+  const none = sql`NULL`;
+  const [token] = await db
+    .select(VIEW_COLUMNS)
+    .from(apiTokens)
+    .where(
+      and(
+        eq(apiTokens.userId, userId),
+        sql`${apiTokens.id} IS ${tokenId ?? none}`,
+      ),
+    )
+    .limit(1);
+  if (token === undefined) throw changedSinceLoaded();
+  return { status: "replayed", token: viewOf(token) };
+}
+
+/**
+ * The runner's zone, and when a token stops: never, with no day chosen;
+ * or, chosen to last through `expiresOn`, the start of the next day in
+ * that zone as it is now, fixed at mint. The zone is the one the runner's
+ * place gives, never the device's, so a later move does not change the
+ * instant. `undefined` for a day not after today there.
+ */
+async function timingOf(
+  db: PrimaryCoreDb,
+  userId: string,
+  expiresOn: string | undefined,
+  now: number,
+): Promise<
+  { readonly zone: ViewerZone; readonly expiresAt?: number } | undefined
+> {
+  const zone = await homeZoneOnly(db, userId);
+  if (expiresOn === undefined) return { zone };
+  if (expiresOn <= isoCalendarDay(now, zone.homeZone)) return undefined;
+  return { zone, expiresAt: startOfDayAfter(expiresOn, zone.homeZone) };
+}
+
+/**
+ * The batch's statements, in order: the key first, so a copy of the
+ * press racing past the read before it answers as the replay it is,
+ * whatever else it would have missed; the token, while the runner holds
+ * fewer than the cap; the day's count; and the email, owed beside the
+ * token only while that count allows it, so a miss takes the token back
+ * with it.
+ */
+function mintBatch(
+  db: PrimaryCoreDb,
+  mint: Readonly<{
+    keyed: Readonly<{ userId: string; kind: CreateKind; key: string }>;
+    token: ApiTokenView;
+    hash: string;
+    debt: OutboxDebt;
+  }>,
+  now: number,
+) {
+  const { keyed, token, hash, debt } = mint;
+  const { userId } = keyed;
+  const key = keyRow(db, { ...keyed, targetId: token.id, while: sql`1` });
+  const held = db
+    .select({ held: count() })
+    .from(apiTokens)
+    .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)));
+  const underCap = lt(sql`(${held})`, API_TOKENS_HELD_MAX);
+  const row = rowWhere(
+    apiTokens,
+    { ...token, userId, tokenHash: hash },
+    underCap,
+  );
+  const allowed = limitAllowed("api-token-runner", userId);
+  const owed = {
+    table: apiTokens,
+    where: sql`${eq(apiTokens.id, token.id)} AND ${allowed}`,
+  };
+  return [
+    ...guarded(db, key, "api-token-key"),
+    ...guarded(db, db.insert(apiTokens).select(row), "api-token-cap"),
+    countLimit(db, "api-token-runner", userId, now),
+    ...guarded(db, outboxInsertWhere(db, debt, owed, now), "api-token-day"),
+  ] as const;
+}
+
+/**
+ * The `api_token_created` email: the token's id, name and scope, and its
+ * times on the runner's clock. Never its value.
+ */
+function tokenEmail(userId: string, token: ApiTokenView, zone: ViewerZone) {
+  const { expiresAt } = token;
+  return emailDebt(
+    {
+      to: { userId },
+      template: {
+        kind: "api_token_created",
+        tokenId: token.id,
+        name: token.name,
+        scope: token.scope,
+        createdAt: viewerDayTimeLabel(token.createdAt, zone),
+        // The last day it works, which the runner chose: the day before
+        // the instant it stops.
+        ...(expiresAt !== undefined && {
+          expiresOn: proseDayLabel(expiresAt - 1, zone.homeZone),
+        }),
+      },
+    },
+    { dedupeKey: `api_token_created:${token.id}` },
+  );
+}
+
+/**
+Make a read token for the runner, or say why not.
+*/
+export async function createApiToken(
+  db: PrimaryCoreDb,
+  request: ApiTokenRequest,
+  effects: ApiTokenEffects,
+  now = nowSeconds(),
+): Promise<ApiTokenCreated> {
+  const { secret } = effects;
+  // An empty value is a secret nobody set, and signs as weakly as none.
+  if (secret === undefined || secret === "") {
+    throw new Error("API_TOKEN_SECRET is not set");
+  }
+  const press = await provedPress(db, request, "api_token", {
+    now,
+    repeat: replayed,
+  });
+  if (press.status !== "proved") return press;
+  const { keyed } = press;
+  const timing = await timingOf(db, keyed.userId, request.expiresOn, now);
+  if (timing === undefined) return { status: "expiry-not-after-today" };
+  const { userId } = keyed;
+  const { zone, expiresAt } = timing;
+  const { token: value, hash } = await mintApiToken(secret);
+  const token: ApiTokenView = {
+    id: newUlid(),
+    name: request.name,
+    scope: request.scope,
+    createdAt: now,
+    // As a row reads back: a replay answers the same view.
+    lastUsedAt: undefined,
+    expiresAt,
+  };
+  const debt = oweOutbox(tokenEmail(userId, token, zone));
+  const made = await runGuarded(
+    db,
+    mintBatch(db, { keyed, token, hash, debt }, now),
+  );
+  if (!made.ok) {
+    return made.missed === "api-token-cap" || made.missed === "api-token-day"
+      ? MISSED[made.missed]
+      : replayed(db, userId, await keyedTarget(db, keyed));
+  }
+  effects.keepAlive(effects.settle(db, debt, effects.report));
+  return { status: "created", token, value };
+}

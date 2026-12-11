@@ -215,11 +215,11 @@ describe("accessDesk", () => {
 describe("exportData", () => {
   // A legitimate formula, for a history of R runs and E entries:
   // core = account + profile + one batch of 6 + 3·⌈E/80⌉ (kit, tags,
-  // photos) + ⌈R/80⌉ (the runs' places), by `IN_LIST_CHUNK` (80,
-  // src/lib/chunked.ts:43); weather = ⌈R/80⌉ (manual bands) +
+  // photos) + 1 (read tokens, design 346) + ⌈R/80⌉ (the runs' places),
+  // by `IN_LIST_CHUNK` (80, src/lib/chunked.ts:43); weather = ⌈R/80⌉ (manual bands) +
   // ⌈located R/30⌉, by `CELLS_PER_READ` (30, src/modules/weather/read.ts:69).
   // 1 and 25 are one chunk of each.
-  it("asks 2 + 6 + 3 + 1 of core and 1 + 1 of weather for 1 run and for 25", async () => {
+  it("asks 2 + 6 + 3 + 1 + 1 of core and 1 + 1 of weather for 1 run and for 25", async () => {
     const key = cacheKeyFor(LAT, LNG, new Date(NOW * 1000));
     await weather().delete(weatherObservations);
     await weather().insert(weatherObservations).values({
@@ -249,7 +249,7 @@ describe("exportData", () => {
         (run) => run.conditions?.source === "visualcrossing",
       ),
     ).toBe(true);
-    expect(one.counts.core).toBe(2 + 6 + 3 + 1);
+    expect(one.counts.core).toBe(2 + 6 + 3 + 1 + 1);
     expect(one.counts.weather).toBe(1 + 1);
     expectFlat(one.counts, many.counts);
   });

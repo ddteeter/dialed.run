@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
+  apiTokens,
   closetDrafts,
   entryPhotos,
   entryTags,
@@ -405,6 +406,29 @@ describe("exportData and exportFiles", () => {
       { userId, version: 2, acceptedAt: NOW - 100, how: "page" },
       { userId, version: 1, acceptedAt: NOW - 900 },
     ]);
+    // Their read tokens (design 346): inserted newest first, written
+    // oldest first, the revoked one too, and never the hash.
+    await db.insert(apiTokens).values([
+      {
+        id: newUlid(),
+        userId,
+        name: "Sheets, nightly",
+        tokenHash: "kept-hash-not-exported",
+        scope: "shared_and_public",
+        createdAt: NOW - 200,
+        lastUsedAt: NOW - 20,
+        expiresAt: NOW + 86_400,
+      },
+      {
+        id: newUlid(),
+        userId,
+        name: "Old script",
+        tokenHash: "another-hash-not-exported",
+        scope: "everything",
+        createdAt: NOW - 800,
+        revokedAt: NOW - 300,
+      },
+    ]);
 
     const stored: StoredObjects = {
       // No original for this garment: a photo from before originals were
@@ -421,11 +445,24 @@ describe("exportData and exportFiles", () => {
         [`imports/${userId}/${duplicateUpload}.tcx`, 23],
       ]),
     };
-    const { texts, objects } = exportFiles(
-      await exportData(db, userId),
-      stored,
-      NOW,
+    const data = await exportData(db, userId);
+    // The hash is not even read: each token comes back as the six things
+    // the sheet writes.
+    expect(
+      data.tokens.map((token) =>
+        Object.keys(token).toSorted((left, right) => left.localeCompare(right)),
+      ),
+    ).toStrictEqual(
+      Array.from({ length: 2 }, () => [
+        "createdAt",
+        "expiresAt",
+        "lastUsedAt",
+        "name",
+        "revokedAt",
+        "scope",
+      ]),
     );
+    const { texts, objects } = exportFiles(data, stored, NOW);
 
     expect(texts.map((text) => text.name)).toStrictEqual([
       "README.txt",
@@ -436,7 +473,16 @@ describe("exportData and exportFiles", () => {
       "garments.csv",
       "drafts.csv",
       "terms.csv",
+      "tokens.csv",
     ]);
+    expect(linesOf(texts, "tokens.csv")).toStrictEqual([
+      "name,scope,created_at,last_used_at,expires_at,revoked_at",
+      `Old script,everything,${iso(NOW - 800)},,,${iso(NOW - 300)}`,
+      `"Sheets, nightly",shared_and_public,${iso(NOW - 200)},${iso(NOW - 20)},${iso(NOW + 86_400)},`,
+    ]);
+    expect(texts.map((text) => text.text).join("")).not.toContain(
+      "not-exported",
+    );
     expect(linesOf(texts, "drafts.csv")).toStrictEqual([
       "url,pasted_at",
       `"https://example.test/zephyr-vest?size=m,l",${iso(NOW - 400)}`,
@@ -708,6 +754,7 @@ describe("exportData and exportFiles", () => {
       garmentsSheet,
       draftsSheet,
       termsSheet,
+      tokensSheet,
     } = buildSheets({
       profile: {
         account: undefined,
@@ -721,6 +768,7 @@ describe("exportData and exportFiles", () => {
       garments: [],
       drafts: [],
       terms: [],
+      tokens: [],
     });
     expect(readme).toBe(
       [
@@ -746,6 +794,8 @@ describe("exportData and exportFiles", () => {
         readmeSection(draftsSheet),
         "",
         readmeSection(termsSheet),
+        "",
+        readmeSection(tokensSheet),
         "",
       ].join("\n"),
     );
@@ -773,6 +823,7 @@ describe("exportData and exportFiles", () => {
       "garments.csv",
       "drafts.csv",
       "terms.csv",
+      "tokens.csv",
     ]) {
       expect(linesOf(empty.texts, name)).toHaveLength(1);
     }
