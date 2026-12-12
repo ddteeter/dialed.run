@@ -15,10 +15,10 @@ import { isNear } from "./score";
  * Undefined for a product that is not there.
  */
 export async function productWithBrand(db: PrimaryCoreDb, productId: string) {
-  // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
   const [product] = await db
     .select({
       brandId: products.brandId,
+      // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
       brandName: brands.name,
       name: products.name,
       normalizedName: products.normalizedName,
