@@ -107,22 +107,33 @@ function expiredHolds(cutoff: number) {
 }
 
 /**
- * An audit row stays while a hold or a quarantine record names it: the
- * hold reads its notice and actor, and the quarantine its preserved
- * object. It goes with its hold, or after the quarantine's purge. A
- * take-down of held material stays too while its record waits for the
- * hold to end, since the delete it is owed reads its actor.
+ * What keeps an audit row: each column of another record that names one.
+ * The hold reads its notice and actor, and the quarantine its preserved
+ * object, so the row goes with its hold, or after the quarantine's purge.
+ * A take-down of held material keeps it too while its record waits for
+ * the hold to end, since the delete it is owed reads its actor.
+ *
+ * Exported so a test can hold the schema to it: a column that names an
+ * audit row is here, or says why the row may go first
+ * (`test/account/purge-coverage.test.ts`). Built on call.
  */
+export function actionKeepers() {
+  return [
+    copyrightHolds.moderationActionId,
+    quarantinedContent.moderationActionId,
+    heldTakeDowns.actionId,
+  ] as const;
+}
+
+/**
+An audit row past the cutoff that none of its keepers names.
+*/
 function expiredActions(db: Db, cutoff: number) {
-  const action = moderationActions.id;
-  const hold = eq(copyrightHolds.moderationActionId, action);
-  const quarantine = eq(quarantinedContent.moderationActionId, action);
-  const heldTakeDown = eq(heldTakeDowns.actionId, action);
   return and(
     lt(moderationActions.createdAt, cutoff),
-    noRow(db, copyrightHolds, hold),
-    noRow(db, quarantinedContent, quarantine),
-    noRow(db, heldTakeDowns, heldTakeDown),
+    ...actionKeepers().map((keeper) =>
+      noRow(db, keeper.table, eq(keeper, moderationActions.id)),
+    ),
   );
 }
 

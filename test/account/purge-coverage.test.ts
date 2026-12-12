@@ -14,11 +14,16 @@ import {
   RATE_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
+import { answeredRequestDeletes } from "../../src/modules/account/access/answered-requests";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
 import { sweepRateLimits } from "../../src/modules/ops/limits";
 import { forgetMaker } from "../../src/modules/products";
 import { forgetManualBands } from "../../src/modules/weather";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import {
+  actionKeepers,
+  moderationRecordDeletes,
+} from "../../src/modules/safety/reports/retention";
 import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
 
 /**
@@ -32,6 +37,11 @@ import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
  * own groups (`RATE_LIMIT_KINDS_BY_SUBJECT`): a count kept under a
  * runner's id or an address is forgotten by the purge, and every other
  * count is ended by the sweep.
+ *
+ * And the sweeps that delete records on a clock are held to the schema
+ * the same way: a row a sweep deletes that another row still names is
+ * kept by the sweep's own keep-list, or the reference says why the row
+ * may go first.
  */
 
 const NOW = 1_757_000_000;
@@ -69,62 +79,85 @@ const TABLES: readonly Table[] = SCHEMAS.flatMap(({ db, schema }) =>
 );
 
 /**
+What an id column holds, and the table whose row it names when it names one.
+*/
+interface IdName {
+  readonly holds: string;
+  readonly table?: SQLiteTable;
+}
+
+const RUNNER: IdName = { holds: "runner", table: authSchema.user };
+const OPERATOR: IdName = { holds: "operator", table: authSchema.user };
+const GARMENT: IdName = { holds: "a garment", table: coreSchema.wardrobeItems };
+const ACTION: IdName = {
+  holds: "a moderation action",
+  table: coreSchema.moderationActions,
+};
+
+/**
  * What a column named `*_id` or `*_by` holds, by its name. `runner`: a
  * runner's id. `operator`: the Desk operator who acted, whose account is a
  * runner's too. `subject`: a runner's id where the row's `subject_type`
- * can say `profile`. Otherwise, what it names instead. Every such name in
- * the schema must be here (the first test), so a new kind of id is
- * classified the day it lands rather than passing as "not a runner".
+ * can say `profile`. Otherwise, what it names instead, with the table it
+ * points at when that is one table of the schema. Every such name in the
+ * schema must be here (the first test), so a new kind of id is classified
+ * the day it lands rather than passing as "not a runner".
  */
-const ID_NAMES: Readonly<Record<string, string>> = {
-  user_id: "runner",
-  follower_id: "runner",
-  followee_id: "runner",
-  blocker_id: "runner",
-  blocked_id: "runner",
-  reporter_id: "runner",
-  owner_id: "runner",
-  uploader_id: "runner",
-  subject_owner_id: "runner",
+const ID_NAMES: Readonly<Record<string, IdName>> = {
+  user_id: RUNNER,
+  follower_id: RUNNER,
+  followee_id: RUNNER,
+  blocker_id: RUNNER,
+  blocked_id: RUNNER,
+  reporter_id: RUNNER,
+  owner_id: RUNNER,
+  uploader_id: RUNNER,
+  subject_owner_id: RUNNER,
   // `products.created_by` is the runner who first saved the product; the
   // other two are operators.
-  created_by: "runner",
-  actor_id: "operator",
-  added_by: "operator",
-  decided_by: "operator",
-  resolved_by: "operator",
-  counter_notice_by: "operator",
-  court_action_by: "operator",
-  case_closed_by: "operator",
-  subject_id: "subject",
-  account_id:
-    "the provider's account, or the runner's own id with `user_id` beside it",
-  action_id: "a moderation action",
-  athlete_id: "a Strava athlete",
-  brand_id: "a brand",
-  city_id: "a GeoNames city (#967)",
-  claim_id: "an export build's claim",
-  claimed_by: "the queue message working an import",
-  code_id: "an invite code",
-  entry_id: "an entry",
-  garment_id: "a garment",
-  garmin_activity_id: "a Garmin activity",
-  item_id: "a garment",
-  link_id: "what a bell row opens: a garment, or a follower (see EXEMPT)",
-  message_id: "a queue message",
-  moderation_action_id: "a moderation action",
-  ncmec_report_id: "an NCMEC report",
-  notification_id: "a bell row",
-  object_id: "a Strava object",
-  photo_id: "a photo",
-  product_id: "a product",
-  provider_id: "an auth provider",
-  read_id: "a link read (design 318)",
-  request_id: "an access request",
-  review_id: "a review",
-  run_id: "a run",
-  target_id:
-    "what a create key made: an entry, or a photo's stored key (design 321)",
+  created_by: RUNNER,
+  actor_id: OPERATOR,
+  added_by: OPERATOR,
+  decided_by: OPERATOR,
+  resolved_by: OPERATOR,
+  counter_notice_by: OPERATOR,
+  court_action_by: OPERATOR,
+  case_closed_by: OPERATOR,
+  subject_id: { holds: "subject" },
+  account_id: {
+    holds:
+      "the provider's account, or the runner's own id with `user_id` beside it",
+  },
+  action_id: ACTION,
+  athlete_id: { holds: "a Strava athlete" },
+  brand_id: { holds: "a brand", table: coreSchema.brands },
+  city_id: { holds: "a GeoNames city (#967)", table: weatherSchema.cities },
+  claim_id: { holds: "an export build's claim" },
+  claimed_by: { holds: "the queue message working an import" },
+  code_id: { holds: "an invite code", table: coreSchema.inviteCodes },
+  entry_id: { holds: "an entry", table: coreSchema.outfitEntries },
+  garment_id: GARMENT,
+  garmin_activity_id: { holds: "a Garmin activity" },
+  item_id: GARMENT,
+  link_id: {
+    holds: "what a bell row opens: a garment, or a follower (see EXEMPT)",
+  },
+  message_id: { holds: "a queue message" },
+  moderation_action_id: ACTION,
+  ncmec_report_id: { holds: "an NCMEC report" },
+  notification_id: { holds: "a bell row", table: coreSchema.notifications },
+  object_id: { holds: "a Strava object" },
+  photo_id: { holds: "a photo" },
+  product_id: { holds: "a product", table: coreSchema.products },
+  provider_id: { holds: "an auth provider" },
+  read_id: { holds: "a link read (design 318)", table: coreSchema.linkReads },
+  request_id: { holds: "an access request", table: coreSchema.accessRequests },
+  review_id: { holds: "a review", table: coreSchema.reviewQueue },
+  run_id: { holds: "a run", table: coreSchema.runs },
+  target_id: {
+    holds:
+      "what a create key made: an entry, or a photo's stored key (design 321)",
+  },
 };
 
 const HOLDS_RUNNER = new Set(["runner", "operator", "subject"]);
@@ -255,7 +288,7 @@ function doesHoldRunner(table: Table, column: SQLiteColumn): boolean {
     doesReferenceUser(table, column)
   )
     return true;
-  const holds = ID_NAMES[column.name];
+  const holds = ID_NAMES[column.name]?.holds;
   return holds === "subject"
     ? canNameProfile(table)
     : holds !== undefined && HOLDS_RUNNER.has(holds);
@@ -329,6 +362,42 @@ async function stillNaming(runner: string): Promise<string[]> {
     }
   }
   return left;
+}
+
+/**
+ * The sweeps that delete records on a clock, each as the statements it
+ * runs and the columns its own keep-list reads: a row one of those
+ * columns names is not deleted while it does.
+ */
+const SWEEPS = [
+  { deletes: moderationRecordDeletes(core, 0), keepers: actionKeepers() },
+  { deletes: answeredRequestDeletes(core, 0), keepers: [] },
+] as const;
+
+/**
+ * Why a row a sweep deletes may go while this column still names it. Exactly
+ * these (the fourth test): a reference missing here that no keep-list
+ * reads is a row deleted from under its reader.
+ */
+const UNSWEPT_REFERENCES: Readonly<Record<string, string>> = {
+  "removed_fingerprints.moderation_action_id":
+    "a kept fingerprint is on its Remove's clock, and goes in the same batch before the audit row it names (D-147)",
+  "review_audit.review_id":
+    "the Desk's record of who opened a review's reporters is the record whether or not its review is kept, on its own clock (D-131)",
+  "invite_codes.request_id":
+    "an invited request's code keeps the id so a second press still finds it; the Desk shows the code with no address",
+};
+
+/**
+The table a delete statement deletes from, as its SQL names it.
+*/
+function deletedFrom(statement: { toSQL: () => { sql: string } }): string {
+  const { sql } = statement.toSQL();
+  return /^delete from "(\w+)"/.exec(sql)?.[1] ?? `unread: ${sql}`;
+}
+
+function columnLabel(column: SQLiteColumn): string {
+  return `${getTableConfig(column.table).name}.${column.name}`;
 }
 
 function purge(runner: string) {
@@ -440,5 +509,38 @@ describe("the purge's coverage", () => {
 
     await sweepRateLimits(core, NOW + 2 * DAY_S);
     expect(await countedKeys(core)).toEqual([]);
+  });
+
+  it("keeps every row a sweep deletes while another row names it, or says why not", () => {
+    const swept = new Set(
+      SWEEPS.flatMap((sweep) =>
+        sweep.deletes.map((statement) => deletedFrom(statement)),
+      ),
+    );
+    // Every column that names a row of a table a sweep deletes from.
+    const references = TABLES.flatMap((table) =>
+      Object.values(table.columns)
+        .filter((column) => {
+          const target = ID_NAMES[column.name]?.table;
+          return target !== undefined && swept.has(getTableConfig(target).name);
+        })
+        .map((column) => `${table.name}.${column.name}`),
+    );
+    const kept = SWEEPS.flatMap((sweep) =>
+      sweep.keepers.map((column) => columnLabel(column)),
+    );
+    const unswept = Object.keys(UNSWEPT_REFERENCES);
+    expect({
+      unread: [...swept].filter((table) => table.startsWith("unread")),
+      unkept: references.filter(
+        (column) => !kept.includes(column) && !unswept.includes(column),
+      ),
+      notAReference: [...kept, ...unswept].filter(
+        (column) => !references.includes(column),
+      ),
+      both: kept.filter((column) => unswept.includes(column)),
+    }).toEqual({ unread: [], unkept: [], notAReference: [], both: [] });
+    // The check reads something: a sweep's keep-list is not empty.
+    expect(kept).not.toEqual([]);
   });
 });
