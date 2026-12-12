@@ -63,6 +63,7 @@ import { garmentPhotoForgotten } from "../../safety/screening";
 import { quarantineInsert, uploaderContextOf } from "../../safety/takedowns";
 
 import { commit, type Report, type Statements } from "../entries";
+import { Uncounted } from "../../ops/limits";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
@@ -410,6 +411,7 @@ async function removalWrites(db: Db, input: GarmentModeration, found: Found) {
     }),
   ];
   const email = emailDebt(
+    new Uncounted("operator"),
     {
       to: { userId: item.userId },
       template: {

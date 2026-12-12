@@ -47,6 +47,7 @@ import {
 } from "../queue-fakes";
 import { beforeEachWriteBatch } from "../before-write-batch";
 import { written } from "../written-message";
+import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -666,6 +667,7 @@ A reminder email owed by a landing, as the consumer writes it.
 */
 function debtFor(userId: string, landedAt: number, day = "the day") {
   return emailDebt(
+    new Uncounted("claimed"),
     {
       to: { userId },
       template: { kind: "run_reminder", landedAt: "6:58 AM", runs: 1 },
@@ -784,6 +786,7 @@ describe("at send time", () => {
     const gone = `run_reminder:${userId}:gone`;
     const plain = `run_reminder:${userId}:plain`;
     const owedGone = emailDebt(
+      new Uncounted("claimed"),
       { to: { userId }, template },
       {
         dedupeKey: gone,
@@ -791,6 +794,7 @@ describe("at send time", () => {
       },
     );
     const owedPlain = emailDebt(
+      new Uncounted("claimed"),
       { to: { userId }, template },
       { dedupeKey: plain },
     );

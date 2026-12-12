@@ -24,10 +24,14 @@ import { TURNSTILE_ACTIONS } from "../../../lib/turnstile-actions";
 import { deliverEmail, type EmailDeps } from "../../email";
 import {
   claimEmailSend,
+  countInBatch,
   countLimit,
   limitAllowed,
   limitClaimOf,
+  Uncounted,
+  type ReceiptFor,
 } from "../../ops/limits";
+import type { EmailReceipt } from "../../ops/outbox";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
 import { isCheckableToken, turnstileAttempt } from "../../ops/edge";
 import { isClosedAddress } from "./closed-addresses";
@@ -179,12 +183,14 @@ export async function requestAccess(
     createdAt: now,
     idempotencyKey: input.idempotencyKey,
   };
-  const isKept = input.isLimited
-    ? await isCountedAskKept(db, ask, now)
-    : await isAskKept(db, ask);
-  if (isKept) {
+  const receipt = input.isLimited
+    ? await countedAskReceipt(db, ask, now)
+    : await keptAskReceipt(db, ask, { rateLimited: input.isLimited });
+  if (receipt !== undefined) {
     const { background } = mail;
-    background.keepAlive(sendConfirmLink(db, ask.email, token, mail));
+    background.keepAlive(
+      sendConfirmLink(db, receipt, { email: ask.email, token }, mail),
+    );
   }
   return { status: "sent" };
 }
@@ -218,13 +224,18 @@ type NewAsk = Readonly<{
 }>;
 
 /**
- * Keep the ask, and say whether its link may go. The insert is guarded:
- * a repeat of a key already kept for the address changes no row and
- * rolls its batch back, so it counts nothing and its link does not go.
+ * Keep the ask where the deployment does not limit, and hand back the
+ * receipt its link goes with, or none when it may not go. The insert is
+ * guarded: a repeat of a key already kept for the address changes no row
+ * and rolls its batch back, so its link does not go.
  */
-async function isAskKept(db: Db, ask: NewAsk): Promise<boolean> {
+async function keptAskReceipt(
+  db: Db,
+  ask: NewAsk,
+  posture: Readonly<{ rateLimited: boolean }>,
+): Promise<Uncounted<"limits off"> | undefined> {
   const result = await runGuarded(db, keptAsk(db, ask));
-  return result.ok;
+  return result.ok ? new Uncounted("limits off", posture) : undefined;
 }
 
 function keptAsk(db: Db, ask: NewAsk) {
@@ -245,7 +256,7 @@ function unsentHash(askId: string): string {
 }
 
 /**
- * `isAskKept`, on a real deployment: the address's count follows the
+ * `keptAskReceipt`, on a real deployment: the address's count follows the
  * insert in its batch, and where that count refused the ask, the ask is
  * kept only as a marker. Its note and region go, and its token's hash is
  * one no token has, so it sends nothing, confirms nothing and counts
@@ -253,12 +264,13 @@ function unsentHash(askId: string): string {
  * answers as a kept ask's retry does, and the daily sweep and the
  * address's purge take it as they take any ask.
  */
-async function isCountedAskKept(
+async function countedAskReceipt(
   db: Db,
   ask: NewAsk,
   now: number,
-): Promise<boolean> {
-  const refused = not(limitAllowed("access-confirm-to", ask.email));
+): Promise<ReceiptFor<"access-confirm-to"> | undefined> {
+  const counted = countInBatch(db, "access-confirm-to", ask.email, now);
+  const refused = not(counted.allowed);
   // batch-unguarded -- it marks only an ask the count before it
   // refused, and an allowed ask is meant to stay as it is
   const unsent = db
@@ -271,22 +283,25 @@ async function isCountedAskKept(
     .where(and(eq(accessAsks.id, ask.id), refused));
   const result = await runGuarded(db, [
     ...keptAsk(db, ask),
-    countLimit(db, "access-confirm-to", ask.email, now),
+    counted.count,
     unsent,
   ]);
-  return (
-    result.ok && limitClaimOf("access-confirm-to", result.results[2]).isAllowed
-  );
+  return result.ok &&
+    limitClaimOf("access-confirm-to", result.results[2]).isAllowed
+    ? counted.receipt
+    : undefined;
 }
 
 async function sendConfirmLink(
   db: Db,
-  email: string,
-  token: string,
+  receipt: EmailReceipt<"access_confirm">,
+  link: Readonly<{ email: string; token: string }>,
   mail: Readonly<{ deps: EmailDeps; background: Background }>,
 ): Promise<void> {
+  const { email, token } = link;
   try {
     await deliverEmail(
+      receipt,
       db,
       {
         to: { address: email },

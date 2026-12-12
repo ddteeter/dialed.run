@@ -28,6 +28,7 @@ import { nowSeconds } from "../../../lib/now";
 import { PHOTO_UPLOADS_PER_DAY } from "../../../lib/photo-constraints";
 import { visitorAddress } from "../../../lib/visitor-address";
 import { deleteInBatches } from "../../../lib/sql/batched-delete";
+import { rowWhere } from "../../../lib/sql/row-where";
 import {
   windowedCountSet,
   windowedCountUntil,
@@ -199,6 +200,9 @@ export function countSend(
  * both read four and both send a sixth. An ended window starts over at
  * one. The count keeps climbing past the limit, which changes nothing — a
  * refused request is still refused until the window ends.
+ *
+ * With `onlyIf`, it counts only where that holds as the statement runs,
+ * for a batch whose counted write is itself held to a condition.
  */
 function countRate(
   db: Db,
@@ -206,16 +210,21 @@ function countRate(
   subject: string,
   windowS: number,
   now: number,
+  onlyIf?: SQL,
 ) {
-  const key = keyOf(kind, subject);
+  const row = { kind, subject: keyOf(kind, subject), windowStartedAt: now };
+  const first = { ...row, count: 1 };
   const next = windowedCountSet(
     { startedAt: rateLimits.windowStartedAt, count: rateLimits.count },
     now,
     windowS,
   );
-  return db
-    .insert(rateLimits)
-    .values({ kind, subject: key, windowStartedAt: now, count: 1 })
+  const insert = db.insert(rateLimits);
+  const counted =
+    onlyIf === undefined
+      ? insert.values(first)
+      : insert.select(rowWhere(rateLimits, first, onlyIf));
+  return counted
     .onConflictDoUpdate({
       target: [rateLimits.kind, rateLimits.subject],
       set: { windowStartedAt: next.startedAt, count: next.count },
@@ -316,6 +325,28 @@ export class Uncounted<R extends UncountedReason = UncountedReason> {
 What a counted sink takes: a count of its kind, or a reason it needs none.
 */
 export type Receipt<K extends RateLimitKind> = Counted<K> | Uncounted;
+
+/**
+ * The receipt a sink takes when it names what bounds it: a count kind, as
+ * that kind's count; a reason, as an uncounted call giving that reason.
+ * A name that is neither takes nothing.
+ */
+export type ReceiptFor<C extends string> = C extends RateLimitKind
+  ? Counted<C>
+  : C extends UncountedReason
+    ? Uncounted<C>
+    : never;
+
+/**
+ * Hold a sink to being handed a receipt, for one that takes it without
+ * spending it: one count may cover more than one call (a report alerts
+ * every operator). The types say which receipt; this refuses anything that
+ * is not one.
+ */
+export function checkReceipt(receipt: unknown): void {
+  if (receipt instanceof Counted || receipt instanceof Uncounted) return;
+  throw new TypeError("Not a receipt");
+}
 
 /**
 Spend a receipt on one call of `kind`, as the sink makes it.
@@ -510,6 +541,13 @@ export const ACCESS_CONFIRMS_PER_ADDRESS_PER_DAY =
   ACCESS_ASKS_PER_ADDRESS_PER_DAY;
 
 /**
+ * How many busy-hour alerts one operator is owed in an hour: the first
+ * request the valve quiets alerts, and the rest of the hour's wait for
+ * the Desk.
+ */
+export const TAKEDOWN_VALVE_ALERTS_PER_HOUR = 1;
+
+/**
  * How many Google sign-ins may start in an hour, across everyone; past it
  * Continue with Google is refused before Better Auth writes its state row
  * (owner, 2026-11-21).
@@ -533,8 +571,8 @@ const DAY_S = 24 * 60 * 60;
  * confirmed asks and confirm links per address (lowercased), the
  * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
  * shared brand and product rows a runner's saves make (their id), a
- * runner's handle claims (their id), and the read tokens a runner makes
- * (their id).
+ * runner's handle claims (their id), the read tokens a runner makes
+ * (their id), and the busy-hour alerts an operator is owed (their id).
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -556,6 +594,10 @@ const LIMIT_OF = {
   },
   "handle-runner": { limit: HANDLE_CLAIMS_PER_HOUR, windowS: SEND_WINDOW_S },
   "api-token-runner": { limit: API_TOKENS_MADE_PER_DAY, windowS: DAY_S },
+  "takedown-valve": {
+    limit: TAKEDOWN_VALVE_ALERTS_PER_HOUR,
+    windowS: SEND_WINDOW_S,
+  },
 } as const satisfies Partial<
   Record<RateLimitKind, Readonly<{ limit: number; windowS: number }>>
 >;
@@ -629,6 +671,25 @@ export function countInBatch<K extends LimitedKind>(
 }> {
   return {
     count: countLimit(db, kind, subject, now),
+    allowed: limitAllowed(kind, subject),
+    receipt: new Counted(MINT, kind),
+  };
+}
+
+/**
+ * `countInBatch`, counting only where `onlyIf` holds as the count runs:
+ * for a counted write held to that condition too, so a batch where it
+ * does not hold spends none of the window.
+ */
+export function countInBatchWhere<K extends LimitedKind>(
+  db: Db,
+  kind: K,
+  subject: string,
+  onlyIf: SQL,
+  now = nowSeconds(),
+): ReturnType<typeof countInBatch<K>> {
+  return {
+    count: countRate(db, kind, subject, LIMIT_OF[kind].windowS, now, onlyIf),
     allowed: limitAllowed(kind, subject),
     receipt: new Counted(MINT, kind),
   };

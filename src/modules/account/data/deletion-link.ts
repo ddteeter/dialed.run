@@ -66,6 +66,7 @@ import {
   pendingDeletionOf,
   type DeletionEffects,
 } from "./deletion";
+import { Uncounted } from "../../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -168,6 +169,7 @@ export async function sendDeletionLink(
   if (claimed === undefined) throw changedSinceLoaded();
   try {
     await deliverEmail(
+      new Uncounted("operator"),
       db,
       {
         to: { userId },
@@ -311,6 +313,8 @@ export async function confirmDeletionLink(
   const day = deletionDay(purgeAfter, zone);
   const debt = oweOutbox(
     emailDebt(
+      // Owed in the batch that spends the link, which lands once.
+      new Uncounted("claimed"),
       {
         to: { userId },
         template: { kind: "deletion_scheduled", day, closed: true },
@@ -454,6 +458,7 @@ export async function ageClosure(
     ],
     afterwards: strava.afterwards,
     email: emailDebt(
+      new Uncounted("operator"),
       {
         to: { userId },
         template: {

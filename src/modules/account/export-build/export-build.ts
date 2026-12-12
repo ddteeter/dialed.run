@@ -42,6 +42,7 @@ import {
   type ExportText,
 } from "./export-files";
 import { exportConsumers, type ExportConsumers } from "../data";
+import { Uncounted } from "../../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
 type Report = (error: unknown, context: Record<string, string>) => void;
@@ -303,8 +304,11 @@ export async function buildExport(
     deps.report(error, { surface: "account-export-build", exportId, userId });
     throw error;
   }
+  // Owed in the batch that readies this build's own claim, which lands
+  // once.
   const debt = oweOutbox(
     emailDebt(
+      new Uncounted("claimed"),
       {
         to: { userId },
         template: { kind: "export_ready", token: row.linkToken },

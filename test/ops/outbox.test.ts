@@ -45,6 +45,7 @@ import {
   reconcileEntryPhotos,
   reconcileItemPhotos,
 } from "../../src/modules/ops/outbox/storage-handlers";
+import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -64,6 +65,7 @@ function db() {
 
 function operatorMail(key: string) {
   return operatorEmailMessage(
+    new Uncounted("cron"),
     {
       to: { userId: "op" },
       template: { kind: "removal_reminder_summary", count: 1 },

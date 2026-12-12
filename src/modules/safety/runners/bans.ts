@@ -40,6 +40,7 @@ import { followRowsNaming } from "../../notifications";
 import { closureRuleOf, type ClosureRule } from "../rules";
 import { moderationActionInsert, moderationActionInsertWhere } from "../rules";
 import { reporterNotices } from "../notices";
+import { Uncounted } from "../../ops/limits";
 
 function db() {
   return coreDb();
@@ -195,6 +196,7 @@ export function banEmail(
   // and no reason either (C8; owner, 2026-10-24).
   const rule = closureRuleOf(input.rule);
   return emailDebt(
+    new Uncounted("operator"),
     {
       to: { userId: input.userId },
       template: {
@@ -363,6 +365,7 @@ export function reopenEmail(
   handle: string | undefined,
 ): BuiltEmailMessage<"email"> {
   return emailDebt(
+    new Uncounted("operator"),
     {
       to: { userId },
       template:

@@ -5,12 +5,14 @@
  * import it; it imports no feature module.
  */
 export {
+  checkReceipt,
   claimEmailSend,
   claimLimit,
   claimRateLimit,
   claimRunnerChange,
   claimSignInTry,
   countInBatch,
+  countInBatchWhere,
   countLimit,
   countSend,
   countWithin,
@@ -25,5 +27,6 @@ export {
   sweepRateLimits,
   Uncounted,
   type Receipt,
+  type ReceiptFor,
   type SendClaim,
 } from "./rate-limit";

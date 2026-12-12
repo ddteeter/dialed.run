@@ -34,7 +34,11 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import { isWithinRateLimit } from "../../ops/limits";
+import {
+  countWithin,
+  isWithinRateLimit,
+  type ReceiptFor,
+} from "../../ops/limits";
 import {
   AT_ONCE_HIDES_PER_DAY,
   REPORTS_PER_DAY,
@@ -148,32 +152,33 @@ export function stillReportable(db: Db, report: Named): SQL {
 }
 
 /**
- * Why a report may not be filed, or `undefined` when it may: `not_found`
- * for a subject that does not exist or that the reporter cannot see,
- * `limited` past today's reports. Counts the report only once the subject
- * is found, so an invented id is not counted against anyone.
+ * Why a report may not be filed: `not_found` for a subject that does not
+ * exist or that the reporter cannot see, `limited` past today's reports;
+ * when it may, the count's receipt, which
+ * the operators' alert is built with. Counts the report only once the
+ * subject is found, so an invented id is not counted against anyone.
  */
 export async function reportRefusalOf(
   db: Db,
   report: Named,
   now: number,
-): Promise<"not_found" | "limited" | undefined> {
+): Promise<"not_found" | "limited" | ReceiptFor<"report-runner">> {
   const { table, column, where } = reportableRow(db, report);
   const isSeen = await hasRowWhere(db, table, column, where);
   if (!isSeen) return "not_found";
-  const isWithin = await isWithinReportLimit(db, report.reporterId, now);
-  return isWithin ? undefined : "limited";
+  const receipt = await countReport(db, report.reporterId, now);
+  return receipt ?? "limited";
 }
 
 /**
-Count one report, and say whether the reporter is within today's.
+Count one report, and hand back its receipt when it is within today's.
 */
-export async function isWithinReportLimit(
+export async function countReport(
   db: Db,
   reporterId: string,
   now: number,
-): Promise<boolean> {
-  return isWithinRateLimit(
+): Promise<ReceiptFor<"report-runner"> | undefined> {
+  return countWithin(
     db,
     "report-runner",
     reporterId,

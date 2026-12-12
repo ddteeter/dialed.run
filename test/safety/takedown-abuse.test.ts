@@ -8,6 +8,7 @@ import {
   notifications,
   outbox,
   outfitEntries,
+  rateLimits,
   reviewQueue,
   takedownBlocks,
   takedownRequests,
@@ -188,6 +189,8 @@ const owedEmail = z.object({
 });
 
 type OwedEmail = z.infer<typeof owedEmail>;
+const isValve = (email: OwedEmail) =>
+  email.email.template.kind === "takedown_valve";
 
 async function owed() {
   const rows = await core()
@@ -262,6 +265,7 @@ beforeEach(async () => {
   await resetSafetyTables();
   await core().delete(takedownRequests);
   await core().delete(takedownBlocks);
+  await core().delete(rateLimits);
   Reflect.set(env, "ADMIN_USER_IDS", "op-one,op-two");
 });
 
@@ -610,6 +614,55 @@ describe("the valve", () => {
         (email) => email.email.template.kind === "removal_requested",
       ),
     ).toStrictEqual([]);
+  });
+
+  it("alerts each operator once an hour, even after the first alert was sent", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, NOW);
+    await file("one@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.1",
+    });
+    expect(await owedWhere(isValve)).toHaveLength(2);
+    // Sent: a sent row is deleted, so the hour's dedupe key is free again.
+    await core().delete(outbox);
+    await file("two@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.2",
+      now: NOW + 60,
+    });
+    expect(await owedWhere(isValve)).toStrictEqual([]);
+  });
+
+  it("spends none of the hour's alert on a request it did not quiet", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR - 1, NOW);
+    const held = await file("one@example.com", entryLink(await sharedEntry()));
+    expect(held.holdState).toBe("held");
+    const quieted = await file(
+      "two@example.com",
+      entryLink(await sharedEntry()),
+      { ip: "198.51.100.2" },
+    );
+    expect(quieted.holdState).toBe("valve");
+    expect(
+      await owedWhere((email) => email.email.template.kind === "takedown_valve"),
+    ).toHaveLength(2);
+  });
+
+  it("alerts once the hour's count is over", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, NOW);
+    await file("one@example.com", entryLink(await sharedEntry()));
+    await core().delete(outbox);
+    const later = NOW + 3600;
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, later);
+    await file("two@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.2",
+      now: later,
+    });
+    const valve = await owedWhere(
+      (email) => email.email.template.kind === "takedown_valve",
+    );
+    expect(valve.map((email) => email.dedupeKey)).toStrictEqual([
+      `takedown_valve:${String(valveHour(later))}:op-one`,
+      `takedown_valve:${String(valveHour(later))}:op-two`,
+    ]);
   });
 
   it("counts every request filed in the hour, whatever became of it, from the hour's first second (R62·349)", async () => {

@@ -29,7 +29,7 @@ import { isWithinUploadCap } from "../../src/modules/runs/imports/imports";
 import { createManualRun } from "../../src/modules/runs/service";
 import {
   isWithinAtOnceLimit,
-  isWithinReportLimit,
+  countReport,
 } from "../../src/modules/safety/reports/reportable";
 import { runnerWeatherBudget } from "../../src/modules/weather/budget";
 import { countedKeys, groupKeys } from "../rate-limit-rows";
@@ -71,7 +71,7 @@ describe("the rate-limit kinds", () => {
     await claimSignInTry(db, ADDRESS, NOW);
     await cspReportDepsFromEnv().isWithinLimit(VISITOR);
     await isWithinUploadCap(db, runner, NOW);
-    await isWithinReportLimit(db, runner, NOW);
+    await countReport(db, runner, NOW);
     await isWithinAtOnceLimit(db, runner, NOW);
     await claimLimit(db, "resend-visitor", VISITOR, NOW);
     await claimLimit(db, "takedown-to", "someone@example.test", NOW);
@@ -94,6 +94,7 @@ describe("the rate-limit kinds", () => {
     });
     await claimLimit(db, "handle-runner", runner, NOW);
     await countLimit(db, "api-token-runner", runner, NOW);
+    await countLimit(db, "takedown-valve", runner, NOW);
 
     // What a count of each group is stored under: the address lowercased,
     // the visitor's network, the ids as they are.

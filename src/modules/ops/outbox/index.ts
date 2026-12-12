@@ -1,6 +1,7 @@
 export {
   BuiltEmailMessage,
   operatorEmailMessage,
+  type EmailReceipt,
   type OwableMessage,
 } from "./email-message";
 export {

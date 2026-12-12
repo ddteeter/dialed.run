@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
@@ -16,6 +17,7 @@ import {
   isWithinRateLimit,
   spendReceipt,
   countInBatch,
+  countInBatchWhere,
   countLimit,
   limitClaimOf,
   type Receipt,
@@ -235,6 +237,39 @@ describe("countInBatch", () => {
       countInBatch(db, "deletion-notice", subject, NOW).count,
     ]);
     expect(rows).toStrictEqual([{ startedAt: NOW, count: 1 }]);
+  });
+});
+
+describe("countInBatchWhere", () => {
+  it("counts where its condition holds, and its guard reads that count", async () => {
+    const subject = newUlid();
+    const { count, allowed, receipt } = countInBatchWhere(
+      db,
+      "takedown-valve",
+      subject,
+      sql`1`,
+      NOW,
+    );
+    expect(receipt.kind).toBe("takedown-valve");
+    const [rows, within] = await db.batch([
+      count,
+      db.select({ isAllowed: allowed }).from(rateLimits).limit(1),
+    ]);
+    expect(rows).toStrictEqual([{ startedAt: NOW, count: 1 }]);
+    expect(within).toStrictEqual([{ isAllowed: 1 }]);
+    const [again] = await db.batch([
+      countInBatchWhere(db, "takedown-valve", subject, sql`1`, NOW).count,
+    ]);
+    expect(again).toStrictEqual([{ startedAt: NOW, count: 2 }]);
+  });
+
+  it("counts nothing where its condition does not hold", async () => {
+    const subject = newUlid();
+    const [rows] = await db.batch([
+      countInBatchWhere(db, "takedown-valve", subject, sql`0`, NOW).count,
+    ]);
+    expect(rows).toStrictEqual([]);
+    expect(await countedKeys(db)).not.toContain(`takedown-valve:${subject}`);
   });
 });
 

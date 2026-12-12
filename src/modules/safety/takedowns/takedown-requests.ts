@@ -62,9 +62,20 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
-import { operatorEmailMessage, type OwableMessage } from "../../ops/outbox";
+import {
+  operatorEmailMessage,
+  type EmailReceipt,
+  type OwableMessage,
+} from "../../ops/outbox";
 import { emailDebt } from "../../email";
-import { claimLimit, countSend, sendClaimOf } from "../../ops/limits";
+import {
+  claimLimit,
+  countInBatchWhere,
+  countSend,
+  sendClaimOf,
+  Uncounted,
+  type ReceiptFor,
+} from "../../ops/limits";
 import { adminUserIds } from "../rules";
 import { REMOVAL_DUE_SECONDS, removalDueLabel } from "../rules";
 import { subjectCacheTagsOf } from "../rules";
@@ -191,8 +202,8 @@ export async function fileTakedownRequest<Attempt>(
     requesterKey: requesterKey(email),
     ipKey: await ipKey(input.remoteIp, deps.secret),
   };
-  const until = await limitedUntil(db, input, keys.requesterKey, now);
-  if (until !== undefined) return { status: "limited", until };
+  const counted = await requestCount(db, input, keys.requesterKey, now);
+  if (typeof counted === "number") return { status: "limited", until: counted };
   const id = newUlid();
   const dueAt = now + REMOVAL_DUE_SECONDS;
   const subject = await filedSubjectOf(db, input.location);
@@ -222,9 +233,19 @@ export async function fileTakedownRequest<Attempt>(
       })
       .onConflictDoNothing(),
     ...acts,
-    ...operatorAlerts(deps.oweWhere, { id, dueAt, subject }, row.alerts(now)),
-    ...valveAlerts(deps.oweWhere, { now, count }, row.owesSummary(now)),
-    ...receipts(deps.oweWhere, { id, email, dueAt, subject }, row, now),
+    ...operatorAlerts(
+      deps.oweWhere,
+      counted,
+      { id, dueAt, subject },
+      row.alerts(now),
+    ),
+    ...valveAlerts(db, deps.oweWhere, { now, count }, row.owesSummary(now)),
+    ...receipts(
+      deps.oweWhere,
+      counted,
+      { id, email, dueAt, subject },
+      { row, now },
+    ),
   ]);
   await purgeIfHeld(db, { id, subject }, now, deps.purge);
   return { status: "received" };
@@ -488,15 +509,16 @@ async function purgeIfHeld(
  */
 function receipts(
   oweWhere: OweEmailWhere,
+  counted: EmailReceipt<"removal_request_received">,
   request: {
     readonly id: string;
     readonly email: string;
     readonly dueAt: number;
     readonly subject: TakedownSubject | undefined;
   },
-  row: ReturnType<typeof rowOf>,
-  now: number,
+  at: Readonly<{ row: ReturnType<typeof rowOf>; now: number }>,
 ): BatchItem<"sqlite">[] {
+  const { row, now } = at;
   const receipt = (
     words: { readonly isHidden: boolean; readonly waits: boolean },
     condition: SQL,
@@ -504,6 +526,7 @@ function receipts(
     owedWhere(
       oweWhere,
       emailDebt(
+        counted,
         {
           to: { address: request.email },
           template: {
@@ -596,19 +619,22 @@ async function purgeHeld(
 
 /**
  * When the visitor's hourly sends run out, or the requester's receipts
- * do, the moment they return; nothing when this deployment does not limit
- * or the request may go. The receipts are counted by `requesterKey`, so
- * every address that reaches one inbox shares one allowance. Counting is
- * the write that spends a send; a visitor already over is not counted
- * against the requester.
+ * do, the moment they return; else the receipt the request's emails are
+ * built with: the requester's count, or, where this deployment does not
+ * limit, the reason none was made. The receipts are counted by
+ * `requesterKey`, so every address that reaches one inbox shares one
+ * allowance. Counting is the write that spends a send; a visitor already
+ * over is not counted against the requester.
  */
-async function limitedUntil(
+async function requestCount(
   db: Db,
   input: { readonly isLimited: boolean; readonly remoteIp: string | undefined },
   requester: string,
   now: number,
-): Promise<number | undefined> {
-  if (!input.isLimited) return undefined;
+): Promise<number | ReceiptFor<"takedown-to" | "limits off">> {
+  if (!input.isLimited) {
+    return new Uncounted("limits off", { rateLimited: input.isLimited });
+  }
   const counted = await countSend(
     db,
     "takedown",
@@ -618,7 +644,7 @@ async function limitedUntil(
   const claim = sendClaimOf(counted);
   if (!claim.isAllowed) return claim.until;
   const receipt = await claimLimit(db, "takedown-to", requester, now);
-  return receipt.isAllowed ? undefined : receipt.until;
+  return receipt.isAllowed ? receipt.receipt : receipt.until;
 }
 
 /**
@@ -627,6 +653,7 @@ async function limitedUntil(
  */
 function operatorAlerts(
   oweWhere: OweEmailWhere,
+  counted: EmailReceipt<"removal_requested">,
   request: {
     readonly id: string;
     readonly dueAt: number;
@@ -639,6 +666,7 @@ function operatorAlerts(
     owedWhere(
       oweWhere,
       operatorEmailMessage(
+        counted,
         {
           to: { userId },
           template: {
@@ -670,20 +698,32 @@ async function requestsThisHour(db: PrimaryCoreDb, now: number, id: string) {
 
 /**
  * The valve's one alert per operator per hour (design 137), where the
- * request was quieted (`onlyIf`): the dedupe key is the hour, so every
- * request the valve quiets owes the same row and only the first is sent.
- * `count` is the hour's requests (`requestsThisHour`).
+ * request was quieted (`onlyIf`). Each operator's alert is counted
+ * (`takedown-valve`), only where the request was quieted, and owed only
+ * while that count allows: the first the valve quiets in an hour alerts,
+ * and the rest wait for the Desk, even once the first has been sent. The
+ * dedupe key is the hour, so two at once still owe one row. `count` is
+ * the hour's requests (`requestsThisHour`).
  */
 function valveAlerts(
+  db: Db,
   oweWhere: OweEmailWhere,
   hourOf: { readonly now: number; readonly count: number },
   onlyIf: SQL,
 ): BatchItem<"sqlite">[] {
   const hour = String(valveHour(hourOf.now));
-  return adminUserIds().map((userId) =>
-    owedWhere(
+  return adminUserIds().flatMap((userId) => {
+    const alerts = countInBatchWhere(
+      db,
+      "takedown-valve",
+      userId,
+      holds(onlyIf),
+      hourOf.now,
+    );
+    const alert = owedWhere(
       oweWhere,
       operatorEmailMessage(
+        alerts.receipt,
         {
           to: { userId },
           template: {
@@ -697,9 +737,10 @@ function valveAlerts(
         },
         `takedown_valve:${hour}:${userId}`,
       ),
-      onlyIf,
-    ),
-  );
+      sql`${onlyIf} and ${alerts.allowed}`,
+    );
+    return [alerts.count, alert];
+  });
 }
 
 /**
@@ -1026,12 +1067,14 @@ export async function confirmTakedownRequest(
       .set({ confirmedAt: now, holdState: state })
       .where(claim),
     ...acts,
+    // Owed only where this confirm's claim landed, once.
     ...operatorAlerts(
       effects.oweWhere,
+      new Uncounted("claimed"),
       { id: request.id, dueAt: request.dueAt, subject },
       row.alerts(now),
     ),
-    ...valveAlerts(effects.oweWhere, { now, count }, row.owesSummary(now)),
+    ...valveAlerts(db, effects.oweWhere, { now, count }, row.owesSummary(now)),
   ]);
   await purgeIfHeld(db, { id: request.id, subject }, now, effects.purge);
   return "confirmed";

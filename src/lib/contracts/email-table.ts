@@ -5,6 +5,9 @@
  * audience or lane refuses does not compile. What `emailDebt` and
  * `operatorEmailMessage` take is read from it (`OwedEmail`,
  * `OperatorEmail`), so a kind is owed only through the door its row names.
+ * And what bounds how often it goes: the count a request makes before it
+ * is built, or why it needs none (`countedBy`), which every maker's
+ * receipt is typed by.
  *
  * Types only: the table is a type, checked against the rules when it
  * compiles, so nothing here runs and its test pins the rules as types.
@@ -90,7 +93,11 @@ type ToAddressSource = Exclude<StringSource, "typed-text" | "operator-text">;
  * A row: who the kind is for (a Desk operator; a runner, whose address is
  * looked up at the send; or an address as typed, which nobody need have
  * proved), how it is sent (owed through the outbox, law 8c; sent now by
- * the request that causes it; or either), and a source for each string.
+ * the request that causes it; or either), a source for each string, and
+ * what bounds it (`countedBy`): each `rate_limits` kind a request counts
+ * before one is built, and each reason one goes uncounted. A kind built at
+ * two places lists both. Literals here, since the reasons live with the
+ * limits: a test in ops holds each to a real kind or reason.
  *
  * The rules, as the only shapes a row can take:
  * - an operator kind is owed;
@@ -99,32 +106,34 @@ type ToAddressSource = Exclude<StringSource, "typed-text" | "operator-text">;
  * - a kind for a typed address names no typed or operator text;
  * - only an owed kind takes an exception, and only D-249's.
  */
-type RowOf<K extends EmailKind> =
-  | {
-      readonly audience: "operator";
-      readonly lane: "owed";
-      readonly strings: Strings<K, OwedSource>;
-    }
-  | {
-      readonly audience: "runner";
-      readonly lane: "owed" | "either";
-      readonly strings: Strings<K, OwedSource | Excepted>;
-    }
-  | {
-      readonly audience: "runner";
-      readonly lane: "direct";
-      readonly strings: Strings<K, StringSource>;
-    }
-  | {
-      readonly audience: "address";
-      readonly lane: "owed" | "either";
-      readonly strings: Strings<K, (ToAddressSource & OwedSource) | Excepted>;
-    }
-  | {
-      readonly audience: "address";
-      readonly lane: "direct";
-      readonly strings: Strings<K, ToAddressSource>;
-    };
+type RowOf<K extends EmailKind> = Readonly<{ countedBy: string }> &
+  (
+    | {
+        readonly audience: "operator";
+        readonly lane: "owed";
+        readonly strings: Strings<K, OwedSource>;
+      }
+    | {
+        readonly audience: "runner";
+        readonly lane: "owed" | "either";
+        readonly strings: Strings<K, OwedSource | Excepted>;
+      }
+    | {
+        readonly audience: "runner";
+        readonly lane: "direct";
+        readonly strings: Strings<K, StringSource>;
+      }
+    | {
+        readonly audience: "address";
+        readonly lane: "owed" | "either";
+        readonly strings: Strings<K, (ToAddressSource & OwedSource) | Excepted>;
+      }
+    | {
+        readonly audience: "address";
+        readonly lane: "direct";
+        readonly strings: Strings<K, ToAddressSource>;
+      }
+  );
 
 interface D249 {
   readonly excepted: "D-249";
@@ -146,54 +155,102 @@ type Ruled<T extends { readonly [K in EmailKind]: RowOf<K> }> = T;
  * because the same three keys at every row are the table's syntax, not a
  * fact each kind repeats.
  */
-interface Row<A extends string, L extends string, S> {
+interface Row<A extends string, L extends string, S, C extends string> {
   readonly audience: A;
   readonly lane: L;
   readonly strings: S;
+  readonly countedBy: C;
 }
-type Owed<A extends "runner" | "address", S> = Row<A, "owed", S>;
-type Direct<A extends "runner" | "address", S> = Row<A, "direct", S>;
-type Either<A extends "runner" | "address", S> = Row<A, "either", S>;
-type ForOperators<S> = Row<"operator", "owed", S>;
+type Owed<A extends "runner" | "address", S, C extends string> = Row<
+  A,
+  "owed",
+  S,
+  C
+>;
+type Direct<A extends "runner" | "address", S, C extends string> = Row<
+  A,
+  "direct",
+  S,
+  C
+>;
+type Either<A extends "runner" | "address", S, C extends string> = Row<
+  A,
+  "either",
+  S,
+  C
+>;
+type ForOperators<S, C extends string> = Row<"operator", "owed", S, C>;
 
 type Table = Ruled<{
-  verify_email: Direct<"runner", { url: "live-token" }>;
-  existing_account: Either<"runner", NoStrings>;
-  reset_password: Direct<"runner", { url: "live-token" }>;
-  email_change: Direct<"address", { url: "live-token"; newEmail: "address" }>;
-  email_changed: Owed<"address", { newEmail: "address" }>;
-  access_confirm: Direct<"address", { url: "live-token" }>;
-  run_reminder: Owed<"runner", { landedAt: "server-label" }>;
+  // `claimed`: the new user row (sign-up), which counts `verify` but
+  // does not wait on it.
+  verify_email: Direct<"runner", { url: "live-token" }, "verify" | "claimed">;
+  // Counted under `verify` on sign-up and Resend, and under `change` on
+  // an email change, so one address draws on both windows.
+  existing_account: Either<"runner", NoStrings, "verify" | "change">;
+  reset_password: Direct<"runner", { url: "live-token" }, "reset">;
+  email_change: Direct<
+    "address",
+    { url: "live-token"; newEmail: "address" },
+    "change"
+  >;
+  // `claimed`: the change link's spend.
+  email_changed: Owed<"address", { newEmail: "address" }, "claimed">;
+  access_confirm: Direct<
+    "address",
+    { url: "live-token" },
+    "access-confirm-to" | "limits off"
+  >;
+  // `claimed`: the webhook event's claim and the runner's day row.
+  run_reminder: Owed<"runner", { landedAt: "server-label" }, "claimed">;
   content_removed: Owed<
     "runner",
-    { reason: "server-label"; runDay: "server-label" }
+    { reason: "server-label"; runDay: "server-label" },
+    "operator"
   >;
-  account_closed: Owed<"runner", { reason: "operator-text" }>;
-  account_reopened: Owed<"runner", { handle: "handle" }>;
-  invite: Owed<"address", { code: D249 }>;
-  strava_disconnected: Owed<"runner", NoStrings>;
-  deletion_scheduled: Owed<"runner", { day: "server-label" }>;
+  account_closed: Owed<"runner", { reason: "operator-text" }, "operator">;
+  account_reopened: Owed<"runner", { handle: "handle" }, "operator">;
+  invite: Owed<"address", { code: D249 }, "operator">;
+  // `claimed`: the connection's delete.
+  strava_disconnected: Owed<"runner", NoStrings, "claimed">;
+  // `claimed`: the operator's deletion link's spend.
+  deletion_scheduled: Owed<
+    "runner",
+    { day: "server-label" },
+    "deletion-notice" | "claimed"
+  >;
   deletion_link: Direct<
     "runner",
-    { url: "live-token"; until: "server-label"; handle: "handle" }
+    { url: "live-token"; until: "server-label"; handle: "handle" },
+    "operator"
   >;
-  account_closed_age: Owed<"runner", { day: "server-label"; handle: "handle" }>;
-  digest: ForOperators<{ day: "server-label" }>;
-  export_ready: Owed<"runner", { token: D249 }>;
-  removal_due: ForOperators<NoStrings>;
-  removal_requested: ForOperators<NoStrings>;
-  removal_reminder: ForOperators<NoStrings>;
-  removal_reminder_summary: ForOperators<NoStrings>;
+  account_closed_age: Owed<
+    "runner",
+    { day: "server-label"; handle: "handle" },
+    "operator"
+  >;
+  digest: ForOperators<{ day: "server-label" }, "cron">;
+  // `claimed`: the export row made ready.
+  export_ready: Owed<"runner", { token: D249 }, "claimed">;
+  removal_due: ForOperators<NoStrings, "report-runner" | "cron">;
+  // `claimed`: the request's confirm.
+  removal_requested: ForOperators<
+    NoStrings,
+    "takedown-to" | "limits off" | "claimed"
+  >;
+  removal_reminder: ForOperators<NoStrings, "cron">;
+  removal_reminder_summary: ForOperators<NoStrings, "cron">;
   removal_request_received: Owed<
     "address",
     {
       confirmRequestId: "minted-id";
       confirmToken: { readonly excepted: "D-249"; readonly filled: "at send" };
       "about.entryId": "minted-id";
-    }
+    },
+    "takedown-to" | "limits off"
   >;
-  removal_request_decided: Owed<"address", { reason: D249 }>;
-  takedown_valve: ForOperators<NoStrings>;
+  removal_request_decided: Owed<"address", { reason: D249 }, "operator">;
+  takedown_valve: ForOperators<NoStrings, "takedown-valve">;
   api_token_created: Owed<
     "runner",
     {
@@ -201,7 +258,8 @@ type Table = Ruled<{
       name: D249;
       createdAt: "server-label";
       expiresOn: "server-label";
-    }
+    },
+    "api-token-runner"
   >;
 }>;
 
@@ -262,3 +320,14 @@ export type OperatorEmail = {
     readonly template: TemplateOf<K>;
   };
 }[OperatorKind];
+
+/**
+ * What bounds every kind in `K`: the counts and reasons each of their rows
+ * lists. A message whose kind is one of several takes a receipt all of
+ * them list.
+ */
+export type CountedByEvery<K extends EmailKind> = {
+  [k in K]: (countedBy: Table[k]["countedBy"]) => void;
+}[K] extends (countedBy: infer C extends string) => void
+  ? C
+  : never;

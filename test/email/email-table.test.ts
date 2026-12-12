@@ -45,7 +45,7 @@ describe("the email table", () => {
       | "removal_request_decided"
       | "api_token_created"
     >();
-    expectTypeOf(emailDebt).parameter(0).toEqualTypeOf<OwedEmail>();
+    expectTypeOf(emailDebt).parameter(1).toEqualTypeOf<OwedEmail>();
   });
 
   it("sends an operator's mail only through the operators' builder", () => {
@@ -58,7 +58,7 @@ describe("the email table", () => {
       | "takedown_valve"
     >();
     expectTypeOf(operatorEmailMessage)
-      .parameter(0)
+      .parameter(1)
       .toEqualTypeOf<OperatorEmail>();
   });
 

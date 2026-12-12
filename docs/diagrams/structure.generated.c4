@@ -195,6 +195,7 @@ model {
   cf.app.account.data -[imports]-> cf.app.runs.strava
   cf.app.account.exportBuild -[imports]-> cf.app.account.data
   cf.app.account.exportBuild -[imports]-> cf.app.email
+  cf.app.account.exportBuild -[imports]-> cf.app.ops.limits
   cf.app.account.exportBuild -[imports]-> cf.app.ops.outbox
   cf.app.account.exportBuild -[imports]-> cf.app.ops.owedEmail
   cf.app.account.exportBuild -[imports]-> cf.app.ops.sentry
@@ -333,6 +334,7 @@ model {
   cf.app.dispatch -[imports]-> cf.app.weather
   cf.app.dispatch -[imports]-> cf.app.weather.backlog
   cf.app.email -[wiring]-> cf.app.auth
+  cf.app.email -[imports]-> cf.app.ops.limits
   cf.app.email -[imports]-> cf.app.ops.outbox
   cf.app.enrichment -[wiring]-> cf.app.auth
   cf.app.enrichment -[imports]-> cf.app.ops.gaveUp
@@ -396,6 +398,7 @@ model {
   cf.app.feed.moderation -[imports]-> cf.app.notifications
   cf.app.feed.moderation -[imports]-> cf.app.ops.createKeys
   cf.app.feed.moderation -[imports]-> cf.app.ops.daily
+  cf.app.feed.moderation -[imports]-> cf.app.ops.limits
   cf.app.feed.moderation -[imports]-> cf.app.ops.outbox
   cf.app.feed.moderation -[imports]-> cf.app.ops.publicWeb
   cf.app.feed.moderation -[imports]-> cf.app.ops.sentry
@@ -423,6 +426,7 @@ model {
   cf.app.ops -[wiring]-> cf.app.auth
   cf.app.ops -[wiring]-> cf.app.safety.rules
   cf.app.ops.daily -[imports]-> cf.app.ops.desk
+  cf.app.ops.daily -[imports]-> cf.app.ops.limits
   cf.app.ops.daily -[imports]-> cf.app.ops.outbox
   cf.app.ops.daily -[imports]-> cf.app.ops.owedEmail
   cf.app.ops.daily -[imports]-> cf.app.ops.sentry
@@ -443,6 +447,7 @@ model {
   cf.app.ops.edge -[imports]-> cf.app.ops.publicWeb
   cf.app.ops.edge -[imports]-> cf.app.ops.sentry
   cf.app.ops.edge -[imports]-> cf.app.runs
+  cf.app.ops.outbox -[imports]-> cf.app.ops.limits
   cf.app.ops.outbox -[imports]-> cf.app.ops.sentry
   cf.app.ops.owedEmail -[imports]-> cf.app.email
   cf.app.ops.owedEmail -[imports]-> cf.app.ops.outbox
@@ -511,6 +516,7 @@ model {
   cf.app.safety.rules -[imports]-> cf.app.ops.createKeys
   cf.app.safety.runners -[imports]-> cf.app.email
   cf.app.safety.runners -[imports]-> cf.app.notifications
+  cf.app.safety.runners -[imports]-> cf.app.ops.limits
   cf.app.safety.runners -[imports]-> cf.app.ops.outbox
   cf.app.safety.runners -[imports]-> cf.app.runs
   cf.app.safety.runners -[imports]-> cf.app.safety.notices

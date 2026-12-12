@@ -1,6 +1,6 @@
 import type { OwedEmail } from "../../lib/contracts/email-table";
 import type { ReminderEmailRef } from "../../lib/sql/outbox";
-import { BuiltEmailMessage } from "../ops/outbox";
+import { BuiltEmailMessage, type EmailReceipt } from "../ops/outbox";
 
 /**
  * An email owed, as an outbox message (law 8c): pass it to ops'
@@ -21,17 +21,19 @@ import { BuiltEmailMessage } from "../ops/outbox";
  * It owes only what the email table lets be owed (`OwedEmail`): no
  * operator's mail, no live link, and no field its handler fills at the
  * send. A debt takes an email's message only as a `BuiltEmailMessage`,
- * which this and `operatorEmailMessage` return.
+ * which this and `operatorEmailMessage` return. `receipt` is what bounds
+ * it, as the email table's row says (`countedBy`).
  */
-export function emailDebt(
-  payload: OwedEmail,
+export function emailDebt<E extends OwedEmail>(
+  receipt: EmailReceipt<E["template"]["kind"]>,
+  payload: E,
   options: Readonly<{
     dedupeKey: string;
     reminder?: ReminderEmailRef;
     generation?: number;
   }>,
 ): BuiltEmailMessage<"email"> {
-  return BuiltEmailMessage.owed({
+  return BuiltEmailMessage.owed(receipt, {
     dedupeKey: options.dedupeKey,
     email: payload,
     ...(options.reminder !== undefined && { reminder: options.reminder }),

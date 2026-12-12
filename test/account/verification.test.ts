@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { countedKeys } from "../rate-limit-rows";
+import { countRow, countedKeys } from "../rate-limit-rows";
 import { beforeNextWriteBatch } from "../before-write-batch";
 
 import { session, user, verification } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
 import { EMAIL_SENDS_PER_HOUR } from "../../src/lib/contracts/email";
 import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 import { RESENDS_PER_VISITOR_PER_HOUR } from "../../src/modules/ops/limits/rate-limit";
 import {
   rateLimits,
@@ -40,6 +41,7 @@ import {
   quiet,
   seedUser,
 } from "../email/helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -361,6 +363,7 @@ describe("confirmEmail", () => {
     expect(await db.select().from(outbox)).toHaveLength(0);
     const { deliverEmail } = await import("../../src/modules/email");
     await deliverEmail(
+      new Uncounted("claimed"),
       db,
       {
         to: { address: email },
@@ -1243,6 +1246,33 @@ describe("authMail", () => {
     expect(reports).toStrictEqual([
       { surface: "reset-password-tokens", userId },
     ]);
+  });
+
+  it("sends a new account its link past the address's hour, and counts it there", async () => {
+    const mail = fakeMail();
+    const hooks = authMail(db, () => mail, quiet, NO_TOKENS);
+    const fresh = await seedUser({ isVerified: false });
+    await db
+      .insert(rateLimits)
+      .values(
+        countRow(
+          "verify",
+          fresh.email,
+          EMAIL_SENDS_PER_HOUR,
+          nowSeconds() - 60,
+        ),
+      );
+
+    await hooks.newAccount({ id: fresh.userId, email: fresh.email });
+
+    expect(mail.sent.map((message) => message.subject)).toStrictEqual([
+      "Confirm your email for dialed.run",
+    ]);
+    const [counted] = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.subject, fresh.email));
+    expect(counted?.count).toBe(EMAIL_SENDS_PER_HOUR + 1);
   });
 
   it("confirms a new account's address, tells a registered one, and resets confirmed and unconfirmed alike", async () => {

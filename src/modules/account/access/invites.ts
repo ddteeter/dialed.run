@@ -31,6 +31,7 @@ import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { emailDebt } from "../../email";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import type { OwedMail } from "../verification";
+import { Uncounted } from "../../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -541,6 +542,7 @@ export async function inviteFromRequest(
   const code = mintInviteCode();
   const debt = oweOutbox(
     emailDebt(
+      new Uncounted("operator"),
       {
         to: { address: requested.email },
         template: { kind: "invite", code },

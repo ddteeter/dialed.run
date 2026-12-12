@@ -41,6 +41,7 @@ import {
 import { adminUserIds } from "../../safety/rules";
 import { markedAt, REMOVAL_REMINDERS } from "../desk";
 import { operatorEmailMessage, outboxInsertWhere, oweOutbox } from "../outbox";
+import { Uncounted } from "../limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -91,6 +92,7 @@ export async function oweRemindersSince(
   const quieted = due
     .filter((removal) => !oneByOne.includes(removal))
     .map((removal) => removal.ref.id);
+  const cronReceipt = new Uncounted("cron");
   const reminders = oneByOne.flatMap((removal) =>
     adminUserIds().map((userId) =>
       outboxInsertWhere(
@@ -98,6 +100,7 @@ export async function oweRemindersSince(
         // An operator's mail, drained first (design 232).
         oweOutbox(
           operatorEmailMessage(
+            cronReceipt,
             {
               to: { userId },
               template: { kind: "removal_reminder", dueAt: removal.dueAt },
@@ -154,6 +157,7 @@ function ownReminders(due: readonly Removal[]): readonly Removal[] {
 function summaryOwed(userId: string, requests: readonly string[], now: number) {
   return oweOutbox(
     operatorEmailMessage(
+      new Uncounted("cron"),
       {
         to: { userId },
         template: { kind: "removal_reminder_summary", count: requests.length },

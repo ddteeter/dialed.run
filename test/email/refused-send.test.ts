@@ -19,6 +19,8 @@ import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbo
 import type { OutboxHandlers } from "../../src/modules/ops/outbox/handler";
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { core, fakeMail, seedUser } from "./helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { countedFor } from "../email-receipts";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -119,6 +121,7 @@ describe("deliverOwedEmail, when the sender refuses the address", () => {
     const error = sendError("E_RECIPIENT_SUPPRESSED");
     await expect(
       deliverEmail(
+        await countedFor("verify"),
         db,
         { to: { userId }, template: EXISTING },
         mailThrowing(error),
@@ -139,7 +142,11 @@ An email owed to a runner, as an outbox message.
 */
 async function runnersDebt(dedupeKey: string): Promise<OwableMessage> {
   const { userId } = await seedUser();
-  return emailDebt({ to: { userId }, template: EXISTING }, { dedupeKey });
+  return emailDebt(
+    await countedFor("verify"),
+    { to: { userId }, template: EXISTING },
+    { dedupeKey },
+  );
 }
 
 describe("a refused email in the outbox", () => {
@@ -259,6 +266,7 @@ describe("a refused email in the outbox", () => {
   it("never closes an operator's email: it retries for as long as it is refused", async () => {
     const id = await owed(
       operatorEmailMessage(
+        new Uncounted("cron"),
         {
           to: { address: "operator@example.com" },
           template: { kind: "removal_reminder_summary", count: 1 },

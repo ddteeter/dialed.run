@@ -33,7 +33,7 @@ import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { nowSeconds } from "../../../lib/now";
 import { emailDebt } from "../../email";
-import { countLimit, limitAllowed, limitClaimOf } from "../../ops/limits";
+import { countInBatch, limitClaimOf } from "../../ops/limits";
 import { viewerZone } from "../../notifications";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import { keyRow, keyedTarget } from "../../ops/create-keys";
@@ -149,8 +149,10 @@ export async function requestAccountDeletion(
   const existing = await pendingDeletionOf(db, userId);
   const purgeAfter = existing?.purgeAfter ?? now + DELETION_GRACE_S;
   const day = deletionDay(purgeAfter, await viewerZone(db, userId));
+  const notices = countInBatch(db, "deletion-notice", userId, now);
   const debt = oweOutbox(
     emailDebt(
+      notices.receipt,
       { to: { userId }, template: { kind: "deletion_scheduled", day } },
       {
         dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}`,
@@ -176,14 +178,14 @@ export async function requestAccountDeletion(
     // batch-unguarded -- a runner with no session left has none to delete, and
     // the claim before it does not read them
     db.delete(session).where(eq(session.userId, userId)),
-    countLimit(db, "deletion-notice", userId, now),
+    notices.count,
     // Owed beside the claim, only while the count just made allows it.
     outboxInsertWhere(
       db,
       debt,
       {
         table: accountDeletions,
-        where: sql`${mine} AND ${limitAllowed("deletion-notice", userId)}`,
+        where: sql`${mine} AND ${notices.allowed}`,
       },
       now,
     ),

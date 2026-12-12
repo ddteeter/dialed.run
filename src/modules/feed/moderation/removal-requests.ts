@@ -49,6 +49,7 @@ import {
   stillPendingHold,
 } from "../../safety/takedowns";
 import { moderateContent } from "./moderation";
+import { Uncounted } from "../../ops/limits";
 
 type Db = Parameters<typeof moderateContent>[0];
 
@@ -130,6 +131,7 @@ export async function decideRemovalRequest(
       : undefined,
   );
   const told = emailDebt(
+    new Uncounted("operator"),
     {
       to: { address: request.requesterEmail },
       template: {

@@ -41,6 +41,7 @@ import {
 } from "../outbox";
 import { settleOwedEmail } from "../owed-email";
 import { captureException } from "../sentry";
+import { Uncounted } from "../limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -147,6 +148,7 @@ export async function oweDigestEmail(
       // drain in the meantime must not send it too (#1220).
       oweFastPathed(
         operatorEmailMessage(
+          new Uncounted("cron"),
           { to: { userId }, template },
           `digest:${template.day}:${userId}`,
         ),
