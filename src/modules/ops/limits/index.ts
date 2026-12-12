@@ -10,6 +10,7 @@ export {
   claimRateLimit,
   claimRunnerChange,
   claimSignInTry,
+  countInBatch,
   countLimit,
   countSend,
   countWithin,

@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { rateLimits } from "../../src/db/schema-core";
+import { deploymentPosture } from "../../src/modules/auth/create-auth";
 import { env } from "../../src/env";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
@@ -14,6 +15,7 @@ import {
   countWithin,
   isWithinRateLimit,
   spendReceipt,
+  countInBatch,
   countLimit,
   limitClaimOf,
   type Receipt,
@@ -23,7 +25,7 @@ import {
   Counted,
   type CountedClaim,
 } from "../../src/modules/ops/limits/rate-limit";
-import { countRow } from "../rate-limit-rows";
+import { countRow, countedKeys } from "../rate-limit-rows";
 
 /**
  * A counted sink takes a receipt that only the rate limiter mints, when a
@@ -140,16 +142,99 @@ describe("countWithin", () => {
 
 describe("Uncounted", () => {
   it("takes each reason a call may go uncounted", () => {
-    const reasons = ["cron", "operator", "owner only", "free"] as const;
+    const reasons = [
+      "cron",
+      "operator",
+      "owner only",
+      "free",
+      "claimed",
+    ] as const;
     expect(reasons.map((reason) => new Uncounted(reason).reason)).toStrictEqual(
       reasons,
     );
+  });
+
+  it("keeps its reason in its type", () => {
+    expectTypeOf(new Uncounted("claimed")).toEqualTypeOf<
+      Uncounted<"claimed">
+    >();
+    expectTypeOf<Uncounted<"cron">>().not.toExtend<Uncounted<"claimed">>();
+  });
+
+  it("goes uncounted because the limits are off only where they are", () => {
+    const posture = deploymentPosture("http://localhost:3000");
+    expect(new Uncounted("limits off", posture).reason).toBe("limits off");
+  });
+
+  it("refuses the limits being off on a deployment that limits", () => {
+    const posture = deploymentPosture("https://dialed.run");
+    expect(() => new Uncounted("limits off", posture)).toThrow(
+      new TypeError("This deployment limits: count the call"),
+    );
+  });
+
+  it("refuses the limits being off with no posture to say so", () => {
+    expect(() => {
+      Reflect.construct(Uncounted, ["limits off"]);
+    }).toThrow(new TypeError("This deployment limits: count the call"));
+  });
+
+  it("reads the posture only for the limits being off", () => {
+    expect(
+      Reflect.construct(Uncounted, ["cron", { rateLimited: true }]),
+    ).toStrictEqual(new Uncounted("cron"));
   });
 
   it("refuses any other reason", () => {
     expect(() => {
       Reflect.construct(Uncounted, ["because"]);
     }).toThrow(new TypeError("Not a reason to skip a count: because"));
+  });
+});
+
+describe("countInBatch", () => {
+  it("counts in the batch, and its guard lets a write through within the limit", async () => {
+    const subject = newUlid();
+    const { count, allowed, receipt } = countInBatch(
+      db,
+      "deletion-notice",
+      subject,
+      NOW,
+    );
+    expect(receipt).toBeInstanceOf(Counted);
+    expect(receipt.kind).toBe("deletion-notice");
+    const [, within] = await db.batch([
+      count,
+      db.select({ isAllowed: allowed }).from(rateLimits).limit(1),
+    ]);
+    expect(within).toStrictEqual([{ isAllowed: 1 }]);
+    expect(await countedKeys(db)).toContain(`deletion-notice:${subject}`);
+  });
+
+  it("guards the batch's writes shut past the limit", async () => {
+    const subject = newUlid();
+    await db
+      .insert(rateLimits)
+      .values(countRow("deletion-notice", subject, 3, NOW));
+    const { count, allowed } = countInBatch(
+      db,
+      "deletion-notice",
+      subject,
+      NOW,
+    );
+    const [, past] = await db.batch([
+      count,
+      db.select({ isAllowed: allowed }).from(rateLimits).limit(1),
+    ]);
+    expect(past).toStrictEqual([{ isAllowed: 0 }]);
+  });
+
+  it("counts at the time it is given", async () => {
+    const subject = newUlid();
+    const [rows] = await db.batch([
+      countInBatch(db, "deletion-notice", subject, NOW).count,
+    ]);
+    expect(rows).toStrictEqual([{ startedAt: NOW, count: 1 }]);
   });
 });
 

@@ -266,22 +266,47 @@ export class Counted<K extends RateLimitKind> {
 /**
  * Why a call to a counted sink needs no count: it runs on a schedule
  * ("cron"), an operator starts it ("operator"), only the owner can reach
- * it ("owner only"), or it costs nothing and reveals nothing ("free").
+ * it ("owner only"), it costs nothing and reveals nothing ("free"), it
+ * follows a write that can land only once, which its caller names
+ * ("claimed"), or this deployment does not limit ("limits off").
  */
-const UNCOUNTED_REASONS = ["cron", "operator", "owner only", "free"] as const;
+const UNCOUNTED_REASONS = [
+  "cron",
+  "operator",
+  "owner only",
+  "free",
+  "claimed",
+  "limits off",
+] as const;
 
 export type UncountedReason = (typeof UNCOUNTED_REASONS)[number];
 
 /**
- * A call that a counted sink takes without a count, saying why. Anyone
- * may make one; its reason is one of a closed few, read where it is made.
+ * The deployment's posture as the limits read it: `deploymentPosture`'s
+ * own boolean, which is the only thing that lets a call go uncounted
+ * because the limits are off.
  */
-export class Uncounted {
-  readonly reason: UncountedReason;
+type Posture = Readonly<{ rateLimited: boolean }>;
 
-  constructor(reason: UncountedReason) {
+/**
+ * A call that a counted sink takes without a count, saying why. Anyone
+ * may make one; its reason is one of a closed few, read where it is made,
+ * and typed, so a sink can name the reasons it takes. "limits off" takes
+ * the deployment's posture too, and is refused where the deployment
+ * limits.
+ */
+export class Uncounted<R extends UncountedReason = UncountedReason> {
+  readonly reason: R;
+
+  constructor(
+    reason: R,
+    ...posture: R extends "limits off" ? [posture: Posture] : []
+  ) {
     if (!UNCOUNTED_REASONS.includes(reason)) {
       throw new TypeError(`Not a reason to skip a count: ${reason}`);
+    }
+    if (reason === "limits off" && posture[0]?.rateLimited !== false) {
+      throw new TypeError("This deployment limits: count the call");
     }
     this.reason = reason;
   }
@@ -580,6 +605,33 @@ export function limitClaimOf(kind: LimitedKind, rows: CountRows): SendClaim {
  */
 export function limitAllowed(kind: LimitedKind, subject: string): SQL {
   return sql`EXISTS (SELECT 1 FROM ${rateLimits} WHERE ${rateLimits.kind} = ${kind} AND ${rateLimits.subject} = ${keyOf(kind, subject)} AND ${windowedCountWithin(rateLimits.count, LIMIT_OF[kind].limit)})`;
+}
+
+/**
+ * A count made inside the batch it allows: its statement (`count`), the
+ * guard the batch's writes take after it (`allowed`), and the receipt a
+ * counted sink in that batch takes.
+ *
+ * The receipt exists before the batch runs, so it proves less than a
+ * claim's: that the count and its guard were built together, not that
+ * the count was within the limit (the guard decides that, in the batch),
+ * nor that both went into the batch (a held builder sends nothing).
+ */
+export function countInBatch<K extends LimitedKind>(
+  db: Db,
+  kind: K,
+  subject: string,
+  now = nowSeconds(),
+): Readonly<{
+  count: ReturnType<typeof countLimit>;
+  allowed: SQL;
+  receipt: Counted<K>;
+}> {
+  return {
+    count: countLimit(db, kind, subject, now),
+    allowed: limitAllowed(kind, subject),
+    receipt: new Counted(MINT, kind),
+  };
 }
 
 /**
