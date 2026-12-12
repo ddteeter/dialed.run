@@ -55,7 +55,7 @@ export function runnerWeatherBudget(userId: string): SpendWeatherCall {
 }
 
 /**
-For a call no runner caused (the hourly zone fill): nothing to count.
+For a call no runner caused: nothing to count.
 */
 export const spendNothing: SpendWeatherCall = () =>
   Promise.resolve(new Uncounted("cron"));

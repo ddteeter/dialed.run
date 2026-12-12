@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { weatherObservations } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
+import { spendNothing } from "../../src/modules/weather/budget";
 import { timeZoneAt } from "../../src/modules/weather/zone";
 import {
   mockVisualCrossing,
@@ -34,7 +35,9 @@ describe("timeZoneAt", () => {
   it("answers the zone the provider names for the place, from one request", async () => {
     const fetchSpy = mockVisualCrossing();
 
-    expect(await timeZoneAt(10.11, 20.22)).toBe("America/Chicago");
+    expect(await timeZoneAt(10.11, 20.22, spendNothing)).toBe(
+      "America/Chicago",
+    );
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -48,7 +51,7 @@ describe("timeZoneAt", () => {
       Promise.resolve(Response.json(body)),
     );
 
-    expect(await timeZoneAt(10.33, 20.44)).toBeUndefined();
+    expect(await timeZoneAt(10.33, 20.44, spendNothing)).toBeUndefined();
   });
 
   it("throws when the provider is unavailable, for the caller to degrade from", async () => {
@@ -56,7 +59,9 @@ describe("timeZoneAt", () => {
       Promise.resolve(new Response("down", { status: 503 })),
     );
 
-    await expect(timeZoneAt(10.55, 20.66)).rejects.toThrow(/responded 503/u);
+    await expect(timeZoneAt(10.55, 20.66, spendNothing)).rejects.toThrow(
+      /responded 503/u,
+    );
   });
 });
 
@@ -73,7 +78,9 @@ describe("the zone lookup caches no hour (D-156)", () => {
     vi.setSystemTime(new Date((1_768_485_600 + 600) * 1000));
     const fetchSpy = mockVisualCrossing();
 
-    expect(await timeZoneAt(42.01, -72.01)).toBe("America/Chicago");
+    expect(await timeZoneAt(42.01, -72.01, spendNothing)).toBe(
+      "America/Chicago",
+    );
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(await cachedHoursAt(42.01)).toStrictEqual([]);

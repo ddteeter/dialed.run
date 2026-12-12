@@ -948,7 +948,6 @@ const NOT_YET_REQUIRED: readonly string[] = [
   "src/modules/safety/runners/bans.ts#unbanUser().reopening: every production site supplies it",
   "src/modules/safety/takedowns/components/RemovalRequests.tsx#RemovalRequests().decideMatch: every production site supplies it",
   "src/modules/safety/takedowns/components/TakedownBlocks.tsx#TakedownBlocks().onStale: every production site supplies it",
-  "src/modules/weather/zone.ts#timeZoneAt(spend): every production site supplies it",
   "src/ui/DeskForm.tsx#DeskForm().children: every production site supplies it",
   "src/ui/form.tsx#FailureBand().children: no production site supplies it",
   "src/ui/form.tsx#TextAreaFieldProps.hint: every production site supplies it",
