@@ -38,7 +38,7 @@ import {
 } from "../../account/data";
 import type { OwedMail } from "../../account/verification";
 import { emailDebt } from "../../email";
-import { homeZoneOnly } from "../../notifications";
+import { viewerZone } from "../../notifications";
 import { keyRow, keyedTarget, type CreateKind } from "../../ops/create-keys";
 import { countLimit, limitAllowed } from "../../ops/limits";
 import {
@@ -78,9 +78,14 @@ export type ApiTokenCreated =
       readonly value: string;
     }
   /**
-  A repeat of a press that made one: that token, without its value.
-  */
-  | { readonly status: "replayed"; readonly token: ApiTokenView }
+   * A repeat of a press that made one: that token, without its value, and
+   * when it was revoked if it has been since.
+   */
+  | {
+      readonly status: "replayed";
+      readonly token: ApiTokenView;
+      readonly revokedAt?: number;
+    }
   /**
   An account with no password makes no token for now (owner, 2026-12-11).
   */
@@ -111,7 +116,7 @@ async function replayed(
   // no row is, as ops' answeredRow reads it.
   const none = sql`NULL`;
   const [token] = await db
-    .select(VIEW_COLUMNS)
+    .select({ ...VIEW_COLUMNS, revokedAt: apiTokens.revokedAt })
     .from(apiTokens)
     .where(
       and(
@@ -121,15 +126,21 @@ async function replayed(
     )
     .limit(1);
   if (token === undefined) throw changedSinceLoaded();
-  return { status: "replayed", token: viewOf(token) };
+  const { revokedAt, ...row } = token;
+  const view = viewOf(row);
+  return revokedAt === null
+    ? { status: "replayed", token: view }
+    : { status: "replayed", token: view, revokedAt };
 }
 
 /**
  * The runner's zone, and when a token stops: never, with no day chosen;
  * or, chosen to last through `expiresOn`, the start of the next day in
- * that zone as it is now, fixed at mint. The zone is the one the runner's
- * place gives, never the device's, so a later move does not change the
- * instant. `undefined` for a day not after today there.
+ * that zone as it is now, fixed at mint, so a later move does not change
+ * the instant. The zone is the runner's own clock (R-96 (3), #1110): their
+ * place's, else their device's, the one API tokens and Create's date say
+ * days on, so the day picked, the day shown and the day emailed are one.
+ * `undefined` for a day not after today there.
  */
 async function timingOf(
   db: PrimaryCoreDb,
@@ -139,7 +150,7 @@ async function timingOf(
 ): Promise<
   { readonly zone: ViewerZone; readonly expiresAt?: number } | undefined
 > {
-  const zone = await homeZoneOnly(db, userId);
+  const zone = await viewerZone(db, userId);
   if (expiresOn === undefined) return { zone };
   if (expiresOn <= isoCalendarDay(now, zone.homeZone)) return undefined;
   return { zone, expiresAt: startOfDayAfter(expiresOn, zone.homeZone) };

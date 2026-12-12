@@ -125,7 +125,8 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
  * what it can read (Everything, the default, or Shared and public only),
  * an optional last day, and the password. API tokens opens it only for
  * an account with one (owner, 2026-12-11). Its key is minted as it
- * opens, so a retry or a second press makes one token.
+ * opens, so a retry or a second press makes one token; and it cannot be
+ * closed while Create is out, so no second sheet mints a second key.
  */
 export function CreateTokenSheet({
   create,
@@ -157,7 +158,14 @@ export function CreateTokenSheet({
   });
 
   return (
-    <Sheet open onClose={onClose} label="Create a token">
+    <Sheet
+      open
+      onClose={onClose}
+      label="Create a token"
+      // Held while Create is out: closed and opened again, the sheet would
+      // mint a new key and a second press could make a second token.
+      isLocked={form.pending}
+    >
       <form
         method="post"
         ref={form.formRef}

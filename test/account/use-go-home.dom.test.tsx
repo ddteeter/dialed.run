@@ -12,6 +12,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  useGoBackTo,
   useGoHome,
   useTermsPromptWiring,
 } from "../../src/modules/account/use-go-home";
@@ -101,6 +102,37 @@ describe("useGoHome", () => {
       expect(router.state.location.pathname).toBe("/");
     });
     expect(invalidate).toHaveBeenCalled();
+  });
+});
+
+function GoBack({ from }: Readonly<{ from?: string }>) {
+  const goBack = useGoBackTo(from);
+  return (
+    <button type="button" onClick={() => void goBack()}>
+      Kept
+    </button>
+  );
+}
+
+describe("useGoBackTo (Keep your account?)", () => {
+  it("goes back to the page the gate turned away, with its search, once invalidated", async () => {
+    const { router, invalidate } = await renderWithRouter(
+      <GoBack from="/closet?revoke=01TOKEN" />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Kept" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/closet");
+    });
+    expect(router.state.location.searchStr).toBe("?revoke=01TOKEN");
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("goes home with none", async () => {
+    const { router } = await renderWithRouter(<GoBack />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Kept" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
   });
 });
 

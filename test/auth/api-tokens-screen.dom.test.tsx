@@ -40,6 +40,7 @@ import {
   COPIED_HOLD_MS,
   SHOWN_ONCE_WORDS,
 } from "../../src/modules/auth/api-tokens/components/ShownOnceSheet";
+import { tokenDay } from "../../src/modules/auth/api-tokens/components/token-words";
 import type { ApiTokenCreated } from "../../src/modules/auth/api-tokens/create";
 import type { ApiTokenView } from "../../src/modules/auth/api-tokens/view";
 import { carriedSince } from "../ui/carry-spy";
@@ -443,6 +444,31 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     ).toBeNull();
   });
 
+  it("cannot be closed while Create is out, and closes again once it answers", async () => {
+    const { user, create } = await page();
+    const out = Promise.withResolvers<ApiTokenCreated>();
+    create.mockImplementationOnce(() => out.promise);
+    const sheet = await openCreate(user);
+    await fillAndCreate(user, sheet);
+    const close = within(sheet).getByRole("button", { name: "Close" });
+    await waitFor(() => {
+      expect(close).toHaveAttribute("aria-disabled", "true");
+    });
+    await user.click(close);
+    const held = new Event("cancel", { cancelable: true });
+    sheet.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+    expect(
+      screen.getByRole("dialog", { name: "Create a token" }),
+    ).toBeInTheDocument();
+
+    out.resolve({ status: "day-limit" });
+    expect(
+      await within(sheet).findAllByText(CREATE_WORDS.dayLimit),
+    ).not.toHaveLength(0);
+    expect(close).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("carries the settings through a lapsed session (Au7)", async () => {
     const { user } = await page();
     carriedSince();
@@ -655,6 +681,22 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("says on ALREADY MADE when its token was revoked since", async () => {
+    const { user, create } = await page();
+    const revokedAt = nowSeconds() - DAY;
+    create.mockResolvedValueOnce({
+      status: "replayed",
+      token: token({ name: "Home sheet" }),
+      revokedAt,
+    });
+    const sheet = await openCreate(user);
+    await fillAndCreate(user, sheet);
+    const replay = await screen.findByRole("dialog", { name: "Home sheet" });
+    expect(replay).toHaveTextContent(
+      `Home sheet · SHARED ONLY · Revoked ${tokenDay(revokedAt, "UTC", nowSeconds())}`,
+    );
+  });
+
   it("keeps ALREADY MADE open with NOT REVOKED when that revoke fails", async () => {
     const { user, create, revoke } = await page();
     create.mockResolvedValueOnce({ status: "replayed", token: token() });
@@ -670,6 +712,26 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(await within(replay).findByText("Not revoked")).toBeVisible();
     await user.click(within(replay).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps ALREADY MADE open, and opens no Create, when the token is not on this account", async () => {
+    const { user, create, revoke, onChanged } = await page();
+    create.mockResolvedValueOnce({ status: "replayed", token: token() });
+    revoke.mockResolvedValueOnce("not-found");
+    const sheet = await openCreate(user);
+    await fillAndCreate(user, sheet);
+    const replay = await screen.findByRole("dialog", {
+      name: "biglongrun build",
+    });
+    onChanged.mockClear();
+    await user.click(
+      within(replay).getByRole("button", { name: "Revoke and make another" }),
+    );
+    expect(
+      await within(replay).findByText(TOKENS_WORDS.notOnThisAccount),
+    ).toBeVisible();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Create a token" })).toBeNull();
   });
 });
 
@@ -730,6 +792,25 @@ describe("ApiTokens: Revoke (Round 30 #6e, #6f)", () => {
     await waitFor(() => {
       expect(revoke).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("says it revoked nothing when the signed-in account holds no such token", async () => {
+    const { user, revoke, onChanged } = await page({ tokens: [token()] });
+    revoke.mockResolvedValueOnce("not-found");
+    await user.click(
+      screen.getByRole("button", { name: "Revoke biglongrun build" }),
+    );
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Revoke" }));
+    expect(await within(sheet).findByText("Not revoked")).toBeVisible();
+    expect(
+      within(sheet).getByText(TOKENS_WORDS.notOnThisAccount),
+    ).toBeVisible();
+    expect(TOKENS_WORDS.notOnThisAccount).toBe(
+      "That token isn’t on the account you’re signed in to.",
+    );
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(pageStatus()?.textContent).not.toContain("Revoked");
   });
 
   it("opens the confirm for the token an email names, and says to change the password after", async () => {

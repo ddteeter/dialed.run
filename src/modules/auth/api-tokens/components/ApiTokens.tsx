@@ -6,6 +6,7 @@ import {
   API_TOKEN_SCOPE_WORDS,
   API_TOKENS_HELD_MAX,
 } from "../../../../lib/contracts/api-tokens";
+import { ControlRefusal } from "../../../../lib/control-refusal";
 import type { ViewerZone } from "../../../../lib/dates";
 import { nowSeconds } from "../../../../lib/now";
 import {
@@ -36,7 +37,25 @@ export const TOKENS_WORDS = {
   revokeBody:
     "Anything using it stops working straight away. This can’t be undone.",
   behindOnTerms: "Accept the Terms to change this.",
+  // Placeholder (design 346; Design ask #1655): a revoke the signed-in
+  // account holds no such token for, as when another tab signed in as
+  // someone else.
+  notOnThisAccount: "That token isn’t on the account you’re signed in to.",
 } as const;
+
+type Revoke = ApiTokensProps["revoke"];
+
+/**
+ * Revoke a token, or refuse in the control's band: "not-found" means the
+ * signed-in account holds no such token, so nothing was revoked. A token
+ * already revoked by this account answers "revoked".
+ */
+async function revokeOwn(revoke: Revoke, tokenId: string): Promise<void> {
+  const result = await revoke({ data: { tokenId } });
+  if (result === "not-found") {
+    throw new ControlRefusal(TOKENS_WORDS.notOnThisAccount);
+  }
+}
 
 /**
 What the status region says once a token is revoked.
@@ -176,7 +195,7 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           made={open.made}
           viewer={viewer}
           remake={async (token) => {
-            await revoke({ data: { tokenId: token.id } });
+            await revokeOwn(revoke, token.id);
             await onChanged();
             setOpen({ sheet: "create" });
           }}
@@ -342,8 +361,7 @@ function RevokeSheet({
 }: Readonly<RevokeSheetProps>): JSX.Element {
   const action = useControlAction({
     action: async () => {
-      // "not-found" is a token already gone: the list is redrawn either way.
-      await revoke({ data: { tokenId: token.id } });
+      await revokeOwn(revoke, token.id);
       await onRevoked();
     },
     kicker: "Not revoked",

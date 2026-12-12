@@ -201,8 +201,12 @@ no-store` and a request carrying `Authorization` bypasses the cache. A
   row cut to what this slice uses: `id`, `path` (a `URLPattern`
   pathname with `:camelCase` parameters, `/v1/pieces/:pieceId`; this doc
   and the contract write them OpenAPI's way, `{pieceId}`, which
-  `URLPattern` would read as literal text), `scheme` (`none` or `apiToken`), `query` (a zod schema;
-  unknown parameters are refused) and `run`. #765 adds the other fields.
+  `URLPattern` would read as literal text), `scheme` (`none` or `apiToken`),
+  `params` (a strict zod object for the path's parameters; one that does
+  not parse is a 404), `query` (a strict zod object; unknown parameters
+  are refused), `response` (a schema per scope that the answer is parsed
+  through before it is sent) and `run`. The table is built on first use
+  (`operations()`), not at module scope. #765 adds the other fields.
   A test holds every row's scheme: only `meta` is `none`.
 - **`GET /v1/meta`** answers `{ "apiVersion": 1 }`, with no token.
 - **Errors are RFC 9457 problems,** `application/problem+json`:
@@ -312,9 +316,11 @@ only `require-user.ts` calls `gatesFor`
 - **Expiry.** `expiresOn` is parsed by zod as a calendar date strictly
   after today in the runner's zone; anything else is refused in the
   form's band. It is stored as an instant fixed at mint: `expires_at` is
-  the start of the day after `expiresOn`, in `user_profiles.time_zone` as
-  it is at mint (UTC while that is null, as `runZoneOf` falls back). A
-  later zone change does not move it, and the gate's `expires_at <= now`
+  the start of the day after `expiresOn`, on the runner's own clock as
+  it is at mint: `user_profiles.time_zone`, else the device's zone
+  (`viewerZone`, R-96 (3), #1110), else UTC. Settings says its days on the
+  same clock, so the day picked is the day shown and emailed. A later
+  zone change does not move it, and the gate's `expires_at <= now`
   is the whole check. Settings, the email and `tokens.csv` print that
   instant (the CSV in ISO 8601 UTC).
 - **Create** (`createApiTokenFn`; input: `name`, `scope` (default
@@ -634,7 +640,13 @@ above.
    `/v1/bands`; run shaping per scope (visibility, `entryUrl`, `band`,
    `source` and `device`, the `garmin` clause, title); `bandFloorOf`'s
    move to `lib`; cursors, `ETag`; the read flow's story in
-   `docs/diagrams/`; the v1 contract in `docs/contracts.md`. _Tested by_
+   `docs/diagrams/`; the v1 contract in `docs/contracts.md`. For the
+   OpenAPI document (#765), each operation row names the problem codes
+   its handler can answer (the gate's follow from `scheme`), so the rows
+   that read weather list `UPSTREAM_UNAVAILABLE` (503); and each scope's
+   piece schema carries a name (zod `meta({ id })`, through a registry
+   the document builds, since schemas are built on call) that the
+   piece answers reference rather than repeat. _Tested by_
    `test/api/{piece-runs,runs,bands,etag,query-plans}.test.ts` and
    `test/lib/api-v1.test.ts`. _Done when_ 130 §Test plan's cases for these
    endpoints pass as rewritten below, and every statement plans as an

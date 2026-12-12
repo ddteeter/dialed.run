@@ -25,5 +25,5 @@ export {
   unsubscribeSearch,
 } from "./route-decisions";
 export { withOwnTheme } from "./theme-answer";
-export { useTermsPromptWiring } from "./use-go-home";
+export { useGoBackTo, useTermsPromptWiring } from "./use-go-home";
 export { useSavedPage } from "./use-saved-page";

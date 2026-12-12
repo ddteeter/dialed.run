@@ -56,3 +56,26 @@ differences and placeholders:
   "Not copied. The token is selected: copy it yourself."; the export
   sheet's column notes in `tokens.csv` (411.11 gives only the README
   line).
+
+## Built for the gate, the closet and the recovery screens (wave 29, design 346, PR 4)
+
+Round 70 #411.8 words the recovery lists; these are built to it. The
+rest is placeholders, listed on #1655 for Design:
+
+- **An account with no password makes no token for now** (owner,
+  2026-12-11). API tokens shows the owner's line, "Accounts that sign in
+  with Google can’t make a token yet. We’re working on it.", in place of
+  Create, and before the terms hint or the cap's. Its tokens still list
+  and still revoke. The Create sheet always asks for the password, so
+  Round 70 #411's "Continue with Google" step is not built.
+- **The reset done screen's line** (owner, 2026-12-11: a placeholder):
+  "Any read tokens you made still work. Revoke ones you don’t know in
+  Settings › Account › API tokens", the last words a link that signs in
+  first.
+- **A revoke the signed-in account holds no such token for** bands NOT
+  REVOKED with "That token isn’t on the account you’re signed in to.",
+  in the confirm and on ALREADY MADE.
+- **ALREADY MADE for a token revoked since** adds "Revoked {day}" to its
+  facts line, as an expired row says "Expired {day}".
+- **Create can't be closed while it is out**: the ✕ is held, as a
+  locked sheet's is, until Create answers.

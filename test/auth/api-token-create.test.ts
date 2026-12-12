@@ -31,6 +31,8 @@ import {
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { core, fakeMail, owedTo, seedUser } from "../email/helpers";
 import { keyRowsOf } from "../feed/helpers";
+import { inDeviceZone } from "../../src/modules/notifications";
+import { expiryWords } from "../../src/modules/auth/api-tokens/components/token-words";
 
 /**
  * Making, listing and revoking read tokens (design 346 §Tokens) on real
@@ -376,6 +378,24 @@ describe("createApiToken", () => {
     await fx.settled();
   });
 
+  it("says when a replayed token was revoked since, and nothing more", async () => {
+    const fx = effectsFor(fakeMail());
+    const { userId } = await passwordUser();
+    const request = press(userId);
+    const first = await createApiToken(db, request, fx.effects, NOW);
+    if (first.status !== "created") throw new Error(first.status);
+    await revokeApiToken(db, userId, first.token.id, NOW + 30);
+
+    const again = await createApiToken(db, request, fx.effects, NOW + 60);
+
+    expect(again).toStrictEqual({
+      status: "replayed",
+      token: first.token,
+      revokedAt: NOW + 30,
+    });
+    await fx.settled();
+  });
+
   it("answers a copy of the press that races past the key's read as the replay", async () => {
     const fx = effectsFor(fakeMail());
     const { userId } = await passwordUser();
@@ -529,7 +549,31 @@ describe("createApiToken", () => {
       );
     });
 
-    it("reads today in UTC while the runner has no place", async () => {
+    it("reads the device's day while the runner has no place, and says the day picked", async () => {
+      // NOW is 2027-01-15 17:00 in Tokyo: Jan 15 is today there.
+      const mail = fakeMail();
+      const fx = effectsFor(mail);
+      const { userId } = await passwordUser();
+      const inTokyo = (expiresOn: string) =>
+        inDeviceZone("dialed_tz=Asia/Tokyo", () =>
+          createApiToken(db, press(userId, { expiresOn }), fx.effects, NOW),
+        );
+
+      expect(await inTokyo("2027-01-15")).toStrictEqual({
+        status: "expiry-not-after-today",
+      });
+      const made = await inTokyo("2027-01-16");
+      // Midnight after Jan 16 in Tokyo, not in UTC.
+      const expiresAt = Date.parse("2027-01-16T15:00:00Z") / 1000;
+      expect(made).toMatchObject({ token: { expiresAt } });
+      if (made.status !== "created") throw new Error(made.status);
+      // The page says the day picked, on the same clock.
+      expect(expiryWords(made.token, "Asia/Tokyo", NOW)).toBe("Expires Jan 16");
+      await fx.settled();
+      expect(said(mail)).toContain("Expires: Sat, Jan 16 ");
+    });
+
+    it("reads today in UTC while the runner has no place and no device zone", async () => {
       const fx = effectsFor(fakeMail());
       const { userId } = await passwordUser();
 

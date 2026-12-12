@@ -116,10 +116,15 @@ const HANDLE_CLAIMED = "has-handle";
 export async function gateOnHandle({
   ask,
   pathname,
+  href,
   isInBrowser,
 }: Readonly<{
   ask: () => Promise<HandleGateAnswer>;
   pathname: string;
+  /**
+  The page's path and search, for a gate that sends the runner back after.
+  */
+  href: string;
   isInBrowser: boolean;
 }>): Promise<void> {
   if (isOpenWebPath(pathname)) return;
@@ -129,7 +134,7 @@ export async function gateOnHandle({
   if (isInBrowser && answer.gate === "has-handle") {
     rememberForSession(answer.userId, HANDLE_CLAIMED);
   }
-  startLeavingIfNeeded(answer.gate === "leaving", pathname);
+  startLeavingIfNeeded(answer.gate === "leaving", pathname, href);
   startTermsIfNeeded(answer.gate === "needs-terms", pathname);
   // A runner a moderator renamed meets O0 too, in its re-pick form (ACC-12;
   // round 27 #16), past the same open pages.
@@ -155,14 +160,26 @@ const OPEN_WHILE_LEAVING: ReadonlySet<string> = new Set([
 /**
  * A runner who asked to delete their account and signed in again inside
  * the week sees "Keep your account?" before anything else: logging in
- * never cancels a deletion silently (round 27 #14).
+ * never cancels a deletion silently (round 27 #14). A read token's "This
+ * wasn't me" link (design 346) goes there carrying itself as `from`, so
+ * Keep goes back to the revoke it asked for; every other page goes home
+ * after Keep, as before.
  */
 export function startLeavingIfNeeded(
   isLeaving: boolean,
   pathname: string,
+  href: string,
 ): void {
+  if (isLeaving && pathname === TOKENS_PAGE) {
+    redirect({ to: "/account/leaving", search: { from: href }, throw: true });
+  }
   sendUnlessOpen(isLeaving, pathname, OPEN_WHILE_LEAVING, "/account/leaving");
 }
+
+/**
+API tokens, where a token email's "This wasn't me" lands.
+*/
+const TOKENS_PAGE = "/account/tokens";
 
 /**
  * The one shape both gates share: when the gate is up, every page but the
@@ -444,6 +461,9 @@ export const leavingSearch = z.object({
     .optional()
     .catch(undefined),
   zone: z.string().max(64).optional().catch(undefined),
+  // The page the gate turned a runner away from, for Keep to return to:
+  // a token email's revoke (design 346). A path on this site, or nothing.
+  from: returnPathSchema.optional().catch(undefined),
 });
 
 /**
