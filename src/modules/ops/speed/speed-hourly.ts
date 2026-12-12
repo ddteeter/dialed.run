@@ -17,6 +17,7 @@ import {
 } from "./perf-checks";
 import { answerSchema } from "../../../lib/sql/analytics-days";
 import {
+  MAX_ROLLUP_ROWS,
   measuredRowSchema,
   versionQuery,
   versionRowSchema,
@@ -52,7 +53,9 @@ export async function checkDeployRegressions(
   known: RouteKnown,
 ): Promise<SpeedFinding[]> {
   const sql = versionQuery(now - VERSION_DAYS * 24 * HOUR, known.sqlFilter());
-  const answer = answerSchema(versionRowSchema).parse(await query(sql));
+  const answer = answerSchema(versionRowSchema, MAX_ROLLUP_ROWS).parse(
+    await query(sql),
+  );
   return deployRegressions(
     answer.data.filter((row) => known(row.route)),
     now - WINDOW_HOURS * HOUR,
@@ -75,7 +78,9 @@ async function windowWeeks(
     Array.from({ length: DRIFT_WEEKS + 1 }, async (_, weeksAgo) => {
       const from = start - weeksAgo * WEEK;
       const sql = windowQuery(from, from + WINDOW_HOURS * HOUR, filter);
-      const answer = answerSchema(measuredRowSchema).parse(await query(sql));
+      const answer = answerSchema(measuredRowSchema, MAX_ROLLUP_ROWS).parse(
+        await query(sql),
+      );
       return answer.data.filter((row) => known(row.route));
     }),
   );

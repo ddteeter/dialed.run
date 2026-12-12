@@ -4,19 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { perfDaily } from "../../src/db/schema-ops";
 import { opsDb } from "../../src/env";
 import {
+  answerSchema,
   BadDayError,
   daysBefore,
+  FIGURE_MAX,
+  FIGURE_TEXT_MAX,
   nextDay,
 } from "../../src/lib/sql/analytics-days";
 import {
   dailyRollupQuery,
   knownRouteClause,
+  rollupRowSchema,
   versionQuery,
+  versionRowSchema,
   windowQuery,
   MAX_ROLLUP_ROWS,
   VITALS_DATASET,
 } from "../../src/modules/ops/speed/vitals-queries";
 import {
+  ANSWER_MAX_BYTES,
   ROLLUP_DAYS,
   rollupDepsFromEnv,
   rollupVitals,
@@ -90,6 +96,18 @@ async function stored() {
 async function storedColumn(column: "day" | "route"): Promise<string[]> {
   const rows = await stored();
   return rows.map((row) => row[column]);
+}
+
+/**
+The SQL API answering with no rows, in a body of `bytes` bytes.
+*/
+function weighing(bytes: number): void {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response('{"data":[]}'.padEnd(bytes, " "))),
+    ),
+  );
 }
 
 function answering(status: number, body: unknown) {
@@ -498,5 +516,70 @@ describe("rollupDepsFromEnv", () => {
 
   it("writes to the ops database", () => {
     expect(rollupDepsFromEnv(isAnyRoute).db).toBeDefined();
+  });
+
+  it("reads an answer up to its limit, and no further", async () => {
+    weighing(ANSWER_MAX_BYTES);
+    await expect(
+      rollupDepsFromEnv(isAnyRoute).query?.("SELECT 1"),
+    ).resolves.toStrictEqual({ data: [] });
+
+    weighing(ANSWER_MAX_BYTES + 1);
+    const refused = rollupDepsFromEnv(isAnyRoute).query?.("SELECT 1");
+    await expect(refused).rejects.toBeInstanceOf(Error);
+    await expect(refused).rejects.toHaveProperty(
+      "message",
+      "Analytics Engine SQL API's answer exceeded 8388608 bytes",
+    );
+  });
+});
+
+describe("the size of what the SQL API answers", () => {
+  const row = apiRow("/closet/");
+
+  it.each([
+    ["a number", FIGURE_MAX, FIGURE_MAX + 1],
+    ["text", String(FIGURE_MAX), String(FIGURE_MAX + 1)],
+  ])(
+    "reads a figure sent as %s up to the largest, and none past it",
+    (_as, largest, past) => {
+      for (const field of ["p50", "p75", "p95", "n"]) {
+        expect(
+          rollupRowSchema.parse({ ...row, [field]: largest }),
+        ).toStrictEqual({ ...row, [field]: FIGURE_MAX });
+        expect(
+          rollupRowSchema.safeParse({ ...row, [field]: past }).success,
+        ).toBe(false);
+      }
+      const seen = { ...row, version: "v1", firstSeen: 1, lastSeen: 2 };
+      for (const field of ["firstSeen", "lastSeen"]) {
+        expect(
+          versionRowSchema.parse({ ...seen, [field]: largest }),
+        ).toMatchObject({ [field]: FIGURE_MAX });
+        expect(
+          versionRowSchema.safeParse({ ...seen, [field]: past }).success,
+        ).toBe(false);
+      }
+    },
+  );
+
+  it("reads a figure written in as many characters as a number takes, and no more", () => {
+    const longest = `1.${"0".repeat(FIGURE_TEXT_MAX - 2)}`;
+    expect(rollupRowSchema.parse({ ...row, p75: longest }).p75).toBe(1);
+    expect(
+      rollupRowSchema.safeParse({ ...row, p75: `${longest}0` }).success,
+    ).toBe(false);
+  });
+
+  it("reads as many rows as a query asks for, and refuses an answer with more", () => {
+    const rows = Array.from({ length: MAX_ROLLUP_ROWS }, () => row);
+    expect(
+      answerSchema(rollupRowSchema, MAX_ROLLUP_ROWS).parse({ data: rows }).data,
+    ).toHaveLength(MAX_ROLLUP_ROWS);
+    expect(
+      answerSchema(rollupRowSchema, MAX_ROLLUP_ROWS).safeParse({
+        data: [...rows, row],
+      }).success,
+    ).toBe(false);
   });
 });

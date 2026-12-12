@@ -11,15 +11,15 @@
  *
  * Its own request rather than `modules/safety`'s: safety screens images
  * only, and its `classifyImage` sends an image part and reads image
- * categories. The model is safety's, read from its barrel, so the two
- * never drift onto different ones.
+ * categories. The model is safety's, and so is the read of the answer
+ * (its status, and no more of its body than a limit), both from its
+ * barrel, so the two never drift apart.
  */
 import { z } from "zod";
 
 import { env } from "../../../env";
-import { readCappedText } from "../../../lib/read-capped";
 import { listUpTo } from "../../../lib/sized";
-import { MODERATION_MODEL } from "../../safety/screening";
+import { MODERATION_MODEL, moderationAnswer } from "../../safety/screening";
 
 const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
 
@@ -99,15 +99,9 @@ export async function screenHandle(
       body: moderationBody(handle),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) {
-      throw new Error(`moderation ${String(response.status)}`);
-    }
-    const answer = await readCappedText(
-      response,
-      ANSWER_MAX_BYTES,
-      (detail) => new Error(`moderation answer ${detail}`),
+    const { results } = answerSchema.parse(
+      await moderationAnswer(response, ANSWER_MAX_BYTES),
     );
-    const { results } = answerSchema.parse(JSON.parse(answer));
     return results.some((result) => result.flagged) ? "flagged" : "clear";
   } catch (error: unknown) {
     // Never the handle in the report: it is what a runner typed, and the

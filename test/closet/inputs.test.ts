@@ -53,6 +53,20 @@ describe("closetFiltersInput", () => {
     );
   });
 
+  it("takes a temperature from -150 to 150, and none past either", () => {
+    expect(
+      closetFiltersInput.safeParse({ minTempC: -150, maxTempC: 150 }).success,
+    ).toBe(true);
+    for (const past of [-150.5, 150.5, Infinity]) {
+      expect(closetFiltersInput.safeParse({ minTempC: past }).success).toBe(
+        false,
+      );
+      expect(closetFiltersInput.safeParse({ maxTempC: past }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it("takes the condition flags as booleans", () => {
     expect(closetFiltersInput.safeParse({ windResistant: false }).success).toBe(
       true,
@@ -313,6 +327,26 @@ describe("closetSearch", () => {
     expect(closetSearch({ from: 20, to: 5 })).toStrictEqual({});
     expect(closetSearch({ from: 5, to: 5 })).toStrictEqual({ from: 5, to: 5 });
     expect(closetSearch({ from: "x", to: 5 })).toStrictEqual({ to: 5 });
+  });
+
+  it("keeps an end from -150 to 150 in either unit, so the filter takes what it reads", () => {
+    expect(closetSearch({ from: -150, to: 150 })).toStrictEqual({
+      from: -150,
+      to: 150,
+    });
+    expect(
+      closetSearch({ lowest: -150, highest: 150, unit: "f" }),
+    ).toStrictEqual({ from: -101.1, to: 65.6 });
+    // Past it, a held end is dropped and a typed one falls back to the
+    // end the search already holds.
+    expect(closetSearch({ from: -150.5 })).toStrictEqual({});
+    expect(closetSearch({ to: 150.5 })).toStrictEqual({});
+    expect(closetSearch({ lowest: 150.5, from: 2, unit: "f" })).toStrictEqual({
+      from: 2,
+    });
+    expect(closetSearch({ highest: -150.5, to: 9, unit: "c" })).toStrictEqual({
+      to: 9,
+    });
   });
 
   it("never carries a deleted garment's name, which only history state may", () => {

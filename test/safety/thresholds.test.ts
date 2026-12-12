@@ -17,8 +17,18 @@ import {
   moderationThresholdsSchema,
 } from "../../src/modules/safety/screening/thresholds";
 import { reportReasons } from "../../src/modules/safety/rules/contracts";
+import { COUNT_MAX } from "../../src/lib/sized";
 
 const byName = (a: string, b: string) => a.localeCompare(b);
+
+/**
+The invented config read with `other` reporters needed for "other".
+*/
+function withOther(other: number) {
+  return parseThresholds(
+    JSON.stringify({ ...INVENTED, reports: { ...INVENTED.reports, other } }),
+  );
+}
 
 /**
  * The moderation thresholds, read from config (design 183). Every number
@@ -80,6 +90,11 @@ describe("parsing the config", () => {
     expect(
       parseThresholds(JSON.stringify({ ...INVENTED, photos })),
     ).toBeUndefined();
+  });
+
+  it("takes a reason's count up to a billion, and is nothing past it", () => {
+    expect(withOther(COUNT_MAX)?.reports.other).toBe(COUNT_MAX);
+    expect(withOther(COUNT_MAX + 1)).toBeUndefined();
   });
 
   it("is nothing for a key it does not know", () => {

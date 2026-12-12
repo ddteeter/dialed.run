@@ -14,6 +14,9 @@
  */
 import { z } from "zod";
 
+import { readCappedText } from "../../../../lib/read-capped";
+import { listUpTo } from "../../../../lib/sized";
+
 /**
  * Only the categories that accept image input.
  *
@@ -41,7 +44,28 @@ export const imageCategories = [
 export type ImageCategory = (typeof imageCategories)[number];
 export type CategoryScores = Record<ImageCategory, number>;
 
-const categoryScoresSchema = z.record(z.enum(imageCategories), z.number());
+/**
+ * The most a score is read as. The model's scores run from 0 to 1, and
+ * this is far past that on purpose: a score over 1 is over every
+ * threshold, so the photo is held for a person, where a refused answer
+ * would leave it waiting on a read that fails the same way next time.
+ */
+export const SCORE_MAX = 1000;
+
+const scoreSchema = z.number().lte(SCORE_MAX);
+
+const categoryScoresSchema = z.record(z.enum(imageCategories), scoreSchema);
+
+/**
+ * The most the answer may weigh. One image's answer is under two
+ * kilobytes; past this it is not one, and is read no further.
+ */
+export const ANSWER_MAX_BYTES = 65_536;
+
+/**
+The most results read. One image is sent, so one result answers it.
+*/
+export const RESULTS_MAX = 16;
 
 export const MODERATION_MODEL = "omni-moderation-latest";
 
@@ -84,19 +108,31 @@ export function reviewFloorsOf(holds: CategoryScores): CategoryScores {
   };
 }
 
-const moderationResultSchema = z.object({
-  flagged: z.boolean(),
-  category_scores: z.record(z.string(), z.number()),
-});
-
-const moderationResponseSchema = z.object({
+/**
+ * The answer, as far as the decision reads it. Built where it is parsed,
+ * so none of it runs when the module loads.
+ */
+function moderationResponseSchema() {
+  const score = scoreSchema.optional();
+  // The image categories only, each optional (`scoresFrom`). Whatever
+  // else the answer scores is dropped unread, so the model may add a
+  // category and the read does not grow with it.
+  const scores = z.object({
+    sexual: score,
+    violence: score,
+    "violence/graphic": score,
+    "self-harm": score,
+    "self-harm/intent": score,
+    "self-harm/instructions": score,
+  } satisfies Record<ImageCategory, z.ZodType>);
+  const result = z.object({ flagged: z.boolean(), category_scores: scores });
   // No `.min(1)`: the guard in `classifyImage` already refuses an empty
   // list, and it has to — `.min(1)` narrows nothing at the type level, so
   // the element still needs checking. Two rules for one fact meant
   // neither could be tested, because zod rejected the empty list before
   // the guard could see it.
-  results: z.array(moderationResultSchema),
-});
+  return z.object({ results: listUpTo(result, RESULTS_MAX) });
+}
 
 export interface ModerationResult {
   /**
@@ -172,11 +208,9 @@ export async function classifyImage(params: {
     signal: AbortSignal.timeout(10_000),
   });
 
-  if (!response.ok) {
-    throw new ModerationError(`moderation ${String(response.status)}`);
-  }
-
-  const parsed = moderationResponseSchema.parse(await response.json());
+  const parsed = moderationResponseSchema().parse(
+    await moderationAnswer(response, ANSWER_MAX_BYTES),
+  );
   const [result] = parsed.results;
   if (!result) throw new ModerationError("moderation returned no results");
 
@@ -189,6 +223,26 @@ export async function classifyImage(params: {
 export class ModerationError extends Error {}
 
 /**
+ * What the moderation endpoint answered, as JSON still to be parsed. An
+ * error status is refused by its number, and the body is read no further
+ * than `limit` bytes: each caller knows how much its own answer weighs.
+ */
+export async function moderationAnswer(
+  response: Response,
+  limit: number,
+): Promise<unknown> {
+  if (!response.ok) {
+    throw new ModerationError(`moderation ${String(response.status)}`);
+  }
+  const answer = await readCappedText(
+    response,
+    limit,
+    (detail) => new ModerationError(`moderation answer ${detail}`),
+  );
+  return JSON.parse(answer);
+}
+
+/**
  * The image-capable categories, defaulted to 0.
  *
  * A category the response omits reads as 0 rather than failing the parse:
@@ -196,7 +250,9 @@ export class ModerationError extends Error {}
  * likelier to be a shape change than a signal, and losing a whole photo's
  * score over it would be the wrong trade.
  */
-function scoresFrom(raw: Record<string, number>): CategoryScores {
+function scoresFrom(
+  raw: Readonly<Partial<Record<ImageCategory, number | undefined>>>,
+): CategoryScores {
   const entries = imageCategories.map(
     (category) => [category, raw[category] ?? 0] as const,
   );

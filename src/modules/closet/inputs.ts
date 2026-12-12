@@ -24,6 +24,7 @@ import {
 } from "../../lib/contracts/garment-fields";
 import { unitToC } from "../../lib/contracts/temperature";
 import { ulidSchema } from "../../lib/ids";
+import { celsius } from "../../lib/sized";
 
 /**
  * Screen C's filter set. The category list is `garmentCategories` rather
@@ -32,8 +33,8 @@ import { ulidSchema } from "../../lib/ids";
  */
 export const closetFiltersInput = z.object({
   category: z.enum(garmentCategories).optional(),
-  minTempC: z.number().optional(),
-  maxTempC: z.number().optional(),
+  minTempC: celsius().optional(),
+  maxTempC: celsius().optional(),
   windResistant: z.boolean().optional(),
   waterResistant: z.boolean().optional(),
   // The same four values were a TS union in service.ts and an enum here,
@@ -116,20 +117,25 @@ const groupParam = z.enum(uiGroups);
 const sortParam = z.enum(closetSorts);
 const typeParam = z.enum(allGarmentTypes);
 const coverageParam = z.enum(verdictCoverages);
-const degreesParam = z.number();
+/**
+ * An end of the range, as typed in either unit or as the search holds it
+ * in Celsius: between -150 and 150 either way, so what it comes to is a
+ * temperature `closetFiltersInput` takes.
+ */
+const degreesParam = celsius();
 
 /**
 An end, in Celsius: as typed into the form, in its unit, or else as the search already holds it.
 */
 function endC(
   typed: unknown,
-  celsius: unknown,
+  held: unknown,
   unit: TempUnit,
 ): number | undefined {
   const fromForm = degreesParam.safeParse(typed);
   if (fromForm.success) return unitToC(fromForm.data, unit);
-  const held = degreesParam.safeParse(celsius);
-  return held.success ? held.data : undefined;
+  const fromSearch = degreesParam.safeParse(held);
+  return fromSearch.success ? fromSearch.data : undefined;
 }
 
 export function closetSearch(search: Record<string, unknown>): ClosetSearch {

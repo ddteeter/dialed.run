@@ -14,6 +14,7 @@
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { COUNT_MAX } from "../../../lib/sized";
 import { imageCategories } from "./classifier/moderation";
 import type { CategoryScores } from "./classifier/moderation";
 import { entryReportReasonSchema, isEntryReportReason } from "../rules";
@@ -28,7 +29,7 @@ import type { ReportReason } from "../rules";
 export const moderationThresholdsSchema = z.strictObject({
   // W1's reasons only: a profile report hides nothing, so its own
   // reasons have no bar, and the deployed config keeps its shape.
-  reports: z.record(entryReportReasonSchema, z.int().min(1)),
+  reports: z.record(entryReportReasonSchema, z.int().min(1).lte(COUNT_MAX)),
   photos: z.record(z.enum(imageCategories), z.number().gt(0).max(1)),
 });
 

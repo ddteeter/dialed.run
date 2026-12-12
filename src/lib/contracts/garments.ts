@@ -145,7 +145,7 @@ export function colorClass(name: ColorName): "neutral" | "chromatic" {
  * rejected rather than expanded — the field is filled by sampling a photo
  * or by pasting what a brand published, and neither produces `#abc`.
  */
-const HEX_ASK = "Use a six-digit hex like #1f2a44.";
+export const HEX_ASK = "Use a six-digit hex like #1f2a44.";
 
 export const colorHexSchema = textUpTo(7, HEX_ASK).regex(
   /^#[0-9a-f]{6}$/,
@@ -202,6 +202,15 @@ export const GARMENT_NAME_MAX = 80;
 export const GARMENT_BRAND_MAX = 60;
 
 /**
+ * What a runner reads of a garment's text past its length. Named, so the
+ * closet form says the same of text past what it takes as typed.
+ */
+export const GARMENT_NAME_TOO_LONG = `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`;
+export const GARMENT_BRAND_TOO_LONG = `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`;
+export const GARMENT_SIZE_TOO_LONG = "Keep the size under 20 characters.";
+export const GARMENT_COLOR_TOO_LONG = "Keep the color under 30 characters.";
+
+/**
  * The brand and name a page showed a piece with, as stored, sent back
  * with a press that renames it so the write is held to them (#1407,
  * design 325). Not trimmed or capped beyond the stored bounds: it is
@@ -233,20 +242,14 @@ const garmentBase = z.strictObject({
     .string()
     .overwrite(withoutHiddenControls)
     .min(1, "Give it a name.")
-    .max(
-      GARMENT_NAME_MAX,
-      `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`,
-    ),
+    .max(GARMENT_NAME_MAX, GARMENT_NAME_TOO_LONG),
   brand: z
     .string()
     .overwrite(withoutHiddenControls)
-    .max(
-      GARMENT_BRAND_MAX,
-      `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`,
-    )
+    .max(GARMENT_BRAND_MAX, GARMENT_BRAND_TOO_LONG)
     .optional(),
-  size: z.string().max(20, "Keep the size under 20 characters.").optional(),
-  color: z.string().max(30, "Keep the color under 30 characters.").optional(),
+  size: z.string().max(20, GARMENT_SIZE_TOO_LONG).optional(),
+  color: z.string().max(30, GARMENT_COLOR_TOO_LONG).optional(),
   /**
    * §AH, and additive: the free-text `color` above is the *colourway* the
    * runner typed ("Obsidian") and stays exactly as it was, as the row's

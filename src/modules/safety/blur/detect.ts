@@ -218,16 +218,22 @@ export async function detectFaces(
 }
 
 /**
+ * The most a box's corner or side is read as, in pixels: past the side of
+ * any image a browser decodes, so a box beyond it is on no photo.
+ */
+export const PIXELS_MAX = 1_000_000;
+
+/**
  * A size that blurs something. `z.number()` refuses a string however
  * numeric it looks: `"5" > 0` is `true`, so a check by comparison alone
  * would have taken a width reported as text and used it as a number.
  */
-const extent = z.number().positive();
+const extent = z.number().positive().lte(PIXELS_MAX);
 
 const detectedFaceSchema = z.object({
   boundingBox: z.object({
-    x: z.number(),
-    y: z.number(),
+    x: z.number().lte(PIXELS_MAX),
+    y: z.number().lte(PIXELS_MAX),
     width: extent,
     height: extent,
   }),
