@@ -14,10 +14,17 @@
  *
  * Read from whatever `coreDb()` is in scope: the report's server function
  * gates on `verifiedUserId`, which pins the primary.
+ *
+ * The rule is written once, as the row that must be there
+ * (`reportableRows`), and asked twice: by the read that answers the
+ * reporter (`reportRefusalOf`), and by the filing itself as it lands
+ * (`stillReportable`), so a subject that stopped being one in between is
+ * not reported.
  */
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import {
   entryPhotos,
@@ -51,66 +58,94 @@ function seenBy(reporterId: string): SQL | undefined {
 }
 
 /**
-The kit `kitIs` names is another runner's, shared with runners.
-*/
-function isSeenKit(db: Db, reporterId: string, kitIs: SQL): Promise<boolean> {
-  return hasRowWhere(
-    db,
-    outfitEntries,
-    outfitEntries.id,
-    and(kitIs, seenBy(reporterId)),
-  );
-}
-
-function isKitSeen(
-  db: Db,
-  reporterId: string,
-  entryId: string,
-): Promise<boolean> {
-  return isSeenKit(db, reporterId, eq(outfitEntries.id, entryId));
+ * The row whose being there makes a subject one the reporter may report:
+ * its table, the column an index answers from, and the rule.
+ */
+interface Reportable {
+  readonly table: SQLiteTable;
+  readonly column: SQLiteColumn;
+  readonly where: SQL | undefined;
 }
 
 /**
-A kit photo is seen where its kit is: one read, the photo's kit.
+The kit `kitIs` names is another runner's, shared with runners.
 */
-function isKitPhotoSeen(
-  db: Db,
-  reporterId: string,
-  photoId: string,
-): Promise<boolean> {
-  const photosKit = db
+function seenKit(reporterId: string, kitIs: SQL): Reportable {
+  return {
+    table: outfitEntries,
+    column: outfitEntries.id,
+    where: and(kitIs, seenBy(reporterId)),
+  };
+}
+
+/**
+The kit a photo is on, as a subquery.
+*/
+function kitOf(db: Db, photoId: string) {
+  return db
     .select({ entryId: entryPhotos.entryId })
     .from(entryPhotos)
     .where(eq(entryPhotos.id, photoId));
-  return isSeenKit(db, reporterId, inArray(outfitEntries.id, photosKit));
 }
 
 /**
  * Keyed by subject type, so a new type is a compile error here rather
  * than a subject nobody checks.
  */
-const reportableReads: Record<
+const reportableRows: Record<
   ReportSubjectType,
-  (db: Db, reporterId: string, subjectId: string) => Promise<boolean>
+  (db: Db, reporterId: string, subjectId: string) => Reportable
 > = {
-  entry: isKitSeen,
-  photo: isKitPhotoSeen,
+  entry: (_db, reporterId, entryId) =>
+    seenKit(reporterId, eq(outfitEntries.id, entryId)),
+  // A kit photo is seen where its kit is: one read, the photo's kit.
+  photo: (db, reporterId, photoId) =>
+    seenKit(reporterId, inArray(outfitEntries.id, kitOf(db, photoId))),
   // A profile the reporter could see: a runner in standing (not closed,
   // leaving or unconfirmed) and in no block with the reporter either way.
-  profile: (db, reporterId, subjectId) =>
-    hasRowWhere(
-      db,
-      userProfiles,
-      userProfiles.userId,
-      and(
-        eq(userProfiles.userId, subjectId),
-        runnerInStanding(),
-        notBlockedEitherWay(reporterId, userProfiles.userId),
-      ),
+  profile: (_db, reporterId, subjectId) => ({
+    table: userProfiles,
+    column: userProfiles.userId,
+    where: and(
+      eq(userProfiles.userId, subjectId),
+      runnerInStanding(),
+      notBlockedEitherWay(reporterId, userProfiles.userId),
     ),
-  product: (db, _reporterId, subjectId) =>
-    hasRowWhere(db, products, products.id, eq(products.id, subjectId)),
+  }),
+  product: (_db, _reporterId, subjectId) => ({
+    table: products,
+    column: products.id,
+    where: eq(products.id, subjectId),
+  }),
 };
+
+type Named = Readonly<{
+  reporterId: string;
+  subjectType: ReportSubjectType;
+  subjectId: string;
+}>;
+
+function reportableRow(db: Db, report: Named): Reportable {
+  return reportableRows[report.subjectType](
+    db,
+    report.reporterId,
+    report.subjectId,
+  );
+}
+
+/**
+ * The rule as a clause, for the filing's own WHERE: the subject is one
+ * the reporter may report as the statement runs.
+ */
+export function stillReportable(db: Db, report: Named): SQL {
+  const { table, where } = reportableRow(db, report);
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(table)
+      .where(where),
+  );
+}
 
 /**
  * Why a report may not be filed, or `undefined` when it may: `not_found`
@@ -120,18 +155,11 @@ const reportableReads: Record<
  */
 export async function reportRefusalOf(
   db: Db,
-  report: Readonly<{
-    reporterId: string;
-    subjectType: ReportSubjectType;
-    subjectId: string;
-  }>,
+  report: Named,
   now: number,
 ): Promise<"not_found" | "limited" | undefined> {
-  const isSeen = await reportableReads[report.subjectType](
-    db,
-    report.reporterId,
-    report.subjectId,
-  );
+  const { table, column, where } = reportableRow(db, report);
+  const isSeen = await hasRowWhere(db, table, column, where);
   if (!isSeen) return "not_found";
   const isWithin = await isWithinReportLimit(db, report.reporterId, now);
   return isWithin ? undefined : "limited";
