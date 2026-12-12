@@ -72,6 +72,12 @@ import {
   resetSafetyTables,
 } from "./helpers";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+*/
+const UNCOUNTED = new Uncounted("free");
 
 /**
  * Design 157 (C17): what a quarantine keeps of its uploader, garment
@@ -206,6 +212,7 @@ async function screen(
 ): Promise<string> {
   return screenPhoto(
     { scope, photoId, bytes: BYTES, contentType: "image/jpeg" },
+    UNCOUNTED,
     classify,
   );
 }

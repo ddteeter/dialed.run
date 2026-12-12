@@ -329,6 +329,7 @@ export async function uploadItemPhoto(
       bytes: original,
       contentType: "image/jpeg",
     },
+    claim.receipt,
     classify ?? classifierFromEnv(),
     undefined,
     report,

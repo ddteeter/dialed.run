@@ -15,6 +15,7 @@
  * safety gate that cannot reach its upstream.
  */
 import { env } from "../../../../env";
+import { spendReceipt } from "../../../ops/limits";
 import type { Classify } from "../screening";
 
 import { classifyImage } from "./moderation";
@@ -23,5 +24,8 @@ export function classifierFromEnv(): Classify | undefined {
   const apiKey: unknown = env.OPENAI_API_KEY;
   return typeof apiKey !== "string" || apiKey === ""
     ? undefined
-    : (params) => classifyImage({ ...params, apiKey });
+    : (receipt, params) => {
+        spendReceipt(receipt, "photo-runner");
+        return classifyImage({ ...params, apiKey });
+      };
 }

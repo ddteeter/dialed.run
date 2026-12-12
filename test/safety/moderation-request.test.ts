@@ -12,6 +12,9 @@ import {
   SCORE_MAX,
 } from "../../src/modules/safety/screening/classifier/moderation";
 import type { ModerationResult } from "../../src/modules/safety/screening/classifier/moderation";
+import { drizzle } from "drizzle-orm/d1";
+import { newUlid } from "../../src/lib/ids";
+import { Uncounted, claimLimit } from "../../src/modules/ops/limits";
 
 /**
  * The call itself: what we send, what we accept back, and what we do when
@@ -479,8 +482,31 @@ describe("assembling the classifier from the environment", () => {
 
     const classify = classifierFromEnv();
     expect(classify).toBeDefined();
-    await classify?.({ bytes: BYTES, contentType: "image/jpeg" });
+    await classify?.(new Uncounted("free"), {
+      bytes: BYTES,
+      contentType: "image/jpeg",
+    });
 
     expect(headersOf(fetchSpy).authorization).toBe("Bearer sk-from-env");
+  });
+
+  it("spends its receipt: one upload's count is one call", async () => {
+    Reflect.set(env, "OPENAI_API_KEY", "sk-from-env");
+    const fetchSpy = vi.fn().mockResolvedValue(Response.json(CLEAN_RESPONSE));
+    vi.stubGlobal("fetch", fetchSpy);
+    const claim = await claimLimit(
+      drizzle(env.DIALED_CORE),
+      "photo-runner",
+      newUlid(),
+    );
+    if (!claim.isAllowed) throw new Error("expected an allowed claim");
+    const classify = classifierFromEnv();
+    const photo = { bytes: BYTES, contentType: "image/jpeg" };
+
+    await classify?.(claim.receipt, photo);
+    expect(() => classify?.(claim.receipt, photo)).toThrow(
+      "A photo-runner count spent twice",
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

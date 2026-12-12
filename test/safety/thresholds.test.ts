@@ -18,6 +18,12 @@ import {
 } from "../../src/modules/safety/screening/thresholds";
 import { reportReasons } from "../../src/modules/safety/rules/contracts";
 import { COUNT_MAX } from "../../src/lib/sized";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+*/
+const UNCOUNTED = new Uncounted("free");
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
@@ -170,6 +176,7 @@ describe("failing closed", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      UNCOUNTED,
       () => {
         asked += 1;
         return Promise.reject(new Error("should not be asked"));

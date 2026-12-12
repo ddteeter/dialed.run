@@ -40,6 +40,12 @@ function configuredHolds() {
 }
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+*/
+const UNCOUNTED = new Uncounted("free");
 
 /**
  * D-162: when automatic screening holds a kit photo, its author gets the
@@ -94,6 +100,7 @@ async function screened(photoId: string, classify: Classify) {
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
+    UNCOUNTED,
     classify,
   );
 }
@@ -189,6 +196,7 @@ describe("a classifier flag tells the photo's author (D-162)", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
+      UNCOUNTED,
       flagging,
     );
 

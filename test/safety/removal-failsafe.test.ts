@@ -23,6 +23,12 @@ import { oweInCore } from "../queue-fakes";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+*/
+const UNCOUNTED = new Uncounted("free");
 
 /**
  * C6: an undecided removal is never undone by itself. What a removal
@@ -108,6 +114,7 @@ async function screenedClean(photoId: string) {
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
+    UNCOUNTED,
     () => Promise.resolve({ flagged: false, scores: zeroes }),
   );
 }
