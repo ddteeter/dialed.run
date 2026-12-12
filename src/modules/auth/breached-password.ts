@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PASSWORD_MAX_LENGTH } from "../../lib/contracts";
+import { readCappedText } from "../../lib/read-capped";
 import { listUpTo, textUpTo } from "../../lib/sized";
 
 /**
@@ -46,8 +47,8 @@ const SUFFIX_LENGTH = 35;
 /**
  * The most of an answer that is read. A padded range is about a thousand
  * rows of some forty characters; these are several times that, and an
- * answer past either is not the range format, so the screen cannot
- * answer.
+ * answer past any of them is not the range format, so the screen cannot
+ * answer. `BODY_MAX` is also the bytes read off the response.
  */
 const ROW_MAX = 64;
 const ROWS_MAX = 10_000;
@@ -90,10 +91,12 @@ export async function breachVerdict(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) return "unknown";
-    body = await response.text();
+    // No more of the body than a range is ever held: the read stops past
+    // it, and throws.
+    body = await readCappedText(response, BODY_MAX, Error);
   } catch {
-    // Timed out or never arrived: `body` stays unset, and the parse below
-    // answers "unknown" for it.
+    // Timed out, never arrived or too large to be a range: `body` stays
+    // unset, and the parse below answers "unknown" for it.
   }
 
   const rows = rangeSchema.safeParse(body);

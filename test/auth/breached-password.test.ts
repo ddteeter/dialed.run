@@ -142,6 +142,27 @@ describe("the answer's sizes", () => {
   });
 });
 
+/**
+A fetch whose answer's body never ends: the same rows, again and again.
+*/
+function answeringWithoutEnd() {
+  const rows = new TextEncoder().encode(`${OTHER}:0\n`.repeat(1000));
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(rows);
+    },
+  });
+  return vi.fn<typeof fetch>(() => Promise.resolve(new Response(endless)));
+}
+
+describe("the answer's body", () => {
+  it("is not read past its limit: a body that never ends cannot answer", async () => {
+    expect(await breachVerdict(PASSWORD, answeringWithoutEnd())).toBe(
+      "unknown",
+    );
+  });
+});
+
 describe("a new password's size", () => {
   const longest = "p".repeat(PASSWORD_MAX_LENGTH);
 

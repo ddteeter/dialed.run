@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { readCappedText } from "../../../lib/read-capped";
 import { listUpTo } from "../../../lib/sized";
 import { MODERATION_MODEL } from "../../safety/screening";
 
@@ -33,6 +34,13 @@ const TIMEOUT_MS = 5000;
  * one comes back; an answer with more than this is not an answer to it.
  */
 const RESULTS_MAX = 64;
+
+/**
+ * The most of the answer's body that is read, in bytes: one handle's
+ * answer is a few thousand. Past it the read stops, and the check could
+ * not answer.
+ */
+export const ANSWER_MAX_BYTES = 262_144;
 
 /**
 The part of OpenAI's answer this reads: its own verdict.
@@ -94,7 +102,12 @@ export async function screenHandle(
     if (!response.ok) {
       throw new Error(`moderation ${String(response.status)}`);
     }
-    const { results } = answerSchema.parse(await response.json());
+    const answer = await readCappedText(
+      response,
+      ANSWER_MAX_BYTES,
+      (detail) => new Error(`moderation answer ${detail}`),
+    );
+    const { results } = answerSchema.parse(JSON.parse(answer));
     return results.some((result) => result.flagged) ? "flagged" : "clear";
   } catch (error: unknown) {
     // Never the handle in the report: it is what a runner typed, and the
