@@ -37,20 +37,6 @@ const PROBE = `<!doctype html><html lang="en"><title>probe</title><main>
 </main></html>`;
 
 /**
- * An origin the policy's `connect-src` does not name.
- */
-const REFUSED_ORIGIN = "https://refused.example";
-
-/**
- * A page whose nonce'd script starts a `blob:` worker (`worker-src`
- * admits it) that fetches from `REFUSED_ORIGIN`. A worker runs no init
- * script, so only the browser's console line can say what it was refused.
- */
-const WORKER_PROBE = `<!doctype html><html lang="en"><title>probe</title><main>
-<script nonce="${NONCE}">new Worker(URL.createObjectURL(new Blob(['fetch("${REFUSED_ORIGIN}/").catch(() => {});'], { type: "text/javascript" })));</script>
-</main></html>`;
-
-/**
  * Waits until the browser has raised the probe's violation.
  */
 async function violated(page: Page): Promise<void> {
@@ -60,18 +46,14 @@ async function violated(page: Page): Promise<void> {
 /**
  * Serves `PROBE` at `url` under the app's policy.
  */
-async function serveProbe(
-  page: Page,
-  url: string,
-  body: string,
-): Promise<void> {
+async function serveProbe(page: Page, url: string): Promise<void> {
   await page.route(url, (route) =>
     route.fulfill({
       contentType: "text/html",
       headers: {
         [CSP_HEADER]: contentSecurityPolicy(undefined, { nonce: NONCE }),
       },
-      body,
+      body: PROBE,
     }),
   );
 }
@@ -100,7 +82,7 @@ test.describe("on an app page", () => {
     baseURL,
   }) => {
     const { page, watching, close } = await probeContext(browser, baseURL);
-    await serveProbe(page, "**/csp-probe", PROBE);
+    await serveProbe(page, "**/csp-probe");
     await page.goto("/csp-probe");
     await violated(page);
 
@@ -112,27 +94,13 @@ test.describe("on an app page", () => {
     await close();
   });
 
-  test("records what a worker the page starts is refused", async ({
-    browser,
-    baseURL,
-  }) => {
-    const { page, watching, close } = await probeContext(browser, baseURL);
-    await serveProbe(page, "**/csp-probe", WORKER_PROBE);
-    await page.goto("/csp-probe");
-
-    await expect
-      .poll(() => watching.seen().join("\n"))
-      .toContain(REFUSED_ORIGIN);
-    await close();
-  });
-
   test("leaves a page on another origin to its own policy", async ({
     browser,
     baseURL,
   }) => {
     const { page, watching, close } = await probeContext(browser, baseURL);
     const elsewhere = "http://elsewhere.localhost/csp-probe";
-    await serveProbe(page, elsewhere, PROBE);
+    await serveProbe(page, elsewhere);
     await page.goto(elsewhere);
     await violated(page);
     // A task more, for the binding call the event made to land.
@@ -149,7 +117,7 @@ test.describe("in a test that enforces", () => {
   test.fail();
 
   test("fails the test", async ({ page }) => {
-    await serveProbe(page, "**/csp-probe", PROBE);
+    await serveProbe(page, "**/csp-probe");
     await page.goto("/csp-probe");
     await violated(page);
   });

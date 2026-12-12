@@ -19,9 +19,13 @@ import { z } from "zod";
  * and the page, and an init script registers its listener before the first
  * byte of each document parses; a binding hands each one to the test as it
  * fires, so a navigation cannot lose it. The browser's console line
- * catches a violation where no listener sees one (a worker's, or one
- * before the listener). A report-only policy fires both, so this sees
- * today what enforcing the policy would block.
+ * catches a violation where no listener sees one (one before the
+ * listener, or on a page with scripts off). A report-only policy fires
+ * both, so this sees today what enforcing the policy would block.
+ *
+ * **Workers are not watched.** A worker runs no init script, and
+ * Playwright passes on only a worker's own `console` calls, not the
+ * browser's line about what its policy refused (Playwright 1.65).
  *
  * Only the app's own origin counts: a page on another origin (a design
  * board `openBoard` loads, a stub) answers to its own policy, not ours.
@@ -125,11 +129,14 @@ export interface Watch {
  * fixture below watches the test's own context; a helper that makes a
  * context of its own (`signUpRunner`) watches it with this and checks it
  * before handing it back, and `test/e2e-support/csp-reach.node.test.ts`
- * holds every `newContext` in `e2e/` to that.
+ * holds every `newContext` in `e2e/` to that. With `scripts` false (a
+ * context made with JavaScript off) the end of the watch does not wait on
+ * the pages, which cannot run the task it would queue.
  */
 export async function watchViolations(
   context: BrowserContext,
   origin: string,
+  { scripts = true }: Readonly<{ scripts?: boolean }> = {},
 ): Promise<Watch> {
   const events: string[] = [];
   const lines: string[] = [];
@@ -141,9 +148,7 @@ export async function watchViolations(
   });
   await context.addInitScript(listenForViolations, BINDING);
   const onConsole = (message: ConsoleMessage): void => {
-    // A worker's line has no page: it is judged by the worker's own URL,
-    // which for a `blob:` worker carries the origin that made it.
-    const url = message.page()?.url() ?? message.worker()?.url() ?? "";
+    const url = message.page()?.url() ?? "";
     if (isPolicyLine(message) && isAppPage(url, origin)) {
       lines.push(`${new URL(url).pathname} · ${message.text()}`);
     }
@@ -152,7 +157,7 @@ export async function watchViolations(
   return {
     seen: () => [...events, ...lines],
     check: async (titlePath) => {
-      await settle(context);
+      if (scripts) await settle(context);
       context.off("console", onConsole);
       if (events.length + lines.length > 0) {
         throw new Error(violationFailure(events, lines, { titlePath }));
@@ -236,8 +241,14 @@ export function violationFailure(
  */
 export const test = base.extend<{ cspViolations: CspViolations }>({
   cspViolations: [
-    async ({ context, baseURL: appURL = "" }, use, testInfo) => {
-      const watching = await watchViolations(context, new URL(appURL).origin);
+    async (
+      { context, baseURL: appURL = "", javaScriptEnabled },
+      use,
+      testInfo,
+    ) => {
+      const watching = await watchViolations(context, new URL(appURL).origin, {
+        scripts: javaScriptEnabled,
+      });
       await use({ seen: watching.seen });
       await watching.check(testInfo.titlePath);
     },

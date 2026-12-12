@@ -32,11 +32,13 @@ PRs.
      the demo accounts' setup and every walkthrough's sign-up fail on a
      violation. `accounts.setup.ts` and `closet/closet-filters.spec.ts` take
      `test` from the fixture.
-   - **A worker's violations count.** A worker runs no init script, so its
-     violation reaches the test as the browser's console line, judged by the
-     worker's own URL (a `blob:` worker's carries the origin that made it). The
-     fixture's spec starts a worker that fetches from an origin `connect-src`
-     refuses and reads the line.
+   - **Workers are not watched.** A worker runs no init script, and
+     Playwright 1.65 passes on only a worker's own `console` calls, never the
+     browser's line about what the worker's policy refused (a probe in this
+     lane saw the worker's own `securitypolicyviolation` event fire, and no
+     line reach the test).
+   - **A page with scripts off** reports only through the console line, and
+     the end of its watch does not wait on the page.
    - `test/e2e-support/csp-reach.node.test.ts` lists the files that may take
      `test` straight from Playwright, each with its reason, and fails on a
      `newContext` in `e2e/` that is not watched.
