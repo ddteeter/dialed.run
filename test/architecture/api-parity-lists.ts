@@ -48,7 +48,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts claimUsernameFn": "pending",
   "account/functions.ts confirmAccessFn": { webOnly: EMAIL_LINK },
   "account/functions.ts confirmDeletionLinkFn": { webOnly: EMAIL_LINK },
-  "account/functions.ts confirmEmailFn": "pending",
+  "account/functions.ts confirmEmailFn": { webOnly: EMAIL_LINK },
   "account/functions.ts createInviteCodeFn": "desk",
   "account/functions.ts declineRequestFn": "desk",
   "account/functions.ts handleGateQuery": "pending",

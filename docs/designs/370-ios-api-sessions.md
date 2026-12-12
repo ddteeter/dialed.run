@@ -86,12 +86,12 @@ Not built yet, and why:
 - **The class-match rule** (an operation's gate equals the class of the
   functions it mirrors) needs the first mirrored row, so it lands with it.
 
-**The pin on the pending count, a guess to veto:** until session operations can be
-written (after A3, and the two rulings #765 still needs on how an
-operation shares a server function's body), a new runner-facing server
-function has nowhere to go but `pending`. So a lane that adds one adds its
-row and raises the pin by one, in a protected file the owner labels.
-Once operations can be written the pin is never raised.
+**The pin on the pending count** (owner, 2026-12-12): until session
+operations can be written (after A3, and the two rulings #765 still needs
+on how an operation shares a server function's body), a new runner-facing
+server function has nowhere to go but `pending`. So a lane that adds one
+adds its row and raises the pin by one, in a protected file the owner
+labels. Once operations can be written the pin is never raised.
 
 ### The functions added since the iOS plan's inventory
 
@@ -117,12 +117,12 @@ moved module and keep their decision, and these 27 are new:
 
 Two rows the rule does not settle on its own:
 
-- **`readEmailLinkFn`** is the confirm link's landing as it opens. The
-  rule makes it web-only. The iOS plan made its other half,
-  `confirmEmailFn`, an app operation (a confirm link that opens the app,
-  which waits on universal links). The two should end up on one side; this
-  doc keeps the plan's decision for the old one and the rule's for the new
-  one until universal links are decided.
+- **`readEmailLinkFn`** is the confirm link's landing as it opens, and
+  the rule makes it web-only. The iOS plan had made its other half,
+  `confirmEmailFn`, an app operation, for a confirm link that opens the
+  app, which waits on universal links. Both are web-only now (owner,
+  2026-12-12): the confirm link opens in the browser until universal
+  links are decided, and the two rows move together if they are.
 - **`howItWorksPageQuery`** reads only the reader's bell for a page of
   fixed words. Classed with `legalPageQuery` and `openSourcePageQuery`,
   which the plan left on the web.
@@ -150,8 +150,10 @@ row of any other scheme is refused. Design 130's amendment 3 already says
   8 KiB under `/v1/auth/`, the non-multipart ceiling elsewhere), and the
   frame reads a body under them through `readCappedBytes`, at its place
   in the order and only for a row that declares one. A row with no body
-  schema never reads a body. Over the ceiling is a problem,
-  `PAYLOAD_TOO_LARGE` (413), not the app side's plain text, since every
+  schema never reads a body. The read counts the bytes it streams and
+  stops at the ceiling, whatever `Content-Length` says or does not say.
+  Over the ceiling is a problem, `PAYLOAD_TOO_LARGE` (413), not the app
+  side's plain text, since every
   answer the API makes is JSON or a problem.
 - **A body schema on the row.** A row that takes a body declares a strict
   zod object, as `params` and `query` are. A body that is not JSON, or
@@ -219,8 +221,12 @@ Design 130's amendment 2 is reworded to say so.
     become explicit in its config instead of Better Auth's defaults;
   - the one-year cap: the API side's session reader refuses a session
     made more than a year ago and ends its row. It reads the row's
-    `createdAt`, which no renewal moves;
-  - no social provider, and `API_SESSION_SECRET` as its secret.
+    `createdAt`, which no renewal moves. And a renewal never sets the
+    row's expiry past `createdAt` plus one year;
+  - no social provider, and `API_SESSION_SECRET` as its secret. The
+    instance is not built on a secret shorter than 32 bytes, or on one
+    equal to the web's, so a mis-set secret cannot leave the two
+    transports on one key.
 - **`createAuth`** takes the session lifetime in its config; the plugin
   list is already the caller's. **`gatesFor`** is handed the session
   reader and the instance it uses for the password checks, so the same
@@ -281,8 +287,10 @@ Design 130's amendment 2 is reworded to say so.
     the body, written again from what the row's strict schema parsed
     (never the caller's bytes), and `cf-connecting-ip` from the Worker's
     own inbound request, which Cloudflare's edge sets and which is the
-    one address auth's limiter keys on. No `Origin` is sent, and the API
-    instance trusts no origin but its own. Two things come back: the
+    one address auth's limiter keys on. The headers it sends are a
+    fixed list in code, and a test fails on any other. No `Origin` is
+    sent, and the API instance trusts no origin but its own. Two things
+    come back: the
     `set-auth-token` header, by an allowlist of that one name, and the
     `{ user }` body, parsed through a strict schema in the contract, not
     passed through. No `Set-Cookie` leaves the API side, and the raw
@@ -355,8 +363,9 @@ Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
   A3's PR: `src/env/env.d.ts`, the Desk's deployment config
   (`src/modules/ops/desk/deployment-config.ts`), the table in
   `docs/deployment.md` §5, and a file in `docs/launch/deployment-plan/`.
-  The owner sets it with `wrangler secret put` before the slice deploys.
-  No value is written anywhere.
+  The owner sets it with `wrangler secret put` before the slice deploys,
+  and the deploy step says to check it is set before deploying. No value
+  is written anywhere.
 - Screens implemented: **none**.
 - `docs/contracts.md`: the session operations and the new problem codes
   join the v1 contract design 346's PR 5 writes (A2, A3).
@@ -364,9 +373,9 @@ Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
   `docs/designs/130-read-api.md`: amendment 2 reworded (A3).
 - `docs/diagrams/`: the API entry's guards (A2); the session flow (A3).
 - Protected paths (the `owner-approved` label): A1 two new
-  `test/architecture` files and `.fallowrc.jsonc`; A2 `request-gates.test.ts`; A3 the table's
-  file and, if the new door reports a name, `knip-doors.json`. Auth's
-  parent door stays at its pin.
+  `test/architecture` files and `.fallowrc.jsonc`; A2
+  `request-gates.test.ts`; A3 the table's file and, if the new door
+  reports a name, `knip-doors.json`. Auth's parent door stays at its pin.
 
 ## Test plan
 
@@ -374,9 +383,9 @@ All vitest. The one Playwright step is named below.
 
 - A1, `test/architecture/api-parity.test.ts` (worker): the real tree has
   no failure; it finds the functions it checks; then, over fixtures, one
-  case per rule: an unclassified function, a mirrored function that still has a row, a
-  stale row, a stale mirror, a `desk` row on
-  a function the Desk's gate does not guard, an operation with no row, a
+  case per rule: an unclassified function, a mirrored function that
+  still has a row, a stale row, a stale mirror, a `desk` row on a
+  function the Desk's gate does not guard, an operation with no row, a
   row with no operation, a pending count above or below its pin, a
   pending row once complete.
 - A2: `test/api/{serve,operations,problems}.test.ts` extended (method and
@@ -386,12 +395,16 @@ All vitest. The one Playwright step is named below.
   `INVALID_REQUEST` echoes; a credential of the other kind refused before
   any lookup); `test/api/error-map.test.ts` (default deny, a throwaway
   class fails it, and a title is never an error's message);
-  `test/ops/body-cap.test.ts` (the `/v1/` ceilings, the problem on 413);
+  `test/ops/body-cap.test.ts` (the `/v1/` ceilings; the problem on 413,
+  for a chunked body with no length and for one longer than its
+  `Content-Length`);
   a table test that every `apiToken` row is `GET` and that a `drn_` token
   on a session row is refused; `test/architecture/request-gates.test.ts`.
 - A3: `test/auth/api-sessions.test.ts` (an unsigned raw token is refused;
-  a bearer passes the gate; the lifetime and the one-year cap; the web's
-  plugin list; each ending, then `AUTH_REQUIRED`);
+  a bearer passes the gate; the lifetime and the one-year cap, with a
+  session at 364 days that renews only to the cap; a short secret, or the
+  web's, builds no instance; the web's plugin list; each ending, then
+  `AUTH_REQUIRED`);
   `test/api/auth.test.ts` (sign-in's header and body; what the forwarder
   sends and what it takes back; an unknown address and a wrong password
   answered alike; the limits counted per address; sign-out ends the row
@@ -416,5 +429,6 @@ All vitest. The one Playwright step is named below.
 
 ## Open questions
 
-- The pin on the pending count (A1), proceeding as written above.
-- `readEmailLinkFn` and `howItWorksPageQuery` (A1's table).
+- None open. The owner answered the pin and the confirm link's two rows
+  on 2026-12-12; `howItWorksPageQuery` stands with the fixed pages
+  unless the owner corrects A1's table.
