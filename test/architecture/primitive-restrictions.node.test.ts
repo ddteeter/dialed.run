@@ -314,6 +314,47 @@ describe("the inline-script selectors (#849)", () => {
       'const s = document.createElement("script");',
       SCRIPT_ELEMENT,
     ],
+    [
+      "one from a destructured createElement",
+      'const s = createElement("script");',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "one named in capitals",
+      'const s = document.createElement("SCRIPT");',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "one named by a template",
+      "const s = document.createElement(`script`);",
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "one from another document",
+      'const s = frame.contentDocument.createElement("script");',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "one by namespace",
+      'const s = document.createElementNS(SVG, "script");',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "React's createElement",
+      'const s = React.createElement("script", { children: code });',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "the JSX runtime's call",
+      'const s = jsx("script", { children: code });',
+      SCRIPT_ELEMENT,
+    ],
+    [
+      "a fragment from a string",
+      "const f = document.createRange().createContextualFragment(html);",
+      /createContextualFragment|fragment's scripts/u,
+    ],
+    ["document.write", "document.write(html);", /document\.write/u],
   ])("say no to %s", async (_kind, code, message) => {
     expect(await messagesIn(FEED, code)).toStrictEqual([
       expect.stringMatching(message),
@@ -324,6 +365,12 @@ describe("the inline-script selectors (#849)", () => {
     ["a script that loads a file", 'const a = <script src="/a.js" />;'],
     ["another element", 'const s = document.createElement("div");'],
     ["a script in a string", 'const html = "<script>x</script>";'],
+    ["a template with a hole", "const s = document.createElement(`${tag}`);"],
+    [
+      "an element by namespace",
+      'const s = document.createElementNS(SVG, "g");',
+    ],
+    ["a write to a stream", "stream.write(chunk);"],
   ])("leave %s alone", async (_kind, code) => {
     expect(await messagesIn(FEED, code)).toStrictEqual([]);
   });
@@ -348,6 +395,14 @@ describe("the inline-script selectors (#849)", () => {
     expect(
       await messagesIn(turnstile, "const a = <script>{code}</script>;"),
     ).toStrictEqual([expect.stringMatching(INLINE_SCRIPT)]);
+    for (const code of [
+      'const s = createElement("script");',
+      'const s = document.createElement("SCRIPT");',
+      'const s = document.createElementNS(SVG, "script");',
+      "document.write(html);",
+    ]) {
+      expect(await messagesIn(turnstile, code)).toHaveLength(1);
+    }
   });
 });
 

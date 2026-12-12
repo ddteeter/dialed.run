@@ -278,11 +278,52 @@ const inlineScriptRestrictions = [
  * policy names, which a selector cannot see, so the one loader that does
  * is exempt by name (below).
  */
+const SCRIPT_ELEMENT_MESSAGE =
+  "No script elements built at runtime: an inline one carries no nonce and the CSP refuses it. A third-party script loads from a src the policy names, as ui/Turnstile.tsx's does (#849).";
+
+/**
+ * `document.createElement("script")`, exactly: the one form
+ * `src/ui/Turnstile.tsx` uses, kept apart so its exemption covers nothing
+ * else.
+ */
 const scriptElementRestrictions = [
   {
-    selector: `CallExpression[callee.property.name="createElement"][arguments.0.value="script"]`,
+    selector: `CallExpression[callee.object.name="document"][callee.property.name="createElement"][arguments.0.value="script"]`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+];
+
+/**
+ * A first argument that names the script element, in any case, as a
+ * string or a template with no holes.
+ */
+const namesScript = (index) =>
+  `:matches([arguments.${index}.value=/^script$/i], [arguments.${index}.type="TemplateLiteral"][arguments.${index}.expressions.length=0][arguments.${index}.quasis.0.value.raw=/^script$/i])`;
+
+/**
+ * Every other way to make a script element that runs: any other
+ * `createElement` or `createElementNS` of one, the JSX runtime's own calls,
+ * and the two ways HTML from a string runs its scripts. Nobody is exempt
+ * from these.
+ */
+const scriptBuilderRestrictions = [
+  {
+    selector: `CallExpression:matches([callee.name=/^(createElement|jsx|jsxs|jsxDEV|_jsx|_jsxs)$/], [callee.property.name=/^(createElement|jsx|jsxs|jsxDEV)$/])${namesScript(0)}:not([callee.object.name="document"][callee.property.name="createElement"][arguments.0.value="script"])`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+  {
+    selector: `CallExpression:matches([callee.name="createElementNS"], [callee.property.name="createElementNS"])${namesScript(1)}`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+  {
+    selector: `CallExpression[callee.property.name="createContextualFragment"]`,
     message:
-      "No script elements built at runtime: an inline one carries no nonce and the CSP refuses it. A third-party script loads from a src the policy names, as ui/Turnstile.tsx's does (#849).",
+      "No markup parsed from a string into the page: a fragment's scripts run when it is inserted, with no nonce (#849). Build the elements, or render them.",
+  },
+  {
+    selector: `CallExpression[callee.object.name="document"][callee.property.name=/^(write|writeln)$/]`,
+    message:
+      "No document.write: what it writes is parsed as the page, scripts and all, with no nonce (#849).",
   },
 ];
 
@@ -297,6 +338,7 @@ const primitiveGroups = {
   pills: pillRestrictions,
   inlineScripts: inlineScriptRestrictions,
   scriptElements: scriptElementRestrictions,
+  scriptBuilders: scriptBuilderRestrictions,
 };
 
 /**
