@@ -27,8 +27,8 @@ import { z } from "zod";
  * **Workers are not watched.** A worker runs no init script, and
  * Playwright passes on only a worker's own `console` calls, not the
  * browser's line about what its policy refused (Playwright 1.65). The
- * face blur's detector, the app's one worker, has its own spec in both
- * engines (`e2e/csp/detector.spec.ts`).
+ * app starts none: the face blur's detector runs MediaPipe on the page,
+ * and its spec in both engines checks that (`e2e/csp/detector.spec.ts`).
  *
  * Only the app's own origin counts: a page on another origin (a design
  * board `openBoard` loads, a stub) answers to its own policy, not ours.

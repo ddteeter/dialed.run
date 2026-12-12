@@ -81,8 +81,9 @@ const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
  *   jitless instead (`lib/browser/zod-jitless`, an inline head script the root
  *   route writes, so it runs before any module).
  *   Every e2e test fails on a violation (`e2e/support/csp-violations.ts`).
- * - `blob:` workers: MediaPipe runs its model in a worker it builds from a
- *   blob.
+ * - `worker-src 'self'`, with no `blob:`: the app starts no worker.
+ *   MediaPipe runs its face model on the page, and
+ *   `e2e/csp/detector.spec.ts` checks that the page holds none.
  * - `img-src blob: data:`: photo previews before upload are object URLs.
  *   The public photo bucket's origin: a PUBLIC kit's photos are served
  *   from there, not by the Worker (D-153, design 163 step 8).
@@ -100,7 +101,7 @@ export function contentSecurityPolicy(
     `img-src 'self' blob: data: ${PUBLIC_PHOTOS_ORIGIN}`,
     "font-src 'self'",
     "connect-src 'self'",
-    "worker-src 'self' blob:",
+    "worker-src 'self'",
     `frame-src ${TURNSTILE_ORIGIN}`,
     "frame-ancestors 'none'",
     "object-src 'none'",

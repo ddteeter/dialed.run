@@ -1,11 +1,11 @@
 /**
  * The face blur's detector under the policy, in both engines (#849,
  * design 366). MediaPipe compiles WebAssembly under
- * `'wasm-unsafe-eval'` and runs its model in a worker built from a blob,
- * and either refused means a photo the runner cannot blur. The CSP
- * fixture does not watch workers (`support/csp-violations.ts`), so this
- * is what covers the app's one worker: the detector's own words for
- * having looked come only from a worker that loaded and ran.
+ * `'wasm-unsafe-eval'`, and a refused compile means a photo the runner
+ * cannot blur. A pass needs MediaPipe's own wasm and model to load, so
+ * the browser's built-in face detector cannot pass it alone. The model
+ * runs on the page: the app starts no worker, which the test checks, and
+ * which is why the policy's `worker-src` names no `blob:`.
  *
  * The `e2e` project runs it in Chromium on both servers, and the `webkit`
  * project runs it on the build (`playwright.config.ts`). The a11y
@@ -42,7 +42,7 @@ test("a photo goes through face blur, and the detector runs", async ({
     buffer: PNG_1X1,
   });
 
-  // A refused compile or worker reads "Auto-blur couldn't check this
+  // A refused compile reads "Auto-blur couldn't check this
   // photo" instead. The live region repeats the words, so read the
   // dialog's.
   await expect(

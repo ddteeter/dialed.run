@@ -123,7 +123,8 @@ describe("contentSecurityPolicy", () => {
       "img-src": "'self' blob: data: https://photos.dialed.run",
       "font-src": "'self'",
       "connect-src": "'self'",
-      "worker-src": "'self' blob:",
+      // The app starts no worker (e2e/csp/detector.spec.ts).
+      "worker-src": "'self'",
       "frame-src": "https://challenges.cloudflare.com",
       // Clickjacking, the finding that started this.
       "frame-ancestors": "'none'",

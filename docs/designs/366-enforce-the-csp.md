@@ -36,10 +36,11 @@ PRs.
      1.65 passes on only a worker's own `console` calls, never the browser's
      line about what the worker's policy refused (a probe in this lane saw the
      worker's own `securitypolicyviolation` event fire, and no line reach the
-     test). What covers the app's one worker, the face blur's detector, is
-     `e2e/csp/detector.spec.ts`, in Chromium on both servers and in WebKit on
-     the build: the detector says it looked only when its worker loaded and ran.
-     In production, the policy's reports cover it.
+     test). The app starts none: the face blur's detector runs MediaPipe on the
+     page. `e2e/csp/detector.spec.ts` checks it, in Chromium on both servers and
+     in WebKit on the build: it waits for MediaPipe's own wasm and model, so the
+     browser's built-in face detector cannot pass it, and asserts the page holds
+     no worker. PR 2 drops `blob:` from `worker-src` on that reading.
    - **A page with scripts off** reports only through the console line, and the
      end of its watch does not wait on the page.
    - `test/e2e-support/csp-reach.node.test.ts` lists the files that may take
@@ -64,7 +65,8 @@ PRs.
 
 **PR 2 (or the same PR, as the owner chooses): the flip.** `CSP_HEADER` becomes
 `Content-Security-Policy`, with `report-uri /api/csp-report` kept so a blocked
-violation is still reported. The separate enforced subset
+violation is still reported. `worker-src` loses `blob:`: the app starts no
+worker, and the detector spec holds it to that. The separate enforced subset
 (`ENFORCED_DIRECTIVES`, SA-M40/SA-L08) becomes redundant, because the full
 policy now enforces those same directives. It goes, and so does its line in
 `public/_headers`. `test/ops/static-headers.node.test.ts` pins both copies.
