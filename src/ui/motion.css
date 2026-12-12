@@ -397,8 +397,18 @@
     min-height: 0;
   }
 
+  /* The floor is lifted again on the leaving row, where it outranks
+   * whatever sits in it. The closet's tile is a link, and links wear
+   * `target` (a11y.css: `min-height: 44px`), which ties with `> *` above
+   * and comes later. The collapse stopped at the tap target's floor: four
+   * 44px strips, then gone in one frame (#1736). A row that is leaving
+   * has nothing left to tap. */
   &[data-leaving="true"] {
     grid-template-rows: 0fr;
+
+    > * {
+      min-height: 0;
+    }
   }
 }
 
@@ -727,9 +737,10 @@
  * NAV itself marks "not yet built" and which belongs to the closet lane,
  * and *Anywhere → Report / block*, which is already `ReportSheet` — and
  * `panel` is *defined* as the sheet's physics, so that row ships as
- * `sheet-motion` above. The 620 and 1040 columns are panels against a
- * Desktop Contract layout that does not exist; task 115 builds those
- * layouts and inherits those columns. */
+ * `sheet-motion` above. At 620 and 1040 the router plays NAV's `panel`
+ * rows as `swap`, because the centred panels were withdrawn at width
+ * (R54·168.1): a guess, pending Design 432 (#1751), and why
+ * `lib/nav-types` never emits `nav-panel` (#1739). */
 
 /* REDUCED MOTION — round 12 extends the rule: "Every navigation type
  * becomes swap at instant. Cut stays cut. Never zero."

@@ -2,8 +2,8 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { getGlobalStartContext } from "@tanstack/react-start";
 
+import { navTransitionTypes } from "./lib/browser/nav-transition";
 import { routerSsr } from "./lib/csp-nonce";
-import { viewTransitionTypesFor } from "./lib/nav-types";
 import { NotFound, RouteFailed } from "./modules/auth/components/SystemState";
 import { bellLoader } from "./modules/notifications/components/bell-loader";
 import { bellStateFn } from "./modules/notifications/functions";
@@ -44,12 +44,15 @@ export function getRouter() {
      * reverse on the way out ("Back feels like back because the screen
      * physically goes back") without a second set of rows.
      *
+     * The column matters too: at width every move is a `swap` (#1739), so
+     * `lib/browser/nav-transition` reads the window's width.
+     *
      * Everything above is glue; the decision is `src/lib/nav-types.ts`,
      * which imports nothing and is tested directly. This file cannot be
      * imported by a test — `routeTree.gen` pulls every route, and a route
      * pulls server functions — so nothing that branches belongs here.
      */
-    defaultViewTransition: { types: viewTransitionTypesFor },
+    defaultViewTransition: { types: navTransitionTypes },
     /**
      * Round 22's system states in place of the framework's defaults: the
      * shell when signed in and no bars when not, decided inside the
