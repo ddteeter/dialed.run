@@ -15,11 +15,8 @@ import {
 import type { EmailPayload } from "../../src/lib/contracts/email";
 import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
-import {
-  operatorEmailMessage,
-  readOutboxRow,
-  type PayloadOf,
-} from "../../src/lib/sql/outbox";
+import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage } from "../../src/modules/ops/outbox/email-message";
 import { closureEmailKey, emailDebt } from "../../src/modules/email";
 import {
   outboxInsert,

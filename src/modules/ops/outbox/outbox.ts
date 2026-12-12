@@ -40,9 +40,8 @@ import {
   readOutboxRow,
   scheduledOutboxKinds,
   type OutboxKind,
-  type OwableMessage,
-  type OwableMessageOf,
 } from "../../../lib/sql/outbox";
+import type { OwableMessage, OwableMessageOf } from "./email-message";
 import {
   boundHandler,
   OWED_AGAIN,

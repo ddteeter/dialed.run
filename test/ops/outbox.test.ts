@@ -32,7 +32,8 @@ import {
   settleOutbox,
   stillDueOf,
 } from "../../src/modules/ops/outbox/outbox";
-import { operatorEmailMessage, outboxKinds } from "../../src/lib/sql/outbox";
+import { outboxKinds } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage } from "../../src/modules/ops/outbox/email-message";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { productLinkHandler } from "../../src/modules/closet/product-link";
 import {

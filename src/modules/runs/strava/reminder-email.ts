@@ -43,8 +43,9 @@ import {
   previousCalendarDay,
 } from "../../../lib/dates";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import type { OwableMessage, ReminderEmailRef } from "../../../lib/sql/outbox";
+import type { ReminderEmailRef } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
+import type { OwableMessage } from "../../ops/outbox";
 import type { CoreDb } from "../core-db";
 
 /**

@@ -1,5 +1,6 @@
 import type { OwedEmail } from "../../lib/contracts/email-table";
-import { BuiltEmailMessage, type ReminderEmailRef } from "../../lib/sql/outbox";
+import type { ReminderEmailRef } from "../../lib/sql/outbox";
+import { BuiltEmailMessage } from "../ops/outbox";
 
 /**
  * An email owed, as an outbox message (law 8c): pass it to ops'

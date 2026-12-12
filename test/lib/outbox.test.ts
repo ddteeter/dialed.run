@@ -7,12 +7,12 @@ import { LAST_SECOND } from "../../src/lib/sized";
 import {
   DEDUPE_KEY_MAX,
   dedupeKeyFor,
-  operatorEmailMessage,
   outboxKinds,
   readOutboxRow,
   scheduledOutboxKinds,
   SUMMARY_NAMES_AT_MOST,
 } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage } from "../../src/modules/ops/outbox/email-message";
 import { written } from "../written-message";
 
 describe("outboxKinds", () => {

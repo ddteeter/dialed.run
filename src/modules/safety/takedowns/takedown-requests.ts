@@ -54,7 +54,6 @@ import type {
   TakedownRequestValues,
   TakedownSubject,
 } from "../../../lib/contracts/takedown";
-import type { OwableMessage } from "../../../lib/sql/outbox";
 import type { PurgeTags } from "../../../lib/cache-tags";
 import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
@@ -63,7 +62,7 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
-import { operatorEmailMessage } from "../../../lib/sql/outbox";
+import { operatorEmailMessage, type OwableMessage } from "../../ops/outbox";
 import { emailDebt } from "../../email";
 import { claimLimit, countSend, sendClaimOf } from "../../ops/limits";
 import { adminUserIds } from "../rules";

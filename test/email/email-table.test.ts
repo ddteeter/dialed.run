@@ -6,14 +6,16 @@ import type {
   OwedEmail,
   OwedKind,
 } from "../../src/lib/contracts/email-table";
-import {
-  operatorEmailMessage,
-  type EmailOutboxKind,
-  type OutboxMessage,
-  type OutboxMessageOf,
-  type OwableMessage,
+import type {
+  EmailOutboxKind,
+  OutboxMessage,
+  OutboxMessageOf,
 } from "../../src/lib/sql/outbox";
 import { emailDebt } from "../../src/modules/email/debt";
+import {
+  operatorEmailMessage,
+  type OwableMessage,
+} from "../../src/modules/ops/outbox/email-message";
 import {
   oweFastPathed,
   oweOutbox,

@@ -2,7 +2,7 @@ import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { coreDb, primaryCoreDb } from "../../../env";
-import type { OwableMessage } from "../../../lib/sql/outbox";
+import type { OwableMessage } from "./email-message";
 import type { PayloadOf } from "./handler";
 import {
   outboxInsert,

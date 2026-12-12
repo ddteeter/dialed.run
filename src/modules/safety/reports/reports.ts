@@ -43,10 +43,7 @@ import { nowSeconds } from "../../../lib/now";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 
-import {
-  operatorEmailMessage,
-  type OwableMessage,
-} from "../../../lib/sql/outbox";
+import { operatorEmailMessage, type OwableMessage } from "../../ops/outbox";
 import {
   hiddenByReport,
   REMOVAL_DUE_SECONDS,

@@ -33,17 +33,14 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { cronCheckpoints } from "../../../db/schema-core";
 import { nowSeconds } from "../../../lib/now";
-import {
-  operatorEmailMessage,
-  SUMMARY_NAMES_AT_MOST,
-} from "../../../lib/sql/outbox";
+import { SUMMARY_NAMES_AT_MOST } from "../../../lib/sql/outbox";
 import {
   REMOVAL_REMINDER_LEAD_SECONDS,
   undecidedRemovalsDue,
 } from "../../safety/reports";
 import { adminUserIds } from "../../safety/rules";
 import { markedAt, REMOVAL_REMINDERS } from "../desk";
-import { outboxInsertWhere, oweOutbox } from "../outbox";
+import { operatorEmailMessage, outboxInsertWhere, oweOutbox } from "../outbox";
 
 type Db = ReturnType<typeof drizzle>;
 

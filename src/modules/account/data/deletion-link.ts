@@ -34,7 +34,6 @@ import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../../lib/contracts";
 import type { ViewerZone } from "../../../lib/dates";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
-import type { BuiltEmailMessage } from "../../../lib/sql/outbox";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -49,7 +48,11 @@ import {
   stravaDisconnectionOf,
   type StravaDisconnection,
 } from "../../runs/strava";
-import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
+import {
+  outboxInsertWhere,
+  oweOutbox,
+  type BuiltEmailMessage,
+} from "../../ops/outbox";
 import {
   claimFreshEmailLink,
   emailLinkSpend,

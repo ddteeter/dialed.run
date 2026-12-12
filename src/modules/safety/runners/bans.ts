@@ -30,7 +30,7 @@ import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { ControlRefusal } from "../../../lib/control-refusal";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
-import type { BuiltEmailMessage } from "../../../lib/sql/outbox";
+import type { BuiltEmailMessage } from "../../ops/outbox";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";

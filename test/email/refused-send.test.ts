@@ -5,7 +5,7 @@ import { outbox } from "../../src/db/schema-core";
 import {
   operatorEmailMessage,
   type OwableMessage,
-} from "../../src/lib/sql/outbox";
+} from "../../src/modules/ops/outbox/email-message";
 import { deliverEmail, emailDebt } from "../../src/modules/email";
 import { deliverOwedEmail } from "../../src/modules/email/deliver";
 import {
