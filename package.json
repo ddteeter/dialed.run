@@ -114,6 +114,8 @@
     "@guidepup/virtual-screen-reader": "^0.33.0",
     "@playwright/test": "^1.65.2",
     "@sentry/cli": "3.8.2",
+    "@stoplight/spectral-core": "^1.24.1",
+    "@stoplight/spectral-rulesets": "^1.23.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/typography": "^0.5.16",
@@ -162,6 +164,7 @@
     "wrangler": "^4.129.0"
   },
   "allowScripts": {
+    "@scarf/scarf": false,
     "@sentry/cli": false,
     "canvas": true,
     "esbuild": true,
@@ -179,6 +182,9 @@
     "npm": ">=11.19.0"
   },
   "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.12"
+    },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "6.1.6"
     },
@@ -186,7 +192,6 @@
       "sharp": "0.35.6",
       "undici": "7.30.5"
     },
-    "minimatch": "11.0.12",
     "typed-rest-client": {
       "qs": "6.17.1"
     },

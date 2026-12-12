@@ -61,11 +61,13 @@ describe("install scripts", () => {
     );
     // `false` refuses a package's script without failing the install.
     // @sentry/cli's binary comes through its platform package, so its own
-    // script is refused (owner, 2026-11-30, #1244).
+    // script is refused (owner, 2026-11-30, #1244). @scarf/scarf comes
+    // with Spectral, and its script only reports the install (owner,
+    // 2026-12-12, design 371).
     const refused = Object.entries(manifest.allowScripts)
       .filter(([, isAllowed]) => !isAllowed)
       .map(([name]) => name);
-    expect(refused).toStrictEqual(["@sentry/cli"]);
+    expect(refused).toStrictEqual(["@scarf/scarf", "@sentry/cli"]);
   });
 
   it("name no other package manager's allowlist", () => {

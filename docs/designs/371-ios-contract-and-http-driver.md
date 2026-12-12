@@ -79,13 +79,23 @@ not generator-ready (#1798).
 
 **B5. Spectral** (`test/api/openapi-lint.node.test.ts`).
 `@stoplight/spectral-core` and `@stoplight/spectral-rulesets` as dev
-dependencies (owner, 2026-12-11): the `oas` ruleset over the committed
-file, the repo's own rules as an object beside the test. Rules that ask
-for words the table does not hold (descriptions, tags, a contact) are
-off, each with that reason. Both packages depend on `@scarf/scarf`,
+dependencies (owner, 2026-12-11): the `oas` ruleset, its recommended
+rules, over the committed file and over a document assembled from rows
+the test makes. Rules that ask for words the table does
+not hold (descriptions, tags, a contact) are off, each with that reason.
+The API's own checks run beside it as functions in the test: every path
+is under `/v1/`, and every answer but a 2xx is a `Problem`. They are not
+Spectral rules, because a rule is an object with a `then` member, which
+the repo's lint refuses (`unicorn/no-thenable`). Every finding fails the
+test, whatever its severity. Both packages depend on `@scarf/scarf`,
 which reports each install from a postinstall script: `allowScripts`
 refuses it (owner, 2026-12-12), as it does `@sentry/cli`'s, so the
-package installs and its script never runs.
+package installs and its script never runs. Spectral's core asks for
+minimatch 3, and the repo-wide override forced 11, which breaks the
+core's glob matching. A nested override under Spectral beside the
+repo-wide one makes npm mark a package both subtrees share invalid, so
+the override is scoped instead to the one package that still needs 11
+(Stryker), and the core gets its own 3.x.
 
 **B3. The HTTP driver** (`acceptance/drivers/http/`, hosts in
 `acceptance/hosts/http/`). Its transport is `(Request) => Promise<Response>`:
@@ -109,8 +119,10 @@ gate become specs (a signed-out caller and a revoked token are refused).
   `test/architecture/install-scripts.test.ts`, whose refused list gains
   `@scarf/scarf` (B5).
   `knip.json` only if the assembler needs an entry.
-- `package.json`: the `openapi` script (B1); two dev dependencies and
-  one refused install script (B5). The dependencies join the open-source
+- `package.json`: the `openapi` script (B1); two dev dependencies, one
+  refused install script, and the `minimatch` override scoped to the
+  packages that need it (B5), which needs the `owner-approved` label.
+  The dependencies join the open-source
   page's "Built with" list, so `open-source-list.json` is regenerated.
 
 ## Test plan
@@ -126,8 +138,9 @@ crossed by design 346's journey step, and B3 adds one step there.
   (worker): B2's shapes; a scan (`test/api/openapi-document.ts`) that
   finds nothing closed in what the document answers, and finds a
   parameter's enum. The drift test holds the table's document to it.
-- `test/api/openapi-lint.node.test.ts` (node): Spectral, and a path with
-  a made-up fault fails it.
+- `test/api/openapi-lint.node.test.ts` (node): Spectral and the API's
+  own checks find nothing in the committed file or an assembled
+  document, and each of five made-up faults is named.
 - `test/acceptance/http-driver.test.ts` (worker): the transport, the
   token, a refused answer's reading.
 - `test/architecture/acceptance-catalog.test.ts`: every `api` spec runs

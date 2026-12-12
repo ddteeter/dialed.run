@@ -137,6 +137,12 @@ on it. Remove the override then. Each override has a line below, which
 the same test reads. An edit to `overrides` is package.json outside its
 dependency lists, so it needs the `owner-approved` label.
 
+- `@stryker-mutator/core` › `minimatch`: Stryker takes 10.x only; ESLint
+  itself is on 11. One copy of 11 for both (design 337). Scoped to
+  Stryker rather than the whole tree, because Spectral's core asks for
+  3.x and calls its default export, which 11 does not have, and a nested
+  override under Spectral beside a repo-wide one makes npm mark a
+  package both share invalid (design 371).
 - `@tailwindcss/typography` › `postcss-selector-parser`: the typography
   plugin pins 6.0.10 exactly at its latest release; this moves it to the
   current 6.1 patch (design 337). The built CSS is byte-identical.
@@ -147,9 +153,6 @@ dependency lists, so it needs the `owner-approved` label.
   `@cloudflare/vitest-plugin`.
 - `miniflare` › `undici`: the same alpha miniflare pins an exact undici
   7.x; as for sharp, the version the current miniflare uses (design 337).
-- `minimatch`: `@stryker-mutator/core`, `eslint-plugin-jsx-a11y-x` and
-  `eslint-plugin-sonarjs` take 10.x only; ESLint itself is on 11. One copy
-  of 11 for all of them (design 337).
 - `typed-rest-client` › `qs`: Stryker's dashboard client pins an exact
   qs 6.15; this moves it within 6.x (design 337).
 - `ws`: `@cloudflare/vite-plugin` and both miniflare builds pin exact
@@ -319,7 +322,9 @@ would not catch it either; nobody reads a lockfile diff. What does:
 script only when `allowScripts` in `package.json` names the package
 (workerd, esbuild, canvas, fsevents today), and any other script fails the
 install with `ESTRICTALLOWSCRIPTS`. Approve a new one with
-`npm approve-scripts <pkg> --no-allow-scripts-pin`. The entries are bare
+`npm approve-scripts <pkg> --no-allow-scripts-pin`. An entry set to
+`false` refuses a package's script and still installs the package; the
+test names the refused ones, each with its reason. The entries are bare
 names, so any later version of a named package runs its script: a pinned
 entry would fail every esbuild or workerd bump until re-approved. Both
 settings are npm 11.19's; `engine-strict=true` and the `engines` floor
