@@ -6,7 +6,6 @@ import { env } from "../../src/env";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
 import {
-  Counted,
   Uncounted,
   claimEmailSend,
   claimLimit,
@@ -15,9 +14,12 @@ import {
   countWithin,
   isWithinRateLimit,
   spendReceipt,
-  type CountedClaim,
   type Receipt,
 } from "../../src/modules/ops/limits";
+import {
+  Counted,
+  type CountedClaim,
+} from "../../src/modules/ops/limits/rate-limit";
 import { countRow } from "../rate-limit-rows";
 
 /**

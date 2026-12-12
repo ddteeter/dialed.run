@@ -10,7 +10,6 @@ export {
   claimRateLimit,
   claimRunnerChange,
   claimSignInTry,
-  Counted,
   countLimit,
   countSend,
   countWithin,
@@ -24,8 +23,6 @@ export {
   spendReceipt,
   sweepRateLimits,
   Uncounted,
-  type CountedClaim,
   type Receipt,
   type SendClaim,
-  type UncountedReason,
 } from "./rate-limit";

@@ -29,11 +29,8 @@ import {
   setEmailPreference,
 } from "../../src/modules/email/preferences";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import {
-  claimEmailSend,
-  forgetSendLimits,
-  type CountedClaim,
-} from "../../src/modules/ops/limits";
+import { claimEmailSend, forgetSendLimits } from "../../src/modules/ops/limits";
+import type { CountedClaim } from "../../src/modules/ops/limits/rate-limit";
 import type { SendLimitKind } from "../../src/lib/contracts/rate-limits";
 import { deliverOwedEmail, EMAIL_FROM } from "../../src/modules/email/deliver";
 import {

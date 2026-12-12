@@ -27,7 +27,7 @@ import {
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
-import { Counted } from "../../src/modules/ops/limits";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
 
 /**
  * The handle (task 126, ACC-1; round 26 #7), through the one writer on

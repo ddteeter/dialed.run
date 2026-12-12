@@ -60,7 +60,7 @@ import {
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
-import { Counted } from "../../src/modules/ops/limits";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when

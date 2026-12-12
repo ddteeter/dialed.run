@@ -20,7 +20,7 @@
  * Paths are repo-relative, as ESLint's `files` takes them.
  */
 import type { RateLimitKind } from "../src/lib/contracts/rate-limits.ts";
-import type { UncountedReason } from "../src/modules/ops/limits/index.ts";
+import type { UncountedReason } from "../src/modules/ops/limits/rate-limit.ts";
 
 /**
 Calls that spend a receipt of their kind before they reach out.

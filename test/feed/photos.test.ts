@@ -61,7 +61,7 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
 import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
-import { Counted } from "../../src/modules/ops/limits";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
 
 // A real JPEG: every stored photo is decoded and re-encoded (task 128 ·
 // SAF-1), so three made-up bytes would be refused before they reached R2.

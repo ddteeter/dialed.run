@@ -18,7 +18,8 @@ import { timeZoneAtFor } from "../../src/modules/weather/zone";
 import { forecastFor } from "../../src/modules/weather";
 import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
 import { weatherProvider } from "../../src/modules/weather/provider";
-import { Counted, Uncounted } from "../../src/modules/ops/limits";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
 import { countRow } from "../rate-limit-rows";
 
 /**
