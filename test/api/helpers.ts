@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
@@ -42,3 +44,13 @@ export function apiGet(path: string, token?: string): Request {
     headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
   });
 }
+
+/**
+A test row's answer schema that takes any body.
+*/
+export const ANY_BODY = z.unknown();
+
+/**
+A test token row's answer schemas, any body in either scope.
+*/
+export const ANY_SCOPED = { everything: ANY_BODY, shared_and_public: ANY_BODY };

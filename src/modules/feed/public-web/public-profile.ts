@@ -16,7 +16,7 @@
  * types and shoe mileage. The runner's id leaves beside the profile, for
  * the cache tags only, and never reaches the page.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { outfitEntries, runs, userProfiles } from "../../../db/schema-core";
@@ -63,6 +63,28 @@ export interface PublicProfileRead {
   readonly runnerId: string;
 }
 
+/**
+ * The open web's rule for showing a runner's page: their profile is
+ * public and they are in standing. One predicate over `user_profiles`.
+ */
+function publicProfileShown(): SQL | undefined {
+  return and(eq(userProfiles.publicProfile, true), runnerInStanding());
+}
+
+/**
+ * The open web's rule for showing a runner's closet: their page is shown,
+ * with a handle to name it by, and the closet is switched on. The page
+ * reads the switch from the row it already holds; the read API's
+ * `closetPublic` asks this (design 346).
+ */
+export function publicClosetShown(): SQL | undefined {
+  return and(
+    publicProfileShown(),
+    isNotNull(userProfiles.username),
+    eq(userProfiles.publicCloset, true),
+  );
+}
+
 export async function publicProfileRead(
   handle: string,
   isAll: boolean,
@@ -73,11 +95,7 @@ export async function publicProfileRead(
   const runner = await firstRowWhere(
     database,
     userProfiles,
-    and(
-      eq(userProfiles.userId, found.userId),
-      eq(userProfiles.publicProfile, true),
-      runnerInStanding(),
-    ),
+    and(eq(userProfiles.userId, found.userId), publicProfileShown()),
   );
   // A handle is how the page names its runner; the lookup found the
   // runner by it, so a row without one is a runner who gave it up since.

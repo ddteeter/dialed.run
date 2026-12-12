@@ -17,12 +17,13 @@ import {
 } from "../../src/modules/auth/api-tokens";
 import {
   NOT_FOUND,
-  OPERATIONS,
+  operations,
   operation,
   tokenOperation,
   type Operation,
   type TokenOperation,
 } from "../../src/modules/api/operations";
+import { ANY_BODY, ANY_SCOPED } from "./helpers";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
 
 /**
@@ -38,13 +39,14 @@ const NEVER_STORED = "private, no-store";
 Rows for the cases the real table has no row for yet.
 */
 const ROWS: readonly Operation[] = [
-  ...OPERATIONS,
+  ...operations(),
   operation({
     id: "things",
     path: "/v1/things/:thingId",
     scheme: "none",
     params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
     query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+    response: ANY_BODY,
     run: ({ params, query }) => ({ params, query }),
   }),
   operation({
@@ -60,6 +62,7 @@ const ROWS: readonly Operation[] = [
         { code: "custom", message: "to", input: context.value, path: ["to"] },
       );
     }),
+    response: ANY_BODY,
     run: () => "ran",
   }),
   operation({
@@ -68,6 +71,7 @@ const ROWS: readonly Operation[] = [
     scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_BODY,
     run: () => {
       // A request cache holds only inside a D1 scope.
       const held = requestCache<{ value: string }>();
@@ -80,6 +84,7 @@ const ROWS: readonly Operation[] = [
     path: "/v1/mine/:thingId",
     params: z.strictObject({ thingId: ulidSchema }),
     query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+    response: ANY_SCOPED,
     run: ({ params, query, holder }) => ({ params, query, holder }),
   }),
   tokenOperation({
@@ -87,6 +92,7 @@ const ROWS: readonly Operation[] = [
     path: "/v1/hidden",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_SCOPED,
     run: () => NOT_FOUND,
   }),
   tokenOperation({
@@ -94,6 +100,7 @@ const ROWS: readonly Operation[] = [
     path: "/v1/token-boom",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_SCOPED,
     run: () => {
       throw new Error("the operation's own secret detail");
     },
@@ -104,6 +111,7 @@ const ROWS: readonly Operation[] = [
     scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_BODY,
     run: () => {
       throw new Error("the operation's own secret detail");
     },
@@ -321,12 +329,12 @@ describe("serveApi", () => {
   });
 
   it("refuses an unknown parameter on every row of the table, echoing none of it", async () => {
-    expect(OPERATIONS.length).toBeGreaterThan(0);
-    for (const { path } of OPERATIONS) {
+    expect(operations().length).toBeGreaterThan(0);
+    for (const { path } of operations()) {
       // A token row's gate lets the fake holder through; the parameters
       // take a value their schema reads, so the query is what is asked.
       const response = await served(`${samplePath(path)}?zzz=1`, {
-        deps: depsWith({ operations: OPERATIONS }),
+        deps: depsWith({ operations: operations() }),
       });
       const text = await response.clone().text();
       const problem = await problemOf(response, "INVALID_REQUEST");
@@ -372,7 +380,7 @@ describe("serveApi", () => {
 
 describe("an apiToken row", () => {
   it("refuses every token row of the table with no Authorization: a bare challenge, its handler never called", async () => {
-    const tokenRows = [...OPERATIONS, ...ROWS].filter(
+    const tokenRows = [...operations(), ...ROWS].filter(
       (row): row is TokenOperation => row.scheme === "apiToken",
     );
     expect(tokenRows.length).toBeGreaterThan(0);

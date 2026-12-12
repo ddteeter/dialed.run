@@ -7,7 +7,7 @@ import { primaryCoreDb } from "../../src/env";
 import { apiDeps } from "../../src/modules/api/deps";
 import { NOT_FOUND, tokenOperation } from "../../src/modules/api/operations";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
-import { apiGet, liveToken } from "./helpers";
+import { apiGet, liveToken, ANY_SCOPED } from "./helpers";
 
 /**
  * `last_used_at` through the Worker's own deps (design 346 gate step 7):
@@ -23,6 +23,7 @@ const ROWS = [
     path: "/v1/ok",
     params: z.strictObject({}),
     query: z.strictObject({ n: z.literal("1").optional() }),
+    response: ANY_SCOPED,
     run: () => ({ ok: true }),
   }),
   tokenOperation({
@@ -30,6 +31,7 @@ const ROWS = [
     path: "/v1/gone",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_SCOPED,
     run: () => NOT_FOUND,
   }),
 ];

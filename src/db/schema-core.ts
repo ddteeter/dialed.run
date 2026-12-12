@@ -1423,7 +1423,12 @@ export const outfitEntryItems = /*#__PURE__*/ sqliteTable(
     itemId: text("item_id").notNull(),
     flag: text("flag", { enum: ["too_much", "not_enough"] }),
   },
-  (t) => [uniqueIndex("entry_items_pk").on(t.entryId, t.itemId)],
+  (t) => [
+    uniqueIndex("entry_items_pk").on(t.entryId, t.itemId),
+    // The read API's piece reads (design 346): the kits one piece is in,
+    // which `entry_items_pk` cannot seek because it leads with the entry.
+    index("entry_items_item").on(t.itemId, t.entryId),
+  ],
 );
 
 export const entryTags = /*#__PURE__*/ sqliteTable(

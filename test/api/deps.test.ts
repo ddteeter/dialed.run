@@ -4,9 +4,9 @@ import { z } from "zod";
 import { env } from "../../src/env";
 import { nowSeconds } from "../../src/lib/now";
 import { apiDeps } from "../../src/modules/api/deps";
-import { OPERATIONS, tokenOperation } from "../../src/modules/api/operations";
+import { operations, tokenOperation } from "../../src/modules/api/operations";
 import { serveApi } from "../../src/modules/api/serve";
-import { apiGet, liveToken } from "./helpers";
+import { apiGet, liveToken, ANY_SCOPED } from "./helpers";
 
 /**
  * What the Worker hands `serveApi` (design 346): the real table, the gate
@@ -22,12 +22,13 @@ const ROW = tokenOperation({
   path: "/v1/who",
   params: z.strictObject({}),
   query: z.strictObject({}),
+  response: ANY_SCOPED,
   run: ({ holder }) => holder,
 });
 
 describe("apiDeps", () => {
   it("serves the operation table", () => {
-    expect(apiDeps().operations).toBe(OPERATIONS);
+    expect(apiDeps().operations).toBe(operations());
   });
 
   it("lets a live token through the gate, under the clock it was built with", async () => {

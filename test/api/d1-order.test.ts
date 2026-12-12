@@ -6,7 +6,7 @@ import { coreDb, env } from "../../src/env";
 import { apiDeps } from "../../src/modules/api/deps";
 import { tokenOperation } from "../../src/modules/api/operations";
 import { serveApi } from "../../src/modules/api/serve";
-import { apiGet, liveToken } from "./helpers";
+import { apiGet, liveToken, ANY_SCOPED } from "./helpers";
 
 /**
  * The D1 order (design 346 §Test plan): the gate's primary read runs
@@ -22,6 +22,7 @@ describe("a token row's reads", () => {
       path: "/v1/reads",
       params: z.strictObject({}),
       query: z.strictObject({}),
+      response: ANY_SCOPED,
       run: async () => {
         await coreDb()
           .select({ id: userProfiles.userId })

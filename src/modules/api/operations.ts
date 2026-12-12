@@ -15,12 +15,29 @@
  * - `query` is a strict zod object over the raw query, where a repeated
  *   parameter is an array: so an unknown parameter, and one given twice,
  *   are refused by the row's own schema.
+ * - `response` is what the row answers, parsed before it is sent: one
+ *   schema for a row with no token, one per scope for a token's row, so
+ *   a member a scope must not read is refused rather than sent. A row's
+ *   `run` answers its body, or `NOT_FOUND` for a thing that exists but
+ *   that this holder may not read, which answers as a made-up id does.
+ *
+ * Each row keeps its schemas, so the table can be read (an OpenAPI
+ * document, #765) without running it. The table is built on first use.
  */
 import { z } from "zod";
 
+import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import type { ApiProblem } from "../../lib/contracts/api-v1/problems";
+import {
+  apiIdSchema,
+  onePieceSchemas,
+  pageQueryShape,
+  piecesPageSchemas,
+} from "../../lib/contracts/api-v1/reads";
+import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
 import type { TokenHolder } from "../auth/api-tokens";
 import { apiMeta } from "./meta";
+import { onePiece, piecesPage } from "./pieces";
 
 /**
 A query as it arrives: each parameter once, or every value of a repeated one.
@@ -69,13 +86,21 @@ interface Row {
   readonly id: string;
   readonly path: string;
   readonly pattern: URLPattern;
+  readonly params: z.ZodType;
+  readonly query: z.ZodType;
 }
+
+/**
+A token row's answers, one schema per scope.
+*/
+export type ScopedResponse = Readonly<Record<ApiTokenScope, z.ZodType>>;
 
 /**
 A row that takes no token.
 */
 export interface OpenOperation extends Row {
   readonly scheme: "none";
+  readonly response: z.ZodType;
   readonly handle: (input: OperationInput) => Promise<OperationResult>;
 }
 
@@ -84,6 +109,7 @@ A row behind the `apiToken` gate.
 */
 export interface TokenOperation extends Row {
   readonly scheme: "apiToken";
+  readonly response: ScopedResponse;
   readonly handle: (input: OperationInput & Held) => Promise<OperationResult>;
 }
 
@@ -152,8 +178,7 @@ async function answer<
 >(
   spec: RowSpec<Params, Query>,
   { params, query }: OperationInput,
-  // A body, or `NOT_FOUND` for a thing that exists but this holder may
-  // not read, which answers as a made-up id does.
+  response: z.ZodType,
   run: (parsed: Parsed<Params, Query>) => unknown,
 ): Promise<OperationResult> {
   const named = spec.params.safeParse(decodedParams(params));
@@ -168,7 +193,10 @@ async function answer<
     };
   }
   const body = await run({ params: named.data, query: parsed.data });
-  return body === NOT_FOUND ? NOT_FOUND : { answer: "body", body };
+  // A body its schema refuses throws: a reported 500, never a leak.
+  return body === NOT_FOUND
+    ? NOT_FOUND
+    : { answer: "body", body: response.parse(body) };
 }
 
 /**
@@ -182,6 +210,7 @@ export function operation<
 >(
   row: RowSpec<Params, Query> & {
     readonly scheme: "none";
+    readonly response: z.ZodType;
     readonly run: (input: Parsed<Params, Query>) => unknown;
   },
 ): OpenOperation {
@@ -189,8 +218,11 @@ export function operation<
     id: row.id,
     path: row.path,
     pattern: new URLPattern({ pathname: row.path }),
+    params: row.params,
+    query: row.query,
+    response: row.response,
     scheme: "none",
-    handle: (input) => answer(row, input, row.run),
+    handle: (input) => answer(row, input, row.response, row.run),
   };
 }
 
@@ -203,6 +235,7 @@ export function tokenOperation<
   Query extends z.core.$ZodLooseShape,
 >(
   row: RowSpec<Params, Query> & {
+    readonly response: ScopedResponse;
     readonly run: (input: Parsed<Params, Query> & Held) => unknown;
   },
 ): TokenOperation {
@@ -210,19 +243,53 @@ export function tokenOperation<
     id: row.id,
     path: row.path,
     pattern: new URLPattern({ pathname: row.path }),
+    params: row.params,
+    query: row.query,
+    response: row.response,
     scheme: "apiToken",
     handle: ({ holder, ...input }) =>
-      answer(row, input, (parsed) => row.run({ ...parsed, holder })),
+      answer(row, input, row.response[holder.scope], (parsed) =>
+        row.run({ ...parsed, holder }),
+      ),
   };
 }
 
-export const OPERATIONS: readonly Operation[] = [
-  operation({
-    id: "meta",
-    path: "/v1/meta",
-    scheme: "none",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    run: () => apiMeta(),
-  }),
-];
+/**
+The table, once built.
+*/
+const table: { rows?: readonly Operation[] } = {};
+
+/**
+Every row the API answers, built on first use.
+*/
+export function operations(): readonly Operation[] {
+  table.rows ??= [
+    operation({
+      id: "meta",
+      path: "/v1/meta",
+      scheme: "none",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: apiMetaSchema,
+      run: () => apiMeta(),
+    }),
+    tokenOperation({
+      id: "pieces",
+      path: "/v1/pieces",
+      params: z.strictObject({}),
+      query: z.strictObject(pageQueryShape()),
+      response: piecesPageSchemas(),
+      run: ({ holder, query }) => piecesPage(holder, query),
+    }),
+    tokenOperation({
+      id: "piece",
+      path: "/v1/pieces/:pieceId",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({}),
+      response: onePieceSchemas(),
+      run: async ({ holder, params }) =>
+        (await onePiece(holder, params.pieceId)) ?? NOT_FOUND,
+    }),
+  ];
+  return table.rows;
+}

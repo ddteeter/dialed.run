@@ -14,7 +14,7 @@ import {
   type RefusalMemory,
 } from "../auth/api-tokens";
 import { captureException, captureReport } from "../ops/sentry";
-import { OPERATIONS } from "./operations";
+import { operations } from "./operations";
 import { isWithinReadLimit } from "./rate-limit";
 import type { ApiDeps } from "./serve";
 
@@ -27,7 +27,7 @@ export function apiDeps(now = nowSeconds()): ApiDeps {
   isolate.refusals ??= refusalMemory();
   const memory = isolate.refusals;
   return {
-    operations: OPERATIONS,
+    operations: operations(),
     report: captureException,
     gate: (headers) =>
       tokenHolder(headers, {
