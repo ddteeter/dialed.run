@@ -16,6 +16,7 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TURNSTILE_REFUSED } from "../../src/lib/contracts/access";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
 import {
   ATTESTATION,
@@ -950,9 +951,45 @@ describe("Review · removal requests", () => {
     expect(part("removal-request")).toHaveTextContent("Other Asker");
     expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
     expect(decide).toHaveBeenCalledWith({
-      data: { requestId: "01JREQUEST0000000000000001", outcome: "removed" },
+      data: {
+        requestId: "01JREQUEST0000000000000001",
+        outcome: "removed",
+        shown: { holdState: "held", isConfirmed: false },
+      },
     });
     expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("says a request changed since the page loaded, keeps it listed, and reads the page again", async () => {
+    const decide = vi.fn<DecideFn>().mockRejectedValue(changedSinceLoaded());
+    const onChanged = vi.fn();
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={onChanged}
+        asOf={0}
+        requests={[pending({ holdState: "confirm", isConfirmed: true })]}
+        decide={decide}
+        block={vi.fn<BlockFn>()}
+      />,
+    );
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Take it down" }));
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    expect(part("removal-request")).not.toBeNull();
+    expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(decide).toHaveBeenCalledWith({
+      data: {
+        requestId: "01JREQUEST0000000000000001",
+        outcome: "removed",
+        shown: { holdState: "confirm", isConfirmed: true },
+      },
+    });
   });
 
   it("draws its decisions as one bar, Take it down first, and Block's question in its place (round 44)", async () => {
@@ -1132,6 +1169,7 @@ describe("Review · removal requests", () => {
         requestId: "01JREQUEST0000000000000001",
         outcome: "declined",
         reason: "Not theirs to ask about",
+        shown: { holdState: "held", isConfirmed: false },
       },
     });
   });
@@ -1188,6 +1226,7 @@ describe("Review · removal requests", () => {
         requestId: "01JREQUEST0000000000000001",
         outcome: "declined",
         reason: "shoes",
+        shown: { holdState: "held", isConfirmed: false },
       },
     });
   });

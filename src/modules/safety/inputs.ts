@@ -21,6 +21,7 @@ import { z } from "zod";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { isoDayOf } from "../../lib/contracts/age";
 import { HOLD_CAUSES, REVIEW_SOURCES } from "../../lib/contracts/hold-causes";
+import { HOLD_STATES } from "../../lib/contracts/hold-states";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
 import {
@@ -508,6 +509,19 @@ function removalRequestRef() {
 }
 
 /**
+ * What the page showed of a request when the operator decided it: what
+ * filing decided (none for a link that is not ours), and whether its
+ * receipt's link was pressed. The decision is held to both, so a press
+ * from before a confirm, a block or the valve acts on nothing.
+ */
+function removalShown() {
+  return z.object({
+    holdState: z.enum(HOLD_STATES).optional(),
+    isConfirmed: z.boolean(),
+  });
+}
+
+/**
 Block and decline all (design 137): the request whose requester it is.
 */
 export function blockRequesterInput() {
@@ -598,10 +612,14 @@ export function removalRequestsSearch() {
 
 export function removalDecisionInput() {
   return z.discriminatedUnion("outcome", [
-    removalRequestRef().extend({ outcome: z.literal("removed") }),
+    removalRequestRef().extend({
+      outcome: z.literal("removed"),
+      shown: removalShown(),
+    }),
     removalRequestRef().extend({
       outcome: z.literal("declined"),
       reason: declineReasonField,
+      shown: removalShown(),
     }),
   ]);
 }

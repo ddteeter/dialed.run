@@ -13,6 +13,7 @@ import {
   takedownRequests,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
+import { ControlRefusal } from "../../src/lib/control-refusal";
 import { newUlid } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
 import { removalRequestNotice } from "../../src/lib/contracts/takedown";
@@ -30,7 +31,13 @@ import { HIDDEN_NOTICE } from "../../src/modules/safety/notices/notice-copy";
 import { noPurge } from "../purge-spy";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
-import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import {
+  makeEntry,
+  makeRun,
+  makeUser,
+  resetSafetyTables,
+  shownRequestOf,
+} from "./helpers";
 
 /**
  * An operator's decision on a `/takedown` request (design 136, D-117):
@@ -38,6 +45,8 @@ import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
  * tell them that — exactly once either way.
  */
 const NOW = 1_800_000_000;
+
+const NOT_SET = z.null().parse(JSON.parse("null"));
 
 function core() {
   return primaryCoreDb();
@@ -116,7 +125,7 @@ describe("taking it down", () => {
         core(),
         "op-one",
         id,
-        { outcome: "removed" },
+        { shown: await shownRequestOf(id), outcome: "removed" },
         NOW,
       ),
     ).toBe("decided");
@@ -161,7 +170,7 @@ describe("taking it down", () => {
       core(),
       "op-one",
       id,
-      { outcome: "removed" },
+      { shown: await shownRequestOf(id), outcome: "removed" },
       NOW,
     );
 
@@ -184,7 +193,7 @@ describe("taking it down", () => {
         core(),
         "op-one",
         id,
-        { outcome: "removed" },
+        { shown: await shownRequestOf(id), outcome: "removed" },
         NOW,
       ),
     ).toBe("decided");
@@ -202,7 +211,11 @@ describe("declining", () => {
       core(),
       "op-two",
       id,
-      { outcome: "declined", reason: "it is a photo of shoes" },
+      {
+        shown: await shownRequestOf(id),
+        outcome: "declined",
+        reason: "it is a photo of shoes",
+      },
       NOW,
     );
 
@@ -240,7 +253,7 @@ describe("a request already decided, or never made", () => {
       core(),
       "op-one",
       id,
-      { outcome: "removed" },
+      { shown: await shownRequestOf(id), outcome: "removed" },
       NOW,
     );
 
@@ -249,7 +262,7 @@ describe("a request already decided, or never made", () => {
         core(),
         "op-two",
         id,
-        { outcome: "declined", reason: "no" },
+        { shown: await shownRequestOf(id), outcome: "declined", reason: "no" },
         NOW + 60,
       ),
     ).toBe("already_decided");
@@ -266,7 +279,7 @@ describe("a request already decided, or never made", () => {
         core(),
         "op-one",
         newUlid(),
-        { outcome: "removed" },
+        { shown: { isConfirmed: false }, outcome: "removed" },
         NOW,
       ),
     ).toBe("not_found");
@@ -346,7 +359,7 @@ async function decline(id: string) {
     core(),
     "op-one",
     id,
-    { outcome: "declined", reason: "shoes" },
+    { shown: await shownRequestOf(id), outcome: "declined", reason: "shoes" },
     NOW,
   );
 }
@@ -746,12 +759,16 @@ describe("two opposite decisions sent together", () => {
   it("takes nothing down when a Decline lands first, and says it was already decided", async () => {
     const entryId = await sharedEntry();
     const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
-    const declineFirst = landingFirst(() =>
+    const declineFirst = landingFirst(async () =>
       decideRemovalRequest(
         core(),
         "op-two",
         id,
-        { outcome: "declined", reason: "Not you" },
+        {
+          shown: await shownRequestOf(id),
+          outcome: "declined",
+          reason: "Not you",
+        },
         NOW + 5,
       ),
     );
@@ -761,7 +778,7 @@ describe("two opposite decisions sent together", () => {
         declineFirst,
         "op-one",
         id,
-        { outcome: "removed" },
+        { shown: await shownRequestOf(id), outcome: "removed" },
         NOW + 10,
       ),
     ).toBe("already_decided");
@@ -784,12 +801,12 @@ describe("two opposite decisions sent together", () => {
   it("declines nothing when a Take it down lands first, and says it was already decided", async () => {
     const entryId = await sharedEntry();
     const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
-    const takedownFirst = landingFirst(() =>
+    const takedownFirst = landingFirst(async () =>
       decideRemovalRequest(
         core(),
         "op-two",
         id,
-        { outcome: "removed" },
+        { shown: await shownRequestOf(id), outcome: "removed" },
         NOW + 5,
       ),
     );
@@ -799,7 +816,11 @@ describe("two opposite decisions sent together", () => {
         takedownFirst,
         "op-one",
         id,
-        { outcome: "declined", reason: "Not you" },
+        {
+          shown: await shownRequestOf(id),
+          outcome: "declined",
+          reason: "Not you",
+        },
         NOW + 10,
       ),
     ).toBe("already_decided");
@@ -833,7 +854,11 @@ describe("two opposite decisions sent together", () => {
         core(),
         "op-one",
         id,
-        { outcome: "declined", reason: "Not you" },
+        {
+          shown: await shownRequestOf(id),
+          outcome: "declined",
+          reason: "Not you",
+        },
         NOW + 10,
       ),
     ).toBe("already_decided");
@@ -857,7 +882,7 @@ describe("two opposite decisions sent together", () => {
         .set({ holdState: "confirm" })
         .where(eq(takedownRequests.id, id));
       const pastDue = NOW + 172_800 + 1;
-      const lapseFirst = landingFirst(() =>
+      const lapseFirst = landingFirst(async () =>
         declineLapsedRequests(core(), pastDue),
       );
 
@@ -866,7 +891,7 @@ describe("two opposite decisions sent together", () => {
           lapseFirst,
           "op-one",
           id,
-          { outcome: "removed" },
+          { shown: await shownRequestOf(id), outcome: "removed" },
           pastDue,
         ),
       ).toBe("already_decided");
@@ -900,7 +925,7 @@ describe("two opposite decisions sent together", () => {
           failing,
           "op-one",
           id,
-          { outcome: "removed" },
+          { shown: await shownRequestOf(id), outcome: "removed" },
           NOW + 10,
         ),
       ).rejects.toThrow(new Error(message));
@@ -912,12 +937,16 @@ describe("two opposite decisions sent together", () => {
   it("answers decided only to the decision whose claim landed", async () => {
     const entryId = await sharedEntry();
     const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
-    const declineFirst = landingFirst(() =>
+    const declineFirst = landingFirst(async () =>
       decideRemovalRequest(
         core(),
         "op-two",
         id,
-        { outcome: "declined", reason: "Not you" },
+        {
+          shown: await shownRequestOf(id),
+          outcome: "declined",
+          reason: "Not you",
+        },
         NOW + 5,
       ),
     );
@@ -926,7 +955,11 @@ describe("two opposite decisions sent together", () => {
         declineFirst,
         "op-one",
         id,
-        { outcome: "declined", reason: "Also not" },
+        {
+          shown: await shownRequestOf(id),
+          outcome: "declined",
+          reason: "Also not",
+        },
         NOW + 10,
       ),
     ).toBe("already_decided");
@@ -934,5 +967,187 @@ describe("two opposite decisions sent together", () => {
       declineReason: "Not you",
       resolvedBy: "op-two",
     });
+  });
+});
+
+/**
+ * Moves a request on after the page read it, as a confirm, a block or the
+ * valve would.
+ */
+async function moveRequest(
+  id: string,
+  to: Partial<{
+    holdState: "held" | "confirm" | "valve" | "blocked";
+    confirmedAt: number;
+  }>,
+): Promise<void> {
+  await core()
+    .update(takedownRequests)
+    .set(to)
+    .where(eq(takedownRequests.id, id));
+}
+
+/**
+ * That a decision was refused as changed since the page loaded, and the
+ * request left pending, undecided, with nothing sent.
+ */
+async function expectRefusedAndPending(
+  decided: Promise<unknown>,
+  id: string,
+): Promise<void> {
+  await expect(decided).rejects.toBeInstanceOf(ControlRefusal);
+  await expect(decided).rejects.toHaveProperty(
+    "message",
+    "This changed since the page loaded.",
+  );
+  expect(await requestRow(id)).toMatchObject({
+    status: "pending",
+    resolvedAt: NOT_SET,
+    resolvedBy: NOT_SET,
+    declineReason: NOT_SET,
+  });
+  expect(await emailsToSam()).toStrictEqual([]);
+}
+
+async function takedownsOf(entryId: string) {
+  return core()
+    .select()
+    .from(moderationActions)
+    .where(eq(moderationActions.subjectId, entryId));
+}
+
+describe("a decision held to the request the page showed", () => {
+  it("takes nothing down from a request confirmed since the page showed it", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    await moveRequest(id, { holdState: "held", confirmedAt: NOW });
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed" },
+        NOW,
+      ),
+      id,
+    );
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await takedownsOf(entryId)).toStrictEqual([]);
+  });
+
+  it("declines nothing on a request confirmed since the page showed it", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    await moveRequest(id, { holdState: "held", confirmedAt: NOW });
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "declined", reason: "Not you" },
+        NOW,
+      ),
+      id,
+    );
+  });
+
+  it("marks nothing removed on a link not ours confirmed since the page showed it", async () => {
+    const id = await seedRequest(undefined);
+    const shown = await shownRequestOf(id);
+    await moveRequest(id, { confirmedAt: NOW });
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed" },
+        NOW,
+      ),
+      id,
+    );
+  });
+
+  it("takes nothing down from a confirmed request whose hold moved since, and takes it down as the page reads it now", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "valve", confirmedAt: NOW });
+    const shown = await shownRequestOf(id);
+    expect(shown).toStrictEqual({ holdState: "valve", isConfirmed: true });
+    await moveRequest(id, { holdState: "held" });
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed" },
+        NOW,
+      ),
+      id,
+    );
+    expect(await takedownsOf(entryId)).toStrictEqual([]);
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown: await shownRequestOf(id), outcome: "removed" },
+        NOW + 60,
+      ),
+    ).toBe("decided");
+    expect(await entryStatus(entryId)).toBeUndefined();
+  });
+
+  it("answers a request decided since as already decided, though its hold moved too", async () => {
+    const id = await seedRequest(undefined);
+    const shown = await shownRequestOf(id);
+    await decideRemovalRequest(
+      core(),
+      "op-one",
+      id,
+      { shown, outcome: "removed" },
+      NOW,
+    );
+    await moveRequest(id, { confirmedAt: NOW });
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-two",
+        id,
+        { shown, outcome: "declined", reason: "no" },
+        NOW + 60,
+      ),
+    ).toBe("already_decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "removed",
+      resolvedBy: "op-one",
+    });
+  });
+
+  it("says not found for a request gone before its decision landed, and sends nothing", async () => {
+    const id = await seedRequest(undefined);
+    const goneFirst = landingFirst(() =>
+      core().delete(takedownRequests).where(eq(takedownRequests.id, id)),
+    );
+
+    expect(
+      await decideRemovalRequest(
+        goneFirst,
+        "op-one",
+        id,
+        { shown: await shownRequestOf(id), outcome: "declined", reason: "no" },
+        NOW,
+      ),
+    ).toBe("not_found");
+    expect(await emailsToSam()).toStrictEqual([]);
   });
 });

@@ -51,7 +51,13 @@ import type { PurgeTags } from "../../src/lib/cache-tags";
 import { resolveReview } from "../../src/modules/safety/review/review";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
-import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import {
+  makeEntry,
+  makeRun,
+  makeUser,
+  resetSafetyTables,
+  shownRequestOf,
+} from "./helpers";
 
 /**
  * `/takedown`'s abuse limits (design 137; owner, 2026-10-10): a cap of
@@ -334,6 +340,7 @@ describe("the requester cap", () => {
     const first = await file("me@example.com", entryLink(a));
     await file("me@example.com", entryLink(b));
     await decideRemovalRequest(core(), "op-one", first.id, {
+      shown: await shownRequestOf(first.id),
       outcome: "declined",
       reason: "shoes",
     });
@@ -439,6 +446,7 @@ describe("the confirm", () => {
     // The receipt went before the decision.
     const sent = await confirmTokenFor(request.id);
     await decideRemovalRequest(core(), "op-one", request.id, {
+      shown: await shownRequestOf(request.id),
       outcome: "declined",
       reason: "shoes",
     });
@@ -1682,6 +1690,7 @@ describe("the receipt's confirm token (SA-L18)", () => {
   it("is left off a receipt whose request no longer waits", async () => {
     const { request } = await pastTheCap();
     await decideRemovalRequest(core(), "op-one", request.id, {
+      shown: await shownRequestOf(request.id),
       outcome: "declined",
       reason: "shoes",
     });
@@ -2311,12 +2320,16 @@ describe("a confirm that lands after a decision", () => {
     );
 
     await confirmTakedownRequest(
-      landingFirst(() =>
+      landingFirst(async () =>
         decideRemovalRequest(
           core(),
           "op-one",
           request.id,
-          { outcome: "declined", reason: "Not what it says." },
+          {
+            shown: await shownRequestOf(request.id),
+            outcome: "declined",
+            reason: "Not what it says.",
+          },
           NOW + 30,
         ),
       ),
@@ -2354,7 +2367,11 @@ describe("a confirm that lands after a decision", () => {
           core(),
           "op-one",
           request.id,
-          { outcome: "declined", reason: "Not what it says." },
+          {
+            shown: await shownRequestOf(request.id),
+            outcome: "declined",
+            reason: "Not what it says.",
+          },
           NOW + 60,
         );
       }),
@@ -2769,6 +2786,7 @@ describe("a request still waiting on its confirm", () => {
     await waiting(undefined);
 
     await decideRemovalRequest(core(), "op-one", hid.id, {
+      shown: await shownRequestOf(hid.id),
       outcome: "declined",
       reason: "shoes",
     });
@@ -2780,6 +2798,7 @@ describe("a request still waiting on its confirm", () => {
     expect(await entryStatus(kit)).toBe("hidden_pending_review");
     await waiting(NOW);
     await decideRemovalRequest(core(), "op-one", again.id, {
+      shown: await shownRequestOf(again.id),
       outcome: "declined",
       reason: "shoes",
     });
@@ -2858,6 +2877,7 @@ describe("a request naming a photo on a kit already out of view", () => {
     expect(await photoStatus(photo)).toBe("hidden_pending_review");
 
     await decideRemovalRequest(core(), "op-one", row.id, {
+      shown: await shownRequestOf(row.id),
       outcome: "declined",
       reason: "shoes",
     });

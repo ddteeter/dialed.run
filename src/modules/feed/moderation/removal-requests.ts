@@ -17,16 +17,24 @@
  * request still pending as it lands, and a Decline's claim to no takedown
  * recorded for this request, so of two opposite decisions sent together
  * only one acts. Each answers `decided` only where its own claim landed.
+ *
+ * **Held to what the page showed.** Both hold to the request still as
+ * the page showed it (its hold and whether it was confirmed): a press
+ * from before a confirm, a block or the valve acts on nothing and is
+ * refused as changed, so the page reloads and the operator decides again
+ * on what is there now.
  */
 import type { PrimaryCoreDb } from "../../../env";
-import { and, eq, like, notExists, sql } from "drizzle-orm";
+import { and, eq, like, notExists, sql, type SQL } from "drizzle-orm";
 
 import { moderationActions, takedownRequests } from "../../../db/schema-core";
 import {
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
+import type { HoldState } from "../../../lib/contracts/hold-states";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { emailDebt } from "../../email";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
@@ -43,10 +51,16 @@ type Db = Parameters<typeof moderateContent>[0];
 /**
  * What the operator decided. `reason` is a decline's; the server input
  * (`removalDecisionInput`) requires it there and allows it nowhere else.
+ * `shown` is the request as the page showed it, which the decision is
+ * held to.
  */
 export interface RemovalDecision {
   readonly outcome: "removed" | "declined";
   readonly reason?: string | undefined;
+  readonly shown: Readonly<{
+    holdState?: HoldState | undefined;
+    isConfirmed: boolean;
+  }>;
 }
 
 export type RemovalDecisionResult = "decided" | "already_decided" | "not_found";
@@ -64,13 +78,15 @@ export async function decideRemovalRequest(
     eq(takedownRequests.id, requestId),
   );
   if (request === undefined) return "not_found";
+  const asShown = asShownSql(decision.shown);
+  const claim = { actorId, outcome: decision.outcome, now, asShown };
   // A request no longer pending takes nothing down (the takedown is held
   // to it) and is claimed by nothing, so it answers `already_decided`.
   // The subject is read from the request as filed, the way Review shows
   // it: a link that is not ours names nothing to take down.
   const subject = await requestSubjectOf(db, request);
   if (subject !== undefined && decision.outcome === "removed") {
-    const heldTo = stillPendingHold(db, request.id);
+    const heldTo = stillPendingHold(db, request.id, asShown);
     try {
       await moderateContent(db, {
         actorId,
@@ -82,7 +98,7 @@ export async function decideRemovalRequest(
         heldTo,
       });
     } catch (error: unknown) {
-      if (heldTo.refused(error)) return "already_decided";
+      if (heldTo.refused(error)) return answerOf(db, request.id, claim);
       throw error;
     }
   }
@@ -95,6 +111,7 @@ export async function decideRemovalRequest(
   const claimable = and(
     eq(takedownRequests.id, request.id),
     eq(takedownRequests.status, "pending"),
+    asShown,
     named !== undefined && decision.outcome === "declined"
       ? notExists(takenDownFor(db, request.id, named))
       : undefined,
@@ -131,9 +148,16 @@ export async function decideRemovalRequest(
       ? []
       : releaseHoldWrites(db, { id: request.id, declinedAt: now }, subject)),
   ]);
-  return (await wasClaimedHere(db, request.id, { actorId, decision, now }))
-    ? "decided"
-    : "already_decided";
+  return answerOf(db, request.id, claim);
+}
+
+/**
+The request still as the page showed it: its hold, and whether it was confirmed.
+*/
+function asShownSql(shown: RemovalDecision["shown"]) {
+  const unset = sql`null`;
+  const confirmed = shown.isConfirmed ? sql`not null` : unset;
+  return sql`(${takedownRequests.holdState} is ${shown.holdState ?? unset} and ${takedownRequests.confirmedAt} is ${confirmed})`;
 }
 
 /**
@@ -160,22 +184,30 @@ function takenDownFor(
 }
 
 /**
-Whether the request reads back as this decision left it.
-*/
-async function wasClaimedHere(
+ * The decision's answer, read back from the request: `decided` where this
+ * very decision's claim landed; refused where the request is still
+ * pending but no longer as the page showed it, so the page reloads; and
+ * otherwise `already_decided`, another decision having settled it first.
+ * A request gone since it was read is not found.
+ */
+async function answerOf(
   db: Db,
   requestId: string,
-  claim: Readonly<{ actorId: string; decision: RemovalDecision; now: number }>,
-): Promise<boolean> {
-  const row = await firstRowWhere(
-    db,
-    takedownRequests,
-    and(
-      eq(takedownRequests.id, requestId),
-      eq(takedownRequests.status, claim.decision.outcome),
-      eq(takedownRequests.resolvedAt, claim.now),
-      eq(takedownRequests.resolvedBy, claim.actorId),
-    ),
-  );
-  return row !== undefined;
+  claim: Readonly<{
+    actorId: string;
+    outcome: RemovalDecision["outcome"];
+    now: number;
+    asShown: SQL;
+  }>,
+): Promise<RemovalDecisionResult> {
+  const [row] = await db
+    .select({
+      isClaimedHere: sql<number>`(${takedownRequests.status} = ${claim.outcome} and ${takedownRequests.resolvedAt} = ${claim.now} and ${takedownRequests.resolvedBy} = ${claim.actorId})`,
+      hasMoved: sql<number>`(${takedownRequests.status} = 'pending' and not ${claim.asShown})`,
+    })
+    .from(takedownRequests)
+    .where(eq(takedownRequests.id, requestId));
+  if (row === undefined) return "not_found";
+  if (row.hasMoved === 1) throw changedSinceLoaded();
+  return row.isClaimedHere === 1 ? "decided" : "already_decided";
 }

@@ -701,7 +701,23 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     unseen: "D-247",
   },
   "feed/functions.ts caseOverDeleteAction": { claim: "D-246" },
-  "feed/functions.ts decideRemovalRequestAction": "claim",
+  "feed/functions.ts decideRemovalRequestAction": {
+    seen: ["removalDecisionInput", "shown"],
+    stale: [
+      [
+        "test/safety/removal-decisions.test.ts",
+        "takes nothing down from a request confirmed since the page showed it",
+      ],
+      [
+        "test/safety/removal-decisions.test.ts",
+        "declines nothing on a request confirmed since the page showed it",
+      ],
+      [
+        "test/safety/removal-decisions.test.ts",
+        "marks nothing removed on a link not ours confirmed since the page showed it",
+      ],
+    ],
+  },
   // ---- notifications
   "notifications/functions.ts markAllNotificationsReadFn": {
     seen: ["markAllReadInput", "through"],

@@ -23,6 +23,7 @@ import {
   reports,
   reviewQueue,
   moderationActions,
+  takedownRequests,
   outbox,
   publicPhotos,
   quarantinedContent,
@@ -194,6 +195,24 @@ export async function shownRowOf(queueId: string): Promise<ShownRow> {
     .from(reviewQueue)
     .where(eq(reviewQueue.id, queueId));
   return row === undefined ? anyShownRow : { ...row, readAt: nowSeconds() };
+}
+
+/**
+ * A removal request as a page that read it now would show it, which its
+ * decision sends back: what filing decided, and whether it was confirmed.
+ */
+export async function shownRequestOf(requestId: string) {
+  const [row] = await primaryCoreDb()
+    .select({
+      holdState: takedownRequests.holdState,
+      confirmedAt: takedownRequests.confirmedAt,
+    })
+    .from(takedownRequests)
+    .where(eq(takedownRequests.id, requestId));
+  return {
+    holdState: row?.holdState ?? undefined,
+    isConfirmed: typeof row?.confirmedAt === "number",
+  };
 }
 
 /**

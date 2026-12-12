@@ -24,8 +24,9 @@ import {
   shortId,
 } from "../../../../ui";
 import type { FormShell } from "../../../../ui";
+import { whileFresh } from "../../../../lib/seen-revision";
 import { blockRequesterInput } from "../../inputs";
-import type { HoldState } from "../takedown-limits";
+import type { HoldState } from "../../../../lib/contracts/hold-states";
 import type { BlockResult, PendingTakedownRequest } from "../takedown-requests";
 import { DueClock } from "../../components/DueClock";
 import { StatutoryLine } from "../../components/StatutoryLine";
@@ -48,10 +49,16 @@ import { useSettled } from "../../components/use-settled";
  */
 const declineSchema = z.object({ reason: declineReasonField });
 
+/**
+ * The request as the row shows it, sent with a decision, which is held to
+ * it: what filing decided, and whether the receipt's link was pressed.
+ */
+type Shown = Pick<PendingTakedownRequest, "holdState" | "isConfirmed">;
+
 type Decide = (input: {
   data:
-    | { requestId: string; outcome: "removed" }
-    | { requestId: string; outcome: "declined"; reason: string };
+    | { requestId: string; outcome: "removed"; shown: Shown }
+    | { requestId: string; outcome: "declined"; reason: string; shown: Shown };
 }) => Promise<{ outcome: "decided" | "already_decided" | "not_found" }>;
 
 /**
@@ -82,6 +89,7 @@ const ALREADY_DECIDED = "Someone already decided this request.";
  */
 type Deciding = Readonly<{
   requestId: string;
+  shown: Shown;
   decide: Decide;
   onDecided: () => void;
 }>;
@@ -190,6 +198,9 @@ export function RemovalRequests({
 }>): JSX.Element | undefined {
   // A decided request leaves the list, as a decided review row does.
   const { remaining, settle } = useSettled(requests, requestId);
+  // A press refused because the request changed since the page was read
+  // reads the page again, so the row shows the request as it is now.
+  const press: Decide = (input) => whileFresh(() => decide(input), onChanged);
   // Round 37 #59f: after a block, focus goes to the next request left.
   const [focusId, setFocusId] = useState<string>();
   // Back from a kit, the request it was opened from is focused (round 52
@@ -210,7 +221,7 @@ export function RemovalRequests({
             key={request.id}
             request={request}
             asOf={asOf}
-            actions={{ decide, block, decideMatch }}
+            actions={{ decide: press, block, decideMatch }}
             hasFocus={focusId === request.id}
             onFocused={() => {
               setFocusId(undefined);
@@ -535,7 +546,11 @@ function RequestActions({
   }>;
 }>): JSX.Element {
   const { decide, block, onDecided, onBlocked } = acts;
-  const deciding = { requestId: request.id, decide, onDecided };
+  const shown = {
+    holdState: request.holdState,
+    isConfirmed: request.isConfirmed,
+  };
+  const deciding = { requestId: request.id, shown, decide, onDecided };
   const [asking, setAsking] = useState<"decline" | "block" | undefined>();
   const [reason, setReason] = useState("");
   const declinedFrom = useReturnFocus();
@@ -786,11 +801,11 @@ function RemoveForm({
   deciding,
   children,
 }: Readonly<{ deciding: Deciding; children: ReactNode }>): JSX.Element {
-  const { requestId, decide, onDecided } = deciding;
+  const { requestId, shown, decide, onDecided } = deciding;
   const form = useFormSubmit({
     carry: "page",
     schema: z.object({}),
-    action: () => decide({ data: { requestId, outcome: "removed" } }),
+    action: () => decide({ data: { requestId, outcome: "removed", shown } }),
     successMessage: decidedSaid("Removed."),
     onSuccess: onDecided,
   });
@@ -833,12 +848,12 @@ function DeclineQuestion({
   reason: Readonly<{ value: string; onChange: (next: string) => void }>;
   onCancel: () => void;
 }>): JSX.Element {
-  const { requestId, decide, onDecided } = deciding;
+  const { requestId, shown, decide, onDecided } = deciding;
   const form = useFormSubmit({
     carry: "page",
     schema: declineSchema,
     action: (values) =>
-      decide({ data: { requestId, outcome: "declined", ...values } }),
+      decide({ data: { requestId, outcome: "declined", shown, ...values } }),
     successMessage: decidedSaid("Declined."),
     onSuccess: onDecided,
   });

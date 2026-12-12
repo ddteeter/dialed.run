@@ -53,6 +53,7 @@ import {
   makeRun,
   makeVerifiedUser,
   resetSafetyTables,
+  shownRequestOf,
 } from "./helpers";
 import { revisionOf } from "../feed/helpers";
 
@@ -439,6 +440,7 @@ describe("a public copy's request whose Take it down's takedown has landed", () 
     const request = await takenDownUnclaimed();
     expect(
       await decideRemovalRequest(core(), "op-one", request.id, {
+        shown: await shownRequestOf(request.id),
         outcome: "declined",
         reason: "Not you",
       }),
@@ -520,6 +522,7 @@ describe("a removal request naming a public copy's URL", () => {
     const { copy, request } = await filedByCopyUrl();
 
     await decideRemovalRequest(core(), "op-one", request.id, {
+      shown: await shownRequestOf(request.id),
       outcome: "removed",
     });
 
@@ -535,6 +538,7 @@ describe("a removal request naming a public copy's URL", () => {
     const blocked = await filedByCopyUrl();
 
     await decideRemovalRequest(core(), "op-one", declined.request.id, {
+      shown: await shownRequestOf(declined.request.id),
       outcome: "declined",
       reason: "it is a photo of shoes",
     });

@@ -50,6 +50,7 @@ import type {
 } from "../../../lib/contracts/takedown";
 import type { OutboxMessage } from "../../../lib/sql/outbox";
 import type { PurgeTags } from "../../../lib/cache-tags";
+import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -79,7 +80,6 @@ import {
   blockedSql,
   confirmTokenHash,
   filedInHourBesidesSql,
-  type HoldState,
   holdStateSql,
   newConfirmToken,
   TAKEDOWN_ALERTS_PER_HOUR,
@@ -785,12 +785,13 @@ export function requestDecidedWrite(
 
 /**
  * The takedown's hold on the request (`moderateContent`'s `heldTo`): it
- * fails the takedown's batch when the request is no longer pending as it
- * lands, setting its status, which may not be empty, to nothing.
- * `refused` reads that failure.
+ * fails the takedown's batch when the request is no longer pending, or no
+ * longer as the page showed it (`asShown`), as it lands, setting its
+ * status, which may not be empty, to nothing. `refused` reads that
+ * failure.
  */
-export function stillPendingHold(db: Db, requestId: string) {
-  const status = sql<"pending">`(case when ${takedownRequests.status} = 'pending' then ${takedownRequests.status} else null end)`;
+export function stillPendingHold(db: Db, requestId: string, asShown: SQL) {
+  const status = sql<"pending">`(case when ${takedownRequests.status} = 'pending' and ${asShown} then ${takedownRequests.status} else null end)`;
   return {
     statement: db
       .update(takedownRequests)

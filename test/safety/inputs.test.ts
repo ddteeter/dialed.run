@@ -29,6 +29,7 @@ import {
   reportersInput,
 } from "../../src/modules/safety/inputs";
 import { isoDayOf } from "../../src/lib/contracts/age";
+import { HOLD_STATES } from "../../src/lib/contracts/hold-states";
 import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
 import { nowSeconds } from "../../src/lib/now";
 import { declineReasonField } from "../../src/modules/safety/rules/contracts";
@@ -535,18 +536,20 @@ describe("a /takedown request on the wire (design 136)", () => {
 
 describe("an operator's decision on a request (design 136)", () => {
   const requestId = "01JREQVEST0000000000000000";
+  const shown = { holdState: "held", isConfirmed: false } as const;
 
   it("takes a removal with no reason, and keeps none it is sent", () => {
     expect(
-      removalDecisionInput().parse({ requestId, outcome: "removed" }),
-    ).toStrictEqual({ requestId, outcome: "removed" });
+      removalDecisionInput().parse({ requestId, outcome: "removed", shown }),
+    ).toStrictEqual({ requestId, outcome: "removed", shown });
     expect(
       removalDecisionInput().parse({
         requestId,
         outcome: "removed",
         reason: "ignored",
+        shown,
       }),
-    ).toStrictEqual({ requestId, outcome: "removed" });
+    ).toStrictEqual({ requestId, outcome: "removed", shown });
   });
 
   it("takes a decline only with a reason, trimmed", () => {
@@ -555,24 +558,82 @@ describe("an operator's decision on a request (design 136)", () => {
         requestId,
         outcome: "declined",
         reason: "  shoes ",
+        shown,
       }),
-    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes" });
+    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes", shown });
     expect(
-      removalDecisionInput().safeParse({ requestId, outcome: "declined" })
-        .success,
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        shown,
+      }).success,
     ).toBe(false);
   });
 
   it("refuses an outcome it does not know, or no request", () => {
     expect(
-      removalDecisionInput().safeParse({ requestId, outcome: "maybe" }).success,
-    ).toBe(false);
-    expect(
-      removalDecisionInput().safeParse({ outcome: "removed" }).success,
-    ).toBe(false);
-    expect(
-      removalDecisionInput().safeParse({ requestId: "x", outcome: "removed" })
+      removalDecisionInput().safeParse({ requestId, outcome: "maybe", shown })
         .success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({ outcome: "removed", shown }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId: "x",
+        outcome: "removed",
+        shown,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes what the page showed of the request, none for a link not ours, and refuses a decision without it", () => {
+    expect(
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+        shown: { isConfirmed: true },
+      }),
+    ).toStrictEqual({
+      requestId,
+      outcome: "declined",
+      reason: "shoes",
+      shown: { isConfirmed: true },
+    });
+    for (const holdState of HOLD_STATES) {
+      expect(
+        removalDecisionInput().parse({
+          requestId,
+          outcome: "removed",
+          shown: { holdState, isConfirmed: false },
+        }).shown,
+      ).toStrictEqual({ holdState, isConfirmed: false });
+    }
+    expect(
+      removalDecisionInput().safeParse({ requestId, outcome: "removed" })
+        .success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown: { holdState: "hidden", isConfirmed: false },
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown: { holdState: "held" },
+      }).success,
     ).toBe(false);
   });
 });

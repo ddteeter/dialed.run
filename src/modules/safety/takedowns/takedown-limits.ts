@@ -57,8 +57,6 @@ export const TAKEDOWN_ALERTS_PER_HOUR = TAKEDOWN_VALVE_PER_HOUR;
 
 const HOUR_S = 60 * 60;
 
-export type HoldState = "held" | "confirm" | "valve" | "blocked";
-
 /**
  * Who asked, as the limits read them: the email key always, the IP key
  * when `TAKEDOWN_SECRET` is set.
