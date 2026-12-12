@@ -93,7 +93,7 @@ import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import type { PurgeTags } from "../../../lib/cache-tags";
-import type { RateLimitKind } from "../../../lib/contracts/rate-limits";
+import { RATE_LIMIT_KINDS_BY_SUBJECT } from "../../../lib/contracts/rate-limits";
 import { forgetRateLimit, forgetSendLimits } from "../../ops/limits";
 import { deleteRuns, deleteRunsThrough } from "../../feed";
 import {
@@ -106,7 +106,6 @@ import { purgePublicPages } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { disconnectStrava } from "../../runs";
 import { followRowsNaming } from "../../notifications";
-import { forgetReportCounts } from "../../safety/reports";
 import { settleOpenReviews } from "../../safety/review";
 import { LIVE_HOLD } from "../../safety/takedowns";
 import { forgetManualBands } from "../../weather";
@@ -704,29 +703,6 @@ function forgetRedeemedLabel(db: Db, userId: string) {
 }
 
 /**
- * The counts whose subject is the runner's id, each forgotten by the
- * purge: a deleted account's id is not kept as a subject. A new
- * runner-keyed kind joins this list; `handle-runner` was the one missed
- * (owner, 2026-11-26, #1076). The report counts are `safety`'s
- * (`forgetReportCounts`).
- */
-const RUNNER_COUNTS = [
-  "change-runner",
-  "upload-runner",
-  "manual-run-runner",
-  "weather-runner",
-  "photo-runner",
-  "purge-runner",
-  "deletion-notice",
-  "correction-runner",
-  "strava-connect-runner",
-  "shared-row-runner",
-  "enrich-runner",
-  "handle-runner",
-  "api-token-runner",
-] as const satisfies readonly RateLimitKind[];
-
-/**
  * One closed address's fingerprint, written only while the runner's
  * profile carries a ban and their deletion is not an age closure's:
  * `INSERT … SELECT … WHERE EXISTS (the profile with banned_at set) AND
@@ -906,8 +882,12 @@ async function deleteAccountRows(
     // only if the account is closed as this batch runs. Before the
     // profile's delete, below, which is what the condition reads.
     ...fingerprints.map((row) => keptIfClosed(db, userId, row)),
-    ...RUNNER_COUNTS.map((kind) => forgetRateLimit(db, kind, userId)),
-    ...forgetReportCounts(db, userId),
+    // Every count whose subject is a runner's id: a deleted account's id
+    // is not kept as a subject, and a new runner-keyed kind is forgotten
+    // by being one.
+    ...RATE_LIMIT_KINDS_BY_SUBJECT.runner.map((kind) =>
+      forgetRateLimit(db, kind, userId),
+    ),
     // Reports they filed stay — what was said about someone else's post
     // is that runner's record too — but name nobody (the development
     // plan's default; an owner question). A per-report id keeps them

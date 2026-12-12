@@ -9,11 +9,17 @@ import * as coreSchema from "../../src/db/schema-core";
 import * as opsSchema from "../../src/db/schema-ops";
 import * as weatherSchema from "../../src/db/schema-weather";
 import { env, primaryCoreDb } from "../../src/env";
+import {
+  GLOBAL_SUBJECT,
+  RATE_LIMIT_KINDS,
+} from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
+import { sweepRateLimits } from "../../src/modules/ops/limits";
 import { forgetMaker } from "../../src/modules/products";
 import { forgetManualBands } from "../../src/modules/weather";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
 
 /**
  * Design 264 (design 261 ruling 7): every column in the schema that holds
@@ -21,6 +27,11 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
  * tables come from the schema files, never a list here, so a table added
  * later is checked the day it lands. `purge.test.ts` proves what the purge
  * does with a real account; this proves nothing is outside its reach.
+ *
+ * The counts in `rate_limits` are held the same way, from the kinds'
+ * own groups (`RATE_LIMIT_KINDS_BY_SUBJECT`): a count kept under a
+ * runner's id or an address is forgotten by the purge, and every other
+ * count is ended by the sweep.
  */
 
 const NOW = 1_757_000_000;
@@ -340,6 +351,24 @@ function purge(runner: string) {
   );
 }
 
+/**
+The schema's table for a drizzle table.
+*/
+function tableOf(table: SQLiteTable): Table {
+  const found = TABLES.find((candidate) => candidate.table === table);
+  if (found === undefined) throw new Error("not a table of the schema");
+  return found;
+}
+
+const DAY_S = 24 * 60 * 60;
+
+/**
+The kind of a count read as `kind:subject`.
+*/
+function kindOf(key: string): string {
+  return key.slice(0, key.indexOf(":"));
+}
+
 describe("the purge's coverage", () => {
   it("classifies every id column the schema has", () => {
     const names = TABLES.flatMap((table) =>
@@ -366,5 +395,50 @@ describe("the purge's coverage", () => {
       uncovered: left.filter((column) => !exempt.includes(column)),
       cleared: exempt.filter((column) => !left.includes(column)),
     }).toEqual({ failed: [], uncovered: [], cleared: [] });
+  });
+
+  it("forgets every count kept under the runner's id or address, and the sweep ends the rest", async () => {
+    const runner = newUlid();
+    const address = `Runner-${newUlid()}@Example.test`;
+    const users = tableOf(authSchema.user);
+    await users.db.insert(users.table).values({
+      ...rowNaming(users, "id", runner),
+      email: address,
+      // The purge forgets by an address only one the runner proved theirs.
+      emailVerified: true,
+    });
+    // One count of every kind, under a subject of its group: the runner's
+    // and a stranger's where the subject is a person.
+    const stranger = newUlid();
+    const product = newUlid();
+    const others = [
+      ...groupKeys("runner", stranger),
+      ...groupKeys("address", "stranger@example.test"),
+      ...groupKeys("visitor", "203.0.113.0/24"),
+      ...groupKeys("global", GLOBAL_SUBJECT),
+      ...groupKeys("product", product),
+    ].toSorted((a, b) => a.localeCompare(b));
+    for (const rows of [
+      groupRows("runner", runner, NOW),
+      groupRows("runner", stranger, NOW),
+      groupRows("address", address.toLowerCase(), NOW),
+      groupRows("address", "stranger@example.test", NOW),
+      groupRows("visitor", "203.0.113.0/24", NOW),
+      groupRows("global", GLOBAL_SUBJECT, NOW),
+      groupRows("product", product, NOW),
+    ]) {
+      await core.insert(coreSchema.rateLimits).values(rows);
+    }
+    // Every kind is counted, so none is outside this test.
+    const seeded = await countedKeys(core);
+    expect(new Set(seeded.map((key) => kindOf(key)))).toEqual(
+      new Set(RATE_LIMIT_KINDS),
+    );
+
+    await purge(runner);
+    expect(await countedKeys(core)).toEqual(others);
+
+    await sweepRateLimits(core, NOW + 2 * DAY_S);
+    expect(await countedKeys(core)).toEqual([]);
   });
 });

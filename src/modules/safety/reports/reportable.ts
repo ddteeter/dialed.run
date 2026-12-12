@@ -27,7 +27,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import { forgetRateLimit, isWithinRateLimit } from "../../ops/limits";
+import { isWithinRateLimit } from "../../ops/limits";
 import {
   AT_ONCE_HIDES_PER_DAY,
   REPORTS_PER_DAY,
@@ -171,15 +171,4 @@ export async function isWithinAtOnceLimit(
     DAY_S,
     now,
   );
-}
-
-/**
- * Forget a runner's report counts, for the purge's batch: a deleted
- * runner's id is not kept as the subject of a count.
- */
-export function forgetReportCounts(db: Db, reporterId: string) {
-  return [
-    forgetRateLimit(db, "report-runner", reporterId),
-    forgetRateLimit(db, "report-at-once", reporterId),
-  ] as const;
 }
