@@ -524,6 +524,53 @@ describe("the daily sweep's restore", () => {
   });
 });
 
+describe("a restore gives back only the holds it restored itself", () => {
+  it("leaves a photo held again alone when another hold is restored in the same second", async () => {
+    const first = await posted();
+    await takeDown("photo", first.photoId);
+    const restored = await inCourt(first.photoId);
+    await restoreAfterCase(core(), "op", restored.id, 5000);
+    await takeDown("photo", first.photoId);
+    const second = await posted();
+    await takeDown("photo", second.photoId);
+    const { id } = await inCourt(second.photoId);
+
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await screenOf(second.photoId)).toBe("pending");
+    expect(await screenOf(first.photoId)).toBe("removed");
+    const holds = await core()
+      .select({ status: copyrightHolds.status })
+      .from(copyrightHolds)
+      .where(eq(copyrightHolds.subjectId, first.photoId))
+      .orderBy(copyrightHolds.status);
+    expect(holds).toStrictEqual([{ status: "hidden" }, { status: "restored" }]);
+  });
+
+  it("leaves a hold that came due after its read for the next sweep", async () => {
+    const { photoId } = await posted();
+    await takeDown("photo", photoId);
+    const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+    const late = await posted();
+    await takeDown("photo", late.photoId);
+    const lateHold = await holdIdOf(late.photoId);
+
+    await restoreDueHolds(
+      racedBy(async () => {
+        await counterNotice(lateHold);
+      }),
+      restoreAt,
+    );
+
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(await holdStatus(late.photoId)).toBe("hidden");
+    expect(await screenOf(late.photoId)).toBe("removed");
+    await restoreDueHolds(core(), restoreAt);
+    expect(await holdStatus(late.photoId)).toBe("restored");
+    expect(await screenOf(late.photoId)).toBe("pending");
+  });
+});
+
 describe("the daily sweep's purge", () => {
   it("deletes a photo 30 days on, with its bytes and fingerprint", async () => {
     const { photoId, key } = await posted();
