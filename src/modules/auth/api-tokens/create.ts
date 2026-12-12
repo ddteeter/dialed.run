@@ -31,6 +31,7 @@ import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import {
+  hasPasswordCredential,
   provedPress,
   type ProofAsked,
   type ProofRefusal,
@@ -80,6 +81,10 @@ export type ApiTokenCreated =
   A repeat of a press that made one: that token, without its value.
   */
   | { readonly status: "replayed"; readonly token: ApiTokenView }
+  /**
+  An account with no password makes no token for now (owner, 2026-12-11).
+  */
+  | { readonly status: "needs-password" }
   | { readonly status: "held-max" }
   | { readonly status: "day-limit" }
   | { readonly status: "expiry-not-after-today" };
@@ -223,6 +228,9 @@ export async function createApiToken(
   // An empty value is a secret nobody set, and signs as weakly as none.
   if (secret === undefined || secret === "") {
     throw new Error("API_TOKEN_SECRET is not set");
+  }
+  if (!(await hasPasswordCredential(db, request.userId))) {
+    return { status: "needs-password" };
   }
   const press = await provedPress(db, request, "api_token", {
     now,

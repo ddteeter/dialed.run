@@ -61,15 +61,26 @@ export async function accountView(
   if (address === undefined) return undefined;
   return {
     ...address,
-    // Better Auth's email-and-password sign-up links a `credential`
-    // account holding the hash; Google's links a `google` one.
-    hasPassword: await hasRowWhere(
-      db,
-      account,
-      account.id,
-      and(eq(account.userId, userId), eq(account.providerId, "credential")),
-    ),
+    hasPassword: await hasPasswordCredential(db, userId),
   };
+}
+
+/**
+ * Whether the account signs in with a password. Better Auth's
+ * email-and-password sign-up links a `credential` account holding the
+ * hash; Google's links a `google` one. Making a read token asks it
+ * (design 346).
+ */
+export async function hasPasswordCredential(
+  db: Db,
+  userId: string,
+): Promise<boolean> {
+  return hasRowWhere(
+    db,
+    account,
+    account.id,
+    and(eq(account.userId, userId), eq(account.providerId, "credential")),
+  );
 }
 
 /**

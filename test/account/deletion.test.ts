@@ -297,6 +297,9 @@ describe("requestAccountDeletion", () => {
     expect(checkPassword).toHaveBeenCalledWith("");
   });
 
+  // Create token refuses an account with no password for now (owner,
+  // 2026-12-11); Delete account's Google path stays exactly as it was, and
+  // this test and the next pin it.
   it("takes a Google-only account's sign-in within ten minutes instead of a password", async () => {
     expect(FRESH_SIGN_IN_S).toBe(600);
     for (const signedInAt of [NOW, NOW - FRESH_SIGN_IN_S]) {

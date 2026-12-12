@@ -82,9 +82,11 @@ they differ):
   imported runs are included for the owner's own account, with Garmin
   credited on each run (D-149). Wider Garmin availability is gated
   separately and is not part of this lane.
-- **Creating a token** needs a confirmed address (`verified`) and a fresh
-  proof of the account (the password, or a Google sign-in within 10
-  minutes), as Delete account does. The password change, reset and
+- **Creating a token** needs a confirmed address (`verified`), an account
+  with a password, and that password as its proof. An account that signs
+  in only with Google can't make a token for now (owner, 2026-12-11); a
+  later PR lets it make one through a one-use emailed link, as the
+  deletion link does. The password change, reset and
   sign-out-everywhere screens list the runner's live tokens with a revoke
   link; they don't revoke them.
 - **Token format:** tokens are signed with a new Worker secret, so a
@@ -320,13 +322,13 @@ only `require-user.ts` calls `gatesFor`
   `idempotencyKey`):
   - **Gate:** `verifiedUserId` (D-113: the address is where the token's
     only notice goes, and "This wasn't me" is the way back).
+  - **A password first:** an account with no `credential` row is refused
+    `needs-password` before anything else is asked (owner, 2026-12-11).
   - **Proof, as Delete account takes it:** the current password, through
-    `checkOwnPassword` and its per-runner try count; or, for an account
-    with no password, a session signed in within `FRESH_SIGN_IN_S` (10
-    minutes). It refuses `wrong-password`, `password-limited` or `reauth`,
-    as Delete account does. That decision is `refusal` in
-    `account/data/deletion.ts`; the build moves it where both callers read
-    one copy rather than restating it.
+    `checkOwnPassword` and its per-runner try count. It refuses
+    `wrong-password` or `password-limited`. The decision is
+    `provedPress` in `account/data/proof.ts`, which both callers read;
+    Delete account's path for an account with no password is unchanged.
   - **One guarded batch** claims law 8b's key in `idempotency_keys` under
     a new kind, `api_token` (a TS enum value, no migration), counts the
     create under a new per-runner limit, `api-token-runner` (10 a day, in
@@ -378,9 +380,10 @@ only `require-user.ts` calls `gatesFor`
 - **Settings › Account › API tokens:** a new account section, `tokens`,
   reached from a row on Account. `ApiTokens.tsx` draws Round 30's 6a–6e
   plus the scope choice (Everything, the default; Shared and public only),
-  the expiry field and the proof (the password field, or "Continue with
-  Google" for an account without one), on marked placeholders where the
-  boards give no words. Behind on the terms the list shows, Revoke works,
+  the expiry field and the password, on marked placeholders where the
+  boards give no words. For an account with no password, Create gives way
+  to the owner's line (2026-12-11): "Accounts that sign in with Google
+  can’t make a token yet. We’re working on it." Behind on the terms the list shows, Revoke works,
   and Create shows round 30 #4a's hint.
 - **Account purge:** `apiTokens` joins `byUserId` in
   `account/purge/purge.ts` and `test/account/purge.test.ts`'s footprint;
@@ -730,7 +733,8 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   eleventh create in a day is refused and writes no token and no outbox
   row; a replay, a full list and the day's limit answer differently; a
   replay returns the row without the value; a create without a fresh
-  proof is refused (`reauth`, `wrong-password`, `password-limited`); an
+  proof is refused (`wrong-password`, `password-limited`); an account with
+  no password is refused (`needs-password`), however fresh its sign-in; an
   unconfirmed runner's create is refused; the email row is in the mint's
   batch and never holds the value; `api_token_created` renders and sends
   to an unconfirmed recipient; `?revoke=` changes nothing until the

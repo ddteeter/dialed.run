@@ -284,12 +284,6 @@ export function checkEmailView(
 export const DELETE_REAUTH_RETURN = "/account/sign-in?deleting=1";
 
 /**
- * Where a Google re-authentication for making a read token comes back
- * to (design 346): API tokens, with the create sheet open again.
- */
-export const TOKEN_REAUTH_RETURN = "/account/tokens?creating=1";
-
-/**
  * A search flag that is `true` or absent, never `false`: the router
  * writes a parsed search back into the URL, and a `deleting=false` there
  * would read as present on the next load and open the sheet on every
@@ -309,15 +303,13 @@ function returnFlag() {
 }
 
 /**
- * The account pages' search: whether this load is the way back from one
- * of those sign-ins, the token an email's link asks to revoke, and an
- * export link's refusal. Anything else is ignored.
+ * The account pages' search: whether this load is the way back from
+ * that sign-in, the token an email's link asks to revoke, and an export
+ * link's refusal. Anything else is ignored.
  */
 export const accountSectionSearch = z.object({
   // Back from Delete account's Google sign-in.
   deleting: returnFlag(),
-  // Back from Create token's Google sign-in.
-  creating: returnFlag(),
   // The token a "This wasn't me" link names. Anything else is dropped.
   revoke: z.string().min(1).max(64).optional().catch(undefined),
   // A refused export link lands here (round 28 #15): `expired` or absent,

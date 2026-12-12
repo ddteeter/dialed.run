@@ -24,7 +24,6 @@ import {
   ACCOUNT_SECTION_BACKS,
   ACCOUNT_SECTION_TITLES,
   DELETE_REAUTH_RETURN,
-  TOKEN_REAUTH_RETURN,
   accountSectionOrNotFound,
   accountSectionSearch,
   doesReadTokens,
@@ -94,16 +93,6 @@ function AccountSectionRoute() {
   const google = useGoogleSignIn({
     callbackURL: DELETE_REAUTH_RETURN,
     errorCallbackURL: DELETE_REAUTH_RETURN,
-    returnedError: undefined,
-    leave: (url) => {
-      globalThis.location.assign(url);
-    },
-  });
-  // The same for Create token's proof (design 346): back to API tokens,
-  // with the create sheet open again.
-  const tokenGoogle = useGoogleSignIn({
-    callbackURL: TOKEN_REAUTH_RETURN,
-    errorCallbackURL: TOKEN_REAUTH_RETURN,
     returnedError: undefined,
     leave: (url) => {
       globalThis.location.assign(url);
@@ -217,8 +206,6 @@ function AccountSectionRoute() {
         isBehindOnTerms={page.isBehindOnTerms}
         create={createApiTokenFn}
         revoke={revokeApiTokenFn}
-        reauth={<GoogleButton google={tokenGoogle} />}
-        isReturningFromGoogle={search.creating === true}
         revokeAsked={search.revoke}
         onChanged={() => router.invalidate()}
       />

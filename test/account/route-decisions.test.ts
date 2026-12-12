@@ -21,7 +21,6 @@ import {
   deskAccessSearch,
   DELETE_REAUTH_RETURN,
   doesReadTokens,
-  TOKEN_REAUTH_RETURN,
   EMAIL_LINK_LANDINGS,
   gateOnHandle,
   homeIfNothingToSay,
@@ -414,19 +413,10 @@ describe("accountSectionSearch and the way back from Google (ACC-9)", () => {
     expect(DELETE_REAUTH_RETURN).toBe("/account/sign-in?deleting=1");
   });
 
-  it("is creating only on the way back from Create token's sign-in (design 346)", () => {
-    expect(accountSectionSearch.parse({ creating: "1" })).toStrictEqual({
-      creating: true,
-    });
-    expect(accountSectionSearch.parse({ creating: true }).creating).toBe(true);
-    for (const creating of [false, "0", "yes", undefined]) {
-      expect(accountSectionSearch.parse({ creating }).creating).toBeUndefined();
-    }
-    // Neither flag stands for the other.
+  it("drops a creating flag: Create token asks no Google sign-in (owner, 2026-12-11)", () => {
     expect(
-      accountSectionSearch.parse({ creating: 1 }).deleting,
-    ).toBeUndefined();
-    expect(TOKEN_REAUTH_RETURN).toBe("/account/tokens?creating=1");
+      Object.hasOwn(accountSectionSearch.parse({ creating: "1" }), "creating"),
+    ).toBe(false);
   });
 
   it("carries the token a link asks to revoke, and drops anything else", () => {

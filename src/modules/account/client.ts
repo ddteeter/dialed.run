@@ -10,7 +10,6 @@ export {
   ACCOUNT_SECTION_TITLES,
   accessConfirmSearch,
   DELETE_REAUTH_RETURN,
-  TOKEN_REAUTH_RETURN,
   accountSectionOrNotFound,
   accountSectionSearch,
   checkEmailSearch,

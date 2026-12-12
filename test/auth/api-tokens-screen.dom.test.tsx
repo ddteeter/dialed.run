@@ -95,8 +95,6 @@ async function page(over: Partial<ApiTokensProps> = {}) {
     isBehindOnTerms: false,
     create,
     revoke,
-    reauth: <button type="button">Continue with Google</button>,
-    isReturningFromGoogle: false,
     revokeAsked: undefined,
     onChanged,
     ...over,
@@ -131,12 +129,9 @@ async function openCreate(user: ReturnType<typeof userEvent.setup>) {
 async function fillAndCreate(
   user: ReturnType<typeof userEvent.setup>,
   sheet: HTMLElement,
-  password = "pw-1",
 ) {
   await user.type(within(sheet).getByLabelText("Name"), "Home sheet");
-  if (password !== "") {
-    await user.type(within(sheet).getByLabelText("Your password"), password);
-  }
+  await user.type(within(sheet).getByLabelText("Your password"), "pw-1");
   await user.click(within(sheet).getByRole("button", { name: "Create token" }));
 }
 
@@ -232,6 +227,31 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
       "text-muted",
     );
     expect(screen.queryByRole("button", { name: "Create a token" })).toBeNull();
+  });
+
+  it("for an account with no password, says it can't make one yet, in place of Create", async () => {
+    await page({ tokens: [token()], hasPassword: false });
+    const line = screen.getByText(
+      "Accounts that sign in with Google can’t make a token yet. We’re working on it.",
+    );
+    expect(line).toHaveClass("text-small", "text-muted");
+    expect(screen.queryByRole("button", { name: "Create a token" })).toBeNull();
+    // Its tokens still list, and Revoke still works.
+    expect(
+      screen.getByRole("button", { name: "Revoke biglongrun build" }),
+    ).toBeVisible();
+  });
+
+  it("with no password, behind on the terms or at the cap, says only that it can't make one yet", async () => {
+    const tokens = Array.from({ length: 10 }, (_, index) =>
+      token({ id: `01T${String(index)}` }),
+    );
+    await page({ tokens, isBehindOnTerms: true, hasPassword: false });
+    expect(screen.getByText(CREATE_WORDS.noPassword)).toBeVisible();
+    expect(
+      screen.queryByText(TOKENS_WORDS.behindOnTerms, { exact: false }),
+    ).toBeNull();
+    expect(screen.queryByText(CREATE_WORDS.heldMax)).toBeNull();
   });
 
   it("offers Create at nine", async () => {
@@ -346,11 +366,10 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     expect(screen.queryByRole("dialog", { name: "Create a token" })).toBeNull();
   });
 
-  it("sends no day when the date is left empty, and nothing for an account with no password", async () => {
-    const { user, create } = await page({ hasPassword: false });
+  it("sends no day when the date is left empty", async () => {
+    const { user, create } = await page();
     const sheet = await openCreate(user);
-    expect(within(sheet).queryByLabelText("Your password")).toBeNull();
-    await fillAndCreate(user, sheet, "");
+    await fillAndCreate(user, sheet);
     await waitFor(() => {
       expect(create).toHaveBeenCalledOnce();
     });
@@ -358,6 +377,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
       name: "Home sheet",
       scope: "everything",
       expiresOn: undefined,
+      currentPassword: "pw-1",
       idempotencyKey: expect.any(String) as string,
     });
   });
@@ -405,31 +425,13 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     expect(await within(sheet).findAllByText(words)).not.toHaveLength(0);
   });
 
-  it("asks a Google account to sign in again, with the button", async () => {
-    const { user, create } = await page({ hasPassword: false });
-    create.mockResolvedValueOnce({ status: "reauth" });
-    const sheet = await openCreate(user);
-    expect(
-      within(sheet).queryByRole("button", { name: "Continue with Google" }),
-    ).toBeNull();
-    await fillAndCreate(user, sheet, "");
-    const group = await within(sheet).findByRole("group", {
-      name: "",
-    });
-    expect(group).toHaveAttribute("data-state", "reauth");
-    expect(group).toHaveTextContent(CREATE_WORDS.needsGoogle);
-    // A group the refusal's focus can land on, outside the Tab order, and
-    // described by its sentence.
-    expect(group).toHaveAttribute("tabindex", "-1");
-    expect(group).toHaveAccessibleDescription(CREATE_WORDS.needsGoogle);
-    expect(
-      within(group).getByRole("button", { name: "Continue with Google" }),
-    ).toBeVisible();
-  });
-
   it.each([
     [{ status: "held-max" }, CREATE_WORDS.heldMax],
     [{ status: "day-limit" }, CREATE_WORDS.dayLimit],
+    // The server's no for an account with no password, and the proof's
+    // ask for a fresh sign-in that only such an account meets.
+    [{ status: "needs-password" }, CREATE_WORDS.noPassword],
+    [{ status: "reauth" }, CREATE_WORDS.noPassword],
   ] as const)("bands %o in the sheet's own words", async (result, words) => {
     const { user, create } = await page();
     create.mockResolvedValueOnce(result);
@@ -466,9 +468,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     const onMade = vi.fn();
     render(
       <CreateTokenSheet
-        hasPassword={false}
         create={() => Promise.resolve(made)}
-        reauth={undefined}
         viewer={{ homeZone: "UTC" }}
         onMade={onMade}
         onClose={vi.fn()}
@@ -478,18 +478,11 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     const sheet = screen.getByRole("dialog", { name: "Create a token" });
     const status = formOf(sheet).querySelector(":scope > [role='status']");
     expect(status).toBeEmptyDOMElement();
-    await fillAndCreate(user, sheet, "");
+    await fillAndCreate(user, sheet);
     await waitFor(() => {
       expect(onMade).toHaveBeenCalledWith(made);
     });
     expect(status?.textContent).toBe("Token made.");
-  });
-
-  it("opens Create again on the way back from Google", async () => {
-    await page({ hasPassword: false, isReturningFromGoogle: true });
-    expect(
-      screen.getByRole("dialog", { name: "Create a token" }),
-    ).toBeInTheDocument();
   });
 });
 

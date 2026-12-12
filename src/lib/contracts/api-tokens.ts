@@ -107,7 +107,7 @@ export function apiTokenIdInput() {
  * Create's sheet, before the press's key: an empty date field is no
  * expiry. An account with no password sends none.
  */
-export function apiTokenForm() {
+function apiTokenForm() {
   return apiTokenCreateInput()
     .omit({ idempotencyKey: true })
     .extend({
