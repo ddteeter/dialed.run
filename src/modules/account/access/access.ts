@@ -236,9 +236,22 @@ function keptAsk(db: Db, ask: NewAsk) {
 }
 
 /**
+ * What an ask past its address's limit keeps in place of its token's
+ * hash: not hex, so no token hashes to it and the ask can never be
+ * confirmed. Unique by the ask's id, as the column requires.
+ */
+function unsentHash(askId: string): string {
+  return `unsent:${askId}`;
+}
+
+/**
  * `isAskKept`, on a real deployment: the address's count follows the
- * insert in its batch, and the ask is deleted again where that count
- * refused it, so an ask past the limit is never kept.
+ * insert in its batch, and where that count refused the ask, the ask is
+ * kept only as a marker. Its note and region go, and its token's hash is
+ * one no token has, so it sends nothing, confirms nothing and counts
+ * toward nothing. It stays for its retry, which finds it as a repeat and
+ * answers as a kept ask's retry does, and the daily sweep and the
+ * address's purge take it as they take any ask.
  */
 async function isCountedAskKept(
   db: Db,
@@ -246,15 +259,20 @@ async function isCountedAskKept(
   now: number,
 ): Promise<boolean> {
   const refused = not(limitAllowed("access-confirm-to", ask.email));
-  // batch-unguarded -- it deletes only an ask the count before it
-  // refused, and an allowed ask is meant to stay
-  const unkept = db
-    .delete(accessAsks)
+  // batch-unguarded -- it marks only an ask the count before it
+  // refused, and an allowed ask is meant to stay as it is
+  const unsent = db
+    .update(accessAsks)
+    .set({
+      note: sql`NULL`,
+      blockedRegion: sql`NULL`,
+      tokenHash: unsentHash(ask.id),
+    })
     .where(and(eq(accessAsks.id, ask.id), refused));
   const result = await runGuarded(db, [
     ...keptAsk(db, ask),
     countLimit(db, "access-confirm-to", ask.email, now),
-    unkept,
+    unsent,
   ]);
   return (
     result.ok && limitClaimOf("access-confirm-to", result.results[2]).isAllowed

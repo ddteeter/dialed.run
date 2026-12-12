@@ -1118,6 +1118,27 @@ function confirmAt(token: string, now: number, isLimited = false) {
 }
 
 /**
+One ask from Au5's form on a real deployment, under the form's key.
+*/
+function limitedAsk(key: string) {
+  return {
+    email: "sam@x.test",
+    note: "Hi.",
+    attempt: ATTEMPT,
+    isLimited: true,
+    blockedRegion: "MS" as const,
+    idempotencyKey: key,
+  };
+}
+
+/**
+Whether a stored token hash is one a token could have: SHA-256, in hex.
+*/
+function isHash(tokenHash: string): boolean {
+  return /^[\da-f]{64}$/u.test(tokenHash);
+}
+
+/**
 The address's confirm links counted so far.
 */
 async function linksCounted(): Promise<number | undefined> {
@@ -1302,7 +1323,7 @@ describe("requestAccess (Au5)", () => {
     expect(await ask(99, "2001:db8:1:3::1")).toStrictEqual({ status: "sent" });
   });
 
-  it("sends one address three links a day on a real deployment, whoever asks, and answers the same past them, keeping and sending nothing", async () => {
+  it("sends one address three links a day on a real deployment, whoever asks, and answers the same past them, keeping only a marker and sending nothing", async () => {
     const asking = askMail();
     const ask = (n: number, now: number) =>
       askAs(
@@ -1320,22 +1341,63 @@ describe("requestAccess (Au5)", () => {
     expect(asking.mail.sent).toHaveLength(3);
     const notes = async () => {
       const rows = await db
-        .select({ note: accessAsks.note })
+        .select({ note: accessAsks.note, tokenHash: accessAsks.tokenHash })
         .from(accessAsks)
         .orderBy(accessAsks.createdAt, accessAsks.note);
-      return rows.map((row) => row.note);
+      return rows.map((row) => (isHash(row.tokenHash) ? row.note : "marker"));
     };
-    expect(await notes()).toStrictEqual(["Ask 1.", "Ask 2.", "Ask 3."]);
+    // The fourth keeps no note: a marker sorts first, by its empty note.
+    expect(await notes()).toStrictEqual([
+      "marker",
+      "Ask 1.",
+      "Ask 2.",
+      "Ask 3.",
+    ]);
     // Asks spend the address's links, never its confirmed asks.
     expect(await countedKeys(db)).not.toContain("access-to:sam@x.test");
     expect(await ask(5, 1000 + 86_400)).toStrictEqual({ status: "sent" });
     expect(asking.mail.sent).toHaveLength(4);
     expect(await notes()).toStrictEqual([
+      "marker",
       "Ask 1.",
       "Ask 2.",
       "Ask 3.",
       "Ask 5.",
     ]);
+  });
+
+  it("answers a retry of an ask past the address's links as it answers a retry of a kept one", async () => {
+    const asking = askMail();
+    const keys = [newUlid(), newUlid(), newUlid(), newUlid()];
+    for (const key of keys) {
+      await requestAccess(
+        db,
+        limitedAsk(key),
+        verifyAs(true).verify,
+        asking.sending,
+        1000,
+      );
+    }
+    await asking.settled();
+    // Each retry's token is spent: Turnstile would refuse any that got to it.
+    const { seen, verify } = verifyAs(false);
+    const retry = (key: string) =>
+      requestAccess(db, limitedAsk(key), verify, asking.sending, 1001);
+    const kept = await retry(keys[2] ?? "");
+    const unsent = await retry(keys[3] ?? "");
+    expect(kept).toStrictEqual({ status: "sent" });
+    expect(JSON.stringify(unsent)).toBe(JSON.stringify(kept));
+    expect(seen).toStrictEqual([]);
+    expect(asking.mail.sent).toHaveLength(3);
+    const [marker] = await db
+      .select()
+      .from(accessAsks)
+      .where(eq(accessAsks.idempotencyKey, keys[3] ?? ""));
+    expect(marker?.note).toBeNull();
+    expect(marker?.blockedRegion).toBeNull();
+    expect(marker?.confirmedAt).toBeNull();
+    expect(marker?.createdAt).toBe(1000);
+    expect(isHash(marker?.tokenHash ?? "")).toBe(false);
   });
 
   it("does not limit where the deployment does not", async () => {
@@ -1448,7 +1510,7 @@ describe("requestAccess (Au5)", () => {
     expect(asking.mail.sent).toHaveLength(2);
   });
 
-  it("keeps no ask past the address's links, so the same request the next day is kept and sent", async () => {
+  it("keeps an ask past the address's links as a marker: its key sends nothing the next day, and a fresh form's ask is kept and sent", async () => {
     const asking = askMail();
     const ask = (n: number, now: number, idempotencyKey = newUlid()) =>
       askAs(
@@ -1464,9 +1526,14 @@ describe("requestAccess (Au5)", () => {
     for (const n of [1, 2, 3]) await ask(n, 1000);
     const key = newUlid();
     expect(await ask(4, 1000, key)).toStrictEqual({ status: "sent" });
-    expect(await db.select().from(accessAsks)).toHaveLength(3);
-    expect(await ask(4, 1000 + 86_400, key)).toStrictEqual({ status: "sent" });
     expect(await db.select().from(accessAsks)).toHaveLength(4);
+    expect(asking.mail.sent).toHaveLength(3);
+    // The same form, its answer lost, sent again the next day (owner,
+    // 2026-12-12: answered as any retry is, and the reload sends one).
+    expect(await ask(4, 1000 + 86_400, key)).toStrictEqual({ status: "sent" });
+    expect(asking.mail.sent).toHaveLength(3);
+    expect(await ask(5, 1000 + 86_400)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(5);
     expect(asking.mail.sent).toHaveLength(4);
   });
 
