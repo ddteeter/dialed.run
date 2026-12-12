@@ -43,7 +43,7 @@ async function file(
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: options.ip ?? "203.0.113.9",
       posture: LIMITS_OFF,
     },

@@ -529,6 +529,7 @@ model {
   cf.app.safety.screening -[imports]-> cf.app.safety.review
   cf.app.safety.screening -[imports]-> cf.app.safety.rules
   cf.app.safety.takedowns -[imports]-> cf.app.email
+  cf.app.safety.takedowns -[imports]-> cf.app.ops.edge
   cf.app.safety.takedowns -[imports]-> cf.app.ops.limits
   cf.app.safety.takedowns -[imports]-> cf.app.ops.outbox
   cf.app.safety.takedowns -[imports]-> cf.app.safety.limits

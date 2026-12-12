@@ -58,6 +58,7 @@ import type { PurgeTags } from "../../../lib/cache-tags";
 import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
+import { isCheckableToken } from "../../ops/edge";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
@@ -138,13 +139,15 @@ export type TakedownRequestResult =
  * visitor's address the limit counts, and whether this deployment limits
  * at all (a real https one does, as Au5's request does).
  */
-export interface TakedownRequestInput<Attempt> extends TakedownRequestValues {
+export interface TakedownRequestInput<
+  Attempt extends CheckableAttempt,
+> extends TakedownRequestValues {
   readonly attempt: Attempt;
   readonly remoteIp: string | undefined;
   readonly posture: LimitsPosture;
 }
 
-export interface TakedownRequestDeps<Attempt> {
+export interface TakedownRequestDeps<Attempt extends CheckableAttempt> {
   readonly verify: (attempt: Attempt) => Promise<{ readonly ok: boolean }>;
   readonly oweWhere: OweEmailWhere;
   /**
@@ -159,8 +162,17 @@ export interface TakedownRequestDeps<Attempt> {
 }
 
 /**
- * File a request: the visitor's count, then Turnstile, then the
- * requester's count, then one batch of the row, one alert per operator
+What a request's attempt must carry: the token Turnstile is asked about.
+*/
+interface CheckableAttempt {
+  readonly token: string | undefined;
+}
+
+/**
+ * File a request: a token Turnstile could accept, checked here and
+ * refused as Turnstile would refuse it (a form sent before its widget
+ * loaded spends nothing), then the visitor's count, then Turnstile, then
+ * the requester's count, then one batch of the row, one alert per operator
  * and the requester's receipt — so a request is never recorded without
  * the emails that make its 48 hours someone's job (law 8c). Past the
  * visitor's count, Turnstile is never asked; the requester's count waits
@@ -184,7 +196,7 @@ export interface TakedownRequestDeps<Attempt> {
  * whose batch then fails costs the visitor one of their hourly sends and
  * nothing else.
  */
-export async function fileTakedownRequest<Attempt>(
+export async function fileTakedownRequest<Attempt extends CheckableAttempt>(
   db: PrimaryCoreDb,
   input: TakedownRequestInput<Attempt>,
   deps: TakedownRequestDeps<Attempt>,
@@ -200,6 +212,7 @@ export async function fileTakedownRequest<Attempt>(
     ),
   );
   if (earlier !== undefined) return { status: "received" };
+  if (!isCheckableToken(input.attempt.token)) return { status: "refused" };
   const visitorUntil = await visitorCount(db, input, now);
   if (visitorUntil !== undefined) {
     return { status: "limited", until: visitorUntil };

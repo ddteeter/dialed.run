@@ -44,7 +44,7 @@ function request(overrides: Record<string, unknown> = {}) {
     description: "",
     isAttested: true as const,
     idempotencyKey: newUlid(),
-    attempt: "token",
+    attempt: { token: "token" },
     remoteIp: "203.0.113.9",
     posture: LIMITS_OFF,
     ...overrides,
@@ -355,7 +355,7 @@ describe("the limit, on a real deployment", () => {
   it("spends none of the address's receipts on a request Turnstile refuses", async () => {
     const refused = await fileTakedownRequest(
       core(),
-      request({ posture: LIMITS_ON }),
+      request({ posture: LIMITS_ON, attempt: { token: "not-turnstile's" } }),
       { ...deps, verify: () => Promise.resolve({ ok: false }) },
       NOW,
     );
@@ -366,6 +366,39 @@ describe("the limit, on a real deployment", () => {
     expect(limits).toStrictEqual([
       { kind: "takedown", subject: "203.0.113.9" },
     ]);
+  });
+
+  describe("a request with no token Turnstile could check", () => {
+    it.each([
+      ["no token", undefined],
+      ["an empty one", ""],
+    ])(
+      "with %s, is refused as Turnstile refuses, counting nothing and asking nothing",
+      async (_, token) => {
+        const verify = vi.fn(pass);
+        const refused = await fileTakedownRequest(
+          core(),
+          request({ posture: LIMITS_ON, attempt: { token } }),
+          { ...deps, verify },
+          NOW,
+        );
+        expect(refused).toStrictEqual({ status: "refused" });
+        expect(verify).not.toHaveBeenCalled();
+        expect(await core().select().from(rateLimits)).toStrictEqual([]);
+        expect(await rows()).toStrictEqual([]);
+      },
+    );
+
+    it("is still the first request when it repeats one that was filed", async () => {
+      const key = newUlid();
+      await fileLimited({ idempotencyKey: key });
+      expect(
+        await fileLimited({
+          idempotencyKey: key,
+          attempt: { token: undefined },
+        }),
+      ).toStrictEqual({ status: "received" });
+    });
   });
 
   it("counts by visitor address, and an unknown one as one visitor", async () => {

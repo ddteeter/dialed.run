@@ -310,7 +310,7 @@ async function file(location: string): Promise<string> {
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: undefined,
       posture: LIMITS_OFF,
     },

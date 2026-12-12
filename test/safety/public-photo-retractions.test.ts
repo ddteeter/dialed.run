@@ -174,7 +174,7 @@ function requestRemoval(
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: "203.0.113.9",
       posture: LIMITS_OFF,
     },
