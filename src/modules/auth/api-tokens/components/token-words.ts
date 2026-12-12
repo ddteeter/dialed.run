@@ -39,7 +39,31 @@ export function liveTokenCount(
   tokens: readonly ApiTokenView[],
   now: number,
 ): number {
-  return tokens.filter((token) => !hasExpired(token, now)).length;
+  return liveTokens(tokens, now).length;
+}
+
+/**
+ * The tokens that still work, in the list's order: what the recovery
+ * lists name (Round 70 #411.8).
+ */
+export function liveTokens(
+  tokens: readonly ApiTokenView[],
+  now: number,
+): readonly ApiTokenView[] {
+  return tokens.filter((token) => !hasExpired(token, now));
+}
+
+/**
+The day a token was last used, as a row says it; none for one never used.
+*/
+export function usedDay(
+  token: ApiTokenView,
+  zone: string | undefined,
+  now: number,
+): string | undefined {
+  return token.lastUsedAt === undefined
+    ? undefined
+    : tokenDay(token.lastUsedAt, zone, now);
 }
 
 /**
@@ -66,10 +90,7 @@ export function rowFacts(
   zone: string | undefined,
   now: number,
 ): { readonly made: readonly string[]; readonly expiry?: string } {
-  const used =
-    token.lastUsedAt === undefined
-      ? "Used never"
-      : `Used ${tokenDay(token.lastUsedAt, zone, now)}`;
+  const used = `Used ${usedDay(token, zone, now) ?? "never"}`;
   const made = [`Made ${tokenDay(token.createdAt, zone, now)}`, used];
   const expiry = expiryWords(token, zone, now);
   return expiry === undefined ? { made } : { made, expiry };

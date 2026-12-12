@@ -12,6 +12,18 @@ import { ResetLinkExpired } from "../credentials";
 const LINK_CLASS = `target ${INK_PILL} no-underline`;
 
 /**
+ * Design 346's line on the done screen: a reset signs every session out
+ * but revokes no read token, and the page, signed out, cannot list them
+ * (the reset email does). A placeholder until Design's words (#1655;
+ * owner, 2026-12-11), shown to every runner, since the page cannot tell
+ * whether they made one. Its link opens API tokens through log-in.
+ */
+export const RESET_TOKENS_WORDS = {
+  before: "Any read tokens you made still work. Revoke ones you don’t know in ",
+  link: "Settings › Account › API tokens",
+} as const;
+
+/**
 The run-out panel: a link with no token, or one the server refused.
 */
 function RunOut(): JSX.Element {
@@ -88,6 +100,18 @@ function ResetForm({
           <FormStatus>{form.status}</FormStatus>
           <p className="m-0 text-lead">
             Log in with it. Every other device was signed out.
+          </p>
+          <p className="m-0 text-small text-quiet">
+            {RESET_TOKENS_WORDS.before}
+            <Link
+              data-target="inline"
+              to="/auth/login"
+              search={{ redirect: "/account/tokens" }}
+              className="font-semibold text-ink underline underline-offset-4"
+            >
+              {RESET_TOKENS_WORDS.link}
+            </Link>
+            .
           </p>
           <Link to="/auth/login" className={LINK_CLASS}>
             Log in

@@ -19,6 +19,7 @@ export {
   gateOnHandle,
   homeIfNothingToSay,
   leavingSearch,
+  doesReadTokens,
   startOverIfNoAddress,
   termsPromptSearch,
   tokenSearch,

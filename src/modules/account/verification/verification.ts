@@ -18,6 +18,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { session, user, verification } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
+import type { StillWorkingToken } from "../../../lib/contracts/email";
 import { address } from "../../../lib/contracts/email-kinds";
 import { newUlid } from "../../../lib/ids";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
@@ -217,10 +218,35 @@ export interface AuthMail {
   readonly resetPassword: (account: Account, token: string) => Promise<void>;
 }
 
+/**
+ * The runner's read tokens that still work, for the reset email's list
+ * (design 346): auth's read, handed in by the auth instance, so
+ * `account` imports nothing of auth's.
+ */
+export type StillWorkingRead = (userId: string) => Promise<StillWorkingToken[]>;
+
+/**
+ * The tokens a reset email lists. A read that fails is reported and the
+ * email goes without the list: the reset is what was asked for (law 5).
+ */
+async function tokensOrNone(
+  stillWorking: StillWorkingRead,
+  userId: string,
+  report: Report,
+): Promise<StillWorkingToken[]> {
+  try {
+    return await stillWorking(userId);
+  } catch (error) {
+    report(error, { surface: "reset-password-tokens", userId });
+    return [];
+  }
+}
+
 export function authMail(
   db: Db,
   deps: () => EmailDeps,
   report: Report,
+  stillWorking: StillWorkingRead,
 ): AuthMail {
   async function quietly(
     surface: string,
@@ -262,6 +288,7 @@ export function authMail(
         const claim = await claimEmailSend(db, "reset", account.email);
         if (!claim.isAllowed) return;
         const mail = deps();
+        const tokens = await tokensOrNone(stillWorking, account.id, report);
         await deliverEmail(
           db,
           {
@@ -269,6 +296,7 @@ export function authMail(
             template: {
               kind: "reset_password",
               url: `${mail.origin}/account/reset?${new URLSearchParams({ token }).toString()}`,
+              tokens,
             },
           },
           mail,

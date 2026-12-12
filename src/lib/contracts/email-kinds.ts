@@ -19,7 +19,11 @@
  */
 import { z } from "zod";
 
-import { API_TOKEN_NAME_MAX, apiTokenScopes } from "./api-tokens";
+import {
+  API_TOKEN_NAME_MAX,
+  API_TOKENS_HELD_MAX,
+  apiTokenScopes,
+} from "./api-tokens";
 import { communityRuleSchema } from "./community-rules";
 import { exportTokenSchema } from "./data-export";
 import { EMAIL_MAX_LENGTH } from "./garments";
@@ -71,8 +75,27 @@ export function existingAccount() {
 /**
 ACC-4: the link that sets a new password. Sent now, like `verify_email`.
 */
+/**
+ * A token the reset email names as still working (design 346; Round 70
+ * #411.8): a reset revokes none. The day it was last used is said on the
+ * runner's clock, "Oct 2"; none for one never used.
+ */
+function stillWorkingToken() {
+  const name = z.string().min(1).max(API_TOKEN_NAME_MAX);
+  return z.strictObject({
+    tokenId: z.string().min(1).max(26),
+    name,
+    scope: z.enum(apiTokenScopes),
+    usedOn: z.string().min(1).max(20).optional(),
+  });
+}
+
 export function resetPassword() {
-  return emailKind("reset_password", { url: link() });
+  const tokens = z.array(stillWorkingToken()).max(API_TOKENS_HELD_MAX);
+  return emailKind("reset_password", {
+    url: link(),
+    tokens: tokens.optional(),
+  });
 }
 
 /**

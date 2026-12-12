@@ -126,3 +126,29 @@ export function apiTokenFormWithPassword() {
     currentPassword: accountDeletionSchema().shape.currentPassword,
   });
 }
+
+/**
+ * The recovery lists' words (Round 70 #411.8; owner, 2026-12-06): after
+ * Change password, beside Sign out everywhere, and in the reset email,
+ * which adds `emailAfter`. A password change revokes no token, so these
+ * say which still read the runner's runs.
+ */
+export const RECOVERY_WORDS = {
+  heading: "Tokens that still work",
+  lead: "These keep reading your runs. Revoke any you don’t know.",
+  emailAfter: "Revoke them in Settings › Account › API tokens.",
+} as const;
+
+/**
+ * A token as a recovery list names it: its name, what it reads, and when
+ * it was last used. "BigLongRun build · Shared and public only · used
+ * Oct 2", or "· used never".
+ */
+export function recoveryRowWords(
+  name: string,
+  scope: ApiTokenScope,
+  usedOn: string | undefined,
+): string {
+  const used = usedOn === undefined ? "used never" : `used ${usedOn}`;
+  return `${name} · ${API_TOKEN_SCOPE_WORDS[scope].label} · ${used}`;
+}

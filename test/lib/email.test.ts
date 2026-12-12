@@ -7,7 +7,10 @@ import {
   notificationSettingsSchema,
   preferenceFor,
 } from "../../src/lib/contracts/email";
-import { API_TOKEN_NAME_MAX } from "../../src/lib/contracts/api-tokens";
+import {
+  API_TOKEN_NAME_MAX,
+  API_TOKENS_HELD_MAX,
+} from "../../src/lib/contracts/api-tokens";
 import { EMAIL_MAX_LENGTH } from "../../src/lib/contracts/garments";
 
 /**
@@ -280,6 +283,71 @@ describe("api_token_created (design 346)", () => {
         emailTemplateSchema().safeParse(payload).success,
         JSON.stringify(payload),
       ).toBe(false);
+    }
+  });
+});
+
+/**
+A reset email naming `tokens` as still working.
+*/
+function reset(tokens: unknown) {
+  return {
+    kind: "reset_password",
+    url: "https://dialed.test/account/reset?token=t",
+    tokens,
+  };
+}
+
+describe("reset_password's tokens (design 346)", () => {
+  const working = {
+    tokenId: "01J0ABCDEFGHJKMNPQRSTVWXYZ",
+    name: "Build script",
+    scope: "everything",
+    usedOn: "Oct 2",
+  };
+
+  it("parses back to exactly itself, a token with or without a last use", () => {
+    const unused = {
+      tokenId: working.tokenId,
+      name: working.name,
+      scope: working.scope,
+    };
+    const sent = reset([working, unused]);
+    expect(emailTemplateSchema().safeParse(sent)).toStrictEqual({
+      success: true,
+      data: sent,
+    });
+  });
+
+  it("holds the list to the tokens one runner may hold, and each field to its bounds", () => {
+    const most = Array.from({ length: API_TOKENS_HELD_MAX }, () => working);
+    expect(emailTemplateSchema().safeParse(reset(most)).success).toBe(true);
+    expect(
+      emailTemplateSchema().safeParse(reset([...most, working])).success,
+    ).toBe(false);
+    for (const token of [
+      { ...working, tokenId: "" },
+      { ...working, tokenId: "x".repeat(27) },
+      { ...working, name: "" },
+      { ...working, name: "n".repeat(API_TOKEN_NAME_MAX + 1) },
+      { ...working, scope: "public" },
+      { ...working, usedOn: "" },
+      { ...working, usedOn: "u".repeat(21) },
+      { ...working, value: "drn_x" },
+    ]) {
+      expect(
+        emailTemplateSchema().safeParse(reset([token])).success,
+        JSON.stringify(token),
+      ).toBe(false);
+    }
+    for (const token of [
+      { ...working, tokenId: "x".repeat(26) },
+      { ...working, usedOn: "u".repeat(20) },
+    ]) {
+      expect(
+        emailTemplateSchema().safeParse(reset([token])).success,
+        JSON.stringify(token),
+      ).toBe(true);
     }
   });
 });

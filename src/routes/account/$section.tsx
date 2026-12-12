@@ -27,9 +27,11 @@ import {
   TOKEN_REAUTH_RETURN,
   accountSectionOrNotFound,
   accountSectionSearch,
+  doesReadTokens,
 } from "../../modules/account/client";
 import { ApiTokens } from "../../modules/auth/api-tokens/components/ApiTokens";
 import { liveTokenCount } from "../../modules/auth/api-tokens/components/token-words";
+import { TokensStillWorking } from "../../modules/auth/api-tokens/components/TokensStillWorking";
 import { signOutEverywhere } from "../../modules/auth/client";
 import { ChangePassword } from "../../modules/auth/components/ChangePassword";
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
@@ -73,11 +75,10 @@ export const Route = createFileRoute("/account/$section")({
       section,
       page: await accountPageQuery(),
       bell: await bellStateFn(),
-      // Read only where they show: the Account row's count, and the list.
-      tokens:
-        section === "sign-in" || section === "tokens"
-          ? await apiTokensQuery()
-          : [],
+      // Read only where they show: the Account row's count and the list
+      // beside Sign out everywhere, API tokens, and the list Change
+      // password shows once done (design 346).
+      tokens: doesReadTokens(section) ? await apiTokensQuery() : [],
     };
   },
   component: AccountSectionRoute,
@@ -109,17 +110,31 @@ function AccountSectionRoute() {
     },
   });
 
+  // The tokens that still work, read with the page: Sign out everywhere
+  // signs the runner out at once, so its list is read before the press.
+  const now = nowSeconds();
+  const stillWorking = (level: "h2" | "h3") => (
+    <TokensStillWorking
+      tokens={tokens}
+      zone={page.account.viewer.homeZone}
+      now={now}
+      level={level}
+    />
+  );
   // The three U1 keeps live while the runner is behind on the terms, so
   // both pages get the same ones.
   const signOutEverywhereButton = (
-    <SignOutButton
-      isEverywhere
-      signOut={async () => {
-        await signOutEverywhere();
-        await router.invalidate();
-        await navigate({ to: "/" });
-      }}
-    />
+    <>
+      <SignOutButton
+        isEverywhere
+        signOut={async () => {
+          await signOutEverywhere();
+          await router.invalidate();
+          await navigate({ to: "/" });
+        }}
+      />
+      {stillWorking("h3")}
+    </>
   );
   const exportRow = (
     <ExportRow
@@ -167,7 +182,7 @@ function AccountSectionRoute() {
         <AccountIndex
           account={page.account}
           username={page.username}
-          liveTokens={liveTokenCount(tokens, nowSeconds())}
+          liveTokens={liveTokenCount(tokens, now)}
           confirmBand={
             <ConfirmEmailBand
               account={page.account}
@@ -191,6 +206,7 @@ function AccountSectionRoute() {
       <ChangePassword
         change={changeCredentialFn}
         viewer={page.account.viewer}
+        afterChange={stillWorking("h2")}
       />
     ),
     tokens: (

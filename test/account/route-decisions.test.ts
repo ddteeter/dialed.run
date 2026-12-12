@@ -20,6 +20,7 @@ import {
   accountSectionSearch,
   deskAccessSearch,
   DELETE_REAUTH_RETURN,
+  doesReadTokens,
   TOKEN_REAUTH_RETURN,
   EMAIL_LINK_LANDINGS,
   gateOnHandle,
@@ -710,6 +711,14 @@ describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
       notifications: "settings",
       tokens: "account",
     });
+    // Design 346: the pages that show read tokens read them. Account for
+    // its row and the list by Sign out everywhere, API tokens, and
+    // Password for the list it shows once changed.
+    expect(
+      ["sign-in", "email", "password", "notifications", "tokens"].map(
+        (section) => doesReadTokens(accountSectionOrNotFound(section)),
+      ),
+    ).toStrictEqual([true, false, true, false, true]);
     let thrown: unknown;
     try {
       accountSectionOrNotFound("export");

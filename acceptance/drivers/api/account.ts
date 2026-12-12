@@ -26,6 +26,7 @@ import { createInviteCode } from "../../../src/modules/account/access/invites";
 import { claimUsername } from "../../../src/modules/account/handles/username";
 import { authMail } from "../../../src/modules/account/verification";
 import { confirmEmail } from "../../../src/modules/account/verification/verification";
+import { stillWorkingTokens } from "../../../src/modules/auth/api-tokens";
 import { createAuth } from "../../../src/modules/auth/create-auth";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 
@@ -97,6 +98,7 @@ export async function signUp(): Promise<Account> {
         secret: undefined,
       }),
       failLoudly,
+      (userId) => stillWorkingTokens(db, userId),
     ),
     access: accessGate(db, () => Promise.resolve({ ok: true })),
   });

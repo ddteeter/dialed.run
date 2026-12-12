@@ -9,7 +9,7 @@ import { Preview } from "@react-email/preview";
 import { Text } from "@react-email/text";
 import type { CSSProperties, JSX } from "react";
 
-import type { EmailContent } from "./content";
+import type { EmailContent, EmailLinkList } from "./content";
 import { EMAIL_PALETTE } from "./palette";
 
 /**
@@ -80,6 +80,25 @@ const FOOT_STYLE: CSSProperties = {
   margin: "24px 0 0",
 };
 
+/**
+ * A link list's heading: the body's size, set in its weight, after the
+ * foot's quiet line.
+ */
+const LIST_HEADING_STYLE: CSSProperties = {
+  fontSize: "16px",
+  fontWeight: 600,
+  lineHeight: "24px",
+  margin: "24px 0 8px",
+};
+
+/**
+A link in a list, underlined in the body's ink.
+*/
+const LIST_LINK_STYLE: CSSProperties = {
+  color: EMAIL_PALETTE.ink,
+  textDecoration: "underline",
+};
+
 const RULE_STYLE: CSSProperties = {
   borderColor: EMAIL_PALETTE.hairline,
   margin: "24px 0",
@@ -100,6 +119,30 @@ const FOOTER_LINK_STYLE: CSSProperties = {
   color: EMAIL_PALETTE.quiet,
   textDecoration: "underline",
 };
+
+/**
+ * A list of links under its heading, one to a line, and the line after
+ * them: the reset email's tokens that still work.
+ */
+function LinkList({ list }: Readonly<{ list: EmailLinkList }>): JSX.Element {
+  return (
+    <>
+      <Text style={LIST_HEADING_STYLE}>{list.heading}</Text>
+      <Text style={TEXT_STYLE}>{list.lead}</Text>
+      <Text style={TEXT_STYLE}>
+        {list.links.map((link, index) => (
+          <span key={link.href}>
+            {index === 0 ? undefined : <br />}
+            <Link href={link.href} style={LIST_LINK_STYLE}>
+              {link.label}
+            </Link>
+          </span>
+        ))}
+      </Text>
+      <Text style={TEXT_STYLE}>{list.after}</Text>
+    </>
+  );
+}
 
 export function EmailLayout({
   content,
@@ -132,6 +175,9 @@ export function EmailLayout({
             </Button>
           )}
           <Text style={FOOT_STYLE}>{content.foot}</Text>
+          {content.list === undefined ? undefined : (
+            <LinkList list={content.list} />
+          )}
           <Hr style={RULE_STYLE} />
           {content.reason === undefined ? undefined : (
             <Text style={FOOTER_STYLE}>{content.reason}</Text>

@@ -9,7 +9,7 @@ import {
   rateLimits,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { API_TOKENS_HELD_MAX } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
@@ -18,6 +18,7 @@ import {
   apiTokensOf,
   createApiToken,
   revokeApiToken,
+  stillWorkingTokens,
 } from "../../src/modules/auth/api-tokens";
 import {
   createApiToken as createThroughFile,
@@ -640,5 +641,60 @@ describe("apiTokensOf and revokeApiToken", () => {
     const [theirs] = await rowsOf(other.userId);
     expect(theirs?.revokedAt).toBeNull();
     await fx.settled();
+  });
+});
+
+describe("stillWorkingTokens (the reset email's list)", () => {
+  it("names the unrevoked tokens still inside their expiry, newest first, each last used on the runner's clock", async () => {
+    const { userId } = await seedUser();
+    const other = await seedUser();
+    await homeInHonolulu(userId);
+    await holding(other.userId, 1);
+    await holding(userId, 1, NOW - 1);
+    const row = (name: string, over: Partial<typeof apiTokens.$inferInsert>) =>
+      db.insert(apiTokens).values({
+        id: newUlid(),
+        userId,
+        name,
+        tokenHash: newUlid(),
+        scope: "everything",
+        createdAt: NOW - 100,
+        ...over,
+      });
+    // 2027-01-15T08:00Z is Jan 14 in Honolulu; a day in 2026 adds its year.
+    await row("Build", {
+      scope: "shared_and_public",
+      createdAt: NOW - 10,
+      lastUsedAt: NOW,
+    });
+    await row("Blog", { createdAt: NOW - 20, lastUsedAt: 1_780_000_000 });
+    await row("Last second", { createdAt: NOW - 30, expiresAt: NOW + 1 });
+    await row("Stopped", { createdAt: NOW - 40, expiresAt: NOW });
+
+    expect(
+      await stillWorkingTokens(primaryCoreDb(), userId, NOW),
+    ).toStrictEqual([
+      expect.objectContaining({
+        name: "Build",
+        scope: "shared_and_public",
+        usedOn: "Jan 14",
+      }),
+      expect.objectContaining({ name: "Blog", usedOn: "May 28, 2026" }),
+      expect.objectContaining({ name: "Last second", scope: "everything" }),
+    ]);
+    // A token never used carries no day at all.
+    const listed = await stillWorkingTokens(primaryCoreDb(), userId, NOW);
+    expect(Object.keys(listed[2] ?? {})).toStrictEqual([
+      "tokenId",
+      "name",
+      "scope",
+    ]);
+  });
+
+  it("names none for a runner without tokens", async () => {
+    const { userId } = await seedUser();
+    expect(
+      await stillWorkingTokens(primaryCoreDb(), userId, NOW),
+    ).toStrictEqual([]);
   });
 });

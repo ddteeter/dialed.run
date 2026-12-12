@@ -386,6 +386,23 @@ export const ACCOUNT_SECTION_BACKS: Readonly<
 };
 
 /**
+ * Whether a section's page reads the runner's read tokens (design 346):
+ * Account, for its row's count and the list beside Sign out everywhere;
+ * API tokens; and Password, for the list it shows once changed.
+ */
+const READS_TOKENS: Readonly<Record<AccountSection, boolean>> = {
+  "sign-in": true,
+  email: false,
+  password: true,
+  notifications: false,
+  tokens: true,
+};
+
+export function doesReadTokens(section: AccountSection): boolean {
+  return READS_TOKENS[section];
+}
+
+/**
  * X1 for a page with nothing to show, by the same marker
  * `accountSectionOrNotFound` throws.
  */
