@@ -41,6 +41,7 @@ import {
   revokeInviteCode,
 } from "../../src/modules/account/access/invites";
 import type { InviteAnswer } from "../../src/modules/account/access/invites";
+import { forgetAnsweredRequests } from "../../src/modules/account/access/answered-requests";
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { fakeMail, ORIGIN, owedTo } from "../email/helpers";
@@ -1398,6 +1399,37 @@ describe("requestAccess (Au5)", () => {
     expect(marker?.confirmedAt).toBeNull();
     expect(marker?.createdAt).toBe(1000);
     expect(isHash(marker?.tokenHash ?? "")).toBe(false);
+  });
+
+  it("confirms a marker by no token, and lists and sweeps past it", async () => {
+    const asking = askMail();
+    const keys = [newUlid(), newUlid(), newUlid(), newUlid()];
+    for (const key of keys) {
+      await requestAccess(
+        db,
+        limitedAsk(key),
+        verifyAs(true).verify,
+        asking.sending,
+        1000,
+      );
+    }
+    await asking.settled();
+    const [marker] = await db
+      .select({ id: accessAsks.id, tokenHash: accessAsks.tokenHash })
+      .from(accessAsks)
+      .where(eq(accessAsks.idempotencyKey, keys[3] ?? ""));
+    const notFound = { status: "not_found" };
+    for (const token of [
+      marker?.tokenHash ?? "",
+      `unsent:${marker?.id ?? ""}`,
+      "0".repeat(64),
+    ]) {
+      expect(await confirmAt(token, 1001, true)).toStrictEqual(notFound);
+    }
+    const desk = await accessDesk(db);
+    expect(desk.waiting).toBe(0);
+    await forgetAnsweredRequests(db, 1000 + ACCESS_CONFIRM_S + 1);
+    expect(await db.select().from(accessAsks)).toStrictEqual([]);
   });
 
   it("does not limit where the deployment does not", async () => {

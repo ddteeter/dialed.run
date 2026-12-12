@@ -396,14 +396,18 @@ async function seedAccount(): Promise<Seeded> {
     core
       .insert(passwordAttempts)
       .values({ userId, windowStartedAt: NOW, attempts: 2 }),
-    // An ask waiting on its link under every address they are known by.
+    // An ask waiting on its link under every address they are known by,
+    // and one kept only as a marker past the address's links.
     core.insert(accessAsks).values(
-      [email, redeemedAs, movingTo(email)].map((address) => ({
-        id: newUlid(),
-        email: address.toLowerCase(),
-        tokenHash: newUlid(),
-        createdAt: NOW,
-      })),
+      [email, redeemedAs, movingTo(email), email].map((address, n) => {
+        const id = newUlid();
+        return {
+          id,
+          email: address.toLowerCase(),
+          tokenHash: n === 3 ? `unsent:${id}` : newUlid(),
+          createdAt: NOW,
+        };
+      }),
     ),
     // An access request under every address they are known by.
     core.insert(accessRequests).values(
