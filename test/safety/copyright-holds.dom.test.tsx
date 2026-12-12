@@ -395,7 +395,7 @@ describe("CopyrightHolds", () => {
     async (which, subject, label, question, yes, sentence) => {
       const act = vi
         .fn<CaseOverFn>()
-        .mockResolvedValue({ outcome: "recorded" });
+        .mockResolvedValue({ outcome: "recorded", isWaiting: false });
       renderHolds(
         { ...inCourt(), subjectType: subject },
         {
@@ -454,7 +454,9 @@ describe("CopyrightHolds", () => {
   );
 
   it("says what a settled row did above the holds still left", async () => {
-    const act = vi.fn<CaseOverFn>().mockResolvedValue({ outcome: "recorded" });
+    const act = vi
+      .fn<CaseOverFn>()
+      .mockResolvedValue({ outcome: "recorded", isWaiting: false });
     render(
       <CopyrightHolds
         holds={[inCourt(), held({ id: "01JABCDEFGHJKMNPQRSTVWXYZ1" })]}
@@ -485,6 +487,36 @@ describe("CopyrightHolds", () => {
       document.querySelectorAll("[data-part='copyright-hold']"),
     ).toHaveLength(1);
   });
+
+  it.each([
+    ["entry", "Case over. The entry is deleted once its photo's hold ends."],
+    ["photo", "Case over. The photo is deleted once its entry's hold ends."],
+  ] as const)(
+    "says a %s's delete waits on the other hold on its kit (#1604)",
+    async (subjectType, waiting) => {
+      renderHolds(held({ ...inCourt(), subjectType }), {
+        counterNotice: vi.fn<CounterFn>(),
+        courtAction: vi.fn<CourtFn>(),
+        caseOver: {
+          remove: vi
+            .fn<CaseOverFn>()
+            .mockResolvedValue({ outcome: "recorded", isWaiting: true }),
+        },
+      });
+      const user = userEvent.setup();
+
+      await user.click(
+        screen.getByRole("button", { name: "Case over: delete" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Delete it" }));
+
+      await waitFor(() => {
+        expect(part("copyright-hold")).toBeNull();
+      });
+      expect(part("holds-said")?.textContent).toBe(waiting);
+      expect(screen.getByRole("status")).toHaveTextContent(waiting);
+    },
+  );
 
   it.each([
     ["Case over: delete", "Delete it for good? It can't be put back."],

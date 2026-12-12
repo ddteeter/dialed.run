@@ -128,6 +128,9 @@ describe("retryFailedImport", () => {
       type: "import",
       importId: theirs.id,
     });
+    // The row holds the claim of the message sent for it (#1607).
+    expect(retried?.claimedBy).toBe(recorded.sent[0]?.claimId);
+    expect(retried?.claimedBy).toMatch(/^[0-9A-Z]{26}$/u);
     expect(recorded.reported).toStrictEqual([]);
   });
 
@@ -142,7 +145,11 @@ describe("retryFailedImport", () => {
     const theirs = await failedImport();
     const { deps, recorded } = importDeps(theirs.id, { sendFails: true });
     expect(await retryFailedImport(db(), theirs.id, deps)).toBe("retried");
-    expect(await importOf(theirs.id)).toMatchObject({ status: "pending" });
+    // The row keeps the claim, so a stale dead letter leaves it (#1607).
+    expect(await importOf(theirs.id)).toMatchObject({
+      status: "pending",
+      claimedBy: recorded.sent[0]?.claimId,
+    });
     expect(recorded.reported).toHaveLength(1);
     expect(recorded.reported[0]?.context).toStrictEqual({
       surface: "desk-retry-import",

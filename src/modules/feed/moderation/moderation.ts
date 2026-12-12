@@ -92,6 +92,7 @@ import {
   claimPurgeAfterCase,
   failsWhileHeld,
   isHeldRefusal,
+  keptByAnotherHold,
   LIVE_HOLD,
   purgedWrite,
   restoreDueHolds,
@@ -348,7 +349,7 @@ async function preservation(
 
 /**
  * How a take-down goes: its statements for the batch, given the audit
- * row's id, and whether the bytes stay. `undefined` for a repeat.
+ * row's id, and whether the bytes stay.
  */
 interface TakeDownPlan {
   readonly keepsBytes: boolean;
@@ -366,10 +367,9 @@ async function takeDownPlanOf(
   db: Db,
   input: ModerateInput,
   target: Target,
-): Promise<TakeDownPlan | undefined> {
+): Promise<TakeDownPlan> {
   const hold = await takeDownHoldOf(db, input, target);
-  // A repeat answers nothing, and so does a kind this does not know.
-  switch (hold?.kind) {
+  switch (hold.kind) {
     case "none": {
       return {
         keepsBytes: false,
@@ -384,7 +384,6 @@ async function takeDownPlanOf(
       return { keepsBytes: true, statements: hold.statements };
     }
   }
-  return undefined;
 }
 
 /**
@@ -505,7 +504,6 @@ export async function moderateContent(
       : "not_found";
   }
   const plan = await takeDownPlanOf(db, input, target);
-  if (plan === undefined) return "already_removed";
   const outcome = await landTakeDown(db, input, target, plan, report, () =>
     keptAfterAll(db, input, target, report),
   );
@@ -527,9 +525,7 @@ async function keptAfterAll(
   report: Report,
 ): Promise<ModerateOutcome> {
   const replanned = await takeDownPlanOf(db, input, target);
-  return replanned === undefined
-    ? "already_removed"
-    : landTakeDown(db, input, target, replanned, report, rethrow);
+  return landTakeDown(db, input, target, replanned, report, rethrow);
 }
 
 /**
@@ -542,8 +538,8 @@ function rethrow(error: unknown): never {
 /**
  * One take-down's batch: the audit row, the plan's statements, what a
  * quarantine keeps and what a Remove tells, then the bytes. A hold's
- * refusal of the delete goes to `whenHeld`; any other failure is passed
- * on (`passedOn`).
+ * refusal of the delete goes to `whenHeld`; a plan's guard that missed
+ * answers `already_removed`; any other failure is passed on (`passedOn`).
  */
 async function landTakeDown(
   db: PrimaryCoreDb,
@@ -574,7 +570,7 @@ async function landTakeDown(
     runId: target.runId,
   });
   try {
-    await commit(
+    const landed = await commit(
       db,
       [
         audit,
@@ -595,6 +591,10 @@ async function landTakeDown(
       ],
       report,
     );
+    // A guard in the plan missed (#1605, #1606): the subject went, or
+    // another take-down recorded it, between the read and this batch, so
+    // nothing was written.
+    if (!landed.ok) return "already_removed";
   } catch (error: unknown) {
     if (isHeldRefusal(error)) return whenHeld(error);
     await passedOn(
@@ -788,7 +788,7 @@ export async function sweepCopyrightHolds(
 ): Promise<void> {
   await restoreDueHolds(db, now);
   const { purges, takenDown } = await sweepClaims(db, now);
-  for (const hold of purges) await purgeHeld(db, hold, now, report);
+  for (const hold of purges) await didPurgeHeld(db, hold, now, report);
   for (const due of takenDown) await deleteTakenDown(db, due, report);
 }
 
@@ -827,23 +827,40 @@ async function deleteTakenDown(
 /**
  * A claimed hold deleted with the statements a Remove uses, the R2 debt
  * and `purged` in one batch — the bytes and the photo's fingerprint (C16)
- * go with it.
+ * go with it. Says whether it did.
+ *
+ * **A purge waits on the other hold on its kit** (#1604; owner,
+ * 2026-12-10): a kit's on a photo's own hold, a photo's on its kit's,
+ * while that hold is still `hidden` (`keptByAnotherHold`). The batch is
+ * refused (`failsWhileHeld`) and nothing is written; the hold stays
+ * `purging`, and the sweep takes it over once the other hold ends.
  */
-async function purgeHeld(
+async function didPurgeHeld(
   db: PrimaryCoreDb,
   hold: ClaimedPurge,
   now: number,
   report: Report,
-): Promise<void> {
-  await commit(
-    db,
-    // batch-unguarded -- the hold was claimed for this purge, so a miss is a
-    // takeover that purged it first, and then the deletions before it matched
-    // nothing either
-    [...deletions(db, hold, hold), purgedWrite(db, hold.id, now)],
-    mediaDebts(hold.ownerId, [hold.entryId]),
-    report,
-  );
+): Promise<boolean> {
+  try {
+    await commit(
+      db,
+      [
+        // Where in the batch does not matter: a refusal fails all of it.
+        failsWhileHeld(db, keptByAnotherHold(hold)),
+        ...deletions(db, hold, hold),
+        // batch-unguarded -- the hold was claimed for this purge, so a miss is a
+        // takeover that purged it first, and then the deletions before it
+        // matched nothing either
+        purgedWrite(db, hold.id, now),
+      ],
+      mediaDebts(hold.ownerId, [hold.entryId]),
+      report,
+    );
+  } catch (error: unknown) {
+    if (!isHeldRefusal(error)) throw error;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -851,7 +868,9 @@ async function purgeHeld(
  * material deleted now, as its purge would have. The claim is
  * `safety`'s; a delete whose batch fails stays `purging` for the sweep
  * to take over, so a second click answers `gone` and never deletes
- * twice.
+ * twice. Material another hold on its kit still keeps is not deleted yet
+ * (`didPurgeHeld`): the case is over, and `isWaiting` says the sweep
+ * deletes it once that hold ends.
  */
 export async function deleteAfterCase(
   db: PrimaryCoreDb,
@@ -862,6 +881,6 @@ export async function deleteAfterCase(
 ): Promise<CaseOverOutcome> {
   const claim = await claimPurgeAfterCase(db, actorId, holdId, now);
   if (claim.outcome !== "claimed") return claim;
-  await purgeHeld(db, claim.hold, now, report);
-  return { outcome: "recorded" };
+  const isPurged = await didPurgeHeld(db, claim.hold, now, report);
+  return { outcome: "recorded", isWaiting: !isPurged };
 }

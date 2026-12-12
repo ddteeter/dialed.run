@@ -94,7 +94,7 @@ views {
     opt 'Take it down' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
       operator -> cf.app.feed.decideRemoval 'presses Take it down'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld; src/modules/feed/entries/retract.ts commit, mediaDebts
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
       cf.app.feed.decideRemoval -> cf.coreDb 'deletes the subject, keeps its fingerprint, tells its author and owes its bytes, in one batch' {
         notes '''
           **Guard: held to the request.** The batch fails, and takes nothing down, unless the request is still pending as it lands. The Desk is told it was already decided.
@@ -104,6 +104,8 @@ views {
           If a live copyright hold keeps the subject, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
 
           **Guard: no live hold as the batch runs.** The delete carries a statement that fails the batch if a hold keeping the subject opened since the read. Then nothing lands, and the take-down is planned again and recorded as held.
+
+          **Guard: one record a held subject.** The record lands only while no other take-down has recorded the subject. Two decisions planned together write one: the second batch writes nothing, and the Desk is told it was already removed.
         '''
         navigateTo copyrightHoldStory
       }
@@ -158,10 +160,12 @@ views {
 
     // source: src/modules/feed/functions.ts takedownAction; src/modules/feed/moderation/moderation.ts moderateContent; src/modules/safety/rules/contracts.ts isCopyrightTakedown
     operator -> cf.app.feed.copyrightTakedown 'takes a kit or a photo down on a copyright notice'
-    // source: src/modules/safety/takedowns/copyright-holds.ts copyrightHoldWrites, hideWriters, isCopyrightHeld, failsWhileHeld, COPYRIGHT_HOLD_SECONDS; src/modules/feed/entries/retract.ts commit, batchUnlessHeld; src/modules/account/purge/purge.ts liveHold
+    // source: src/modules/safety/takedowns/copyright-holds.ts copyrightHoldWrites, hideWriters, failsWhileHeld, COPYRIGHT_HOLD_SECONDS; src/modules/feed/moderation/moderation.ts landTakeDown; src/modules/feed/entries/retract.ts commit, batchUnlessHeld; src/modules/account/purge/purge.ts liveHold
     cf.app.feed.copyrightTakedown -> cf.coreDb 'opens the hold, hides the subject, records the action and tells the author, in one batch' {
       notes '''
-        **Guard: one live hold a subject.** A second takedown answers that it is already removed.
+        **Guard: one live hold a subject.** A second takedown, even one decided beside the first, answers that it is already removed, and nothing of it lands.
+
+        **Guard: the subject is still there as the batch runs.** If a Remove or the runner deleted it since the read, nothing lands: no hold, no strike, no notice. The Desk is told it was already removed.
 
         **This row is the recovery marker.** Nothing is deleted for 30 days: the rows and the bytes are evidence. While the hold is live the runner cannot delete them, their account\'s purge waits, and any other takedown of them is recorded and kept. Each of those is decided as its own batch runs, so a takedown already in flight when the hold opens keeps the material too.
       '''
@@ -186,17 +190,21 @@ views {
         **Guard: claim, then work.** One batch claims each hold as restored and gives its subject back. A subject another request or review still holds goes back to review, not to the public, and its author is told.
       '''
     }
-    // source: src/modules/safety/takedowns/copyright-holds.ts sweepClaims, claimDuePurges, PURGE_LEASE_SECONDS, COPYRIGHT_PURGE_PAGE (50)
+    // source: src/modules/safety/takedowns/copyright-holds.ts sweepClaims, claimDuePurges, notWaiting, PURGE_LEASE_SECONDS, COPYRIGHT_PURGE_PAGE (50)
     cf.app.cronDaily1200 -> cf.coreDb 'claims up to 50 holds 30 days old with no counter-notice, soonest first' {
       notes '''
-        **Guard: claim, then work.** A claim is held for an hour, so a purge that died is taken over by a later firing, never shared.
+        **Guard: claim, then work.** A claim is held for an hour, so a purge that died is taken over by a later firing, never shared. A purge still waiting on another hold on its kit is not taken over until that hold ends, so waiting purges never fill the 50.
 
         **Bounded.** One firing claims at most 50, so the claim can be read back in one statement. The rest wait for the next day\'s firing.
       '''
       navigateTo removalRecovery
     }
-    // source: src/modules/feed/moderation/moderation.ts purgeHeld; src/modules/safety/takedowns/copyright-holds.ts purgedWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
-    cf.app.cronDaily1200 -> cf.coreDb 'deletes the held material, marks the hold purged, and owes its bytes, in one batch'
+    // source: src/modules/feed/moderation/moderation.ts didPurgeHeld; src/modules/safety/takedowns/copyright-holds.ts purgedWrite, failsWhileHeld, keptByAnotherHold; src/modules/feed/entries/retract.ts commit, mediaDebts
+    cf.app.cronDaily1200 -> cf.coreDb 'deletes the held material, marks the hold purged, and owes its bytes, in one batch' {
+      notes '''
+        **Guard: a purge waits on the other hold on its kit.** A kit\'s purge waits while a photo on it has its own hold still hidden, and a photo\'s while its kit\'s hold is. The batch is refused and nothing is written. The hold stays purging, and a later firing takes it over once the other hold ends. The Desk\'s "Case over: delete" waits the same way.
+      '''
+    }
     // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos
     cf.app.cronDaily1200 -> cf.mediaBucket 'deletes the bytes: the fast path' {
       notes '''
@@ -250,7 +258,7 @@ views {
       }
     }
     opt 'a hold\'s purge stops part way' {
-      // source: src/modules/safety/takedowns/copyright-holds.ts claimDuePurges, PURGE_LEASE_SECONDS; src/modules/feed/moderation/moderation.ts purgeHeld
+      // source: src/modules/safety/takedowns/copyright-holds.ts claimDuePurges, PURGE_LEASE_SECONDS; src/modules/feed/moderation/moderation.ts didPurgeHeld
       cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'takes the purging hold over the next day' {
         notes '''
           The hold stays live while it is purging, so the account\'s purge keeps waiting until the material is gone.

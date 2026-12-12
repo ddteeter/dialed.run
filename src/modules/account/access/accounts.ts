@@ -8,14 +8,19 @@
  * Search is a prefix on the handle, which `user_profiles_username_nocase`
  * serves, or on the email. What the Desk adds to each row — runs, reports,
  * whether it is closed — is its own, and so is its filter, which arrives
- * as SQL so it narrows the rows before the `LIMIT` rather than after it.
+ * as the rows that name its accounts (`NamingRows`).
+ *
+ * **A filter is read from its own table** (#1602). Its accounts are the
+ * outer loop (`CROSS JOIN` keeps SQLite from turning it), each found in
+ * `user` by its key, so a page and its count read the rows the filter
+ * matches, not every account until a hundred match.
  */
-import { and, desc, eq, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { user } from "../../../db/schema-auth";
 import { userProfiles } from "../../../db/schema-core";
+import type { NamingRows } from "../../../lib/sql/naming-rows";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -30,12 +35,14 @@ export interface AccountRow {
 }
 
 /**
- * Which accounts to list: a prefix typed into the search box, and a
- * condition on the account's id from the caller (D8's Reported and Closed).
+ * Which accounts to list: a prefix typed into the search box, and the
+ * caller's filter (D8's Reported, Closed and Flagged), the rows that
+ * name its accounts. An account named twice is listed once. No filter is
+ * every account.
  */
 export interface AccountsQuery {
   query?: string | undefined;
-  only?: ((userId: typeof user.id) => SQL) | undefined;
+  among?: NamingRows | undefined;
 }
 
 /**
@@ -62,20 +69,50 @@ function matching(query: string | undefined) {
   );
 }
 
+/**
+The distinct accounts a filter names, as a table to read them from.
+*/
+function matched(db: Db, among: NamingRows) {
+  return db
+    .selectDistinct({ userId: among.userId })
+    .from(among.table)
+    .where(among.where)
+    .as("matched");
+}
+
+const accountColumns = {
+  userId: user.id,
+  username: userProfiles.username,
+  email: user.email,
+  joinedAt: user.createdAt,
+};
+
+/**
+ * A page of accounts, newest first: every account through
+ * `user_created_at`, or a filter's, read from its own rows.
+ */
+function accountsPage(db: Db, { query, among }: AccountsQuery) {
+  if (among === undefined) {
+    return db
+      .select(accountColumns)
+      .from(user)
+      .leftJoin(userProfiles, eq(userProfiles.userId, user.id))
+      .where(matching(query));
+  }
+  const accounts = matched(db, among);
+  return db
+    .select(accountColumns)
+    .from(accounts)
+    .crossJoin(user)
+    .leftJoin(userProfiles, eq(userProfiles.userId, user.id))
+    .where(and(eq(user.id, accounts.userId), matching(query)));
+}
+
 export async function listAccounts(
   db: Db,
-  { query, only }: AccountsQuery,
+  filter: AccountsQuery,
 ): Promise<AccountRow[]> {
-  const rows = await db
-    .select({
-      userId: user.id,
-      username: userProfiles.username,
-      email: user.email,
-      joinedAt: user.createdAt,
-    })
-    .from(user)
-    .leftJoin(userProfiles, eq(userProfiles.userId, user.id))
-    .where(and(matching(query), only?.(user.id)))
+  const rows = await accountsPage(db, filter)
     .orderBy(desc(user.createdAt))
     .limit(ACCOUNTS_PAGE);
   return rows.map((row) => ({
@@ -87,13 +124,22 @@ export async function listAccounts(
 }
 
 /**
- * How many accounts there are: every one, or those `only` keeps — the same
- * predicate `listAccounts` takes, so D8's filter counts (round 28 #8) read
- * the very filter the list does.
+ * How many accounts there are: every one, or a filter's — the same
+ * `among` `listAccounts` takes, so D8's filter counts (round 28 #8) read
+ * the very filter the list does, and only the rows it matches.
  */
 export async function accountCount(
   db: Db,
-  only?: AccountsQuery["only"],
+  among?: NamingRows,
 ): Promise<number> {
-  return db.$count(user, only?.(user.id));
+  if (among === undefined) return db.$count(user);
+  const accounts = matched(db, among);
+  const rows = await db
+    .select({ accounts: count() })
+    .from(accounts)
+    .crossJoin(user)
+    .where(eq(user.id, accounts.userId));
+  // A count is one row; the sum reads it with no fallback for a row that
+  // cannot be missing.
+  return rows.reduce((total, row) => total + row.accounts, 0);
 }

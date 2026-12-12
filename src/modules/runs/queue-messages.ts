@@ -99,9 +99,12 @@ export type DeauthorizeJob = Extract<
 /**
  * The `import` message for one send. Every sender builds its message here,
  * so each send carries a `claimId` of its own: two messages for one import
- * are two claimants, and a redelivery of either is the same one.
+ * are two claimants, and a redelivery of either is the same one. Typed
+ * with the claim present, which only a message sent before claims lacks.
  */
-export function importJob(importId: string): ImportJob {
+export function importJob(
+  importId: string,
+): ImportJob & { readonly claimId: string } {
   return { type: "import", importId, claimId: newUlid() };
 }
 

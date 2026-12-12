@@ -18,7 +18,7 @@
  * the read matches the statement as a prefix.
  */
 import { and, inArray, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -56,11 +56,16 @@ function unreviewedIntimateRemoval(): SQL {
 }
 
 /**
- * D8's Flagged filter as a condition on the account's id, for
- * `listAccounts`' `only` (`runners.ts`).
+ * D8's Flagged filter, for `listAccounts`' `among` (`runners.ts`): the
+ * owners of the removals that flag them, read from the audit rows, so the
+ * read grows with removals rather than with accounts (#1602).
  */
-export function flaggedWhere(userId: SQLWrapper): SQL {
-  return sql`EXISTS (SELECT 1 FROM ${moderationActions} WHERE ${moderationActions.subjectOwnerId} = ${userId} AND ${unreviewedIntimateRemoval()})`;
+export function flaggedAmong() {
+  return {
+    table: moderationActions,
+    userId: moderationActions.subjectOwnerId,
+    where: unreviewedIntimateRemoval(),
+  };
 }
 
 /**

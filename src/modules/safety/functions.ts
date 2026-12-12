@@ -59,7 +59,7 @@ import {
 import { accountCount, listAccounts } from "../account/access";
 import { forceRename, reviewFlaggedHandle } from "../account/handles";
 import { placeholderHandle, renameRecord } from "./runners/rename";
-import { deskRunners, runnerCounts, runnersWhere } from "./runners/runners";
+import { deskRunners, runnerCounts, runnersAmong } from "./runners/runners";
 import { deskKitFor } from "./review/desk-kit";
 import { duplicateProducts } from "./review/duplicates";
 import { duplicatesReport } from "./review/duplicates-report";
@@ -479,7 +479,7 @@ export const deskRunnersQuery = createServerFn({ method: "GET" })
     const now = nowSeconds();
     const accounts = await listAccounts(db, {
       query: data.query,
-      only: runnersWhere(data.filter),
+      among: runnersAmong(data.filter),
     });
     return {
       runners: await deskRunners(db, accounts, async (chunk) =>
@@ -487,7 +487,7 @@ export const deskRunnersQuery = createServerFn({ method: "GET" })
       ),
       now,
       // Round 28 #8 and R47·124: every filter's count, Flagged's at 0 too.
-      counts: await runnerCounts(async (only) => accountCount(db, only)),
+      counts: await runnerCounts(async (among) => accountCount(db, among)),
     };
   });
 

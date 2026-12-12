@@ -184,6 +184,31 @@ function caseOverSentences(
 type CaseEnd = keyof typeof CASE_OVER;
 
 /**
+ * "Case over: delete" while another hold on the kit still keeps it
+ * (#1604; owner, 2026-12-10): the case is over, and the sweep deletes it
+ * once that hold ends. A kit waits on a photo's own hold, a photo on its
+ * kit's. Built on call, so its words are not static mutants (design 363).
+ */
+function deleteWaiting(subject: CopyrightHoldSummary["subjectType"]): string {
+  return subject === "entry"
+    ? "Case over. The entry is deleted once its photo's hold ends."
+    : "Case over. The photo is deleted once its entry's hold ends.";
+}
+
+/**
+What a case's end says once it is recorded.
+*/
+function caseOverSaid(
+  sentences: Readonly<Record<CaseOverOutcome["outcome"], string>>,
+  result: CaseOverOutcome,
+  subject: CopyrightHoldSummary["subjectType"],
+): string {
+  return result.isWaiting === true
+    ? deleteWaiting(subject)
+    : sentences.recorded;
+}
+
+/**
  * The two presses, in R55·199's order: Restore, the one that undoes
  * nothing, keeps the chalk; Delete, which cannot be undone, is the
  * outline pill, and asks first. One chalk pill per bar (round 44 #105).
@@ -428,8 +453,8 @@ function CaseOver({
         label={end.yes}
         sentences={sentences}
         act={acts[asking]}
-        onRecorded={() => {
-          onSettled(sentences.recorded);
+        onRecorded={(result) => {
+          onSettled(caseOverSaid(sentences, result, subject));
         }}
         onSaid={onSaid}
         also={
