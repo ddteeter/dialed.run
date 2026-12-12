@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   signingKey,
+  unsubscribeSearchSchema,
   unsubscribeSignature,
   verifiedUnsubscribe,
 } from "../../src/modules/email/unsubscribe";
@@ -113,5 +114,37 @@ describe("verifiedUnsubscribe", () => {
     expect(
       await verifiedUnsubscribe(SECRET, { u: "u1", k: "run_reminder", s }),
     ).toBeUndefined();
+  });
+});
+
+describe("a link's sizes", () => {
+  it("names a runner whose id is as long as a row's, and none longer", async () => {
+    const id = "u".repeat(64);
+    const longer = `${id}u`;
+    expect(
+      await verifiedUnsubscribe(SECRET, {
+        u: id,
+        k: "run_reminder",
+        s: await unsubscribeSignature(SECRET, id, "run_reminder"),
+      }),
+    ).toStrictEqual({ userId: id, kind: "run_reminder" });
+    expect(
+      await verifiedUnsubscribe(SECRET, {
+        u: longer,
+        k: "run_reminder",
+        s: await unsubscribeSignature(SECRET, longer, "run_reminder"),
+      }),
+    ).toBeUndefined();
+  });
+
+  it("reads a signature up to 128 characters, and none longer", () => {
+    const link = { u: "u1", k: "run_reminder" };
+    const longest = "s".repeat(128);
+    expect(
+      unsubscribeSearchSchema.safeParse({ ...link, s: longest }).success,
+    ).toBe(true);
+    expect(
+      unsubscribeSearchSchema.safeParse({ ...link, s: `${longest}s` }).success,
+    ).toBe(false);
   });
 });

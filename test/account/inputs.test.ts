@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { newUlid } from "../../src/lib/ids";
+import { COUNT_MAX } from "../../src/lib/sized";
 
 import {
   acceptTermsInput,
@@ -213,6 +214,15 @@ describe("acceptTermsInput (ACC-6)", () => {
     for (const version of [0, -1, 1.5, "2", undefined]) {
       expect(acceptTermsInput.safeParse({ version }).success).toBe(false);
     }
+  });
+
+  it("takes a version up to a billion, and none past it", () => {
+    expect(acceptTermsInput.parse({ version: COUNT_MAX })).toStrictEqual({
+      version: COUNT_MAX,
+    });
+    expect(acceptTermsInput.safeParse({ version: COUNT_MAX + 1 }).success).toBe(
+      false,
+    );
   });
 });
 

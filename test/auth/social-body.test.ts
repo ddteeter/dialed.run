@@ -295,3 +295,20 @@ describe("holdSocialBody", () => {
     });
   });
 });
+
+/**
+The app's own press, naming this provider, as the hook holds it.
+*/
+const heldFor = (provider: string) =>
+  holdSocialBody({
+    path: "/sign-in/social",
+    body: { ...OWN_PRESS, provider },
+  });
+
+describe("a press's provider", () => {
+  it("is read up to 64 characters, and a longer one is refused", () => {
+    const longest = "g".repeat(64);
+    expect(heldFor(longest)).toStrictEqual({ ...OWN_PRESS, provider: longest });
+    expect(() => heldFor(`${longest}g`)).toThrow(SOCIAL_BODY_REFUSED);
+  });
+});

@@ -17,6 +17,7 @@ import {
   type EmailPayload,
   type EmailRecipient,
 } from "../../lib/contracts/email";
+import { textUpTo } from "../../lib/sized";
 import { isEmailWanted } from "./preferences";
 import { renderEmail } from "./render";
 import { unsubscribeUrl } from "./unsubscribe";
@@ -160,10 +161,19 @@ async function optionalMail(
 }
 
 /**
- * The sender's answer, as far as anything here reads it. The binding
- * types it; a fake or a future binding may not, so it is parsed.
+ * The longest a sent message's id is kept: past the 998 characters a
+ * header line may be (RFC 5322).
  */
-const sendResultSchema = z.object({ messageId: z.string() });
+const MESSAGE_ID_MAX = 1024;
+
+/**
+ * The sender's answer, as far as anything here reads it. The binding
+ * types it; a fake or a future binding may not, so it is parsed. An
+ * answer that does not parse is a sent email with no id to record.
+ */
+const sendResultSchema = z.object({
+  messageId: textUpTo(MESSAGE_ID_MAX),
+});
 
 type Sent =
   | { readonly status: "sent"; readonly messageId: string | undefined }

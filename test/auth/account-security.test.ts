@@ -535,13 +535,36 @@ describe("email sign-in's tries per typed address", () => {
     expect(await triesOf(tooLong)).toBeUndefined();
   });
 
-  it("counts nothing for a body with no address", async () => {
+  it.each([
+    ["no address", {}],
+    ["an address that is not text", { email: 7 }],
+  ])(
+    "counts nothing for a body with %s, and leaves the refusal to Better Auth",
+    async (_case, typed) => {
+      const { auth } = instance();
+      const before = await db
+        .select({ kind: rateLimits.kind })
+        .from(rateLimits);
+      const refused = await auth.handler(
+        post("sign-in/email", { ...typed, password }),
+      );
+      expect(refused.status).toBe(400);
+      // Better Auth's own answer for a body it cannot read, not this
+      // count's refusal of text that is no address.
+      expect(await refused.json()).toMatchObject({ code: "VALIDATION_ERROR" });
+      const after = await db.select({ kind: rateLimits.kind }).from(rateLimits);
+      expect(after).toHaveLength(before.length);
+    },
+  );
+
+  it("answers a short typed string that is not an address 400, and counts nothing", async () => {
     const { auth } = instance();
-    const before = await db.select({ kind: rateLimits.kind }).from(rateLimits);
-    const refused = await auth.handler(post("sign-in/email", { password }));
+    const refused = await auth.handler(
+      post("sign-in/email", { email: "not-an-address", password }),
+    );
     expect(refused.status).toBe(400);
-    const after = await db.select({ kind: rateLimits.kind }).from(rateLimits);
-    expect(after).toHaveLength(before.length);
+    expect(await refused.json()).toMatchObject({ code: "INVALID_EMAIL" });
+    expect(await triesOf("not-an-address")).toBeUndefined();
   });
 });
 

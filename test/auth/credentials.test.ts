@@ -12,6 +12,7 @@ import {
   TURNSTILE_REFUSED,
   signInLimitedMessage,
 } from "../../src/lib/contracts/access";
+import { LAST_SECOND } from "../../src/lib/sized";
 import {
   AUTH_COPY,
   AUTH_KICKER,
@@ -89,6 +90,14 @@ const person = {
   password: ["a", "long", "passphrase"].join("-"),
 };
 
+/**
+The server's answer to an address past its tries, until this second.
+*/
+const limited = (until: number) => ({
+  data: undefined,
+  error: { code: signInLimitedCode(), until, status: 429 },
+});
+
 describe("signIn", () => {
   it("resolves when Better Auth answers without an error", async () => {
     client.email.mockResolvedValue({ data: {}, error: undefined });
@@ -156,6 +165,16 @@ describe("signIn", () => {
       retry: false,
     });
     expect(isRememberedForSession("has-handle")).toBe(true);
+  });
+
+  it("reads a time up to the last a Date holds, and a later one as no time", async () => {
+    client.email.mockResolvedValue(limited(LAST_SECOND));
+    expect(await caught(signIn(person))).toBeInstanceOf(AccessRefused);
+
+    client.email.mockResolvedValue(limited(LAST_SECOND + 1));
+    const thrown = await caught(signIn(person));
+    expect(thrown).toBeInstanceOf(AuthRejected);
+    expect(thrown).toMatchObject({ status: 429 });
   });
 
   it("reads a limit refusal with no time as Better Auth's own limit", async () => {

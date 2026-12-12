@@ -15,6 +15,7 @@ import {
   BIRTH_DATE_HEADER,
 } from "../../lib/contracts/age";
 import { forgetSession } from "../../lib/browser/session-memo";
+import { LAST_SECOND } from "../../lib/sized";
 import {
   AUTH_COPY,
   AccessRefused,
@@ -148,7 +149,7 @@ function throwIfRefused(
 /**
 When the server says the address may try again, in epoch seconds.
 */
-const limitedBody = z.object({ until: z.number() });
+const limitedBody = z.object({ until: z.number().lte(LAST_SECOND) });
 
 /**
  * The typed address is past its sign-in tries: the band says when it may

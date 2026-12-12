@@ -19,6 +19,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
 import { signInLimitedCode } from "../../lib/contracts/access";
+import { textUpTo } from "../../lib/sized";
 import { claimSignInTry, forgetSignInTries } from "../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
@@ -30,23 +31,34 @@ Better Auth's email sign-in, as its hooks name it.
 export const SIGN_IN_EMAIL_PATH = "/sign-in/email";
 
 /**
- * The typed address. A body without one is Better Auth's to refuse; it
- * signs nobody in, so there is nothing to count.
- */
-const signInBody = z.object({ email: z.string() });
-
-function typedAddress(ctx: HookContext): string | undefined {
-  if (ctx.path !== SIGN_IN_EMAIL_PATH) return undefined;
-  const body = signInBody.safeParse(ctx.body);
-  return body.success ? body.data.email : undefined;
-}
-
-/**
 The longest address there is (RFC 5321's path limit, less its brackets).
 */
 export const ADDRESS_MAX = 254;
 
-const addressShape = z.email().max(ADDRESS_MAX);
+/**
+A sign-in's body, with the typed address: one of at most `ADDRESS_MAX`.
+*/
+const signInBody = z.object({
+  email: textUpTo(ADDRESS_MAX).check(z.email()),
+});
+
+/**
+ * A sign-in's body, parsed; nothing on any other path.
+ */
+function signInBodyOf(ctx: HookContext) {
+  return ctx.path === SIGN_IN_EMAIL_PATH
+    ? signInBody.safeParse(ctx.body)
+    : undefined;
+}
+
+/**
+ * Whether a refused body had no text where the address goes. That one is
+ * Better Auth's to refuse; it signs nobody in, so there is nothing to
+ * count.
+ */
+function hasNoTypedText(error: z.ZodError): boolean {
+  return error.issues.map((issue) => issue.code).includes("invalid_type");
+}
 
 /**
  * Count the try, or refuse it: 429 with `signInLimitedCode()` and
@@ -57,12 +69,13 @@ const addressShape = z.email().max(ADDRESS_MAX);
  * Better Auth answers a malformed one, and counts nothing.
  */
 export async function countSignInTry(db: Db, ctx: HookContext): Promise<void> {
-  const address = typedAddress(ctx);
-  if (address === undefined) return;
-  if (!addressShape.safeParse(address).success) {
+  const body = signInBodyOf(ctx);
+  if (body === undefined) return;
+  if (!body.success) {
+    if (hasNoTypedText(body.error)) return;
     throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_EMAIL);
   }
-  const claim = await claimSignInTry(db, address);
+  const claim = await claimSignInTry(db, body.data.email);
   if (claim.isAllowed) return;
   throw new APIError("TOO_MANY_REQUESTS", {
     code: signInLimitedCode(),
@@ -77,7 +90,7 @@ export async function clearSignInTries(
   db: Db,
   ctx: HookContext,
 ): Promise<void> {
-  const address = typedAddress(ctx);
-  if (address === undefined || !ctx.context.newSession) return;
-  await forgetSignInTries(db, address);
+  const body = signInBodyOf(ctx);
+  if (body?.success !== true || !ctx.context.newSession) return;
+  await forgetSignInTries(db, body.data.email);
 }

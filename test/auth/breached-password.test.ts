@@ -4,6 +4,7 @@ import {
   breachVerdict,
   newPasswordIn,
 } from "../../src/modules/auth/breached-password";
+import { PASSWORD_MAX_LENGTH } from "../../src/lib/contracts";
 
 /**
  * The range-API breach screen (NIST SP 800-63B §3.1.1.2): k-anonymity on
@@ -108,4 +109,51 @@ describe("newPasswordIn", () => {
     expect(newPasswordIn("/sign-up/email", { password: 42 })).toBeUndefined();
     expect(newPasswordIn("/sign-up/email", "password")).toBeUndefined();
   });
+});
+
+/**
+ * The most of the range API's answer the screen reads. Past any of them
+ * the body is not the range format, and the screen cannot answer.
+ */
+describe("the answer's sizes", () => {
+  it("reads a row of 64 characters, and none longer", async () => {
+    const row = `${SUFFIX}:${"9".repeat(28)}`;
+    expect(row).toHaveLength(64);
+    expect(await breachVerdict(PASSWORD, answering(row))).toBe("breached");
+    expect(await breachVerdict(PASSWORD, answering(`${row}9`))).toBe("unknown");
+  });
+
+  it("reads 10,000 rows, and no more", async () => {
+    const padding = Array.from({ length: 9999 }, () => `${OTHER}:0`);
+    const most = [...padding, `${SUFFIX}:3`].join("\n");
+    expect(await breachVerdict(PASSWORD, answering(most))).toBe("breached");
+    expect(
+      await breachVerdict(PASSWORD, answering(`${OTHER}:0\n${most}`)),
+    ).toBe("unknown");
+  });
+
+  it("reads a body of a million characters, and none longer", async () => {
+    // Blank lines are no rows, so they pad the body without adding one.
+    const largest = `${SUFFIX}:3`.padEnd(1_000_000, "\n");
+    expect(await breachVerdict(PASSWORD, answering(largest))).toBe("breached");
+    expect(await breachVerdict(PASSWORD, answering(`${largest}\n`))).toBe(
+      "unknown",
+    );
+  });
+});
+
+describe("a new password's size", () => {
+  const longest = "p".repeat(PASSWORD_MAX_LENGTH);
+
+  it.each([
+    ["/sign-up/email", "password"],
+    ["/change-password", "newPassword"],
+    ["/reset-password", "newPassword"],
+  ])(
+    "is read on %s at the longest Better Auth sets, and not past it",
+    (path, field) => {
+      expect(newPasswordIn(path, { [field]: longest })).toBe(longest);
+      expect(newPasswordIn(path, { [field]: `${longest}p` })).toBeUndefined();
+    },
+  );
 });

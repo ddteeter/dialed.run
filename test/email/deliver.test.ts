@@ -865,6 +865,29 @@ describe("an owed email", () => {
     expect(sent).toStrictEqual({ status: "sent", messageId: mail.ids[0] });
   });
 
+  it("keeps a sent message's id up to 1,024 characters, and none for a longer one", async () => {
+    const mail = fakeMail();
+    const answered = (messageId: string) =>
+      deliverOwedEmail(
+        db,
+        {
+          to: { address: "a@example.com" },
+          template: { kind: "existing_account" },
+        },
+        { ...mail, send: () => Promise.resolve({ messageId }) },
+      );
+    const longest = "m".repeat(1024);
+    expect(await answered(longest)).toStrictEqual({
+      status: "sent",
+      messageId: longest,
+    });
+    // Still sent: an id past the limit is one there is nothing to record.
+    expect(await answered(`${longest}m`)).toStrictEqual({
+      status: "sent",
+      messageId: undefined,
+    });
+  });
+
   it("answers no id when the sender gives none", async () => {
     const mail = fakeMail();
     const sent = await deliverOwedEmail(

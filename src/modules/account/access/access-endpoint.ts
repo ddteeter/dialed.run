@@ -14,7 +14,10 @@ import type { PrimaryCoreDb } from "../../../env";
 import { z } from "zod";
 
 import { requestAccessSchema } from "../../../lib/contracts";
-import { blockedRegionOf } from "../../../lib/contracts/access";
+import {
+  blockedRegionOf,
+  turnstileTokenSchema,
+} from "../../../lib/contracts/access";
 import { MARKETING_HOST, MARKETING_INVITE_URL } from "../../../lib/marketing";
 import type { EmailDeps } from "../../email";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
@@ -30,7 +33,9 @@ import { requestAccess } from "./access";
 function formSchema() {
   return requestAccessSchema().extend({
     note: requestAccessSchema().shape.note.default(""),
-    "cf-turnstile-response": z.string().optional(),
+    // Longer than any token, or not text: no token, which the challenge
+    // refuses.
+    "cf-turnstile-response": turnstileTokenSchema.catch(undefined),
   });
 }
 

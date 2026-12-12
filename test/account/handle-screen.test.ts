@@ -134,3 +134,25 @@ describe("handleScreenFromEnv", () => {
     expect(report).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the answer's size", () => {
+  it("reads 64 verdicts, and an answer with more is no answer", async () => {
+    const clear = Array.from({ length: 63 }, () => ({ flagged: false }));
+    const most = { results: [...clear, { flagged: true }] };
+    expect(
+      await screenHandle("x", {
+        apiKey: "k",
+        fetchImpl: answering(most),
+        report: vi.fn(),
+      }),
+    ).toBe("flagged");
+    const more = { results: [{ flagged: false }, ...most.results] };
+    expect(
+      await screenHandle("x", {
+        apiKey: "k",
+        fetchImpl: answering(more),
+        report: vi.fn(),
+      }),
+    ).toBe("unknown");
+  });
+});
