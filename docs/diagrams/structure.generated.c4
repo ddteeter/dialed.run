@@ -511,6 +511,7 @@ model {
   cf.app.safety.runners -[imports]-> cf.app.runs
   cf.app.safety.runners -[imports]-> cf.app.safety.notices
   cf.app.safety.runners -[imports]-> cf.app.safety.rules
+  cf.app.safety.screening -[imports]-> cf.app.ops.limits
   cf.app.safety.screening -[imports]-> cf.app.ops.sentry
   cf.app.safety.screening -[imports]-> cf.app.safety.limits
   cf.app.safety.screening -[imports]-> cf.app.safety.notices
@@ -524,4 +525,5 @@ model {
   cf.app.safety.takedowns -[imports]-> cf.app.safety.rules
   cf.app.weather -[imports]-> cf.app.ops.gaveUp
   cf.app.weather -[imports]-> cf.app.ops.limits
+  cf.app.weather.provider -[imports]-> cf.app.ops.limits
 }
