@@ -47,6 +47,14 @@ function wordsOf(name: string): ReadonlySet<string> {
 export const NEAR = 0.5;
 
 /**
+ * Whether two names are near, by rule 3's measure: past `NEAR`. A page
+ * agrees with a product by it, and a code is mapped or matched by it.
+ */
+export function isNear(a: string, b: string): boolean {
+  return nearness(a, b) > NEAR;
+}
+
+/**
 The most of a brand's products the model is shown (design 364 §5).
 */
 export const MAX_CANDIDATES = 8;

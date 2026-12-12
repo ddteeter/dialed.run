@@ -263,6 +263,7 @@ product_codes            -- PK(brand_id, kind, code); the first product keeps it
   kind       text      -- enum: gtin | mpn | sku | group
   code       text
   product_id text FK -> products
+  source     text      -- enum: brand | other; a brand page's mapping replaces another's
 
 brand_domains            -- a brand's own sites; subdomains are the brand's
   domain     text PK
@@ -277,7 +278,9 @@ product_match_decisions  -- one row per match decision (§7); no user id
   candidates  text     -- JSON: [{ id, name, score? }]
   rule        text     -- enum: code | exact | far | model | fallback |
                        -- name_taken (a brand's page named a product as
-                       -- another of the brand is named; for #392)
+                       -- another of the brand is named; for #392) |
+                       -- renamed (a brand's page renamed a product; facts
+                       -- hold the old and the new name)
   model, probability, threshold, tokens, error   -- NULLABLE; rule 4 only
   product_id  text     -- NULLABLE; the product matched (for name_taken,
                        -- the one renamed); null when nothing matched
@@ -290,7 +293,11 @@ oldest. `shows` is the pinned link, then a brand link read OK and in stock,
 then a retailer's likewise, then a brand link, then the oldest. A finished
 read is applied to a product only from its `reads` page. A code is
 trusted when it is a GTIN, from any page, or a style number (mpn, sku,
-group) from the brand's own page. A read never creates a brand. All four
+group) from the brand's own page. A read is applied to a product only when
+the page agrees with it: a code on the page is already mapped to the
+product, or the page's cleaned name is near the product's. A code is
+mapped to a product only when the page's cleaned name is near the
+product's, or the read was matched to it. A read never creates a brand. All four
 tables are shop data with no user id, and are KEPT (owner, call 3).
 
 ### product_snapshots (retention — lane 107)

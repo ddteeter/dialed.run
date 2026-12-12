@@ -19,6 +19,14 @@ export type LinkAvailability = (typeof LINK_AVAILABILITIES)[number];
 export const PRODUCT_CODE_KINDS = ["gtin", "mpn", "sku", "group"] as const;
 
 /**
+ * Where a code's mapping came from (design 364 §4): the brand's own page,
+ * or any other. A brand page's code replaces another page's mapping; a
+ * mapping from another page never replaces a brand page's.
+ */
+export const PRODUCT_CODE_SOURCES = ["brand", "other"] as const;
+export type ProductCodeSource = (typeof PRODUCT_CODE_SOURCES)[number];
+
+/**
 Where a match was asked: a pasted link's read, or a save that would create.
 */
 export const MATCH_PATHS = ["read", "save"] as const;
@@ -27,9 +35,10 @@ export type MatchPath = (typeof MATCH_PATHS)[number];
 /**
  * Which rule answered (design 364 §5): a trusted code, the identity as
  * today, no product of the brand close enough to ask about, the model,
- * or the model's fallback to a new product. And one outcome that is not a
- * match (§3): a brand's page named a product as another of the brand is
- * already named, kept for the merging #392 will do.
+ * or the model's fallback to a new product. And two outcomes that are not
+ * a match (§3): a brand's page named a product as another of the brand is
+ * already named, kept for the merging #392 will do; and a brand's page
+ * renamed a product, with its old name and its new.
  */
 export const MATCH_RULES = [
   "code",
@@ -38,5 +47,6 @@ export const MATCH_RULES = [
   "model",
   "fallback",
   "name_taken",
+  "renamed",
 ] as const;
 export type MatchRule = (typeof MATCH_RULES)[number];

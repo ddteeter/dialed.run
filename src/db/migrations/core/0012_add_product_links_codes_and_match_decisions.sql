@@ -11,6 +11,7 @@ CREATE TABLE `product_codes` (
 	`kind` text NOT NULL,
 	`code` text NOT NULL,
 	`product_id` text NOT NULL,
+	`source` text NOT NULL,
 	PRIMARY KEY(`brand_id`, `kind`, `code`)
 );
 --> statement-breakpoint

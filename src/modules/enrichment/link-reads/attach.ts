@@ -1,17 +1,19 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
-import { linkReads, products, productSnapshots } from "../../../db/schema-core";
+import {
+  linkReads,
+  productMatchDecisions,
+  productSnapshots,
+} from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
-import { domainOf } from "../../../lib/domain";
+import { isReadsPick, recordLinkRead } from "../../products/links";
 import {
-  brandDomainsOf,
-  isBrandDomain,
-  isReadsPick,
-  recordLinkRead,
-} from "../../products/links";
-import { mapCodes, takeBrandName, trustedCodes } from "../../products/matching";
+  mapPageCodes,
+  pageAgreement,
+  takeBrandName,
+} from "../../products/matching";
 import { recordSnapshot } from "../snapshot";
 import { storedExtraction } from "./fill";
 import { isWithinDeadline } from "./state";
@@ -28,6 +30,12 @@ type ReadRow = typeof linkReads.$inferSelect;
  * the deadline, and `product_snapshots` wants a time for its order, not a
  * receipt.
  *
+ * **A page is applied only when it agrees with the product** (owner,
+ * 2026-12-11; `pageAgreement`): `apart` when it does not, and its link is
+ * recorded as read but not this product's (`read_ok` false), so the
+ * `reads` pick moves to a link that read OK. No name, fact or code
+ * changes.
+ *
  * **Where the page landed decides what it may say for the brand** (design
  * 364 §3–4): only a landing on the brand's list names the product or maps
  * its style numbers; its GTINs are mapped from any page. The landing is
@@ -37,6 +45,10 @@ type ReadRow = typeof linkReads.$inferSelect;
  * brand's page, so a retailer a brand's link redirected to never names
  * the product or vouches for a code.
  *
+ * **A code is mapped only when the names agree** (owner, 2026-12-11): the
+ * page's cleaned name is near the product's, or the read was matched to
+ * this product (`matchPage`) rather than named by a save.
+ *
  * **The snapshot goes last**, so it says the read was applied whole
  * (`applyIfOwed`): an apply that throws first (`ExtractionConflictError`,
  * safe to run again) leaves none, and the queue's retry applies it.
@@ -45,35 +57,32 @@ export async function applyReadTo(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
-): Promise<void> {
+): Promise<"applied" | "apart"> {
   const rung = read.rung ?? "none";
   const extracted = storedExtraction(read.extracted);
   const landed = read.landedUrl ?? undefined;
+  const check = await pageAgreement(db, productId, {
+    landed,
+    name: extracted.name,
+    codes: extracted.codes ?? [],
+  });
+  if (!check.agrees) {
+    await recordLinkRead(db, check.product, read.url, { ok: false });
+    return "apart";
+  }
   await applyExtraction(db, productId, extracted, rung);
   // The brand's own page names the product (design 364 §3).
   if (landed !== undefined) {
     await takeBrandName(db, productId, landed, extracted.name);
   }
-  const brandId = String(
-    await firstColumnWhere(
-      db,
-      products,
-      products.brandId,
-      eq(products.id, productId),
-    ),
-  );
   // Its trusted codes are the product's, so the next page carrying one
   // finds it (rule 1).
-  const isBrandPage = await isBrandsPage(db, brandId, landed);
-  await mapCodes(
-    db,
-    brandId,
-    productId,
-    trustedCodes(extracted.codes ?? [], isBrandPage),
-  );
+  if (check.isNear || (await matchedProductOf(db, read)) === productId) {
+    await mapPageCodes(db, check);
+  }
   // The read is its link's too (design 364 §2): read OK, and what its
   // offers said, so the link can be shown.
-  await recordLinkRead(db, { id: productId, brandId }, read.url, {
+  await recordLinkRead(db, check.product, read.url, {
     ok: true,
     availability: extracted.availability,
   });
@@ -86,21 +95,31 @@ export async function applyReadTo(
       fetchedAt: (read.claimedAt ?? read.createdAt) * 1000,
     });
   }
+  return "applied";
 }
 
 /**
-Whether a page that landed at `landed` is the brand's own: an unknown landing is not.
+The id of the match decision a read's claim logs (`matchPage`).
 */
-async function isBrandsPage(
+export function decisionIdOf(row: ReadRow): string {
+  return `${row.id}.${String(row.claimedAt)}`;
+}
+
+/**
+ * The product this claim of the read was matched to (`matchPage`), if
+ * any: the product its match decision names.
+ */
+export async function matchedProductOf(
   db: PrimaryCoreDb,
-  brandId: string,
-  landed: string | undefined,
-): Promise<boolean> {
-  const domain = domainOf(landed);
-  return (
-    domain !== undefined &&
-    isBrandDomain(domain, await brandDomainsOf(db, brandId))
+  read: ReadRow,
+): Promise<string | undefined> {
+  const matched = await firstColumnWhere(
+    db,
+    productMatchDecisions,
+    productMatchDecisions.productId,
+    eq(productMatchDecisions.id, decisionIdOf(read)),
   );
+  return matched ?? undefined;
 }
 
 /**
@@ -140,14 +159,15 @@ export async function applyIfOwed(
  *
  * **Only from the page the product reads** (design 364 §2, `isReadsPick`):
  * a retailer's page read for a product whose brand page reads is not
- * applied, so it never overwrites the brand's facts: `none` then, and
- * `applied` when the read is the product's, applied now or before.
+ * applied, so it never overwrites the brand's facts: `none` then,
+ * `applied` when the read is the product's, applied now or before, and
+ * `apart` when its page does not agree with the product (`applyReadTo`).
  */
 async function applyUnlessRecorded(
   db: PrimaryCoreDb,
   read: ReadRow,
   productId: string,
-): Promise<"applied" | "none"> {
+): Promise<"applied" | "apart" | "none"> {
   // `IS`, not `=`, so a read with no page needs no branch of its own: a
   // snapshot's key is never null, so `IS NULL` finds nothing and the read
   // is applied.
@@ -163,13 +183,14 @@ async function applyUnlessRecorded(
   );
   if (recorded !== undefined) return "applied";
   if (!(await isReadsPick(db, productId, read.url))) return "none";
-  await applyReadTo(db, read, productId);
-  return "applied";
+  return applyReadTo(db, read, productId);
 }
 
 /**
  * What a save does with its link's read: `applied` when the read had
- * finished with an answer (named and applied now, or before), `none` too
+ * finished with an answer (named and applied now, or before), `apart`
+ * when that answer's page does not agree with the product, so nothing of
+ * it was applied and the link is recorded as not the product's, `none` too
  * when the product reads another of its links, `waiting` when it is
  * still running and names this product (the consumer applies it if it
  * lands inside the deadline), and `none` when there is no read to use, so
@@ -189,7 +210,7 @@ export async function useReadOnSave(
   db: PrimaryCoreDb,
   read: ReadRow | undefined,
   productId: string,
-): Promise<"applied" | "waiting" | "none"> {
+): Promise<"applied" | "apart" | "waiting" | "none"> {
   if (read === undefined || read.status === "failed") return "none";
   if (read.status === "done" && read.extracted === null) return "none";
   // The read's first product stays: it is the shared row a later paste of

@@ -15,10 +15,8 @@ import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";
 import {
   brandNamed,
-  mapCodes,
   matchPage,
   matchProduct,
-  trustedCodes,
 } from "../../src/modules/products/matching";
 import {
   MAX_CANDIDATES,
@@ -29,7 +27,11 @@ import {
   type MatchModel,
   type ModelAnswer,
 } from "../../src/modules/products/matching/decide";
-import { productOfCodes } from "../../src/modules/products/matching/codes";
+import {
+  mapCodes,
+  productOfCodes,
+  trustedCodes,
+} from "../../src/modules/products/matching/codes";
 import { nearest, nearness } from "../../src/modules/products/matching/score";
 import {
   createOrGetBrand,
@@ -94,8 +96,20 @@ function lateAnswer(signal: AbortSignal): Promise<ModelAnswer> {
 const OFF = { path: "save", model: undefined, timeoutMs: 3000 } as const;
 
 async function codedId(brandId: string, codes: readonly ProductCode[]) {
-  const row = await productOfCodes(db(), brandId, codes);
+  const row = await productOfCodes(
+    db(),
+    brandId,
+    codes,
+    eq(products.status, "active"),
+  );
   return row?.id;
+}
+
+async function sourcedOf(brandId: string) {
+  return db()
+    .select({ productId: productCodes.productId, source: productCodes.source })
+    .from(productCodes)
+    .where(eq(productCodes.brandId, brandId));
 }
 
 async function logOf(brandId: string) {
@@ -178,8 +192,8 @@ describe("codes", () => {
       kind: "mpn" as const,
       code: `M-${String(index)}`,
     }));
-    await mapCodes(db(), brand.id, rover, [gtin, ...many]);
-    await mapCodes(db(), brand.id, bislett, [gtin, sku]);
+    await mapCodes(db(), brand.id, rover, [gtin, ...many], "other");
+    await mapCodes(db(), brand.id, bislett, [gtin, sku], "other");
     expect(await codedId(brand.id, [gtin])).toBe(rover);
     expect(await codedId(brand.id, [sku])).toBe(bislett);
     expect(await codedId(brand.id, [{ kind: "mpn", code: "M-44" }])).toBe(
@@ -198,27 +212,87 @@ describe("codes", () => {
       .where(eq(productCodes.brandId, brand.id));
     expect(mapped).toHaveLength(47);
   });
+
+  it("lets a brand page's code replace another page's mapping", async () => {
+    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+    const [rover = "", bislett = ""] = ids;
+    await mapCodes(db(), brand.id, rover, [gtin], "other");
+    await mapCodes(db(), brand.id, bislett, [gtin], "brand");
+    expect(await sourcedOf(brand.id)).toEqual([
+      { productId: bislett, source: "brand" },
+    ]);
+  });
+
+  it("never lets another page's code replace a brand page's mapping", async () => {
+    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+    const [rover = "", bislett = ""] = ids;
+    await mapCodes(db(), brand.id, rover, [gtin], "brand");
+    await mapCodes(db(), brand.id, bislett, [gtin], "other");
+    await mapCodes(db(), brand.id, bislett, [gtin], "brand");
+    expect(await sourcedOf(brand.id)).toEqual([
+      { productId: rover, source: "brand" },
+    ]);
+  });
 });
 
 describe("matchProduct", () => {
-  it("takes a mapped code first, over a name that is another product's", async () => {
-    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+  it("takes a mapped code first when its product's name is near the page's", async () => {
+    const { brand, ids } = await brandWith(
+      "Rover Tee",
+      "Rover Tee Long Sleeve",
+    );
     const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
-    await mapCodes(db(), brand.id, ids[1] ?? "", [gtin]);
+    await mapCodes(db(), brand.id, ids[1] ?? "", [gtin], "other");
     const decision = await matchProduct(
       db(),
       factsFor(brand, "Rover Tee", { codes: [gtin] }),
       OFF,
     );
     expect(decision).toMatchObject({ rule: "code", product: { id: ids[1] } });
+    const [logged] = await logOf(brand.id);
+    expect(JSON.parse(logged?.facts ?? "")).not.toHaveProperty("codeProduct");
+  });
+
+  it("goes by the names when a mapped code's product is named apart, and logs the coded product", async () => {
+    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+    const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
+    await mapCodes(db(), brand.id, ids[1] ?? "", [gtin], "other");
+    const decision = await matchProduct(
+      db(),
+      factsFor(brand, "Rover Tee", { codes: [gtin] }),
+      OFF,
+    );
+    expect(decision).toMatchObject({ rule: "exact", product: { id: ids[0] } });
+    const [logged] = await logOf(brand.id);
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      name: "Rover Tee",
+      codeProduct: ids[1],
+    });
+  });
+
+  it("matches by code only an active product", async () => {
+    const { brand, ids } = await brandWith("Rover Tee");
+    const rover = ids[0] ?? "";
+    const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
+    await mapCodes(db(), brand.id, rover, [gtin], "other");
+    const facts = factsFor(brand, "Rover Tee Men's", { codes: [gtin] });
+    expect(await matchProduct(db(), facts, OFF)).toMatchObject({
+      rule: "code",
+      product: { id: rover },
+    });
+    await db()
+      .update(products)
+      .set({ status: "hidden" })
+      .where(eq(products.id, rover));
+    expect(await matchProduct(db(), facts, OFF)).toEqual({ rule: "far" });
   });
 
   it("does not take a retailer's style number", async () => {
     const { brand, ids } = await brandWith("Bislett Pants");
     const sku: ProductCode = { kind: "sku", code: "BP-1" };
-    await mapCodes(db(), brand.id, ids[0] ?? "", [sku]);
-    const facts = factsFor(brand, "Unrelated Cap", { codes: [sku] });
-    expect(await matchProduct(db(), facts, OFF)).toEqual({ rule: "far" });
+    await mapCodes(db(), brand.id, ids[0] ?? "", [sku], "other");
+    const facts = factsFor(brand, "Bislett Pants Men's", { codes: [sku] });
+    expect(await matchProduct(db(), facts, OFF)).toEqual({ rule: "fallback" });
     expect(
       await matchProduct(db(), { ...facts, isBrandPage: true }, OFF),
     ).toMatchObject({ rule: "code", product: { id: ids[0] } });
@@ -470,23 +544,24 @@ describe("matchPage", () => {
   const gtin: ProductCode = { kind: "gtin", code: "04006381333931" };
   const sku: ProductCode = { kind: "sku", code: "RT-1" };
 
-  it("settles a page with no name by its code, and changes nothing of the product", async () => {
+  it("does not settle a page with no name by its code, logs the coded product, and changes nothing of the product", async () => {
     const { brand, ids } = await brandWith("Rover Tee");
     const rover = ids[0] ?? "";
-    await mapCodes(db(), brand.id, rover, [gtin]);
+    await mapCodes(db(), brand.id, rover, [gtin], "other");
     const before = await productOf(rover);
     const matched = await matchPage(db(), {
       landed: "https://shop.example/rover?variant=1",
       extracted: { brand: brand.name, codes: [gtin, sku] },
       decisionId: newUlid(),
     });
-    expect(matched?.id).toBe(rover);
+    expect(matched).toBeUndefined();
     const [logged] = await logOf(brand.id);
-    expect(logged).toMatchObject({ path: "read", rule: "code" });
+    expect(logged).toMatchObject({ path: "read", rule: "far" });
     expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
       name: "",
       domain: "shop.example",
       isBrandPage: false,
+      codeProduct: rover,
     });
     // A paste is not a save: no link, no code, no read on the product.
     expect(await productOf(rover)).toEqual(before);
@@ -505,12 +580,15 @@ describe("matchPage", () => {
   });
 
   it("trusts a page whose landing is not known as no brand's", async () => {
-    const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
+    const { brand, ids } = await brandWith(
+      "Rover Tee",
+      "Rover Tee Long Sleeve",
+    );
     const domain = `${newUlid().toLowerCase()}.example`;
     await db()
       .insert(brandDomains)
       .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
-    await mapCodes(db(), brand.id, ids[1] ?? "", [sku]);
+    await mapCodes(db(), brand.id, ids[1] ?? "", [sku], "brand");
     const page = { name: "Rover Tee", codes: [sku] };
     // Landed on the brand's list: its brand, and its style number trusted.
     expect(

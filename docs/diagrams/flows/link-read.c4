@@ -167,10 +167,12 @@ views {
         A domain on a brand\'s list, or under one, makes the brand whatever the page says, and only then are its style numbers trusted.
       '''
     }
-    // source: src/modules/products/matching/decide.ts decide, productNamed; src/modules/products/matching/codes.ts trustedCodes, productOfCodes; src/modules/products/matching/names.ts cleanName
+    // source: src/modules/products/matching/decide.ts decide, byNames, productNamed, codeProduct; src/modules/products/matching/codes.ts trustedCodes, productOfCodes; src/modules/products/matching/names.ts cleanName; src/modules/products/matching/score.ts isNear
     cf.app.products.matching -> cf.coreDb 'looks for a product of the brand by a trusted code, then by the cleaned name' {
       notes '''
         **Guard: only a trusted code.** A GTIN is trusted from any page, a style number only from the brand\'s own. Then the name, with the brand and the shop taken off, against the brand\'s product names.
+
+        **Guard: the names agree.** A code answers only for an active product whose name is near the page\'s cleaned name. Otherwise the names decide, and the decision\'s facts name the coded product.
       '''
     }
     // source: src/modules/products/matching/decide.ts productsOfBrand, MAX_SCORED (2000), asked; src/modules/products/matching/score.ts nearest, nearness, NEAR (0.5), MAX_CANDIDATES (8)
@@ -192,7 +194,7 @@ views {
     // source: src/modules/products/matching/page.ts matchPage; src/modules/products/links/store.ts addProductLink, recordLinkRead, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/matching/codes.ts mapCodes (onConflictDoNothing); src/db/schema-core.ts product_links_product_url
     cf.app.products.matching -> cf.coreDb 'on a match: keeps the link, maps its trusted codes, records the read on the link' {
       notes '''
-        **Guard: one row a page, and the first mapping.** A link is kept once a product, up to 10, and a code already mapped keeps its product. A repeat changes nothing.
+        **Guard: one row a page, and the first mapping.** A link is kept once a product, up to 10, and a code already mapped keeps its product, except that a code from the brand\'s own page replaces one from another page. A repeat changes nothing.
 
         The product\'s `source_url` follows the page it now reads, so a brand\'s page read OK takes over from a retailer\'s.
       '''
@@ -205,10 +207,12 @@ views {
         **Not atomic with the step before.** If this write fails, the link and codes stay with the product, and the queue\'s retry matches the page again.
       '''
     }
-    // source: src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrectedAt, logIfTaken; src/modules/enrichment/link-reads/state.ts isWithinDeadline
+    // source: src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, applyReadTo, isReadsPick, takeBrandName, pageAgreement; src/modules/products/matching/agree.ts pageAgreement, mapPageCodes; src/modules/products/matching/rename.ts takeBrandName, nameTakenBy, nameCorrectedAt, logIfTaken; src/modules/enrichment/link-reads/state.ts isWithinDeadline
     cf.app.enrichment.readConsumer -> cf.coreDb 'applies the read to the matched product, inside two minutes, when it is the page the product reads' {
       notes '''
         **Guard: the page the product reads, the ledger, and the recorded page,** as for a product a save named.
+
+        **Guard: the page agrees with the product.** A code on the page is already mapped to the product, or the page\'s cleaned name is near the product\'s. A page that does not agree changes no name, fact or code, and its link is recorded as read but not the product\'s. Codes are mapped only when the names are near, or the read was matched to this product.
 
         A page on the brand\'s own list names the product as the brand does, unless a person corrected the name on the Desk, or another product of the brand has that name. That case is logged as `name_taken`, with both products, for a merge.
       '''

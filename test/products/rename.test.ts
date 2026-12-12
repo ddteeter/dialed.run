@@ -68,6 +68,51 @@ describe("takeBrandName (design 364 §3)", () => {
       name: "Rover Long Sleeve",
       normalized: "rover long sleeve",
     });
+  });
+
+  it("logs a rename with its old and new name", async () => {
+    const { brand, domain, ids } = await brandAt("Rover Tee LS Men's Black");
+    const [id = ""] = ids;
+    await takeBrandName(
+      db(),
+      id,
+      `https://${domain}/rover`,
+      "Rover Long Sleeve",
+    );
+    const [logged, ...rest] = await logOf(brand.id);
+    expect(rest).toEqual([]);
+    expect(logged).toMatchObject({
+      path: "read",
+      rule: "renamed",
+      productId: id,
+      candidates: "[]",
+    });
+    expect(JSON.parse(logged?.facts ?? "")).toEqual({
+      oldName: "Rover Tee LS Men's Black",
+      newName: "Rover Long Sleeve",
+    });
+    expect(logged?.createdAt).toBeGreaterThan(0);
+    // The same page again renames nothing, and logs nothing more.
+    expect(
+      await takeBrandName(
+        db(),
+        id,
+        `https://${domain}/rover`,
+        "Rover Long Sleeve",
+      ),
+    ).toBe("same");
+    expect(await logOf(brand.id)).toHaveLength(1);
+  });
+
+  it("renames nothing to a listed name, as typed or as cleaned", async () => {
+    const { brand, domain, ids } = await brandAt("Rover T");
+    const [id = ""] = ids;
+    const url = `https://${domain}/rover`;
+    expect(await takeBrandName(db(), id, url, "Blue Waffle")).toBe("listed");
+    expect(
+      await takeBrandName(db(), id, url, `${brand.name} Blue Waffle | Shop`),
+    ).toBe("listed");
+    expect(await nameOf(id)).toMatchObject({ name: "Rover T" });
     expect(await logOf(brand.id)).toEqual([]);
   });
 

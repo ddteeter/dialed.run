@@ -116,7 +116,7 @@ async function pendingProduct(
   const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
   const product = await createOrGetProduct(client, {
     brandId: brand.id,
-    name: `Tee ${newUlid()}`,
+    name: `Merino Tech Tee ${newUlid()}`,
     sourceUrl: URL_UNDER_TEST,
     createdBy: newUlid(),
   });
@@ -361,20 +361,29 @@ describe("handleEnrichmentBatch: the happy path", () => {
     expect(link?.lastReadAt).toBeGreaterThan(0);
     expect(link?.availability).toBeNull();
     // A shop's page names no product (design 364 §3).
-    expect(row.name).toMatch(/^Tee /);
+    expect(row.name).toMatch(/^Merino Tech Tee /);
   });
 
-  it("names the product as the brand's own page does (design 364 §3)", async () => {
+  it("names the product as the brand's own page does, and maps its codes as the brand's (design 364 §3)", async () => {
     const { productId } = await pendingOnBrandSite();
 
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
-      depsWith(serving(PAGE)),
+      depsWith(serving(CODED_PAGE)),
     );
 
     const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("done");
     expect(row.name).toBe("Repeat Merino Tech Tee");
+    const mapped = await db()
+      .select({ kind: productCodes.kind, source: productCodes.source })
+      .from(productCodes)
+      .where(eq(productCodes.productId, productId))
+      .orderBy(productCodes.kind);
+    expect(mapped).toEqual([
+      { kind: "gtin", source: "brand" },
+      { kind: "sku", source: "brand" },
+    ]);
   });
 
   it("keeps what the page's offers said of stock on the link it read", async () => {
@@ -1143,7 +1152,7 @@ describe("handleEnrichmentBatch: no shop images (D-176)", () => {
  * stays `og` rather than falling to `none`.
  */
 const OPAQUE = `<html><head>
-<meta property="og:title" content="Graves Shell">
+<meta property="og:title" content="Merino Tech Tee Shell">
 </head><body><p>Built for cold mornings.</p></body></html>`;
 
 describe("handleEnrichmentBatch: the model rung", () => {
@@ -2545,6 +2554,91 @@ describe("handleEnrichmentBatch: the page's codes (design 364 §4)", () => {
     expect(await codesOf(productId)).toEqual([
       { kind: "gtin", code: CODED_GTIN },
     ]);
+  });
+});
+
+/**
+ * A pending product on its brand's own site, named apart from the page
+ * the site serves ("Repeat Merino Tech Tee"), with a second link that read
+ * OK.
+ */
+async function pendingNamedApart(): Promise<{
+  productId: string;
+  brandUrl: string;
+}> {
+  const { productId, domain } = await pendingOnBrandSite();
+  await db()
+    .update(products)
+    .set({ name: "Bislett Pants", normalizedName: "bislett pants" })
+    .where(eq(products.id, productId));
+  await withOtherShop(productId);
+  return { productId, brandUrl: `https://${domain}/products/tee` };
+}
+
+describe("handleEnrichmentBatch: a page is applied only when it agrees with the product (owner, 2026-12-11)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("leaves the name, facts and codes of a product a brand page's name and codes do not agree with, marks its link not read OK, and returns the product to done", async () => {
+    const { productId, brandUrl } = await pendingNamedApart();
+
+    await consumeWith(productId, depsWith(serving(CODED_PAGE)));
+
+    const row = await rowOf(productId);
+    expect(row).toMatchObject({
+      extractionStatus: "done",
+      name: "Bislett Pants",
+      sourceUrl: OTHER_SHOP,
+    });
+    expect(row.fabricComposition).toBeNull();
+    expect(row.extracted).toBeNull();
+    expect(await codesOf(productId)).toEqual([]);
+    expect(await linkOf(productId, brandUrl)).toMatchObject({ readOk: false });
+  });
+
+  it("applies a page with a code already mapped to the product, under another name, and maps no more of its codes", async () => {
+    const { productId, brandUrl } = await pendingNamedApart();
+    const { brandId } = await rowOf(productId);
+    await db().insert(productCodes).values({
+      brandId,
+      kind: "gtin",
+      code: CODED_GTIN,
+      productId,
+      source: "other",
+    });
+
+    await consumeWith(productId, depsWith(serving(CODED_PAGE)));
+
+    const row = await rowOf(productId);
+    expect(row).toMatchObject({
+      extractionStatus: "done",
+      name: "Repeat Merino Tech Tee",
+      fabricComposition: COMPOSITION,
+    });
+    expect(await codesOf(productId)).toEqual([
+      { kind: "gtin", code: CODED_GTIN },
+    ]);
+    expect(await linkOf(productId, brandUrl)).toMatchObject({ readOk: true });
+  });
+
+  it("applies nothing on the Desk's re-read of a page that does not agree, and leaves the status", async () => {
+    const { productId } = await pendingNamedApart();
+    await db()
+      .update(products)
+      .set({ extractionStatus: "failed" })
+      .where(eq(products.id, productId));
+    await storedPage(productId, 0, "none", CODED_PAGE);
+
+    const deps = depsWith(serving(PAGE));
+    expect(await reextract(deps, productId)).toBeUndefined();
+
+    const row = await rowOf(productId);
+    expect(row).toMatchObject({
+      extractionStatus: "failed",
+      name: "Bislett Pants",
+    });
+    expect(row.fabricComposition).toBeNull();
   });
 });
 

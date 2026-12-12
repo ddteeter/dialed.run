@@ -13,7 +13,7 @@ import { normalizeIdentity } from "../../../lib/normalize";
 import { nowSeconds } from "../../../lib/now";
 import { productOfCodes, trustedCodes } from "./codes";
 import { cleanName } from "./names";
-import { nearest, type Candidate, type Scored } from "./score";
+import { isNear, nearest, type Candidate, type Scored } from "./score";
 
 /**
  * What is known of an incoming product (design 364 §5): a page's, after
@@ -127,6 +127,12 @@ interface Outcome {
   threshold?: number | undefined;
   tokens?: number | undefined;
   error?: string | undefined;
+  /**
+   * The product a code of the page is mapped to, when its name is not
+   * near the page's and rule 1 did not answer: logged with the facts, so
+   * #392 can count them.
+   */
+  codeProduct?: string | undefined;
 }
 
 /**
@@ -148,7 +154,11 @@ export async function matchProduct(
       createdAt: nowSeconds(),
       brandId: facts.brandId,
       path: deps.path,
-      facts: JSON.stringify(facts),
+      facts: JSON.stringify(
+        outcome.codeProduct === undefined
+          ? facts
+          : { ...facts, codeProduct: outcome.codeProduct },
+      ),
       candidates: JSON.stringify(outcome.candidates),
       rule: outcome.rule,
       model: outcome.model,
@@ -169,12 +179,32 @@ async function decide(
   facts: MatchFacts,
   deps: MatchDeps,
 ): Promise<Outcome> {
-  const codes = trustedCodes(facts.codes, facts.isBrandPage);
-  const byCode = await productOfCodes(db, facts.brandId, codes);
-  if (byCode !== undefined) {
+  const name = cleanName(facts.name, facts.brandName);
+  const byCode = await productOfCodes(
+    db,
+    facts.brandId,
+    trustedCodes(facts.codes, facts.isBrandPage),
+    eq(products.status, "active"),
+  );
+  // Rule 1 answers only when the coded product's name is near the page's
+  // (owner, 2026-12-11); otherwise the names decide, and the log keeps
+  // the coded product.
+  if (byCode !== undefined && isNear(name, byCode.name)) {
     return { rule: "code", product: byCode, candidates: [] };
   }
-  const name = cleanName(facts.name, facts.brandName);
+  const outcome = await byNames(db, facts, name, deps);
+  return { ...outcome, codeProduct: byCode?.id };
+}
+
+/**
+Rules 2 to 4: the name the product is, a near one the model picks, or new.
+*/
+async function byNames(
+  db: PrimaryCoreDb,
+  facts: MatchFacts,
+  name: string,
+  deps: MatchDeps,
+): Promise<Outcome> {
   const byName =
     (await productNamed(db, facts.brandId, name)) ??
     (await productNamed(db, facts.brandId, facts.name));

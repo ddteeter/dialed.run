@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "162924a7-dc56-4124-95c9-5ac80cbcea9a",
+  "id": "0490feb3-102c-442d-af94-11488a35b0bb",
   "prevId": "25fe768f-e218-46b7-b869-d9cc08c28d36",
   "tables": {
     "access_asks": {
@@ -2544,6 +2544,13 @@
         },
         "product_id": {
           "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

@@ -1,5 +1,5 @@
+export { mapPageCodes, pageAgreement, type PageCheck } from "./agree";
 export { brandNamed } from "./brands";
-export { mapCodes, trustedCodes } from "./codes";
 export {
   matchProduct,
   saveDecisionId,

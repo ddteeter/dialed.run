@@ -9,20 +9,22 @@ import {
 } from "../ops/gave-up";
 import { productLinks, products, productSnapshots } from "../../db/schema-core";
 import type { PrimaryCoreDb } from "../../env";
-import type { ExtractedProduct } from "../../lib/contracts";
-import { domainOf } from "../../lib/domain";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { consumeEach } from "../../lib/sql/queue-batch";
+import type { ExtractedProduct } from "../../lib/contracts";
 import { applyExtraction, type ApplyReport } from "../products";
 import {
-  brandDomainsOf,
   dropProductLink,
-  isBrandDomain,
   recordLinkRead,
   type ProductRef,
 } from "../products/links";
-import { mapCodes, takeBrandName, trustedCodes } from "../products/matching";
+import {
+  mapPageCodes,
+  pageAgreement,
+  takeBrandName,
+  type PageCheck,
+} from "../products/matching";
 import { abandonedBefore } from "./abandon";
 import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
 import { rereadIfOwed } from "./enqueue";
@@ -224,7 +226,7 @@ async function extractStored(
   snapshot: { id: string; url: string },
   html: string,
   link?: ReadLink,
-): Promise<ApplyReport> {
+): Promise<ApplyReport | undefined> {
   return extractFrom(
     deps,
     productId,
@@ -247,11 +249,18 @@ interface ReadLink {
 
 /**
  * Everything after the ladder: the model's turn, the recorded rung, the
- * brand's name, the read and the codes on the link, then the write-back.
+ * page weighed against the product, the brand's name, the read and the
+ * codes on the link, then the write-back.
  *
  * Takes the ladder's result rather than the page alone, because the fetch
  * path already has one — and running the ladder twice over the same
  * megabytes to avoid passing it would be a strange saving.
+ *
+ * **A page is applied only when it agrees with the product** (owner,
+ * 2026-12-11; `pageAgreement`). One that does not changes no name, fact
+ * or code: its link is recorded as read but not this product's, so the
+ * `reads` pick moves to a link that read OK, and the product is `done`
+ * again. Undefined then, as nothing was applied.
  *
  * **The write-back is last**, because it is what marks the product `done`
  * and a redelivery of a `done` product reads nothing. Everything before it
@@ -266,7 +275,7 @@ async function extractFrom(
   html: string,
   result: LadderResult,
   link?: ReadLink,
-): Promise<ApplyReport> {
+): Promise<ApplyReport | undefined> {
   // The model runs last and only over a blank the deterministic rungs left
   // — see `model/rung.ts`. Unconfigured, it does not run at all and the
   // deterministic answer is the answer, which is the same degradation the
@@ -285,41 +294,61 @@ async function extractFrom(
     .update(productSnapshots)
     .set({ rung })
     .where(eq(productSnapshots.id, snapshot.id));
-  // The brand's own page names the product (design 364 §3).
-  await takeBrandName(deps.db, productId, snapshot.url, result.extracted.name);
-  if (link !== undefined) {
-    await keepRead(deps.db, link, snapshot.url, result.extracted);
+  const { extracted } = result;
+  const check = await pageAgreement(deps.db, productId, {
+    landed: snapshot.url,
+    name: extracted.name,
+    codes: extracted.codes ?? [],
+  });
+  if (!check.agrees) {
+    await setPageAside(deps.db, check.product, link?.url);
+    return undefined;
   }
-  return applyExtraction(deps.db, productId, result.extracted, rung);
+  // The brand's own page names the product (design 364 §3).
+  await takeBrandName(deps.db, productId, snapshot.url, extracted.name);
+  if (link !== undefined) {
+    await keepRead(deps.db, link, check, extracted.availability);
+  }
+  return applyExtraction(deps.db, productId, extracted, rung);
+}
+
+/**
+ * A page that does not agree with the product: its link read, but not
+ * this product's (`read_ok` false), so the `reads` pick moves to a link
+ * that read OK; then the product `done` again, while it is still
+ * `pending`. A re-read on the Desk (`reextract`) has no link and no claim,
+ * and changes nothing.
+ */
+async function setPageAside(
+  db: PrimaryCoreDb,
+  product: ProductRef,
+  url: string | undefined,
+): Promise<void> {
+  if (url !== undefined) {
+    await recordLinkRead(db, product, url, { ok: false });
+  }
+  await db
+    .update(products)
+    .set({ extractionStatus: "done" })
+    .where(stillPending(product.id));
 }
 
 /**
  * What a read found, on the link it read (design 364 §2), so a page that
  * answered keeps its place in the link's roles; and the page's trusted
  * codes mapped to the product (§4), so the next page carrying one finds
- * it. A style number counts only from a page on the brand's own list,
- * judged by where the page landed.
+ * it. A code is mapped only when the page's name is near the product's
+ * (owner, 2026-12-11), and a style number counts only from a page on the
+ * brand's own list, judged by where the page landed (`pageAgreement`).
  */
 async function keepRead(
   db: PrimaryCoreDb,
   link: ReadLink,
-  landedUrl: string,
-  extracted: ExtractedProduct,
+  check: PageCheck,
+  availability: ExtractedProduct["availability"],
 ): Promise<void> {
-  const { product } = link;
-  await recordLinkRead(db, product, link.url, {
-    ok: true,
-    availability: extracted.availability,
-  });
-  const domains = await brandDomainsOf(db, product.brandId);
-  const domain = domainOf(landedUrl);
-  const isBrandPage = domain !== undefined && isBrandDomain(domain, domains);
-  await mapCodes(
-    db,
-    product.brandId,
-    product.id,
-    trustedCodes(extracted.codes ?? [], isBrandPage),
-  );
+  await recordLinkRead(db, link.product, link.url, { ok: true, availability });
+  if (check.isNear) await mapPageCodes(db, check);
 }
 
 /**

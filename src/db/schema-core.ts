@@ -40,6 +40,7 @@ import {
   MATCH_PATHS,
   MATCH_RULES,
   PRODUCT_CODE_KINDS,
+  PRODUCT_CODE_SOURCES,
 } from "../lib/contracts/product-links";
 import {
   index,
@@ -927,7 +928,10 @@ export const productLinks = /*#__PURE__*/ sqliteTable(
  * style number, mapped up to the product, so a page carrying any of them
  * finds it. Only a trusted code is kept: a GTIN from any page, a style
  * number only from the brand's own. The first product a code is mapped to
- * keeps it. KEPT, as shop data with no user id (owner, call 3). Additive.
+ * keeps it, except that a mapping from the brand's own page (`source`
+ * `brand`) replaces one from another page (`other`), and never the other
+ * way (owner, 2026-12-11). KEPT, as shop data with no user id (owner,
+ * call 3). Additive.
  */
 export const productCodes = /*#__PURE__*/ sqliteTable(
   "product_codes",
@@ -936,6 +940,7 @@ export const productCodes = /*#__PURE__*/ sqliteTable(
     kind: text("kind", { enum: PRODUCT_CODE_KINDS }).notNull(),
     code: text("code").notNull(),
     productId: text("product_id").notNull(),
+    source: text("source", { enum: PRODUCT_CODE_SOURCES }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.brandId, t.kind, t.code] })],
 );

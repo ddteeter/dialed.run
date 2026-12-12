@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { productCodes, products } from "../../../db/schema-core";
@@ -6,7 +6,10 @@ import { productCodes, products } from "../../../db/schema-core";
 type ProductRow = typeof products.$inferSelect;
 import { chunked, readInChunks } from "../../../lib/chunked";
 import type { ProductCode } from "../../../lib/contracts";
-import { PRODUCT_CODE_KINDS } from "../../../lib/contracts/product-links";
+import {
+  PRODUCT_CODE_KINDS,
+  type ProductCodeSource,
+} from "../../../lib/contracts/product-links";
 
 /**
  * The codes a match may rest on (design 364 §4): a GTIN from any page,
@@ -22,13 +25,16 @@ export function trustedCodes(
 }
 
 /**
- * The product a trusted code of the brand is already mapped to (rule 1),
- * if any. One read a kind, each list chunked under D1's cap.
+ * The product a trusted code of the brand is already mapped to, if any,
+ * among the products `which` allows: an active one for rule 1, or the one
+ * product a page is checked against (`pageAgreement`). One read a kind,
+ * each list chunked under D1's cap.
  */
 export async function productOfCodes(
   db: PrimaryCoreDb,
   brandId: string,
   codes: readonly ProductCode[],
+  which: SQL,
 ): Promise<ProductRow | undefined> {
   for (const kind of PRODUCT_CODE_KINDS) {
     const ofKind = codes
@@ -45,6 +51,7 @@ export async function productOfCodes(
             eq(productCodes.brandId, brandId),
             eq(productCodes.kind, kind),
             inArray(productCodes.code, chunk),
+            which,
           ),
         )
         .limit(1),
@@ -57,7 +64,10 @@ export async function productOfCodes(
 /**
  * Map trusted codes up to the product they were read for, so the next
  * page carrying one finds it (rule 1). A code already mapped keeps its
- * product: the first match stands, and a disagreement is for a merge to
+ * product, with one exception: a code from the brand's own page
+ * (`brand`) replaces a mapping from another page (`other`), and a mapping
+ * from another page never replaces the brand's. Between two pages of one
+ * source the first match stands, and a disagreement is for a merge to
  * settle, not the last page read.
  */
 export async function mapCodes(
@@ -65,12 +75,19 @@ export async function mapCodes(
   brandId: string,
   productId: string,
   codes: readonly ProductCode[],
+  source: ProductCodeSource,
 ): Promise<void> {
-  // A code is four bound values; twenty a statement keeps under D1's cap.
+  // A code is five bound values; twenty a statement keeps under D1's cap.
   for (const chunk of chunked(codes, 20)) {
-    await db
+    const insert = db
       .insert(productCodes)
-      .values(chunk.map((code) => ({ brandId, productId, ...code })))
-      .onConflictDoNothing();
+      .values(chunk.map((code) => ({ brandId, productId, source, ...code })));
+    await (source === "brand"
+      ? insert.onConflictDoUpdate({
+          target: [productCodes.brandId, productCodes.kind, productCodes.code],
+          set: { productId: sql`excluded.product_id`, source },
+          setWhere: eq(productCodes.source, "other"),
+        })
+      : insert.onConflictDoNothing());
   }
 }

@@ -66,6 +66,11 @@ merging (#392). A regional page that lists only one gender's
 composition is read like any other, for the product it was matched to
 (owner, call 8).
 
+A product named from a retailer's long title takes its brand's name on
+its own only once the match model is on, or when the Desk corrects it
+(owner, 2026-12-11). Until then a brand's page is applied, its name
+included, only when it agrees with the product (call 9 below).
+
 **4. Product codes settle the easy matches.** The ladder reads `gtin*`,
 `mpn`, `sku` and `productGroupID` from JSON-LD (`offers` and
 `hasVariant` included) and Shopify variants' `barcode` and `sku`,
@@ -270,6 +275,25 @@ report's pairs.
 7. **A typed save** may ask the model, with a 3 s cap.
 8. **A one-gender regional page** is read for the product it matched.
 
+## Owner's calls (2026-12-11)
+
+9. **A page is applied only when it agrees with the product.** A page
+   agrees when a code on it is already mapped to the product, or its
+   cleaned name is near the product's name, by rule 3's nearness. A page
+   that does not agree changes no name, fact or code: its link is
+   recorded as read but not the product's, and the product reads from
+   its next link. Every rename is logged with its old and new name, and
+   a name that holds a listed phrase is never taken.
+10. **Codes need the names to agree; a brand page's code replaces
+    another page's.** A code is mapped to a product only when the page's
+    cleaned name is near the product's, or the read was matched to that
+    product. Rule 1 answers only for an active product whose name is
+    near the page's; otherwise the names decide, and the log names the
+    coded product. A mapping from the brand's own page replaces one from
+    another page, and never the other way.
+11. **Migration 0012 is amended in place** (D-139): unmerged and
+    undeployed, it gains `product_codes.source`.
+
 ## Open questions
 
 None.
@@ -389,6 +413,26 @@ None.
   (`isListedProductName`): the name as typed and its `cleanName` form. A
   save where either is listed keeps the garment as typed and makes no
   shared product, as a listed typed name does.
+
+**The owner's rules of 2026-12-11 (calls 9 to 11).**
+
+- **One check, `pageAgreement`**, before the consumer's rename, link read
+  and write-back, and before a save applies a pasted link's read
+  (`applyReadTo`). Nearness is rule 3's: `isNear`, more than `NEAR` of
+  the shorter name's words shared, between the page's `cleanName` and the
+  product's name.
+- **A page that does not agree** records its link with `read_ok` false.
+  In the consumer the product goes back to `done`; a save's apply answers
+  `apart`, and asks for no other read. A Desk re-read of such a page
+  applies nothing and leaves the status.
+- **A rename** writes a `renamed` decision, with `oldName` and `newName`
+  in its facts, in the batch that renames and held to the same condition.
+- **A listed brand-page name** (`isListedProductName`) renames nothing.
+- **Rule 1** logs the coded product as `codeProduct` in the decision's
+  facts when it falls through.
+- **`product_codes.source`** is `brand` or `other`. A `brand` mapping
+  replaces an `other` one (`onConflictDoUpdate` with a `setWhere`), and
+  between mappings of one source the first stands.
 
 **Shape.**
 

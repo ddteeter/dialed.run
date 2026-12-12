@@ -1,10 +1,10 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
-import { linkReads, productMatchDecisions } from "../../../db/schema-core";
+import { linkReads } from "../../../db/schema-core";
 import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
-import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
+import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { beforeStored } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
@@ -19,7 +19,7 @@ import {
   isModelCallSpent,
 } from "../spend-limit";
 import { matchPage } from "../../products/matching";
-import { applyIfOwed } from "./attach";
+import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 
 type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
@@ -240,13 +240,6 @@ function nameMatched(db: PrimaryCoreDb, readId: string, productId: string) {
 }
 
 /**
-The id of the match decision a read's claim logs (`matchPage`).
-*/
-function decisionIdOf(row: ReadRow): string {
-  return `${row.id}.${String(row.claimedAt)}`;
-}
-
-/**
  * The product a save named on a finished read, or undefined for none:
  * the read's product, unless it is the one its claim's match named, which
  * a paste names for F's fill and only a save applies.
@@ -255,12 +248,7 @@ async function productASaveNamed(
   db: PrimaryCoreDb,
   row: ReadRow,
 ): Promise<string | undefined> {
-  const matched = await firstColumnWhere(
-    db,
-    productMatchDecisions,
-    productMatchDecisions.productId,
-    eq(productMatchDecisions.id, decisionIdOf(row)),
-  );
+  const matched = await matchedProductOf(db, row);
   const named = row.productId ?? undefined;
   return named === matched ? undefined : named;
 }
