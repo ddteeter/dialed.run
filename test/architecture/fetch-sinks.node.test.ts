@@ -34,6 +34,7 @@ import { z } from "zod";
 
 import { fetchingLibraries, globalFetchFiles } from "../../eslint/fetch-sinks";
 import {
+  bindingSinks,
   fetchSinks,
   type FetchRow,
   type SinkCall,
@@ -383,13 +384,32 @@ describe("the fetch registry", () => {
     expect(spent).toContain(
       "src/modules/runs/strava/api.ts strava-connect-runner",
     );
-    const named = rows.flatMap(([file, row]) =>
-      callsOf(row)
+    const named = [
+      ...rows.map(([file, row]) => [file, callsOf(row)] as const),
+      ...Object.entries(bindingSinks).map(
+        ([file, row]) => [file, row.calls] as const,
+      ),
+    ].flatMap(([file, calls]) =>
+      calls
         .filter((entry) => isCounted(entry))
         .map((entry) => `${entry.spentIn ?? file} ${entry.counted}`),
     );
     expect(new Set(spent)).toStrictEqual(new Set(named));
   });
+
+  it.each(Object.entries(bindingSinks))(
+    "reads %s's binding sink against its file",
+    (file, row) => {
+      const source = withoutComments(read(file));
+      expect(source).toMatch(new RegExp(String.raw`\b${row.binding}\b`, "u"));
+      for (const entry of row.calls) {
+        for (const name of entry.names) {
+          expect(source).toMatch(new RegExp(String.raw`\b${name}\b`, "u"));
+        }
+        expect(spends(file)).toContain(entry.counted);
+      }
+    },
+  );
 
   it("names the calls of every sink but the pinned few", () => {
     // Only shrinks: a row leaves this list when its calls are named.

@@ -493,6 +493,7 @@ model {
   cf.app.safety -[wiring]-> cf.app.auth
   cf.app.safety -[wiring]-> cf.app.email
   cf.app.safety -[wiring]-> cf.app.ops.edge
+  cf.app.safety -[wiring]-> cf.app.ops.limits
   cf.app.safety -[wiring]-> cf.app.ops.outbox
   cf.app.safety -[wiring]-> cf.app.ops.owedEmail
   cf.app.safety -[wiring]-> cf.app.ops.publicWeb

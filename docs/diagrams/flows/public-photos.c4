@@ -29,14 +29,14 @@ views {
         **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a save from a page that is behind writes nothing and is refused: "This changed since the page loaded." A repeat of a save that landed writes nothing and is answered as saved.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfAllowed, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts isWithinRateLimit, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page from the edge, and asks for its photos' {
       notes '''
         Only for a kit that is PUBLIC now or was before, and again on a repeat of a save that landed. A photo screened on upload to a PUBLIC kit asks for the same sync.
 
         **Degrade, don\'t fail.** It runs after the batch and in the background, and it never fails the save.
 
-        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs. The count is a row in D1, written after the response; if it fails, the purge goes ahead.
+        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs. The count is a row in D1, written after the response; if it fails, the failure is reported and the purge goes ahead.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict

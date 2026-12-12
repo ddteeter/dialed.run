@@ -244,3 +244,21 @@ export const fetchSinks = {
     ],
   },
 } as const satisfies Readonly<Record<string, FetchRow>>;
+
+/**
+ * Sinks that reach out through a platform binding, not `fetch`, and
+ * take a receipt: named here too, so every receipt spent in `src` has a
+ * row. The edge purge spends the Worker's share of the account's purge
+ * allowance through `cache.purge`.
+ */
+export const bindingSinks = {
+  "src/modules/ops/public-web/edge-purge.ts": {
+    binding: "cache",
+    calls: [{ names: ["purgeTags"], counted: "purge-runner" }],
+  },
+} as const satisfies Readonly<
+  Record<
+    string,
+    { readonly binding: string; readonly calls: readonly SinkCall[] }
+  >
+>;
