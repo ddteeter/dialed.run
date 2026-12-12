@@ -377,9 +377,14 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 }
 
 /**
-The two kinds that carry an email.
-*/
-type EmailOutboxKind = "email" | "operator_email";
+ * The kinds that carry an email, read from the union: a kind added with an
+ * `email` in its payload is one of them, and is not owed until it has a
+ * maker below.
+ */
+export type EmailOutboxKind = Extract<
+  OutboxMessage,
+  { payload: { email: unknown } }
+>["kind"];
 
 /**
  * An email's message as a builder made it, which is the only email a debt

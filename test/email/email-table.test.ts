@@ -8,6 +8,7 @@ import type {
 } from "../../src/lib/contracts/email-table";
 import {
   operatorEmailMessage,
+  type EmailOutboxKind,
   type OutboxMessage,
   type OutboxMessageOf,
   type OwableMessage,
@@ -132,6 +133,7 @@ describe("an email's debt", () => {
   });
 
   it("still takes every other kind written out, and reads a built email as the wire's", () => {
+    expectTypeOf<EmailOutboxKind>().toEqualTypeOf<"email" | "operator_email">();
     expectTypeOf<
       Exclude<OutboxMessage, { kind: "email" | "operator_email" }>
     >().toExtend<OwableMessage>();
