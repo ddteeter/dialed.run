@@ -22,6 +22,7 @@ import { MARKETING_HOST, MARKETING_INVITE_URL } from "../../../lib/marketing";
 import type { EmailDeps } from "../../email";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
 import { turnstileAttempt } from "../../ops/edge";
+import type { LimitsPosture } from "../../ops/limits";
 import type { Background } from "../verification";
 import { requestAccess } from "./access";
 
@@ -53,7 +54,7 @@ export interface AccessEndpointDeps {
   */
   readonly db: PrimaryCoreDb;
   readonly verify: (attempt: TurnstileAttempt) => Promise<TurnstileVerdict>;
-  readonly isLimited: boolean;
+  readonly posture: LimitsPosture;
   /**
   The confirm link's send, after the answer.
   */
@@ -119,7 +120,7 @@ export async function receiveAccessRequest(
         ...turnstileAttempt(form["cf-turnstile-response"], request, undefined),
         hostname: MARKETING_HOST,
       },
-      isLimited: deps.isLimited,
+      posture: deps.posture,
       blockedRegion: blockedRegionOf(request),
       // M5 sends no key yet (#1462), so each of its requests is new.
       idempotencyKey: undefined,

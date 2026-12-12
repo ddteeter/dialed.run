@@ -20,6 +20,7 @@ import {
   countInBatchWhere,
   countLimit,
   limitClaimOf,
+  type LimitsPosture,
   type Receipt,
   type SendClaim,
 } from "../../src/modules/ops/limits";
@@ -164,12 +165,12 @@ describe("Uncounted", () => {
   });
 
   it("goes uncounted because the limits are off only where they are", () => {
-    const posture = deploymentPosture("http://localhost:3000");
+    const posture = deploymentPosture(undefined).limits;
     expect(new Uncounted("limits off", posture).reason).toBe("limits off");
   });
 
   it("refuses the limits being off on a deployment that limits", () => {
-    const posture = deploymentPosture("https://dialed.run");
+    const posture = deploymentPosture("https://dialed.run").limits;
     expect(() => new Uncounted("limits off", posture)).toThrow(
       new TypeError("This deployment limits: count the call"),
     );
@@ -181,9 +182,16 @@ describe("Uncounted", () => {
     }).toThrow(new TypeError("This deployment limits: count the call"));
   });
 
+  it("refuses a posture no origin made", () => {
+    expectTypeOf({ isLimited: false }).not.toExtend<LimitsPosture>();
+    expect(() => {
+      Reflect.construct(Uncounted, ["limits off", { isLimited: false }]);
+    }).toThrow(new TypeError("This deployment limits: count the call"));
+  });
+
   it("reads the posture only for the limits being off", () => {
     expect(
-      Reflect.construct(Uncounted, ["cron", { rateLimited: true }]),
+      Reflect.construct(Uncounted, ["cron", { isLimited: true }]),
     ).toStrictEqual(new Uncounted("cron"));
   });
 

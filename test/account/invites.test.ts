@@ -45,6 +45,8 @@ import { forgetAnsweredRequests } from "../../src/modules/account/access/answere
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { fakeMail, ORIGIN, owedTo } from "../email/helpers";
+import type { LimitsPosture } from "../../src/modules/ops/limits";
+import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
 
 /**
 Send invite's code, parsed out of its answer: a refusal or nothing fails the test here.
@@ -1084,7 +1086,7 @@ async function askAs(
     email?: string;
     note?: string;
     blockedRegion?: "MS" | "TN";
-    isLimited?: boolean;
+    posture?: LimitsPosture;
     attempt?: TurnstileAttempt;
     idempotencyKey?: string | undefined;
   }>,
@@ -1096,7 +1098,7 @@ async function askAs(
       email: input.email ?? "sam@x.test",
       note: input.note ?? "",
       attempt: input.attempt ?? ATTEMPT,
-      isLimited: input.isLimited ?? false,
+      posture: input.posture ?? LIMITS_OFF,
       blockedRegion: input.blockedRegion,
       // A fresh mount's key, as Au5's form sends one, unless the test
       // names one (or none, as the marketing site's form sends).
@@ -1115,7 +1117,14 @@ async function askAs(
 The ask's link opened, on a deployment that limits or not.
 */
 function confirmAt(token: string, now: number, isLimited = false) {
-  return confirmAccessAsk(db, { token, isLimited }, now);
+  return confirmAccessAsk(db, { token, posture: postureOf(isLimited) }, now);
+}
+
+/**
+The posture of a deployment that limits, or of one that does not.
+*/
+function postureOf(isLimited: boolean): LimitsPosture {
+  return isLimited ? LIMITS_ON : LIMITS_OFF;
 }
 
 /**
@@ -1126,7 +1135,7 @@ function limitedAsk(key: string) {
     email: "sam@x.test",
     note: "Hi.",
     attempt: ATTEMPT,
-    isLimited: true,
+    posture: LIMITS_ON,
     blockedRegion: "MS" as const,
     idempotencyKey: key,
   };
@@ -1205,7 +1214,7 @@ describe("requestAccess (Au5)", () => {
           email: "sam@x.test",
           note: "",
           attempt: ATTEMPT,
-          isLimited: true,
+          posture: LIMITS_ON,
           blockedRegion: undefined,
           idempotencyKey: newUlid(),
         },
@@ -1231,7 +1240,7 @@ describe("requestAccess (Au5)", () => {
           email: "sam@x.test",
           note: "",
           attempt: { ...ATTEMPT, token: undefined },
-          isLimited: true,
+          posture: LIMITS_ON,
           blockedRegion: undefined,
           idempotencyKey: newUlid(),
         },
@@ -1257,7 +1266,7 @@ describe("requestAccess (Au5)", () => {
           email: "sam@x.test",
           note: "",
           attempt: ATTEMPT,
-          isLimited: true,
+          posture: LIMITS_ON,
           blockedRegion: undefined,
           idempotencyKey: newUlid(),
         },
@@ -1273,7 +1282,7 @@ describe("requestAccess (Au5)", () => {
   it("limits a visitor to five an hour on a real deployment, keyed by their address, and counts nothing for an address past it", async () => {
     const asking = askMail();
     const ask = (email: string, attempt: TurnstileAttempt) =>
-      askAs(asking, { email, attempt, isLimited: true }, 1000);
+      askAs(asking, { email, attempt, posture: LIMITS_ON }, 1000);
     for (const n of [1, 2, 3, 4, 5]) {
       expect(await ask(`${String(n)}@x.test`, ATTEMPT)).toStrictEqual({
         status: "sent",
@@ -1305,7 +1314,7 @@ describe("requestAccess (Au5)", () => {
         {
           email: `asker-${String(n)}@x.test`,
           attempt: { ...ATTEMPT, remoteIp },
-          isLimited: true,
+          posture: LIMITS_ON,
         },
         1000,
       );
@@ -1333,7 +1342,7 @@ describe("requestAccess (Au5)", () => {
           email: "Sam@X.test",
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: LIMITS_ON,
         },
         now,
       );
@@ -1450,7 +1459,11 @@ describe("requestAccess (Au5)", () => {
       const ask = (now: number) =>
         askAs(
           asking,
-          { isLimited, idempotencyKey: key, note: String(now) },
+          {
+            posture: postureOf(isLimited),
+            idempotencyKey: key,
+            note: String(now),
+          },
           now,
         );
       const first = await ask(5);
@@ -1472,7 +1485,7 @@ describe("requestAccess (Au5)", () => {
     const ask = (n: number, idempotencyKey = newUlid()) =>
       askAs(
         asking,
-        { email: `${String(n)}@x.test`, isLimited: true, idempotencyKey },
+        { email: `${String(n)}@x.test`, posture: LIMITS_ON, idempotencyKey },
         1000,
       );
     for (const n of [1, 2, 3, 4]) await ask(n);
@@ -1496,7 +1509,7 @@ describe("requestAccess (Au5)", () => {
       askAs(
         asking,
         {
-          isLimited: true,
+          posture: LIMITS_ON,
           idempotencyKey: key,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
         },
@@ -1533,7 +1546,11 @@ describe("requestAccess (Au5)", () => {
   it("keeps every request that carries no key, as the marketing site's form sends", async () => {
     const asking = askMail();
     for (const now of [5, 6]) {
-      await askAs(asking, { idempotencyKey: undefined, isLimited: true }, now);
+      await askAs(
+        asking,
+        { idempotencyKey: undefined, posture: LIMITS_ON },
+        now,
+      );
     }
     expect(await db.select().from(accessAsks)).toMatchObject([
       { idempotencyKey: NOTHING },
@@ -1550,7 +1567,7 @@ describe("requestAccess (Au5)", () => {
         {
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: LIMITS_ON,
           idempotencyKey,
         },
         now,
@@ -1612,7 +1629,11 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "answers a blocked state's receipt for an ask placed there, and tags its request (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { blockedRegion: "MS", isLimited }, 5);
+      await askAs(
+        asking,
+        { blockedRegion: "MS", posture: postureOf(isLimited) },
+        5,
+      );
       const [token = ""] = tokensSent(asking.mail);
       expect(await confirmAt(token, 6, isLimited)).toStrictEqual({
         status: "confirmed",
@@ -1627,7 +1648,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
 
   it("answers a second open with the same receipt and writes nothing", async () => {
     const asking = askMail();
-    await askAs(asking, { isLimited: true }, 5);
+    await askAs(asking, { posture: LIMITS_ON }, 5);
     const [token = ""] = tokensSent(asking.mail);
     await confirmAt(token, 6, true);
     const before = await db.select().from(accessRequests);
@@ -1800,7 +1821,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
         {
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: LIMITS_ON,
         },
         now,
       );
@@ -1829,7 +1850,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "counts two opens of one link at once as one confirmed ask, and puts one request on D7 (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { isLimited }, 5);
+      await askAs(asking, { posture: postureOf(isLimited) }, 5);
       const [token = ""] = tokensSent(asking.mail);
       const receipt = {
         status: "confirmed",
@@ -1863,7 +1884,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "answers an ask the sweep took after the link was read as unknown, writing nothing (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { isLimited }, 5);
+      await askAs(asking, { posture: postureOf(isLimited) }, 5);
       const [token = ""] = tokensSent(asking.mail);
       const batch = db.batch.bind(db);
       vi.spyOn(db, "batch").mockImplementationOnce(async (items) => {

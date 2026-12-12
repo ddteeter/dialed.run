@@ -291,11 +291,26 @@ const UNCOUNTED_REASONS = [
 export type UncountedReason = (typeof UNCOUNTED_REASONS)[number];
 
 /**
- * The deployment's posture as the limits read it: `deploymentPosture`'s
- * own boolean, which is the only thing that lets a call go uncounted
- * because the limits are off.
+ * Whether this deployment limits, as its origin says: an https origin is
+ * a real deployment and limits; local dev and CI, on plain http, do not
+ * (auth's `deploymentPosture` returns it as `limits`, beside the cookie
+ * posture the same origin decides). A class, so the only way to have one
+ * is from an origin: a written-out `{ isLimited: false }` is not one,
+ * and neither is a boolean carried in from elsewhere. It is what lets a
+ * call go uncounted because the limits are off.
  */
-type Posture = Readonly<{ rateLimited: boolean }>;
+export class LimitsPosture {
+  static ofOrigin(origin: string | undefined): LimitsPosture {
+    return new LimitsPosture(origin?.startsWith("https://") === true);
+  }
+
+  /**
+  Never set: it is what keeps a look-alike object from being one.
+  */
+  declare protected readonly posture: never;
+
+  private constructor(readonly isLimited: boolean) {}
+}
 
 /**
  * A call that a counted sink takes without a count, saying why. Anyone
@@ -309,12 +324,14 @@ export class Uncounted<R extends UncountedReason = UncountedReason> {
 
   constructor(
     reason: R,
-    ...posture: R extends "limits off" ? [posture: Posture] : []
+    ...posture: R extends "limits off" ? [posture: LimitsPosture] : []
   ) {
     if (!UNCOUNTED_REASONS.includes(reason)) {
       throw new TypeError(`Not a reason to skip a count: ${reason}`);
     }
-    if (reason === "limits off" && posture[0]?.rateLimited !== false) {
+    const [given] = posture;
+    const isOff = given instanceof LimitsPosture && !given.isLimited;
+    if (reason === "limits off" && !isOff) {
       throw new TypeError("This deployment limits: count the call");
     }
     this.reason = reason;
@@ -541,9 +558,9 @@ export const ACCESS_CONFIRMS_PER_ADDRESS_PER_DAY =
   ACCESS_ASKS_PER_ADDRESS_PER_DAY;
 
 /**
- * How many busy-hour alerts one operator is owed in an hour: the first
- * request the valve quiets alerts, and the rest of the hour's wait for
- * the Desk.
+ * How many busy-hour alerts one operator is owed in an hour, counted from
+ * the first: the first request the valve quiets alerts, and those it
+ * quiets in the hour after wait for the Desk.
  */
 export const TAKEDOWN_VALVE_ALERTS_PER_HOUR = 1;
 

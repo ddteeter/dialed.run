@@ -228,7 +228,7 @@ export const takedownRequestFn = createServerFn({ method: "POST" })
         ...data,
         attempt,
         remoteIp: attempt.remoteIp,
-        isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
+        posture: deploymentPosture(env.BETTER_AUTH_URL).limits,
       },
       {
         verify: verifyTurnstileToken,

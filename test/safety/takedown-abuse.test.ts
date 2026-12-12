@@ -61,6 +61,7 @@ import {
   shownRequestOf,
   shownBlockOf,
 } from "./helpers";
+import { LIMITS_OFF } from "../limits-posture";
 
 /**
  * `/takedown`'s abuse limits (design 137; owner, 2026-10-10): a cap of
@@ -149,7 +150,7 @@ async function file(
       idempotencyKey: newUlid(),
       attempt: "token",
       remoteIp: options.ip ?? "203.0.113.9",
-      isLimited: false,
+      posture: LIMITS_OFF,
     },
     {
       ...deps,
@@ -1318,7 +1319,7 @@ describe("the poster's username (round 37 #59g)", () => {
         idempotencyKey: newUlid(),
         attempt: "token",
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: LIMITS_OFF,
       },
       deps,
       NOW,
@@ -1355,7 +1356,7 @@ describe("the poster's username (round 37 #59g)", () => {
         idempotencyKey: newUlid(),
         attempt: "token",
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: LIMITS_OFF,
       },
       deps,
       NOW,
@@ -1964,7 +1965,7 @@ function fileAlone(index: number, location: string) {
       idempotencyKey: newUlid(),
       attempt: "token",
       remoteIp: `203.0.113.${String(index)}`,
-      isLimited: false,
+      posture: LIMITS_OFF,
     },
     deps,
     NOW,
@@ -2053,7 +2054,7 @@ describe("the limits, for requests sent together", () => {
             idempotencyKey: newUlid(),
             attempt: "token",
             remoteIp: "203.0.113.9",
-            isLimited: false,
+            posture: LIMITS_OFF,
           },
           deps,
           NOW,
@@ -2080,7 +2081,7 @@ describe("a request that names nothing a hold moves", () => {
           idempotencyKey: newUlid(),
           attempt: "token",
           remoteIp: `203.0.113.${String(index)}`,
-          isLimited: false,
+          posture: LIMITS_OFF,
         },
         { ...deps, purge: spy.purge },
         NOW,
@@ -2554,7 +2555,7 @@ describe("what a request that held something already out of view tells", () => {
         idempotencyKey: newUlid(),
         attempt: "token",
         remoteIp: "198.51.100.72",
-        isLimited: false,
+        posture: LIMITS_OFF,
       },
       deps,
       NOW,
@@ -2672,7 +2673,7 @@ function requestFor(email: string, location: string, key = newUlid()) {
     idempotencyKey: key,
     attempt: "token",
     remoteIp: "203.0.113.9",
-    isLimited: false,
+    posture: LIMITS_OFF,
   };
 }
 

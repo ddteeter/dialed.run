@@ -16,6 +16,7 @@ import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 import { noPurge } from "../purge-spy";
 
 import { resetSafetyTables, shownBlockOf } from "./helpers";
+import { LIMITS_OFF } from "../limits-posture";
 
 /**
  * The Desk's blocks on `/takedown` (design 137): listed with what an
@@ -44,7 +45,7 @@ async function file(
       idempotencyKey: newUlid(),
       attempt: "token",
       remoteIp: options.ip ?? "203.0.113.9",
-      isLimited: false,
+      posture: LIMITS_OFF,
     },
     {
       verify: () => Promise.resolve({ ok: true }),

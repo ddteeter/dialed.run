@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/access-requests")({
         receiveAccessRequest(request, {
           db: primaryCoreDb(),
           verify: verifyTurnstileToken,
-          isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
+          posture: deploymentPosture(env.BETTER_AUTH_URL).limits,
           mail: {
             deps: emailDepsFromEnv(),
             background: { keepAlive: waitUntil, report: captureException },

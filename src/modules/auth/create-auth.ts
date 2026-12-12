@@ -42,6 +42,7 @@ import {
   newPasswordIn,
   type BreachVerdict,
 } from "./breached-password";
+import { LimitsPosture } from "../ops/limits";
 
 export interface AuthConfig {
   db: ReturnType<typeof drizzle>;
@@ -178,13 +179,19 @@ export const HOST_ONLY_COOKIES = {
  * `http://localhost` — gets neither: a browser refuses a secure cookie
  * over plain http, and every e2e account signs up from one address inside
  * a few seconds, which a production limit exists to refuse.
+ *
+ * The limits' own reading of the origin decides both (`LimitsPosture`),
+ * and is handed on as `limits`: what an entry passes to a flow that may
+ * skip a count because the limits are off.
  */
 export function deploymentPosture(baseUrl: string | undefined): {
   secureCookies: boolean;
   rateLimited: boolean;
+  limits: LimitsPosture;
 } {
-  const isHttps = baseUrl?.startsWith("https://") === true;
-  return { secureCookies: isHttps, rateLimited: isHttps };
+  const limits = LimitsPosture.ofOrigin(baseUrl);
+  const isHttps = limits.isLimited;
+  return { secureCookies: isHttps, rateLimited: isHttps, limits };
 }
 
 /**

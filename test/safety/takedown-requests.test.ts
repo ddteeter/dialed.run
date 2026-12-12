@@ -1,5 +1,5 @@
 import { desc, eq, inArray } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
 
@@ -16,6 +16,7 @@ import {
 import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
+import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
 
 /**
  * `/takedown`'s request (design 136, D-117): it hides what our link names
@@ -45,7 +46,7 @@ function request(overrides: Record<string, unknown> = {}) {
     idempotencyKey: newUlid(),
     attempt: "token",
     remoteIp: "203.0.113.9",
-    isLimited: false,
+    posture: LIMITS_OFF,
     ...overrides,
   };
 }
@@ -56,7 +57,7 @@ A request filed on a deployment that limits.
 function fileLimited(overrides: Record<string, unknown>, at = NOW) {
   return fileTakedownRequest(
     core(),
-    request({ isLimited: true, ...overrides }),
+    request({ posture: LIMITS_ON, ...overrides }),
     deps,
     at,
   );
@@ -233,7 +234,7 @@ describe("filing a request", () => {
     await fileTakedownRequest(core(), input, deps, NOW);
     const again = await fileTakedownRequest(
       core(),
-      { ...input, email: "SAM@example.com", isLimited: true },
+      { ...input, email: "SAM@example.com", posture: LIMITS_ON },
       deps,
       NOW + 5,
     );
@@ -254,7 +255,7 @@ describe("the limit, on a real deployment", () => {
     }
     const refused = await fileTakedownRequest(
       core(),
-      request({ isLimited: true, email: "someone-else@example.com" }),
+      request({ posture: LIMITS_ON, email: "someone-else@example.com" }),
       deps,
       NOW,
     );
@@ -336,10 +337,41 @@ describe("the limit, on a real deployment", () => {
     );
   });
 
+  it("asks Turnstile nothing once the visitor's hour is spent", async () => {
+    for (let n = 0; n < EMAIL_SENDS_PER_HOUR; n += 1) {
+      await fileLimited({ email: `sam-${String(n)}@example.com` });
+    }
+    const verify = vi.fn(pass);
+    const refused = await fileTakedownRequest(
+      core(),
+      request({ posture: LIMITS_ON, email: "someone-else@example.com" }),
+      { ...deps, verify },
+      NOW,
+    );
+    expect(refused).toStrictEqual({ status: "limited", until: NOW + 3600 });
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("spends none of the address's receipts on a request Turnstile refuses", async () => {
+    const refused = await fileTakedownRequest(
+      core(),
+      request({ posture: LIMITS_ON }),
+      { ...deps, verify: () => Promise.resolve({ ok: false }) },
+      NOW,
+    );
+    expect(refused).toStrictEqual({ status: "refused" });
+    const limits = await core()
+      .select({ kind: rateLimits.kind, subject: rateLimits.subject })
+      .from(rateLimits);
+    expect(limits).toStrictEqual([
+      { kind: "takedown", subject: "203.0.113.9" },
+    ]);
+  });
+
   it("counts by visitor address, and an unknown one as one visitor", async () => {
     await fileTakedownRequest(
       core(),
-      request({ isLimited: true, remoteIp: undefined }),
+      request({ posture: LIMITS_ON, remoteIp: undefined }),
       deps,
       NOW,
     );

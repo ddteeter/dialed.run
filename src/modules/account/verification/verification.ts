@@ -42,6 +42,7 @@ import {
   claimRunnerChange,
   claimLimit,
   Uncounted,
+  type LimitsPosture,
 } from "../../ops/limits";
 import { keyRow, keyedTarget } from "../../ops/create-keys";
 import {
@@ -183,11 +184,11 @@ export type ResendAnswer =
 
 /**
  * Who pressed Resend: the visitor's IP (`undefined` with no request) and
- * whether this deployment limits (`deploymentPosture`'s `rateLimited`).
+ * whether this deployment limits (`deploymentPosture`'s `limits`).
  */
 export interface ResendVisitor {
   readonly ip: string | undefined;
-  readonly isLimited: boolean;
+  readonly posture: LimitsPosture;
 }
 
 /**
@@ -202,7 +203,7 @@ export async function resendConfirmation(
   background: Background,
   now = nowSeconds(),
 ): Promise<ResendAnswer> {
-  if (input.visitor.isLimited) {
+  if (input.visitor.posture.isLimited) {
     const visitor = input.visitor.ip ?? "unknown";
     const claim = await claimLimit(db, "resend-visitor", visitor, now);
     if (!claim.isAllowed) {

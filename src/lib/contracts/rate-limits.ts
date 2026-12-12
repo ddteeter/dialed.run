@@ -95,7 +95,7 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
    * - `api-token-runner` — the read tokens one runner makes in a day
    *   (design 346);
    * - `takedown-valve` — the busy-hour alerts one operator is owed in an
-   *   hour, under the operator's own id.
+   *   hour from the first, under the operator's own id.
    */
   runner: [
     "change-runner",

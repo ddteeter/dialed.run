@@ -29,6 +29,7 @@ import {
   limitAllowed,
   limitClaimOf,
   Uncounted,
+  type LimitsPosture,
   type ReceiptFor,
 } from "../../ops/limits";
 import type { EmailReceipt } from "../../ops/outbox";
@@ -154,7 +155,7 @@ export async function requestAccess(
     email: string;
     note: string;
     attempt: TurnstileAttempt;
-    isLimited: boolean;
+    posture: LimitsPosture;
     blockedRegion: BlockedRegion | undefined;
     idempotencyKey: string | undefined;
   }>,
@@ -166,7 +167,7 @@ export async function requestAccess(
   if (await isRepeat(db, email, input.idempotencyKey))
     return { status: "sent" };
   if (!isCheckableToken(input.attempt.token)) return { status: "refused" };
-  if (input.isLimited) {
+  if (input.posture.isLimited) {
     const visitor = input.attempt.remoteIp ?? "unknown";
     const claim = await claimEmailSend(db, "access", visitor, now);
     if (!claim.isAllowed) return { status: "limited", until: claim.until };
@@ -183,9 +184,9 @@ export async function requestAccess(
     createdAt: now,
     idempotencyKey: input.idempotencyKey,
   };
-  const receipt = input.isLimited
+  const receipt = input.posture.isLimited
     ? await countedAskReceipt(db, ask, now)
-    : await keptAskReceipt(db, ask, { rateLimited: input.isLimited });
+    : await keptAskReceipt(db, ask, input.posture);
   if (receipt !== undefined) {
     const { background } = mail;
     background.keepAlive(
@@ -232,7 +233,7 @@ type NewAsk = Readonly<{
 async function keptAskReceipt(
   db: Db,
   ask: NewAsk,
-  posture: Readonly<{ rateLimited: boolean }>,
+  posture: LimitsPosture,
 ): Promise<Uncounted<"limits off"> | undefined> {
   const result = await runGuarded(db, keptAsk(db, ask));
   return result.ok ? new Uncounted("limits off", posture) : undefined;
@@ -350,7 +351,7 @@ export type AccessConfirmResult =
  */
 export async function confirmAccessAsk(
   db: PrimaryCoreDb,
-  input: Readonly<{ token: string; isLimited: boolean }>,
+  input: Readonly<{ token: string; posture: LimitsPosture }>,
   now = nowSeconds(),
 ): Promise<AccessConfirmResult> {
   const ask = await firstRowWhere(
@@ -384,7 +385,7 @@ export async function confirmAccessAsk(
     db.update(accessAsks).set({ confirmedAt: now }).where(unconfirmed),
     "ask-confirmed",
   );
-  const result = await (input.isLimited
+  const result = await (input.posture.isLimited
     ? runGuarded(db, [
         ...held,
         ...confirmed,

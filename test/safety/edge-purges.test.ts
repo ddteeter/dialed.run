@@ -34,6 +34,7 @@ import {
   resetSafetyTables,
 } from "./helpers";
 import { revisionOf } from "../feed/helpers";
+import { LIMITS_OFF } from "../limits-posture";
 
 /**
  * Design 163's test plan: "each retraction path emits the entry's and
@@ -288,7 +289,7 @@ describe("the Desk, reports and requests", () => {
         idempotencyKey: newUlid(),
         attempt: "token",
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: LIMITS_OFF,
       },
       {
         verify: () => Promise.resolve({ ok: true }),
@@ -316,7 +317,7 @@ describe("the Desk, reports and requests", () => {
         idempotencyKey: newUlid(),
         attempt: "token",
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: LIMITS_OFF,
       },
       {
         verify: () => Promise.resolve({ ok: true }),

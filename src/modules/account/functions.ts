@@ -197,7 +197,7 @@ export const resendConfirmationFn = createServerFn({ method: "POST" })
         email: data.email,
         visitor: {
           ip: turnstileAttempt(undefined, getRequest(), undefined).remoteIp,
-          isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
+          posture: deploymentPosture(env.BETTER_AUTH_URL).limits,
         },
       },
       emailDepsFromEnv(),
@@ -309,7 +309,7 @@ export const requestAccessFn = createServerFn({ method: "POST" })
           getRequest(),
           TURNSTILE_ACTIONS.requestAccess,
         ),
-        isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
+        posture: deploymentPosture(env.BETTER_AUTH_URL).limits,
         blockedRegion: blockedRegionOf(getRequest()),
         idempotencyKey: data.idempotencyKey,
       },
@@ -331,7 +331,7 @@ export const confirmAccessFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     confirmAccessAsk(primaryCoreDb(), {
       token: data.token,
-      isLimited: deploymentPosture(env.BETTER_AUTH_URL).rateLimited,
+      posture: deploymentPosture(env.BETTER_AUTH_URL).limits,
     }),
   );
 

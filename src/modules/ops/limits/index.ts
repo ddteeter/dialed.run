@@ -22,6 +22,7 @@ export {
   isWithinRateLimit,
   limitAllowed,
   limitClaimOf,
+  LimitsPosture,
   sendClaimOf,
   spendReceipt,
   sweepRateLimits,

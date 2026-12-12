@@ -42,6 +42,7 @@ import {
   seedUser,
 } from "../email/helpers";
 import { Uncounted } from "../../src/modules/ops/limits";
+import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -861,7 +862,7 @@ describe("confirmEmail, moving the account (ACC-8)", () => {
 /**
 A deployment that does not limit (dev, CI): only the address is counted.
 */
-const UNLIMITED = { ip: undefined, isLimited: false } as const;
+const UNLIMITED = { ip: undefined, posture: LIMITS_OFF } as const;
 
 describe("resendConfirmation", () => {
   it("sends a new link to an unconfirmed account, and the old one stops working", async () => {
@@ -1066,7 +1067,7 @@ describe("resendConfirmation", () => {
   it("counts the visitor before the address, whatever addresses they name (SA-M12)", async () => {
     const mail = fakeMail();
     const later = inBackground();
-    const visitor = { ip: "2001:db8:1:2::1", isLimited: true };
+    const visitor = { ip: "2001:db8:1:2::1", posture: LIMITS_ON };
     for (let n = 0; n < RESENDS_PER_VISITOR_PER_HOUR; n += 1) {
       expect(
         await resendConfirmation(
@@ -1122,7 +1123,7 @@ describe("resendConfirmation", () => {
       db,
       {
         email: "nobody@example.org",
-        visitor: { ip: undefined, isLimited: true },
+        visitor: { ip: undefined, posture: LIMITS_ON },
       },
       fakeMail(),
       later.background,
@@ -1141,7 +1142,7 @@ describe("resendConfirmation", () => {
         db,
         {
           email: "not an address",
-          visitor: { ip: "203.0.113.9", isLimited: true },
+          visitor: { ip: "203.0.113.9", posture: LIMITS_ON },
         },
         mail,
         { ...later.background, keepAlive },
@@ -1158,7 +1159,7 @@ describe("resendConfirmation", () => {
       db,
       {
         email: "nobody@example.org",
-        visitor: { ip: "203.0.113.9", isLimited: false },
+        visitor: { ip: "203.0.113.9", posture: LIMITS_OFF },
       },
       fakeMail(),
       later.background,

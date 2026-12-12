@@ -74,6 +74,7 @@ import {
   countSend,
   sendClaimOf,
   Uncounted,
+  type LimitsPosture,
   type ReceiptFor,
 } from "../../ops/limits";
 import { adminUserIds } from "../rules";
@@ -140,7 +141,7 @@ export type TakedownRequestResult =
 export interface TakedownRequestInput<Attempt> extends TakedownRequestValues {
   readonly attempt: Attempt;
   readonly remoteIp: string | undefined;
-  readonly isLimited: boolean;
+  readonly posture: LimitsPosture;
 }
 
 export interface TakedownRequestDeps<Attempt> {
@@ -158,10 +159,13 @@ export interface TakedownRequestDeps<Attempt> {
 }
 
 /**
- * File a request: Turnstile, then the limit, then one batch of the row,
- * one alert per operator and the requester's receipt — so a request is
- * never recorded without the emails that make its 48 hours someone's job
- * (law 8c).
+ * File a request: the visitor's count, then Turnstile, then the
+ * requester's count, then one batch of the row, one alert per operator
+ * and the requester's receipt — so a request is never recorded without
+ * the emails that make its 48 hours someone's job (law 8c). Past the
+ * visitor's count, Turnstile is never asked; the requester's count waits
+ * for Turnstile, so a visitor who cannot pass it cannot spend a
+ * requester's receipts.
  *
  * **A repeat is the first request** (law 8b): the form's key, scoped to
  * the address, finds it, and nothing is written or sent again.
@@ -186,8 +190,6 @@ export async function fileTakedownRequest<Attempt>(
   deps: TakedownRequestDeps<Attempt>,
   now = nowSeconds(),
 ): Promise<TakedownRequestResult> {
-  const verdict = await deps.verify(input.attempt);
-  if (!verdict.ok) return { status: "refused" };
   const email = input.email.toLowerCase();
   const earlier = await firstRowWhere(
     db,
@@ -198,11 +200,17 @@ export async function fileTakedownRequest<Attempt>(
     ),
   );
   if (earlier !== undefined) return { status: "received" };
+  const visitorUntil = await visitorCount(db, input, now);
+  if (visitorUntil !== undefined) {
+    return { status: "limited", until: visitorUntil };
+  }
+  const verdict = await deps.verify(input.attempt);
+  if (!verdict.ok) return { status: "refused" };
   const keys = {
     requesterKey: requesterKey(email),
     ipKey: await ipKey(input.remoteIp, deps.secret),
   };
-  const counted = await requestCount(db, input, keys.requesterKey, now);
+  const counted = await requestCount(db, input.posture, keys.requesterKey, now);
   if (typeof counted === "number") return { status: "limited", until: counted };
   const id = newUlid();
   const dueAt = now + REMOVAL_DUE_SECONDS;
@@ -618,23 +626,19 @@ async function purgeHeld(
 }
 
 /**
- * When the visitor's hourly sends run out, or the requester's receipts
- * do, the moment they return; else the receipt the request's emails are
- * built with: the requester's count, or, where this deployment does not
- * limit, the reason none was made. The receipts are counted by
- * `requesterKey`, so every address that reaches one inbox shares one
- * allowance. Counting is the write that spends a send; a visitor already
- * over is not counted against the requester.
+ * When the visitor's hourly tries run out, the moment they return;
+ * nothing when this deployment does not limit or the visitor may try.
+ * Counted before Turnstile is asked, so a visitor past it costs no check.
  */
-async function requestCount(
+async function visitorCount(
   db: Db,
-  input: { readonly isLimited: boolean; readonly remoteIp: string | undefined },
-  requester: string,
+  input: {
+    readonly posture: LimitsPosture;
+    readonly remoteIp: string | undefined;
+  },
   now: number,
-): Promise<number | ReceiptFor<"takedown-to" | "limits off">> {
-  if (!input.isLimited) {
-    return new Uncounted("limits off", { rateLimited: input.isLimited });
-  }
+): Promise<number | undefined> {
+  if (!input.posture.isLimited) return undefined;
   const counted = await countSend(
     db,
     "takedown",
@@ -642,7 +646,24 @@ async function requestCount(
     now,
   );
   const claim = sendClaimOf(counted);
-  if (!claim.isAllowed) return claim.until;
+  return claim.isAllowed ? undefined : claim.until;
+}
+
+/**
+ * When the requester's receipts run out, the moment they return; else
+ * the receipt the request's emails are built with: the requester's
+ * count, or, where this deployment does not limit, the reason none was
+ * made. The receipts are counted by `requesterKey`, so every address
+ * that reaches one inbox shares one allowance. Counting is the write that
+ * spends a send.
+ */
+async function requestCount(
+  db: Db,
+  posture: LimitsPosture,
+  requester: string,
+  now: number,
+): Promise<number | ReceiptFor<"takedown-to" | "limits off">> {
+  if (!posture.isLimited) return new Uncounted("limits off", posture);
   const receipt = await claimLimit(db, "takedown-to", requester, now);
   return receipt.isAllowed ? receipt.receipt : receipt.until;
 }
@@ -697,13 +718,14 @@ async function requestsThisHour(db: PrimaryCoreDb, now: number, id: string) {
 }
 
 /**
- * The valve's one alert per operator per hour (design 137), where the
- * request was quieted (`onlyIf`). Each operator's alert is counted
- * (`takedown-valve`), only where the request was quieted, and owed only
- * while that count allows: the first the valve quiets in an hour alerts,
- * and the rest wait for the Desk, even once the first has been sent. The
- * dedupe key is the hour, so two at once still owe one row. `count` is
- * the hour's requests (`requestsThisHour`).
+ * The valve's one alert per operator in an hour from the first (design
+ * 137), where the request was quieted (`onlyIf`). Each operator's alert
+ * is counted (`takedown-valve`), only where the request was quieted, and
+ * owed only while that count allows: the first the valve quiets alerts,
+ * and those it quiets in the hour after wait for the Desk, even once the
+ * first has been sent. The count's hour runs from the first alert; the
+ * dedupe key is the clock hour, so two at once still owe one row.
+ * `count` is the hour's requests (`requestsThisHour`).
  */
 function valveAlerts(
   db: Db,
