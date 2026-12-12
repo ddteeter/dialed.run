@@ -12,7 +12,8 @@
  * Every test runs under the CSP fixture (#849, design 366), so a
  * violation on any page of the uploaded version fails the smoke and the
  * deploy rolls back. The e2e suite stubs Turnstile (#1501); the sign-up
- * test is where the real widget meets the enforced policy (#362).
+ * test is where the real widget meets the enforced policy (#362), and a
+ * frame that never comes only warns.
  */
 import { expect, type Page } from "@playwright/test";
 
@@ -32,6 +33,30 @@ const SMOKE_GARMENT = "Smoke test shirt";
  * policy's `frame-src` names it.
  */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com/";
+
+const NO_FRAME =
+  "The sign-up page drew no Turnstile frame in 20 s, and the policy refused nothing. Open /auth/signup on this version and check the widget.";
+
+/**
+ * Whether Cloudflare's frame joins the page's frames within 20 s. The
+ * widget's frame sits in a closed shadow root, so no locator reaches it.
+ */
+async function hasTurnstileFrame(page: Page): Promise<boolean> {
+  try {
+    await expect
+      .poll(
+        () =>
+          page
+            .frames()
+            .some((frame) => frame.url().startsWith(TURNSTILE_ORIGIN)),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function hydrated(page: Page): Promise<void> {
   await page
@@ -92,19 +117,19 @@ test("the smoke account logs in and sees its closet", async ({ page }) => {
   await expect(page.getByText(SMOKE_GARMENT)).toBeVisible();
 });
 
-test("the sign-up page draws the real Turnstile widget", async ({ page }) => {
+test("the sign-up page draws the real Turnstile widget, or warns", async ({
+  page,
+}) => {
   // Read-only: the page is opened, never submitted.
   await page.goto("/auth/signup");
   await hydrated(page);
 
-  // The widget's frame sits in a closed shadow root, so no locator reaches
-  // it, but the page's frames list it. A policy that refused Cloudflare's
-  // script or frame leaves none, and the fixture names the violation.
-  await expect
-    .poll(
-      () =>
-        page.frames().some((frame) => frame.url().startsWith(TURNSTILE_ORIGIN)),
-      { timeout: 20_000 },
-    )
-    .toBe(true);
+  // A policy that refused Cloudflare's script or frame raises a violation,
+  // and the fixture fails the smoke on it. A frame that never comes with no
+  // violation is Cloudflare's to answer for as often as ours, so it warns
+  // and leaves the deploy alone (owner, 2026-12-11 on #362).
+  if (await hasTurnstileFrame(page)) return;
+  test.info().annotations.push({ type: "warning", description: NO_FRAME });
+  // A workflow command: Actions shows it as a warning on the smoke job.
+  console.log(`::warning title=Turnstile::${NO_FRAME}`);
 });

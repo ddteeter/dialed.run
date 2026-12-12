@@ -32,16 +32,16 @@ PRs.
      the demo accounts' setup and every walkthrough's sign-up fail on a
      violation. `accounts.setup.ts` and `closet/closet-filters.spec.ts` take
      `test` from the fixture.
-   - **Workers are not watched.** A worker runs no init script, and
-     Playwright 1.65 passes on only a worker's own `console` calls, never the
-     browser's line about what the worker's policy refused (a probe in this
-     lane saw the worker's own `securitypolicyviolation` event fire, and no
-     line reach the test). What covers the app's one worker, the face blur's
-     detector, is `e2e/csp/detector.spec.ts`, in Chromium on both servers and
-     in WebKit on the build: the detector says it looked only when its worker
-     loaded and ran. In production, the policy's reports cover it.
-   - **A page with scripts off** reports only through the console line, and
-     the end of its watch does not wait on the page.
+   - **Workers are not watched.** A worker runs no init script, and Playwright
+     1.65 passes on only a worker's own `console` calls, never the browser's
+     line about what the worker's policy refused (a probe in this lane saw the
+     worker's own `securitypolicyviolation` event fire, and no line reach the
+     test). What covers the app's one worker, the face blur's detector, is
+     `e2e/csp/detector.spec.ts`, in Chromium on both servers and in WebKit on
+     the build: the detector says it looked only when its worker loaded and ran.
+     In production, the policy's reports cover it.
+   - **A page with scripts off** reports only through the console line, and the
+     end of its watch does not wait on the page.
    - `test/e2e-support/csp-reach.node.test.ts` lists the files that may take
      `test` straight from Playwright, each with its reason, and fails on a
      `newContext` in `e2e/` that is not watched.
@@ -73,9 +73,11 @@ policy now enforces those same directives. It goes, and so does its line in
 loads the real widget. Its origin is already in `script-src` and `frame-src`, as
 Cloudflare's docs ask. PR 2 adds a step to the production smoke spec
 (`e2e/smoke/production.smoke.ts`) that opens `/auth/signup` on the uploaded
-version and fails on a violation or on a widget frame that never comes, and puts
-the smoke spec under the fixture. Sign-in by Google or Strava leaves by redirect
-(`form-action`). Both are listed in the PR as watch items, not blockers.
+version and puts the smoke spec under the fixture. A violation fails the smoke
+and rolls the deploy back; a widget frame that never comes, with no violation,
+writes a warning on the smoke job and leaves the deploy alone (owner, 2026-12-11
+on #362). Sign-in by Google or Strava leaves by redirect (`form-action`). Both
+are listed in the PR as watch items, not blockers.
 
 **Dependency hygiene.** In `package.json` `overrides`, minimatch goes from
 11.0.11 to 11.0.12 and ws from 8.23.1 to 8.23.2. `docs/dependencies.md`
