@@ -23,7 +23,12 @@
  * `vite dev`; then there is nothing to purge and the call does nothing.
  */
 import { cache, coreDb, waitUntil } from "../../../env";
-import { isWithinRateLimit } from "../limits";
+import {
+  countWithin,
+  spendReceipt,
+  Uncounted,
+  type ReceiptFor,
+} from "../limits";
 import {
   handleCacheTag,
   scopeOfTags,
@@ -52,10 +57,26 @@ export interface PurgeDeps {
 }
 
 /**
- * Purges `tags` from `deps.edge` in the background, once each. Nothing to
- * name, or no cache to purge, does nothing.
+ * What a purge takes: the runner's own count, or why it needs none. A
+ * cron's purge and an operator's are bounded by who can start them; a
+ * runner's purge whose count failed to answer goes uncounted (fail open),
+ * reported where the count failed.
  */
-export function purgeTags(deps: PurgeDeps, tags: readonly string[]): void {
+export type PurgeReceipt = ReceiptFor<
+  "purge-runner" | "cron" | "operator" | "count unavailable"
+>;
+
+/**
+ * Purges `tags` from `deps.edge` in the background, once each, spending
+ * `receipt` first, so one count purges once. Nothing to name, or no cache
+ * to purge, does nothing.
+ */
+export function purgeTags(
+  receipt: PurgeReceipt,
+  deps: PurgeDeps,
+  tags: readonly string[],
+): void {
+  spendReceipt(receipt, "purge-runner");
   const { edge } = deps;
   const unique = [...new Set(tags)];
   if (unique.length === 0 || typeof edge.purge !== "function") return;
@@ -141,21 +162,34 @@ const workerPurge: PurgeDeps = {
 export function purgeAndSync(
   deps: PurgeDeps,
   sync: (scope: TaggedScope) => void,
+  receipt: Uncounted<"cron" | "operator">,
   tags: readonly string[],
 ): void {
-  purgeTags(deps, tags);
+  purgeTags(receipt, deps, tags);
   sync(scopeOfTags(tags));
 }
 
 /**
- * `purgeAndSync` on the Worker's own cache and buckets. Bound rather
- * than wrapped, as the purge was before it.
+ * An uncounted purge, holding the receipt it purges on, so a test of a
+ * caller's wiring can read which reason the caller named.
  */
-export const purgePublicPages: PurgeTags = purgeAndSync.bind(
-  undefined,
-  workerPurge,
-  syncPublicPhotosLater,
-);
+export type UncountedPurge = PurgeTags & {
+  readonly receipt: Uncounted<"cron" | "operator">;
+};
+
+/**
+ * `purgeAndSync` on the Worker's own cache and buckets, uncounted: for a
+ * cron or an operator, which names itself as the reason. A runner's own
+ * write purges through `purgePublicPagesFor`.
+ */
+export function purgePublicPages(
+  receipt: Uncounted<"cron" | "operator">,
+): UncountedPurge {
+  const purge = (tags: readonly string[]): void => {
+    purgeAndSync(workerPurge, syncPublicPhotosLater, receipt, tags);
+  };
+  return Object.assign(purge, { receipt });
+}
 
 /**
  * How many edge purges one runner's own writes may make in a minute
@@ -166,44 +200,47 @@ export const PURGES_PER_RUNNER_PER_MINUTE = 2;
 const MINUTE_S = 60;
 
 /**
- * `purgeAndSync`, with the edge purge held to `isAllowed` (SA-L15): the
+ * `purgeAndSync`, with the edge purge held to `count` (SA-L15): the
  * platform's purge allowance is one bucket for the whole account, so one
- * runner's writes may spend only their own share of it. Past it, the
- * page waits out its 60-second lifetime, which is the guarantee; the
- * public photo reconcile always runs, since it is what takes a photo's
- * copy back. A count that fails to answer purges, as before (fail open:
- * the purge is the accelerator).
+ * runner's writes may spend only their own share of it. `count` hands
+ * back the purge's receipt while the share allows, and nothing past it;
+ * then the page waits out its 60-second lifetime, which is the guarantee.
+ * The public photo reconcile always runs, since it is what takes a
+ * photo's copy back. A count that fails to answer is reported once, under
+ * the purge's own kind, and the purge goes uncounted (fail open: the
+ * purge is the accelerator).
  */
 export function purgeAndSyncWithin(
   deps: PurgeDeps,
   sync: (scope: TaggedScope) => void,
-  isAllowed: () => Promise<boolean>,
+  count: () => Promise<ReceiptFor<"purge-runner"> | undefined>,
   tags: readonly string[],
 ): void {
   sync(scopeOfTags(tags));
-  deps.keepAlive(purgeIfAllowed(deps, isAllowed, tags));
+  deps.keepAlive(purgeIfCounted(deps, count, tags));
 }
 
-async function purgeIfAllowed(
+async function purgeIfCounted(
   deps: PurgeDeps,
-  isAllowed: () => Promise<boolean>,
+  count: () => Promise<ReceiptFor<"purge-runner"> | undefined>,
   tags: readonly string[],
 ): Promise<void> {
-  let isWithin = true;
+  let receipt: PurgeReceipt | undefined;
   try {
-    isWithin = await isAllowed();
-  } catch {
-    // The count did not answer: purge, as before it existed.
+    receipt = await count();
+  } catch (error: unknown) {
+    deps.report(error, { kind: "purge-runner" });
+    receipt = new Uncounted("count unavailable");
   }
-  if (isWithin) purgeTags(deps, tags);
+  if (receipt !== undefined) purgeTags(receipt, deps, tags);
 }
 
 /**
 The purge a runner's own write makes: `purgePublicPages`, counted per runner.
 */
 export function purgePublicPagesFor(userId: string): PurgeTags {
-  const isAllowed = () =>
-    isWithinRateLimit(
+  const count = () =>
+    countWithin(
       coreDb(),
       "purge-runner",
       userId,
@@ -211,6 +248,6 @@ export function purgePublicPagesFor(userId: string): PurgeTags {
       MINUTE_S,
     );
   return (tags) => {
-    purgeAndSyncWithin(workerPurge, syncPublicPhotosLater, isAllowed, tags);
+    purgeAndSyncWithin(workerPurge, syncPublicPhotosLater, count, tags);
   };
 }

@@ -532,7 +532,7 @@ export async function moderateContent(
   db: PrimaryCoreDb,
   input: ModerateInput,
   report: Report = captureException,
-  purge: PurgeTags = purgePublicPages,
+  purge: PurgeTags = purgePublicPages(new Uncounted("operator")),
 ): Promise<ModerateOutcome> {
   const isRepeat = await wasAnswered(db, input);
   const target = await targetOf(db, input.subjectType, input.subjectId);

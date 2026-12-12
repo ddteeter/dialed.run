@@ -26,7 +26,7 @@ import {
 } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
 
 /**

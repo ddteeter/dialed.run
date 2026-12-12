@@ -151,6 +151,7 @@ describe("Uncounted", () => {
       "owner only",
       "free",
       "claimed",
+      "count unavailable",
     ] as const;
     expect(reasons.map((reason) => new Uncounted(reason).reason)).toStrictEqual(
       reasons,

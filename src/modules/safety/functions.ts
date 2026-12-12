@@ -47,6 +47,7 @@ import { outboxInsert, outboxInsertWhere, oweOutbox } from "../ops/outbox";
 import { purgePublicPages, purgePublicPagesFor } from "../ops/public-web";
 import { captureException } from "../ops/sentry";
 import { settleOwedEmail } from "../ops/owed-email";
+import { Uncounted } from "../ops/limits";
 
 import { keepAccount } from "./runners/account-flags";
 import {
@@ -323,7 +324,7 @@ export const banUserAction = createServerFn({ method: "POST" })
     const debt = oweOutbox(age.email ?? banEmail(ban, bannedAt));
     await banUser(
       ban,
-      purgePublicPages,
+      purgePublicPages(new Uncounted("operator")),
       (database) => [...age.writes(database), outboxInsert(database, debt)],
       // An age closure's Strava revoke has its fast path here too (#1497).
       async () => {

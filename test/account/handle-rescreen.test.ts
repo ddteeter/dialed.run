@@ -26,7 +26,7 @@ import {
   claimUsername,
   forceRename,
 } from "../../src/modules/account/handles/username";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 
 /**
  * The handle re-ask (task 126 PR B): a claim moderation could not answer

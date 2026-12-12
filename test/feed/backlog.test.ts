@@ -11,7 +11,7 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import {
   saveBacklogRow,
   unjudgedRunCount,

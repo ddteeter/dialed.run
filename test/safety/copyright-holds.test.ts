@@ -67,7 +67,7 @@ import {
   makeUser,
   resetSafetyTables,
 } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { LIMITS_OFF } from "../limits-posture";
 
 /**

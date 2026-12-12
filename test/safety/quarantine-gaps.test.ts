@@ -71,7 +71,7 @@ import {
   opened,
   resetSafetyTables,
 } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { Uncounted } from "../../src/modules/ops/limits";
 
 /**

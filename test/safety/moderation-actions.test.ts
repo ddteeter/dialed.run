@@ -98,7 +98,7 @@ import { moderationActionInsertWhere } from "../../src/modules/safety/rules/mode
 import { noPurge } from "../purge-spy";
 import { makeObservation, NOW } from "../feed/helpers";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 
 // The handle screen (D-72) answers "clear": these tests are about retirement.
 const CLEAR: ScreenHandle = () => Promise.resolve("clear");

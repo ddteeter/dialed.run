@@ -16,7 +16,7 @@ import {
 import { core } from "../email/helpers";
 import { makeRun, makeUser, resetTables } from "../feed/helpers";
 import type { Audience } from "../../src/lib/contracts";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { newUlid } from "../../src/lib/ids";
 import { revisionOf } from "../feed/helpers";
 

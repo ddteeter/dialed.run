@@ -277,7 +277,9 @@ export class Counted<K extends RateLimitKind> {
  * ("cron"), an operator starts it ("operator"), only the owner can reach
  * it ("owner only"), it costs nothing and reveals nothing ("free"), it
  * follows a write that can land only once, which its caller names
- * ("claimed"), or this deployment does not limit ("limits off").
+ * ("claimed"), this deployment does not limit ("limits off"), or the
+ * count failed to answer and the sink fails open ("count unavailable",
+ * reported where it failed).
  */
 const UNCOUNTED_REASONS = [
   "cron",
@@ -286,6 +288,7 @@ const UNCOUNTED_REASONS = [
   "free",
   "claimed",
   "limits off",
+  "count unavailable",
 ] as const;
 
 export type UncountedReason = (typeof UNCOUNTED_REASONS)[number];

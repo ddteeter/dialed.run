@@ -87,7 +87,7 @@ import {
 } from "../../src/modules/account/data/deletion-link";
 import { unbanUser } from "../../src/modules/safety/runners/bans";
 import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { Uncounted } from "../../src/modules/ops/limits";
 import {
   ONLY_THEIRS_GONE,
   seedAthleteGaveUp,
@@ -2123,7 +2123,10 @@ describe("purgeDueAccounts — nobody signs in behind the purge", () => {
 
 describe("purgeDueAccounts — the Worker's own wiring", () => {
   it("purges the runner's pages from the Worker's own edge cache", () => {
-    expect(livePurgeDeps({ forgetMaker }).purgePages).toBe(purgePublicPages);
+    expect(livePurgeDeps({ forgetMaker }).purgePages).toHaveProperty(
+      "receipt",
+      new Uncounted("cron"),
+    );
   });
 
   it("revokes the Strava grant through the runs module, owed and queued", async () => {

@@ -57,7 +57,7 @@ import {
   resetTables,
 } from "./helpers";
 import { deleteEntryPhoto } from "../../src/modules/feed/entries/retract";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
