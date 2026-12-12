@@ -81,7 +81,10 @@ not generator-ready (#1798).
 dependencies (owner, 2026-12-11): the `oas` ruleset over the committed
 file, the repo's own rules as an object beside the test. Rules that ask
 for words the table does not hold (descriptions, tags, a contact) are
-off, each with that reason.
+off, each with that reason. Both packages depend on `@scarf/scarf`,
+which reports each install from a postinstall script: `allowScripts`
+refuses it (owner, 2026-12-12), as it does `@sentry/cli`'s, so the
+package installs and its script never runs.
 
 **B3. The HTTP driver** (`acceptance/drivers/http/`, hosts in
 `acceptance/hosts/http/`). Its transport is `(Request) => Promise<Response>`:
@@ -101,9 +104,13 @@ gate become specs (a signed-out caller and a revoked token are refused).
 ## Contract touches
 
 - Schema, bindings, routes, screens: **none**.
-- Protected: `test/architecture/acceptance-catalog.test.ts` (B3).
+- Protected: `test/architecture/acceptance-catalog.test.ts` (B3);
+  `test/architecture/install-scripts.test.ts`, whose refused list gains
+  `@scarf/scarf` (B5).
   `knip.json` only if the assembler needs an entry.
-- `package.json`: the `openapi` script (B1); two dev dependencies (B5).
+- `package.json`: the `openapi` script (B1); two dev dependencies and
+  one refused install script (B5). The dependencies join the open-source
+  page's "Built with" list, so `open-source-list.json` is regenerated.
 
 ## Test plan
 
