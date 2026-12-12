@@ -62,12 +62,15 @@ import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
+import { withoutClassifierKey } from "../without-classifier-key";
 
 // A real JPEG: every stored photo is decoded and re-encoded (task 128 ·
 // SAF-1), so three made-up bytes would be refused before they reached R2.
 const JPEG_BYTES = new Uint8Array(await tinyJpeg()).buffer;
 // Earlier the same day: inside the day's upload count.
 const TWO_HOURS_S = 2 * 60 * 60;
+
+withoutClassifierKey();
 
 describe("entry photos", () => {
   beforeEach(resetTables);

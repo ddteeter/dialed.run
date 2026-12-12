@@ -61,6 +61,7 @@ import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbo
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
+import { withoutClassifierKey } from "../without-classifier-key";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -74,6 +75,8 @@ function outboxHandlers() {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+withoutClassifierKey();
 
 function db() {
   return primaryCoreDb();
