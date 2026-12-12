@@ -556,12 +556,17 @@ export async function inviteFromRequest(
     // again: the code before it was held to the same ask, and the email
     // after it is owed only for a code that was stored
     markInvited(db, input, now),
-    // Owed only if this batch's code landed: a statement in the same
-    // batch, so it sees exactly what the insert before it did.
+    // Owed only if this batch's code landed for this request: a statement
+    // in the same batch, so it sees exactly what the insert before it did.
+    // By the request too, so a code that only happens to match one
+    // somebody else holds owes nothing.
     outboxInsertWhere(
       db,
       debt,
-      { table: inviteCodes, where: eq(inviteCodes.code, code) },
+      {
+        table: inviteCodes,
+        where: sql`${inviteCodes.code} = ${code} and ${inviteCodes.requestId} = ${input.requestId}`,
+      },
       now,
     ),
     codeOfRequestStatement(db, input.requestId),

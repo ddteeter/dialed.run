@@ -783,6 +783,46 @@ describe("Desk D7", () => {
     ]);
   });
 
+  it("owes no email for a code somebody else holds, when the ask moved on and the code drawn matches it", async () => {
+    const random = forceCode(4); // -> "DIAL-6666-6666"
+    const requestId = newUlid();
+    await seedCode("DIAL-6666-6666");
+    await db.insert(accessRequests).values({
+      id: requestId,
+      email: "moved@x.test",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    // The ask moves on after this press read it, so its insert stores
+    // nothing and never meets the other code.
+    beforeNextWriteBatch(() =>
+      db
+        .update(accessRequests)
+        .set({ updatedAt: 9 })
+        .where(eq(accessRequests.id, requestId)),
+    );
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    try {
+      await expect(
+        inviteFromRequest(
+          db,
+          { operatorId: "op", requestId, updatedAt: 1 },
+          later.owed,
+        ),
+      ).rejects.toThrow("This changed since the page loaded.");
+    } finally {
+      vi.restoreAllMocks();
+      random.mockRestore();
+    }
+    await later.settled();
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { code: "DIAL-6666-6666", requestId: NOTHING },
+    ]);
+  });
+
   it("mints nothing for a request that is not pending", async () => {
     const requestId = newUlid();
     await db.insert(accessRequests).values({
