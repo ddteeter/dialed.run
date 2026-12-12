@@ -40,18 +40,41 @@ table reaches `env`, so only workerd can load it: the drift test
 names `openapi/`. The assembler's own tests use rows they make; the
 drift test reads the table's rows as PR 4 (#1872) shapes them.
 
-**B2. Three overrides, for a generated client.** A discriminated union is
-`oneOf` over `$ref` components with a `discriminator`. A response-side
-enum or union is open (`anyOf` with a plain `string` or `object` beside
-it), so a value added later does not fail a client built today;
-request-side ones stay closed. A nullable primitive is a type array.
-Tested on rows the tests make, holding the garment union and a nullable
-field, and never in the table.
+**B2. What the API answers is written open, for a generated client.**
+A pass over each answer's schema (a row's 200 and `Problem`), after zod
+writes it. What a caller sends (parameters) is left closed.
 
-**Not proven: a generator accepts this.** The overrides follow
-swift-openapi-generator's documented patterns, but no Swift toolchain is
-on the build machine, so the generator has not run over the document.
-Until it has, the spec is not generator-ready (#1798).
+- An object takes members it does not name: zod stamps
+  `additionalProperties: false` on every object it writes, and a member a
+  later deploy adds must not be refused.
+- An enum takes any value of its type: `anyOf` of the enum and its plain
+  type.
+- A discriminated union is `oneOf` over `$ref` components with a
+  `discriminator` and its `mapping`, and takes anything beside its
+  members (`anyOf` with `{}`). Each member is a component named for the
+  place and its value (`PiecesEverythingDataTop`), and a member that does
+  not say one string value is refused. A token row's scopes are written
+  the same way.
+- A schema of one type that may be null is a type array
+  (`["string", "null"]`). Anything else that may be null keeps its
+  `anyOf`.
+- Left as zod writes them: a plain union (`anyOf`) is closed, and a
+  literal is a `const`.
+
+Tested on rows the tests make, holding a union shaped as the garment
+contract's is and nullable fields, and never in the table.
+`garmentSchema` itself cannot be an answer: it holds a transform, which
+zod cannot write the output of, so a row that answers garments needs a
+read schema of its own, as PR 4's piece has.
+
+**Not proven: a generator accepts this.** The open enum, the open
+`oneOf`, the discriminator over `$ref` members and the type array follow
+swift-openapi-generator's documented patterns. Its documentation does not
+list `const`, and does not say whether `additionalProperties: false`
+makes a client refuse a member it does not know, which is why the
+document leaves it out. No Swift toolchain is on the build machine, so
+the generator has not run over the document. Until it has, the spec is
+not generator-ready (#1798).
 
 **B5. Spectral** (`test/api/openapi-lint.node.test.ts`).
 `@stoplight/spectral-core` and `@stoplight/spectral-rulesets` as dev
@@ -92,7 +115,9 @@ crossed by design 346's journey step, and B3 adds one step there.
   table against `API_PROBLEMS`, two assemblies equal byte for byte.
 - `test/api/openapi-drift.test.ts` (worker): the committed file.
 - `test/api/openapi-shape.test.ts`, `test/api/open-enums.test.ts`
-  (worker): B2's overrides; a scan that finds no closed response enum.
+  (worker): B2's shapes; a scan (`test/api/openapi-document.ts`) that
+  finds nothing closed in what the document answers, and finds a
+  parameter's enum. The drift test holds the table's document to it.
 - `test/api/openapi-lint.node.test.ts` (node): Spectral, and a path with
   a made-up fault fails it.
 - `test/acceptance/http-driver.test.ts` (worker): the transport, the

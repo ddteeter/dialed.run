@@ -21,6 +21,15 @@
  *   `scope` member each must carry.
  * - A row documents the problems its scheme's frame can answer, by
  *   status, each a `Problem`.
+ * - What the API answers is written open, for a client built today to
+ *   read an answer a later deploy extends: an object takes members it
+ *   does not name, an enum any value of its type, a `oneOf` anything
+ *   beside its members. What a caller sends stays closed. A
+ *   discriminated union's members are components, told apart by a
+ *   `discriminator`; a schema of one type that may be null says `null`
+ *   beside its type.
+ *   Whether a client generator reads these as meant is not proven: none
+ *   has run over the document (design 371).
  */
 import { z } from "zod";
 
@@ -37,6 +46,11 @@ import {
 } from "../../lib/contracts/api-v1/problems";
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
+
+/**
+A schema where JSON Schema lets one stand: an object, or `true` or `false`.
+*/
+type Node = z.core.JSONSchema._JSONSchema;
 
 /**
 What the assembler reads of any row.
@@ -185,6 +199,176 @@ function securityOf(
 }
 
 /**
+ * An answer's schema as zod writes it, and what zod knows that JSON
+ * Schema has no word for: the member a discriminated union's options are
+ * told apart by, said the OpenAPI way.
+ */
+function answerSchema(schema: z.ZodType): JsonSchema {
+  return bare(
+    z.toJSONSchema(schema, {
+      override: ({ zodSchema, jsonSchema }) => {
+        if (zodSchema instanceof z.core.$ZodDiscriminatedUnion) {
+          jsonSchema.discriminator = {
+            propertyName: zodSchema._zod.def.discriminator,
+          };
+        }
+      },
+    }),
+  );
+}
+
+/**
+One schema or a list of them, each through `open`.
+*/
+function through(child: Node[], open: (node: Node) => Node): Node[];
+function through(
+  child: Node | Node[],
+  open: (node: Node) => Node,
+): Node | Node[];
+function through(
+  child: Node | Node[],
+  open: (node: Node) => Node,
+): Node | Node[] {
+  return Array.isArray(child) ? child.map((node) => open(node)) : open(child);
+}
+
+/**
+ * A copy of `schema` with each schema it holds through `open`: its
+ * members (each at a place named for it), its items, a tuple's, a
+ * record's values, and the members of a union or an intersection.
+ */
+function withChildren(
+  schema: JsonSchema,
+  place: string,
+  open: (child: JsonSchema, place: string) => JsonSchema,
+): JsonSchema {
+  const node = (child: Node, at = place): Node =>
+    typeof child === "boolean" ? child : open(child, at);
+  const copy = { ...schema };
+  if (schema.properties !== undefined) {
+    copy.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, member]) => [
+        name,
+        node(member, `${place}${pascal(name)}`),
+      ]),
+    );
+  }
+  if (schema.items !== undefined) {
+    copy.items = through(schema.items, node);
+  }
+  if (schema.prefixItems !== undefined) {
+    copy.prefixItems = through(schema.prefixItems, node);
+  }
+  if (schema.additionalProperties !== undefined) {
+    copy.additionalProperties = node(schema.additionalProperties);
+  }
+  for (const key of ["anyOf", "oneOf", "allOf"] as const) {
+    const members = schema[key];
+    if (members !== undefined) {
+      copy[key] = members.map((member) => open(member, place));
+    }
+  }
+  return copy;
+}
+
+/**
+ * A `oneOf` that says what its members are told apart by: each member a
+ * component named for the place and its value, and the `discriminator`
+ * mapping each value to its component. A member that does not say one
+ * value is refused. A `oneOf` that says nothing is left as it is.
+ */
+function told(
+  union: JsonSchema,
+  members: readonly JsonSchema[],
+  place: string,
+  define: Define,
+): JsonSchema {
+  const said = z
+    .object({ propertyName: z.string() })
+    .safeParse(union.discriminator);
+  if (!said.success) {
+    return union;
+  }
+  const { propertyName } = said.data;
+  const components = members.map((member) => {
+    const says = member.properties?.[propertyName];
+    if (typeof says !== "object" || typeof says.const !== "string") {
+      throw new TypeError(
+        `${place}: a member of its union does not say its ${propertyName}`,
+      );
+    }
+    const { $ref } = define(`${place}${pascal(says.const)}`, member);
+    return [says.const, $ref] as const;
+  });
+  return {
+    ...union,
+    oneOf: components.map(([, $ref]) => ({ $ref })),
+    discriminator: { propertyName, mapping: Object.fromEntries(components) },
+  };
+}
+
+/**
+ * A schema of one type that may be null, as OpenAPI 3.1 writes it:
+ * `null` beside its type. Anything else in an `anyOf` keeps it: a union
+ * of more, and an enum or a `oneOf` that may be null, which has no one
+ * type once it is open.
+ */
+function nullInType(
+  schema: JsonSchema,
+  members: readonly JsonSchema[],
+): JsonSchema {
+  const types = members.map((member) => member.type);
+  if (
+    types.length !== 2 ||
+    types[1] !== "null" ||
+    typeof types[0] !== "string"
+  ) {
+    return schema;
+  }
+  const merged: JsonSchema = {
+    ...schema,
+    ...members[0],
+    type: [types[0], "null"],
+  };
+  delete merged.anyOf;
+  return merged;
+}
+
+/**
+ * An answer's schema, opened: every schema it holds first, then itself.
+ * An object takes members it does not name; an enum, any value of its
+ * type, or anything where its values are of several; a `oneOf`, anything
+ * beside its members.
+ */
+function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
+  const inner = withChildren(schema, place, (child, at) =>
+    opened(child, at, define),
+  );
+  if (inner.additionalProperties === false) {
+    delete inner.additionalProperties;
+  }
+  if (inner.enum !== undefined) {
+    const { type } = inner;
+    return { anyOf: [inner, type === undefined ? {} : { type }] };
+  }
+  if (inner.oneOf !== undefined) {
+    return { anyOf: [told(inner, inner.oneOf, place, define), {}] };
+  }
+  if (inner.anyOf !== undefined) {
+    return nullInType(inner, inner.anyOf);
+  }
+  return inner;
+}
+
+/**
+ * `schema` as the component `name`, opened, and the components its own
+ * unions name from it.
+ */
+function component(name: string, schema: z.ZodType, define: Define): Reference {
+  return define(name, opened(answerSchema(schema), name, define));
+}
+
+/**
  * A row's 200: its answer as a component; or, for a token's row, each
  * scope's answer as a component and the 200 as whichever its `scope`
  * names. A scope's schema that does not say that scope is refused: the
@@ -194,26 +378,24 @@ function answerOf(row: DocumentedRow, define: Define): unknown {
   const name = pascal(row.id);
   switch (row.scheme) {
     case "none": {
-      return define(name, bare(z.toJSONSchema(row.response)));
+      return component(name, row.response, define);
     }
     case "apiToken": {
       const members = apiTokenScopes.map((scope) => {
-        const schema = bare(z.toJSONSchema(row.response[scope]));
+        const schema = answerSchema(row.response[scope]);
         const said = schema.properties?.scope;
         if (typeof said !== "object" || said.const !== scope) {
           throw new TypeError(
             `${row.id}: its ${scope} answer does not say its scope`,
           );
         }
-        return [scope, define(`${name}${pascal(scope)}`, schema).$ref] as const;
+        return schema;
       });
-      return {
-        oneOf: members.map(([, $ref]) => ({ $ref })),
-        discriminator: {
-          propertyName: "scope",
-          mapping: Object.fromEntries(members),
-        },
-      };
+      return opened(
+        { oneOf: members, discriminator: { propertyName: "scope" } },
+        name,
+        define,
+      );
     }
   }
 }
@@ -276,7 +458,7 @@ export function openApiDocument(rows: readonly DocumentedRow[]): unknown {
     schemas.set(name, schema);
     return { $ref: `#/components/schemas/${name}` };
   };
-  define("Problem", bare(z.toJSONSchema(apiProblemSchema)));
+  component("Problem", apiProblemSchema, define);
   const paths = Object.fromEntries(
     rows.map((row) => [
       row.path.replaceAll(/:(\w+)/gu, "{$1}"),

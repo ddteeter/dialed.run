@@ -86,21 +86,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
-                      "$ref": "#/components/schemas/PiecesEverything"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PiecesEverything"
+                        },
+                        {
+                          "$ref": "#/components/schemas/PiecesSharedAndPublic"
+                        }
+                      ],
+                      "discriminator": {
+                        "propertyName": "scope",
+                        "mapping": {
+                          "everything": "#/components/schemas/PiecesEverything",
+                          "shared_and_public": "#/components/schemas/PiecesSharedAndPublic"
+                        }
+                      }
                     },
-                    {
-                      "$ref": "#/components/schemas/PiecesSharedAndPublic"
-                    }
-                  ],
-                  "discriminator": {
-                    "propertyName": "scope",
-                    "mapping": {
-                      "everything": "#/components/schemas/PiecesEverything",
-                      "shared_and_public": "#/components/schemas/PiecesSharedAndPublic"
-                    }
-                  }
+                    {}
+                  ]
                 }
               }
             }
@@ -185,21 +190,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
-                      "$ref": "#/components/schemas/PieceEverything"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PieceEverything"
+                        },
+                        {
+                          "$ref": "#/components/schemas/PieceSharedAndPublic"
+                        }
+                      ],
+                      "discriminator": {
+                        "propertyName": "scope",
+                        "mapping": {
+                          "everything": "#/components/schemas/PieceEverything",
+                          "shared_and_public": "#/components/schemas/PieceSharedAndPublic"
+                        }
+                      }
                     },
-                    {
-                      "$ref": "#/components/schemas/PieceSharedAndPublic"
-                    }
-                  ],
-                  "discriminator": {
-                    "propertyName": "scope",
-                    "mapping": {
-                      "everything": "#/components/schemas/PieceEverything",
-                      "shared_and_public": "#/components/schemas/PieceSharedAndPublic"
-                    }
-                  }
+                    {}
+                  ]
                 }
               }
             }
@@ -289,18 +299,25 @@
             "type": "string"
           },
           "code": {
-            "type": "string",
-            "enum": [
-              "INVALID_REQUEST",
-              "INVALID_TOKEN",
-              "TOKEN_REVOKED",
-              "TOKEN_EXPIRED",
-              "ACCOUNT_UNAVAILABLE",
-              "NOT_FOUND",
-              "METHOD_NOT_ALLOWED",
-              "RATE_LIMITED",
-              "INTERNAL",
-              "UPSTREAM_UNAVAILABLE"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INVALID_REQUEST",
+                  "INVALID_TOKEN",
+                  "TOKEN_REVOKED",
+                  "TOKEN_EXPIRED",
+                  "ACCOUNT_UNAVAILABLE",
+                  "NOT_FOUND",
+                  "METHOD_NOT_ALLOWED",
+                  "RATE_LIMITED",
+                  "INTERNAL",
+                  "UPSTREAM_UNAVAILABLE"
+                ]
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "issues": {
@@ -321,8 +338,7 @@
               "required": [
                 "path",
                 "code"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
@@ -331,8 +347,7 @@
           "title",
           "status",
           "code"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Meta": {
         "type": "object",
@@ -344,8 +359,7 @@
         },
         "required": [
           "apiVersion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PiecesEverything": {
         "type": "object",
@@ -367,63 +381,54 @@
                   "maxLength": 80
                 },
                 "brand": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 60
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
                 },
                 "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "category": {
                   "anyOf": [
                     {
                       "type": "string",
-                      "maxLength": 120
+                      "enum": [
+                        "top",
+                        "bottom",
+                        "headwear",
+                        "neckwear",
+                        "gloves",
+                        "socks",
+                        "shoes",
+                        "accessory"
+                      ]
                     },
                     {
-                      "type": "null"
+                      "type": "string"
                     }
-                  ]
-                },
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "top",
-                    "bottom",
-                    "headwear",
-                    "neckwear",
-                    "gloves",
-                    "socks",
-                    "shoes",
-                    "accessory"
                   ]
                 },
                 "type": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 40
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 40
                 },
                 "retiredAt": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 24,
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 24,
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                 },
                 "addedAt": {
                   "type": "string",
@@ -453,8 +458,7 @@
                 "onSharedRun",
                 "onPublicRun",
                 "closetPublic"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "next": {
@@ -470,8 +474,7 @@
         "required": [
           "data",
           "scope"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PiecesSharedAndPublic": {
         "type": "object",
@@ -493,63 +496,54 @@
                   "maxLength": 80
                 },
                 "brand": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 60
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
                 },
                 "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "category": {
                   "anyOf": [
                     {
                       "type": "string",
-                      "maxLength": 120
+                      "enum": [
+                        "top",
+                        "bottom",
+                        "headwear",
+                        "neckwear",
+                        "gloves",
+                        "socks",
+                        "shoes",
+                        "accessory"
+                      ]
                     },
                     {
-                      "type": "null"
+                      "type": "string"
                     }
-                  ]
-                },
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "top",
-                    "bottom",
-                    "headwear",
-                    "neckwear",
-                    "gloves",
-                    "socks",
-                    "shoes",
-                    "accessory"
                   ]
                 },
                 "type": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 40
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 40
                 },
                 "retiredAt": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "maxLength": 24,
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 24,
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                 },
                 "addedAt": {
                   "type": "string",
@@ -579,8 +573,7 @@
                 "onSharedRun",
                 "onPublicRun",
                 "closetPublic"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "next": {
@@ -596,8 +589,7 @@
         "required": [
           "data",
           "scope"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PieceEverything": {
         "type": "object",
@@ -616,63 +608,54 @@
                 "maxLength": 80
               },
               "brand": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 60
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 60
               },
               "model": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              },
+              "category": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "maxLength": 120
+                    "enum": [
+                      "top",
+                      "bottom",
+                      "headwear",
+                      "neckwear",
+                      "gloves",
+                      "socks",
+                      "shoes",
+                      "accessory"
+                    ]
                   },
                   {
-                    "type": "null"
+                    "type": "string"
                   }
-                ]
-              },
-              "category": {
-                "type": "string",
-                "enum": [
-                  "top",
-                  "bottom",
-                  "headwear",
-                  "neckwear",
-                  "gloves",
-                  "socks",
-                  "shoes",
-                  "accessory"
                 ]
               },
               "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 40
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
               },
               "retiredAt": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 24,
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 24,
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               },
               "addedAt": {
                 "type": "string",
@@ -702,8 +685,7 @@
               "onSharedRun",
               "onPublicRun",
               "closetPublic"
-            ],
-            "additionalProperties": false
+            ]
           },
           "scope": {
             "type": "string",
@@ -713,8 +695,7 @@
         "required": [
           "data",
           "scope"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PieceSharedAndPublic": {
         "type": "object",
@@ -733,63 +714,54 @@
                 "maxLength": 80
               },
               "brand": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 60
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 60
               },
               "model": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              },
+              "category": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "maxLength": 120
+                    "enum": [
+                      "top",
+                      "bottom",
+                      "headwear",
+                      "neckwear",
+                      "gloves",
+                      "socks",
+                      "shoes",
+                      "accessory"
+                    ]
                   },
                   {
-                    "type": "null"
+                    "type": "string"
                   }
-                ]
-              },
-              "category": {
-                "type": "string",
-                "enum": [
-                  "top",
-                  "bottom",
-                  "headwear",
-                  "neckwear",
-                  "gloves",
-                  "socks",
-                  "shoes",
-                  "accessory"
                 ]
               },
               "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 40
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
               },
               "retiredAt": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 24,
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 24,
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               },
               "addedAt": {
                 "type": "string",
@@ -819,8 +791,7 @@
               "onSharedRun",
               "onPublicRun",
               "closetPublic"
-            ],
-            "additionalProperties": false
+            ]
           },
           "scope": {
             "type": "string",
@@ -830,8 +801,7 @@
         "required": [
           "data",
           "scope"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "securitySchemes": {

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { operationRows } from "../../src/modules/api/operations";
 import { openApiDocument } from "../../src/modules/api/openapi";
 
+import { closedPlaces, documentOf } from "./openapi-document";
+
 /**
  * The committed `/v1` contract (design 371): `openapi/v1.json` is the
  * operation table's own document, written as the assembler writes it. A
@@ -18,5 +20,11 @@ describe("the committed /v1 contract", () => {
     const written = `${JSON.stringify(openApiDocument(operationRows()), undefined, 2)}\n`;
 
     await expect(written).toMatchFileSnapshot("../../openapi/v1.json");
+  });
+
+  it("answers nothing a later deploy's answer would be refused at", () => {
+    const { components } = documentOf(operationRows());
+
+    expect(closedPlaces(components.schemas)).toStrictEqual([]);
   });
 });

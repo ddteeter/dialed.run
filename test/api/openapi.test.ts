@@ -11,42 +11,13 @@ import {
   type DocumentedRow,
 } from "../../src/modules/api/openapi";
 
+import { documentOf } from "./openapi-document";
+
 /**
  * The `/v1` contract's assembler (design 371): rows in, an OpenAPI 3.1
  * document out. The rows here are made for the test, shaped as the
  * table's are; `openapi-drift.test.ts` holds the table's own document.
  */
-
-/**
-The document as these tests read it: every member they name, and no more.
-*/
-const responseSchema = z.strictObject({
-  description: z.string(),
-  content: z.unknown(),
-});
-const operationSchema = z.strictObject({
-  operationId: z.string(),
-  parameters: z.array(z.unknown()),
-  security: z.unknown(),
-  responses: z.record(z.string(), responseSchema),
-});
-const pathItemSchema = z.strictObject({ get: operationSchema });
-const componentSchema = z.record(z.string(), z.unknown());
-const componentsSchema = z.strictObject({
-  schemas: z.record(z.string(), componentSchema),
-  securitySchemes: z.unknown(),
-});
-const documentSchema = z.object({
-  openapi: z.string(),
-  info: z.unknown(),
-  servers: z.unknown(),
-  paths: z.record(z.string(), pathItemSchema),
-  components: componentsSchema,
-});
-
-function documentOf(rows: readonly DocumentedRow[]) {
-  return documentSchema.parse(openApiDocument(rows));
-}
 
 const PROBLEM = {
   "application/problem+json": {
@@ -142,12 +113,36 @@ describe("the document's frame", () => {
     });
   });
 
-  it("holds Problem as the problem contract's own schema, without a dialect", () => {
-    const { $schema, ...problem } = z.toJSONSchema(apiProblemSchema);
+  it("holds Problem as the problem contract's own schema, opened, without a dialect", () => {
+    const { $schema, properties, required } = z.toJSONSchema(apiProblemSchema);
 
     expect($schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(documentOf([]).components.schemas).toStrictEqual({
-      Problem: problem,
+      Problem: {
+        type: "object",
+        properties: {
+          ...properties,
+          // A code a later deploy adds is still a problem a client reads.
+          code: {
+            anyOf: [
+              { type: "string", enum: [...apiProblemCodes] },
+              { type: "string" },
+            ],
+          },
+          issues: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "array", items: { type: "string" } },
+                code: { type: "string" },
+              },
+              required: ["path", "code"],
+            },
+          },
+        },
+        required,
+      },
     });
   });
 
@@ -196,7 +191,6 @@ describe("a row with no token", () => {
       type: "object",
       properties: { apiVersion: { type: "number", const: 1 } },
       required: ["apiVersion"],
-      additionalProperties: false,
     });
   });
 });
@@ -296,7 +290,7 @@ describe("a token's row", () => {
     ).toStrictEqual({ description: "NOT_FOUND", content: PROBLEM });
   });
 
-  it("answers one component per scope, told apart by the scope each says", () => {
+  it("answers one component per scope, told apart by the scope each says, or a later scope's", () => {
     const document = documentOf([pieceRuns]);
 
     expect(
@@ -305,18 +299,23 @@ describe("a token's row", () => {
     ).toStrictEqual({
       "application/json": {
         schema: {
-          oneOf: [
-            { $ref: "#/components/schemas/PieceRunsEverything" },
-            { $ref: "#/components/schemas/PieceRunsSharedAndPublic" },
-          ],
-          discriminator: {
-            propertyName: "scope",
-            mapping: {
-              everything: "#/components/schemas/PieceRunsEverything",
-              shared_and_public:
-                "#/components/schemas/PieceRunsSharedAndPublic",
+          anyOf: [
+            {
+              oneOf: [
+                { $ref: "#/components/schemas/PieceRunsEverything" },
+                { $ref: "#/components/schemas/PieceRunsSharedAndPublic" },
+              ],
+              discriminator: {
+                propertyName: "scope",
+                mapping: {
+                  everything: "#/components/schemas/PieceRunsEverything",
+                  shared_and_public:
+                    "#/components/schemas/PieceRunsSharedAndPublic",
+                },
+              },
             },
-          },
+            {},
+          ],
         },
       },
     });
@@ -335,13 +334,11 @@ describe("a token's row", () => {
             type: "object",
             properties: { id: { type: "string", maxLength: 26 } },
             required: ["id"],
-            additionalProperties: false,
           },
         },
         scope: { type: "string", const: "shared_and_public" },
       },
       required: ["data", "scope"],
-      additionalProperties: false,
     });
   });
 
