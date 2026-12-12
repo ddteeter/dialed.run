@@ -18,6 +18,7 @@ import {
   RECIPIENT_ID_MAX,
   type EmailPayload,
 } from "../contracts/email";
+import type { OperatorEmail } from "../contracts/email-table";
 import { rowIdSchema } from "../ids";
 import { importFilePrefix } from "../import-file-key";
 import { LAST_SECOND, listUpTo, OBJECT_KEY_MAX, textUpTo } from "../sized";
@@ -383,7 +384,7 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
  * reminder summary, the requests it counts (#1467).
  */
 export function operatorEmailMessage(
-  email: EmailPayload,
+  email: OperatorEmail,
   dedupeKey: string,
   about: {
     readonly removal?: RemovalRef;

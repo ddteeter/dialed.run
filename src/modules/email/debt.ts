@@ -1,4 +1,4 @@
-import type { EmailPayload } from "../../lib/contracts/email";
+import type { OwedEmail } from "../../lib/contracts/email-table";
 import type { OutboxMessageOf, ReminderEmailRef } from "../../lib/sql/outbox";
 
 /**
@@ -16,9 +16,13 @@ import type { OutboxMessageOf, ReminderEmailRef } from "../../lib/sql/outbox";
  * marked when it is sent. `generation` names the state the email was owed
  * for, where its kind's check needs one (design 314): a deletion's
  * `purge_after`.
+ *
+ * It owes only what the email table lets be owed (`OwedEmail`): no
+ * operator's mail, no live link, and no field its handler fills at the
+ * send.
  */
 export function emailDebt(
-  payload: EmailPayload,
+  payload: OwedEmail,
   options: Readonly<{
     dedupeKey: string;
     reminder?: ReminderEmailRef;

@@ -259,7 +259,10 @@ describe("a refused email in the outbox", () => {
   it("never closes an operator's email: it retries for as long as it is refused", async () => {
     const id = await owed(
       operatorEmailMessage(
-        { to: { address: "operator@example.com" }, template: EXISTING },
+        {
+          to: { address: "operator@example.com" },
+          template: { kind: "removal_reminder_summary", count: 1 },
+        },
         "op1",
       ),
       OUTBOX_REFUSED_ATTEMPTS + 3,
