@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { textUpTo } from "./sized";
+
 /**
  * The opening words of a failed `import()` in each engine: Chromium,
  * Firefox, WebKit. A route's script that never arrived rejects with one of
@@ -19,7 +21,13 @@ export const MODULE_LOAD_FAILURE_OPENINGS = [
   "Importing a module script failed",
 ] as const;
 
-const withMessage = z.object({ message: z.string() });
+/**
+ * A failed import's message names the script's address after one of the
+ * openings: far inside this, and nothing longer is read as one.
+ */
+const FAILURE_MESSAGE_MAX = 4096;
+
+const withMessage = z.object({ message: textUpTo(FAILURE_MESSAGE_MAX) });
 
 /**
  * Whether `error` is a script that failed to load: a stale tab asking for a

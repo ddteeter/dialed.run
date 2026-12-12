@@ -14,9 +14,9 @@
  * module here would instantiate it for every importer.
  */
 import type * as Photon from "@cf-wasm/photon/workerd";
-import { z } from "zod";
 
 import { withReleased } from "./photo-pipeline";
+import { textUpTo } from "./sized";
 
 /**
 The grid the image is shrunk to: one column more than bits a row, so every bit has a right-hand neighbour.
@@ -161,4 +161,4 @@ export function digitDistances(digit: string): string {
  * digits. The copy search spells one into SQL digit by digit, so it reads
  * them back through this.
  */
-export const fingerprintSchema = z.string().regex(/^[0-9a-f]{16}$/);
+export const fingerprintSchema = textUpTo(16).regex(/^[0-9a-f]{16}$/);

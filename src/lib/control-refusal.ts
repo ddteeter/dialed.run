@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { wireErrorAdapter } from "./wire-error";
+import { textUpTo } from "./sized";
+import { WIRE_MESSAGE_MAX, wireErrorAdapter } from "./wire-error";
 
 /**
  * A refusal a control's band says in the server's own words, kept whole
@@ -15,7 +16,7 @@ export const CONTROL_REFUSAL_CODE = "CONTROL_REFUSAL";
 
 const controlRefusalSchema = z.object({
   code: z.literal(CONTROL_REFUSAL_CODE),
-  message: z.string(),
+  message: textUpTo(WIRE_MESSAGE_MAX),
 });
 
 /**
