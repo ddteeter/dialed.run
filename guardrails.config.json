@@ -56,6 +56,11 @@
       "count": 1
     },
     {
+      "key": "src/modules/auth/api-tokens/holder.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the token gate's read of api_tokens with its owner's claim and ban and the Desk's fingerprint match over removed_fingerprints are two modules' reads of different tables; fallow 3.34 matches drizzle builders across tables",
+      "reason": "Owner, 2026-12-11 (design 346 PR 4): a rhyme, not a copy. The apiToken gate reads one api_tokens row by its hash with the owner's account_deletions claim and user_profiles ban LEFT JOINed; the Desk's removed-photo match reads removed_fingerprints against a probe with moderation_actions and the subject's handle. Two tables, two modules, each changing with its own feature; fallow 3.34 matches drizzle select/from/join/where builders across tables.",
+      "count": 1
+    },
+    {
       "key": "src/modules/account/export-build/export.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables",
       "reason": "Owner, 2026-12-10 (design 346 PR 3, #1747): a rhyme, not a copy. The export reads api_tokens' six exported columns, never the hash (security-audit's review); closet drafts' listDrafts reads closet_drafts for its fill. Two tables, two modules, each changing with its own sheet; fallow 3.34 matches drizzle select/from/where/orderBy builders across tables.",
       "count": 1

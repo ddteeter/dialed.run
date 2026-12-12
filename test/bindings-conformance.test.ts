@@ -437,6 +437,31 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     });
   });
 
+  it("binds the read API's limiter in both configs, read by its one module (design 346)", () => {
+    // Owner-approved for design 346 PR 4 (design 130 §Cost controls): 60
+    // requests a minute per token. Its one reader is
+    // `src/modules/api/rate-limit.ts`, after the gate, keyed by the token.
+    const testConfig: unknown = JSON.parse(stripJsonc(testWranglerJsonc));
+    const expected = [
+      {
+        name: "READ_API_LIMITER",
+        namespace_id: "1001",
+        simple: { limit: 60, period: 60 },
+      },
+    ];
+    for (const bound of [config, testConfig]) {
+      expect(
+        typeof bound === "object" && bound !== null
+          ? new Map(Object.entries(bound)).get("ratelimits")
+          : undefined,
+      ).toStrictEqual(expected);
+    }
+    const readers = Object.entries(sources)
+      .filter(([, source]) => /\.READ_API_LIMITER\b/u.test(source))
+      .map(([path]) => path);
+    expect(readers).toStrictEqual(["../src/modules/api/rate-limit.ts"]);
+  });
+
   it("binds the email sender the email module reads, and nothing else sends", () => {
     // Task 126 (ACC-2; decision D-42, owner-authorised): one binding,
     // `EMAIL`, read only by `src/modules/email/deliver.ts`.

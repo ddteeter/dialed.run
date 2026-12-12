@@ -25,7 +25,10 @@ describe("the operation table", () => {
 
   it("answers meta as its contract says", async () => {
     const meta = OPERATIONS.find(({ id }) => id === "meta");
-    const result = await meta?.handle({ params: {}, query: {} });
+    const result =
+      meta?.scheme === "none"
+        ? await meta.handle({ params: {}, query: {} })
+        : undefined;
     expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
     expect(
       result?.answer === "body" && apiMetaSchema.parse(result.body),

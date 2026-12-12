@@ -59,6 +59,8 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/account/purge/purge.ts": "machinery",
   "src/modules/account/theme.ts": "own",
   "src/modules/account/handles/username.ts": "own",
+  // The token gate reads its own holder's ban, and shows it to nobody.
+  "src/modules/auth/api-tokens/holder.ts": "own",
   "src/modules/auth/d1-bookmark.ts": "own",
   "src/modules/auth/system-account.ts": "own",
   "src/modules/call/request/history.ts": "own",
