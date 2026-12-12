@@ -14,6 +14,7 @@
  */
 import { expect } from "@playwright/test";
 
+import { MODEL_PATH } from "../../src/modules/safety/blur/detect";
 import { PNG_1X1 } from "../closet/closet-support";
 import { storageStateFor } from "../support/accounts";
 import { visitHydrated } from "../support/csp-violations";
@@ -25,6 +26,14 @@ test("a photo goes through face blur, and the detector runs", async ({
   page,
   cspViolations,
 }) => {
+  // MediaPipe's own files: a pass on the browser's built-in face detector
+  // would fetch neither, so these say the model is what looked.
+  const wasm = page.waitForResponse((response) =>
+    /\/mediapipe\/wasm\/[^/]+\.wasm$/u.test(new URL(response.url()).pathname),
+  );
+  const model = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === MODEL_PATH,
+  );
   await visitHydrated(page, "/closet/new", 200);
   await page.getByRole("button", { name: "Add by hand" }).click();
   await page.setInputFiles('[data-part="photo-well"] input[type="file"]', {
@@ -41,5 +50,10 @@ test("a photo goes through face blur, and the detector runs", async ({
       .getByRole("dialog", { name: "Check the blur" })
       .getByText("Auto-blur found nothing to cover.", { exact: false }),
   ).toBeVisible({ timeout: 20_000 });
+  const [wasmResponse, modelResponse] = await Promise.all([wasm, model]);
+  expect(wasmResponse.ok()).toBe(true);
+  expect(modelResponse.ok()).toBe(true);
+  // The model runs on the page itself: the app starts no worker.
+  expect(page.workers().map((worker) => worker.url())).toStrictEqual([]);
   expect(cspViolations.seen()).toStrictEqual([]);
 });
