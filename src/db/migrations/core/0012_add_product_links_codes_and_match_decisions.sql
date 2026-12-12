@@ -47,12 +47,19 @@ CREATE TABLE `product_match_decisions` (
 -- Design 364 section 2. Every product link so far becomes the first row of
 -- its product in `product_links`. `url_key` is `urlKey` (modules/products/links)
 -- in SQL, so lower case, the query and fragment cut, the scheme and a leading
--- `www.` taken off, then one trailing slash. `domain` is the host of the key
--- without a port or a trailing dot, which is `domainOf` for a stored https
--- link. test/products/link-backfill.test.ts runs this statement against both.
+-- `www.` taken off, then one trailing slash. `domain` is `domainOf`
+-- (lib/domain) in SQL: the host of an https link, without its port, one
+-- trailing dot and a leading `www.`. A link is kept only where those string
+-- steps give the host a URL parser gives: an https link whose authority is
+-- letters, digits, dots and hyphens, with a port of digits only, no label
+-- `xn--`, and a last label that starts with a letter, so it is a name rather
+-- than an address. Any other link gets no row. A link of a product whose
+-- enrichment is done was read: its `last_read_at` is the product's newest
+-- snapshot, or the product's creation where it kept none.
+-- test/products/link-backfill.test.ts runs this statement against both.
 -- Each step is MATERIALIZED, since a flattened chain repeats every step inside
 -- the next and runs D1 out of memory.
-INSERT OR IGNORE INTO `product_links` (`id`, `product_id`, `url`, `url_key`, `domain`, `first_seen_at`)
+INSERT OR IGNORE INTO `product_links` (`id`, `product_id`, `url`, `url_key`, `domain`, `first_seen_at`, `last_read_at`)
 WITH `lowered` AS MATERIALIZED (
   SELECT `id`, `source_url`, `created_at`, lower(`source_url`) AS `l`
   FROM `products` WHERE `source_url` IS NOT NULL
@@ -64,28 +71,45 @@ WITH `lowered` AS MATERIALIZED (
     ELSE min(instr(`l`, '?'), instr(`l`, '#')) - 1
   END) AS `page` FROM `lowered`
 ), `unschemed` AS MATERIALIZED (
-  SELECT `id`, `source_url`, `created_at`, CASE
-    WHEN `page` LIKE 'https://%' THEN substr(`page`, 9)
-    WHEN `page` LIKE 'http://%' THEN substr(`page`, 8)
-    ELSE `page`
-  END AS `u` FROM `paged`
+  SELECT `id`, `source_url`, `created_at`, substr(`page`, 9) AS `u`
+  FROM `paged` WHERE `page` LIKE 'https://%'
 ), `bare` AS MATERIALIZED (
-  SELECT `id`, `source_url`, `created_at`,
+  SELECT `id`, `source_url`, `created_at`, `u`,
     CASE WHEN `u` LIKE 'www.%' THEN substr(`u`, 5) ELSE `u` END AS `b`
   FROM `unschemed`
 ), `keyed` AS MATERIALIZED (
-  SELECT `id`, `source_url`, `created_at`,
+  SELECT `id`, `source_url`, `created_at`, `u`,
     CASE WHEN `b` LIKE '%/' THEN substr(`b`, 1, length(`b`) - 1) ELSE `b` END AS `url_key`
   FROM `bare`
-), `hosted` AS MATERIALIZED (
+), `authorities` AS MATERIALIZED (
   SELECT `id`, `source_url`, `created_at`, `url_key`,
-    substr(`url_key`, 1, instr(`url_key` || '/', '/') - 1) AS `host`
+    substr(`u`, 1, instr(`u` || '/', '/') - 1) AS `authority`
   FROM `keyed`
+), `ported` AS MATERIALIZED (
+  SELECT `id`, `source_url`, `created_at`, `url_key`, `authority`,
+    CASE WHEN instr(`authority`, ':') > 0 THEN substr(`authority`, 1, instr(`authority`, ':') - 1) ELSE `authority` END AS `hostname`,
+    CASE WHEN instr(`authority`, ':') > 0 THEN substr(`authority`, instr(`authority`, ':') + 1) ELSE '' END AS `port`
+  FROM `authorities`
+), `rooted` AS MATERIALIZED (
+  SELECT `id`, `source_url`, `created_at`, `url_key`, `authority`, `port`,
+    CASE WHEN `hostname` LIKE '%.' THEN substr(`hostname`, 1, length(`hostname`) - 1) ELSE `hostname` END AS `host`
+  FROM `ported`
+), `named` AS MATERIALIZED (
+  SELECT `id`, `source_url`, `created_at`, `url_key`,
+    CASE WHEN `host` LIKE 'www.%' THEN substr(`host`, 5) ELSE `host` END AS `domain`
+  FROM `rooted`
+  WHERE `authority` NOT GLOB '*[^a-z0-9.:-]*'
+    AND `port` NOT GLOB '*[^0-9]*' AND length(`port`) <= 5 AND CAST(`port` AS INTEGER) <= 65535
+    AND `host` NOT GLOB 'xn--*' AND `host` NOT GLOB '*.xn--*'
+    AND substr(`host`, length(rtrim(`host`, 'abcdefghijklmnopqrstuvwxyz0123456789-')) + 1, 1) GLOB '[a-z]'
 )
-SELECT lower(hex(randomblob(16))), `id`, `source_url`, `url_key`,
-  rtrim(CASE WHEN instr(`host`, ':') > 0 THEN substr(`host`, 1, instr(`host`, ':') - 1) ELSE `host` END, '.'),
-  `created_at`
-FROM `hosted`;
+SELECT lower(hex(randomblob(16))), `named`.`id`, `named`.`source_url`, `named`.`url_key`, `named`.`domain`,
+  `named`.`created_at`,
+  CASE WHEN `products`.`extraction_status` = 'done' THEN coalesce(
+    (SELECT max(`fetched_at`) / 1000 FROM `product_snapshots` WHERE `product_snapshots`.`product_id` = `named`.`id`),
+    `products`.`created_at`
+  ) END
+FROM `named` JOIN `products` ON `products`.`id` = `named`.`id`;
 --> statement-breakpoint
 -- Design 364 section 1. The curated brands and their own domains, generated
 -- from BRAND_DOMAINS (modules/products/brand-domains) with the real

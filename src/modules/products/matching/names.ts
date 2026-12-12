@@ -1,3 +1,5 @@
+import { isListedName } from "../../../lib/contracts/profanity";
+
 /**
  * A product name as its brand would write it (design 364 §6): the shop's
  * trailing segment ("Rover Tee | Janji", "Rover Tee – Shop Name") and a
@@ -92,4 +94,18 @@ function withoutBrand(name: string, brand: string | undefined): string {
   if (!/^[\s:®™-]/u.test(rest)) return name;
   const trimmed = rest.replace(/^[\s:®™-]+/u, "");
   return trimmed === "" ? name : trimmed;
+}
+
+/**
+ * Whether a model name holds a listed word (design 232), as typed and as
+ * a save makes the product under it (`cleanName`): both pass the phrase
+ * check, or the save makes no shared product.
+ */
+export function isListedProductName(
+  brandName: string,
+  productName: string,
+): boolean {
+  return (
+    isListedName(productName) || isListedName(cleanName(productName, brandName))
+  );
 }

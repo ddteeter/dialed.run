@@ -41,6 +41,16 @@
   ],
   "sanctionedSuppressions": [
     {
+      "key": "src/modules/enrichment/request.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- an unread-source EXISTS over product_links; it rhymes with rename.ts's name-taken EXISTS only in query shape, another table",
+      "reason": "Design 364 (#1678): sourceUnread asks whether a product's source link is unread; rename.ts's nameTakenBy asks whether another product of the brand holds a name. Both are drizzle exists(select 1 from <table> where \u2026), an idiom written inline at 21 sites; different tables and meanings. Owner's call, 2026-12-11.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/enrichment/link-reads/consume.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a set-if-unset update of a read's product; it rhymes with runs' pairRunWith only in query shape, another table and module",
+      "reason": "Design 364 (#1678): nameMatched names a read's product only if none is named yet; runs' pairRunWith pairs a run with a reminder only if unpaired. The same update-where-id-and-column-is-null shape on unrelated tables in two modules. Owner's call, 2026-12-11.",
+      "count": 1
+    },
+    {
       "key": "src/modules/account/export-build/export.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables",
       "reason": "Owner, 2026-12-10 (design 346 PR 3, #1747): a rhyme, not a copy. The export reads api_tokens' six exported columns, never the hash (security-audit's review); closet drafts' listDrafts reads closet_drafts for its fill. Two tables, two modules, each changing with its own sheet; fallow 3.34 matches drizzle select/from/where/orderBy builders across tables.",
       "count": 1

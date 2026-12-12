@@ -293,8 +293,8 @@ None.
 - **The re-read is `requestReread`.** A save naming a page the product has
   never read claims a `done` product back to `pending` once, while that
   link has no read. It counts against the hour's fetch and model limits,
-  not the runner's. A failed fetch records `read_ok` false, and the pick
-  moves back.
+  and a save's also against the runner's (below). A failed fetch records
+  `read_ok` false, and the pick moves back.
 - **A brand's list covers its subdomains.** `brandOfDomain` takes the
   nearest listed domain, so `eu.brand.com` is the brand's.
 - **Availability** comes from the JSON-LD and Shopify offers and is
@@ -357,6 +357,38 @@ None.
 - **`followReads` writes the pick only if the links are unchanged** since it read them. The later write runs its own `followReads`.
 - **Rule 2 and the shared-row count also look up the name as given**, so a legacy product stored under its uncleaned name is still found.
 - **`cleanName` never drops a gender.** A trailing gender segment moves to the front.
+
+**After the review.**
+
+- **A brand page is re-read on a save only within the runner's count.**
+  The save asks whether a re-read is owed without claiming
+  (`isRereadOwed`), then counts the runner as for any enrichment request,
+  then claims and sends. A save that owes none spends no count. The
+  consumer's follow-up (`rereadIfOwed`) has no runner and is not counted.
+- **Migration 0012 marks the backfilled link of a done product read:**
+  `last_read_at` is the product's newest snapshot, or its creation where
+  it kept none. `read_ok` stays unknown.
+- **The backfill's `domain` is `domainOf`'s.** A link gets a row only when
+  it is https and its authority is letters, digits, dots and hyphens, with
+  a port of digits, no `xn--` label and a last label that starts with a
+  letter. Any other link, a backslash or an `@` in the authority among
+  them, gets no row.
+- **`brandOfDomain` looks a host up by its last six labels**
+  (`BRAND_DOMAIN_LABELS`): the longest curated domain has three.
+- **A read is applied by the consumer only to a product a save named.**
+  The product the page matched is named on the read for F's fill and is
+  applied when a save names it with the link. A redelivery takes the
+  read's product for the match's when this claim's match decision named
+  it.
+- **A save logs one match decision a garment** (`saveDecisionId`). The
+  decision id is the SHA-256 hex of `save-edit:<runner>:<garment>` for an
+  edit, a naming or a confirmation's link, and of
+  `save-create:<runner>:<idempotency key>` for a create or a draft's add.
+  Every rule is still logged.
+- **The name a product is made under passes the phrase check**
+  (`isListedProductName`): the name as typed and its `cleanName` form. A
+  save where either is listed keeps the garment as typed and makes no
+  shared product, as a listed typed name does.
 
 **Shape.**
 

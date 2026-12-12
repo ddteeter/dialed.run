@@ -9,6 +9,7 @@ import { abandonedBefore } from "../../src/modules/enrichment/abandon";
 import { enrichJobSchema } from "../../src/modules/enrichment/queue-messages";
 import {
   isClaimable,
+  isRereadOwed,
   requestEnrichment,
   requestReread,
 } from "../../src/modules/enrichment/request";
@@ -270,6 +271,30 @@ describe("requestReread (design 364 §3)", () => {
     const unread = await doneWithLink(url);
     expect(await requestReread(db(), read.ref.id, deps())).toBe("skipped");
     expect(await requestReread(db(), unread.ref.id, deps())).toBe("queued");
+  });
+
+  it("is owed, asked without claiming, while a done product's page has no read", async () => {
+    const { ref, url } = await doneWithLink();
+    expect(await isRereadOwed(db(), ref.id)).toBe(true);
+    expect(await statusOf(ref.id)).toBe("done");
+    await recordLinkRead(db(), ref, url, { ok: true }, NOW);
+    expect(await isRereadOwed(db(), ref.id)).toBe(false);
+  });
+
+  it("is not owed for a product that is not done, nor for another product's unread link", async () => {
+    for (const status of ["none", "pending", "failed"] as const) {
+      const { ref } = await doneWithLink();
+      await db()
+        .update(products)
+        .set({ extractionStatus: status })
+        .where(eq(products.id, ref.id));
+      expect(await isRereadOwed(db(), ref.id)).toBe(false);
+    }
+    const url = `https://shop.example.com/${newUlid()}`;
+    const read = await doneWithLink(url);
+    await recordLinkRead(db(), read.ref, url, { ok: true }, NOW);
+    await doneWithLink(url);
+    expect(await isRereadOwed(db(), read.ref.id)).toBe(false);
   });
 
   it("leaves a product that is not done to the other requests", async () => {

@@ -29,6 +29,7 @@ import {
 } from "../../src/db/schema-core";
 import { addProductLink } from "../../src/modules/products/links";
 import type { MatchModel } from "../../src/modules/products/matching/decide";
+import { isListedProductName } from "../../src/modules/products/matching/names";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";
@@ -868,6 +869,24 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
       createdBy: newUlid(),
     });
     expect(product).toEqual(existing);
+  });
+});
+
+describe("isListedProductName checks the name as typed and as cleaned (design 232, 364 §6)", () => {
+  it("passes a name clean both ways", () => {
+    expect(isListedProductName("Janji", "Janji Rover Tee | Shop")).toBe(false);
+  });
+
+  it("refuses a name listed as typed", () => {
+    expect(isListedProductName("Janji", "Blue Waffle")).toBe(true);
+  });
+
+  it("refuses a name whose shop tail, once dropped, leaves a listed phrase", () => {
+    expect(isListedProductName("Janji", "Blue Waffle | Shop")).toBe(true);
+  });
+
+  it("refuses a name whose leading brand, once dropped, leaves a listed phrase", () => {
+    expect(isListedProductName("Janji", "Janji Blue Waffle")).toBe(true);
   });
 });
 

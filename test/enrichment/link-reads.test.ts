@@ -1926,6 +1926,103 @@ describe("a read finds the existing product its page is (design 364 §5)", () =>
     expect(await codesOf(product.id)).toEqual([]);
   });
 
+  it("applies nothing to the product whose reads link a paste read, with no save", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const before = await productRow(product.id);
+    const readId = await insertRead({ url: link });
+
+    await consume(readId, serving(brandPage(brand.name)));
+    // A redelivery of the finished read applies nothing either.
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(await readRow(readId)).toMatchObject({
+      status: "done",
+      productId: product.id,
+    });
+    expect(await productRow(product.id)).toEqual(before);
+    expect(await codesOf(product.id)).toEqual([]);
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, product.id));
+    expect(snapshots).toEqual([]);
+    const [kept] = await db()
+      .select({ lastReadAt: productLinks.lastReadAt })
+      .from(productLinks)
+      .where(eq(productLinks.productId, product.id));
+    expect(kept?.lastReadAt).toBeNull();
+  });
+
+  it("applies that paste's read once a save names the product with its link", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const readId = await insertRead({ url: link });
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(product.id),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("skipped");
+
+    expect(await productRow(product.id)).toMatchObject({
+      type: "tee",
+      fabric: "merino",
+      extractionStatus: "done",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("applies a read to the product a save named while it ran, though the page matched it too", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const readId = await insertRead({ url: link });
+    // The save names the read between the consumer's look and its finish.
+    const saved: string[] = [];
+    const fetchImpl: typeof fetch = async () => {
+      saved.push(await useReadOnSave(db(), await readRow(readId), product.id));
+      return new Response(brandPage(brand.name));
+    };
+
+    await consume(readId, vi.fn(fetchImpl));
+
+    expect(saved).toEqual(["waiting"]);
+    expect(await decisionsOf(brand.id)).toMatchObject([
+      { productId: product.id },
+    ]);
+    expect(await productRow(product.id)).toMatchObject({
+      type: "tee",
+      extractionStatus: "done",
+    });
+  });
+
+  it("keeps the product a save named while it ran over the one the page matched, and applies to it", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const named = await aProduct({ sourceUrl: link });
+    const readId = await insertRead({ url: link });
+    const fetchImpl: typeof fetch = async () => {
+      await useReadOnSave(db(), await readRow(readId), named);
+      return new Response(brandPage(brand.name));
+    };
+
+    await consume(readId, vi.fn(fetchImpl));
+
+    expect(await readRow(readId)).toMatchObject({ productId: named });
+    expect(await productRow(named)).toMatchObject({ type: "tee" });
+    const matched = await productRow(product.id);
+    expect(matched.type).toBeNull();
+  });
+
   it("takes the brand from a domain on its list, whatever the page says", async () => {
     const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
     const domain = await listedDomainOf(brand.id);

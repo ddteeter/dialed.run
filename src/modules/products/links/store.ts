@@ -228,23 +228,34 @@ function domainsOfBrand(db: ReadDb, brandId: string) {
 }
 
 /**
+ * The most labels of a host `brandOfDomain` looks up: the longest curated
+ * brand domain has three (`adidas.com.au`), and six leaves room for a
+ * listed subdomain of one (`eu.shop.adidas.com.au`).
+ */
+export const BRAND_DOMAIN_LABELS = 6;
+
+/**
  * The brand whose own site a host is (design 364 §5): a link's domain on
  * brand B's list makes the brand B, whatever the page's `brand` says. The
  * nearest listed domain wins, so a subdomain one brand lists is that
  * brand's though another lists the parent.
+ *
+ * **A host is looked up by its last `BRAND_DOMAIN_LABELS` labels**, the
+ * nearest of those first, so a host of any length is one lookup of at most
+ * that many domains: `a.b.c.d.e.f.eu.janji.com` is janji's.
  */
 export async function brandOfDomain(
   db: ReadDb,
   domain: string,
 ): Promise<Readonly<{ id: string; name: string }> | undefined> {
-  const candidates = domainAndParents(domain);
+  const candidates = domainAndParents(domain).slice(-BRAND_DOMAIN_LABELS);
   // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
   const rows = await db
     .select({ domain: brandDomains.domain, id: brands.id, name: brands.name })
     .from(brandDomains)
     .innerJoin(brands, eq(brands.id, brandDomains.brandId))
-    // in-list-bounded -- one entry a label of a host, and a host past
-    // MAX_HOST_LABELS is refused before it is a link
+    // in-list-bounded -- at most BRAND_DOMAIN_LABELS entries, the host's
+    // last labels
     .where(inArray(brandDomains.domain, candidates));
   const nearest = candidates
     .map((one) => rows.find((row) => row.domain === one))

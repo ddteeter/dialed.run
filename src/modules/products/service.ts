@@ -38,7 +38,9 @@ import {
   brandNamed,
   cleanName,
   matchProduct,
+  saveDecisionId,
   type MatchDeps,
+  type SaveKey,
 } from "./matching";
 import { domainOf } from "../../lib/domain";
 import { newUlid } from "../../lib/ids";
@@ -243,6 +245,11 @@ export interface ResolveProductInput {
   productName: string;
   sourceUrl?: string | undefined;
   createdBy: string;
+  /**
+   * The save this is, so a save logs one match decision however often it
+   * is sent (`saveDecisionId`). Undefined logs each call's own.
+   */
+  save?: SaveKey | undefined;
 }
 
 /**
@@ -352,7 +359,9 @@ export async function newRowsFor(
  * **Matched before it is made** (design 364 §5): `matchProduct` finds the
  * existing product a save means, by its cleaned name today and by the
  * model once it is switched on; only new makes a row, under the cleaned
- * name. `match` is the save's (`SAVE_MATCH`) but for tests.
+ * name. `match` is the save's (`SAVE_MATCH`) but for tests. A save that
+ * names its garment or key (`input.save`) logs its decision under one id
+ * for that save.
  */
 export async function resolveProduct(
   db: PrimaryCoreDb,
@@ -360,6 +369,13 @@ export async function resolveProduct(
   match: MatchDeps = SAVE_MATCH,
 ): Promise<{ brand: BrandRow; product: ProductRow }> {
   const brand = await createOrGetBrand(db, input.brandName);
+  const deps =
+    input.save === undefined
+      ? match
+      : {
+          ...match,
+          decisionId: await saveDecisionId(input.createdBy, input.save),
+        };
   const { product: matched } = await matchProduct(
     db,
     {
@@ -372,7 +388,7 @@ export async function resolveProduct(
       isBrandPage: false,
       codes: [],
     },
-    match,
+    deps,
   );
   const product =
     matched === undefined

@@ -104,22 +104,25 @@ async function isBrandsPage(
 }
 
 /**
- * A finished read, applied to the product a save named while it ran, and
- * the type and layer of the pieces saved meanwhile filled, if it is still
- * inside its deadline and not applied already: the consumer's
+ * A finished read, applied to `productId`, the product a save named while
+ * it ran, and the type and layer of the pieces saved meanwhile filled, if
+ * it is still inside its deadline and not applied already: the consumer's
  * last step, and a redelivery's whole job when the apply threw after the
- * read was marked `done`. Applied is its page recorded against the
- * product, which `applyReadTo` writes last. A read with no stored page
- * has no such mark, and only the delivery that finished it applies it.
+ * read was marked `done`. Undefined is no save's product, and applies nothing:
+ * the product a paste's match named is applied by a save. Applied is its
+ * page recorded against the product, which `applyReadTo` writes last. A
+ * read with no stored page has no such mark, and only the delivery that
+ * finished it applies it.
  */
 export async function applyIfOwed(
   db: PrimaryCoreDb,
   read: ReadRow,
+  productId: string | undefined,
   now: number,
 ): Promise<void> {
-  const { productId, snapshotR2Key } = read;
+  const { snapshotR2Key } = read;
   if (
-    productId === null ||
+    productId === undefined ||
     snapshotR2Key === null ||
     !isWithinDeadline(read.claimedAt, now)
   )

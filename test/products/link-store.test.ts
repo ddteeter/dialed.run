@@ -13,7 +13,9 @@ import {
   pinLinkWhere,
   recordLinkRead,
 } from "../../src/modules/products/links";
+import { BRAND_DOMAINS } from "../../src/modules/products/brand-domains";
 import {
+  BRAND_DOMAIN_LABELS,
   linkRolesOf,
   MAX_LINKS_PER_PRODUCT,
 } from "../../src/modules/products/links/store";
@@ -348,6 +350,13 @@ describe("createOrGetProduct and its links", () => {
   });
 });
 
+/**
+`count` labels of a host, each `prefix` and its index.
+*/
+function labels(prefix: string, count: number): string[] {
+  return Array.from({ length: count }, (_, index) => prefix + String(index));
+}
+
 describe("brandOfDomain", () => {
   it("finds the brand of a domain on its list, or of one it sits under", async () => {
     const { brand, domain } = await productOfBrand();
@@ -360,6 +369,53 @@ describe("brandOfDomain", () => {
       name: brand.name,
     });
     expect(await brandOfDomain(db(), `not${domain}`)).toBeUndefined();
+  });
+
+  it("finds a brand from a host with many labels by its last ones", async () => {
+    const { brand, domain } = await productOfBrand();
+    const deep = `${"a.".repeat(150)}eu.${domain}`;
+    expect(await brandOfDomain(db(), deep)).toEqual({
+      id: brand.id,
+      name: brand.name,
+    });
+  });
+
+  it("answers no brand for a host of 150 labels, without an error", async () => {
+    const host = [...labels("l", 149), "example"].join(".");
+    expect(host.split(".")).toHaveLength(150);
+    expect(await brandOfDomain(db(), host)).toBeUndefined();
+  });
+
+  it("looks up at most its last BRAND_DOMAIN_LABELS labels, which hold every curated domain with room for a subdomain", async () => {
+    const { brand, domain } = await productOfBrand();
+    const other = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    // Another brand lists a subdomain of BRAND_DOMAIN_LABELS labels, and
+    // one of a label more.
+    const atLimit = `${labels("s", BRAND_DOMAIN_LABELS - 2).join(".")}.${domain}`;
+    const pastLimit = `${labels("s", BRAND_DOMAIN_LABELS - 1).join(".")}.${domain}`;
+    for (const listed of [atLimit, pastLimit]) {
+      await db().insert(brandDomains).values({
+        domain: listed,
+        brandId: other.id,
+        addedBy: "seed",
+        createdAt: 1,
+      });
+    }
+    expect(await brandOfDomain(db(), `x.${atLimit}`)).toEqual({
+      id: other.id,
+      name: other.name,
+    });
+    // Past the lookup, the nearest listed domain within it is the brand's.
+    expect(await brandOfDomain(db(), pastLimit)).toEqual({
+      id: brand.id,
+      name: brand.name,
+    });
+    const longest = Math.max(
+      ...Object.values(BRAND_DOMAINS)
+        .flat()
+        .map((listed) => listed.split(".").length),
+    );
+    expect(BRAND_DOMAIN_LABELS).toBeGreaterThan(longest);
   });
 
   it("takes the nearest listed domain when two brands list a host and its parent", async () => {

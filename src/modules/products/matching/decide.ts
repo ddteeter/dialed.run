@@ -7,6 +7,7 @@ import type {
   MatchPath,
   MatchRule,
 } from "../../../lib/contracts/product-links";
+import { confirmTokenHash } from "../../../lib/confirm-token";
 import { newUlid } from "../../../lib/ids";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { nowSeconds } from "../../../lib/now";
@@ -73,11 +74,38 @@ The longest the model may take: 3 s on a save (owner, call 7).
 */
   timeoutMs: number;
   /**
-   * The decision row's id, for a decision made again on a redelivery: a
-   * read's is made from the read's id, so the log keeps one row a read
-   * (law 1). Undefined is a fresh id, a save's.
+   * The decision row's id, for a decision made again: a read's is made
+   * from the read's id, so the log keeps one row a read (law 1), and a
+   * save's from its runner and its garment or idempotency key
+   * (`resolveProduct`), so it keeps one row a save. Undefined is a fresh
+   * id.
    */
   decisionId?: string | undefined;
+}
+
+/**
+ * Which save a product is resolved for: the garment an edit changes, or
+ * the idempotency key a create carries (law 8b).
+ */
+export type SaveKey =
+  Readonly<{ garmentId: string }> | Readonly<{ idempotencyKey: string }>;
+
+/**
+ * A save's decision id (§7): the SHA-256, in hex, of the runner with the
+ * garment an edit changes, or with the key a create carries. Two edits of
+ * one garment, or two sends of one create, log one decision. The id holds
+ * no runner's id as written, since the log is kept after a runner's
+ * account is purged.
+ */
+export async function saveDecisionId(
+  userId: string,
+  save: SaveKey,
+): Promise<string> {
+  const parts =
+    "garmentId" in save
+      ? ["save-edit", userId, save.garmentId]
+      : ["save-create", userId, save.idempotencyKey];
+  return confirmTokenHash(parts.join(":"));
 }
 
 type ProductRow = typeof products.$inferSelect;
@@ -130,7 +158,8 @@ export async function matchProduct(
       tokens: outcome.tokens,
       error: outcome.error,
     })
-    // A redelivery's decision is logged already: the first one stands.
+    // A redelivery's or a repeated save's decision is logged already: the
+    // first one stands.
     .onConflictDoNothing();
   return { rule: outcome.rule, product: outcome.product };
 }

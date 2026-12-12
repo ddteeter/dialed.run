@@ -6,6 +6,7 @@ import {
   productCorrections,
   products,
   productLinks,
+  productSnapshots,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { domainOf } from "../../src/lib/domain";
@@ -77,8 +78,126 @@ describe("the product_links backfill", () => {
         firstSeenAt: 1000 + index,
       });
       expect(row?.readOk, url).toBeNull();
+      expect(row?.lastReadAt, url).toBeNull();
       expect(row?.pinnedAt, url).toBeNull();
     }
+  });
+
+  it("keeps no row for a link whose authority holds a backslash or an @, which domainOf reads as another host", async () => {
+    const db = drizzle(env.DIALED_CORE);
+    const odd = [
+      "https://shop.example\\.brand.example/p",
+      "https://brand.example@shop.example/p",
+    ];
+    const ids = odd.map(() => newUlid());
+    await db.insert(products).values(
+      odd.map((sourceUrl, index) => ({
+        id: ids[index] ?? "",
+        brandId: "b",
+        name: `Odd ${String(index)}`,
+        normalizedName: `odd${String(index)}`,
+        sourceUrl,
+        createdBy: "u",
+        createdAt: 1,
+      })),
+    );
+    await env.DIALED_CORE.prepare(backfillStatement()).run();
+    for (const [index, url] of odd.entries()) {
+      // A URL parser ends the host at the backslash, and starts it after
+      // the `@`: the page is the shop's, not the brand's.
+      expect(domainOf(url), url).toBe("shop.example");
+      const rows = await db
+        .select({ domain: productLinks.domain })
+        .from(productLinks)
+        .where(eq(productLinks.productId, ids[index] ?? ""));
+      expect(rows, url).toEqual([]);
+    }
+  });
+
+  it("keeps no row for a link that is not https, or whose host a URL parser reads otherwise", async () => {
+    const db = drizzle(env.DIALED_CORE);
+    const others = [
+      // Built from its scheme: a lint fixer rewrites a written-out one to https.
+      ["http", "//example.com/p"].join(":"),
+      "https://1.2.3/p",
+      "https://example.com:65536/p",
+      "https://example.com:x/p",
+      "https://shop_one.example.com/p",
+      "https://xn--bcher-kva.example/p",
+      "https:///example.com/p",
+    ];
+    const ids = others.map(() => newUlid());
+    await db.insert(products).values(
+      others.map((sourceUrl, index) => ({
+        id: ids[index] ?? "",
+        brandId: "b",
+        name: `Other ${String(index)}`,
+        normalizedName: `other${String(index)}`,
+        sourceUrl,
+        createdBy: "u",
+        createdAt: 1,
+      })),
+    );
+    await env.DIALED_CORE.prepare(backfillStatement()).run();
+    for (const [index, url] of others.entries()) {
+      const rows = await db
+        .select({ domain: productLinks.domain })
+        .from(productLinks)
+        .where(eq(productLinks.productId, ids[index] ?? ""));
+      expect(rows, url).toEqual([]);
+    }
+  });
+
+  it("marks the link of a product whose enrichment is done as read, at its newest snapshot or else its creation", async () => {
+    const db = drizzle(env.DIALED_CORE);
+    const product = async (
+      extractionStatus: "done" | "pending",
+      createdAt: number,
+    ) => {
+      const id = newUlid();
+      await db.insert(products).values({
+        id,
+        brandId: "b",
+        name: `Read ${id}`,
+        normalizedName: `read ${id}`,
+        sourceUrl: `https://example.com/p/${id.toLowerCase()}`,
+        extractionStatus,
+        createdBy: "u",
+        createdAt,
+      });
+      return id;
+    };
+    const snapshotted = await product("done", 100);
+    await db.insert(productSnapshots).values(
+      [2_000_999, 5_000_999].map((fetchedAt) => ({
+        id: newUlid(),
+        productId: snapshotted,
+        url: "https://example.com/p",
+        r2Key: `products/${snapshotted}/snapshot-${String(fetchedAt)}.html`,
+        rung: "jsonld" as const,
+        fetchedAt,
+      })),
+    );
+    const unsnapshotted = await product("done", 200);
+    const pending = await product("pending", 300);
+    await env.DIALED_CORE.prepare(backfillStatement()).run();
+    const readAt = async (productId: string) => {
+      const [row] = await db
+        .select({ at: productLinks.lastReadAt, ok: productLinks.readOk })
+        .from(productLinks)
+        .where(eq(productLinks.productId, productId));
+      return row;
+    };
+    // Snapshot times are milliseconds; a link's read is seconds.
+    const snapshottedRead = await readAt(snapshotted);
+    expect(snapshottedRead?.at).toBe(5000);
+    expect(snapshottedRead?.ok).toBeNull();
+    const unsnapshottedRead = await readAt(unsnapshotted);
+    expect(unsnapshottedRead?.at).toBe(200);
+    expect(unsnapshottedRead?.ok).toBeNull();
+    const pendingRead = await readAt(pending);
+    expect(pendingRead?.at).toBeNull();
+    expect(pendingRead?.ok).toBeNull();
   });
 
   it("leaves a product with no link without a row", async () => {

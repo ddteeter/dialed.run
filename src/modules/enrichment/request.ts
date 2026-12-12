@@ -14,6 +14,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { productLinks, products } from "../../db/schema-core";
 import { nowSeconds } from "../../lib/now";
 import { didClaim } from "../../lib/sql/claim";
+import { firstColumnWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
 import { abandonedBefore } from "./abandon";
 import type { EnrichmentMessage } from "./queue-messages";
@@ -90,28 +91,59 @@ export async function retryFailedEnrichment(
  * Read a product once more, from a link it has never read (design 364
  * §3): a brand's link that arrived after a retailer's page was read, and
  * is now what the product reads (`linkRoles`). Claimed `done` to
- * `pending` only while that link has no read, so it happens once a link;
- * counted against the hour's fetches and model calls when the consumer
- * runs, not against the runner who saved it.
+ * `pending` only while that link has no read, so it happens once a link,
+ * and counted against the hour's fetches and model calls when the
+ * consumer runs. A save counts it against its runner first
+ * (`enqueueEnrichment`), once `isRereadOwed` says one is owed.
  */
 export async function requestReread(
   db: Db,
   productId: string,
   deps: RequestDeps,
 ): Promise<RequestOutcome> {
+  return claimAndSend(db, productId, deps, sourceUnread(db), ["done"]);
+}
+
+/**
+ * Whether `requestReread` would claim this product now: it is `done`, and
+ * the link its `source_url` names has no read. Asked without claiming, so
+ * a save can count its runner only for a re-read that is owed.
+ */
+export async function isRereadOwed(
+  db: Db,
+  productId: string,
+): Promise<boolean> {
+  const owed = await firstColumnWhere(
+    db,
+    products,
+    products.id,
+    and(
+      eq(products.id, productId),
+      eq(products.extractionStatus, "done"),
+      sourceUnread(db),
+    ),
+  );
+  return owed !== undefined;
+}
+
+/**
+ * The product's `source_url` is one of its links with no read: one
+ * condition for the claim and for the question asked before it.
+ */
+function sourceUnread(db: Db): SQL {
   // Qualified: in the subquery an unqualified `id` is the link's own.
   const itsUnreadSource = and(
     eq(productLinks.productId, qualified(products, products.id)),
     eq(productLinks.url, qualified(products, products.sourceUrl)),
+    // fallow-ignore-next-line code-duplication -- an unread-source EXISTS over product_links; it rhymes with rename.ts's name-taken EXISTS only in query shape, another table
     isNull(productLinks.lastReadAt),
   );
-  const unreadSource = exists(
+  return exists(
     db
       .select({ one: sql`1` })
       .from(productLinks)
       .where(itsUnreadSource),
   );
-  return claimAndSend(db, productId, deps, unreadSource, ["done"]);
 }
 
 async function claimAndSend(
