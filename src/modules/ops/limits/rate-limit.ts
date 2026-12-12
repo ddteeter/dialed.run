@@ -565,14 +565,13 @@ export function countLimit(
 }
 
 /**
-What `countLimit` returned, as the answer.
-*/
-export function limitClaimOf<K extends LimitedKind>(
-  kind: K,
-  rows: CountRows,
-): CountedClaim<K> {
+ * What `countLimit` returned, as the answer. A verdict only: a count made
+ * in a batch mints no receipt, so reading its rows twice cannot pay for
+ * two calls.
+ */
+export function limitClaimOf(kind: LimitedKind, rows: CountRows): SendClaim {
   const { limit, windowS } = LIMIT_OF[kind];
-  return claimOf(kind, rows, limit, windowS);
+  return verdictOf(rows, limit, windowS);
 }
 
 /**

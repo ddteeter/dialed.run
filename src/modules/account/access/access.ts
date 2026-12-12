@@ -29,7 +29,7 @@ import {
   limitClaimOf,
 } from "../../ops/limits";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
-import { turnstileAttempt } from "../../ops/edge";
+import { isCheckableToken, turnstileAttempt } from "../../ops/edge";
 import { isClosedAddress } from "./closed-addresses";
 import { confirmRedemption, inviteStanding, redeemInvite } from "./invites";
 import { currentTermsVersion, signUpAcceptances } from "../terms";
@@ -140,7 +140,9 @@ export function accessConfirmUrl(origin: string, token: string): string {
  * none, and each of its requests is new.
  *
  * The visitor's count comes before Turnstile's check, and counts a
- * request Turnstile then refuses: a visitor past it costs no call out.
+ * request Turnstile then refuses: a visitor past it costs no call out. A
+ * request with no token to check is refused before the count, as
+ * Turnstile would refuse it, so it writes nothing.
  */
 export async function requestAccess(
   db: PrimaryCoreDb,
@@ -159,6 +161,7 @@ export async function requestAccess(
   const email = input.email.toLowerCase();
   if (await isRepeat(db, email, input.idempotencyKey))
     return { status: "sent" };
+  if (!isCheckableToken(input.attempt.token)) return { status: "refused" };
   if (input.isLimited) {
     const visitor = input.attempt.remoteIp ?? "unknown";
     const claim = await claimEmailSend(db, "access", visitor, now);

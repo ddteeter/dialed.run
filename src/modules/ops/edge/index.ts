@@ -3,6 +3,7 @@ export { cspReportDepsFromEnv, receiveCspReport } from "./csp-report";
 export { secureResponse } from "./secure-response";
 export { isServerFnWithoutId, serverFnIdOf } from "./server-fn-path";
 export {
+  isCheckableToken,
   turnstileAttempt,
   turnstileSiteKey,
   verifyTurnstileToken,

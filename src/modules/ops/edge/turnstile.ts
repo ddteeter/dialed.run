@@ -150,6 +150,16 @@ export function turnstileAttempt(
  * The decision, with the secret and the fetch handed in, so a test can
  * reach every branch without a binding or the network.
  */
+/**
+ * Whether an attempt's token is one Cloudflare could accept. One
+ * without is refused here, before anything is counted or sent.
+ */
+export function isCheckableToken(token: string | undefined): token is string {
+  return (
+    token !== undefined && token !== "" && token.length <= MAX_TOKEN_LENGTH
+  );
+}
+
 export async function verifyTurnstile(
   secret: string | undefined,
   { token, remoteIp, hostname, action }: TurnstileAttempt,
@@ -157,9 +167,7 @@ export async function verifyTurnstile(
   verifyUrl: string = siteverifyUrl(undefined, secret),
 ): Promise<TurnstileVerdict> {
   if (secret === undefined || secret === "") return refuse("missing-secret");
-  if (token === undefined || token === "" || token.length > MAX_TOKEN_LENGTH) {
-    return refuse("missing-token");
-  }
+  if (!isCheckableToken(token)) return refuse("missing-token");
   const body = new URLSearchParams({ secret, response: token });
   if (remoteIp !== undefined) body.set("remoteip", remoteIp);
   let response: Response;

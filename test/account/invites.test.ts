@@ -1199,6 +1199,29 @@ describe("requestAccess (Au5)", () => {
     expect(asking.mail.sent).toStrictEqual([]);
   });
 
+  it("refuses a request with no token before counting it", async () => {
+    const asking = askMail();
+    const { seen, verify } = verifyAs(true);
+    expect(
+      await requestAccess(
+        db,
+        {
+          email: "sam@x.test",
+          note: "",
+          attempt: { ...ATTEMPT, token: undefined },
+          isLimited: true,
+          blockedRegion: undefined,
+          idempotencyKey: newUlid(),
+        },
+        verify,
+        asking.sending,
+        1000,
+      ),
+    ).toStrictEqual({ status: "refused" });
+    expect(seen).toStrictEqual([]);
+    expect(await countedKeys(db)).toStrictEqual([]);
+  });
+
   it("asks Turnstile nothing for a visitor past their count", async () => {
     const asking = askMail();
     await db

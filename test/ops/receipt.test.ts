@@ -14,7 +14,10 @@ import {
   countWithin,
   isWithinRateLimit,
   spendReceipt,
+  countLimit,
+  limitClaimOf,
   type Receipt,
+  type SendClaim,
 } from "../../src/modules/ops/limits";
 import {
   Counted,
@@ -62,6 +65,15 @@ describe("a claim's receipt", () => {
       await claimSignInTry(db, address, NOW),
     ].map((claim) => (claim.isAllowed ? claim.receipt.kind : "refused"));
     expect(kinds).toStrictEqual(["verify", "change-runner", "sign-in"]);
+  });
+
+  it("is not minted from a count made in a batch", async () => {
+    const [rows] = await db.batch([
+      countLimit(db, "photo-runner", newUlid(), NOW),
+    ]);
+    const verdict = limitClaimOf("photo-runner", rows);
+    expect(verdict).toStrictEqual({ isAllowed: true });
+    expectTypeOf(verdict).toEqualTypeOf<SendClaim>();
   });
 
   it("is spent once, as its own kind", async () => {

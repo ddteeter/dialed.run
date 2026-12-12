@@ -164,18 +164,29 @@ describe("receiveAccessRequest", () => {
   it("answers error=turnstile when the challenge is refused, and keeps nothing", async () => {
     const { seen, verify } = verifyAs(false);
     const response = await receiveAccessRequest(
-      post({ email: "sam@x.test" }),
+      post({ email: "sam@x.test", "cf-turnstile-response": "t" }),
       depsWith(verify),
     );
     expectSeeOther(response, "https://dialed.run/invite?error=turnstile");
     expect(seen).toStrictEqual([
       {
-        token: undefined,
+        token: "t",
         remoteIp: VISITOR,
         hostname: "dialed.run",
         action: undefined,
       },
     ]);
+    expect(await requests()).toStrictEqual([]);
+  });
+
+  it("answers error=turnstile to a post with no challenge, asking Turnstile nothing", async () => {
+    const { seen, verify } = verifyAs(true);
+    const response = await receiveAccessRequest(
+      post({ email: "sam@x.test" }),
+      depsWith(verify, true),
+    );
+    expectSeeOther(response, "https://dialed.run/invite?error=turnstile");
+    expect(seen).toStrictEqual([]);
     expect(await requests()).toStrictEqual([]);
   });
 
