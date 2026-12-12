@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 
 import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
+import { globalFetchFiles } from "./eslint/fetch-sinks.ts";
 import { inListBounded } from "./eslint/in-list-bounded.ts";
 import { measuresDoor } from "./eslint/measures-door.ts";
 import { r2DeleteKeys } from "./eslint/r2-delete-keys.ts";
@@ -604,6 +605,28 @@ export default tseslint.config(
         { assertionStyle: "never" },
       ],
     },
+  },
+  {
+    // Only registered files reach the network (law 4; owner's grant,
+    // 2026-12-11). Every file that uses the global `fetch` has a row in
+    // `eslint/fetch-sinks.ts` saying where it calls, how long it waits and
+    // where the answer is parsed. The exceptions below are that list, read
+    // from it rather than restated here.
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "fetch",
+          message:
+            "Only the files in eslint/fetch-sinks.ts call the network. Call one of them, or add this file's row there: its hosts, its timeout and where it parses the answer.",
+        },
+      ],
+    },
+  },
+  {
+    files: globalFetchFiles(),
+    rules: { "no-restricted-globals": "off" },
   },
   {
     // Where the mono ramp is defined: `Mono` and the primitives that
