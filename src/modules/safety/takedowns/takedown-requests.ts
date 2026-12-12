@@ -58,7 +58,7 @@ import type { PurgeTags } from "../../../lib/cache-tags";
 import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
-import { isCheckableToken } from "../../ops/edge";
+import { isCheckableToken } from "../../../lib/turnstile-token";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";

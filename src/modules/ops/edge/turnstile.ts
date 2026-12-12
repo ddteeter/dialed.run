@@ -13,6 +13,7 @@
  * access is task 126's.
  */
 import type { TurnstileAction } from "../../../lib/turnstile-actions";
+import { isCheckableToken } from "../../../lib/turnstile-token";
 import { z } from "zod";
 
 import { env } from "../../../env";
@@ -25,12 +26,6 @@ import { captureException } from "../sentry";
 Law 4: every outbound fetch is bounded.
 */
 const TIMEOUT_MS = 10_000;
-
-/**
- * Cloudflare's documented cap on a token's length. Anything longer is not
- * a token, and is refused without spending a call on it.
- */
-const MAX_TOKEN_LENGTH = 2048;
 
 /**
  * The most the answer may weigh. Cloudflare's is a few hundred bytes;
@@ -150,16 +145,6 @@ export function turnstileAttempt(
  * The decision, with the secret and the fetch handed in, so a test can
  * reach every branch without a binding or the network.
  */
-/**
- * Whether an attempt's token is one Cloudflare could accept. One
- * without is refused here, before anything is counted or sent.
- */
-export function isCheckableToken(token: string | undefined): token is string {
-  return (
-    token !== undefined && token !== "" && token.length <= MAX_TOKEN_LENGTH
-  );
-}
-
 export async function verifyTurnstile(
   secret: string | undefined,
   { token, remoteIp, hostname, action }: TurnstileAttempt,

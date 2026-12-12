@@ -34,7 +34,8 @@ import {
 } from "../../ops/limits";
 import type { EmailReceipt } from "../../ops/outbox";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
-import { isCheckableToken, turnstileAttempt } from "../../ops/edge";
+import { turnstileAttempt } from "../../ops/edge";
+import { isCheckableToken } from "../../../lib/turnstile-token";
 import { isClosedAddress } from "./closed-addresses";
 import { confirmRedemption, inviteStanding, redeemInvite } from "./invites";
 import { currentTermsVersion, signUpAcceptances } from "../terms";
