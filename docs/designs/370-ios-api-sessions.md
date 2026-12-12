@@ -1,0 +1,328 @@
+# Design: 370 the app's API: parity gate, session frame, bearer sessions
+
+> Lane API-1 of the iOS foundations (#765). Four slices on one branch,
+> each its own PR, in this order: **A1** the parity gate (#1797), **A2**
+> the session frame (#1796), **A3** bearer sessions (#1799), **A4** the
+> placement scope (#1799's last slice). It extends design 346's router and
+> keeps design 130 as the record of the read API's shape. A2 and A3 each
+> change a security property that design 346 states, so each has its own
+> section here and is read by the security audit before any code. Both
+> edit files design 346's PRs 4 and 5 are still changing, so their sections
+> are revised against those PRs when they merge, before code.
+
+## Problem
+
+The iOS app talks to the same Worker as the web, over `api.dialed.run`.
+Today that host answers `GET` for personal read tokens and nothing else.
+The app needs to sign in, hold a session and sign out there, and every
+feature a runner has on the web has to reach the app or be left out on
+purpose. This lane builds the check that holds the second, the request
+frame and credential for the first, and one change to where sign-up reads
+a request's placement, which the app's sign-up needs later.
+
+## Decisions this builds on (owner, 2026-12-11)
+
+- **Classing rule for the parity gate:** whatever a signed-in runner does
+  on the web is an app operation; Desk screens are excluded; pages reached
+  only from an email link stay on the web; API-token management stays on
+  the web. The functions added since the iOS plan's inventory are classed
+  by that rule in the table below, for the owner to correct.
+- **A second auth instance for the API host only.** The bearer plugin is
+  on it and never on the web's. This rewords design 130's amendment 2,
+  which had one instance and three header strips.
+- **Session length:** 30 days in the app, renewed daily while in use. The
+  web stays at 7 days.
+- **Error titles** for the new problem codes are marked placeholders, with
+  one Design ask for the words (as #1655 did for the token errors).
+- **The placement scope (the iOS plan's API-04)** is this lane's last
+  slice.
+
+## A1. The parity gate (#1797)
+
+A default-deny architecture test: every server function is exactly one of
+**mirrored** (a `/v1` operation names it), **pending** (an app operation
+not built yet) or **excluded** (Desk, web-only, or replaced by something
+the app has instead).
+
+- `test/architecture/api-parity-lists.ts`: `API_EXCLUSIONS` (a row per
+  excluded function: `"desk"`, `{ webOnly: why }` or `{ replaced: why }`),
+  `PENDING`, `PARITY_COMPLETE`, and `OPERATION_MIRRORS` (per operation id,
+  the functions it mirrors or why it has none). The lists sit beside the
+  test, not in `src/modules/api`, because they are data about the source
+  tree and nothing the Worker ships reads them. An operation's `mirrors`
+  moves onto its row when rows carry more than the read API needs (#765).
+- `test/architecture/api-parity.test.ts`: reads each `functions.ts` as
+  text through `serverFunctionsIn` (the names `verification-class` uses)
+  and imports the operation table. One pure function takes the functions,
+  the operation ids and the lists and returns every failure, so the same
+  rules run over the real tree and over fixtures.
+
+The rules:
+
+1. A function in none of the three fails; a function in two fails.
+2. A list entry, or a `mirrors` member, that names no function fails.
+3. A `desk` exclusion on a function the Desk's gate does not guard fails.
+4. Every operation has a row in `OPERATION_MIRRORS`, and a row names an
+   operation that exists. A row with no mirrors says why (`nativeOnly`).
+5. `PENDING` only shrinks: an entry that has an operation fails (rule 1),
+   its length is pinned, and it is empty once `PARITY_COMPLETE` is true.
+
+Not built yet, and why:
+
+- **Route handlers.** `verification-class` holds the reader for them, and
+  another lane is moving it into `source-text.ts` this week. The handlers
+  join in a later commit on this branch, once that move is on main, with
+  the iOS plan's decisions for them. Rule 3 reads the Desk's gate from the
+  body's text until then, and from `classOf` after.
+- **The class-match rule** (an operation's gate equals the class of the
+  functions it mirrors) needs the first mirrored row, so it lands with it.
+
+**The length pin, a guess to veto:** until session operations can be
+written (after A3, and the two rulings #765 still needs on how an
+operation shares a server function's body), a new runner-facing server
+function has nowhere to go but `PENDING`. So a lane that adds one adds it
+there and raises the pin by one, in a protected file the owner labels.
+Once operations can be written the pin is never raised.
+
+### The functions added since the iOS plan's inventory
+
+The plan classed the 160 functions of 2026-11-14. Three are gone, four
+moved module and keep their decision, and these 27 are new:
+
+| function                                                                                                                        | class       | decision      | by                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------- | ----------------------------------------------------- |
+| account `confirmAccessFn`                                                                                                       | sessionless | web-only      | an email link's landing                               |
+| account `confirmDeletionLinkFn`                                                                                                 | sessionless | web-only      | an email link's landing                               |
+| account `readDeletionLinkFn`                                                                                                    | sessionless | web-only      | an email link's landing                               |
+| account `readEmailLinkFn`                                                                                                       | sessionless | web-only      | an email link's landing (see below)                   |
+| account `howItWorksPageQuery`                                                                                                   | sessionless | web-only      | a page of fixed words, as the legal texts (see below) |
+| auth `apiTokensQuery`                                                                                                           | unconfirmed | web-only      | token management stays on the web                     |
+| auth `createApiTokenFn`                                                                                                         | verified    | web-only      | token management stays on the web                     |
+| auth `revokeApiTokenFn`                                                                                                         | unconfirmed | web-only      | token management stays on the web                     |
+| call `callTabQuery`                                                                                                             | unconfirmed | app operation | a runner's own Call                                   |
+| closet `pasteDraftsFn`, `listDraftsFn`, `readWaitingDraftsFn`, `getDraftFn`, `addDraftFn`, `addFilledDraftsFn`, `removeDraftFn` | unconfirmed | app operation | a runner's own drafts                                 |
+| enrichment `readProductLinkFn`, `linkReadQuery`                                                                                 | unconfirmed | app operation | a runner reads a shop's link                          |
+| feed `piecesContextQuery`, `changePiecesAction`, `judgeBacklogKitAction`, `compactConditionsQuery`                              | unconfirmed | app operation | a runner's own kit, verdict and conditions            |
+| safety `blockedCountQuery`                                                                                                      | unconfirmed | app operation | a runner's own Settings                               |
+| safety `deskDomainsQuery`, `undenyDomainAction`, `unblockTakedownRequesterAction`, `sendDeletionLinkAction`                     | admin       | Desk          | the Desk                                              |
+
+Two rows the rule does not settle on its own:
+
+- **`readEmailLinkFn`** is the confirm link's landing as it opens. The
+  rule makes it web-only. The iOS plan made its other half,
+  `confirmEmailFn`, an app operation (a confirm link that opens the app,
+  which waits on universal links). The two should end up on one side; this
+  doc keeps the plan's decision for the old one and the rule's for the new
+  one until universal links are decided.
+- **`howItWorksPageQuery`** reads only the reader's bell for a page of
+  fixed words. Classed with `legalPageQuery` and `openSourcePageQuery`,
+  which the plan left on the web.
+
+## A2. The session frame (#1796)
+
+**What changes in what design 346 states.** "The API host serves only
+`GET`" becomes "each operation row names its method". The property that
+statement was carrying, that a personal token only reads, is kept and
+moves onto the rows: a token row's method is `GET` by its type, a table
+test holds every `apiToken` row to it, and a `drn_` token presented to a
+row of any other scheme is refused. Design 130's amendment 3 already says
+"read-only is structural" is about `drn_` tokens only.
+
+- **Method on the row** (`operations.ts`, `match.ts`, `serve.ts`).
+  Matching is on path, then method. A path no row has is `NOT_FOUND`. A
+  path some row has, under a method none of them has, is
+  `METHOD_NOT_ALLOWED` with `Allow` listing that path's methods, answered
+  before a body is read, as now.
+- **A bounded body.** `server.ts` sends the API side through
+  `boundedRequest` before `serveApi`; `body-cap.ts` gains a ceiling for
+  `/v1/` (auth's 8 KiB under `/v1/auth/`, the non-multipart ceiling
+  elsewhere). Over the ceiling is a problem, `PAYLOAD_TOO_LARGE` (413),
+  not the app side's plain text, since every answer the API makes is JSON
+  or a problem.
+- **A body schema on the row.** A row that takes a body declares a strict
+  zod object, as `params` and `query` are. The frame reads JSON only when
+  the row declares one. A body that is not JSON, or that the schema
+  refuses, is `INVALID_REQUEST` with zod's paths and codes, never a value
+  the caller sent.
+- **A third scheme, `session`.** A session row names its verification
+  class (the names `verification-class` uses), and the frame asks the
+  matching gate from `gatesFor`, over the request's headers, inside the
+  D1 scope and before the handler. `ApiDeps` gains the gates' maker, so
+  A2's tests hand in a stub and A3 binds the real one. The token gate and
+  the session gate are separate cases of one switch on the row's scheme: a
+  row has one scheme, and no request is tried against both.
+- **Session problem codes** (`lib/contracts/api-v1/problems.ts`):
+  `AUTH_REQUIRED` (401, with a bare `Bearer` challenge), and the 403s
+  `TERMS_NOT_ACCEPTED`, `EMAIL_UNCONFIRMED`, `ACCOUNT_LEAVING` and
+  `FORBIDDEN`. Titles are placeholders until Design words them.
+- **One error map** (`src/modules/api/errors.ts`): a table from each
+  error class the gates and services throw to a problem code. Default
+  deny: `test/api/error-map.test.ts` fails on a `class … extends Error`
+  under `src/modules` or `src/lib` with no row, and a row may say
+  `INTERNAL`. A throw with no row is the reported 500 it is today.
+- **What does not change:** no `Access-Control-*` header; every response
+  `private, no-store`; the `Cookie` strip on the API side and the
+  `Authorization` strip on the app side; the token gate, its limiter and
+  its codes.
+- **Not in this slice:** `Idempotency-Key`, value refusals, the
+  `X-D1-Bookmark` header and `minimumAppVersion` arrive with the first
+  write operation; a per-session limiter and the anonymous limiter are new
+  bindings (the owner's), and land before the first data operation takes a
+  session. A3's three rows are covered by auth's own limits (below).
+
+For the security read: the method check's order against the body read;
+that no path reaches a handler with a body the row did not declare; that a
+token row cannot be given a method by a later edit without the table test
+failing; the scheme switch (one credential kind per row).
+
+## A3. Bearer sessions (#1799)
+
+**What changes in what design 346 and design 130 state.**
+`docs/architecture.md` says the app has one credential and no bearer path. After
+this slice a session can be held two ways, each on its own host: a cookie
+on the app's host, read by the web's auth instance, and a signed bearer on
+the API's host, read by a second instance that only the API side builds.
+Design 130's amendment 2 is reworded to say so.
+
+- **`src/modules/auth/api-sessions/`**, a sub-module with its own door,
+  as `auth/api-tokens/` is (`modules/api` cannot import auth's barrel,
+  which reaches TanStack Start). It holds the API side's instance, built
+  on first use from `createAuth` with the same database, mail, access
+  gate, ban and deletion gates and hooks as the web's, and with:
+  - `bearer({ requireSignature: true })`, and no `tanstackStartCookies`
+    (whose cookie writes are lost outside a TanStack request);
+  - a 30-day session renewed daily. The web's 7 days and daily renewal
+    become explicit in its config instead of Better Auth's defaults.
+- **`createAuth`** takes the session lifetime in its config; the plugin
+  list is already the caller's. **`gatesFor`** is handed the session
+  reader and the instance it uses for the password checks, so the same
+  gates run over either instance; `require-user.ts` hands it the web's and
+  `api-sessions` the API's, and `request-gates.test.ts` pins those two
+  callers by name. **`session-once.ts`** holds a request's session by the
+  credential its side reads: the `cookie` header on the app side, the
+  `authorization` header on the API side.
+- **The web's instance never has the plugin.** A test builds the web's
+  plugin list and fails on `bearer`; another signs in through the web's
+  instance and asserts no `set-auth-token` header. With the plugin absent
+  and the `Authorization` strip in `dispatch.ts`, a session bearer sent to
+  an app-host server function reads as signed out; the journey step
+  design 130's amendment asks for is written in this slice and runs with
+  the e2e suite.
+- **Proposed, for the security read to rule on: each transport signs with
+  its own key.** Better Auth signs a session's token with the instance's
+  secret, and the cookie and the bearer carry the same signed value. If
+  both instances share `BETTER_AUTH_SECRET`, the two transports are kept
+  apart by the header strips alone. Giving the API's instance a key
+  derived from that secret under a fixed label (no new binding) makes it
+  cryptographic: a bearer does not verify as the web's cookie, nor a
+  cookie as a bearer. The alternative is one shared key and the strips.
+  To check against Better Auth's source at the pinned version before
+  code: what else an instance signs with its secret, and that nothing the
+  API instance issues is later read by the web's.
+- **Three rows** (`operations.ts`), their schemas in
+  `lib/contracts/api-v1/auth.ts`:
+  - `POST /v1/auth/sign-in/email` (open): forwarded to the API instance
+    by `src/modules/api/auth-forward.ts`, at a fixed Better Auth path the
+    row names, never one the caller chose. The answer is `{ user }` and
+    the `set-auth-token` header; the raw token is removed from the body,
+    and no `Set-Cookie` leaves the API side (a test holds both).
+  - `POST /v1/auth/sign-out` (session): ends the session's row.
+  - `GET /v1/session` (session): what `getSession`, `signedInQuery` and
+    `optionalAccountQuery` answer the web, which leave `PENDING`.
+    No other Better Auth endpoint is reachable on the API side: the
+    forwarder holds an allowlist of exactly these rows' paths, and a test
+    holds it against `closed-paths.ts` so the two lists cannot disagree
+    about a path.
+- **Refusals stay in the catalog.** Each refusal a forwarded row can get
+  from Better Auth or the app's hooks (wrong address or password, the
+  sign-in limit, a closed or leaving account) is mapped to a problem code
+  by a table; one that is not in the table is a reported 500.
+- **Limits.** Sign-in keeps what the web's has: Better Auth's own limit
+  per address (counted in D1, so both instances share the counters) and
+  the app's count of tries per account.
+
+Stops (ask before going on): Better Auth's origin check refusing a `POST`
+with no `Origin` header; anything that needs `trustedOrigins` beyond the
+API's host; the bearer plugin behaving differently from the above at the
+pinned version.
+
+For the security read: the two-instance split and what each shares; the
+signing-key proposal; the forwarder's allowlist; the token leaving only in
+the header, once, on the API side; session lifetime and renewal for a
+bearer (the token does not rotate when the row is renewed).
+
+## A4. The placement scope (#1799, last slice)
+
+Sign-up decides by where a request was placed (Cloudflare's `cf`). This
+slice moves that reading into a request-wide scope:
+`src/modules/auth/placement.ts` holds the placement
+(`AsyncLocalStorage`, as `lib/sql/d1-session.ts` does for D1),
+`server.ts` opens it once from the Worker's own request before either
+side is dispatched, and the sign-up hooks read it from the scope instead
+of from the request object Better Auth hands them. A forwarded request
+(A3's sign-in, later the app's sign-up) is a new `Request`, and the scope
+is what carries the placement to it. A hook that runs with no scope open
+refuses. A request with no `cf` (local dev) is placed nowhere, as now.
+
+Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
+`src/modules/auth/access-hook.ts`, `src/lib/contracts/access.ts`.
+
+## Contract touches
+
+- Schema changes needed: **none**. The session table exists.
+- New route files: **none**.
+- New bindings/queues/crons: **none**. No new secret.
+- Screens implemented: **none**.
+- `docs/contracts.md`: the session operations and the new problem codes
+  join the v1 contract design 346's PR 5 writes (A2, A3).
+- `docs/architecture.md`: the API side (A2); §Authentication (A3).
+  `docs/designs/130-read-api.md`: amendment 2 reworded (A3).
+- `docs/diagrams/`: the API entry's guards (A2); the session flow (A3).
+- Protected paths (the `owner-approved` label): A1 two new
+  `test/architecture` files; A2 `request-gates.test.ts`; A3 the lists
+  file and, if the new door reports a name, `knip-doors.json`. Auth's
+  parent door stays at its pin.
+
+## Test plan
+
+All vitest. The one Playwright step is named below.
+
+- A1, `test/architecture/api-parity.test.ts` (worker): the real tree has
+  no failure; it finds the functions it checks; then, over fixtures, one
+  case per rule: an unclassified function, a function in two lists, a
+  stale exclusion, a stale pending entry, a stale mirror, a `desk` row on
+  a function the Desk's gate does not guard, an operation with no row, a
+  row with no operation, a pending list longer or shorter than its pin,
+  a non-empty pending list once complete.
+- A2: `test/api/{serve,operations,problems}.test.ts` extended (method and
+  path matching, the `Allow` header, the body schema, the session case of
+  the switch with a stub gate, each new code); `test/api/error-map.test.ts`
+  (default deny, and a throwaway class fails it);
+  `test/ops/body-cap.test.ts` (the `/v1/` ceilings, the problem on 413);
+  a table test that every `apiToken` row is `GET` and that a `drn_` token
+  on a session row is refused; `test/architecture/request-gates.test.ts`.
+- A3: `test/auth/api-sessions.test.ts` (an unsigned raw token is refused;
+  a bearer passes the gate; the lifetime; the web's plugin list);
+  `test/api/auth.test.ts` (sign-in's header and body; sign-out ends the
+  row and the next call is `AUTH_REQUIRED`; a request with no `Origin` is
+  accepted; the forwarder's allowlist); `test/api/host-separation.test.ts`
+  (no `set-auth-token` and no bearer read on the app side; a cookie
+  authenticates nothing on the API side; no `Set-Cookie` leaves it).
+  **Journey step** (Playwright, in `e2e/account/account.journey.spec.ts`):
+  a session bearer sent to an app-host server function reads as signed
+  out. It crosses the Worker's host switch, which no vitest test does.
+- A4: `test/auth/placement.test.ts`: through `createAuth` with stubs, a
+  sign-up inside a blocked scope is refused, however the request reached
+  auth; one outside any scope is refused; an unplaced scope is not
+  blocked.
+
+## Issues
+
+- Closes: #1797 (A1), #1796 (A2), #1799 (A3 and A4).
+- Opens: one Design ask for the new problem titles, filed with A2.
+
+## Open questions
+
+- The `PENDING` length pin (A1), proceeding as written above.
+- `readEmailLinkFn` and `howItWorksPageQuery` (A1's table).
+- The signing key per transport (A3), for the security read.
