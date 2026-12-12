@@ -5,6 +5,7 @@ import { RECIPIENT_ID_MAX } from "../../src/lib/contracts/email";
 import { ROW_ID_MAX } from "../../src/lib/ids";
 import { LAST_SECOND } from "../../src/lib/sized";
 import {
+  DEDUPE_KEY_MAX,
   dedupeKeyFor,
   operatorEmailMessage,
   outboxKinds,
@@ -421,7 +422,7 @@ describe("a row's sizes", () => {
   const id = "u".repeat(ROW_ID_MAX);
   const longId = `${id}u`;
   const key = `imports/${id}/`.padEnd(1024, "a");
-  const dedupeKey = "k".repeat(2048);
+  const dedupeKey = "k".repeat(DEDUPE_KEY_MAX);
   const email = {
     to: { userId: id },
     template: {
@@ -453,9 +454,11 @@ describe("a row's sizes", () => {
   );
 
   it("reads an operator's mail owed to the longest id a deploy could have named", () => {
+    const userId = "o".repeat(RECIPIENT_ID_MAX);
     const payload = {
-      dedupeKey,
-      email: { ...email, to: { userId: "o".repeat(RECIPIENT_ID_MAX) } },
+      // As a removal's alert names it: the request, then the operator.
+      dedupeKey: `removal_requested:${"r".repeat(26)}:${userId}`,
+      email: { ...email, to: { userId } },
     };
     expect(
       readOutboxRow("operator_email", JSON.stringify(payload)),
