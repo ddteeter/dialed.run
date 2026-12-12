@@ -57,7 +57,7 @@ describe("climateNormals' count against the budget", () => {
       Promise.resolve(Response.json(visualCrossingWinterStatsFixture)),
     );
     vi.stubGlobal("fetch", fetchImpl);
-    const spend = vi.fn(() => Promise.resolve());
+    const spend = vi.fn(spendNothing);
 
     try {
       await climateNormals(

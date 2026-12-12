@@ -29,7 +29,12 @@ import {
   setEmailPreference,
 } from "../../src/modules/email/preferences";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
-import { claimEmailSend, forgetSendLimits } from "../../src/modules/ops/limits";
+import {
+  claimEmailSend,
+  forgetSendLimits,
+  type CountedClaim,
+} from "../../src/modules/ops/limits";
+import type { SendLimitKind } from "../../src/lib/contracts/rate-limits";
 import { deliverOwedEmail, EMAIL_FROM } from "../../src/modules/email/deliver";
 import {
   SEND_WINDOW_S,
@@ -503,12 +508,21 @@ describe("the unsubscribe link", () => {
   });
 });
 
+/**
+The kind an allowed claim's receipt counts, or "refused".
+*/
+function receiptKind(claim: CountedClaim<SendLimitKind>): string {
+  return claim.isAllowed ? claim.receipt.kind : "refused";
+}
+
 describe("claimEmailSend", () => {
   it("lets five go in an hour, refuses the sixth until the hour is up, then starts over", async () => {
     for (let n = 0; n < SENDS_PER_WINDOW; n += 1) {
       expect(
-        await claimEmailSend(db, "verify", "a@example.com", NOW + n),
-      ).toStrictEqual({ isAllowed: true });
+        receiptKind(
+          await claimEmailSend(db, "verify", "a@example.com", NOW + n),
+        ),
+      ).toBe("verify");
     }
     expect(
       await claimEmailSend(db, "verify", "A@example.com", NOW + 60),
@@ -523,8 +537,15 @@ describe("claimEmailSend", () => {
       ),
     ).toStrictEqual({ isAllowed: false, until: NOW + SEND_WINDOW_S });
     expect(
-      await claimEmailSend(db, "verify", "a@example.com", NOW + SEND_WINDOW_S),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(
+        await claimEmailSend(
+          db,
+          "verify",
+          "a@example.com",
+          NOW + SEND_WINDOW_S,
+        ),
+      ),
+    ).toBe("verify");
     const [row] = await db.select().from(rateLimits);
     expect(row).toStrictEqual({
       kind: "verify",
@@ -540,11 +561,11 @@ describe("claimEmailSend", () => {
       await claimEmailSend(db, "verify", "a@example.com", NOW);
     }
     expect(
-      await claimEmailSend(db, "reset", "a@example.com", NOW),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(await claimEmailSend(db, "reset", "a@example.com", NOW)),
+    ).toBe("reset");
     expect(
-      await claimEmailSend(db, "verify", "b@example.com", NOW),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(await claimEmailSend(db, "verify", "b@example.com", NOW)),
+    ).toBe("verify");
   });
 });
 

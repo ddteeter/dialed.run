@@ -28,8 +28,12 @@ export async function timeZoneAt(
   lng: number,
   spend: SpendWeatherCall = spendNothing,
 ): Promise<string | undefined> {
-  await spend();
-  const now = await weatherProvider().forecast(lat, lng, new Date());
+  const now = await weatherProvider().forecast(
+    await spend(),
+    lat,
+    lng,
+    new Date(),
+  );
   return now.timeZone;
 }
 

@@ -10,7 +10,7 @@
  * starter list orders by latitude, a run stays pending for the retry.
  */
 import { coreDb } from "../../env";
-import { isWithinRateLimit } from "../ops/limits";
+import { countWithin, Uncounted, type Receipt } from "../ops/limits";
 
 /**
 How many provider calls one runner's requests may cause in a day (owner, 2026-11-16).
@@ -30,27 +30,35 @@ export class WeatherBudgetSpentError extends Error {
 }
 
 /**
-Spend one call, or throw `WeatherBudgetSpentError`: what a provider call site runs first.
+What the provider takes for each request it makes (`weatherProvider`).
 */
-export type SpendWeatherCall = () => Promise<void>;
+export type WeatherReceipt = Receipt<"weather-runner">;
+
+/**
+ * Spend one call and hand back its receipt, or throw
+ * `WeatherBudgetSpentError`: what a provider call site runs first.
+ */
+export type SpendWeatherCall = () => Promise<WeatherReceipt>;
 
 export function runnerWeatherBudget(userId: string): SpendWeatherCall {
   return async () => {
-    const isWithin = await isWithinRateLimit(
+    const receipt = await countWithin(
       coreDb(),
       "weather-runner",
       userId,
       WEATHER_CALLS_PER_DAY,
       DAY_S,
     );
-    if (!isWithin) throw new WeatherBudgetSpentError();
+    if (receipt === undefined) throw new WeatherBudgetSpentError();
+    return receipt;
   };
 }
 
 /**
 For a call no runner caused (the hourly zone fill): nothing to count.
 */
-export const spendNothing: SpendWeatherCall = () => Promise.resolve();
+export const spendNothing: SpendWeatherCall = () =>
+  Promise.resolve(new Uncounted("cron"));
 
 /**
 Whether an error is a spent budget, rather than the provider failing.

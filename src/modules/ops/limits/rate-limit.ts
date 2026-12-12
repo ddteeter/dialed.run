@@ -227,6 +227,110 @@ function countRate(
 }
 
 /**
+ * The key that mints a `Counted`. Not exported: only this file counts,
+ * so only this file can say a call was counted.
+ */
+const MINT: unique symbol = Symbol("counted");
+
+/**
+ * Proof that one call of `kind` was counted in `rate_limits` and was
+ * within its limit: what a counted sink takes, so a call that skips the
+ * count does not compile, and one handed a forged object throws. Each
+ * claim below mints one when it allows.
+ *
+ * It proves a count was made and allowed, not that it was made for the
+ * right subject, nor that the limit is the right number.
+ */
+export class Counted<K extends RateLimitKind> {
+  #isSpent = false;
+  readonly kind: K;
+
+  constructor(mint: typeof MINT, kind: K) {
+    if (mint !== MINT) throw new TypeError("Only the rate limiter counts");
+    this.kind = kind;
+  }
+
+  /**
+   * Spend it on the call it counted. One count is one call, so a second
+   * spend throws, and so does one under another kind.
+   */
+  spend(kind: K): void {
+    if (kind !== this.kind) {
+      throw new TypeError(`A ${this.kind} count spent as ${kind}`);
+    }
+    if (this.#isSpent) throw new TypeError(`A ${this.kind} count spent twice`);
+    this.#isSpent = true;
+  }
+}
+
+/**
+ * Why a call to a counted sink needs no count: it runs on a schedule
+ * ("cron"), an operator starts it ("operator"), only the owner can reach
+ * it ("owner only"), or it costs nothing and reveals nothing ("free").
+ */
+const UNCOUNTED_REASONS = ["cron", "operator", "owner only", "free"] as const;
+
+export type UncountedReason = (typeof UNCOUNTED_REASONS)[number];
+
+/**
+ * A call that a counted sink takes without a count, saying why. Anyone
+ * may make one; its reason is one of a closed few, read where it is made.
+ */
+export class Uncounted {
+  readonly reason: UncountedReason;
+
+  constructor(reason: UncountedReason) {
+    if (!UNCOUNTED_REASONS.includes(reason)) {
+      throw new TypeError(`Not a reason to skip a count: ${reason}`);
+    }
+    this.reason = reason;
+  }
+}
+
+/**
+What a counted sink takes: a count of its kind, or a reason it needs none.
+*/
+export type Receipt<K extends RateLimitKind> = Counted<K> | Uncounted;
+
+/**
+Spend a receipt on one call of `kind`, as the sink makes it.
+*/
+export function spendReceipt<K extends RateLimitKind>(
+  receipt: Receipt<K>,
+  kind: K,
+): void {
+  if (receipt instanceof Counted) receipt.spend(kind);
+}
+
+/**
+A claim that allowed, with its receipt; or the refusal and when it ends.
+*/
+export type CountedClaim<K extends RateLimitKind> =
+  | Extract<SendClaim, { isAllowed: false }>
+  | { readonly isAllowed: true; readonly receipt: Counted<K> };
+
+/**
+ * Count one of `kind`, and hand back its receipt when it is within
+ * `limit` for a window up to a day long, or nothing when it is not.
+ */
+export async function countWithin<K extends RateLimitKind>(
+  db: Db,
+  kind: K,
+  subject: string,
+  limit: number,
+  windowS: number,
+  now = nowSeconds(),
+): Promise<Counted<K> | undefined> {
+  const claim = claimOf(
+    kind,
+    await countRate(db, kind, subject, windowS, now),
+    limit,
+    windowS,
+  );
+  return claim.isAllowed ? claim.receipt : undefined;
+}
+
+/**
  * Count one, and say whether it is within `limit` for a window up to a
  * day long (enrichment's spend, design 221).
  */
@@ -238,17 +342,30 @@ export async function isWithinRateLimit(
   windowS: number,
   now = nowSeconds(),
 ): Promise<boolean> {
-  const rows = await countRate(db, kind, subject, windowS, now);
-  return windowedCountUntil(rows, limit, windowS) === undefined;
+  return (
+    (await countWithin(db, kind, subject, limit, windowS, now)) !== undefined
+  );
 }
 
 type CountRows = readonly Readonly<{ startedAt: number; count: number }>[];
 
-function claimOf(rows: CountRows, limit: number, windowS: number): SendClaim {
+function verdictOf(rows: CountRows, limit: number, windowS: number): SendClaim {
   const until = windowedCountUntil(rows, limit, windowS);
   return until === undefined
     ? { isAllowed: true }
     : { isAllowed: false, until };
+}
+
+function claimOf<K extends RateLimitKind>(
+  kind: K,
+  rows: CountRows,
+  limit: number,
+  windowS: number,
+): CountedClaim<K> {
+  const verdict = verdictOf(rows, limit, windowS);
+  return verdict.isAllowed
+    ? { isAllowed: true, receipt: new Counted(MINT, kind) }
+    : verdict;
 }
 
 /**
@@ -256,15 +373,16 @@ function claimOf(rows: CountRows, limit: number, windowS: number): SendClaim {
  * is not, when the window ends: for a refusal the runner or visitor is
  * told about ("You can try again at {time}").
  */
-export async function claimRateLimit(
+export async function claimRateLimit<K extends RateLimitKind>(
   db: Db,
-  kind: RateLimitKind,
+  kind: K,
   subject: string,
   limit: number,
   windowS: number,
   now = nowSeconds(),
-): Promise<SendClaim> {
+): Promise<CountedClaim<K>> {
   return claimOf(
+    kind,
     await countRate(db, kind, subject, windowS, now),
     limit,
     windowS,
@@ -275,19 +393,24 @@ export async function claimRateLimit(
 What `countSend` returned, as the answer.
 */
 export function sendClaimOf(rows: CountRows): SendClaim {
-  return claimOf(rows, SENDS_PER_WINDOW, SEND_WINDOW_S);
+  return verdictOf(rows, SENDS_PER_WINDOW, SEND_WINDOW_S);
 }
 
 /**
 Count one send, and say whether it may go.
 */
-export async function claimEmailSend(
+export async function claimEmailSend<K extends SendLimitKind>(
   db: Db,
-  kind: SendLimitKind,
+  kind: K,
   address: string,
   now = nowSeconds(),
-): Promise<SendClaim> {
-  return sendClaimOf(await countSend(db, kind, address, now));
+): Promise<CountedClaim<K>> {
+  return claimOf(
+    kind,
+    await countSend(db, kind, address, now),
+    SENDS_PER_WINDOW,
+    SEND_WINDOW_S,
+  );
 }
 
 /**
@@ -298,9 +421,12 @@ export async function claimRunnerChange(
   db: Db,
   userId: string,
   now = nowSeconds(),
-): Promise<SendClaim> {
-  return sendClaimOf(
+): Promise<CountedClaim<"change-runner">> {
+  return claimOf(
+    "change-runner",
     await countRate(db, "change-runner", userId, SEND_WINDOW_S, now),
+    SENDS_PER_WINDOW,
+    SEND_WINDOW_S,
   );
 }
 
@@ -313,7 +439,7 @@ export async function claimSignInTry(
   db: Db,
   address: string,
   now = nowSeconds(),
-): Promise<SendClaim> {
+): Promise<CountedClaim<"sign-in">> {
   return claimRateLimit(
     db,
     "sign-in",
@@ -414,12 +540,12 @@ export type LimitedKind = keyof typeof LIMIT_OF;
 /**
 Count one of `kind` for `subject`, and say whether it may go.
 */
-export async function claimLimit(
+export async function claimLimit<K extends LimitedKind>(
   db: Db,
-  kind: LimitedKind,
+  kind: K,
   subject: string,
   now = nowSeconds(),
-): Promise<SendClaim> {
+): Promise<CountedClaim<K>> {
   const { limit, windowS } = LIMIT_OF[kind];
   return claimRateLimit(db, kind, subject, limit, windowS, now);
 }
@@ -441,9 +567,12 @@ export function countLimit(
 /**
 What `countLimit` returned, as the answer.
 */
-export function limitClaimOf(kind: LimitedKind, rows: CountRows): SendClaim {
+export function limitClaimOf<K extends LimitedKind>(
+  kind: K,
+  rows: CountRows,
+): CountedClaim<K> {
   const { limit, windowS } = LIMIT_OF[kind];
-  return claimOf(rows, limit, windowS);
+  return claimOf(kind, rows, limit, windowS);
 }
 
 /**
