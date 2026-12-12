@@ -106,11 +106,11 @@ One request or one code, by id — D7's row actions.
 export const deskRowInput = z.object({ id: rowIdSchema });
 
 /**
- * D7's Decline: the request, and when it was last asked as the list
- * showed it, so a late duplicate after the address asked again is
- * refused (#1406).
+ * D7's Send invite and Decline: the request, and when it was last asked
+ * as the list showed it, so a late duplicate after the address asked
+ * again is refused (#1406).
  */
-export const declineRequestInput = deskRowInput.extend({
+export const shownRequestInput = deskRowInput.extend({
   updatedAt: seenTimeSchema,
 });
 

@@ -510,9 +510,17 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
   "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
-  "account/functions.ts inviteFromRequestFn": "claim",
+  "account/functions.ts inviteFromRequestFn": {
+    seen: ["shownRequestInput", "updatedAt"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Send invite after the address asked again, and mints and emails nothing",
+      ],
+    ],
+  },
   "account/functions.ts declineRequestFn": {
-    seen: ["declineRequestInput", "updatedAt"],
+    seen: ["shownRequestInput", "updatedAt"],
     stale: [
       [
         "test/account/invites.test.ts",

@@ -347,7 +347,6 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   outbox: {
     owner: "ops",
     others: {
-      account: { delete: true, why: "a revoked invite's email" },
       runs: {
         delete: true,
         why: "a retried import's file-expiry row, which would delete the file it retries (design 275)",

@@ -17,7 +17,6 @@ import {
   accessRequests,
   inviteCodes,
   inviteRedemptions,
-  outbox,
   userProfiles,
 } from "../../../db/schema-core";
 import {
@@ -30,7 +29,7 @@ import { nowSeconds } from "../../../lib/now";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { emailDebt } from "../../email";
-import { type OutboxDebt, outboxInsert, oweOutbox } from "../../ops/outbox";
+import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import type { OwedMail } from "../verification";
 
 type Db = ReturnType<typeof drizzle>;
@@ -483,6 +482,13 @@ export async function createInviteCode(
 }
 
 /**
+ * A request as D7's list showed it: its id, and when it was last asked.
+ * A re-ask moves the time, so a press that read an earlier one is a
+ * press on an ask that has since been answered.
+ */
+type ShownRequest = Readonly<{ requestId: string; updatedAt: number }>;
+
+/**
  * What Send invite came to: the request's code, a refusal the operator
  * reads (a request from a blocked state), or nothing — a request that is
  * neither pending nor answered with a code.
@@ -499,13 +505,20 @@ export type InviteAnswer =
  * **The email that carries it** ("Your dialed.run invite", round 26 #20)
  * is owed in the same batch (law 8c) and sent after the answer, through
  * the outbox. The code is minted before the batch so the email can name
- * it; if another press won the race for this request, this batch's code
- * was never stored, and the same batch withdraws its email — so no email
- * ever carries a code that does not exist.
+ * it, and the email is owed only if that code was stored: if another
+ * press won the race for this request, this batch's code never was, so
+ * no email ever carries a code that does not exist.
+ *
+ * **Held to the request the list showed**, by its `updatedAt`, as
+ * Decline is: the read, the code and the move to invited all name the
+ * ask at that time. A request answered since has its code, which a
+ * second press is given; one declined and asked again since is pending
+ * at a later time, and the press is refused, so the page reads the new
+ * ask before anyone invites it.
  */
 export async function inviteFromRequest(
   db: PrimaryCoreDb,
-  input: Readonly<{ operatorId: string; requestId: string }>,
+  input: Readonly<{ operatorId: string }> & ShownRequest,
   owed: OwedMail,
   now = nowSeconds(),
 ): Promise<InviteAnswer> {
@@ -515,12 +528,7 @@ export async function inviteFromRequest(
       blockedRegion: regionOrEmpty(),
     })
     .from(accessRequests)
-    .where(
-      and(
-        eq(accessRequests.id, input.requestId),
-        eq(accessRequests.status, "pending"),
-      ),
-    )
+    .where(requestAsShown(input))
     .limit(1);
   if (requested === undefined) return codeOfRequest(db, input.requestId);
   // A request from a state that is blocked now gets no code: one would be
@@ -541,25 +549,54 @@ export async function inviteFromRequest(
     ),
   );
   const results = await db.batch([
-    // batch-unguarded -- what follows is held to the same `pending` request
-    // or takes back its email when no code was stored, so a miss lands none
+    // batch-unguarded -- what follows is held to the same ask, or owes its
+    // email only for a code that was stored, so a miss lands none
     codeForRequest(db, input, code, now),
     // batch-unguarded -- a request another press already answered is not marked
-    // again: the code before it was held to the same `pending`, and
-    // `unlessStored` after it takes back the email owed for a code that was
-    // never stored
-    markInvited(db, input.requestId, now),
-    outboxInsert(db, debt, now),
-    // batch-unguarded -- the take-back for a code that did not land: when the
-    // code was stored, which is the usual case, there is nothing to take back
-    unlessStored(db, debt, code),
+    // again: the code before it was held to the same ask, and the email
+    // after it is owed only for a code that was stored
+    markInvited(db, input, now),
+    // Owed only if this batch's code landed: a statement in the same
+    // batch, so it sees exactly what the insert before it did.
+    outboxInsertWhere(
+      db,
+      debt,
+      { table: inviteCodes, where: eq(inviteCodes.code, code) },
+      now,
+    ),
     codeOfRequestStatement(db, input.requestId),
+    stillPending(db, input.requestId),
   ]);
-  const [minted] = results[4];
+  const [minted] = results[3];
   if (minted?.value === code) {
     owed.keepAlive(owed.settle(db, debt, owed.report));
   }
-  return minted === undefined ? undefined : { code: minted.value };
+  return codeOrRefusal(minted, results[4][0]);
+}
+
+/**
+ * The answer for a request this press did not invite: the code it
+ * already has (a second press, or one another operator answered), a
+ * refusal when it is still waiting (it was asked again since the list
+ * loaded), or nothing.
+ */
+function codeOrRefusal(
+  minted: { value: string } | undefined,
+  waiting: { id: string } | undefined,
+): { code: string } | undefined {
+  if (minted !== undefined) return { code: minted.value };
+  if (waiting !== undefined) throw changedSinceLoaded();
+  return undefined;
+}
+
+/**
+The request, if it is still waiting for an answer.
+*/
+function stillPending(db: Db, requestId: string) {
+  return db
+    .select({ id: accessRequests.id })
+    .from(accessRequests)
+    .where(pendingRequest(requestId));
 }
 
 function codeOfRequestStatement(db: Db, requestId: string) {
@@ -572,72 +609,69 @@ function codeOfRequestStatement(db: Db, requestId: string) {
 }
 
 /**
- * The code an answered request already has — a second press, or a
- * request somebody else answered first.
+ * The answer for a request that is not the pending ask the list showed:
+ * the code an answered one already has (a second press, or a request
+ * somebody else answered first), or a refusal for one asked again since.
  */
 async function codeOfRequest(
   db: Db,
   requestId: string,
 ): Promise<{ code: string } | undefined> {
-  const [row] = await codeOfRequestStatement(db, requestId);
-  return row === undefined ? undefined : { code: row.value };
-}
-
-/**
- * Withdraws this batch's invite email when its code did not land — another
- * press answered the request first. A statement in the same batch, so it
- * sees exactly what the insert before it did. It names the debt by its own
- * id, which only this batch wrote.
- */
-function unlessStored(db: Db, debt: OutboxDebt, code: string) {
-  return db
-    .delete(outbox)
-    .where(
-      and(
-        eq(outbox.id, debt.id),
-        sql`not exists (select 1 from ${inviteCodes} where ${inviteCodes.code} = ${code})`,
-      ),
-    );
+  const [[minted], [waiting]] = await db.batch([
+    codeOfRequestStatement(db, requestId),
+    stillPending(db, requestId),
+  ]);
+  return codeOrRefusal(minted, waiting);
 }
 
 /**
  * A single-use code for a pending request, with no label of its own: D7
  * reads "{address} (request)" from the request (`requestLabelOr`), so no
  * address is copied onto the code. Nothing for a request already
- * answered; a second code for the same request is refused by its unique
- * index.
+ * answered, or asked again since the list showed it; a second code for
+ * the same request is refused by its unique index.
  */
 function codeForRequest(
   db: Db,
-  input: Readonly<{ operatorId: string; requestId: string }>,
+  input: Readonly<{ operatorId: string }> & ShownRequest,
   code: string,
   now: number,
 ) {
   return db
     .insert(inviteCodes)
     .select(
-      sql`SELECT ${newUlid()}, ${code}, NULL, 1, ${input.operatorId}, NULL, ${accessRequests.id}, ${now}, NULL, 0 FROM ${accessRequests} WHERE ${accessRequests.id} = ${input.requestId} AND ${accessRequests.status} = 'pending'`,
+      sql`SELECT ${newUlid()}, ${code}, NULL, 1, ${input.operatorId}, NULL, ${accessRequests.id}, ${now}, NULL, 0 FROM ${accessRequests} WHERE ${accessRequests.id} = ${input.requestId} AND ${accessRequests.status} = 'pending' AND ${accessRequests.updatedAt} = ${input.updatedAt}`,
     )
     .onConflictDoNothing({ target: inviteCodes.requestId });
 }
 
 /**
-A pending request, moved on — to invited, or declined.
+The request as the list showed it, moved on — to invited, or declined.
 */
-function markInvited(db: Db, requestId: string, now: number) {
-  return settleRequest(db, requestId, "invited", now);
-}
-
-function settleRequest(
+function settleShown(
   db: Db,
-  requestId: string,
+  shown: ShownRequest,
   status: "invited" | "declined",
   now: number,
 ) {
   return db
     .update(accessRequests)
     .set({ status, updatedAt: now })
-    .where(pendingRequest(requestId));
+    .where(requestAsShown(shown));
+}
+
+function markInvited(db: Db, shown: ShownRequest, now: number) {
+  return settleShown(db, shown, "invited", now);
+}
+
+/**
+The request, still pending and last asked when the list showed it.
+*/
+function requestAsShown(shown: ShownRequest) {
+  return and(
+    pendingRequest(shown.requestId),
+    eq(accessRequests.updatedAt, shown.updatedAt),
+  );
 }
 
 function pendingRequest(requestId: string) {
@@ -662,21 +696,16 @@ export async function declineRequest(
   shown: Readonly<{ id: string; updatedAt: number }>,
   now = nowSeconds(),
 ): Promise<void> {
-  const asShown = and(
-    pendingRequest(shown.id),
-    eq(accessRequests.updatedAt, shown.updatedAt),
-  );
   const [, [left]] = await db.batch([
     // batch-unguarded -- the read after it sees what this left: a request
     // still pending is one asked again since the list loaded
-    db
-      .update(accessRequests)
-      .set({ status: "declined", updatedAt: now })
-      .where(asShown),
-    db
-      .select({ id: accessRequests.id })
-      .from(accessRequests)
-      .where(pendingRequest(shown.id)),
+    settleShown(
+      db,
+      { requestId: shown.id, updatedAt: shown.updatedAt },
+      "declined",
+      now,
+    ),
+    stillPending(db, shown.id),
   ]);
   if (left !== undefined) throw changedSinceLoaded();
 }

@@ -16,7 +16,7 @@ import {
   codeRevisionInput,
   keepMyAccountInput,
   keepPlaceholderInput,
-  declineRequestInput,
+  shownRequestInput,
 } from "../../src/modules/account/inputs";
 
 /**
@@ -172,23 +172,23 @@ describe("codeRevisionInput (#1347, #1418)", () => {
   });
 });
 
-describe("declineRequestInput (#1406)", () => {
+describe("shownRequestInput (#1406)", () => {
   it("keeps the request's time beside the row, in the parsed output", () => {
     expect(
-      declineRequestInput.parse({ id: "req-1", updatedAt: 1_700_000_000 }),
+      shownRequestInput.parse({ id: "req-1", updatedAt: 1_700_000_000 }),
     ).toStrictEqual({ id: "req-1", updatedAt: 1_700_000_000 });
   });
 
-  it("refuses a Decline that names no time, or not a whole, non-negative one", () => {
-    expect(declineRequestInput.safeParse({ id: "req-1" }).success).toBe(false);
+  it("refuses a press that names no time, or not a whole, non-negative one", () => {
+    expect(shownRequestInput.safeParse({ id: "req-1" }).success).toBe(false);
     expect(
-      declineRequestInput.safeParse({ id: "req-1", updatedAt: 1.5 }).success,
+      shownRequestInput.safeParse({ id: "req-1", updatedAt: 1.5 }).success,
     ).toBe(false);
     expect(
-      declineRequestInput.safeParse({ id: "req-1", updatedAt: -1 }).success,
+      shownRequestInput.safeParse({ id: "req-1", updatedAt: -1 }).success,
     ).toBe(false);
     expect(
-      declineRequestInput.safeParse({ id: "req-1", updatedAt: 0 }).success,
+      shownRequestInput.safeParse({ id: "req-1", updatedAt: 0 }).success,
     ).toBe(true);
   });
 });

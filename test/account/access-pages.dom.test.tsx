@@ -627,8 +627,7 @@ const TWO_LIVE: AccessDesk = {
   codes: [...DESK.codes, code({ id: "c4", code: "DIAL-ROAD", usedBy: [] })],
 };
 
-type RowFn = (input: { data: { id: string } }) => Promise<unknown>;
-type DeclineFn = (input: {
+type ShownRequestFn = (input: {
   data: { id: string; updatedAt: number };
 }) => Promise<unknown>;
 type CodeFn = (input: {
@@ -663,8 +662,8 @@ interface DeskProps {
   createCode: (input: {
     data: { label: string; maxUses: number; idempotencyKey: string };
   }) => Promise<{ code: string }>;
-  sendInvite: RowFn;
-  decline: DeclineFn;
+  sendInvite: ShownRequestFn;
+  decline: ShownRequestFn;
   revoke: CodeFn;
   restore: CodeFn;
 }
@@ -969,7 +968,9 @@ describe("D7 · Access", () => {
     await waitFor(() => {
       expect(props.onChanged).toHaveBeenCalledTimes(1);
     });
-    expect(props.sendInvite).toHaveBeenCalledWith({ data: { id: "r1" } });
+    expect(props.sendInvite).toHaveBeenCalledWith({
+      data: { id: "r1", updatedAt: 0 },
+    });
     await user.click(
       within(rowOf("j@example.com")).getByRole("button", { name: "Decline" }),
     );
@@ -984,7 +985,7 @@ describe("D7 · Access", () => {
     {
       action: "Send invite" as const,
       prop: "sendInvite" as const,
-      pressed: { id: "r2" },
+      pressed: { id: "r2", updatedAt: 3600 * 21 },
       kicker: "Not sent",
       sentence: "Send invite didn't go through. No email went out. Try again?",
     },
