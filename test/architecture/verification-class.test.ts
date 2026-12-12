@@ -483,7 +483,12 @@ describe("the classes, read from the text", () => {
  *   parses that schema, and it, or a schema it is built from, declares
  *   the key.
  * - `seen`: the input carries the state the press saw, and the write is
- *   held to it. Checked as `key` is, for the field named.
+ *   held to it. Checked as `key` is, for the field named. A field can be
+ *   declared and never read, so a Desk action's row (an admin POST's)
+ *   names its `stale` tests as well: each test in which a press carrying
+ *   a stale value is refused, by file and title, one for each way the
+ *   action can go. The Desk decides about someone else, from a page that
+ *   may be behind.
  * - `claim`: a compare-and-swap, an insert-once on a natural key, or a
  *   single-use token's spend: a duplicate finds the claim taken.
  * - `idempotent`: none of those, and why a duplicate after a different
@@ -494,10 +499,15 @@ describe("the classes, read from the text", () => {
  * `claim`, `idempotent` and `open` are reviewed rows: what makes each one
  * true is in the service, not the text this can read.
  */
+type StaleTest = readonly [file: string, title: string];
+
 type Replay =
   | "claim"
   | { readonly key: string }
-  | { readonly seen: readonly [schema: string, field: string] }
+  | {
+      readonly seen: readonly [schema: string, field: string];
+      readonly stale?: readonly [StaleTest, ...StaleTest[]];
+    }
   | { readonly idempotent: string }
   | { readonly open: number };
 
@@ -550,12 +560,30 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts inviteFromRequestFn": "claim",
   "account/functions.ts declineRequestFn": {
     seen: ["declineRequestInput", "updatedAt"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Decline after the address asked again (#1406)",
+      ],
+    ],
   },
   "account/functions.ts revokeInviteCodeFn": {
     seen: ["codeRevisionInput", "revision"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Revoke after an Undo, and leaves the code working (#1406)",
+      ],
+    ],
   },
   "account/functions.ts restoreInviteCodeFn": {
     seen: ["codeRevisionInput", "revision"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "restores only the revoke the press made, even in the same second (#1347, #1418)",
+      ],
+    ],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { key: "accountDeletionPress" },
@@ -660,9 +688,25 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "feed/functions.ts decideReviewAction": {
     seen: ["reviewActionInput", "shown"],
+    stale: [
+      [
+        "test/safety/moderation-actions.test.ts",
+        "approves nothing on a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "takes nothing down from a row re-opened since the page showed it",
+      ],
+    ],
   },
   "feed/functions.ts decideGarmentMatchAction": {
     seen: ["garmentMatchActionInput", "photoKey"],
+    stale: [
+      [
+        "test/safety/garment-remove.test.ts",
+        "refuses a match decision on a photo its owner has replaced since, and touches nothing (#1406)",
+      ],
+    ],
   },
   "feed/functions.ts takedownAction": "claim",
   "feed/functions.ts caseOverDeleteAction": "claim",
@@ -740,30 +784,90 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "safety/functions.ts blockTakedownRequesterAction": "claim",
   "safety/functions.ts unblockTakedownRequesterAction": {
     seen: ["unblockRequesterInput", "createdAt"],
+    stale: [
+      [
+        "test/safety/takedown-blocks.test.ts",
+        "refuses a late Unblock after the key was blocked again, and keeps the new block (#1405)",
+      ],
+    ],
   },
   "safety/functions.ts recordNcmecReportAction": {
     seen: ["ncmecReportInput", "seenReportedAt"],
+    stale: [
+      [
+        "test/safety/ncmec-report.test.ts",
+        "refuses a late duplicate after the number was corrected, keeping the correction (#1406)",
+      ],
+    ],
   },
   "safety/functions.ts releaseHoldsAction": "claim",
-  "safety/functions.ts banUserAction": { seen: ["banUserInput", "seenAt"] },
+  "safety/functions.ts banUserAction": {
+    seen: ["banUserInput", "seenAt"],
+    stale: [
+      [
+        "test/safety/bans.test.ts",
+        "closes nothing on a late duplicate that arrives after a Reopen (#1286)",
+      ],
+    ],
+  },
   "safety/functions.ts denyDomainAction": { key: "denyDomainPress" },
   "safety/functions.ts undenyDomainAction": {
     seen: ["undenyDomainInput", "createdAt"],
+    stale: [
+      [
+        "test/safety/denylist.test.ts",
+        "leaves a newer denial of the same domain, which a retried Undeny did not see",
+      ],
+    ],
   },
   "safety/functions.ts unbanUserAction": {
     seen: ["unbanUserInput", "bannedAt"],
+    stale: [
+      [
+        "test/safety/bans.test.ts",
+        "lifts nothing on a late duplicate after the account was closed again (#1346)",
+      ],
+    ],
   },
   "safety/functions.ts sendDeletionLinkAction": {
     seen: ["deletionLinkInput", "bannedAt"],
+    stale: [
+      [
+        "test/account/deletion-link.test.ts",
+        "sends nothing for a press made under an earlier closure",
+      ],
+    ],
   },
   "safety/functions.ts keepAccountAction": {
     seen: ["keepAccountInput", "flaggedAt"],
+    stale: [
+      [
+        "test/safety/account-flags.test.ts",
+        "clears nothing, and records nothing, when a removal flagged the account after the page was read",
+      ],
+    ],
   },
   "safety/functions.ts reviewHandleAction": {
     seen: ["handleReviewInput", "shown"],
+    stale: [
+      [
+        "test/account/handle-review.test.ts",
+        "keeps nothing on a row re-opened since the page showed it",
+      ],
+      [
+        "test/account/handle-review.test.ts",
+        "renames nothing on a row re-opened since the page showed it",
+      ],
+    ],
   },
   "safety/functions.ts forceRenameAction": {
     seen: ["forceRenameInput", "shown"],
+    stale: [
+      [
+        "test/account/handle-review.test.ts",
+        "takes away only the handle shown: one the runner left since is locked, and nothing is renamed",
+      ],
+    ],
   },
   "safety/functions.ts counterNoticeAction": "claim",
   "safety/functions.ts courtActionAction": "claim",
@@ -997,5 +1101,122 @@ describe("the replay text check", () => {
     ]);
     expect(doesDeclare(chain, "b", "idempotencyKey")).toBe(true);
     expect(doesDeclare(chain, "a", "idempotencyKey")).toBe(false);
+  });
+});
+
+/**
+ * Every test file, as text, read only when a row names it: a `stale`
+ * cell is held to a test that is there.
+ */
+const testSources = import.meta.glob<string>("../**/*.test.{ts,tsx}", {
+  import: "default",
+  query: "?raw",
+});
+
+/**
+ * What is wrong with a `stale` cell, or `undefined`: the file is a test
+ * file, and it holds a test with that title.
+ */
+async function staleRefusal(
+  sources: Readonly<Record<string, () => Promise<string>>>,
+  [file, title]: StaleTest,
+): Promise<string | undefined> {
+  const read = sources[file.replace(/^test\//u, "../")];
+  if (read === undefined) return `${file} is not a test file`;
+  const source = await read();
+  return source.includes(JSON.stringify(title))
+    ? undefined
+    : `${file} has no test "${title}"`;
+}
+
+/**
+The tests a row names, none for a row that names none.
+*/
+function staleTestsOf(replay: Replay): readonly StaleTest[] {
+  return typeof replay === "object" && "seen" in replay
+    ? (replay.stale ?? [])
+    : [];
+}
+
+describe("every Desk action held to what the page showed names a test that refuses a stale press", () => {
+  const found = posts().flatMap(({ name, body }) => {
+    const replay = REPLAYS[name];
+    return replay === undefined
+      ? []
+      : { name, replay, isAdmin: classOf(body) === "admin" };
+  });
+
+  it("finds the Desk's seen-state rows", () => {
+    const desk = found.filter(
+      ({ replay, isAdmin }) =>
+        isAdmin && typeof replay === "object" && "seen" in replay,
+    );
+    expect(desk.length).toBeGreaterThan(10);
+  });
+
+  it("refuses a Desk row that names no test", () => {
+    const unnamed = found
+      .filter(
+        ({ replay, isAdmin }) =>
+          isAdmin &&
+          typeof replay === "object" &&
+          "seen" in replay &&
+          staleTestsOf(replay).length === 0,
+      )
+      .map(({ name }) => name);
+    expect(unnamed).toStrictEqual([]);
+  });
+
+  it("finds each test a row names", async () => {
+    const named = found.flatMap(({ name, replay }) =>
+      staleTestsOf(replay).map((test) => ({ name, test })),
+    );
+    const refused: string[] = [];
+    for (const { name, test } of named) {
+      const said = await staleRefusal(testSources, test);
+      if (said !== undefined) refused.push(`${name}: ${said}`);
+    }
+    expect(refused).toStrictEqual([]);
+  });
+});
+
+describe("the stale-test check", () => {
+  const sources = {
+    "../area/thing.test.ts": () =>
+      Promise.resolve('it("refuses a late press", () => {});'),
+  };
+
+  it.each<[StaleTest, string | undefined]>([
+    [["test/area/thing.test.ts", "refuses a late press"], undefined],
+    [
+      ["test/area/thing.test.ts", "refuses a late"],
+      'test/area/thing.test.ts has no test "refuses a late"',
+    ],
+    [
+      ["test/area/other.test.ts", "refuses a late press"],
+      "test/area/other.test.ts is not a test file",
+    ],
+    [
+      ["area/thing.test.ts", "refuses a late press"],
+      "area/thing.test.ts is not a test file",
+    ],
+  ])("reads %j: %s", async (test, expected) => {
+    expect(await staleRefusal(sources, test)).toBe(expected);
+  });
+
+  it("reads the test files a row can name", () => {
+    expect(Object.keys(testSources)).toContain("../safety/bans.test.ts");
+  });
+
+  it.each<[Replay, readonly StaleTest[]]>([
+    ["claim", []],
+    [{ key: "input" }, []],
+    [{ seen: ["input", "at"] }, []],
+    [
+      { seen: ["input", "at"], stale: [["test/a.test.ts", "refuses"]] },
+      [["test/a.test.ts", "refuses"]],
+    ],
+  ])("reads the tests %j names: %j", (replay, expected) => {
+    expect(staleTestsOf(replay)).toStrictEqual(expected);
   });
 });
