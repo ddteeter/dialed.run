@@ -234,6 +234,25 @@ describe("planLeg", () => {
     ]);
   });
 
+  it("skips dropping a runner's apt source, which is not this machine's (#1752)", () => {
+    const dropping = readE2eJob(`jobs:
+  e2e:
+    strategy:
+      matrix:
+        server: [dev]
+    steps:
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+      - run: npx playwright test
+`);
+
+    expect(planLeg(dropping, "dev", 4123)[0]).toEqual({
+      kind: "skip",
+      label: "Drop the Microsoft apt source",
+      reason: "a runner's apt source, not this machine's",
+    });
+  });
+
   it("runs a leg-only step on its own leg alone", () => {
     expect(runs(dev)).not.toContain("npm run build");
     expect(runs(preview)).toContain("npm run build");

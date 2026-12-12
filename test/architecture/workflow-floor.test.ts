@@ -982,6 +982,7 @@ describe("the deploy (SA-L10)", () => {
     expect(smoke).toContain("needs: [deploy]");
     expect(runsOf(smoke)).toStrictEqual([
       "npm ci --ignore-scripts",
+      "sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list",
       "npx playwright install --with-deps chromium",
       "sleep 10 && npx playwright test --config playwright.smoke.config.ts",
     ]);

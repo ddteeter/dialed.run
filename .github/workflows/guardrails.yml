@@ -57,6 +57,11 @@ jobs:
           check-latest: true
           cache: npm
       - run: npm ci
+      # packages.microsoft.com sometimes answers 403 on its apt index on the
+      # 24.04 images, failing the install below; Playwright's packages come
+      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
+      - name: Drop the Microsoft apt source
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       # The stryker analyzer runs at the `push`/`ci` rung, and stryker runs
       # vitest — which boots all three projects, `browser` among them. No
       # Chromium, no dry run, and the gate fails for a reason unrelated to
