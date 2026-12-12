@@ -187,7 +187,7 @@ views {
     // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf; src/modules/feed/moderation/moderation.ts sweepCopyrightHolds; src/modules/safety/takedowns/copyright-holds.ts restoreDueHolds, restoreBatch, giveBacks
     cf.app.cronDaily1200 -> cf.coreDb 'restores the holds whose restore day has come' {
       notes '''
-        **Guard: claim, then work.** A batch claims the holds the sweep read as restored and gives back only the subjects of the holds it claimed. A hold that comes due after the read waits for the next sweep. A subject another request or review still holds goes back to review, not to the public, and its author is told.
+        **Guard: claim, then work.** A batch claims the holds the sweep read as restored and gives back only the subjects of the holds it claimed. A hold that comes due after the read waits for the next sweep. A subject a live hold names stays hidden until that hold ends. A subject another request or review still holds goes back to review, not to the public, and its author is told.
       '''
     }
     // source: src/modules/safety/takedowns/copyright-holds.ts sweepClaims, claimDuePurges, notWaiting, PURGE_LEASE_SECONDS, COPYRIGHT_PURGE_PAGE (50)

@@ -611,7 +611,8 @@ export async function restoreDueHolds(
  *   its read named, claimed `restored` at this moment (`restoredNow`).
  *   A hold another restore settled is not its to give back, whatever
  *   second that one ran in. A hold that came due after the read waits for
- *   the next sweep.
+ *   the next sweep. Nor does it give back a subject a live hold names
+ *   (`notUnderLiveHold`): that hold gives it back when it ends.
  * - **A subject something else still holds goes to review, not public.**
  *   Where a Review row is open on it, or a pending removal request that
  *   may hide names it, an entry or photo goes back to
@@ -725,10 +726,12 @@ function giveBacks(db: Db, claim: SQL) {
   const entriesBack = and(
     eq(outfitEntries.moderationStatus, "removed"),
     inArray(outfitEntries.id, restoredBy(db, "entry", claim)),
+    notUnderLiveHold(db, qualified(outfitEntries, outfitEntries.id)),
   );
   const photosBack = and(
     eq(entryPhotos.screenStatus, heldPhotoStatus),
     inArray(entryPhotos.id, restoredBy(db, "photo", claim)),
+    notUnderLiveHold(db, qualified(entryPhotos, entryPhotos.id)),
   );
   const entryHeld = stillHeld(
     "entry",
@@ -762,6 +765,21 @@ function giveBacks(db: Db, claim: SQL) {
     .set({ screenStatus: "pending" })
     .where(photosBack);
   return [kitsToReview, kitsToPublic, photosToReview, photosToPublic] as const;
+}
+
+/**
+ * No live copyright hold names the subject: a subject a takedown has hidden
+ * again since is that hold's to give back, not this restore's. Subject ids
+ * are ULIDs, unique across kits and photos, so the id alone names it.
+ */
+function notUnderLiveHold(db: Db, subjectId: SQL): SQL {
+  const live = and(
+    eq(copyrightHolds.subjectId, subjectId),
+    inArray(copyrightHolds.status, [...LIVE_HOLD]),
+  );
+  return notExists(
+    db.select({ id: copyrightHolds.id }).from(copyrightHolds).where(live),
+  );
 }
 
 /**
