@@ -52,6 +52,7 @@ import {
   takedownRequests,
   userProfiles,
 } from "../../../db/schema-core";
+import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { guarded } from "../../../lib/sql/batch-guard";
@@ -602,9 +603,16 @@ export async function restoreDueHolds(
 }
 
 /**
- * A restore, in one batch after one read: the claim `where` names, then
- * the give-back of what a claim at this moment restored.
+ * A restore, after one read: the holds `where` names, each restored with
+ * the give-back of its subject in one batch (a batch for each
+ * `IN_LIST_CHUNK` of them, so a long sweep stays under D1's parameter cap).
  *
+ * - **A restore gives back only the holds it restored itself**: the holds
+ *   its read named, claimed `restored` at this moment (`restoredNow`).
+ *   A hold another restore settled is not its to give back, whatever
+ *   second that one ran in. A hold that came due after the read waits for
+ *   the next sweep. Nor does it give back a subject a live hold names
+ *   (`notUnderLiveHold`): that hold gives it back when it ends.
  * - **A subject something else still holds goes to review, not public.**
  *   Where a Review row is open on it, or a pending removal request that
  *   may hide names it, an entry or photo goes back to
@@ -620,13 +628,13 @@ export async function restoreDueHolds(
  *   whose photo was taken down returns without that photo.
  *
  * The read names each hold's owner for the notice; the claim, not the
- * read, decides what is restored.
+ * read, decides which of the holds it named are restored.
  */
 async function restoreBatch(
   db: PrimaryCoreDb,
   where: SQL | undefined,
-  settle: { readonly settledAt: number; readonly caseClosedBy?: string },
-) {
+  settle: Settle,
+): Promise<readonly { readonly id: string }[]> {
   const due = await db
     .select({
       id: copyrightHolds.id,
@@ -635,31 +643,78 @@ async function restoreBatch(
       ownerId: copyrightHolds.ownerId,
     })
     .from(copyrightHolds)
-    .where(and(where, notTakenDown()));
-  const thisClaim = and(
-    eq(copyrightHolds.status, "restored"),
-    eq(copyrightHolds.settledAt, settle.settledAt),
+    .where(where);
+  return readInChunks(due, async (holds) =>
+    restoreChunk(db, { where, holds, settle }),
   );
-  return db.batch([
+}
+
+/**
+One batch of a restore: the claim of these holds, their give-backs and notices.
+*/
+async function restoreChunk(
+  db: PrimaryCoreDb,
+  restore: {
+    readonly where: SQL | undefined;
+    readonly holds: readonly HoldDue[];
+    readonly settle: Settle;
+  },
+) {
+  const { where, holds, settle } = restore;
+  const ids = holds.map((hold) => hold.id);
+  const claim = and(where, inArray(copyrightHolds.id, ids));
+  const [claimed] = await db.batch([
     // batch-unguarded -- the claim: a hold not due, or settled by another pass
     // first, is not restored; the give-backs after it find their subjects
-    // through this very claim (`thisClaim`), each notice asks `restoredHere`,
-    // and the callers work only the rows that come back
+    // through this very claim (`restoredNow`), each notice asks
+    // `restoredHere`, and the callers work only the rows that come back
     db
       .update(copyrightHolds)
       .set({ status: "restored", ...settle })
-      .where(where)
+      .where(claim)
       .returning({ id: copyrightHolds.id }),
-    ...giveBacks(db, thisClaim),
-    ...due.map((hold) =>
+    ...giveBacks(db, restoredNow(ids, settle.settledAt)),
+    ...holds.map((hold) =>
       hiddenNoticeTo(
         db,
         { userId: hold.ownerId },
         hold,
-        sql`${restoredHere(hold.id, thisClaim)} and ${inReview[hold.subjectType](hold.subjectId)}`,
+        sql`${restoredHere(restoredNow([hold.id], settle.settledAt))} and ${inReview[hold.subjectType](hold.subjectId)}`,
       ),
     ),
   ]);
+  return claimed;
+}
+
+/**
+How a restore settles its holds: the moment, and who closed the case.
+*/
+interface Settle {
+  readonly settledAt: number;
+  readonly caseClosedBy?: string;
+}
+
+/**
+A hold a restore's read named: its subject, and the owner its notice goes to.
+*/
+interface HoldDue {
+  readonly id: string;
+  readonly subjectType: HeldSubjectType;
+  readonly subjectId: string;
+  readonly ownerId: string;
+}
+
+/**
+ * Which of `ids` this batch's claim restored, and may give back: claimed
+ * `restored` at `settledAt`, its subject not taken down while held.
+ */
+function restoredNow(ids: readonly string[], settledAt: number): SQL {
+  return sql`${and(
+    inArray(copyrightHolds.id, ids),
+    eq(copyrightHolds.status, "restored"),
+    eq(copyrightHolds.settledAt, settledAt),
+    notTakenDown(),
+  )}`;
 }
 
 /**
@@ -667,14 +722,16 @@ async function restoreBatch(
  * first where something still holds it, then the rest to public. The
  * first moves its rows off `removed`, so the second cannot touch them.
  */
-function giveBacks(db: Db, claim: SQL | undefined) {
+function giveBacks(db: Db, claim: SQL) {
   const entriesBack = and(
     eq(outfitEntries.moderationStatus, "removed"),
     inArray(outfitEntries.id, restoredBy(db, "entry", claim)),
+    notUnderLiveHold(db, qualified(outfitEntries, outfitEntries.id)),
   );
   const photosBack = and(
     eq(entryPhotos.screenStatus, heldPhotoStatus),
     inArray(entryPhotos.id, restoredBy(db, "photo", claim)),
+    notUnderLiveHold(db, qualified(entryPhotos, entryPhotos.id)),
   );
   const entryHeld = stillHeld(
     "entry",
@@ -711,6 +768,21 @@ function giveBacks(db: Db, claim: SQL | undefined) {
 }
 
 /**
+ * No live copyright hold names the subject: a subject a takedown has hidden
+ * again since is that hold's to give back, not this restore's. Subject ids
+ * are ULIDs, unique across kits and photos, so the id alone names it.
+ */
+function notUnderLiveHold(db: Db, subjectId: SQL): SQL {
+  const live = and(
+    eq(copyrightHolds.subjectId, subjectId),
+    inArray(copyrightHolds.status, [...LIVE_HOLD]),
+  );
+  return notExists(
+    db.select({ id: copyrightHolds.id }).from(copyrightHolds).where(live),
+  );
+}
+
+/**
  * Whether something other than the hold still keeps a subject from
  * public: an open Review row on it, or a pending removal request naming
  * it that may hide (`hold_state = 'held'`, whether or not it hid then).
@@ -720,10 +792,10 @@ function stillHeld(subjectType: HeldSubjectType, subjectId: SQL): SQL {
 }
 
 /**
-Whether this hold is one the batch's claim restored.
+Whether the batch's claim restored the hold `claim` names.
 */
-function restoredHere(holdId: string, claim: SQL | undefined) {
-  return sql`exists (select 1 from ${copyrightHolds} where ${and(eq(copyrightHolds.id, holdId), claim)})`;
+function restoredHere(claim: SQL) {
+  return sql`exists (select 1 from ${copyrightHolds} where ${claim})`;
 }
 
 /**
@@ -739,17 +811,11 @@ const inReview: Record<HeldSubjectType, (subjectId: string) => SQL> = {
 /**
 The subjects of one type a restore's claim restored, and may give back.
 */
-function restoredBy(
-  db: Db,
-  subjectType: HeldSubjectType,
-  claim: SQL | undefined,
-) {
+function restoredBy(db: Db, subjectType: HeldSubjectType, claim: SQL) {
   return db
     .select({ id: copyrightHolds.subjectId })
     .from(copyrightHolds)
-    .where(
-      and(eq(copyrightHolds.subjectType, subjectType), notTakenDown(), claim),
-    );
+    .where(and(eq(copyrightHolds.subjectType, subjectType), claim));
 }
 
 /**
@@ -809,7 +875,7 @@ export async function restoreAfterCase(
   holdId: string,
   now = nowSeconds(),
 ): Promise<CaseOverOutcome> {
-  const [claimed] = await restoreBatch(db, heldForCase(holdId), {
+  const claimed = await restoreBatch(db, heldForCase(holdId), {
     settledAt: now,
     caseClosedBy: actorId,
   });

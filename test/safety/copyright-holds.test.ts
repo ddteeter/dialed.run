@@ -165,6 +165,18 @@ async function hiddenOn(holdId: string, hiddenAt: number): Promise<void> {
     .where(eq(copyrightHolds.id, holdId));
 }
 
+/**
+Every hold's status on a subject, in status order.
+*/
+async function holdStatusesOf(subjectId: string) {
+  const holds = await core()
+    .select({ status: copyrightHolds.status })
+    .from(copyrightHolds)
+    .where(eq(copyrightHolds.subjectId, subjectId))
+    .orderBy(copyrightHolds.status);
+  return holds.map((hold) => hold.status);
+}
+
 async function holdStatus(subjectId: string) {
   const hold = await holdOf(subjectId);
   return hold.status;
@@ -521,6 +533,87 @@ describe("the daily sweep's restore", () => {
     await sweepCopyrightHolds(core(), restoreAt, quiet);
 
     expect(await removalsOnRun(core(), author, runId)).toStrictEqual([]);
+  });
+});
+
+describe("a restore gives back only the holds it restored itself", () => {
+  it("leaves a photo held again alone when another hold is restored in the same second", async () => {
+    const first = await posted();
+    await takeDown("photo", first.photoId);
+    const restored = await inCourt(first.photoId);
+    await restoreAfterCase(core(), "op", restored.id, 5000);
+    await takeDown("photo", first.photoId);
+    const second = await posted();
+    await takeDown("photo", second.photoId);
+    const { id } = await inCourt(second.photoId);
+
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await screenOf(second.photoId)).toBe("pending");
+    expect(await screenOf(first.photoId)).toBe("removed");
+    expect(await holdStatusesOf(first.photoId)).toStrictEqual([
+      "hidden",
+      "restored",
+    ]);
+  });
+
+  it("leaves a photo hidden since by something else alone when another hold is restored in the same second", async () => {
+    const first = await posted();
+    await takeDown("photo", first.photoId);
+    const restored = await inCourt(first.photoId);
+    await restoreAfterCase(core(), "op", restored.id, 5000);
+    await core()
+      .update(entryPhotos)
+      .set({ screenStatus: "removed" })
+      .where(eq(entryPhotos.id, first.photoId));
+    const second = await posted();
+    await takeDown("photo", second.photoId);
+    const { id } = await inCourt(second.photoId);
+
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await screenOf(second.photoId)).toBe("pending");
+    expect(await screenOf(first.photoId)).toBe("removed");
+  });
+
+  it("leaves a kit taken down again alone when two restores of its hold overlap", async () => {
+    const { entryId } = await posted();
+    await takeDown("entry", entryId);
+    const { id } = await inCourt(entryId);
+    const overlapping = racedBy(async () => {
+      await restoreAfterCase(core(), "op", id, 5000);
+      await takeDown("entry", entryId);
+    });
+
+    expect(await restoreAfterCase(overlapping, "op", id, 5000)).toStrictEqual({
+      outcome: "gone",
+    });
+
+    expect(await entryStatus(entryId)).toBe("removed");
+    expect(await holdStatusesOf(entryId)).toStrictEqual(["hidden", "restored"]);
+  });
+
+  it("leaves a hold that came due after its read for the next sweep", async () => {
+    const { photoId } = await posted();
+    await takeDown("photo", photoId);
+    const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+    const late = await posted();
+    await takeDown("photo", late.photoId);
+    const lateHold = await holdIdOf(late.photoId);
+
+    await restoreDueHolds(
+      racedBy(async () => {
+        await counterNotice(lateHold);
+      }),
+      restoreAt,
+    );
+
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(await holdStatus(late.photoId)).toBe("hidden");
+    expect(await screenOf(late.photoId)).toBe("removed");
+    await restoreDueHolds(core(), restoreAt);
+    expect(await holdStatus(late.photoId)).toBe("restored");
+    expect(await screenOf(late.photoId)).toBe("pending");
   });
 });
 
