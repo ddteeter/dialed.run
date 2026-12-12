@@ -128,6 +128,6 @@ describe("importJob", () => {
     );
 
     expect(new Set(claimIds).size).toBe(2);
-    expect(claimIds.map((claimId) => claimId?.length)).toStrictEqual([26, 26]);
+    expect(claimIds.map((claimId) => claimId.length)).toStrictEqual([26, 26]);
   });
 });
