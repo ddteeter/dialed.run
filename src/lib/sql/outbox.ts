@@ -14,8 +14,27 @@
 import { z } from "zod";
 
 import { emailPayloadSchema, type EmailPayload } from "../contracts/email";
+import { rowIdSchema } from "../ids";
 import { importFilePrefix } from "../import-file-key";
+import { LAST_SECOND, listUpTo, textUpTo } from "../sized";
 import type { PrimaryCoreDb } from "./d1-session";
+
+/**
+ * The most a payload's text holds, each past what a writer makes: an
+ * object's key (R2 takes no longer one), a calendar day, and a writer's
+ * name for "the same email", which may hold a key.
+ */
+const OBJECT_KEY_MAX = 1024;
+const DAY_MAX = 32;
+const DEDUPE_KEY_MAX = 2048;
+
+/**
+ * At most this many requests a reminder summary names, for the send to
+ * count again (#1467). An outbox row holds at most 2 MB, and a request's
+ * id is 26 characters, so this is far inside it; a firing past it names
+ * none, and its summary goes as owed, with its count.
+ */
+export const SUMMARY_NAMES_AT_MOST = 1000;
 
 /**
 One kind's wire shape: its literal `kind` and the fields of its payload.
@@ -36,8 +55,8 @@ function outboxKind<K extends string, S extends z.ZodRawShape>(
  * objects.
  */
 const photoDelete = outboxKind("photo_delete", {
-  userId: z.string().min(1),
-  itemId: z.string().min(1).optional(),
+  userId: rowIdSchema,
+  itemId: rowIdSchema.optional(),
 });
 
 /**
@@ -51,8 +70,8 @@ const photoDelete = outboxKind("photo_delete", {
 const entryMediaDelete = z.object({
   kind: z.literal("entry_media_delete"),
   payload: z.object({
-    userId: z.string().min(1),
-    entryId: z.string().min(1).optional(),
+    userId: rowIdSchema,
+    entryId: rowIdSchema.optional(),
   }),
 });
 
@@ -65,8 +84,8 @@ const entryMediaDelete = z.object({
  */
 const importFileKey = z
   .object({
-    userId: z.string().min(1),
-    key: z.string().min(1),
+    userId: rowIdSchema,
+    key: textUpTo(OBJECT_KEY_MAX).min(1),
   })
   .refine((payload) =>
     payload.key.startsWith(importFilePrefix(payload.userId)),
@@ -102,9 +121,9 @@ const importFileExpire = z.object({
  * landing on, not for one bell row.
  */
 const reminderEmailRefSchema = z.object({
-  userId: z.string().min(1),
-  landedAt: z.number().int(),
-  day: z.string().min(1),
+  userId: rowIdSchema,
+  landedAt: z.number().int().lte(LAST_SECOND),
+  day: textUpTo(DAY_MAX).min(1),
 });
 
 export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
@@ -123,8 +142,8 @@ export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
  */
 const removalRefSchema = z.object({
   kind: z.enum(["request", "report"]),
-  id: z.string().min(1),
-  approvedAt: z.number().int().nullable().optional(),
+  id: rowIdSchema,
+  approvedAt: z.number().int().lte(LAST_SECOND).nullable().optional(),
 });
 
 export type RemovalRef = z.infer<typeof removalRefSchema>;
@@ -154,7 +173,7 @@ export type RemovalRef = z.infer<typeof removalRefSchema>;
  * parses (law 9).
  */
 const emailFields = {
-  dedupeKey: z.string().min(1),
+  dedupeKey: textUpTo(DEDUPE_KEY_MAX).min(1),
   /**
    * The removal a reminder is about (`removal_reminder`, #1419). Optional,
    * so a row an earlier deploy wrote still parses (law 9), and goes as
@@ -168,7 +187,7 @@ const emailFields = {
    * so an earlier deploy's summary still parses (law 9), and goes as
    * owed, with its count.
    */
-  requests: z.array(z.string().min(1)).optional(),
+  requests: listUpTo(rowIdSchema, SUMMARY_NAMES_AT_MOST).optional(),
   email: z.unknown().transform((value, context): EmailPayload => {
     // A fresh build on every row, never this union's own copy (design
     // 283): the email schemas are built on use, so their mutants are not
@@ -197,7 +216,7 @@ const email = z.object({
      * (ops' `isStillTrue`). Optional, so a row without it still parses
      * (law 9), and checks the state alone.
      */
-    generation: z.number().int().optional(),
+    generation: z.number().int().lte(LAST_SECOND).optional(),
   }),
 });
 
@@ -225,7 +244,7 @@ const operatorEmail = z.object({
  */
 const productLink = z.object({
   kind: z.literal("product_link"),
-  payload: z.object({ userId: z.string().min(1) }),
+  payload: z.object({ userId: rowIdSchema }),
 });
 
 /**
@@ -237,8 +256,8 @@ const productLink = z.object({
  * along for the report a failure files, nothing else.
  */
 const manualConditionsDelete = outboxKind("manual_conditions_delete", {
-  userId: z.string().min(1),
-  runId: z.string().min(1),
+  userId: rowIdSchema,
+  runId: rowIdSchema,
 });
 
 const outboxMessageSchema = z.discriminatedUnion("kind", [

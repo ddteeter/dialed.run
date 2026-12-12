@@ -45,6 +45,12 @@ export function amountUpTo(max: number, error?: string) {
 export const LAST_SECOND = 8_640_000_000_000;
 
 /**
+ * The most a count is taken to be, a billion: more rows than a database
+ * of ours holds, so more than anything counted from one.
+ */
+export const COUNT_MAX = 1_000_000_000;
+
+/**
  * A temperature in Celsius, between -150 and 150: past any air temperature
  * or wind chill recorded, and any a garment is rated for.
  */

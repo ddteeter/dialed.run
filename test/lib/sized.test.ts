@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   amountUpTo,
   celsius,
+  COUNT_MAX,
   LAST_SECOND,
   listUpTo,
   textUpTo,
@@ -96,6 +97,13 @@ describe("amountUpTo", () => {
     expect(asked).toBe(0);
     expect(refusals(schema, 10)).toEqual(["Not that."]);
     expect(asked).toBe(1);
+  });
+});
+
+describe("COUNT_MAX", () => {
+  it("is a billion, which a whole number holds exactly", () => {
+    expect(COUNT_MAX).toBe(1_000_000_000);
+    expect(Number.isSafeInteger(COUNT_MAX + 1)).toBe(true);
   });
 });
 

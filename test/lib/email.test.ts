@@ -12,6 +12,8 @@ import {
   API_TOKENS_HELD_MAX,
 } from "../../src/lib/contracts/api-tokens";
 import { EMAIL_MAX_LENGTH } from "../../src/lib/contracts/garments";
+import { newUlid, ROW_ID_MAX } from "../../src/lib/ids";
+import { COUNT_MAX, LAST_SECOND } from "../../src/lib/sized";
 
 /**
  * The email wire format (task 126, ACC-2): every kind's literal discriminant,
@@ -421,5 +423,131 @@ describe("notificationSettingsSchema", () => {
     expect(
       notificationSettingsSchema.safeParse({ runReminder: "on" }).success,
     ).toBe(false);
+  });
+});
+
+/**
+ * Every field's size (law 9): an email owed by an earlier deploy still
+ * parses, so each bound is at or past the most a writer has made.
+ */
+describe("an email's sizes", () => {
+  const words = "w".repeat(64);
+  const reason = "r".repeat(2000);
+  const id = "i".repeat(ROW_ID_MAX);
+  const link = "https://dialed.run/".padEnd(4096, "a");
+  const most = COUNT_MAX;
+  const largest: Readonly<Record<string, Record<string, unknown>>> = {
+    verify_email: { url: link },
+    run_reminder: { landedAt: words, runs: most },
+    content_removed: { subject: "entry", reason, runDay: words },
+    account_closed: { reason },
+    account_reopened: { handle: words },
+    invite: { code: words },
+    api_token_created: {
+      tokenId: id,
+      name: "n".repeat(API_TOKEN_NAME_MAX),
+      scope: "shared_and_public",
+      createdAt: words,
+      expiresOn: words,
+    },
+    deletion_scheduled: { day: words },
+    deletion_link: { url: link, until: words, handle: words },
+    account_closed_age: { day: words, handle: words },
+    removal_due: { subject: "entry", dueAt: LAST_SECOND },
+    removal_requested: { dueAt: LAST_SECOND, isOurs: true },
+    removal_reminder: { dueAt: LAST_SECOND },
+    removal_reminder_summary: { count: most },
+    removal_request_received: {
+      dueAt: LAST_SECOND,
+      isHidden: true,
+      confirmRequestId: id,
+      confirmToken: "t".repeat(128),
+      about: { kind: "kit", entryId: newUlid() },
+    },
+    takedown_valve: {
+      perHour: most,
+      count: most,
+      hideLimit: most,
+      emailLimit: most,
+    },
+    removal_request_decided: { outcome: "declined", reason },
+    digest: {
+      day: words,
+      waiting: most,
+      oldestHours: most,
+      screenerUnfinished: most,
+      bansThisWeek: most,
+      gaveUp: most,
+      outboxBehind: most,
+    },
+  };
+
+  function largestOf(kind: string): Record<string, unknown> {
+    return { kind, ...largest[kind] };
+  }
+
+  it.each(Object.keys(largest))(
+    "parses the largest %s a writer could have owed, to exactly itself",
+    (kind) => {
+      const payload = largestOf(kind);
+      expect(emailTemplateSchema().safeParse(payload)).toStrictEqual({
+        success: true,
+        data: payload,
+      });
+    },
+  );
+
+  it.each([
+    ["verify_email", "url"],
+    ["run_reminder", "landedAt"],
+    ["run_reminder", "runs"],
+    ["content_removed", "reason"],
+    ["content_removed", "runDay"],
+    ["account_closed", "reason"],
+    ["account_reopened", "handle"],
+    ["invite", "code"],
+    ["api_token_created", "tokenId"],
+    ["api_token_created", "createdAt"],
+    ["api_token_created", "expiresOn"],
+    ["deletion_scheduled", "day"],
+    ["deletion_link", "url"],
+    ["deletion_link", "until"],
+    ["deletion_link", "handle"],
+    ["account_closed_age", "day"],
+    ["account_closed_age", "handle"],
+    ["removal_due", "dueAt"],
+    ["removal_requested", "dueAt"],
+    ["removal_reminder", "dueAt"],
+    ["removal_reminder_summary", "count"],
+    ["removal_request_received", "dueAt"],
+    ["removal_request_received", "confirmRequestId"],
+    ["removal_request_received", "confirmToken"],
+    ["takedown_valve", "perHour"],
+    ["takedown_valve", "count"],
+    ["takedown_valve", "hideLimit"],
+    ["takedown_valve", "emailLimit"],
+    ["removal_request_decided", "reason"],
+    ["digest", "day"],
+    ["digest", "waiting"],
+    ["digest", "oldestHours"],
+    ["digest", "screenerUnfinished"],
+    ["digest", "bansThisWeek"],
+    ["digest", "gaveUp"],
+    ["digest", "outboxBehind"],
+  ])("refuses a %s whose %s is one past its size", (kind, field) => {
+    const payload = largestOf(kind);
+    const held = payload[field];
+    const past = typeof held === "string" ? `${held}a` : Number(held) + 1;
+    expect(
+      emailTemplateSchema().safeParse({ ...payload, [field]: past }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a receipt about a kit whose id is longer than an id", () => {
+    const payload = largestOf("removal_request_received");
+    const about = { kind: "kit", entryId: `${newUlid()}0` };
+    expect(emailTemplateSchema().safeParse({ ...payload, about }).success).toBe(
+      false,
+    );
   });
 });
