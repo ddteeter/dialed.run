@@ -14,8 +14,9 @@
  * **Never fails or delays the write** (law 5). The purge runs in
  * `waitUntil`, after the write's own batch, and a refusal or a throw is
  * reported to Sentry (law 7) with the tags it named, as ids: a handle's
- * tag goes as its prefix alone, never the handle, and never a body. Then
- * nothing else happens.
+ * tag goes as its prefix alone, never the handle, and never a body. What
+ * the edge said goes as a refusal's codes and their count, or the name of
+ * what was thrown, never its words. Then nothing else happens.
  *
  * **Degrades where there is no cache.** The runtime exports `cache` with
  * no `purge` when Workers Caching is not on, as under vitest's workerd and
@@ -66,6 +67,10 @@ export function purgeTags(deps: PurgeDeps, tags: readonly string[]): void {
  * The purge, settled: a refusal (a rate limit, say) or a throw is
  * reported, and the promise always resolves. `run` is called inside the
  * `try`, so a purge that throws before it returns a promise is caught too.
+ *
+ * The report is built here, from the tags and what `thrownName` and the
+ * codes say: the edge's own message, and the error it threw, are text
+ * this module did not write, and neither is handed on.
  */
 async function settle(
   run: () => Promise<CachePurgeResult>,
@@ -78,13 +83,30 @@ async function settle(
     if (result.success) return;
     report(new Error("edge purge refused"), {
       ...context,
-      errors: result.errors
-        .map((error) => `${String(error.code)} ${error.message}`)
-        .join("; "),
+      codes: result.errors.map((error) => String(error.code)).join(","),
+      count: String(result.errors.length),
     });
   } catch (error: unknown) {
-    report(error, context);
+    report(new Error("edge purge failed"), {
+      ...context,
+      thrown: thrownName(error),
+    });
   }
+}
+
+/**
+ * What a report says was thrown: the error's name when it is one of the
+ * few a fetch or the runtime raises, and "other" for every other name
+ * and for anything that is not an error. A closed list, since an error
+ * may name itself anything.
+ */
+function thrownName(error: unknown): string {
+  if (!(error instanceof Error)) return "other";
+  return ["AbortError", "TimeoutError", "TypeError", "Error"].includes(
+    error.name,
+  )
+    ? error.name
+    : "other";
 }
 
 /**

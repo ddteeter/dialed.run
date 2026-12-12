@@ -37,6 +37,13 @@ function harness(edge: EdgeCache) {
 
 const purged = (): CachePurgeResult => ({ success: true, errors: [] });
 
+/**
+An error whose name is its own to choose, as a platform's may be.
+*/
+class NamedItself extends Error {
+  override readonly name = "handle:maya";
+}
+
 describe("purgeTags", () => {
   it("purges every tag once, in one call, kept alive past the response", async () => {
     const purge = vi.fn(() => Promise.resolve(purged()));
@@ -88,7 +95,7 @@ describe("purgeTags", () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it("reports a refusal with the tags and the reasons, never failing", async () => {
+  it("reports a refusal with the tags, its codes and their count, never failing", async () => {
     const { deps, report, settled } = harness({
       purge: () =>
         Promise.resolve({
@@ -108,29 +115,30 @@ describe("purgeTags", () => {
         new Error("edge purge refused"),
         {
           tags: "entry:e1,runner:u1",
-          errors: "1134 rate limited; 7 busy",
+          codes: "1134,7",
+          count: "2",
         },
       ],
     ]);
   });
 
-  it("reports a purge that rejects, with the tags", async () => {
-    const failure = new Error("network");
+  it("reports a purge that rejects, with the tags and what was thrown by name", async () => {
     const { deps, report, settled } = harness({
-      purge: () => Promise.reject(failure),
+      purge: () => Promise.reject(new Error("network")),
     });
 
     purgeTags(deps, ["runner:u1"]);
     await settled();
 
-    expect(report.mock.calls).toStrictEqual([[failure, { tags: "runner:u1" }]]);
+    expect(report.mock.calls).toStrictEqual([
+      [new Error("edge purge failed"), { tags: "runner:u1", thrown: "Error" }],
+    ]);
   });
 
   it("reports a purge that throws before it returns, and never throws itself", async () => {
-    const failure = new Error("sync");
     const { deps, report, settled } = harness({
       purge: () => {
-        throw failure;
+        throw new TypeError("sync");
       },
     });
 
@@ -139,7 +147,34 @@ describe("purgeTags", () => {
     }).not.toThrow();
     await settled();
 
-    expect(report.mock.calls).toStrictEqual([[failure, { tags: "runner:u1" }]]);
+    expect(report.mock.calls).toStrictEqual([
+      [
+        new Error("edge purge failed"),
+        { tags: "runner:u1", thrown: "TypeError" },
+      ],
+    ]);
+  });
+
+  it.each([
+    ["an abort", new DOMException("aborted", "AbortError"), "AbortError"],
+    ["a timeout", new DOMException("too slow", "TimeoutError"), "TimeoutError"],
+    ["a type error", new TypeError("bad tag"), "TypeError"],
+    ["a plain error", new Error("network"), "Error"],
+    ["an error under another name", new RangeError("far"), "other"],
+    ["an error that names itself", new NamedItself("named"), "other"],
+    ["a thrown string", "TypeError", "other"],
+    ["a thrown object with a name", { name: "TypeError" }, "other"],
+  ])("names %s as what was thrown", async (_label, thrown, name) => {
+    const { deps, report, settled } = harness({
+      purge: vi.fn<NonNullable<EdgeCache["purge"]>>().mockRejectedValue(thrown),
+    });
+
+    purgeTags(deps, ["runner:u1"]);
+    await settled();
+
+    expect(report.mock.calls).toStrictEqual([
+      [new Error("edge purge failed"), { tags: "runner:u1", thrown: name }],
+    ]);
   });
 });
 
@@ -159,22 +194,24 @@ describe("what a failed purge reports", () => {
     expect(report.mock.calls).toStrictEqual([
       [
         new Error("edge purge refused"),
-        { tags: "runner:u1,handle:", errors: "1134 rate limited" },
+        { tags: "runner:u1,handle:", codes: "1134", count: "1" },
       ],
     ]);
   });
 
   it("names a profile purge that rejects by the runner's id, never the handle", async () => {
-    const failure = new Error("network");
     const { deps, report, settled } = harness({
-      purge: () => Promise.reject(failure),
+      purge: () => Promise.reject(new Error("network")),
     });
 
     purgeTags(deps, [...profileCacheTags("u1", "maya"), "entry:e1"]);
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
-      [failure, { tags: "runner:u1,handle:,entry:e1" }],
+      [
+        new Error("edge purge failed"),
+        { tags: "runner:u1,handle:,entry:e1", thrown: "Error" },
+      ],
     ]);
   });
 
