@@ -1070,7 +1070,8 @@ const testSources = import.meta.glob<string>("../**/*.test.{ts,tsx}", {
 
 /**
  * What is wrong with a `stale` cell, or `undefined`: the file is a test
- * file, and it holds a test with that title.
+ * file, and it declares a test with that title that runs: `it(` or
+ * `test(` itself, so a title that is only planned or skipped is no test.
  */
 async function staleRefusal(
   sources: Readonly<Record<string, () => Promise<string>>>,
@@ -1079,9 +1080,12 @@ async function staleRefusal(
   const read = sources[file.replace(/^test\//u, "../")];
   if (read === undefined) return `${file} is not a test file`;
   const source = await read();
-  return source.includes(JSON.stringify(title))
-    ? undefined
-    : `${file} has no test "${title}"`;
+  const quoted = JSON.stringify(title).replaceAll(
+    /[.*+?^${}()|[\]\\]/gu,
+    String.raw`\$&`,
+  );
+  const declared = new RegExp(String.raw`\b(?:it|test)\(\s*${quoted}`, "u");
+  return declared.test(source) ? undefined : `${file} has no test "${title}"`;
 }
 
 /**
@@ -1138,11 +1142,36 @@ describe("every Desk action held to what the page showed names a test that refus
 describe("the stale-test check", () => {
   const sources = {
     "../area/thing.test.ts": () =>
-      Promise.resolve('it("refuses a late press", () => {});'),
+      Promise.resolve(
+        [
+          'it("refuses a late press", () => {});',
+          'test(\n  "refuses a late (stale) press?",\n  () => {});',
+          'it.todo("refuses a press nobody wrote");',
+          'it.skip("refuses a press nobody runs", () => {});',
+          'describe("refuses a press as a group", () => {});',
+        ].join("\n"),
+      ),
   };
 
   it.each<[StaleTest, string | undefined]>([
     [["test/area/thing.test.ts", "refuses a late press"], undefined],
+    [["test/area/thing.test.ts", "refuses a late (stale) press?"], undefined],
+    [
+      ["test/area/thing.test.ts", "refuses a late .stale. press?"],
+      'test/area/thing.test.ts has no test "refuses a late .stale. press?"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press nobody wrote"],
+      'test/area/thing.test.ts has no test "refuses a press nobody wrote"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press nobody runs"],
+      'test/area/thing.test.ts has no test "refuses a press nobody runs"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press as a group"],
+      'test/area/thing.test.ts has no test "refuses a press as a group"',
+    ],
     [
       ["test/area/thing.test.ts", "refuses a late"],
       'test/area/thing.test.ts has no test "refuses a late"',
