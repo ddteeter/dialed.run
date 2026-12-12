@@ -263,7 +263,7 @@ export const blockTakedownRequesterAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     // Primary: whether the request is still pending gates the block.
-    return blockAndDeclineAll(primaryCoreDb(), actorId, data.requestId);
+    return blockAndDeclineAll(primaryCoreDb(), actorId, data);
   });
 
 /**

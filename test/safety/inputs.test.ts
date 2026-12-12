@@ -7,6 +7,7 @@ import {
   removalDecisionInput,
 } from "../../src/modules/safety";
 import {
+  blockRequesterInput,
   denyDomainPress,
   unblockRequesterInput,
   unblockRunnerInput,
@@ -221,6 +222,43 @@ describe("Review's takedown Unblock (#1405)", () => {
     expect(
       unblockRequesterInput().safeParse({ key: "a@example.com" }).success,
     ).toBe(false);
+  });
+});
+
+/**
+Whether Block and decline all's press takes a requester's set of `count`.
+*/
+function isCountTaken(count: number): boolean {
+  return blockRequesterInput().safeParse({
+    requestId: newUlid(),
+    shown: { isConfirmed: false, count, newestAt: 1 },
+  }).success;
+}
+
+describe("Block and decline all's press", () => {
+  const requestId = "01JB0CKREQ0000000000000000";
+  const shown = { isConfirmed: true, count: 3, newestAt: 1_800_000_000 };
+
+  it("takes the request and what the page showed of its requester's requests", () => {
+    expect(blockRequesterInput().parse({ requestId, shown })).toStrictEqual({
+      requestId,
+      shown,
+    });
+    expect(blockRequesterInput().safeParse({ requestId }).success).toBe(false);
+    expect(
+      blockRequesterInput().safeParse({
+        requestId,
+        shown: { count: 3, newestAt: 1 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes a set of one up to a million, and refuses none, a part, or more", () => {
+    expect(isCountTaken(1)).toBe(true);
+    expect(isCountTaken(1_000_000)).toBe(true);
+    expect(isCountTaken(1_000_001)).toBe(false);
+    expect(isCountTaken(0)).toBe(false);
+    expect(isCountTaken(1.5)).toBe(false);
   });
 });
 

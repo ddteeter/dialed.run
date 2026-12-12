@@ -15,7 +15,7 @@ import {
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 import { noPurge } from "../purge-spy";
 
-import { resetSafetyTables } from "./helpers";
+import { resetSafetyTables, shownBlockOf } from "./helpers";
 
 /**
  * The Desk's blocks on `/takedown` (design 137): listed with what an
@@ -68,7 +68,12 @@ async function confirmedBlock(email: string, location: string) {
     .update(takedownRequests)
     .set({ confirmedAt: NOW - 5 })
     .where(eq(takedownRequests.id, row.id));
-  await blockAndDeclineAll(core(), "op-one", row.id, NOW);
+  await blockAndDeclineAll(
+    core(),
+    "op-one",
+    { requestId: row.id, shown: await shownBlockOf(row.id) },
+    NOW,
+  );
   return row;
 }
 
@@ -87,7 +92,12 @@ describe("the blocks Review lists", () => {
       .from(takedownRequests)
       .where(eq(takedownRequests.location, "elsewhere-2"));
     if (newer === undefined) throw new Error("no request filed");
-    await blockAndDeclineAll(core(), "op-two", newer.id, NOW + 60);
+    await blockAndDeclineAll(
+      core(),
+      "op-two",
+      { requestId: newer.id, shown: await shownBlockOf(newer.id) },
+      NOW + 60,
+    );
 
     expect(await takedownBlocksListed(core())).toStrictEqual([
       {

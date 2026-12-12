@@ -54,6 +54,7 @@ import {
   makeVerifiedUser,
   resetSafetyTables,
   shownRequestOf,
+  shownBlockOf,
 } from "./helpers";
 import { revisionOf } from "../feed/helpers";
 
@@ -452,7 +453,10 @@ describe("a public copy's request whose Take it down's takedown has landed", () 
   it("is declined by no block, though its photo no longer reads", async () => {
     const request = await takenDownUnclaimed();
     expect(
-      await blockAndDeclineAll(core(), "op-one", request.id),
+      await blockAndDeclineAll(core(), "op-one", {
+        requestId: request.id,
+        shown: await shownBlockOf(request.id),
+      }),
     ).toStrictEqual({ status: "decided" });
     const after = await requestFor(request.location);
     expect(after.status).toBe("pending");
@@ -542,7 +546,10 @@ describe("a removal request naming a public copy's URL", () => {
       outcome: "declined",
       reason: "it is a photo of shoes",
     });
-    await blockAndDeclineAll(core(), "op-one", blocked.request.id);
+    await blockAndDeclineAll(core(), "op-one", {
+      requestId: blocked.request.id,
+      shown: await shownBlockOf(blocked.request.id),
+    });
 
     expect(await photoStatus(declined.copy.photoId)).toBe("pending");
     expect(await photoStatus(blocked.copy.photoId)).toBe("pending");

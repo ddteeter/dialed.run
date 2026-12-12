@@ -522,10 +522,21 @@ function removalShown() {
 }
 
 /**
-Block and decline all (design 137): the request whose requester it is.
-*/
+ * Block and decline all (design 137): the request whose requester it is,
+ * and what the page showed when it asked (`BlockShown`): whether the
+ * request was confirmed, and its requester's open set. The count's cap
+ * only bounds the parse: nothing limits how many requests one requester
+ * holds pending (a held request waits for a person, however long), so
+ * it is one no flood reaches.
+ */
 export function blockRequesterInput() {
-  return removalRequestRef();
+  return removalRequestRef().extend({
+    shown: z.object({
+      isConfirmed: z.boolean(),
+      count: z.number().int().positive().max(1_000_000),
+      newestAt: seenTimeSchema,
+    }),
+  });
 }
 
 /**

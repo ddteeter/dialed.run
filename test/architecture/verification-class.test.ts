@@ -801,7 +801,27 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "safety/functions.ts takedownRequestFn": { key: "takedownRequestInput" },
   "safety/functions.ts confirmTakedownFn": "claim",
-  "safety/functions.ts blockTakedownRequesterAction": "claim",
+  "safety/functions.ts blockTakedownRequesterAction": {
+    seen: ["blockRequesterInput", "shown"],
+    stale: [
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when the requester filed another since the page showed them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when one of the requester's requests was decided since the page showed them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when as many requests are open but a newer one is among them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks no address when the request was confirmed since the page showed it",
+      ],
+    ],
+  },
   "safety/functions.ts unblockTakedownRequesterAction": {
     seen: ["unblockRequesterInput", "createdAt"],
     stale: [

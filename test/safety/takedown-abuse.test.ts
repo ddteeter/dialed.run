@@ -1,4 +1,4 @@
-import { eq, inArray, ne } from "drizzle-orm";
+import { eq, inArray, max, ne } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { z } from "zod";
@@ -15,6 +15,7 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { removalRequestReceived } from "../../src/lib/contracts/email-kinds";
+import { ControlRefusal } from "../../src/lib/control-refusal";
 import { newUlid, ulidSchema } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
 import { decideRemovalRequest } from "../../src/modules/feed/moderation/removal-requests";
@@ -57,6 +58,7 @@ import {
   makeUser,
   resetSafetyTables,
   shownRequestOf,
+  shownBlockOf,
 } from "./helpers";
 
 /**
@@ -927,7 +929,7 @@ describe("Block and decline all", () => {
     const blocked = await blockAndDeclineAll(
       core(),
       "op-one",
-      first.id,
+      { requestId: first.id, shown: await shownBlockOf(first.id) },
       NOW + 10,
     );
     expect(blocked).toMatchObject({
@@ -984,7 +986,15 @@ describe("Block and decline all", () => {
     expect(await entryStatus(reported)).toBe("hidden_pending_review");
 
     expect(
-      await blockAndDeclineAll(core(), "op-one", fromElsewhere.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        {
+          requestId: fromElsewhere.id,
+          shown: await shownBlockOf(fromElsewhere.id),
+        },
+        NOW + 10,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -1017,7 +1027,7 @@ describe("Block and decline all", () => {
     const blocked = await blockAndDeclineAll(
       core(),
       "op-one",
-      first.id,
+      { requestId: first.id, shown: await shownBlockOf(first.id) },
       NOW + 10,
     );
     expect(blocked).toMatchObject({ declined: 2, keysBlocked: ["ip"] });
@@ -1044,7 +1054,15 @@ describe("Block and decline all", () => {
     );
     await confirmedAt(confirmed.id, NOW + 5);
     expect(
-      await blockAndDeclineAll(core(), "op-one", fromElsewhere.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        {
+          requestId: fromElsewhere.id,
+          shown: await shownBlockOf(fromElsewhere.id),
+        },
+        NOW + 10,
+      ),
     ).toMatchObject({ declined: 1, keysBlocked: ["ip"] });
     const blocks = await core().select().from(takedownBlocks);
     expect(blocks.map((block) => block.kind)).toStrictEqual(["ip"]);
@@ -1063,7 +1081,12 @@ describe("Block and decline all", () => {
       },
     );
     expect(
-      await blockAndDeclineAll(core(), "op-one", row.id, NOW),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: row.id, shown: await shownBlockOf(row.id) },
+        NOW,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -1079,7 +1102,12 @@ describe("Block and decline all", () => {
 
     await confirmedAt(sibling.id, NOW + 5);
     expect(
-      await blockAndDeclineAll(core(), "op-one", sibling.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: sibling.id, shown: await shownBlockOf(sibling.id) },
+        NOW + 10,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -1106,7 +1134,12 @@ describe("Block and decline all", () => {
       .where(eq(takedownRequests.id, decided.id));
 
     expect(
-      await blockAndDeclineAll(core(), "op-one", decided.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: decided.id, shown: await shownBlockOf(decided.id) },
+        NOW + 10,
+      ),
     ).toStrictEqual({ status: "decided" });
     expect(await core().select().from(takedownBlocks)).toStrictEqual([]);
     const [still] = await core()
@@ -1129,7 +1162,12 @@ describe("Block and decline all", () => {
     });
 
     expect(
-      await blockAndDeclineAll(core(), "op-one", row.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: row.id, shown: await shownBlockOf(row.id) },
+        NOW + 10,
+      ),
     ).toStrictEqual({ status: "decided" });
     const [still] = await core()
       .select({ status: takedownRequests.status })
@@ -1154,7 +1192,12 @@ describe("Block and decline all", () => {
     });
 
     expect(
-      await blockAndDeclineAll(core(), "op-one", pressed.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: pressed.id, shown: await shownBlockOf(pressed.id) },
+        NOW + 10,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -1179,7 +1222,7 @@ describe("Block and decline all", () => {
     const blocked = await blockAndDeclineAll(
       core(),
       "op-one",
-      pressed.id,
+      { requestId: pressed.id, shown: await shownBlockOf(pressed.id) },
       NOW + 10,
     );
 
@@ -1193,7 +1236,15 @@ describe("Block and decline all", () => {
 
   it("says not found for no request", async () => {
     expect(
-      await blockAndDeclineAll(core(), "op-one", newUlid(), NOW),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        {
+          requestId: newUlid(),
+          shown: { isConfirmed: false, count: 1, newestAt: 0 },
+        },
+        NOW,
+      ),
     ).toStrictEqual({ status: "not_found" });
   });
 });
@@ -1288,7 +1339,7 @@ describe("the poster's username (round 37 #59g)", () => {
 });
 
 describe("Review's list", () => {
-  it("says what filing decided and links the requests the block would decline with it", async () => {
+  it("says what filing decided and counts the requests the block would decline with it", async () => {
     const a = await sharedEntry();
     const b = await sharedEntry();
     const first = await file("me@example.com", entryLink(a));
@@ -1301,15 +1352,46 @@ describe("Review's list", () => {
     });
     const listed = await pendingTakedownRequests(core(), NOW);
     const byId = (id: string) => listed.find((row) => row.id === id);
+    const [newest] = await core()
+      .select({ at: max(takedownRequests.createdAt) })
+      .from(takedownRequests)
+      .where(inArray(takedownRequests.id, [first.id, second.id]));
+    const both = { count: 2, newestAt: newest?.at };
     expect(byId(first.id)).toMatchObject({
       holdState: "held",
-      relatedIds: [second.id],
+      requesterOpen: both,
     });
-    expect(byId(second.id)?.relatedIds).toStrictEqual([first.id]);
-    expect(byId(elsewhere.id)?.relatedIds).toStrictEqual([]);
+    expect(byId(second.id)?.requesterOpen).toStrictEqual(both);
+    expect(byId(elsewhere.id)?.requesterOpen).toStrictEqual({
+      count: 1,
+      newestAt: byId(elsewhere.id)?.createdAt,
+    });
     expect(byId(stranger.id)).toMatchObject({
       holdState: undefined,
-      relatedIds: [],
+      requesterOpen: { count: 1, newestAt: byId(stranger.id)?.createdAt },
+    });
+  });
+
+  it("counts a requester's requests on every page, and no longer those decided", async () => {
+    const first = await file("me@example.com", "somewhere-1");
+    const second = await file("me@example.com", "somewhere-2");
+    await core()
+      .update(takedownRequests)
+      .set({ createdAt: NOW + 30 })
+      .where(eq(takedownRequests.id, second.id));
+    const third = await file("me@example.com", "somewhere-3");
+    await core()
+      .update(takedownRequests)
+      .set({ status: "declined" })
+      .where(eq(takedownRequests.id, third.id));
+
+    const [listed, ...rest] = await pendingTakedownRequests(core(), NOW, 1);
+
+    expect(rest).toStrictEqual([]);
+    expect([first.id, second.id]).toContain(listed?.id);
+    expect(listed?.requesterOpen).toStrictEqual({
+      count: 2,
+      newestAt: NOW + 30,
     });
   });
 
@@ -1318,8 +1400,8 @@ describe("Review's list", () => {
     const two = await file("two@example.com", "somewhere-2");
     expect(one.ipKey).toBe(two.ipKey);
     const listed = await pendingTakedownRequests(core(), NOW);
-    expect(listed.find((row) => row.id === one.id)?.relatedIds).toStrictEqual(
-      [],
+    expect(listed.find((row) => row.id === one.id)?.requesterOpen.count).toBe(
+      1,
     );
   });
 
@@ -1334,12 +1416,12 @@ describe("Review's list", () => {
     const listed = await pendingTakedownRequests(core(), NOW);
     const byId = (id: string) => listed.find((row) => row.id === id);
     expect(byId(one.id)).toMatchObject({
-      relatedIds: [],
+      requesterOpen: { count: 1, newestAt: NOW },
       isConfirmed: false,
       hasNetworkKey: false,
     });
     expect(byId(two.id)).toMatchObject({
-      relatedIds: [],
+      requesterOpen: { count: 1, newestAt: NOW },
       isConfirmed: true,
       hasNetworkKey: false,
     });
@@ -1374,9 +1456,8 @@ describe("Review's list", () => {
     const first = await stored("first@example.com", "somewhere-1");
     const second = await stored("second@example.com", "somewhere-2");
     const listed = await pendingTakedownRequests(core(), NOW);
-    expect(listed.find((row) => row.id === first)?.relatedIds).toStrictEqual([
-      second,
-    ]);
+    expect(listed.find((row) => row.id === first)?.requesterOpen.count).toBe(2);
+    expect(second).not.toBe(first);
   });
 });
 
@@ -1518,15 +1599,20 @@ describe("requests filed before the keys existed", () => {
     const first = await legacyRequest("Me+x@example.com", "somewhere-1");
     await legacyRequest("me@example.com", "somewhere-2");
     const listed = await pendingTakedownRequests(core(), NOW);
-    expect(listed.find((row) => row.id === first)?.relatedIds).toStrictEqual(
-      [],
-    );
+    expect(listed.find((row) => row.id === first)?.requesterOpen.count).toBe(1);
   });
 
   it("are blocked by their address's inbox once confirmed", async () => {
     const id = await legacyRequest("Me+x@example.com", "somewhere");
     await confirmedAt(id, NOW - 5);
-    expect(await blockAndDeclineAll(core(), "op-one", id, NOW)).toStrictEqual({
+    expect(
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: id, shown: await shownBlockOf(id) },
+        NOW,
+      ),
+    ).toStrictEqual({
       status: "blocked",
       declined: 1,
       declinedIds: [id],
@@ -1541,7 +1627,12 @@ describe("Block and decline all, for a link that is not ours", () => {
   it("declines it, with nothing to give back", async () => {
     const row = await file("me@example.com", "https://elsewhere.example/x");
     expect(
-      await blockAndDeclineAll(core(), "op-one", row.id, NOW),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: row.id, shown: await shownBlockOf(row.id) },
+        NOW,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -2449,7 +2540,12 @@ describe("Block and decline all, on a shared address", () => {
     expect(neighbour.ipKey).toBe(theirs.ipKey);
 
     expect(
-      await blockAndDeclineAll(core(), "op-one", theirs.id, NOW + 10),
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: theirs.id, shown: await shownBlockOf(theirs.id) },
+        NOW + 10,
+      ),
     ).toStrictEqual({
       status: "blocked",
       declined: 1,
@@ -2900,5 +2996,126 @@ describe("a request naming a photo on a kit already out of view", () => {
     });
     expect(await photoStatus(photo)).toBe("hidden_pending_review");
     expect(spy.calls).toStrictEqual([]);
+  });
+});
+
+/**
+ * That a Block and decline all was refused as changed since the page
+ * loaded, and declined and blocked nothing.
+ */
+async function expectBlockRefused(
+  blocked: Promise<unknown>,
+  ids: readonly string[],
+): Promise<void> {
+  await expect(blocked).rejects.toBeInstanceOf(ControlRefusal);
+  await expect(blocked).rejects.toHaveProperty(
+    "message",
+    "This changed since the page loaded.",
+  );
+  const rows = await core()
+    .select({ status: takedownRequests.status })
+    .from(takedownRequests)
+    .where(inArray(takedownRequests.id, [...ids]));
+  expect(rows.map((row) => row.status)).toStrictEqual(ids.map(() => "pending"));
+  expect(await core().select().from(takedownBlocks)).toStrictEqual([]);
+}
+
+describe("Block and decline all, held to the requester's requests the page showed", () => {
+  it("blocks nothing when the requester filed another since the page showed them", async () => {
+    const first = await file("me@example.com", "somewhere-1");
+    const shown = await shownBlockOf(first.id);
+    const later = await file("me@example.com", "somewhere-2", {
+      now: NOW + 60,
+    });
+
+    await expectBlockRefused(
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: first.id, shown },
+        NOW + 120,
+      ),
+      [first.id, later.id],
+    );
+  });
+
+  it("blocks nothing when one of the requester's requests was decided since the page showed them", async () => {
+    const first = await file("me@example.com", "somewhere-1", {
+      now: NOW + 60,
+    });
+    const older = await file("me@example.com", "somewhere-2");
+    const shown = await shownBlockOf(first.id);
+    expect(shown).toMatchObject({ count: 2, newestAt: NOW + 60 });
+    await core()
+      .update(takedownRequests)
+      .set({ status: "declined" })
+      .where(eq(takedownRequests.id, older.id));
+
+    await expectBlockRefused(
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: first.id, shown },
+        NOW + 120,
+      ),
+      [first.id],
+    );
+  });
+
+  it("blocks nothing when as many requests are open but a newer one is among them", async () => {
+    const first = await file("me@example.com", "somewhere-1");
+    const decided = await file("me@example.com", "somewhere-2");
+    const shown = await shownBlockOf(first.id);
+    await core()
+      .update(takedownRequests)
+      .set({ status: "declined" })
+      .where(eq(takedownRequests.id, decided.id));
+    const later = await file("me@example.com", "somewhere-3", {
+      now: NOW + 60,
+    });
+
+    await expectBlockRefused(
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: first.id, shown },
+        NOW + 120,
+      ),
+      [first.id, later.id],
+    );
+  });
+
+  it("blocks no address when the request was confirmed since the page showed it", async () => {
+    const row = await file("me@example.com", "somewhere-1");
+    const shown = await shownBlockOf(row.id);
+    expect(shown.isConfirmed).toBe(false);
+    await confirmedAt(row.id, NOW + 30);
+
+    await expectBlockRefused(
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: row.id, shown },
+        NOW + 120,
+      ),
+      [row.id],
+    );
+  });
+
+  it("blocks and declines the whole set as the page now shows it", async () => {
+    const first = await file("me@example.com", "somewhere-1");
+    const later = await file("me@example.com", "somewhere-2", {
+      now: NOW + 60,
+    });
+
+    expect(
+      await blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: first.id, shown: await shownBlockOf(first.id) },
+        NOW + 120,
+      ),
+    ).toMatchObject({ status: "blocked", declined: 2 });
+    expect(new Set([first.id, later.id]).size).toBe(2);
   });
 });

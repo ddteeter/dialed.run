@@ -27,7 +27,11 @@ import type { FormShell } from "../../../../ui";
 import { whileFresh } from "../../../../lib/seen-revision";
 import { blockRequesterInput } from "../../inputs";
 import type { HoldState } from "../../../../lib/contracts/hold-states";
-import type { BlockResult, PendingTakedownRequest } from "../takedown-requests";
+import type {
+  BlockResult,
+  BlockShown,
+  PendingTakedownRequest,
+} from "../takedown-requests";
 import { DueClock } from "../../components/DueClock";
 import { StatutoryLine } from "../../components/StatutoryLine";
 import {
@@ -98,7 +102,9 @@ function requestId(request: PendingTakedownRequest): string {
   return request.id;
 }
 
-type Block = (input: { data: { requestId: string } }) => Promise<BlockResult>;
+type Block = (input: {
+  data: { requestId: string; shown: BlockShown };
+}) => Promise<BlockResult>;
 
 /**
  * Block and decline all's answer, as the page says it: how many it
@@ -201,6 +207,8 @@ export function RemovalRequests({
   // A press refused because the request changed since the page was read
   // reads the page again, so the row shows the request as it is now.
   const press: Decide = (input) => whileFresh(() => decide(input), onChanged);
+  const pressBlock: Block = (input) =>
+    whileFresh(() => block(input), onChanged);
   // Round 37 #59f: after a block, focus goes to the next request left.
   const [focusId, setFocusId] = useState<string>();
   // Back from a kit, the request it was opened from is focused (round 52
@@ -221,7 +229,7 @@ export function RemovalRequests({
             key={request.id}
             request={request}
             asOf={asOf}
-            actions={{ decide: press, block, decideMatch }}
+            actions={{ decide: press, block: pressBlock, decideMatch }}
             hasFocus={focusId === request.id}
             onFocused={() => {
               setFocusId(undefined);
@@ -494,9 +502,10 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
             >
               {request.requesterEmail}
             </span>
-            {request.relatedIds.length === 0 ? undefined : (
+            {request.requesterOpen.count === 1 ? undefined : (
               <span data-part="related" className="text-micro text-ink">
-                {String(request.relatedIds.length)} more from this requester
+                {String(request.requesterOpen.count - 1)} more from this
+                requester
               </span>
             )}
           </span>
@@ -558,7 +567,10 @@ function RequestActions({
   if (asking === "block") {
     return (
       <BlockQuestion
-        requestId={request.id}
+        pressed={{
+          requestId: request.id,
+          shown: { isConfirmed: request.isConfirmed, ...request.requesterOpen },
+        }}
         asks={blockAsked(request)}
         acts={{
           block,
@@ -690,11 +702,11 @@ export function QuestionInPlace({
 
 /**
  * Block and decline all's question, as the server will answer it: the
- * request and those sharing both its keys (`relatedIds`), its network
+ * request and those sharing both its keys (`requesterOpen`), its network
  * when it has one, and its address only once confirmed.
  */
 function blockAsked(request: PendingTakedownRequest): string {
-  const count = request.relatedIds.length + 1;
+  const { count } = request.requesterOpen;
   const which =
     count === 1 ? "this request" : `all ${String(count)} of these requests`;
   if (request.isConfirmed) {
@@ -711,11 +723,14 @@ function blockAsked(request: PendingTakedownRequest): string {
  * review row's own parts, placeholder words (design deltas).
  */
 function BlockQuestion({
-  requestId,
+  pressed,
   asks,
   acts,
 }: Readonly<{
-  requestId: string;
+  /**
+  The request, and what the page showed of it, which the block is held to.
+  */
+  pressed: Readonly<{ requestId: string; shown: BlockShown }>;
   /**
   What the question says the block will reach (`blockAsked`).
   */
@@ -736,7 +751,7 @@ function BlockQuestion({
     action: (values) => block({ data: values }),
     successMessage: blockedSaid,
     onSuccess: (result) => {
-      onBlocked(goneAfter(result, requestId));
+      onBlocked(goneAfter(result, pressed.requestId));
     },
   });
   return (
@@ -744,7 +759,7 @@ function BlockQuestion({
       form={form}
       dataPart="block"
       onSubmit={() => {
-        void form.submit({ requestId });
+        void form.submit(pressed);
       }}
       answer={{
         label: "Block and decline all",
