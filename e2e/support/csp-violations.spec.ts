@@ -44,15 +44,17 @@ async function violated(page: Page): Promise<void> {
 }
 
 /**
- * Serves `PROBE` at `url` under the app's policy.
+ * Serves `PROBE` at `url` under `policy`, the app's by default.
  */
-async function serveProbe(page: Page, url: string): Promise<void> {
+async function serveProbe(
+  page: Page,
+  url: string,
+  policy = contentSecurityPolicy(undefined, { nonce: NONCE }),
+): Promise<void> {
   await page.route(url, (route) =>
     route.fulfill({
       contentType: "text/html",
-      headers: {
-        [CSP_HEADER]: contentSecurityPolicy(undefined, { nonce: NONCE }),
-      },
+      headers: { [CSP_HEADER]: policy },
       body: PROBE,
     }),
   );
@@ -117,8 +119,10 @@ test.describe("on an app page", () => {
     const { page, watching, close } = await probeContext(browser, baseURL);
     // Turnstile's origin, which the app's `frame-src` admits; the frame's
     // document breaks its own policy, and the page's console carries it.
+    // Its own policy, not the app's: ours says `frame-ancestors 'none'`,
+    // and a frame under it would never load.
     const frame = "https://challenges.cloudflare.com/csp-probe";
-    await serveProbe(page, frame);
+    await serveProbe(page, frame, `script-src 'nonce-${NONCE}'`);
     await page.route("**/csp-frame", (route) =>
       route.fulfill({
         contentType: "text/html",
