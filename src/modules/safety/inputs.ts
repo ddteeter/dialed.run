@@ -32,6 +32,7 @@ import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { seenTimeSchema } from "../../lib/seen-revision";
+import { LAST_SECOND, textUpTo } from "../../lib/sized";
 
 import {
   closureRuleSchema,
@@ -131,7 +132,7 @@ export function unblockRunnerInput() {
 export function releaseHoldsInput() {
   return z.object({
     cause: z.enum(HOLD_CAUSES),
-    since: z.number().int().nonnegative(),
+    since: z.number().int().nonnegative().lte(LAST_SECOND),
   });
 }
 
@@ -150,11 +151,11 @@ export function releaseHoldsInput() {
  */
 export function shownRowSchema() {
   return z.object({
-    openedAt: z.number().int().nullable(),
+    openedAt: z.number().int().lte(LAST_SECOND).nullable(),
     source: z.enum(REVIEW_SOURCES),
     // When the server read the page, in whole seconds: an Approve counts
     // from it, and the server clamps it (`reviewResolution`).
-    readAt: z.number().int().nonnegative(),
+    readAt: z.number().int().nonnegative().lte(LAST_SECOND),
   });
 }
 
@@ -351,7 +352,7 @@ A closed account on D8: the account, and the closure the page showed, by its tim
 */
 function closedAccountInput() {
   return accountInput().extend({
-    bannedAt: z.number().int().nonnegative(),
+    bannedAt: z.number().int().nonnegative().lte(LAST_SECOND),
   });
 }
 
@@ -391,7 +392,7 @@ not fail here first. `since` is a kit page's own `createdAt`.
 export function runRemovalsInput() {
   return z.object({
     runId: rowIdSchema,
-    since: z.number().int().nonnegative().optional(),
+    since: z.number().int().nonnegative().lte(LAST_SECOND).optional(),
   });
 }
 
@@ -486,7 +487,7 @@ export function denyDomainPress() {
 export function undenyDomainInput() {
   return z.object({
     domain: z.string().trim().min(1).max(253),
-    createdAt: z.number().int().nonnegative(),
+    createdAt: z.number().int().nonnegative().lte(LAST_SECOND),
   });
 }
 
@@ -554,21 +555,25 @@ export function unblockRequesterInput() {
 }
 
 /**
+ * More than a report number takes as it is pasted, with the spaces around
+ * it: anything longer is not one.
+ */
+const REPORT_ID_TYPED_MAX = 200;
+
+/**
  * Review's "Record the NCMEC report" (C12): which quarantine, and
  * CyberTipline's id for the report when the operator has it. The field
  * is optional, so an empty one means none; bounded and plain, because it
  * is copied from NCMEC's confirmation rather than written.
  */
 export function ncmecReportInput() {
+  const ask =
+    "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.";
   return z.object({
     recordId: ulidSchema,
-    reportId: z
-      .string()
+    reportId: textUpTo(REPORT_ID_TYPED_MAX, ask)
       .trim()
-      .regex(
-        /^[\w-]{0,40}$/u,
-        "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.",
-      )
+      .regex(/^[\w-]{0,40}$/u, ask)
       .optional()
       .transform((id) => (id === "" ? undefined : id)),
     // When Review showed the record reported, or `null` for not yet
@@ -580,11 +585,16 @@ export function ncmecReportInput() {
 }
 
 /**
+A confirm link's token, in characters: 32 bytes, two hex digits each.
+*/
+const CONFIRM_TOKEN_LENGTH = 64;
+
+/**
  * A confirm link's token (design 137): 32 random bytes, hex. Anything
  * else is a link nobody sent.
  */
 function confirmTokenSchema() {
-  return z.string().regex(/^[\da-f]{64}$/u);
+  return textUpTo(CONFIRM_TOKEN_LENGTH).regex(/^[\da-f]{64}$/u);
 }
 
 export function takedownConfirmInput() {
@@ -607,14 +617,18 @@ export function takedownConfirmSearch(
 }
 
 /**
+The longest `after`: one digit, sixteen and an id's 26, with two dots.
+*/
+const AFTER_MAX = 45;
+
+/**
  * Review's search: `after`, the page its removal requests start after, as
  * the last request of the page before (`<waits>.<due_at>.<id>`, the list's
  * own `next`). Anything else is dropped, and the list starts at the top.
  */
 export function removalRequestsSearch() {
   return z.object({
-    after: z
-      .string()
+    after: textUpTo(AFTER_MAX)
       .regex(/^[01]\.\d{1,16}\.[0-9A-HJKMNP-TV-Z]{26}$/u)
       .optional()
       .catch(undefined),

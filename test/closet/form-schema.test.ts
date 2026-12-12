@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   chosenGender,
   garmentFormSchema,
+  pasteLinkSchema,
+  TYPED_MAX,
   type GarmentFormValues,
 } from "../../src/modules/closet/form-schema";
 
@@ -299,5 +301,77 @@ describe("F's product link (round 43 #93)", () => {
 
   it("takes a link typed with http and saves it on https (D-166)", () => {
     expect(linkOf(httpUrl())).toBe("https://example.com");
+  });
+});
+
+/**
+`text`, then spaces up to the most a field takes as typed.
+*/
+function typed(text: string): string {
+  return text.padEnd(TYPED_MAX, " ");
+}
+
+describe("text as it is typed", () => {
+  it("takes each field with the spaces around it, up to its typed limit", () => {
+    expect(
+      garmentFormSchema.parse({
+        ...VALID,
+        name: typed("Houdini Jacket"),
+        brand: typed("Patagonia"),
+        size: typed("M"),
+        color: typed("blue"),
+        colorHex: typed("#1f2a44"),
+        productUrl: typed("example.com/houdini"),
+      }),
+    ).toMatchObject({
+      name: "Houdini Jacket",
+      brand: "Patagonia",
+      size: "M",
+      color: "blue",
+      colorHex: "#1f2a44",
+      productUrl: "https://example.com/houdini",
+    });
+  });
+
+  it.each([
+    ["name", "Keep the name under 80 characters."],
+    ["brand", "Keep the brand under 60 characters."],
+    ["size", "Keep the size under 20 characters."],
+    ["color", "Keep the color under 30 characters."],
+    ["colorHex", "Use a six-digit hex like #1f2a44."],
+    ["productUrl", "That link is too long. Paste the shop page's address."],
+  ])(
+    "answers %s past its typed limit in the field's own words",
+    (field, message) => {
+      const result = garmentFormSchema.safeParse({
+        ...VALID,
+        [field]: `${typed("x")} `,
+      });
+      expect(
+        result.error?.issues.map((issue) => [issue.path, issue.message]),
+      ).toEqual([[[field], message]]);
+    },
+  );
+
+  it("refuses a type past the typed limit, on the type field", () => {
+    const result = garmentFormSchema.safeParse({
+      ...VALID,
+      type: `${typed("x")} `,
+    });
+    expect(
+      result.error?.issues.map((issue) => [issue.path, issue.code]),
+    ).toEqual([[["type"], "too_big"]]);
+  });
+
+  it("holds a pasted link to the same limit", () => {
+    expect(
+      pasteLinkSchema.parse({ productUrl: typed("example.com/houdini") }),
+    ).toEqual({ productUrl: "https://example.com/houdini" });
+    const result = pasteLinkSchema.safeParse({
+      productUrl: `${typed("example.com/houdini")} `,
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      "That link is too long. Paste the shop page's address.",
+    ]);
   });
 });

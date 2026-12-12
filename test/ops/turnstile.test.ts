@@ -8,6 +8,11 @@ import devVarsExample from "../../.dev.vars.example?raw";
 
 import { env } from "../../src/env";
 import {
+  ACTION_MAX,
+  ANSWER_MAX_BYTES,
+  CODE_MAX,
+  CODES_MAX,
+  HOSTNAME_MAX,
   reportIfOurs,
   turnstileSiteKey,
   verifyTurnstile,
@@ -416,6 +421,94 @@ describe("verifyTurnstile", () => {
     );
 
     expect(verdict).toMatchObject({ ok: false, reason: "malformed-answer" });
+  });
+});
+
+/**
+A good answer as text, then spaces up to `bytes`.
+*/
+function weighing(bytes: number) {
+  const text = JSON.stringify({ success: true, hostname: HOST });
+  return () => Promise.resolve(new Response(text.padEnd(bytes, " ")));
+}
+
+describe("the size of siteverify's answer", () => {
+  it("reads an answer up to its limit, and takes one past it as no answer", async () => {
+    await expect(
+      verifyTurnstile(
+        SECRET,
+        attempt("tok", undefined),
+        weighing(ANSWER_MAX_BYTES),
+      ),
+    ).resolves.toStrictEqual({ ok: true });
+    await expect(
+      verifyTurnstile(
+        SECRET,
+        attempt("tok", undefined),
+        weighing(ANSWER_MAX_BYTES + 1),
+      ),
+    ).resolves.toStrictEqual({ ok: false, reason: "unreachable", codes: [] });
+  });
+
+  it("carries as many codes as it reads, each as long as it reads", async () => {
+    const codes = Array.from({ length: CODES_MAX }, () => "c".repeat(CODE_MAX));
+    await expect(
+      verifyTurnstile(
+        SECRET,
+        attempt("tok", undefined),
+        answering({ success: false, "error-codes": codes }),
+      ),
+    ).resolves.toStrictEqual({ ok: false, reason: "rejected", codes });
+  });
+
+  it.each([
+    [
+      "one code more",
+      {
+        success: false,
+        "error-codes": Array.from({ length: CODES_MAX + 1 }, () => "c"),
+      },
+    ],
+    [
+      "a code one character longer",
+      { success: false, "error-codes": ["c".repeat(CODE_MAX + 1)] },
+    ],
+    [
+      "a site named in more than a host's length",
+      { success: true, hostname: "h".repeat(HOSTNAME_MAX + 1) },
+    ],
+    [
+      "an action one character longer",
+      { success: true, action: "a".repeat(ACTION_MAX + 1) },
+    ],
+  ])("refuses an answer with %s as malformed", async (_what, body) => {
+    await expect(
+      verifyTurnstile(
+        SECRET,
+        {
+          ...attempt("tok", undefined),
+          hostname: "h".repeat(HOSTNAME_MAX + 1),
+        },
+        answering(body),
+      ),
+    ).resolves.toStrictEqual({
+      ok: false,
+      reason: "malformed-answer",
+      codes: [],
+    });
+  });
+
+  it("takes a site and an action as long as each may be", async () => {
+    const hostname = "h".repeat(HOSTNAME_MAX);
+    const action = "a".repeat(ACTION_MAX);
+    const fetchImpl = answering({ success: true, hostname, action });
+    await expect(
+      verifyTurnstile(
+        SECRET,
+        { ...attempt("tok", undefined), hostname },
+        fetchImpl,
+      ),
+    ).resolves.toStrictEqual({ ok: true });
   });
 });
 

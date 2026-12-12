@@ -17,6 +17,7 @@ import {
   writableAudienceSchema,
 } from "../../lib/contracts";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
+import { celsius, LAST_SECOND } from "../../lib/sized";
 import { allowedPhotoTypes } from "../../lib/photo-constraints";
 import { seenRevisionSchema } from "../../lib/seen-revision";
 
@@ -140,18 +141,18 @@ export const judgeBacklogKitInput = z.object({
 });
 
 export const bandCountsInput = z.object({
-  bandFloorC: z.number(),
+  bandFloorC: celsius(),
   excludeEntryId: ulidSchema.optional(),
 });
 
 export const bandSignalsInput = z.object({
-  bandFloorC: z.number(),
+  bandFloorC: celsius(),
   entryId: ulidSchema,
 });
 
 export const itemBandStatInput = z.object({
   itemId: ulidSchema,
-  bandFloorC: z.number(),
+  bandFloorC: celsius(),
 });
 
 export const entryIdInput = z.object({ entryId: ulidSchema });
@@ -195,7 +196,9 @@ export const usefulInput = entryIdInput.extend({ useful: z.boolean() });
 export const userIdInput = z.object({ userId: ulidSchema });
 
 export const feedInput = z.object({
-  cursor: z.object({ createdAt: z.number().int(), id: rowIdSchema }).optional(),
+  cursor: z
+    .object({ createdAt: z.number().int().lte(LAST_SECOND), id: rowIdSchema })
+    .optional(),
 });
 
 export const searchInput = z.object({ prefix: z.string().max(60) });
