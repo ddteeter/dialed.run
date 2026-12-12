@@ -122,10 +122,6 @@ export const disconnectStravaInput = z.object({
  */
 const CALLBACK_VALUE_MAX = 1024;
 
-function callbackValue() {
-  return textUpTo(CALLBACK_VALUE_MAX).optional();
-}
-
 /**
  * The callback's *search params*, which are looser than the input above on
  * purpose.
@@ -138,9 +134,9 @@ function callbackValue() {
  * too: a value longer than any of Strava's is refused by both.
  */
 export const stravaCallbackSearch = z.object({
-  code: callbackValue(),
-  state: callbackValue(),
-  error: callbackValue(),
+  code: textUpTo(CALLBACK_VALUE_MAX).optional(),
+  state: textUpTo(CALLBACK_VALUE_MAX).optional(),
+  error: textUpTo(CALLBACK_VALUE_MAX).optional(),
 });
 
 export const stravaCallbackInput = z.object({

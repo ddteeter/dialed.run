@@ -24,13 +24,14 @@ export interface ReminderQueueProducer {
  */
 const deauthorizedSchema = z.union([z.literal("false"), z.literal(false)]);
 
-// Each id is held to what a number holds exactly, so the text queued for
-// it is the id Strava sent.
+// Each id is a whole, positive number no larger than a number holds
+// exactly, so the text queued for it is the id Strava sent and names one
+// athlete or activity.
 const webhookEventSchema = z.object({
   object_type: z.enum(["activity", "athlete"]),
-  object_id: z.number().lte(PROVIDER_ID_MAX),
+  object_id: z.number().int().positive().lte(PROVIDER_ID_MAX),
   aspect_type: z.enum(["create", "update", "delete"]),
-  owner_id: z.number().lte(PROVIDER_ID_MAX),
+  owner_id: z.number().int().positive().lte(PROVIDER_ID_MAX),
   subscription_id: z.number().lte(PROVIDER_ID_MAX),
   // Whole seconds, as the queue's job schema and the dedupe table take it.
   event_time: z.number().int().lte(LAST_SECOND),
