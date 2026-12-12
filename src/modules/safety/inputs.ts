@@ -284,6 +284,18 @@ export function counterNoticeInputFor(hiddenAt: number) {
 }
 
 /**
+ * A Desk field the operator must fill: trimmed, at least a character, at
+ * most 500. The empty-field copy is the form's own.
+ */
+function requiredDeskNote(whenEmpty: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, whenEmpty)
+    .max(500, "Keep it under 500 characters.");
+}
+
+/**
  * A copyright takedown from the Desk (SAF-6): a named photo or entry, and
  * the notice it answers — kept on the audit row, "who, what and why".
  */
@@ -293,11 +305,18 @@ export function takedownInput() {
       error: "Pick a photo or an entry.",
     }),
     subjectId: ulidSchema,
-    notice: z
-      .string()
-      .trim()
-      .min(1, "Say who sent the notice and its reference.")
-      .max(500, "Keep it under 500 characters."),
+    notice: requiredDeskNote("Say who sent the notice and its reference."),
+  });
+}
+
+/**
+ * The takedown as its press sends it (law 8b): the form's fields and the
+ * form's key, which names the action the press records. A repeat of the
+ * press finds that record and takes nothing down again.
+ */
+export function takedownPress() {
+  return takedownInput().extend({
+    idempotencyKey: ulidSchema,
   });
 }
 
@@ -394,11 +413,9 @@ export function banUserInput() {
      * does to a person and the notice quotes this back to them, so "no
      * reason given" is not an acceptable state for it to be in.
      */
-    reason: z
-      .string()
-      .trim()
-      .min(1, "Say why — the ban notice quotes this back to them.")
-      .max(500, "Keep it under 500 characters."),
+    reason: requiredDeskNote(
+      "Say why — the ban notice quotes this back to them.",
+    ),
     /**
      * The rule it breaks, which the notice names (C8, D-145), or suspected
      * CSAM, whose notice names none.
@@ -445,11 +462,7 @@ export function denyDomainInput() {
      * Required (owner, 2026-11-29): an undeny reads it first, and it is the
      * only record of why the domain was denied.
      */
-    reason: z
-      .string()
-      .trim()
-      .min(1, "Say why.")
-      .max(500, "Keep it under 500 characters."),
+    reason: requiredDeskNote("Say why."),
   });
 }
 

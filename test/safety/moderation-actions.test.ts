@@ -53,7 +53,6 @@ import { forceRename, usernameOf } from "../../src/modules/account/handles";
 import { ACCOUNTS_PAGE } from "../../src/modules/account/access/accounts";
 import { claimUsername } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
-import { takedownInput } from "../../src/modules/safety";
 import { openSubject } from "../../src/modules/safety/review";
 import {
   isCopyrightTakedown,
@@ -90,6 +89,8 @@ import {
   runnersFilterInput,
   unbanUserInput,
   deletionLinkInput,
+  takedownInput,
+  takedownPress,
 } from "../../src/modules/safety/inputs";
 
 import { moderationActionInsertWhere } from "../../src/modules/safety/rules/moderation-actions";
@@ -1171,6 +1172,30 @@ describe("takedown (SAF-6)", () => {
         notice: "x".repeat(501),
       }).error?.issues[0]?.message,
     ).toBe("Keep it under 500 characters.");
+  });
+
+  it("parses a press as the form and its key, a ULID (law 8b)", () => {
+    const form = {
+      subjectType: "photo",
+      subjectId: newUlid(),
+      notice: "Acme, ref 114",
+    };
+    const idempotencyKey = newUlid();
+
+    expect(takedownPress().parse({ ...form, idempotencyKey })).toStrictEqual({
+      ...form,
+      idempotencyKey,
+    });
+    expect(takedownPress().safeParse(form).success).toBe(false);
+    expect(
+      takedownPress().safeParse({ ...form, idempotencyKey: "a-key" }).error
+        ?.issues[0]?.message,
+    ).toBe("not a ULID");
+    // The form's own rules still hold.
+    expect(
+      takedownPress().safeParse({ ...form, notice: " ", idempotencyKey }).error
+        ?.issues[0]?.message,
+    ).toBe("Say who sent the notice and its reference.");
   });
 });
 

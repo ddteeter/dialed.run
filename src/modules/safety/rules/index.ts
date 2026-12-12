@@ -33,6 +33,7 @@ export {
 export { subjectCacheTagsOf } from "./kit-cache-tags";
 export { kitPiecesSelect } from "./kit-pieces";
 export {
+  isRecordedAs,
   moderationActionInsert,
   moderationActionInsertWhere,
   wasModerated,

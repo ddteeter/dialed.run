@@ -7,6 +7,7 @@ import {
   useFormSubmit,
   DeskForm,
   PickOne,
+  useIdempotencyKey,
 } from "../../../../ui";
 import { takedownInput } from "../../inputs";
 
@@ -15,7 +16,12 @@ type Subject = "entry" | "photo";
 type Outcome = "removed" | "already_removed" | "not_found";
 
 type TakeDown = (input: {
-  data: { subjectType: Subject; subjectId: string; notice: string };
+  data: {
+    subjectType: Subject;
+    subjectId: string;
+    notice: string;
+    idempotencyKey: string;
+  };
 }) => Promise<{ outcome: Outcome }>;
 
 const SUBJECT_LABELS: Readonly<Record<Subject, string>> = {
@@ -52,12 +58,24 @@ export function Takedown({
   const [subjectId, setSubjectId] = useState("");
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState("");
+  // One key for every try of a takedown, and a fresh one once the Desk
+  // has answered or the form is edited (law 8b): the key names the action
+  // the press records, so an edited form sent under the first press's key
+  // would be refused as that press.
+  const { idempotencyKey, rotate } = useIdempotencyKey();
+  const edited =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      rotate();
+    };
   const form = useFormSubmit({
     carry: "page",
     schema: takedownInput(),
-    action: (values) => takeDown({ data: values }),
+    action: (values) => takeDown({ data: { ...values, idempotencyKey } }),
     onSuccess: ({ outcome }) => {
       setSaid(takedownMessage(outcome));
+      rotate();
     },
     successMessage: "Takedown sent.",
     labels: {
@@ -91,7 +109,7 @@ export function Takedown({
           optionLabels={SUBJECT_LABELS}
           schema={takedownInput().shape.subjectType}
           value={subjectType}
-          onChange={setSubjectType}
+          onChange={edited(setSubjectType)}
           field={form.field}
           error={form.fieldErrors.subjectType}
         />
@@ -99,7 +117,7 @@ export function Takedown({
           name="subjectId"
           label="Its id"
           value={subjectId}
-          onChange={setSubjectId}
+          onChange={edited(setSubjectId)}
           field={form.field}
           error={form.fieldErrors.subjectId}
           autoComplete="off"
@@ -108,7 +126,7 @@ export function Takedown({
           name="notice"
           label="The notice"
           value={notice}
-          onChange={setNotice}
+          onChange={edited(setNotice)}
           field={form.field}
           error={form.fieldErrors.notice}
           hint="Who sent it, and its reference."

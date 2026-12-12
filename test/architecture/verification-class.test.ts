@@ -684,7 +684,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       ],
     ],
   },
-  "feed/functions.ts takedownAction": { claim: "D-247" },
+  "feed/functions.ts takedownAction": {
+    key: "takedownPress",
+    unseen: "D-247",
+  },
   "feed/functions.ts caseOverDeleteAction": { claim: "D-246" },
   "feed/functions.ts decideRemovalRequestAction": "claim",
   // ---- notifications

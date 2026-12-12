@@ -80,6 +80,44 @@ export function moderationActionInsertWhere(
 }
 
 /**
+ * Whether the action on record under `id` is this one: the same action on
+ * the same subject, for the same reason. `undefined` when no action has
+ * that id. For a press that draws its action's id (law 8b): a repeat of
+ * it finds the record it made, and an id that made another does not pass
+ * for it.
+ */
+export async function isRecordedAs(
+  db: Db,
+  id: string,
+  record: Pick<
+    ModerationRecord,
+    "action" | "subjectType" | "subjectId" | "reason"
+  >,
+): Promise<boolean | undefined> {
+  const named = eq(moderationActions.id, id);
+  const isOnRecord = await hasRowWhere(
+    db,
+    moderationActions,
+    moderationActions.id,
+    named,
+  );
+  return isOnRecord
+    ? hasRowWhere(
+        db,
+        moderationActions,
+        moderationActions.id,
+        and(
+          named,
+          eq(moderationActions.action, record.action),
+          eq(moderationActions.subjectType, record.subjectType),
+          eq(moderationActions.subjectId, record.subjectId),
+          eq(moderationActions.reason, record.reason),
+        ),
+      )
+    : undefined;
+}
+
+/**
  * Whether the Desk has already acted on this subject — so a second
  * takedown of something already gone answers "already removed" rather
  * than "not found" (`moderation_actions_subject`).

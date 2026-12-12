@@ -65,6 +65,7 @@ import {
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { emailDebt } from "../../email";
 import { notificationInsert } from "../../notifications";
 import { oweOutbox } from "../../ops/outbox";
@@ -80,6 +81,7 @@ import {
   type ResolveOutcome,
 } from "../../safety/review";
 import {
+  isRecordedAs,
   moderationActionInsert,
   isCopyrightTakedown,
   removalNotice,
@@ -152,11 +154,18 @@ export interface ModerateInput {
    * `refused` says whether an error is that failure.
    */
   heldTo?: HeldTo | undefined;
+  /**
+   * The audit row's id, when the press drew it: a form's key (law 8b), so
+   * a repeat of the press finds the record it made and takes nothing down
+   * again. Minted here otherwise.
+   */
+  actionId?: string | undefined;
 }
 
 /**
- * `already_removed`: the subject is gone and the Desk took it down before —
- * a repeat, answered without writing anything.
+ * `already_removed`: the subject is gone and the Desk took it down before,
+ * or this press's own take-down is on record (`wasAnswered`) — a repeat,
+ * answered without writing anything.
  */
 export type ModerateOutcome = "removed" | "already_removed" | "not_found";
 
@@ -497,6 +506,7 @@ export async function moderateContent(
   report: Report = captureException,
   purge: PurgeTags = purgePublicPages,
 ): Promise<ModerateOutcome> {
+  if (await wasAnswered(db, input)) return "already_removed";
   const target = await targetOf(db, input.subjectType, input.subjectId);
   if (target === undefined) {
     return (await wasModerated(db, input.subjectType, input.subjectId))
@@ -509,6 +519,36 @@ export async function moderateContent(
   );
   purgeTakenDown(target, purge);
   return outcome;
+}
+
+/**
+ * Whether a press that drew its action's id was answered before (law 8b):
+ * that action is on record, as this take-down. A repeat is answered from
+ * it even after what it took down is back, so a late copy of a takedown
+ * whose case was restored opens no second case. Refused when the id
+ * recorded something else: the form that sent it is behind.
+ */
+async function wasAnswered(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+): Promise<boolean> {
+  if (input.actionId === undefined) return false;
+  const isSame = await isRecordedAs(db, input.actionId, {
+    action: input.action,
+    subjectType: input.subjectType,
+    subjectId: input.subjectId,
+    reason: recordedReason(input),
+  });
+  if (isSame === false) throw changedSinceLoaded();
+  return isSame === true;
+}
+
+/**
+ * The audit row's reason: the rule's statement, then a takedown's notice.
+ */
+function recordedReason(input: ModerateInput): string {
+  const words = removalStatements[input.reason];
+  return input.notice === undefined ? words : `${words} — ${input.notice}`;
 }
 
 /**
@@ -549,13 +589,12 @@ async function landTakeDown(
   report: Report,
   whenHeld: (error: unknown) => Promise<ModerateOutcome>,
 ): Promise<ModerateOutcome> {
-  const actionId = newUlid();
+  const actionId = input.actionId ?? newUlid();
   const kept =
     input.action === "quarantine"
       ? await preservation(db, target, input, actionId)
       : undefined;
   const told = await noticesOf(db, input, target, report);
-  const words = removalStatements[input.reason];
   const audit = moderationActionInsert(db, {
     id: actionId,
     actorId: input.actorId,
@@ -563,7 +602,7 @@ async function landTakeDown(
     subjectType: input.subjectType,
     subjectId: input.subjectId,
     subjectOwnerId: target.ownerId,
-    reason: input.notice === undefined ? words : `${words} — ${input.notice}`,
+    reason: recordedReason(input),
     preservedKey: kept?.preservedKey,
     // Read before the delete, in `targetOf`: once the batch lands the
     // entry is gone, and this is how its author's run still finds it.
@@ -597,6 +636,9 @@ async function landTakeDown(
     if (!landed.ok) return "already_removed";
   } catch (error: unknown) {
     if (isHeldRefusal(error)) return whenHeld(error);
+    // A copy of the press landed between this one's read and its batch,
+    // which the id they share then refused.
+    if (await wasAnswered(db, input)) return "already_removed";
     await passedOn(
       db,
       error,

@@ -13,7 +13,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import {
   DeskRunners,
@@ -1792,6 +1792,47 @@ describe("while an action is in flight", () => {
   });
 });
 
+type TakeDown = Parameters<typeof Takedown>[0]["takeDown"];
+
+const ULID = /^[\dA-HJKMNP-TV-Z]{26}$/u;
+
+/**
+Fills the form in for a photo, and presses Take it down.
+*/
+async function pressTakedown(user: ReturnType<typeof userEvent.setup>) {
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: /What it is/ }),
+    "A photo",
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: /Its id/ }),
+    "01HZZZZZZZZZZZZZZZZZZZZZZZ",
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: /The notice/ }),
+    "Acme, ref 114",
+  );
+  await user.click(screen.getByRole("button", { name: "Take it down" }));
+}
+
+/**
+The key each press sent.
+*/
+function keysSentBy(takeDown: Mock<TakeDown>): string[] {
+  return takeDown.mock.calls.map(([{ data }]) => data.idempotencyKey);
+}
+
+/**
+What each press sent, apart from the form's key.
+*/
+function sentBy(takeDown: Mock<TakeDown>) {
+  return takeDown.mock.calls.map(([{ data }]) => ({
+    subjectType: data.subjectType,
+    subjectId: data.subjectId,
+    notice: data.notice,
+  }));
+}
+
 describe("Takedown (SAF-6)", () => {
   it("heads its section with a kicker, like its siblings on Review (G-15)", () => {
     render(<Takedown takeDown={vi.fn()} />);
@@ -1816,8 +1857,6 @@ describe("Takedown (SAF-6)", () => {
     expect(picker.value).toBe("");
   });
 
-  type TakeDown = Parameters<typeof Takedown>[0]["takeDown"];
-
   it("takes a named photo down against its notice, and says so", async () => {
     const user = userEvent.setup();
     const takeDown = vi
@@ -1839,13 +1878,13 @@ describe("Takedown (SAF-6)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Take it down" }));
 
-    expect(takeDown).toHaveBeenCalledWith({
-      data: {
+    expect(sentBy(takeDown)).toStrictEqual([
+      {
         subjectType: "photo",
         subjectId: "01HZZZZZZZZZZZZZZZZZZZZZZZ",
         notice: "Acme, ref 114",
       },
-    });
+    ]);
     expect(
       await screen.findByText(takedownMessage("removed")),
     ).toBeInTheDocument();
@@ -1893,13 +1932,109 @@ describe("Takedown (SAF-6)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Take it down" }));
 
-    expect(takeDown).toHaveBeenCalledWith({
-      data: {
+    expect(sentBy(takeDown)).toStrictEqual([
+      {
         subjectType: "entry",
         subjectId: "01HZZZZZZZZZZZZZZZZZZZZZZZ",
         notice: "Acme, ref 114",
       },
+    ]);
+  });
+
+  it("resends a takedown under the key it was first sent with (law 8b)", async () => {
+    const user = userEvent.setup();
+    const takeDown = vi
+      .fn<TakeDown>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ outcome: "already_removed" });
+    render(<Takedown takeDown={takeDown} />);
+    await pressTakedown(user);
+
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByText(takedownMessage("already_removed")),
+    ).toBeInTheDocument();
+    // A retry is the same press: the first may have landed with its
+    // answer lost, and its key is how the Desk knows.
+    const [first, again] = keysSentBy(takeDown);
+    expect(first).toMatch(ULID);
+    expect(again).toBe(first);
+  });
+
+  it.each([
+    [
+      "what it is",
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.selectOptions(
+          screen.getByRole("combobox", { name: /What it is/ }),
+          "A whole entry",
+        );
+      },
+    ],
+    [
+      "its id",
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        const id = screen.getByRole("textbox", { name: /Its id/ });
+        await user.clear(id);
+        await user.type(id, "01HYYYYYYYYYYYYYYYYYYYYYYY");
+      },
+    ],
+    [
+      "the notice",
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(
+          screen.getByRole("textbox", { name: /The notice/ }),
+          ", second copy",
+        );
+      },
+    ],
+  ])(
+    "sends a fresh key once %s is edited after a failure, so the edit is its own press",
+    async (_field, edit) => {
+      const user = userEvent.setup();
+      const takeDown = vi
+        .fn<TakeDown>()
+        .mockRejectedValueOnce(new Error("down"))
+        .mockResolvedValueOnce({ outcome: "removed" });
+      render(<Takedown takeDown={takeDown} />);
+      await pressTakedown(user);
+      // The failure moves focus to Try again; an edit begun before it has
+      // would be typed there.
+      const again = await screen.findByRole("button", { name: "Try again" });
+      await waitFor(() => {
+        expect(again).toHaveFocus();
+      });
+
+      await edit(user);
+      await user.click(screen.getByRole("button", { name: "Take it down" }));
+
+      await waitFor(() => {
+        expect(takeDown).toHaveBeenCalledTimes(2);
+      });
+      const [first, second] = keysSentBy(takeDown);
+      expect(second).toMatch(ULID);
+      expect(second).not.toBe(first);
+    },
+  );
+
+  it("sends a fresh key once the Desk has answered, so the next takedown is its own", async () => {
+    const user = userEvent.setup();
+    const takeDown = vi
+      .fn<TakeDown>()
+      .mockResolvedValue({ outcome: "removed" });
+    render(<Takedown takeDown={takeDown} />);
+    await pressTakedown(user);
+    await screen.findByText(takedownMessage("removed"));
+
+    await user.click(screen.getByRole("button", { name: "Take it down" }));
+
+    await waitFor(() => {
+      expect(takeDown).toHaveBeenCalledTimes(2);
     });
+    const [first, second] = keysSentBy(takeDown);
+    expect(second).toMatch(ULID);
+    expect(second).not.toBe(first);
   });
 
   it("refuses an empty form with the schema's sentences, labelled by field", async () => {
