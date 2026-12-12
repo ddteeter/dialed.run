@@ -120,9 +120,17 @@ test("the smoke account logs in and sees its closet", async ({ page }) => {
 test("the sign-up page draws the real Turnstile widget, or warns", async ({
   page,
 }) => {
-  // Read-only: the page is opened, never submitted.
-  await page.goto("/auth/signup");
+  // Read-only: the page is opened, never submitted. `commit`, not `load`:
+  // a Turnstile request that stalls would hold `load` past the test's
+  // timeout, and the frame wait below is what bounds Cloudflare.
+  const response = await page.goto("/auth/signup", { waitUntil: "commit" });
+  expect(response?.status()).toBe(200);
   await hydrated(page);
+  // The sign-up page itself, not an error page that hydrates the same way:
+  // only a working page earns the warning below instead of a failure.
+  await expect(
+    page.getByRole("heading", { name: "Create account" }),
+  ).toBeVisible();
 
   // A policy that refused Cloudflare's script or frame raises a violation,
   // and the fixture fails the smoke on it. A frame that never comes with no

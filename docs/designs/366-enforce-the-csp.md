@@ -75,11 +75,14 @@ policy now enforces those same directives. It goes, and so does its line in
 loads the real widget. Its origin is already in `script-src` and `frame-src`, as
 Cloudflare's docs ask. PR 2 adds a step to the production smoke spec
 (`e2e/smoke/production.smoke.ts`) that opens `/auth/signup` on the uploaded
-version and puts the smoke spec under the fixture. A violation fails the smoke
-and rolls the deploy back; a widget frame that never comes, with no violation,
-writes a warning on the smoke job and leaves the deploy alone (owner, 2026-12-11
-on #362). Sign-in by Google or Strava leaves by redirect (`form-action`). Both
-are listed in the PR as watch items, not blockers.
+version and puts the smoke spec under the fixture. A violation, or a sign-up
+page that is not a 200 with its heading, fails the smoke and rolls the deploy
+back; a widget frame that never comes, with no violation, writes a warning on
+the smoke job and leaves the deploy alone (owner, 2026-12-11 on #362). The
+fixture judges a console line by the document it names, so Turnstile's frame
+answers to its own policy, not ours. Sign-in by Google or Strava leaves by
+redirect (`form-action`). Both are listed in the PR as watch items, not
+blockers.
 
 **Dependency hygiene.** In `package.json` `overrides`, minimatch goes from
 11.0.11 to 11.0.12 and ws from 8.23.1 to 8.23.2. `docs/dependencies.md`

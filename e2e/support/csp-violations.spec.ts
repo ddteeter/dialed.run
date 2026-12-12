@@ -109,6 +109,32 @@ test.describe("on an app page", () => {
     expect(watching.seen()).toStrictEqual([]);
     await close();
   });
+
+  test("leaves a frame on another origin to its own policy", async ({
+    browser,
+    baseURL,
+  }) => {
+    const { page, watching, close } = await probeContext(browser, baseURL);
+    // Turnstile's origin, which the app's `frame-src` admits; the frame's
+    // document breaks its own policy, and the page's console carries it.
+    const frame = "https://challenges.cloudflare.com/csp-probe";
+    await serveProbe(page, frame);
+    await page.route("**/csp-frame", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        headers: { [CSP_HEADER]: contentSecurityPolicy(undefined) },
+        body: `<!doctype html><html lang="en"><title>frame</title><iframe src="${frame}"></iframe></html>`,
+      }),
+    );
+    await page.goto("/csp-frame");
+    await expect(
+      page.frameLocator("iframe").locator("html[data-violated='yes']"),
+    ).toBeAttached();
+    await nextTask(page);
+
+    expect(watching.seen()).toStrictEqual([]);
+    await close();
+  });
 });
 
 test.describe("in a test that enforces", () => {

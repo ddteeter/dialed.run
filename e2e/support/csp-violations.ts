@@ -84,6 +84,18 @@ function listenForViolations(binding: string): void {
 /**
  * Whether `url` is a page of the app at `origin`.
  */
+/**
+ * The document a console line came from. A page's console carries its
+ * frames' lines too, so the page's own URL would make a frame on another
+ * origin (Turnstile's challenge) answer to ours; the line's location names
+ * the frame's document. WebKit leaves some locations blank, and those fall
+ * back to the page.
+ */
+function documentOf(message: ConsoleMessage): string {
+  const { url } = message.location();
+  return url === "" ? (message.page()?.url() ?? "") : url;
+}
+
 function isAppPage(url: string, origin: string): boolean {
   return URL.canParse(url) && new URL(url).origin === origin;
 }
@@ -151,7 +163,7 @@ export async function watchViolations(
   });
   await context.addInitScript(listenForViolations, BINDING);
   const onConsole = (message: ConsoleMessage): void => {
-    const url = message.page()?.url() ?? "";
+    const url = documentOf(message);
     if (isPolicyLine(message) && isAppPage(url, origin)) {
       lines.push(`${new URL(url).pathname} · ${message.text()}`);
     }

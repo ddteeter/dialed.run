@@ -11,11 +11,11 @@ the friends stage's reports (owner, 2026-11-18 on #849, and 2026-12-10).
   A violation in production is blocked and still reported to `/api/csp-report`,
   so `SENTRY_DSN` must be set to see one. The suite stubs Turnstile (#1501), so
   the deploy's production smoke test opens `/auth/signup` on the uploaded
-  version. A violation fails it and rolls the deploy back; a Turnstile frame
-  that never comes, with no violation, writes a warning on the smoke job (owner,
-  2026-12-11 on #362), so read the run's warnings after each deploy. Nothing
-  automated reaches the Google and Strava sign-in redirects (`form-action`), so
-  read Sentry's CSP reports after the first deploy that carries the flip, and
-  again before the public gate. A report there is a page that broke for someone:
-  fix the policy or the page, never by adding `'unsafe-inline'` or
-  `'unsafe-eval'`.
+  version. A violation, or a sign-up page that is not a 200 with its heading,
+  fails it and rolls the deploy back; a Turnstile frame that never comes, with
+  no violation, writes a warning on the smoke job (owner, 2026-12-11 on #362),
+  so read the run's warnings after each deploy. Nothing automated reaches the
+  Google and Strava sign-in redirects (`form-action`), so read Sentry's CSP
+  reports after the first deploy that carries the flip, and again before the
+  public gate. A report there is a page that broke for someone: fix the policy
+  or the page, never by adding `'unsafe-inline'` or `'unsafe-eval'`.
