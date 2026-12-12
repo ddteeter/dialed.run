@@ -14,7 +14,10 @@ import {
   RATE_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
-import { answeredRequestDeletes } from "../../src/modules/account/access/answered-requests";
+import {
+  answeredRequestDeletes,
+  forgetAnsweredRequests,
+} from "../../src/modules/account/access/answered-requests";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
 import { sweepRateLimits } from "../../src/modules/ops/limits";
 import { forgetMaker } from "../../src/modules/products";
@@ -23,7 +26,9 @@ import { purgePublicPages } from "../../src/modules/ops/public-web";
 import {
   actionKeepers,
   moderationRecordDeletes,
+  sweepModerationRecords,
 } from "../../src/modules/safety/reports/retention";
+import { purgeExpiredQuarantine } from "../../src/modules/safety/takedowns/quarantine";
 import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
 
 /**
@@ -172,51 +177,115 @@ const NAMED_OTHERWISE = new Set([
 ]);
 
 /**
+A function that ends a row: a sweep, a purge.
+*/
+type Ender = (...arguments_: never[]) => unknown;
+
+/**
+ * Why a column is left as it is, in a form the fifth test checks. `cites`
+ * is a decision (`D-70`), an issue (`#1055`), or a file and a name its
+ * text has (`src/…/purge.ts#forgetRedeemedLabel`). A row that is ended
+ * elsewhere names what ends it; where that is a sweep whose deletes are
+ * listed (`SWEEPS`), it must delete from the column's table.
+ */
+type Exemption = { readonly cites: string; readonly why: string } & (
+  | { readonly class: "not personal" | "kept on purpose" }
+  | { readonly class: "ended elsewhere"; readonly endedBy: Ender }
+);
+
+/**
+A record the 3-year sweep deletes, with its row (D-131).
+*/
+const SWEPT_AT_3_YEARS = {
+  class: "ended elsewhere",
+  cites: "D-131",
+  endedBy: sweepModerationRecords,
+} as const;
+
+const OPERATOR_ACTED =
+  "the Desk's record of which operator acted; kept while #1055 is open";
+
+/**
  * What still names the runner after their purge, and why. Exactly these
  * (the second test): a leftover missing here is a column the purge does
  * not reach, and one here the purge cleared is an exemption to delete.
  */
-const EXEMPT: Readonly<Record<string, string>> = {
-  "username_history.user_id":
-    "the handle is never released (D-56, D-72): given up to a runner who will never exist again",
-  "invite_redemptions.user_id":
-    "the invite's use stays spent; its address is replaced (2b-1)",
-  "reports.subject_id":
-    "reports about the runner's profile are kept (SAF-3); the reports they filed are rewritten",
-  "review_queue.subject_id":
-    "a review of their profile is settled as removed by its runner, and kept (SAF-3)",
-  "review_audit.subject_id":
-    "the Desk's record of a review of their profile, kept with it (SAF-3)",
-  "moderation_actions.subject_id":
-    "moderation actions outlive the account as evidence (D-70)",
-  "moderation_actions.subject_owner_id":
-    "moderation actions outlive the account as evidence (D-70)",
-  "quarantined_content.uploader_id":
-    "quarantined content is preserved for a year (D-70)",
+const EXEMPT: Readonly<Record<string, Exemption>> = {
+  "username_history.user_id": {
+    class: "kept on purpose",
+    cites: "D-56",
+    why: "the handle is never released (D-56, D-72): given up to a runner who will never exist again",
+  },
+  "invite_redemptions.user_id": {
+    class: "kept on purpose",
+    cites: "src/modules/account/purge/purge.ts#forgetRedeemedLabel",
+    why: "the invite's use stays spent; its address is replaced (2b-1)",
+  },
+  "reports.subject_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "reports about the runner's profile are kept (SAF-3); the reports they filed are rewritten",
+  },
+  "review_queue.subject_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "a review of their profile is settled as removed by its runner, and kept (SAF-3)",
+  },
+  "review_audit.subject_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "the Desk's record of a review of their profile, kept with it (SAF-3)",
+  },
+  "moderation_actions.subject_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "moderation actions outlive the account as evidence (D-70)",
+  },
+  "moderation_actions.subject_owner_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "moderation actions outlive the account as evidence (D-70)",
+  },
+  "quarantined_content.uploader_id": {
+    class: "ended elsewhere",
+    cites: "D-70",
+    endedBy: purgeExpiredQuarantine,
+    why: "quarantined content is preserved for a year (D-70)",
+  },
+  // An operator's id on a record the 3-year sweep deletes.
   ...Object.fromEntries(
     [
       "moderation_actions.actor_id",
       "review_audit.actor_id",
       "review_queue.resolved_by",
       "takedown_requests.resolved_by",
-      "product_corrections.decided_by",
-      "domain_denylist.added_by",
-      "invite_codes.created_by",
       "takedown_blocks.created_by",
       "copyright_holds.counter_notice_by",
       "copyright_holds.court_action_by",
       "copyright_holds.case_closed_by",
+    ].map((column) => [column, { ...SWEPT_AT_3_YEARS, why: OPERATOR_ACTED }]),
+  ),
+  // And on one nothing deletes.
+  ...Object.fromEntries(
+    [
+      "product_corrections.decided_by",
+      "domain_denylist.added_by",
+      "invite_codes.created_by",
     ].map((column) => [
       column,
-      "the Desk's record of which operator acted; kept while #1055 is open",
+      { class: "kept on purpose", cites: "#1055", why: OPERATOR_ACTED },
     ]),
   ),
-  "copyright_holds.owner_id":
-    "a settled hold is the record of a notice and its answer; kept while #1055 is open",
-  "brand_domains.added_by":
-    "names the list a brand's domain came from (`seed`), never a runner: nothing adds a row at run time (design 364)",
-  "notifications.link_id":
-    "a follow's row on another bell is found through `follow_notices`, which a row seeded alone has none of; purge.test.ts's 'the follow rows on others' bells' proves it",
+  "copyright_holds.owner_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "a settled hold is the record of a notice and its answer; kept while #1055 is open",
+  },
+  "brand_domains.added_by": {
+    class: "not personal",
+    cites: "D-237",
+    why: "names the list a brand's domain came from (`seed`), never a runner: the lists grow only by PR, so nothing adds a row at run time",
+  },
+  "notifications.link_id": {
+    class: "ended elsewhere",
+    cites: "test/account/purge.test.ts#the follow rows on others' bells",
+    endedBy: purgeAccount,
+    why: "a follow's row on another bell is found through `follow_notices`, which a row seeded alone has none of",
+  },
 };
 
 /**
@@ -365,28 +434,114 @@ async function stillNaming(runner: string): Promise<string[]> {
 }
 
 /**
- * The sweeps that delete records on a clock, each as the statements it
- * runs and the columns its own keep-list reads: a row one of those
- * columns names is not deleted while it does.
+ * The sweeps that delete records on a clock, each as the function that
+ * runs it, the statements it runs, and the columns its own keep-list
+ * reads: a row one of those columns names is not deleted while it does.
  */
 const SWEEPS = [
-  { deletes: moderationRecordDeletes(core, 0), keepers: actionKeepers() },
-  { deletes: answeredRequestDeletes(core, 0), keepers: [] },
+  {
+    run: sweepModerationRecords,
+    deletes: moderationRecordDeletes(core, 0),
+    keepers: actionKeepers(),
+  },
+  {
+    run: forgetAnsweredRequests,
+    deletes: answeredRequestDeletes(core, 0),
+    keepers: [],
+  },
 ] as const;
+
+/**
+ * What ends a row by steps no list here states: its own suite proves what
+ * it deletes.
+ */
+const ENDERS_PROVED_ELSEWHERE: ReadonlySet<Ender> = new Set<Ender>([
+  purgeAccount,
+  purgeExpiredQuarantine,
+]);
 
 /**
  * Why a row a sweep deletes may go while this column still names it. Exactly
  * these (the fourth test): a reference missing here that no keep-list
  * reads is a row deleted from under its reader.
  */
-const UNSWEPT_REFERENCES: Readonly<Record<string, string>> = {
-  "removed_fingerprints.moderation_action_id":
-    "a kept fingerprint is on its Remove's clock, and goes in the same batch before the audit row it names (D-147)",
-  "review_audit.review_id":
-    "the Desk's record of who opened a review's reporters is the record whether or not its review is kept, on its own clock (D-131)",
-  "invite_codes.request_id":
-    "an invited request's code keeps the id so a second press still finds it; the Desk shows the code with no address",
+const UNSWEPT_REFERENCES: Readonly<Record<string, Exemption>> = {
+  "removed_fingerprints.moderation_action_id": {
+    class: "ended elsewhere",
+    cites: "D-147",
+    endedBy: sweepModerationRecords,
+    why: "a kept fingerprint is on its Remove's clock, and goes in the same batch before the audit row it names",
+  },
+  "review_audit.review_id": {
+    ...SWEPT_AT_3_YEARS,
+    why: "the Desk's record of who opened a review's reporters is the record whether or not its review is kept, on its own clock",
+  },
+  "invite_codes.request_id": {
+    class: "kept on purpose",
+    cites:
+      "src/modules/account/access/answered-requests.ts#invite_codes.request_id",
+    why: "an invited request's code keeps the id so a second press still finds it; the Desk shows the code with no address",
+  },
 };
+
+/**
+The decisions' ids, read from the decisions' own table.
+*/
+const DECISION_IDS = new Set(
+  Object.values(
+    import.meta.glob<string>("../../docs/decisions.md", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ).flatMap((text) =>
+    text.split("\n").map((line) => line.split("|", 2)[1]?.trim() ?? ""),
+  ),
+);
+
+/**
+ * The files a citation may name, as text by their path from the repo's
+ * root. A citation of a file outside these fails: widen the globs.
+ */
+const CITABLE = new Map(
+  Object.entries(
+    import.meta.glob<string>(
+      ["../../src/modules/{account,safety}/**/*.ts", "./purge.test.ts"],
+      { query: "?raw", import: "default", eager: true },
+    ),
+  ).map(([path, text]) => [
+    path.startsWith("./")
+      ? `test/account/${path.slice(2)}`
+      : path.replace("../../", ""),
+    text,
+  ]),
+);
+
+/**
+Whether what an exemption cites is there to be read.
+*/
+function isCited(cites: string): boolean {
+  if (/^D-\d+$/.test(cites)) return DECISION_IDS.has(cites);
+  if (/^#\d+$/.test(cites)) return true;
+  const at = cites.indexOf("#");
+  const name = cites.slice(at + 1);
+  return (
+    at > 0 &&
+    name !== "" &&
+    (CITABLE.get(cites.slice(0, at))?.includes(name) ?? false)
+  );
+}
+
+/**
+ * Whether `ender` ends rows of the table `column` is in: a listed sweep
+ * by one of its deletes, anything else by being proved in its own suite.
+ */
+function doesEnd(ender: Ender, column: string): boolean {
+  const sweep = SWEEPS.find((candidate) => candidate.run === ender);
+  if (sweep === undefined) return ENDERS_PROVED_ELSEWHERE.has(ender);
+  const table = column.slice(0, column.indexOf("."));
+  return sweep.deletes.some((statement) => deletedFrom(statement) === table);
+}
 
 /**
 The table a delete statement deletes from, as its SQL names it.
@@ -542,5 +697,26 @@ describe("the purge's coverage", () => {
     }).toEqual({ unread: [], unkept: [], notAReference: [], both: [] });
     // The check reads something: a sweep's keep-list is not empty.
     expect(kept).not.toEqual([]);
+  });
+
+  it("gives every exemption a citation that is there, and an end that ends its row", () => {
+    const rows = [
+      ...Object.entries(EXEMPT),
+      ...Object.entries(UNSWEPT_REFERENCES),
+    ];
+    expect({
+      uncited: rows
+        .filter(([, row]) => !isCited(row.cites))
+        .map(([column, row]) => `${column}: ${row.cites}`),
+      endsNothing: rows
+        .filter(
+          ([column, row]) =>
+            row.class === "ended elsewhere" && !doesEnd(row.endedBy, column),
+        )
+        .map(([column]) => column),
+    }).toEqual({ uncited: [], endsNothing: [] });
+    // Both readers read something.
+    expect(DECISION_IDS.has("D-131")).toBe(true);
+    expect(CITABLE.size).toBeGreaterThan(1);
   });
 });
