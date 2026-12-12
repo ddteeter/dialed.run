@@ -10,7 +10,9 @@
  * leaned on is reported, so a reason cannot outlive its site.
  */
 import type { Rule } from "eslint";
-import ts from "typescript";
+import type ts from "typescript";
+
+import { eachNode, typedRule, type Report } from "./typed.ts";
 
 /**
 The shortest reason an opt-out may give, as `fallow-ignore`'s is.
@@ -110,4 +112,81 @@ export function reportMarkers(
       data: { min: String(MIN_REASON) },
     });
   }
+}
+
+/**
+ * One file's opt-outs for a marker: `covers` says whether a node carries
+ * one, and remembers that the rule leaned on it.
+ */
+export interface OptOuts {
+  readonly covers: (node: ts.Node) => boolean;
+}
+
+/**
+What a rule with an opt-out is made of.
+*/
+interface OptOutRule {
+  /**
+  The rule's name, as `dialed/<name>`.
+  */
+  readonly name: string;
+  readonly marker: string;
+  readonly description: string;
+  /**
+  The rule's own messages, by id.
+  */
+  readonly messages: Readonly<Record<string, string>>;
+  /**
+   * The opt-out's two messages, in the rule's words: what a reason says,
+   * and what an opt-out the rule never leaned on sits before ("nothing
+   * the rule checks") and belongs before ("the write").
+   */
+  readonly optOut: {
+    readonly says: string;
+    readonly nothing: string;
+    readonly site: string;
+  };
+  /**
+   * Set up once for a file, then called with each of its nodes in the
+   * file's order.
+   */
+  readonly visitor: (
+    program: ts.Program,
+    sourceFile: ts.SourceFile,
+  ) => (node: ts.Node, report: Report, optOuts: OptOuts) => void;
+}
+
+/**
+ * A typed rule with an opt-out. The file's nodes go to the rule's
+ * visitor with its opt-outs to lean on; the ones it never leaned on, or
+ * whose reason is too short, are reported after it.
+ */
+export function optOutRule(rule: OptOutRule): Rule.RuleModule {
+  const { marker, optOut } = rule;
+  const meta: Rule.RuleMetaData = {
+    type: "problem",
+    docs: { description: rule.description },
+    schema: [],
+    messages: {
+      noTypes: `dialed/${rule.name} needs type information: run it with typed linting.`,
+      ...rule.messages,
+      shortReason: `A \`${marker}\` opt-out gives its reason after \`--\`, in at least {{min}} characters: ${optOut.says}.`,
+      unused: `This \`${marker}\` opt-out is on the line before ${optOut.nothing}. Remove it, or move it to the line before ${optOut.site}.`,
+    },
+  };
+  return typedRule(meta, (context, program, sourceFile, report) => {
+    const used = new Map<number, string>();
+    const optOuts: OptOuts = {
+      covers(node) {
+        const found = optOutAbove(marker, node);
+        if (found !== undefined) used.set(found.line, found.reason);
+        return found !== undefined;
+      },
+    };
+    const visit = rule.visitor(program, sourceFile);
+    eachNode(sourceFile, (node) => {
+      visit(node, report, optOuts);
+    });
+    reportMarkers(context, sourceFile, marker, used);
+  });
 }

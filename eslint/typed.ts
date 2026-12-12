@@ -116,6 +116,54 @@ export function unwrap(expression: ts.Expression): ts.Expression {
   return current;
 }
 
+/**
+Calls `visit` with a node and everything under it, in the file's order.
+*/
+export function eachNode(root: ts.Node, visit: (node: ts.Node) => void): void {
+  const walk = (node: ts.Node): void => {
+    visit(node);
+    ts.forEachChild(node, walk);
+  };
+  walk(root);
+}
+
+/**
+ * What an identifier names as a value: its declaration, through
+ * `{ shorthand }` and through an import.
+ */
+export function valueDeclarationOf(
+  checker: ts.TypeChecker,
+  identifier: ts.Identifier,
+): ts.Declaration | undefined {
+  const symbol = ts.isShorthandPropertyAssignment(identifier.parent)
+    ? checker.getShorthandAssignmentValueSymbol(identifier.parent)
+    : checker.getSymbolAtLocation(identifier);
+  const resolved =
+    symbol === undefined || (symbol.flags & ts.SymbolFlags.Alias) === 0
+      ? symbol
+      : checker.getAliasedSymbol(symbol);
+  return resolved?.valueDeclaration;
+}
+
+/**
+ * A value held in a `const` reads as what the `const` was given:
+ * `const mine = eq(t.id, id)`. Anything else stays as it is written.
+ */
+export function builtAs(
+  checker: ts.TypeChecker,
+  expression: ts.Expression,
+): ts.Expression {
+  if (!ts.isIdentifier(expression)) return expression;
+  const declaration = checker.getSymbolAtLocation(expression)?.valueDeclaration;
+  const isConst =
+    declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+  return isConst && declaration.initializer !== undefined
+    ? unwrap(declaration.initializer)
+    : expression;
+}
+
 export function isFunctionLike(node: ts.Node): node is FunctionLike {
   return ts.isFunctionLike(node);
 }

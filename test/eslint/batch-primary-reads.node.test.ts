@@ -21,11 +21,13 @@ A real file, three folders down, so the probes' imports resolve.
 const AT = "src/modules/feed/following/follows.ts";
 
 const HEAD = `
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
-import { follows, notifications } from "../../../db/schema-core";
+import { follows, notifications, outfitEntries, reactions, userProfiles } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { rowWhere } from "../../../lib/sql/row-where";
+import { entryVisibleTo, notBlockedEitherWay, runnerInStanding, runnerVisibleToViewer } from "../../safety/rules";
 type Db = ReturnType<typeof drizzle>;
 const notice = (db: Db) => db.insert(follows).values({ followerId: "a", followeeId: "b", createdAt: 1 });
 const followersOf = (db: Db, id: string) => db.select().from(follows).where(eq(follows.followeeId, id));
@@ -45,12 +47,17 @@ interface Hit {
 
 const HEAD_LINES = HEAD.split("\n").length - 1;
 
-async function hitsIn(body: string): Promise<Hit[]> {
-  const [result] = await eslint.lintText(`${HEAD}${body}`, { filePath: AT });
+async function hitsIn(body: string, at = AT): Promise<Hit[]> {
+  const [result] = await eslint.lintText(`${HEAD}${body}`, { filePath: at });
   return (result?.messages ?? []).map((message) => ({
     id: message.messageId ?? "none",
     line: message.line - HEAD_LINES,
   }));
+}
+
+async function messagesIn(body: string): Promise<string[]> {
+  const [result] = await eslint.lintText(`${HEAD}${body}`, { filePath: AT });
+  return (result?.messages ?? []).map((message) => message.message);
 }
 
 /**
@@ -449,5 +456,226 @@ export async function f() {
   await notice(database);
 }`;
     expect(await hitsIn(body)).toStrictEqual([]);
+  });
+});
+
+/**
+The profile read H makes: is `runner` someone `viewer` may see.
+*/
+const SEEN = `const [seen] = await database.select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer)));`;
+
+const ROW = `{ followerId: viewer, followeeId: runner, createdAt: 1 }`;
+
+/**
+The same rule as a clause, as the statement runs.
+*/
+const STILL_VISIBLE = `
+function stillVisible(viewer: string, runner: string) {
+  return exists(primary().select({ one: sql\`1\` }).from(userProfiles).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer))));
+}`;
+
+/**
+A function that reads who `viewer` may see, then runs `write`.
+*/
+function seenThenWrite(write: string): string {
+  return `
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  ${SEEN}
+  if (seen === undefined) return;
+  ${write}
+}`;
+}
+
+const WHY = "the row is the viewer's own note, and says nothing of the runner";
+
+describe("a write after a read that asked who may see", () => {
+  it("fails when the write does not ask it, naming the predicate", async () => {
+    const body = seenThenWrite(
+      `await database.insert(follows).values(${ROW});`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 6 }]);
+    expect(await messagesIn(body)).toStrictEqual([
+      expect.stringContaining(
+        "A read before this write asked `runnerVisibleToViewer`,",
+      ),
+    ]);
+  });
+
+  it("passes when the insert selects its row under the same predicate, through a helper", async () => {
+    const body = `${STILL_VISIBLE}${seenThenWrite(
+      `await database.insert(follows).select(rowWhere(follows, ${ROW}, stillVisible(viewer, runner)));`,
+    )}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes when the write's own WHERE asks it", async () => {
+    const body = seenThenWrite(
+      `await database.update(userProfiles).set({ tempUnit: "c" }).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer)));`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("fails a batch none of whose statements asks it", async () => {
+    const body = seenThenWrite(
+      `await database.batch([notice(database), notice(database)]);`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 6 }]);
+  });
+
+  it("passes a batch one of whose statements asks it", async () => {
+    const body = `${STILL_VISIBLE}${seenThenWrite(
+      `await database.batch([database.insert(follows).select(rowWhere(follows, ${ROW}, stillVisible(viewer, runner))), notice(database)]);`,
+    )}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes the mark's shape: the read in a helper, the write held through a const", async () => {
+    const body = `
+async function assertSeen(entry: string, viewer: string) {
+  const [row] = await primary().select({ id: outfitEntries.id }).from(outfitEntries).where(and(eq(outfitEntries.id, entry), entryVisibleTo(viewer)));
+  if (row === undefined) throw new Error("not visible");
+}
+function seenBy(entry: string, viewer: string) {
+  return sql\`exists (select 1 from \${outfitEntries} where \${and(eq(outfitEntries.id, entry), entryVisibleTo(viewer))})\`;
+}
+export async function f(entry: string, viewer: string, isOn: boolean) {
+  const database = primaryCoreDb();
+  if (isOn) await assertSeen(entry, viewer);
+  const mine = and(eq(reactions.entryId, entry), eq(reactions.userId, viewer));
+  const write = isOn
+    ? database.insert(reactions).select(sql\`SELECT \${entry}, \${viewer}, 'useful', 1 WHERE \${seenBy(entry, viewer)}\`).onConflictDoNothing()
+    : database.delete(reactions).where(mine);
+  await database.batch([write, database.select().from(reactions).where(mine)]);
+}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("fails the same shape when the write drops the clause", async () => {
+    const body = `
+async function assertSeen(entry: string, viewer: string) {
+  const [row] = await primary().select({ id: outfitEntries.id }).from(outfitEntries).where(and(eq(outfitEntries.id, entry), entryVisibleTo(viewer)));
+  if (row === undefined) throw new Error("not visible");
+}
+export async function f(entry: string, viewer: string) {
+  const database = primaryCoreDb();
+  await assertSeen(entry, viewer);
+  const write = database.insert(reactions).values({ entryId: entry, userId: viewer, createdAt: 1 }).onConflictDoNothing();
+  await database.batch([write, database.select().from(reactions)]);
+}`;
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 10 }]);
+  });
+
+  it("follows a read held in a record of readers, and names each predicate it asked", async () => {
+    const body = `
+const readers = {
+  profile: (id: string) => primary().select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, id), runnerInStanding(), notBlockedEitherWay("v", userProfiles.userId))),
+};
+export async function f(kind: "profile", id: string) {
+  const database = primaryCoreDb();
+  const rows = await readers[kind](id);
+  if (rows.length === 0) return;
+  await notice(database);
+}`;
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 9 }]);
+    expect(await messagesIn(body)).toStrictEqual([
+      expect.stringContaining(
+        "asked `notBlockedEitherWay` and `runnerInStanding`,",
+      ),
+    ]);
+  });
+
+  it("holds a write whose builder a const holds, whatever it returns", async () => {
+    const body = seenThenWrite(
+      `const filing = database.insert(follows).values(${ROW}).returning({ at: follows.createdAt });
+  const [row] = await filing;`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 7 }]);
+  });
+
+  it("passes a read that comes after the write", async () => {
+    const body = `
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  await database.insert(follows).values(${ROW});
+  ${SEEN}
+  return seen;
+}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("does not take an earlier write for a read", async () => {
+    const body = `${STILL_VISIBLE}
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  await database.insert(follows).select(rowWhere(follows, ${ROW}, stillVisible(viewer, runner)));
+  await database.batch([database.insert(follows).select(rowWhere(follows, ${ROW}, stillVisible(viewer, runner))), notice(database)]);
+  await notice(database);
+}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes a read that asks nothing on the list", async () => {
+    const body = `
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  const rows = await database.select().from(follows).where(eq(follows.followerId, viewer));
+  if (rows.length > 0) await database.insert(follows).values(${ROW});
+}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+});
+
+describe("a `write-unheld` opt-out", () => {
+  it("settles the write it is on the line before", async () => {
+    const body = seenThenWrite(
+      `// write-unheld -- ${WHY}
+  await database.insert(follows).values(${ROW});`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("gives a reason long enough to be one", async () => {
+    const body = seenThenWrite(
+      `// write-unheld -- it is fine
+  await database.insert(follows).values(${ROW});`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([{ id: "shortReason", line: 6 }]);
+  });
+
+  it("is reported on a write that needed none", async () => {
+    const body = `
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  // write-unheld -- ${WHY}
+  await database.insert(follows).values(${ROW});
+}`;
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unused", line: 4 }]);
+  });
+});
+
+describe("SQL written out by hand that stands for a listed predicate", () => {
+  /**
+  Where the list says `eitherBlocked` is declared.
+  */
+  const NOTICES = "src/modules/feed/following/follow-notices.ts";
+
+  const body = `
+function eitherBlocked(viewer: string, runner: string) {
+  return sql\`exists (select 1 from \${follows} where \${follows.followerId} = \${viewer} and \${follows.followeeId} = \${runner})\`;
+}
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  const rows = await database.select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, runner), notBlockedEitherWay(viewer, userProfiles.userId)));
+  if (rows.length === 0) return;
+  await database.insert(follows).select(rowWhere(follows, ${ROW}, sql\`not \${eitherBlocked(viewer, runner)}\`));
+}`;
+
+  it("holds the write, in the file the list names", async () => {
+    expect(await hitsIn(body, NOTICES)).toStrictEqual([]);
+  });
+
+  it("is only a function of that name anywhere else", async () => {
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 9 }]);
   });
 });

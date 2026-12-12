@@ -532,3 +532,185 @@ describe("an opt-out on a branch of a conditional", () => {
     expect(await idsIn(body)).toStrictEqual(["unguarded"]);
   });
 });
+
+/**
+A claim: its conflict does nothing, so it writes its row or finds one there.
+*/
+const MAYBE = `db.insert(follows).values({ followerId: "a", followeeId: "b", createdAt: 1 }).onConflictDoNothing()`;
+
+const STAMP = `db.update(outfitEntries).set({ caption: "x" }).where(eq(outfitEntries.id, "e"))`;
+
+describe("an insert whose conflict does nothing, with its answer thrown away", () => {
+  it("fails when a write follows it in place, naming the table", async () => {
+    const body = `
+export async function f() {
+  await ${MAYBE};
+  await ${STAMP};
+}`;
+    const [hit, ...rest] = await hitsIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(hit?.id).toBe("discarded");
+    expect(hit?.line).toBe(3);
+    expect(hit?.message).toContain(
+      "This insert of `follows` does nothing on a conflict",
+    );
+  });
+
+  it("fails when a function called after it writes, however far down", async () => {
+    const body = `
+const stamp = async () => { await ${STAMP}; };
+async function later() { await stamp(); }
+export async function f() {
+  await ${MAYBE};
+  await later();
+}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "discarded", line: 5 }]);
+  });
+
+  it("fails before a batch that writes", async () => {
+    const body = `
+export async function f() {
+  await ${MAYBE};
+  await db.batch([notice, notice]);
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("fails one a helper builds, where it is awaited", async () => {
+    const body = `
+const claim = () => ${MAYBE};
+export async function f() {
+  await claim();
+  await ${STAMP};
+}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "discarded", line: 4 }]);
+  });
+
+  it("fails whatever it asks to have returned, while nothing reads it", async () => {
+    const body = `
+export async function f() {
+  await ${MAYBE}.returning();
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("fails in a loop whose earlier statement writes, since the loop runs again", async () => {
+    const body = `
+export async function f(ids: string[]) {
+  for (const id of ids) {
+    await db.update(outfitEntries).set({ caption: id }).where(eq(outfitEntries.id, id));
+    await ${MAYBE};
+  }
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("follows calls that reach each other", async () => {
+    const body = `
+async function ping(n: number): Promise<void> { if (n > 0) await pong(n - 1); }
+async function pong(n: number): Promise<void> { await ping(n); await ${STAMP}; }
+export async function f() {
+  await ${MAYBE};
+  await ping(2);
+}
+export async function g() {
+  await ${MAYBE};
+  await pong(2);
+}`;
+    expect(await hitsIn(body)).toMatchObject([
+      { id: "discarded", line: 5 },
+      { id: "discarded", line: 9 },
+    ]);
+  });
+
+  it("passes when its answer is read", async () => {
+    const body = `
+export async function f() {
+  const rows = await ${MAYBE}.returning();
+  if (rows.length > 0) await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes when nothing that can run after it writes", async () => {
+    const body = `
+export async function f(isKnown: boolean) {
+  await ${STAMP};
+  if (!isKnown) {
+    await ${MAYBE};
+    return;
+  }
+  await ${STAMP};
+}
+export async function g() {
+  await ${MAYBE};
+  return db.select().from(follows);
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
+  it("fails when what follows its block writes", async () => {
+    const body = `
+export async function f(isKnown: boolean) {
+  if (!isKnown) {
+    await ${MAYBE};
+  }
+  await ${STAMP};
+}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "discarded", line: 4 }]);
+  });
+
+  it("fails when a `finally` on the way out writes", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+  } finally {
+    await ${STAMP};
+  }
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("passes an insert that writes its row or fails", async () => {
+    const body = `
+export async function f() {
+  await db.insert(follows).values({ followerId: "a", followeeId: "b", createdAt: 1 });
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
+  it("is settled by an opt-out, which is then not unused", async () => {
+    const body = `
+export async function f() {
+  // batch-unguarded -- ${REASON}
+  await ${MAYBE};
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
+  it("reports an opt-out on one that nothing follows", async () => {
+    const body = `
+export async function f() {
+  // batch-unguarded -- ${REASON}
+  await ${MAYBE};
+}`;
+    expect(await idsIn(body)).toStrictEqual(["unused"]);
+  });
+
+  it("is settled for every caller by an opt-out on the builder in its helper", async () => {
+    const body = `
+function claim() {
+  // batch-unguarded -- ${REASON}
+  return ${MAYBE};
+}
+export async function f() {
+  await claim();
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+});

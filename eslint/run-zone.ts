@@ -21,11 +21,10 @@
  * A time that is not a run's opts out on the line before its statement:
  * `// run-zone -- <whose time this is>`.
  */
-import type { Rule } from "eslint";
 import ts from "typescript";
 
-import { optOutAbove, reportMarkers } from "./opt-out.ts";
-import { type Report, typedRule, unwrap } from "./typed.ts";
+import { optOutRule } from "./opt-out.ts";
+import { unwrap } from "./typed.ts";
 
 const MARKER = "run-zone";
 
@@ -389,50 +388,30 @@ function createFinder(checker: ts.TypeChecker, sourceFile: ts.SourceFile) {
 const OPT_OUT =
   "say whose time it is on the line before: `// run-zone -- <reason>`";
 
-const meta: Rule.RuleMetaData = {
-  type: "problem",
-  docs: {
-    description:
-      "A run's zone comes through runZoneOf or runDayOf, so one run is never on two days (design 338).",
-  },
-  schema: [],
+export const runZone = optOutRule({
+  name: "run-zone",
+  marker: MARKER,
+  description:
+    "A run's zone comes through runZoneOf or runDayOf, so one run is never on two days (design 338).",
   messages: {
-    noTypes:
-      "dialed/run-zone needs type information: run it with typed linting.",
     observedRead: `This reads a run's observed zone (the \`timeZone\` of \`Conditions\` or the weather reading) outside the door, so a run with none falls back to UTC or the device here and to its runner's zone everywhere else. Hand it to \`runZoneOf\` or \`runDayOf\` (src/lib/dates.ts) with the runner's saved zone. For a time that is not a run's, ${OPT_OUT}.`,
     deviceZone: `This asks the device's zone ({{what}}): UTC on the server, the viewer's clock in the browser. A run is dated through \`runZoneOf\` or \`runDayOf\`, and any other time names its zone. For a time that is the device's, ${OPT_OUT}.`,
     noRunner:
       "The door's runner zone is written as nothing, so a run with no observed zone reads in UTC. Hand it the runner's saved zone (design 338).",
-    shortReason:
-      "A `run-zone` opt-out gives its reason after `--`, in at least {{min}} characters: whose time this is.",
-    unused:
-      "This `run-zone` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the statement.",
   },
-};
-
-function checkFile(
-  context: Rule.RuleContext,
-  program: ts.Program,
-  sourceFile: ts.SourceFile,
-  report: Report,
-): void {
-  const find = createFinder(program.getTypeChecker(), sourceFile);
-  const used = new Map<number, string>();
-  const settle = ({ node, messageId, data }: Found): void => {
-    const optOut =
-      optOutAbove(MARKER, node) ?? optOutAbove(MARKER, statementOf(node));
-    if (optOut === undefined) {
-      report(node, messageId, data);
-      return;
-    }
-    used.set(optOut.line, optOut.reason);
-  };
-  const visit = (node: ts.Node): void => {
-    for (const found of find(node)) settle(found);
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  reportMarkers(context, sourceFile, MARKER, used);
-}
-
-export const runZone = typedRule(meta, checkFile);
+  optOut: {
+    says: "whose time this is",
+    nothing: "nothing the rule checks",
+    site: "the statement",
+  },
+  visitor(program, sourceFile) {
+    const find = createFinder(program.getTypeChecker(), sourceFile);
+    return (current, report, optOuts) => {
+      for (const { node, messageId, data } of find(current)) {
+        const isOptedOut =
+          optOuts.covers(node) || optOuts.covers(statementOf(node));
+        if (!isOptedOut) report(node, messageId, data);
+      }
+    };
+  },
+});

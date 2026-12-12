@@ -33,19 +33,41 @@
  * own (only one given the handle is followed, by its type), and a race on
  * the primary itself. Only a condition in the SQL
  * stops those (`guarded()`, `.claude/rules/server.md`).
+ *
+ * **A write is held to the read that decided it** (`unheld`). The primary
+ * closes the replica's gap, not the one between the read and the write. So
+ * where an awaited read before the write asks one of the listed predicates
+ * (`./decision-predicates.ts`: who may see whom and what), the write asks
+ * it too: in its own WHERE, in the WHERE of its `insert … select`, or in a
+ * condition of any statement of its batch. Both sides are followed by
+ * declaration (`./decision-reach.ts`), so a predicate inside a helper or a
+ * `const` counts on either. An earlier write is not a read. A write that
+ * is right whatever the answer is by then says why, on the line before it:
+ *
+ *     // write-unheld -- <reason, MIN_REASON characters or more>
+ *
+ * and an opt-out on a write that needed none is reported.
+ *
+ * That half cannot see a decision that reaches the write as a plain
+ * boolean, a predicate not on the list, or a write made by an async
+ * function the function calls: it holds the batches and single writes
+ * written in the function itself.
  */
-import type { Rule } from "eslint";
 import ts from "typescript";
 
+import { d1Writes, type D1Writes } from "./d1-writes.ts";
+import { decisionReach } from "./decision-reach.ts";
+import { optOutRule } from "./opt-out.ts";
 import {
   declarationOf,
   enclosingFunction,
   isNamedHelper,
-  typedListener,
   unwrap,
   type FunctionLike,
   type Report,
 } from "./typed.ts";
+
+const MARKER = "write-unheld";
 
 /**
  * The property `primaryDb` (`src/lib/sql/d1-session.ts`) puts on the
@@ -68,32 +90,9 @@ const READS: ReadonlySet<string> = new Set([
 ]);
 
 /**
-The methods of a handle that start a single statement that writes.
-*/
-const WRITES: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
-
-/**
- * drizzle's classes for a statement that writes, for one built elsewhere
- * and awaited here (`await notice(db)`).
- */
-const WRITE_BUILDERS: ReadonlySet<string> = new Set([
-  "SQLiteInsertBase",
-  "SQLiteUpdateBase",
-  "SQLiteDeleteBase",
-]);
-
-/**
 How many properties of an argument are searched for a handle.
 */
 const WIDEST_BAG = 16;
-
-/**
-A use of a handle: the handle's own expression, and the method called.
-*/
-interface Use {
-  readonly handle: ts.Expression;
-  readonly method: string;
-}
 
 /**
  * The code that runs before a write: its function, and, while that is a
@@ -135,103 +134,14 @@ function isAnywhereIn(
 }
 
 function createChecks(checker: ts.TypeChecker) {
-  function partsOf(type: ts.Type): readonly ts.Type[] {
-    return type.isUnion() ? type.types : [type];
-  }
-
-  function property(type: ts.Type, name: string): ts.Symbol | undefined {
-    return checker.getPropertyOfType(checker.getApparentType(type), name);
-  }
-
-  /**
-   * A drizzle database: something with drizzle's own `select` and an
-   * `insert`. An insert builder has a `select` too (`insert … select`),
-   * and no `insert`.
-   */
-  function isHandleType(type: ts.Type): boolean {
-    return partsOf(type).some((part) => {
-      const select = property(part, "select");
-      const file = select?.valueDeclaration?.getSourceFile().fileName;
-      const isDrizzle = file?.includes("/drizzle-orm/") ?? false;
-      return isDrizzle && property(part, "insert") !== undefined;
-    });
-  }
+  const writes = d1Writes(checker);
+  const { property, isHandleType, isSelectType, useOf, isWriteBatch } = writes;
 
   /**
   A handle whose type does not say it reads the primary.
   */
   function isReplicaHandle(type: ts.Type): boolean {
     return isHandleType(type) && property(type, BRAND) === undefined;
-  }
-
-  /**
-  A select builder, by the `selectMode` drizzle keeps in its `_`.
-  */
-  function isSelectType(type: ts.Type): boolean {
-    return partsOf(type).every((part) => {
-      const underscore = property(part, "_");
-      if (underscore === undefined) return false;
-      const meta = checker.getTypeOfSymbol(underscore);
-      return property(meta, "selectMode") !== undefined;
-    });
-  }
-
-  /**
-   * The handle a chain starts on and the first method called on it:
-   * `db` and `select` for `db.select().from(t).where(w)`.
-   */
-  function useOf(expression: ts.Expression): Use | undefined {
-    let current = unwrap(expression);
-    for (;;) {
-      if (ts.isCallExpression(current)) {
-        current = unwrap(current.expression);
-      } else if (ts.isPropertyAccessExpression(current)) {
-        const handle = unwrap(current.expression);
-        if (isHandleType(checker.getTypeAtLocation(handle))) {
-          return { handle, method: current.name.text };
-        }
-        current = handle;
-      } else {
-        return undefined;
-      }
-    }
-  }
-
-  function itemsOf(call: ts.CallExpression): ts.Expression | undefined {
-    const callee = call.expression;
-    if (ts.isIdentifier(callee) && callee.text === "runGuarded") {
-      return call.arguments[1];
-    }
-    const isBatch =
-      ts.isPropertyAccessExpression(callee) &&
-      callee.name.text === "batch" &&
-      isHandleType(checker.getTypeAtLocation(callee.expression));
-    return isBatch ? call.arguments[0] : undefined;
-  }
-
-  function isSelectItem(item: ts.Expression): boolean {
-    if (!ts.isSpreadElement(item)) {
-      return isSelectType(checker.getTypeAtLocation(item));
-    }
-    const spread = checker.getTypeAtLocation(item.expression);
-    const element = checker.getIndexTypeOfType(spread, ts.IndexKind.Number);
-    return element !== undefined && isSelectType(element);
-  }
-
-  /**
-  A batch that may write: any batch not made of selects alone.
-  */
-  function isWriteBatch(call: ts.CallExpression): boolean {
-    const items = itemsOf(call);
-    if (items === undefined) return false;
-    if (!ts.isArrayLiteralExpression(items)) {
-      const element = checker.getIndexTypeOfType(
-        checker.getTypeAtLocation(items),
-        ts.IndexKind.Number,
-      );
-      return element === undefined || !isSelectType(element);
-    }
-    return !items.elements.every((item) => isSelectItem(item));
   }
 
   /**
@@ -251,21 +161,6 @@ function createChecks(checker: ts.TypeChecker) {
       ts.isCallExpression(awaited) &&
       !isWriteBatch(awaited);
     return isBatchOfReads;
-  }
-
-  /**
-  An awaited single statement that writes: `await db.insert(t)…`.
-  */
-  function isSingleWrite(node: ts.AwaitExpression): boolean {
-    const awaited = unwrap(node.expression);
-    const use = useOf(awaited);
-    if (use !== undefined) return WRITES.has(use.method);
-    return partsOf(checker.getTypeAtLocation(awaited)).some((part) => {
-      const symbol = part.getSymbol();
-      const file = symbol?.valueDeclaration?.getSourceFile().fileName;
-      const isDrizzle = file?.includes("/drizzle-orm/") ?? false;
-      return isDrizzle && WRITE_BUILDERS.has(symbol?.getName() ?? "");
-    });
   }
 
   /**
@@ -398,8 +293,8 @@ function createChecks(checker: ts.TypeChecker) {
   }
 
   return {
-    isWriteBatch,
-    isSingleWrite,
+    writes,
+    isWriteAt: writes.isWriteAt,
     isReplicaRead,
     isReplicaHandOff,
     isOwnReplicaHelper,
@@ -439,37 +334,76 @@ function checkBefore(
   visit(scopeOf(write));
 }
 
-const meta: Rule.RuleMetaData = {
-  type: "problem",
-  docs: {
-    description:
-      "What a function reads before a write, it reads from the primary (design 277, #1362).",
-  },
-  schema: [],
+/**
+An awaited statement that writes: a single write, or a batch that does.
+*/
+function isAwaitedWrite(writes: D1Writes, node: ts.AwaitExpression): boolean {
+  const awaited = unwrap(node.expression);
+  return (
+    writes.isSingleWrite(node) ||
+    (ts.isCallExpression(awaited) && writes.isWriteBatch(awaited))
+  );
+}
+
+/**
+ * The listed predicates the reads before `write` asked and `write` does
+ * not, by name, in order. A read is anything awaited before the write
+ * that is not a write itself.
+ */
+function unheldBy(
+  writes: D1Writes,
+  reach: (node: ts.Node) => ReadonlySet<string>,
+  write: ts.Node,
+): readonly string[] {
+  const end = write.getStart();
+  const asked = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (node.pos >= end) return;
+    const isRead =
+      node.end <= end &&
+      ts.isAwaitExpression(node) &&
+      !isAwaitedWrite(writes, node);
+    if (isRead) for (const name of reach(node)) asked.add(name);
+    ts.forEachChild(node, visit);
+  };
+  visit(scopeOf(write));
+  if (asked.size === 0) return [];
+  const held = reach(write);
+  return [...asked]
+    .filter((name) => !held.has(name))
+    .toSorted((left, right) => left.localeCompare(right));
+}
+
+export const batchPrimaryReads = optOutRule({
+  name: "batch-primary-reads",
+  marker: MARKER,
+  description:
+    "What a function reads before a write, it reads from the primary, and the write asks what the read asked (design 277, #1362).",
   messages: {
-    noTypes:
-      "dialed/batch-primary-reads needs type information: run it with typed linting.",
     read: "This read comes before a write, on a handle that may read a replica, so the write can carry what a stale read decided. Type the handle `PrimaryCoreDb` (from `primaryCoreDb()`), and the compiler will ask the same of every caller.",
     handOff:
       "This call comes before a write, and is given a handle that may read a replica, so the write can carry what a stale read decided. Type the handle `PrimaryCoreDb` (from `primaryCoreDb()`), and the compiler will ask the same of every caller.",
     helper:
       "This call comes before a write, and the function it calls reads through a handle it was not passed, which may read a replica, so the write can carry what a stale read decided. Pass that function the handle, typed `PrimaryCoreDb` (from `primaryCoreDb()`).",
+    unheld:
+      "A read before this write asked {{asked}}, and the write does not ask it, so it lands whatever the answer is by then. Hold the write to the read that decided it: put the same predicate in its WHERE, in the WHERE of its `insert … select`, or in a condition of its batch. If the write is right whatever the answer is by then, say why on the line before it: `// write-unheld -- <reason>`.",
   },
-};
-
-export const batchPrimaryReads: Rule.RuleModule = {
-  meta,
-  create: (context) =>
-    typedListener(context, (program, sourceFile, report) => {
-      const checks = createChecks(program.getTypeChecker());
-      const seen = new Set<ts.Node>();
-      const visit = (node: ts.Node): void => {
-        const isWrite =
-          (ts.isCallExpression(node) && checks.isWriteBatch(node)) ||
-          (ts.isAwaitExpression(node) && checks.isSingleWrite(node));
-        if (isWrite) checkBefore(checks, node, seen, report);
-        ts.forEachChild(node, visit);
-      };
-      visit(sourceFile);
-    }),
-};
+  optOut: {
+    says: "why the write is right whatever the read's answer is by then",
+    nothing: "no write a read's predicate is missing from",
+    site: "the write",
+  },
+  visitor(program) {
+    const checks = createChecks(program.getTypeChecker());
+    const reach = decisionReach(program);
+    const seen = new Set<ts.Node>();
+    return (node, report, optOuts) => {
+      if (!checks.isWriteAt(node)) return;
+      checkBefore(checks, node, seen, report);
+      const asked = unheldBy(checks.writes, reach, node);
+      if (asked.length === 0 || optOuts.covers(node)) return;
+      const names = asked.map((name) => `\`${name}\``).join(" and ");
+      report(node, "unheld", { asked: names });
+    };
+  },
+});
