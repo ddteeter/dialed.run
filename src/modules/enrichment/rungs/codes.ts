@@ -22,8 +22,10 @@ type Availability = NonNullable<ExtractedProduct["availability"]>;
  * digit must hold, which is what makes a GTIN safe to trust from any page.
  */
 export function gtinOf(raw: unknown): string | undefined {
-  const digits = textOf(raw)?.replaceAll(/[\s-]/gu, "");
-  if (digits === undefined || !/^(?:\d{8}|\d{12,14})$/u.test(digits)) return;
+  const digits = textOf(raw)
+    ?.replaceAll(/[\s-]/gu, "")
+    .match(/^(?:\d{8}|\d{12,14})$/u)?.[0];
+  if (digits === undefined) return;
   const padded = digits.padStart(14, "0");
   return checkDigitOf(padded.slice(0, 13)) === Number(padded[13])
     ? padded
