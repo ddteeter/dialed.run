@@ -642,7 +642,9 @@ describe("the valve", () => {
     );
     expect(quieted.holdState).toBe("valve");
     expect(
-      await owedWhere((email) => email.email.template.kind === "takedown_valve"),
+      await owedWhere(
+        (email) => email.email.template.kind === "takedown_valve",
+      ),
     ).toHaveLength(2);
   });
 
@@ -2696,6 +2698,25 @@ describe("what a request reads back, and its receipt's words", () => {
 
     expect(readsById(elsewhereReads.statements)).toStrictEqual([]);
     expect(readsById(oursReads.statements)).toHaveLength(1);
+  });
+
+  it("alerts every operator once when one confirm is pressed twice at once", async () => {
+    const { request } = await pastTheCap();
+    const token = await confirmTokenFor(request.id);
+    const effects = { oweWhere: oweInCoreWhere, purge: noPurge };
+
+    await Promise.all([
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+      confirmTakedownRequest(core(), token, effects, NOW + 61),
+    ]);
+
+    const alerts = await owedWhere((email) =>
+      email.dedupeKey.startsWith(`removal_requested:${request.id}:`),
+    );
+    expect(alerts.map((email) => email.dedupeKey)).toStrictEqual([
+      `removal_requested:${request.id}:op-one`,
+      `removal_requested:${request.id}:op-two`,
+    ]);
   });
 
   it("answers a second confirm from the one read of its token", async () => {
