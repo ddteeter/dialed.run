@@ -20,7 +20,7 @@ import {
   countInBatchWhere,
   countLimit,
   limitClaimOf,
-  type LimitsPosture,
+  LimitsPosture,
   type Receipt,
   type SendClaim,
 } from "../../src/modules/ops/limits";
@@ -187,6 +187,14 @@ describe("Uncounted", () => {
     expectTypeOf({ isLimited: false }).not.toExtend<LimitsPosture>();
     expect(() => {
       Reflect.construct(Uncounted, ["limits off", { isLimited: false }]);
+    }).toThrow(new TypeError("This deployment limits: count the call"));
+  });
+
+  it("refuses a posture made from its prototype, with no origin to say", () => {
+    const forged: unknown = Object.create(LimitsPosture.prototype);
+    expect(forged).toBeInstanceOf(LimitsPosture);
+    expect(() => {
+      Reflect.construct(Uncounted, ["limits off", forged]);
     }).toThrow(new TypeError("This deployment limits: count the call"));
   });
 

@@ -333,7 +333,11 @@ export class Uncounted<R extends UncountedReason = UncountedReason> {
       throw new TypeError(`Not a reason to skip a count: ${reason}`);
     }
     const [given] = posture;
-    const isOff = given instanceof LimitsPosture && !given.isLimited;
+    // Object.is, not `!given.isLimited`: a posture made from the prototype
+    // has no isLimited at all (undefined), and only a posture that says
+    // false is off.
+    const isOff =
+      given instanceof LimitsPosture && Object.is(given.isLimited, false);
     if (reason === "limits off" && !isOff) {
       throw new TypeError("This deployment limits: count the call");
     }
