@@ -24,7 +24,8 @@
   It matches the path, not the host: only the API's host serves `/v1/`,
   and a path rule can be written on any plan. A malformed or forged token
   costs no D1 read, so this rule is what bounds one source's invocations
-  (#1700).
+  (#1700). Done 2026-12-12: 150 requests per 10 seconds per IP, then a
+  10-second block (the Free plan's settings).
 
 ## 11. Rollout gates
 
