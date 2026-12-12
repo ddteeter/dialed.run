@@ -54,7 +54,7 @@ import type {
   TakedownRequestValues,
   TakedownSubject,
 } from "../../../lib/contracts/takedown";
-import type { OutboxMessage } from "../../../lib/sql/outbox";
+import type { OwableMessage } from "../../../lib/sql/outbox";
 import type { PurgeTags } from "../../../lib/cache-tags";
 import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
@@ -104,7 +104,7 @@ type Db = ReturnType<typeof drizzle<Record<string, never>>>;
  * here is one request's own row, so a debt is owed once or not at all.
  */
 export type OweEmailWhere = (
-  message: OutboxMessage,
+  message: OwableMessage,
   from: { readonly table: SQLiteTable; readonly where: SQL },
 ) => BatchItem<"sqlite">;
 
@@ -417,7 +417,7 @@ An email owed where the request's own row meets `condition`.
 */
 function owedWhere(
   oweWhere: OweEmailWhere,
-  message: OutboxMessage,
+  message: OwableMessage,
   condition: SQL,
 ): BatchItem<"sqlite"> {
   return oweWhere(message, { table: takedownRequests, where: condition });

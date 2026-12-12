@@ -6,8 +6,18 @@ import type {
   OwedEmail,
   OwedKind,
 } from "../../src/lib/contracts/email-table";
-import { operatorEmailMessage } from "../../src/lib/sql/outbox";
+import {
+  operatorEmailMessage,
+  type OutboxMessage,
+  type OutboxMessageOf,
+  type OwableMessage,
+} from "../../src/lib/sql/outbox";
 import { emailDebt } from "../../src/modules/email/debt";
+import {
+  oweFastPathed,
+  oweOutbox,
+  type OutboxDebt,
+} from "../../src/modules/ops/outbox/outbox";
 
 /**
  * Each email kind declares its audience, its lane and the source of every
@@ -85,5 +95,46 @@ describe("the email table", () => {
       to: { address: string };
       template: Receipt & { confirmToken: string };
     }>().not.toExtend<OwedEmail>();
+  });
+});
+
+/**
+ * The door the table's rules stand behind: a debt takes an email's message
+ * only as one of the two builders made it, so no email is owed that the
+ * table did not check.
+ */
+describe("an email's debt", () => {
+  it("takes what the two builders return", () => {
+    expectTypeOf(emailDebt).returns.toExtend<OwableMessage>();
+    expectTypeOf(operatorEmailMessage).returns.toExtend<OwableMessage>();
+    expectTypeOf(oweOutbox).parameter(0).toEqualTypeOf<OwableMessage>();
+    expectTypeOf(oweFastPathed).parameter(0).toEqualTypeOf<OwableMessage>();
+    expectTypeOf<OutboxDebt["message"]>().toEqualTypeOf<OwableMessage>();
+  });
+
+  it("refuses an email's kind and payload written out, legal or not", () => {
+    expectTypeOf<{
+      kind: "email";
+      payload: { dedupeKey: string; email: OwedEmail };
+    }>().not.toExtend<OwableMessage>();
+    expectTypeOf<{
+      kind: "operator_email";
+      payload: { dedupeKey: string; email: OperatorEmail };
+    }>().not.toExtend<OwableMessage>();
+  });
+
+  it("refuses an email's message read back from a row", () => {
+    expectTypeOf<OutboxMessageOf<"email">>().not.toExtend<OwableMessage>();
+    expectTypeOf<
+      OutboxMessageOf<"operator_email">
+    >().not.toExtend<OwableMessage>();
+    expectTypeOf<OutboxMessage>().not.toExtend<OwableMessage>();
+  });
+
+  it("still takes every other kind written out, and reads a built email as the wire's", () => {
+    expectTypeOf<
+      Exclude<OutboxMessage, { kind: "email" | "operator_email" }>
+    >().toExtend<OwableMessage>();
+    expectTypeOf<OwableMessage>().toExtend<OutboxMessage>();
   });
 });

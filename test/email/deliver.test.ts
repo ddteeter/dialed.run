@@ -62,6 +62,7 @@ import {
   SECRET,
   seedUser,
 } from "./helpers";
+import { written } from "../written-message";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -570,7 +571,7 @@ describe("the email outbox kind", () => {
   it("is keyed by its writer and held back until its notBefore", async () => {
     const payload = { to: { userId: "u1" }, template: REMINDER } as const;
     const held = emailDebt(payload, { dedupeKey: "reminder:u1:2026-09-27" });
-    expect(held).toStrictEqual({
+    expect(written(held)).toStrictEqual({
       kind: "email",
       payload: { dedupeKey: "reminder:u1:2026-09-27", email: payload },
     });

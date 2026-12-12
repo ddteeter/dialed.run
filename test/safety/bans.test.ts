@@ -42,6 +42,7 @@ import { noPurge, purgeSpy } from "../purge-spy";
 import { makeUser, NOW, resetSafetyTables } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
+import { written } from "../written-message";
 
 function core() {
   return drizzle(env.DIALED_CORE);
@@ -176,7 +177,7 @@ describe("banning", () => {
 
     // The rule rides with the reason (C8, D-145), and the closure is its
     // key and generation (#1417).
-    expect(message).toStrictEqual({
+    expect(written(message)).toStrictEqual({
       kind: "email",
       payload: {
         dedupeKey: `account_closed:${userId}:${String(bannedAt)}`,
@@ -530,7 +531,7 @@ describe("unbanning", () => {
       .set({ username: "maya_runs" })
       .where(eq(userProfiles.userId, userId));
 
-    expect(await reopenEmailFor(userId)).toStrictEqual({
+    expect(written(await reopenEmailFor(userId))).toStrictEqual({
       kind: "email",
       payload: {
         dedupeKey: `account_reopened:${userId}`,
@@ -548,7 +549,7 @@ describe("unbanning", () => {
       .set({ username: orSqlNull(undefined) })
       .where(eq(userProfiles.userId, unnamed));
     for (const id of [unnamed, newUlid()]) {
-      expect(await reopenEmailFor(id)).toStrictEqual({
+      expect(written(await reopenEmailFor(id))).toStrictEqual({
         kind: "email",
         payload: {
           dedupeKey: `account_reopened:${id}`,
@@ -556,7 +557,7 @@ describe("unbanning", () => {
         },
       });
     }
-    expect(reopenEmail(userId, undefined)).toStrictEqual({
+    expect(written(reopenEmail(userId, undefined))).toStrictEqual({
       kind: "email",
       payload: {
         dedupeKey: `account_reopened:${userId}`,

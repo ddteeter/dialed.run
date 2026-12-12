@@ -33,6 +33,7 @@ import { env } from "../../src/env";
 import { inDeviceZone } from "../../src/modules/notifications";
 import { beforeNextWrite } from "../before-write-batch";
 import { core, fakeMail, ORIGIN, owedTo, seedUser } from "../email/helpers";
+import { written } from "../written-message";
 
 /**
  * Deleting a closed account (design 289; round 64 #372–374) on real D1:
@@ -846,7 +847,7 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
   it("schedules the deletion a week on in the closure's batch, and owes the age email", async () => {
     const { userId } = await closedRunner({ handle: "runner_1290" });
     const closure = await ageClosure(db, userId, true, NOW);
-    expect(closure.email).toStrictEqual({
+    expect(written(closure.email)).toStrictEqual({
       kind: "email",
       payload: {
         email: {

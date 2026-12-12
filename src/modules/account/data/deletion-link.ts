@@ -34,7 +34,7 @@ import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../../lib/contracts";
 import type { ViewerZone } from "../../../lib/dates";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
-import type { OutboxMessageOf } from "../../../lib/sql/outbox";
+import type { BuiltEmailMessage } from "../../../lib/sql/outbox";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -386,7 +386,7 @@ function deletionWhileClosed(
  */
 export interface AgeClosure {
   readonly writes: (database: Db) => BatchItem<"sqlite">[];
-  readonly email: OutboxMessageOf<"email"> | undefined;
+  readonly email: BuiltEmailMessage<"email"> | undefined;
   /**
    * The Strava revoke's fast path, once the closure's batch has landed
    * (#1497). Nothing for another closure, or a runner never connected.

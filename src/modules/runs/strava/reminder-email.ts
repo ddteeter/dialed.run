@@ -43,7 +43,7 @@ import {
   previousCalendarDay,
 } from "../../../lib/dates";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import type { OutboxMessage, ReminderEmailRef } from "../../../lib/sql/outbox";
+import type { OwableMessage, ReminderEmailRef } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
 import type { CoreDb } from "../core-db";
 
@@ -166,7 +166,7 @@ export function owedReminderEmail(
     emailed: readonly EmailedDay[];
   }>,
   landing: Landing,
-): { readonly message: OutboxMessage; readonly notBefore: number } | undefined {
+): { readonly message: OwableMessage; readonly notBefore: number } | undefined {
   const today = calendarDay(landing.at, landing.zone);
   const yesterday = previousCalendarDay(landing.at, landing.zone);
   const coveredOn = (day: string) =>

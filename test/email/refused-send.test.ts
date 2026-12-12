@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outbox } from "../../src/db/schema-core";
 import {
   operatorEmailMessage,
-  type OutboxMessage,
+  type OwableMessage,
 } from "../../src/lib/sql/outbox";
 import { deliverEmail, emailDebt } from "../../src/modules/email";
 import { deliverOwedEmail } from "../../src/modules/email/deliver";
@@ -65,7 +65,7 @@ function handlersSendingTo(mail: ReturnType<typeof fakeMail>): OutboxHandlers {
 /**
 A debt as a failed fast path left it, due at `NOW` after `attempts` tries.
 */
-async function owed(message: OutboxMessage, attempts: number): Promise<string> {
+async function owed(message: OwableMessage, attempts: number): Promise<string> {
   const debt = oweOutbox(message);
   await outboxInsert(db, debt, NOW);
   await db
@@ -137,7 +137,7 @@ function refusing(): OutboxHandlers {
 /**
 An email owed to a runner, as an outbox message.
 */
-async function runnersDebt(dedupeKey: string): Promise<OutboxMessage> {
+async function runnersDebt(dedupeKey: string): Promise<OwableMessage> {
   const { userId } = await seedUser();
   return emailDebt({ to: { userId }, template: EXISTING }, { dedupeKey });
 }

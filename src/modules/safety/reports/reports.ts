@@ -45,7 +45,7 @@ import { orSqlNull } from "../../../lib/sql/sql-null";
 
 import {
   operatorEmailMessage,
-  type OutboxMessage,
+  type OwableMessage,
 } from "../../../lib/sql/outbox";
 import {
   hiddenByReport,
@@ -80,7 +80,7 @@ import {
  * the hourly firing, since `ops` imports this module and so cannot be
  * imported by it (the runs consumer's `owe`, for the same reason).
  */
-export type OweEmail = (message: OutboxMessage) => BatchItem<"sqlite">;
+export type OweEmail = (message: OwableMessage) => BatchItem<"sqlite">;
 
 /**
  * One alert per operator that `subjectId` was hidden as an intimate image

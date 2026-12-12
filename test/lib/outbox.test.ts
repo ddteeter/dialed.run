@@ -13,6 +13,7 @@ import {
   scheduledOutboxKinds,
   SUMMARY_NAMES_AT_MOST,
 } from "../../src/lib/sql/outbox";
+import { written } from "../written-message";
 
 describe("outboxKinds", () => {
   it("is read from the union, so a new kind is drained without a second list", () => {
@@ -51,7 +52,7 @@ describe("operatorEmailMessage (design 232)", () => {
       "takedown_valve:1:op-one",
     );
 
-    expect(message).toStrictEqual({
+    expect(written(message)).toStrictEqual({
       kind: "operator_email",
       payload: {
         dedupeKey: "takedown_valve:1:op-one",
@@ -83,7 +84,7 @@ describe("operatorEmailMessage (design 232)", () => {
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
     // The opening it was owed for (#1466): an Approve's time, or null.
     // Parsed rather than written: `unicorn/no-null` forbids the literal.
     const never = z.null().parse(JSON.parse("null"));
@@ -93,7 +94,7 @@ describe("operatorEmailMessage (design 232)", () => {
       });
       expect(
         readOutboxRow("operator_email", JSON.stringify(opened.payload)),
-      ).toStrictEqual({ ok: true, message: opened });
+      ).toStrictEqual({ ok: true, message: written(opened) });
     }
     for (const bad of [
       { kind: "photo", id: "q1" },
@@ -134,7 +135,7 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
   });
 
   it("reads a summary without them, as an earlier deploy owed it, and refuses a malformed list", () => {
@@ -145,7 +146,7 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
     for (const bad of [[""], "r1", [1]]) {
       expect(
         readOutboxRow(

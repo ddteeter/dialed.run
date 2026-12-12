@@ -18,7 +18,7 @@ import {
   RECIPIENT_ID_MAX,
   type EmailPayload,
 } from "../contracts/email";
-import type { OperatorEmail } from "../contracts/email-table";
+import type { OperatorEmail, OwedEmail } from "../contracts/email-table";
 import { rowIdSchema } from "../ids";
 import { importFilePrefix } from "../import-file-key";
 import { LAST_SECOND, listUpTo, OBJECT_KEY_MAX, textUpTo } from "../sized";
@@ -377,6 +377,66 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 }
 
 /**
+The two kinds that carry an email.
+*/
+type EmailOutboxKind = "email" | "operator_email";
+
+/**
+ * An email's message as a builder made it, which is the only email a debt
+ * takes (`OwableMessage`). A class for its private constructor: an object
+ * written out with the same `kind` and `payload` is not one, and neither
+ * is a message read back from a row, so every email owed went through a
+ * maker below, typed by the email table. What a row reads back stays as
+ * wide as the wire (law 9).
+ */
+export class BuiltEmailMessage<K extends EmailOutboxKind> {
+  /**
+  `emailDebt`'s message (the email module's): the table's `OwedEmail`.
+  */
+  static owed(
+    payload: PayloadOf<"email"> & { readonly email: OwedEmail },
+  ): BuiltEmailMessage<"email"> {
+    return new BuiltEmailMessage("email", payload);
+  }
+
+  /**
+  `operatorEmailMessage`'s message: the table's `OperatorEmail`.
+  */
+  static forOperators(
+    payload: PayloadOf<"operator_email"> & { readonly email: OperatorEmail },
+  ): BuiltEmailMessage<"operator_email"> {
+    return new BuiltEmailMessage("operator_email", payload);
+  }
+
+  /**
+  Never set: it is what keeps a look-alike object from being one.
+  */
+  declare protected readonly built: K;
+
+  private constructor(
+    readonly kind: K,
+    readonly payload: PayloadOf<K>,
+  ) {}
+}
+
+/**
+ * What a debt may carry: any kind's message, and an email's only as its
+ * builder made it.
+ */
+export type OwableMessage =
+  | Exclude<OutboxMessage, { kind: EmailOutboxKind }>
+  | BuiltEmailMessage<"email">
+  | BuiltEmailMessage<"operator_email">;
+
+/**
+One kind's message, as a debt may carry it.
+*/
+export type OwableMessageOf<K extends OutboxKind> = Extract<
+  OwableMessage,
+  { kind: K }
+>;
+
+/**
  * An email owed to an operator, as an outbox message (design 232): the
  * `operator_email` kind, drained ahead of every other email. `dedupeKey`
  * names "the same email", as `email`'s does; `about` what the send checks
@@ -390,17 +450,14 @@ export function operatorEmailMessage(
     readonly removal?: RemovalRef;
     readonly requests?: readonly string[];
   } = {},
-): OutboxMessageOf<"operator_email"> {
+): BuiltEmailMessage<"operator_email"> {
   const { removal, requests } = about;
-  return {
-    kind: "operator_email",
-    payload: {
-      dedupeKey,
-      email,
-      ...(removal !== undefined && { removal }),
-      ...(requests !== undefined && { requests: [...requests] }),
-    },
-  };
+  return BuiltEmailMessage.forOperators({
+    dedupeKey,
+    email,
+    ...(removal !== undefined && { removal }),
+    ...(requests !== undefined && { requests: [...requests] }),
+  });
 }
 
 /**

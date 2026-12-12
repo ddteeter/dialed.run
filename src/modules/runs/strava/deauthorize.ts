@@ -28,7 +28,7 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { STRAVA_DISCONNECTED_LINE } from "../../../lib/contracts/email";
-import type { OutboxMessage } from "../../../lib/sql/outbox";
+import type { OwableMessage } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
 import { notificationInsert } from "../../notifications";
 import type { CoreDb } from "../core-db";
@@ -51,7 +51,7 @@ export const STRAVA_REVOKED_BODY = STRAVA_DISCONNECTED_LINE;
  * legal-readiness C3). Keyed by the runner and the moment of the
  * disconnect, so a repeat of the same one owes the same outbox row.
  */
-export function disconnectedEmail(userId: string, at: number): OutboxMessage {
+export function disconnectedEmail(userId: string, at: number): OwableMessage {
   return emailDebt(
     { to: { userId }, template: { kind: "strava_disconnected" } },
     { dedupeKey: `strava_disconnected:${userId}:${String(at)}` },
@@ -66,7 +66,7 @@ export function disconnectedEmail(userId: string, at: number): OutboxMessage {
  * failed import's file is (epoch seconds).
  */
 export type Owe = (
-  message: OutboxMessage,
+  message: OwableMessage,
   notBefore?: number,
 ) => BatchItem<"sqlite">;
 

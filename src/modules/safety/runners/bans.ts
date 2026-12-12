@@ -30,7 +30,7 @@ import { runnerCacheTag, type PurgeTags } from "../../../lib/cache-tags";
 import { ControlRefusal } from "../../../lib/control-refusal";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
-import type { OutboxMessageOf } from "../../../lib/sql/outbox";
+import type { BuiltEmailMessage } from "../../../lib/sql/outbox";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -190,7 +190,7 @@ export async function banUser(
 export function banEmail(
   input: BanInput,
   bannedAt: number,
-): OutboxMessageOf<"email"> {
+): BuiltEmailMessage<"email"> {
   // The rule it broke, unless suspected CSAM, whose email names no rule
   // and no reason either (C8; owner, 2026-10-24).
   const rule = closureRuleOf(input.rule);
@@ -361,7 +361,7 @@ export function deskReopenAnswer(outcome: { readonly isReopened: boolean }): {
 export function reopenEmail(
   userId: string,
   handle: string | undefined,
-): OutboxMessageOf<"email"> {
+): BuiltEmailMessage<"email"> {
   return emailDebt(
     {
       to: { userId },
@@ -379,7 +379,7 @@ export function reopenEmail(
  */
 export async function reopenEmailFor(
   userId: string,
-): Promise<OutboxMessageOf<"email">> {
+): Promise<BuiltEmailMessage<"email">> {
   const row = await firstRowWhere(
     db(),
     userProfiles,
