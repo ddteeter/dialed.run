@@ -575,19 +575,26 @@ describe("a /takedown request on the wire (design 136)", () => {
 describe("an operator's decision on a request (design 136)", () => {
   const requestId = "01JREQVEST0000000000000000";
   const shown = { holdState: "held", isConfirmed: false } as const;
+  const idempotencyKey = "01JDEC1S1ENKEY000000000000";
 
   it("takes a removal with no reason, and keeps none it is sent", () => {
     expect(
-      removalDecisionInput().parse({ requestId, outcome: "removed", shown }),
-    ).toStrictEqual({ requestId, outcome: "removed", shown });
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "removed",
+        shown,
+        idempotencyKey,
+      }),
+    ).toStrictEqual({ requestId, outcome: "removed", shown, idempotencyKey });
     expect(
       removalDecisionInput().parse({
         requestId,
         outcome: "removed",
         reason: "ignored",
         shown,
+        idempotencyKey,
       }),
-    ).toStrictEqual({ requestId, outcome: "removed", shown });
+    ).toStrictEqual({ requestId, outcome: "removed", shown, idempotencyKey });
   });
 
   it("takes a decline only with a reason, trimmed", () => {
@@ -645,12 +652,16 @@ describe("an operator's decision on a request (design 136)", () => {
           requestId,
           outcome: "removed",
           shown: { holdState, isConfirmed: false },
+          idempotencyKey,
         }).shown,
       ).toStrictEqual({ holdState, isConfirmed: false });
     }
     expect(
-      removalDecisionInput().safeParse({ requestId, outcome: "removed" })
-        .success,
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        idempotencyKey,
+      }).success,
     ).toBe(false);
     expect(
       removalDecisionInput().safeParse({
@@ -664,6 +675,7 @@ describe("an operator's decision on a request (design 136)", () => {
         requestId,
         outcome: "removed",
         shown: { holdState: "hidden", isConfirmed: false },
+        idempotencyKey,
       }).success,
     ).toBe(false);
     expect(
@@ -671,8 +683,33 @@ describe("an operator's decision on a request (design 136)", () => {
         requestId,
         outcome: "removed",
         shown: { holdState: "held" },
+        idempotencyKey,
       }).success,
     ).toBe(false);
+  });
+
+  it("takes a removal only with its key, and a decline without one", () => {
+    expect(
+      removalDecisionInput().safeParse({ requestId, outcome: "removed", shown })
+        .success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown,
+        idempotencyKey: "not-a-key",
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+        shown,
+        idempotencyKey,
+      }),
+    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes", shown });
   });
 });
 

@@ -626,6 +626,9 @@ export function removalDecisionInput() {
     removalRequestRef().extend({
       outcome: z.literal("removed"),
       shown: removalShown(),
+      // The takedown's id (law 8b): one per Take it down, so a repeat
+      // of the press knows the takedown it recorded.
+      idempotencyKey: ulidSchema,
     }),
     removalRequestRef().extend({
       outcome: z.literal("declined"),

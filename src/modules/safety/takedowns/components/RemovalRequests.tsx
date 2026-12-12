@@ -19,6 +19,7 @@ import {
   SubmitButton,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
   useReturnFocus,
   ACTION_BAR,
   shortId,
@@ -61,7 +62,12 @@ type Shown = Pick<PendingTakedownRequest, "holdState" | "isConfirmed">;
 
 type Decide = (input: {
   data:
-    | { requestId: string; outcome: "removed"; shown: Shown }
+    | {
+        requestId: string;
+        outcome: "removed";
+        shown: Shown;
+        idempotencyKey: string;
+      }
     | { requestId: string; outcome: "declined"; reason: string; shown: Shown };
 }) => Promise<{ outcome: "decided" | "already_decided" | "not_found" }>;
 
@@ -817,10 +823,16 @@ function RemoveForm({
   children,
 }: Readonly<{ deciding: Deciding; children: ReactNode }>): JSX.Element {
   const { requestId, shown, decide, onDecided } = deciding;
+  // One key for every try of this Take it down: the row leaves the list
+  // once it is decided, so it never needs another.
+  const { idempotencyKey } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
     schema: z.object({}),
-    action: () => decide({ data: { requestId, outcome: "removed", shown } }),
+    action: () =>
+      decide({
+        data: { requestId, outcome: "removed", shown, idempotencyKey },
+      }),
     successMessage: decidedSaid("Removed."),
     onSuccess: onDecided,
   });

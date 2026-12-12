@@ -1151,3 +1151,142 @@ describe("a decision held to the request the page showed", () => {
     expect(await emailsToSam()).toStrictEqual([]);
   });
 });
+
+/**
+ * A handle on the core database whose second batch first lets `before`
+ * land: the moment between a removal's takedown and its decision.
+ */
+function landingSecond(
+  before: () => Promise<unknown>,
+): ReturnType<typeof core> {
+  const db = core();
+  let batches = 0;
+  return new Proxy(db, {
+    get(target, key, receiver) {
+      if (key !== "batch") {
+        const value: unknown = Reflect.get(target, key, receiver);
+        return value;
+      }
+      return async (...items: Parameters<typeof db.batch>) => {
+        batches += 1;
+        if (batches === 2) await before();
+        return target.batch(...items);
+      };
+    },
+  });
+}
+
+describe("a removal's own takedown", () => {
+  it("decides the request and tells the requester when it was confirmed between the takedown and the decision", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    const confirmedBetween = landingSecond(() =>
+      moveRequest(id, { holdState: "held", confirmedAt: NOW }),
+    );
+
+    expect(
+      await decideRemovalRequest(
+        confirmedBetween,
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        NOW,
+      ),
+    ).toBe("decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "removed",
+      resolvedBy: "op-one",
+      confirmedAt: NOW,
+    });
+    expect(await entryStatus(entryId)).toBeUndefined();
+    expect(await emailsToSam()).toHaveLength(1);
+  });
+
+  it("decides the request on a repeat of the press whose takedown landed, though it was confirmed since", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    const idempotencyKey = newUlid();
+    await moderateContent(core(), {
+      actorId: "op-one",
+      action: "takedown",
+      subjectType: "entry",
+      subjectId: entryId,
+      reason: "intimate",
+      notice: removalRequestNotice(id),
+      actionId: idempotencyKey,
+    });
+    await moveRequest(id, { holdState: "held", confirmedAt: NOW });
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey },
+        NOW,
+      ),
+    ).toBe("decided");
+    expect(await emailsToSam()).toHaveLength(1);
+  });
+
+  it("holds a press to what the page showed when another press took the subject down", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    await moderateContent(core(), {
+      actorId: "op-two",
+      action: "takedown",
+      subjectType: "entry",
+      subjectId: entryId,
+      reason: "intimate",
+      notice: removalRequestNotice(id),
+      actionId: newUlid(),
+    });
+    await moveRequest(id, { holdState: "held", confirmedAt: NOW });
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        NOW,
+      ),
+      id,
+    );
+  });
+});
+
+describe("a Decline the lapse got to first, in the same second", () => {
+  it("owes the requester nothing of the operator's reason", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    await moveRequest(id, { holdState: "confirm" });
+    const shown = await shownRequestOf(id);
+    const pastDue = NOW + 172_801;
+    const lapsedFirst = landingFirst(() =>
+      declineLapsedRequests(core(), pastDue),
+    );
+
+    expect(
+      await decideRemovalRequest(
+        lapsedFirst,
+        "op-one",
+        id,
+        { shown, outcome: "declined", reason: "Not you" },
+        pastDue,
+      ),
+    ).toBe("already_decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "declined",
+      resolvedAt: pastDue,
+      resolvedBy: NOT_SET,
+    });
+    expect(await emailsToSam()).toStrictEqual([]);
+  });
+});

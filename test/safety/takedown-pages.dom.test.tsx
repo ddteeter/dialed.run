@@ -13,10 +13,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { TURNSTILE_REFUSED } from "../../src/lib/contracts/access";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { ulidSchema } from "../../src/lib/ids";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
 import {
   ATTESTATION,
@@ -419,6 +420,23 @@ function pending(
 }
 
 type DecideFn = Parameters<typeof RemovalRequests>[0]["decide"];
+
+/**
+ * What each decision sent, a removal's key read only as whether it is
+ * one: it is minted, so its value is nobody's to pin.
+ */
+function removalsSent(decide: Mock<DecideFn>) {
+  return decide.mock.calls.map(([{ data }]) =>
+    data.outcome === "removed"
+      ? {
+          ...data,
+          idempotencyKey: ulidSchema.safeParse(data.idempotencyKey).success
+            ? "a key"
+            : "not a key",
+        }
+      : data,
+  );
+}
 
 type BlockFn = Parameters<typeof RemovalRequests>[0]["block"];
 
@@ -950,13 +968,14 @@ describe("Review · removal requests", () => {
     });
     expect(part("removal-request")).toHaveTextContent("Other Asker");
     expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
-    expect(decide).toHaveBeenCalledWith({
-      data: {
+    expect(removalsSent(decide)).toStrictEqual([
+      {
         requestId: "01JREQUEST0000000000000001",
         outcome: "removed",
         shown: { holdState: "held", isConfirmed: false },
+        idempotencyKey: "a key",
       },
-    });
+    ]);
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
@@ -983,13 +1002,48 @@ describe("Review · removal requests", () => {
     expect(part("removal-request")).not.toBeNull();
     expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledOnce();
-    expect(decide).toHaveBeenCalledWith({
-      data: {
+    expect(removalsSent(decide)).toStrictEqual([
+      {
         requestId: "01JREQUEST0000000000000001",
         outcome: "removed",
         shown: { holdState: "confirm", isConfirmed: true },
+        idempotencyKey: "a key",
       },
+    ]);
+  });
+
+  it("sends a Take it down's retry under the key it was first sent with", async () => {
+    const decide = vi
+      .fn<DecideFn>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ outcome: "decided" });
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={vi.fn()}
+        asOf={0}
+        requests={[pending()]}
+        decide={decide}
+        block={vi.fn<BlockFn>()}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Take it down" }));
+    const band = await waitFor(() => {
+      const found = part("failure-band");
+      expect(found).not.toBeNull();
+      return found;
     });
+    await user.click(
+      within(band ?? document.body).getByRole("button", { name: "Try again" }),
+    );
+
+    expect(await screen.findByText("Removed.")).toBeInTheDocument();
+    const keys = decide.mock.calls.map(([{ data }]) =>
+      data.outcome === "removed" ? data.idempotencyKey : undefined,
+    );
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    expect(removalsSent(decide)[0]).toMatchObject({ idempotencyKey: "a key" });
   });
 
   it("draws its decisions as one bar, Take it down first, and Block's question in its place (round 44)", async () => {

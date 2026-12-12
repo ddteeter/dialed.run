@@ -52,11 +52,13 @@ type Db = Parameters<typeof moderateContent>[0];
  * What the operator decided. `reason` is a decline's; the server input
  * (`removalDecisionInput`) requires it there and allows it nowhere else.
  * `shown` is the request as the page showed it, which the decision is
- * held to.
+ * held to. `idempotencyKey` is a removal's (law 8b): the id of the
+ * takedown it records, so a repeat of the press knows its own.
  */
 export interface RemovalDecision {
   readonly outcome: "removed" | "declined";
   readonly reason?: string | undefined;
+  readonly idempotencyKey?: string | undefined;
   readonly shown: Readonly<{
     holdState?: HoldState | undefined;
     isConfirmed: boolean;
@@ -85,33 +87,30 @@ export async function decideRemovalRequest(
   // The subject is read from the request as filed, the way Review shows
   // it: a link that is not ours names nothing to take down.
   const subject = await requestSubjectOf(db, request);
-  if (subject !== undefined && decision.outcome === "removed") {
-    const heldTo = stillPendingHold(db, request.id, asShown);
-    try {
-      await moderateContent(db, {
-        actorId,
-        action: "takedown",
-        subjectType: subject.subjectType,
-        subjectId: subject.subjectId,
-        reason: "intimate",
-        notice: removalRequestNotice(request.id),
-        heldTo,
-      });
-    } catch (error: unknown) {
-      if (heldTo.refused(error)) return answerOf(db, request.id, claim);
-      throw error;
-    }
-  }
+  const tookDown =
+    subject !== undefined && decision.outcome === "removed"
+      ? await takeDownAsShown(db, {
+          requestId: request.id,
+          subject,
+          actorId,
+          asShown,
+          actionId: decision.idempotencyKey,
+        })
+      : "not_here";
+  if (tookDown === "refused") return answerOf(db, request.id, claim);
   const { reason } = decision;
   // The row as this decision leaves it: only then is the email owed.
-  const decided = sql`${takedownRequests.id} = ${request.id} and ${takedownRequests.status} = ${decision.outcome} and ${takedownRequests.resolvedAt} = ${now}`;
+  const decided = sql`${takedownRequests.id} = ${request.id} and ${takedownRequests.status} = ${decision.outcome} and ${takedownRequests.resolvedAt} = ${now} and ${takedownRequests.resolvedBy} = ${actorId}`;
   // A Decline of a subject of ours also waits on no takedown recorded for
   // this request: one whose claim is still to land.
   const named = takedownSubjectNamed(request, subject);
+  // Once this press's own takedown is on record, the request was as the
+  // page showed it when it landed: what moved since is no reason to leave
+  // the decision untold.
   const claimable = and(
     eq(takedownRequests.id, request.id),
     eq(takedownRequests.status, "pending"),
-    asShown,
+    tookDown === "here" ? undefined : asShown,
     named !== undefined && decision.outcome === "declined"
       ? notExists(takenDownFor(db, request.id, named))
       : undefined,
@@ -149,6 +148,47 @@ export async function decideRemovalRequest(
       : releaseHoldWrites(db, { id: request.id, declinedAt: now }, subject)),
   ]);
   return answerOf(db, request.id, claim);
+}
+
+/**
+ * A removal's takedown, held to the request still pending and as the page
+ * showed it as it lands (`stillPendingHold`): `refused` when it was not,
+ * and otherwise whether this press's own takedown is on record (`here`),
+ * by the key it was sent with, a repeat's included. Another press's
+ * takedown of the subject is not this one's (`not_here`).
+ */
+async function takeDownAsShown(
+  db: Db,
+  press: Readonly<{
+    requestId: string;
+    subject: NonNullable<Awaited<ReturnType<typeof requestSubjectOf>>>;
+    actorId: string;
+    asShown: SQL;
+    actionId: string | undefined;
+  }>,
+): Promise<"refused" | "here" | "not_here"> {
+  const heldTo = stillPendingHold(db, press.requestId, press.asShown);
+  try {
+    await moderateContent(db, {
+      actorId: press.actorId,
+      action: "takedown",
+      subjectType: press.subject.subjectType,
+      subjectId: press.subject.subjectId,
+      reason: "intimate",
+      notice: removalRequestNotice(press.requestId),
+      heldTo,
+      actionId: press.actionId,
+    });
+  } catch (error: unknown) {
+    if (heldTo.refused(error)) return "refused";
+    throw error;
+  }
+  if (press.actionId === undefined) return "not_here";
+  const [own] = await db
+    .select({ id: moderationActions.id })
+    .from(moderationActions)
+    .where(eq(moderationActions.id, press.actionId));
+  return own === undefined ? "not_here" : "here";
 }
 
 /**
