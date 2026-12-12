@@ -30,8 +30,11 @@ a request's placement, which the app's sign-up needs later.
 - **A second auth instance for the API host only.** The bearer plugin is
   on it and never on the web's. This rewords design 130's amendment 2,
   which had one instance and three header strips.
-- **Session length:** 30 days in the app, renewed daily while in use. The
-  web stays at 7 days.
+- **Session length:** 30 days in the app, renewed daily while in use, and
+  no app session lives past one year from its sign-in, however recently it
+  was used (owner, 2026-12-12). The web stays at 7 days.
+- **The API's auth instance signs with a secret of its own** (owner,
+  2026-12-12), `API_SESSION_SECRET`, never the web's.
 - **Error titles** for the new problem codes are marked placeholders, with
   one Design ask for the words (as #1655 did for the token errors).
 - **The placement scope (the iOS plan's API-04)** is this lane's last
@@ -137,26 +140,41 @@ row of any other scheme is refused. Design 130's amendment 3 already says
 - **Method on the row** (`operations.ts`, `match.ts`, `serve.ts`).
   Matching is on path, then method. A path no row has is `NOT_FOUND`. A
   path some row has, under a method none of them has, is
-  `METHOD_NOT_ALLOWED` with `Allow` listing that path's methods, answered
-  before a body is read, as now.
-- **A bounded body.** `server.ts` sends the API side through
-  `boundedRequest` before `serveApi`; `body-cap.ts` gains a ceiling for
-  `/v1/` (auth's 8 KiB under `/v1/auth/`, the non-multipart ceiling
-  elsewhere). Over the ceiling is a problem, `PAYLOAD_TOO_LARGE` (413),
-  not the app side's plain text, since every answer the API makes is JSON
-  or a problem.
+  `METHOD_NOT_ALLOWED` with `Allow` listing that path's methods.
+- **The order of a request:** path, then method (a `NOT_FOUND` or a
+  `METHOD_NOT_ALLOWED` reads no body), then the row's gate, then the
+  body, then the handler. A caller the gate refuses has no body read: a
+  test hands the frame a body stream and fails if a refused request pulls
+  from it.
+- **A bounded body.** `body-cap.ts` gains the ceilings for `/v1/` (auth's
+  8 KiB under `/v1/auth/`, the non-multipart ceiling elsewhere), and the
+  frame reads a body under them through `readCappedBytes`, at its place
+  in the order and only for a row that declares one. A row with no body
+  schema never reads a body. Over the ceiling is a problem,
+  `PAYLOAD_TOO_LARGE` (413), not the app side's plain text, since every
+  answer the API makes is JSON or a problem.
 - **A body schema on the row.** A row that takes a body declares a strict
-  zod object, as `params` and `query` are. The frame reads JSON only when
-  the row declares one. A body that is not JSON, or that the schema
-  refuses, is `INVALID_REQUEST` with zod's paths and codes, never a value
-  the caller sent.
+  zod object, as `params` and `query` are. A body that is not JSON, or
+  that the schema refuses, is `INVALID_REQUEST` carrying each issue's
+  path and zod's code: never zod's message, and never a value the caller
+  sent. A test sends a sentinel value in a refused body and fails if it
+  appears anywhere in the response.
+- **What a handler is handed:** the parsed params, query and body, the
+  session its gate read, and the caller's address (A3), never the
+  `Request`. So no path reaches a handler with a body its row did not
+  declare.
 - **A third scheme, `session`.** A session row names its verification
   class (the names `verification-class` uses), and the frame asks the
   matching gate from `gatesFor`, over the request's headers, inside the
   D1 scope and before the handler. `ApiDeps` gains the gates' maker, so
   A2's tests hand in a stub and A3 binds the real one. The token gate and
   the session gate are separate cases of one switch on the row's scheme: a
-  row has one scheme, and no request is tried against both.
+  row has one scheme, and no request is tried against both. A credential
+  of the other kind is refused by its shape, before any lookup: a `drn_`
+  value on a session row before any session is read, and a bearer that is
+  not a `drn_` token on a token row before any D1 read. Each gets the
+  answer a missing credential gets on that row (`AUTH_REQUIRED`,
+  `INVALID_TOKEN`), so the answer does not say which kind was sent.
 - **Session problem codes** (`lib/contracts/api-v1/problems.ts`):
   `AUTH_REQUIRED` (401, with a bare `Bearer` challenge), and the 403s
   `TERMS_NOT_ACCEPTED`, `EMAIL_UNCONFIRMED`, `ACCOUNT_LEAVING` and
@@ -165,7 +183,8 @@ row of any other scheme is refused. Design 130's amendment 3 already says
   error class the gates and services throw to a problem code. Default
   deny: `test/api/error-map.test.ts` fails on a `class … extends Error`
   under `src/modules` or `src/lib` with no row, and a row may say
-  `INTERNAL`. A throw with no row is the reported 500 it is today.
+  `INTERNAL`. A throw with no row is the reported 500 it is today. A
+  problem carries its code's fixed title, never an error's `message`.
 - **What does not change:** no `Access-Control-*` header; every response
   `private, no-store`; the `Cookie` strip on the API side and the
   `Authorization` strip on the app side; the token gate, its limiter and
@@ -176,10 +195,9 @@ row of any other scheme is refused. Design 130's amendment 3 already says
   bindings (the owner's), and land before the first data operation takes a
   session. A3's three rows are covered by auth's own limits (below).
 
-For the security read: the method check's order against the body read;
-that no path reaches a handler with a body the row did not declare; that a
-token row cannot be given a method by a later edit without the table test
-failing; the scheme switch (one credential kind per row).
+Read by the security audit on 2026-12-12, before code; what it asked for
+is in the points above. It reads the slice again when its tests are
+green, before the PR ships.
 
 ## A3. Bearer sessions (#1799)
 
@@ -198,7 +216,11 @@ Design 130's amendment 2 is reworded to say so.
   - `bearer({ requireSignature: true })`, and no `tanstackStartCookies`
     (whose cookie writes are lost outside a TanStack request);
   - a 30-day session renewed daily. The web's 7 days and daily renewal
-    become explicit in its config instead of Better Auth's defaults.
+    become explicit in its config instead of Better Auth's defaults;
+  - the one-year cap: the API side's session reader refuses a session
+    made more than a year ago and ends its row. It reads the row's
+    `createdAt`, which no renewal moves;
+  - no social provider, and `API_SESSION_SECRET` as its secret.
 - **`createAuth`** takes the session lifetime in its config; the plugin
   list is already the caller's. **`gatesFor`** is handed the session
   reader and the instance it uses for the password checks, so the same
@@ -214,24 +236,57 @@ Design 130's amendment 2 is reworded to say so.
   an app-host server function reads as signed out; the journey step
   design 130's amendment asks for is written in this slice and runs with
   the e2e suite.
-- **Proposed, for the security read to rule on: each transport signs with
-  its own key.** Better Auth signs a session's token with the instance's
-  secret, and the cookie and the bearer carry the same signed value. If
-  both instances share `BETTER_AUTH_SECRET`, the two transports are kept
-  apart by the header strips alone. Giving the API's instance a key
-  derived from that secret under a fixed label (no new binding) makes it
-  cryptographic: a bearer does not verify as the web's cookie, nor a
-  cookie as a bearer. The alternative is one shared key and the strips.
-  To check against Better Auth's source at the pinned version before
-  code: what else an instance signs with its secret, and that nothing the
-  API instance issues is later read by the web's.
+- **Each transport signs with its own secret** (owner, 2026-12-12).
+  Better Auth signs a session's token with the instance's secret, and the
+  cookie and the bearer carry the same signed value. The API's instance
+  is built with `API_SESSION_SECRET`, a secret of its own as
+  `API_TOKEN_SECRET` is. So a bearer does not verify as the web's cookie,
+  nor a cookie's value as a bearer, and each kind of session keeps its
+  own lifetime: the transports are apart by signature as well as by the
+  header strips. Unset, the API's instance is not built (`createAuth`
+  already refuses an unset secret) and every row that needs it is a
+  reported 500, fail closed. Two tests: a web cookie's value sent as a
+  bearer to `GET /v1/session` is `AUTH_REQUIRED`, and a bearer's value
+  sent as the web's session cookie reads as signed out.
+- **What else an instance's secret signs**, read from Better Auth's
+  source at the installed version (1.7.29), and what the API's instance
+  does of each:
+  - the session token's signature, in the cookie and in the bearer: the
+    one thing it issues and reads;
+  - the "don't remember me" cookie: written only for a sign-in that asks
+    not to be remembered, and the sign-in row's body has no such field;
+  - Better Auth's own email-verification tokens: neither instance issues
+    one. The app confirms addresses with its own links, kept in D1 as
+    hashes, and `/verify-email`, `/send-verification-email` and
+    `/change-email` are closed paths;
+  - the OAuth state cookie and the account-linking token: only with a
+    social provider, and the API's instance has none;
+  - the session-data cookie ("cookie cache") and the account cookie:
+    configured on neither instance;
+  - provider tokens on `account` rows: never stored
+    (`withoutProviderTokens`), so nothing is encrypted.
+
+  A reset link's token is random and kept in D1 as its hash, not signed,
+  so it does not depend on which instance made it. So nothing the API's
+  instance signs is read by the web's, nor the other way round. A later
+  row that could change that (a sign-up or a reset from the app) re-reads
+  this list first.
+
 - **Three rows** (`operations.ts`), their schemas in
   `lib/contracts/api-v1/auth.ts`:
-  - `POST /v1/auth/sign-in/email` (open): forwarded to the API instance
-    by `src/modules/api/auth-forward.ts`, at a fixed Better Auth path the
-    row names, never one the caller chose. The answer is `{ user }` and
-    the `set-auth-token` header; the raw token is removed from the body,
-    and no `Set-Cookie` leaves the API side (a test holds both).
+  - `POST /v1/auth/sign-in/email` (open):
+    `src/modules/api/auth-forward.ts` builds a new request for the API
+    instance, at a fixed Better Auth path the row names, never one the
+    caller chose. Two things go along and nothing else of the caller's:
+    the body, written again from what the row's strict schema parsed
+    (never the caller's bytes), and `cf-connecting-ip` from the Worker's
+    own inbound request, which Cloudflare's edge sets and which is the
+    one address auth's limiter keys on. No `Origin` is sent, and the API
+    instance trusts no origin but its own. Two things come back: the
+    `set-auth-token` header, by an allowlist of that one name, and the
+    `{ user }` body, parsed through a strict schema in the contract, not
+    passed through. No `Set-Cookie` leaves the API side, and the raw
+    token is in no body (a test holds both).
   - `POST /v1/auth/sign-out` (session): ends the session's row.
   - `GET /v1/session` (session): what `getSession`, `signedInQuery` and
     `optionalAccountQuery` answer the web, whose `pending` rows go.
@@ -239,23 +294,39 @@ Design 130's amendment 2 is reworded to say so.
     forwarder holds an allowlist of exactly these rows' paths, and a test
     holds it against `closed-paths.ts` so the two lists cannot disagree
     about a path.
-- **Refusals stay in the catalog.** Each refusal a forwarded row can get
-  from Better Auth or the app's hooks (wrong address or password, the
-  sign-in limit, a closed or leaving account) is mapped to a problem code
-  by a table; one that is not in the table is a reported 500.
+- **Refusals stay in the catalog, and say what the web's say.** Each
+  refusal a forwarded row can get from Better Auth or the app's hooks
+  (wrong address or password, the sign-in limit, a closed or leaving
+  account) is mapped to a problem code by a table; one that is not in the
+  table is a reported 500. An unknown address and a known one with the
+  wrong password get the same status, code and body, and a test compares
+  them. A code that says something about an account (closed, leaving,
+  banned) is answered only once the password has been checked and is
+  right.
 - **Limits.** Sign-in keeps what the web's has: Better Auth's own limit
   per address (counted in D1, so both instances share the counters) and
-  the app's count of tries per account.
+  the app's count of tries per account. Tests: two addresses are counted
+  apart, and an `X-Forwarded-For` the caller sends changes neither count.
+- **Every ending reaches a bearer.** The token does not rotate when its
+  row is renewed, so a session ends when its row does. Both instances
+  keep sessions in the one table, so what ends a runner's sessions on the
+  web ends their bearers too: sign-out, Sign out everywhere, a password
+  reset or change (wherever it ends sessions today), a ban, the start of
+  an account's deletion, and the per-account cap on sessions, which
+  counts both kinds. One test per ending: after it, `GET /v1/session`
+  with the old bearer is `AUTH_REQUIRED`. The one-year cap has its own:
+  a session made over a year ago and used yesterday is refused, and its
+  row is gone.
 
 Stops (ask before going on): Better Auth's origin check refusing a `POST`
 with no `Origin` header; anything that needs `trustedOrigins` beyond the
 API's host; the bearer plugin behaving differently from the above at the
 pinned version.
 
-For the security read: the two-instance split and what each shares; the
-signing-key proposal; the forwarder's allowlist; the token leaving only in
-the header, once, on the API side; session lifetime and renewal for a
-bearer (the token does not rotate when the row is renewed).
+Read by the security audit on 2026-12-12, before code; what it asked for
+is in the points above. It reads the slice again when its tests are
+green, and its check of the deployed API host is run again after this
+slice deploys, before the app ships.
 
 ## A4. The placement scope (#1799, last slice)
 
@@ -269,6 +340,8 @@ of from the request object Better Auth hands them. A forwarded request
 (A3's sign-in, later the app's sign-up) is a new `Request`, and the scope
 is what carries the placement to it. A hook that runs with no scope open
 refuses. A request with no `cf` (local dev) is placed nowhere, as now.
+The placement is read from the request's `cf` object only, never from a
+header.
 
 Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
 `src/modules/auth/access-hook.ts`, `src/lib/contracts/access.ts`.
@@ -277,7 +350,13 @@ Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
 
 - Schema changes needed: **none**. The session table exists.
 - New route files: **none**.
-- New bindings/queues/crons: **none**. No new secret.
+- New bindings/queues/crons: **none**.
+- **One new secret**, `API_SESSION_SECRET` (A3; owner, 2026-12-12). In
+  A3's PR: `src/env/env.d.ts`, the Desk's deployment config
+  (`src/modules/ops/desk/deployment-config.ts`), the table in
+  `docs/deployment.md` §5, and a file in `docs/launch/deployment-plan/`.
+  The owner sets it with `wrangler secret put` before the slice deploys.
+  No value is written anywhere.
 - Screens implemented: **none**.
 - `docs/contracts.md`: the session operations and the new problem codes
   join the v1 contract design 346's PR 5 writes (A2, A3).
@@ -302,25 +381,33 @@ All vitest. The one Playwright step is named below.
   pending row once complete.
 - A2: `test/api/{serve,operations,problems}.test.ts` extended (method and
   path matching, the `Allow` header, the body schema, the session case of
-  the switch with a stub gate, each new code); `test/api/error-map.test.ts`
-  (default deny, and a throwaway class fails it);
+  the switch with a stub gate, each new code; the order, with a body
+  stream a refused caller must not pull from; the sentinel value that no
+  `INVALID_REQUEST` echoes; a credential of the other kind refused before
+  any lookup); `test/api/error-map.test.ts` (default deny, a throwaway
+  class fails it, and a title is never an error's message);
   `test/ops/body-cap.test.ts` (the `/v1/` ceilings, the problem on 413);
   a table test that every `apiToken` row is `GET` and that a `drn_` token
   on a session row is refused; `test/architecture/request-gates.test.ts`.
 - A3: `test/auth/api-sessions.test.ts` (an unsigned raw token is refused;
-  a bearer passes the gate; the lifetime; the web's plugin list);
-  `test/api/auth.test.ts` (sign-in's header and body; sign-out ends the
-  row and the next call is `AUTH_REQUIRED`; a request with no `Origin` is
+  a bearer passes the gate; the lifetime and the one-year cap; the web's
+  plugin list; each ending, then `AUTH_REQUIRED`);
+  `test/api/auth.test.ts` (sign-in's header and body; what the forwarder
+  sends and what it takes back; an unknown address and a wrong password
+  answered alike; the limits counted per address; sign-out ends the row
+  and the next call is `AUTH_REQUIRED`; a request with no `Origin` is
   accepted; the forwarder's allowlist); `test/api/host-separation.test.ts`
   (no `set-auth-token` and no bearer read on the app side; a cookie
-  authenticates nothing on the API side; no `Set-Cookie` leaves it).
+  authenticates nothing on the API side; no `Set-Cookie` leaves it; a
+  cookie's value is no bearer, and a bearer's value no cookie).
   **Journey step** (Playwright, in `e2e/account/account.journey.spec.ts`):
   a session bearer sent to an app-host server function reads as signed
   out. It crosses the Worker's host switch, which no vitest test does.
 - A4: `test/auth/placement.test.ts`: through `createAuth` with stubs, a
   sign-up inside a blocked scope is refused, however the request reached
   auth; one outside any scope is refused; an unplaced scope is not
-  blocked.
+  blocked; two requests in flight at once in one isolate, placed
+  differently, each see their own.
 
 ## Issues
 
@@ -331,4 +418,3 @@ All vitest. The one Playwright step is named below.
 
 - The pin on the pending count (A1), proceeding as written above.
 - `readEmailLinkFn` and `howItWorksPageQuery` (A1's table).
-- The signing key per transport (A3), for the security read.
