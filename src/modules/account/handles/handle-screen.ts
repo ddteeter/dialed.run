@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { listUpTo } from "../../../lib/sized";
 import { MODERATION_MODEL } from "../../safety/screening";
 
 const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
@@ -28,10 +29,18 @@ const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
 const TIMEOUT_MS = 5000;
 
 /**
+ * The most verdicts an answer is read with. One handle is asked about, so
+ * one comes back; an answer with more than this is not an answer to it.
+ */
+const RESULTS_MAX = 64;
+
+/**
 The part of OpenAI's answer this reads: its own verdict.
 */
 const resultSchema = z.object({ flagged: z.boolean() });
-const answerSchema = z.object({ results: z.array(resultSchema).min(1) });
+const answerSchema = z.object({
+  results: listUpTo(resultSchema, RESULTS_MAX).min(1),
+});
 
 /**
  * `flagged`, `clear`, or `unknown` when the check could not answer — which

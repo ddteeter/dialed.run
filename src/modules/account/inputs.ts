@@ -15,6 +15,7 @@ import {
 } from "../../lib/contracts";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { rowIdSchema } from "../../lib/ids";
+import { COUNT_MAX } from "../../lib/sized";
 import { seenRevisionSchema, seenTimeSchema } from "../../lib/seen-revision";
 
 /**
@@ -136,7 +137,7 @@ export const legalPageInput = z.object({ slug: legalSlugSchema });
  * the server records only while it is still the current one.
  */
 export const acceptTermsInput = z.object({
-  version: z.number().int().positive(),
+  version: z.number().int().positive().lte(COUNT_MAX),
 });
 
 /**

@@ -17,6 +17,7 @@ import { primaryCoreDb } from "../../src/env";
 import {
   ADDRESS_CLOSED_CODE,
   INVITE_COPY,
+  INVITE_TYPED_MAX,
   REGION_BLOCKED_CODE,
   regionBlockedCopy,
   TURNSTILE_REFUSED,
@@ -1037,6 +1038,51 @@ describe("a closed address", () => {
     );
 
     expect(await accountFor(email)).toBeDefined();
+  });
+});
+
+/**
+Google's state as the callback reads it back, carrying this code.
+*/
+const stateWith = (inviteCode: string) => ({
+  callbackURL: "/",
+  codeVerifier: "verifier",
+  expiresAt: 0,
+  serverContext: { inviteCode },
+});
+
+describe("a code carried through Google's state", () => {
+  const codes: string[] = [];
+  const gate: AccessGate = {
+    isInviteOnly: true,
+    checksAge: false,
+    passesTurnstile: () => Promise.resolve(true),
+    standing: () => Promise.resolve("open"),
+    claim: ({ code }) => {
+      codes.push(code);
+      return Promise.resolve("redeemed");
+    },
+    isClosedAddress: () => Promise.resolve(false),
+    confirm: () => Promise.resolve(),
+  };
+
+  it("is read back at the longest a typed code is, and a longer one is no code", async () => {
+    const longest = "A".repeat(INVITE_TYPED_MAX);
+    const stateSpy = vi
+      .spyOn(betterAuthApi, "getOAuthState")
+      .mockResolvedValueOnce(stateWith(longest))
+      .mockResolvedValueOnce(stateWith(`${longest}A`));
+    try {
+      const create = claimInvite(gate);
+      await create({ email: address() }, NO_CONTEXT);
+      expect(codes).toStrictEqual([longest]);
+      await expect(
+        create({ email: address() }, NO_CONTEXT),
+      ).rejects.toMatchObject({ body: { code: "INVITE_MISSING" } });
+      expect(codes).toStrictEqual([longest]);
+    } finally {
+      stateSpy.mockRestore();
+    }
   });
 });
 

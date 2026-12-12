@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { PASSWORD_MAX_LENGTH } from "../../lib/contracts";
+import { listUpTo, textUpTo } from "../../lib/sized";
+
 /**
  * Breach screening for a new password (owner, PR #104), per NIST SP
  * 800-63B §3.1.1.2: verifiers SHALL compare a new password against a list
@@ -40,18 +43,26 @@ Where a row's suffix ends: 35 hex characters, then the colon.
 */
 const SUFFIX_LENGTH = 35;
 
-const rowSchema = z
-  .string()
+/**
+ * The most of an answer that is read. A padded range is about a thousand
+ * rows of some forty characters; these are several times that, and an
+ * answer past either is not the range format, so the screen cannot
+ * answer.
+ */
+const ROW_MAX = 64;
+const ROWS_MAX = 10_000;
+const BODY_MAX = 1_000_000;
+
+const rowSchema = textUpTo(ROW_MAX)
   .regex(ROW)
   .transform((row) => ({
     suffix: row.slice(0, SUFFIX_LENGTH),
     count: Number(row.slice(SUFFIX_LENGTH + 1)),
   }));
 
-const rangeSchema = z
-  .string()
+const rangeSchema = textUpTo(BODY_MAX)
   .transform((body) => body.split(/\r?\n/u).filter((line) => line !== ""))
-  .pipe(z.array(rowSchema));
+  .pipe(listUpTo(rowSchema, ROWS_MAX));
 
 async function sha1Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -103,10 +114,11 @@ export const CHANGE_PASSWORD_PATH = "/change-password";
  * The body a path that sets a password carries, parsed: sign-up's field
  * is `password`; a change's and a reset's is `newPassword` (a reset's
  * token may ride beside it, or in the query). Any other path is not
- * screened.
+ * screened, and neither is a password longer than `PASSWORD_MAX_LENGTH`:
+ * Better Auth sets none that long.
  */
 const NEW_PASSWORD_BODY = z
-  .object({ newPassword: z.string() })
+  .object({ newPassword: textUpTo(PASSWORD_MAX_LENGTH) })
   .transform((body) => ({ secret: body.newPassword }));
 
 const BODY_ON_PATH: ReadonlyMap<
@@ -115,7 +127,7 @@ const BODY_ON_PATH: ReadonlyMap<
 > = new Map<string | undefined, z.ZodType<{ secret: string }>>([
   [
     "/sign-up/email",
-    z.object({ password: z.string() }).transform((body) => ({
+    z.object({ password: textUpTo(PASSWORD_MAX_LENGTH) }).transform((body) => ({
       secret: body.password,
     })),
   ],

@@ -276,3 +276,22 @@ describe("receiveAccessRequest", () => {
     expect(await requests()).toMatchObject([{ note }]);
   });
 });
+
+describe("the challenge's token", () => {
+  it("is handed on at 2,048 characters, and a longer one is no token", async () => {
+    const longest = "t".repeat(2048);
+    const { seen, verify } = verifyAs(true);
+    await receiveAccessRequest(
+      post({ email: "sam@x.test", "cf-turnstile-response": longest }),
+      depsWith(verify),
+    );
+    await receiveAccessRequest(
+      post({ email: "kim@x.test", "cf-turnstile-response": `${longest}t` }),
+      depsWith(verify),
+    );
+    expect(seen.map((attempt) => attempt.token)).toStrictEqual([
+      longest,
+      undefined,
+    ]);
+  });
+});
