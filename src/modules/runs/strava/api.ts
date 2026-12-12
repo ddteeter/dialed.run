@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { readCappedText } from "../../../lib/read-capped";
 import { PROVIDER_ID_MAX, textUpTo } from "../../../lib/sized";
+import { spendReceipt, type Receipt } from "../../ops/limits";
 
 export interface StravaConfig {
   clientId: string;
@@ -31,8 +32,16 @@ export interface ExchangedTokens {
   refreshToken: string;
 }
 
+/**
+What one code exchange takes: a count of the runner's exchanges this hour.
+*/
+export type ExchangeReceipt = Receipt<"strava-connect-runner">;
+
 export interface StravaApi {
-  exchangeCode(code: string): Promise<ExchangedTokens>;
+  exchangeCode(
+    receipt: ExchangeReceipt,
+    code: string,
+  ): Promise<ExchangedTokens>;
   /**
    * Revoke a grant through `POST /oauth/revoke` (STR-5), with its refresh
    * token. Strava: "Revoking a refresh token will also revoke any
@@ -181,7 +190,8 @@ function basicAuth(config: StravaConfig): string {
 
 export function createStravaApi(config: StravaConfig): StravaApi {
   return {
-    async exchangeCode(code) {
+    async exchangeCode(receipt, code) {
+      spendReceipt(receipt, "strava-connect-runner");
       const response = await post(
         TOKEN_URL,
         {

@@ -10,6 +10,10 @@ import {
   StravaApiError,
 } from "../../src/modules/runs/strava/api";
 import { stravaApiFromEnv } from "../../src/modules/runs/strava/api-from-env";
+import { drizzle } from "drizzle-orm/d1";
+import { env } from "../../src/env";
+import { newUlid } from "../../src/lib/ids";
+import { Uncounted, countWithin } from "../../src/modules/ops/limits";
 
 /**
  * The Strava HTTP seam, which nothing exercised — credentials do not exist
@@ -21,6 +25,11 @@ import { stravaApiFromEnv } from "../../src/modules/runs/strava/api-from-env";
  */
 
 const CONFIG = { clientId: "id", clientSecret: "secret" } as const;
+
+/**
+A receipt for an exchange the test makes outside any count.
+*/
+const UNCOUNTED = new Uncounted("free");
 
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });
@@ -74,12 +83,36 @@ afterEach(() => {
 });
 
 describe("exchangeCode", () => {
+  it("spends its receipt: one count is one exchange", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(jsonResponse(EXCHANGE_BODY)));
+    const receipt = await countWithin(
+      drizzle(env.DIALED_CORE),
+      "strava-connect-runner",
+      newUlid(),
+      1,
+      60,
+    );
+    if (receipt === undefined) throw new Error("expected a receipt");
+    const api = createStravaApi(CONFIG);
+
+    await api.exchangeCode(receipt, "first");
+    await expect(api.exchangeCode(receipt, "second")).rejects.toThrow(
+      "A strava-connect-runner count spent twice",
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it("posts the grant and reads the tokens back", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(jsonResponse(EXCHANGE_BODY));
 
-    const tokens = await createStravaApi(CONFIG).exchangeCode("the-code");
+    const tokens = await createStravaApi(CONFIG).exchangeCode(
+      UNCOUNTED,
+      "the-code",
+    );
 
     // D-54: the access token and its expiry come back from Strava and
     // go no further — only what a revoke needs leaves this call.
@@ -112,7 +145,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode("code"),
+      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -130,7 +163,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode("code"),
+      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
     );
 
     expect(error).toMatchObject({ status: 502, refusal: undefined });
@@ -142,7 +175,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode("code"),
+      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
     );
 
     expect(error).toMatchObject({ status: 400, refusal: undefined });
@@ -156,7 +189,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode("code"),
+      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -170,7 +203,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode("code"),
+      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
     );
 
     expect(error).toBeInstanceOf(SyntaxError);
@@ -190,7 +223,7 @@ describe("exchangeCode", () => {
     for (const body of partials) {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body));
       await expect(
-        createStravaApi(CONFIG).exchangeCode("code"),
+        createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
       ).rejects.toBeInstanceOf(StravaApiError);
     }
   });
