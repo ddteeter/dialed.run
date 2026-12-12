@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { env } from "../../../env";
 import { listUpTo } from "../../../lib/sized";
+import { spendReceipt, type Receipt } from "../../ops/limits";
 import { MODERATION_MODEL, moderationAnswer } from "../../safety/screening";
 
 const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
@@ -56,7 +57,15 @@ const answerSchema = z.object({
  */
 export type HandleScreenVerdict = "flagged" | "clear" | "unknown";
 
-export type ScreenHandle = (handle: string) => Promise<HandleScreenVerdict>;
+/**
+What one screening call takes: a count of the runner's handle claims.
+*/
+export type ScreenReceipt = Receipt<"handle-runner">;
+
+export type ScreenHandle = (
+  receipt: ScreenReceipt,
+  handle: string,
+) => Promise<HandleScreenVerdict>;
 
 /**
  * The handle as words: `big_mood` is asked about as "big mood", which is
@@ -77,6 +86,7 @@ function moderationBody(handle: string): string {
  * report — the same state the photo screen treats as supported.
  */
 export async function screenHandle(
+  receipt: ScreenReceipt,
   handle: string,
   {
     apiKey,
@@ -89,6 +99,7 @@ export async function screenHandle(
   }>,
 ): Promise<HandleScreenVerdict> {
   if (apiKey === undefined || apiKey === "") return "unknown";
+  spendReceipt(receipt, "handle-runner");
   try {
     const response = await fetchImpl(MODERATIONS_URL, {
       method: "POST",
@@ -117,6 +128,6 @@ export async function screenHandle(
 export function handleScreenFromEnv(
   report: (error: unknown, context: Record<string, string>) => void,
 ): ScreenHandle {
-  return (handle) =>
-    screenHandle(handle, { apiKey: env.OPENAI_API_KEY, report });
+  return (receipt, handle) =>
+    screenHandle(receipt, handle, { apiKey: env.OPENAI_API_KEY, report });
 }

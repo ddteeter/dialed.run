@@ -593,7 +593,7 @@ export async function claimUsername(
       viewer: homeZoneOf(profile?.timeZone),
     };
   }
-  const verdict = await screen(typed);
+  const verdict = await screen(claim.receipt, typed);
   if (verdict === "flagged") return refused;
   const taken = async (): Promise<HandleClaim> => ({
     kind: "taken",
