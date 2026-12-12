@@ -950,7 +950,7 @@
     },
     {
       "name": "@fast-check/vitest",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "licence": "MIT",
       "project": "https://github.com/dubzzz/fast-check/tree/main/packages/vitest#readme"
     },
@@ -962,7 +962,7 @@
     },
     {
       "name": "@playwright/test",
-      "version": "1.65.1",
+      "version": "1.65.2",
       "licence": "Apache-2.0",
       "project": "https://playwright.dev"
     },
@@ -1034,7 +1034,7 @@
     },
     {
       "name": "@testing-library/user-event",
-      "version": "14.6.13",
+      "version": "14.6.14",
       "licence": "MIT",
       "project": "https://github.com/testing-library/user-event#readme"
     },
@@ -1052,7 +1052,7 @@
     },
     {
       "name": "@types/node",
-      "version": "24.19.2",
+      "version": "24.19.4",
       "licence": "MIT",
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node"
     },
@@ -1064,7 +1064,7 @@
     },
     {
       "name": "@types/react",
-      "version": "19.3.0",
+      "version": "19.3.3",
       "licence": "MIT",
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react"
     },
@@ -1088,13 +1088,13 @@
     },
     {
       "name": "@types/validator",
-      "version": "13.15.10",
+      "version": "13.15.11",
       "licence": "MIT",
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/validator"
     },
     {
       "name": "@vitejs/plugin-react",
-      "version": "6.3.0",
+      "version": "6.3.1",
       "licence": "MIT",
       "project": "https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme"
     },
@@ -1124,7 +1124,7 @@
     },
     {
       "name": "dependency-cruiser",
-      "version": "18.8.0",
+      "version": "18.9.0",
       "licence": "MIT",
       "project": "https://github.com/sverweij/dependency-cruiser"
     },
@@ -1136,13 +1136,13 @@
     },
     {
       "name": "eslint",
-      "version": "10.15.0",
+      "version": "10.16.0",
       "licence": "MIT",
       "project": "https://eslint.org"
     },
     {
       "name": "eslint-config-prettier",
-      "version": "10.1.8",
+      "version": "10.1.9",
       "licence": "MIT",
       "project": "https://github.com/prettier/eslint-config-prettier#readme"
     },
@@ -1154,13 +1154,13 @@
     },
     {
       "name": "eslint-plugin-jsx-a11y-x",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "licence": "MIT",
-      "project": "https://github.com/es-tooling/eslint-plugin-jsx-a11y-x#readme"
+      "project": "https://github.com/eslint-community/eslint-plugin-jsx-a11y-x#readme"
     },
     {
       "name": "eslint-plugin-sonarjs",
-      "version": "4.2.2",
+      "version": "4.2.3",
       "licence": "LGPL-3.0-only",
       "project": "https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md"
     },
@@ -1172,7 +1172,7 @@
     },
     {
       "name": "fallow",
-      "version": "3.46.0",
+      "version": "3.53.0",
       "licence": "MIT",
       "project": "https://fallow.tools/docs/"
     },
@@ -1189,25 +1189,25 @@
     },
     {
       "name": "knip",
-      "version": "6.47.0",
+      "version": "6.52.0",
       "licence": "ISC",
       "project": "https://knip.dev"
     },
     {
       "name": "likec4",
-      "version": "1.61.0",
+      "version": "1.61.1",
       "licence": "MIT",
       "project": "https://likec4.dev"
     },
     {
       "name": "lockfile-lint",
-      "version": "5.1.0",
+      "version": "5.1.1",
       "licence": "Apache-2.0",
       "project": "https://github.com/lirantal/lockfile-lint/tree/master/packages/lockfile-lint"
     },
     {
       "name": "monocart-coverage-reports",
-      "version": "3.2.1",
+      "version": "3.3.1",
       "licence": "MIT",
       "project": "https://github.com/cenfun/monocart-coverage-reports#readme"
     },
@@ -1219,7 +1219,7 @@
     },
     {
       "name": "prettier",
-      "version": "3.10.1",
+      "version": "3.10.2",
       "licence": "MIT",
       "project": "https://prettier.io"
     },
@@ -1243,13 +1243,13 @@
     },
     {
       "name": "typescript-eslint",
-      "version": "8.73.0",
+      "version": "8.74.0",
       "licence": "MIT",
       "project": "https://typescript-eslint.io/packages/typescript-eslint"
     },
     {
       "name": "vite",
-      "version": "8.3.8",
+      "version": "8.4.1",
       "licence": "MIT",
       "project": "https://vite.dev"
     },
