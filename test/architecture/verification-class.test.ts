@@ -674,6 +674,14 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
         "takes nothing down from a row re-opened since the page showed it",
       ],
       [
+        "test/safety/moderation-actions.test.ts",
+        "quarantines nothing of a kit on a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "quarantines nothing of a photo on a row re-opened since the page showed it",
+      ],
+      [
         "test/safety/stuck-photos.test.ts",
         "clears nothing on a row opened again since the page showed it, for another photo",
       ],
@@ -865,6 +873,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       [
         "test/account/handle-review.test.ts",
         "takes away only the handle shown: one the runner left since is locked, and nothing is renamed",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "renames nothing on a late duplicate from a page that showed another handle than the runner holds now",
       ],
     ],
   },

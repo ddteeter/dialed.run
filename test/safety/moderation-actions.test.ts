@@ -217,6 +217,37 @@ async function queueStatus(id: string) {
   return row;
 }
 
+/**
+ * A quarantine pressed on a page that showed the row before it was
+ * opened again for another cause: what it answers, and that the kit's
+ * photo, the record and the row are as they were.
+ */
+async function lateQuarantineOf(subjectType: "entry" | "photo") {
+  const { entryId, photoId } = await postedPhoto();
+  const subjectId = subjectType === "entry" ? entryId : photoId;
+  const queueId = await queued(subjectType, subjectId);
+  const shown = await shownRowOf(queueId);
+
+  const outcome = await decideReview(core(), "rev", {
+    queueId,
+    shown: { ...shown, source: "fingerprint" },
+    action: "quarantine",
+    reason: "intimate",
+  });
+
+  expect(
+    await core()
+      .select({ id: entryPhotos.id })
+      .from(entryPhotos)
+      .where(eq(entryPhotos.id, photoId)),
+  ).toStrictEqual([{ id: photoId }]);
+  expect(await auditFor(subjectId)).toStrictEqual([]);
+  expect(await core().select().from(quarantinedContent)).toStrictEqual([]);
+  const row = await queueStatus(queueId);
+  expect(row?.status).toBe("reviewing");
+  return outcome;
+}
+
 async function profileOf(userId: string) {
   const [row] = await core()
     .select({
@@ -1280,6 +1311,14 @@ describe("decideReview: the queue's Remove really deletes", () => {
     expect(row?.status).toBe("reviewing");
   });
 
+  it("quarantines nothing of a kit on a row re-opened since the page showed it", async () => {
+    expect(await lateQuarantineOf("entry")).toBe("already_resolved");
+  });
+
+  it("quarantines nothing of a photo on a row re-opened since the page showed it", async () => {
+    expect(await lateQuarantineOf("photo")).toBe("already_resolved");
+  });
+
   it("takes nothing down when the row is decided between its read and the takedown's batch", async () => {
     const { author, photoId } = await postedPhoto();
     const queueId = await queued("photo", photoId);
@@ -2322,6 +2361,30 @@ describe("forceRename (round 27 #16), through account's rules", () => {
     const profile = await profileOf(runner);
     expect(profile?.username).toBe("picked_since");
     expect(await historyOf("picked_since")).toStrictEqual([]);
+    expect(await auditFor(runner)).toStrictEqual([]);
+  });
+
+  it("renames nothing on a late duplicate from a page that showed another handle than the runner holds now", async () => {
+    const runner = await makeUser({ username: "holds_now" });
+    const db = core();
+
+    const late = await forceRename(db, {
+      userId: runner,
+      shown: "showed_then",
+      typed: "runner_0006",
+      reason: "Offensive or sexual",
+      recordedAs: renameRecord(db, {
+        userId: runner,
+        actorId: "op",
+        reason: "Offensive or sexual",
+      }),
+    });
+
+    expect(late).toStrictEqual({ kind: "moved", username: "holds_now" });
+    const profile = await profileOf(runner);
+    expect(profile?.username).toBe("holds_now");
+    expect(await historyOf("holds_now")).toStrictEqual([]);
+    expect(await historyOf("runner_0006")).toStrictEqual([]);
     expect(await auditFor(runner)).toStrictEqual([]);
   });
 });
