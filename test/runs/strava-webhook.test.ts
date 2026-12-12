@@ -549,16 +549,25 @@ describe("what an event's numbers may be", () => {
     expect(capture.errors).toStrictEqual([]);
   });
 
-  it.each([["object_id"], ["owner_id"]])(
-    "reports an event whose %s is past the largest id, and queues nothing",
-    async (key) => {
+  it.each([
+    ["object_id", "past the largest id", PROVIDER_ID_MAX + 1],
+    ["owner_id", "past the largest id", PROVIDER_ID_MAX + 1],
+    ["object_id", "not whole", 12.5],
+    ["owner_id", "not whole", 111.5],
+    ["object_id", "zero", 0],
+    ["owner_id", "zero", 0],
+    ["object_id", "negative", -12],
+    ["owner_id", "negative", -111],
+  ])(
+    "reports an event whose %s is %s, and queues nothing",
+    async (key, _what, id) => {
       const queue = fakeQueue();
       const capture = fakeCaptureException();
 
       await deliver(
         queue,
         capture.captureException,
-        activityCreateEvent({ [key]: PROVIDER_ID_MAX + 1 }),
+        activityCreateEvent({ [key]: id }),
       );
 
       expect(queue.sent).toStrictEqual([]);

@@ -7,6 +7,7 @@ import {
   COUNT_MAX,
   LAST_SECOND,
   listUpTo,
+  PROVIDER_ID_MAX,
   textUpTo,
 } from "../../src/lib/sized";
 
@@ -69,6 +70,27 @@ describe("listUpTo", () => {
   });
 });
 
+describe("a list past its maximum", () => {
+  it("is refused before any of its items is read", () => {
+    // What makes the maximum a limit on the work and not only on the
+    // answer: a list of any length costs one refusal, whatever is in it.
+    let read = 0;
+    const item = z.string().refine(() => {
+      read += 1;
+      return true;
+    });
+    const schema = listUpTo(item, 2);
+
+    expect(schema.safeParse(["a", "b"]).success).toBe(true);
+    expect(read).toBe(2);
+    expect(schema.safeParse(["a", "b", "c"]).success).toBe(false);
+    expect(read).toBe(2);
+    // One issue, the list's own, and none for items that are not text.
+    const malformed = Array.from({ length: 10_000 }, () => 1);
+    expect(schema.safeParse(malformed).error?.issues).toHaveLength(1);
+  });
+});
+
 describe("amountUpTo", () => {
   it("takes an amount from zero to its maximum, and none outside", () => {
     const schema = amountUpTo(10);
@@ -104,6 +126,13 @@ describe("COUNT_MAX", () => {
   it("is a billion, which a whole number holds exactly", () => {
     expect(COUNT_MAX).toBe(1_000_000_000);
     expect(Number.isSafeInteger(COUNT_MAX + 1)).toBe(true);
+  });
+});
+
+describe("PROVIDER_ID_MAX", () => {
+  it("is sixteen digits, each of which a number holds", () => {
+    expect(String(PROVIDER_ID_MAX)).toBe("1000000000000000");
+    expect(Number.isSafeInteger(PROVIDER_ID_MAX + 1)).toBe(true);
   });
 });
 
