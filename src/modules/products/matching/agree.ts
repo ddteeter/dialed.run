@@ -76,10 +76,11 @@ export async function pageAgreement(
     domain !== undefined &&
     isBrandDomain(domain, await brandDomainsOf(db, brandId));
   const codes = trustedCodes(page.codes, isBrandPage);
-  const isNamesAgree = isNear(
-    cleanName(page.name ?? "", product?.brandName),
-    product?.name ?? "",
-  );
+  // A page with no name, or a product that is not there, agrees by no name.
+  const isNamesAgree =
+    page.name !== undefined &&
+    product !== undefined &&
+    isNear(cleanName(page.name, product.brandName), product.name);
   const isAgrees =
     isNamesAgree ||
     (await productOfCodes(db, brandId, codes, eq(products.id, productId))) !==

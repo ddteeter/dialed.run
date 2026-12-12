@@ -16,6 +16,8 @@ describe("cleanName (design 364 §6)", () => {
     ["Rover Tee  | Janji", "Janji", "Rover Tee"],
     ["Janji Rover Tee | Running Warehouse", "Janji", "Rover Tee"],
     ["  Rover Tee  ", "Janji", "Rover Tee"],
+    ["Janji Rover Tee", " Janji ", "Rover Tee"],
+    ["Rover\nTee | Shop", undefined, "Rover\nTee"],
   ])("cleans %j (brand %j) to %j", (name, brand, cleaned) => {
     expect(cleanName(name, brand)).toBe(cleaned);
   });
@@ -29,6 +31,10 @@ describe("cleanName (design 364 §6)", () => {
     ["Rover|Tee", "Janji", "a bar with no spaces is the name's own"],
     ["Rover Tee", "", "a blank brand is no brand"],
     ["Rover Tee", "  ", "nor is one of spaces"],
+    ["- Rover Tee", "", "a blank brand strips no separator"],
+    ["™ Rover Tee", "  ", "nor does one of spaces"],
+    ["Janji ™", "Janji", "never the whole name, its separator only left"],
+    ["Onyx-Tee", "On", "nor a brand a hyphenated word starts with"],
   ])("keeps %j (brand %j): %s", (name, brand) => {
     expect(cleanName(name, brand)).toBe(name);
   });

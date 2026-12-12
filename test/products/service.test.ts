@@ -154,7 +154,42 @@ describe("products: the first pasted link (design 163, Q1)", () => {
     });
     expect(again.sourceUrl).toBe("https://janji.com/p/rover");
   });
+
+  it("leaves what a product reads alone when a later save brings no link", async () => {
+    const { brandId, product } = await made();
+    const kept = await withUnlinkedSource(product.id);
+    const again = await createOrGetProduct(db(), {
+      brandId,
+      name: "Rover Half-Zip",
+      createdBy: newUlid(),
+    });
+    expect(again.sourceUrl).toBe(kept);
+    expect(await sourceOf(product.id)).toBe(kept);
+  });
 });
+
+/**
+ * A product whose `source_url` no row of `product_links` holds: a link
+ * kept from before that table that is not https (the backfill kept no
+ * row for it), so the product's links would pick none.
+ */
+async function withUnlinkedSource(productId: string): Promise<string> {
+  // Built from its scheme: a lint fixer rewrites a written-out one to https.
+  const kept = ["http", "//janji.com/p/rover"].join(":");
+  await db()
+    .update(products)
+    .set({ sourceUrl: kept })
+    .where(eq(products.id, productId));
+  return kept;
+}
+
+async function sourceOf(productId: string) {
+  const [row] = await db()
+    .select({ sourceUrl: products.sourceUrl })
+    .from(products)
+    .where(eq(products.id, productId));
+  return row?.sourceUrl;
+}
 
 describe("products: attribute defaults", () => {
   it("bulk defaults answer for more products than D1 binds in one statement", async () => {
@@ -869,6 +904,19 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
       createdBy: newUlid(),
     });
     expect(product).toEqual(existing);
+  });
+
+  it("leaves what a matched product reads alone when the save has no link", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const kept = await withUnlinkedSource(existing.id);
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: "Rover Tee",
+      createdBy: newUlid(),
+    });
+    expect(product.id).toBe(existing.id);
+    expect(product.sourceUrl).toBe(kept);
+    expect(await sourceOf(existing.id)).toBe(kept);
   });
 });
 

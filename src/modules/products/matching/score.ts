@@ -13,9 +13,12 @@ export function nearness(a: string, b: string): number {
 
 /**
  * The words two names share, as a share of the shorter name's
- * (`nearness`) and of all their words: the second breaks a tie the first
- * makes when a short name sits whole in several longer ones, so "Rover
- * Tee" is nearer "Rover Tee" than "Rover Tee Long Sleeve".
+ * (`nearness`) and of both names' words together: the second breaks a
+ * tie the first makes when a short name sits whole in several longer
+ * ones, so "Rover Tee" is nearer "Rover Tee" than "Rover Tee Long
+ * Sleeve". It ranks names as the share of their distinct words would
+ * (shared / (all - shared) rises with shared / all), and is read only past
+ * `NEAR`, where the names share a word, so it is never 0 / 0.
  */
 function sharedOf(a: string, b: string) {
   const left = wordsOf(a);
@@ -23,10 +26,9 @@ function sharedOf(a: string, b: string) {
   let shared = 0;
   for (const word of left) if (right.has(word)) shared += 1;
   const fewer = Math.min(left.size, right.size);
-  const all = left.size + right.size - shared;
   return {
     ofFewer: fewer === 0 ? 0 : shared / fewer,
-    ofAll: all === 0 ? 0 : shared / all,
+    ofAll: shared / (left.size + right.size),
   };
 }
 

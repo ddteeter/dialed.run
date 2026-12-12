@@ -108,6 +108,13 @@ describe("product links: adding", () => {
     expect(await linksOf(product.id)).toHaveLength(1);
   });
 
+  it("answers no source_url for a product that is not there", async () => {
+    const missing = { id: "no-such-product", brandId: "no-such-brand" };
+    expect(
+      await addProductLink(db(), missing, "not a link", 1),
+    ).toBeUndefined();
+  });
+
   it("sets source_url to the oldest link until one is read", async () => {
     const { product } = await productOfBrand();
     const client = db();
@@ -298,6 +305,35 @@ describe("product links: a pick made stale (design 364 §2)", () => {
       50,
     );
     expect(await sourceOf(product.id)).toBe("https://b.example/p");
+  });
+
+  it("follows a pin of a link it had, made since the links were last written", async () => {
+    const { product } = await productOfBrand();
+    const client = db();
+    await addProductLink(client, product, "https://a.example/p", 1);
+    await addProductLink(client, product, "https://b.example/p", 2);
+    // The pin is the links' last mark, on a row first seen long before it.
+    await pinOf(product.id, "https://b.example/p", 100);
+    expect(await sourceOf(product.id)).toBe("https://a.example/p");
+    await recordLinkRead(
+      client,
+      product,
+      "https://a.example/p",
+      { ok: true },
+      50,
+    );
+    expect(await sourceOf(product.id)).toBe("https://b.example/p");
+  });
+});
+
+describe("product links: pinLinkWhere", () => {
+  it("makes no statement for a link with no https domain", () => {
+    expect(
+      pinLinkWhere(db(), "p", "shop.example/p", sql`1 = 1`, 1),
+    ).toBeUndefined();
+    expect(
+      pinLinkWhere(db(), "p", "https://shop.example/p", sql`1 = 1`, 1),
+    ).toBeDefined();
   });
 });
 

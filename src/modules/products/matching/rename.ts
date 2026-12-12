@@ -1,5 +1,4 @@
 import { and, eq, exists, isNull, ne, not, sql, type SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { productMatchDecisions, products } from "../../../db/schema-core";
@@ -11,8 +10,6 @@ import { rowWhere } from "../../../lib/sql/row-where";
 import { brandDomainsOf, isBrandDomain } from "../links";
 import { productWithBrand } from "./agree";
 import { cleanName, isListedProductName } from "./names";
-
-const other = alias(products, "other");
 
 /**
  * A product takes the name its brand's own page gives it (design 364 §3):
@@ -98,14 +95,16 @@ Another product of the brand already named so.
 */
 function nameTakenBy(db: PrimaryCoreDb, brandId: string, identity: string) {
   // Not this product: its own name is not `identity`, or nothing changes.
+  // The subquery reads only its own rows and the bound values, so its
+  // `products` is the inner one: SQL names resolve innermost first.
   const named = and(
-    eq(other.brandId, brandId),
-    eq(other.normalizedName, identity),
+    eq(products.brandId, brandId),
+    eq(products.normalizedName, identity),
   );
   return exists(
     db
       .select({ one: sql`1` })
-      .from(other)
+      .from(products)
       .where(named),
   );
 }

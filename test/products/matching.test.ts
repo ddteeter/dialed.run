@@ -32,7 +32,11 @@ import {
   productOfCodes,
   trustedCodes,
 } from "../../src/modules/products/matching/codes";
-import { nearest, nearness } from "../../src/modules/products/matching/score";
+import {
+  isNear,
+  nearest,
+  nearness,
+} from "../../src/modules/products/matching/score";
 import {
   createOrGetBrand,
   createOrGetProduct,
@@ -149,6 +153,18 @@ describe("nearness and nearest", () => {
     expect(nearness("Rover Tee", "")).toBe(0);
   });
 
+  it("never calls two names with no words near", () => {
+    expect(nearness("", "")).toBe(0);
+    expect(nearness("™", "®")).toBe(0);
+    expect(isNear("", "")).toBe(false);
+  });
+
+  it("is near only past NEAR, not at it", () => {
+    expect(isNear("Rover Tee", "Van Cortlandt Tee")).toBe(false);
+    expect(isNear('Speed Short 5"', 'Speed Short 7"')).toBe(true);
+    expect(isNear("Rover Tee", "Rover Tee Men's Black")).toBe(true);
+  });
+
   it("keeps only those past NEAR, nearest first, then by name, at most eight", () => {
     expect(NEAR).toBe(0.5);
     const catalogue = [
@@ -251,6 +267,7 @@ describe("matchProduct", () => {
     expect(decision).toMatchObject({ rule: "code", product: { id: ids[1] } });
     const [logged] = await logOf(brand.id);
     expect(JSON.parse(logged?.facts ?? "")).not.toHaveProperty("codeProduct");
+    expect(JSON.parse(logged?.candidates ?? "")).toEqual([]);
   });
 
   it("goes by the names when a mapped code's product is named apart, and logs the coded product", async () => {
@@ -306,6 +323,20 @@ describe("matchProduct", () => {
       OFF,
     );
     expect(decision).toMatchObject({ rule: "exact", product: { id: ids[0] } });
+    const [logged] = await logOf(brand.id);
+    expect(JSON.parse(logged?.candidates ?? "")).toEqual([]);
+  });
+
+  it("takes no product by name for a name with no words", async () => {
+    const { brand, ids } = await brandWith("Rover Tee");
+    // A product stored with no identity: a wordless name must not find it.
+    await db()
+      .update(products)
+      .set({ normalizedName: "" })
+      .where(eq(products.id, ids[0] ?? ""));
+    expect(await matchProduct(db(), factsFor(brand, "™"), OFF)).toEqual({
+      rule: "far",
+    });
   });
 
   it("finds a product stored under its name before names were cleaned", async () => {
@@ -346,7 +377,7 @@ describe("matchProduct", () => {
   });
 
   it("is new when the switch is off and a product is near", async () => {
-    const { brand } = await brandWith("Rover Tee Long Sleeve");
+    const { brand, ids } = await brandWith("Rover Tee Long Sleeve");
     const decision = await matchProduct(
       db(),
       factsFor(brand, "Rover Tee"),
@@ -356,7 +387,9 @@ describe("matchProduct", () => {
     const [logged] = await logOf(brand.id);
     expect(logged).toMatchObject({ rule: "fallback", path: "save" });
     expect(logged?.model).toBeNull();
-    expect(JSON.parse(logged?.candidates ?? "")).toHaveLength(1);
+    expect(JSON.parse(logged?.candidates ?? "")).toEqual([
+      { id: ids[0], name: "Rover Tee Long Sleeve", score: 1 },
+    ]);
   });
 
   it("leaves a hidden product out of the candidates", async () => {
@@ -635,5 +668,7 @@ describe("matchPage", () => {
     expect(await matchPage(db(), read)).toMatchObject({ id: ids[0] });
     const logged = await logOf(brand.id);
     expect(logged.map((row) => row.id)).toEqual([decisionId]);
+    // A page that carries no codes is logged with none.
+    expect(JSON.parse(logged[0]?.facts ?? "")).toHaveProperty("codes", []);
   });
 });

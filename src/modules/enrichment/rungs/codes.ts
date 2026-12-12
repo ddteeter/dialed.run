@@ -31,14 +31,17 @@ export function gtinOf(raw: unknown): string | undefined {
 }
 
 /**
- * GS1's check digit: from the right, the digits are weighted 3, 1, 3, …,
- * and the check digit brings the sum to a multiple of ten.
+ * GS1's check digit for a GTIN-14's first 13 digits: from the right, the
+ * digits are weighted 3, 1, 3, …, which over an odd count of 13 is 3, 1,
+ * 3, … from the left too, and the check digit brings the sum to a multiple
+ * of ten.
  */
 function checkDigitOf(body: string): number {
   let sum = 0;
-  for (let index = 0; index < body.length; index += 1) {
-    const fromRight = body.length - 1 - index;
-    sum += Number(body[index]) * (fromRight % 2 === 0 ? 3 : 1);
+  let weight = 3;
+  for (const digit of body) {
+    sum += Number(digit) * weight;
+    weight = 4 - weight;
   }
   return (10 - (sum % 10)) % 10;
 }
@@ -56,13 +59,12 @@ export function styleCodeOf(raw: unknown): string | undefined {
 }
 
 /**
-A string, or a number written as one (a GTIN is often published as a number).
-*/
+ * A string, or a whole number written as one (a GTIN is often published
+ * as a number). `Number.isSafeInteger` is false for anything not a number.
+ */
 function textOf(raw: unknown): string | undefined {
   if (typeof raw === "string") return raw;
-  return typeof raw === "number" && Number.isSafeInteger(raw)
-    ? String(raw)
-    : undefined;
+  return Number.isSafeInteger(raw) ? String(raw) : undefined;
 }
 
 const GTIN_KEYS = ["gtin", "gtin8", "gtin12", "gtin13", "gtin14"];
@@ -100,8 +102,8 @@ export function jsonLdCodes(product: object): ProductCode[] {
 export function jsonLdAvailability(product: object): Availability | undefined {
   const said = productNodes(product)
     .filter((node) => node !== product || !hasOffers(node))
-    .map((node) => availabilityWord(Reflect.get(node, "availability")))
-    .filter((word) => word !== undefined);
+    .map((node) => buyableOf(Reflect.get(node, "availability")))
+    .filter((buyable) => buyable !== undefined);
   return stockOf(said);
 }
 
@@ -139,17 +141,22 @@ function objectsIn(value: unknown): object[] {
  */
 const GONE = new Set(["outofstock", "soldout", "discontinued"]);
 
-function availabilityWord(raw: unknown): Availability | undefined {
+/**
+Whether an availability word says a runner can buy it; undefined for none.
+*/
+function buyableOf(raw: unknown): boolean | undefined {
   if (typeof raw !== "string") return undefined;
   const cut = Math.max(raw.lastIndexOf("/"), raw.lastIndexOf(":"));
   const word = raw.slice(cut + 1).toLowerCase();
-  if (word === "") return undefined;
-  return GONE.has(word) ? "out_of_stock" : "in_stock";
+  return word === "" ? undefined : !GONE.has(word);
 }
 
-function stockOf(said: readonly Availability[]): Availability | undefined {
+/**
+In stock if any offer or variant can be bought; undefined when none said.
+*/
+function stockOf(said: readonly boolean[]): Availability | undefined {
   if (said.length === 0) return undefined;
-  return said.includes("in_stock") ? "in_stock" : "out_of_stock";
+  return said.includes(true) ? "in_stock" : "out_of_stock";
 }
 
 /**
@@ -175,10 +182,7 @@ export function shopifyAvailability(
 ): Availability | undefined {
   const said = variantsOf(product)
     .map((variant): unknown => Reflect.get(variant, "available"))
-    .filter((available) => typeof available === "boolean")
-    .map((available): Availability =>
-      available ? "in_stock" : "out_of_stock",
-    );
+    .filter((available) => typeof available === "boolean");
   return stockOf(said);
 }
 

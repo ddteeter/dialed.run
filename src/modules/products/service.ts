@@ -382,8 +382,7 @@ export async function resolveProduct(
       brandId: brand.id,
       brandName: brand.name,
       name: input.productName,
-      domain:
-        input.sourceUrl === undefined ? undefined : domainOf(input.sourceUrl),
+      domain: domainOf(input.sourceUrl),
       // A save carries no page's codes, so which site it is trusts nothing.
       isBrandPage: false,
       codes: [],

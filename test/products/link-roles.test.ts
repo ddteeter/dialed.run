@@ -37,12 +37,14 @@ describe("linkRoles", () => {
     expect(picks(links)).toEqual({ reads: "pinned", shows: "pinned" });
   });
 
-  it("takes the later of two pinned links", () => {
-    const links = [
-      link("first", { pinnedAt: 10 }),
-      link("second", { pinnedAt: 20 }),
-    ];
-    expect(picks(links).reads).toBe("second");
+  it.each([
+    ["the earlier listed first", [10, 20]],
+    ["the later listed first", [20, 10]],
+  ])("takes the later of two pinned links, %s", (_, pins) => {
+    const links = pins.map((pinnedAt) =>
+      link(pinnedAt === 20 ? "later" : "earlier", { pinnedAt }),
+    );
+    expect(picks(links)).toEqual({ reads: "later", shows: "later" });
   });
 
   it("reads and shows the brand's link read OK, over a retailer's read later", () => {

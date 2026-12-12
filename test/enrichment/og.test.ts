@@ -182,4 +182,11 @@ describe("the Open Graph rung: a tag the whole site carries (design 364)", () =>
     const html = page("ROVER, half-zip", "rover!");
     expect(openGraphExtractor.extract(PAGE, html)?.name).toBe("rover!");
   });
+
+  it("folds case to lower case, where ß is not SS", () => {
+    // "STRASSE" in lower case is "strasse", and "Straße" is "straße": no
+    // word is shared, so the <title> names the page.
+    const html = page("STRASSE | Shop", "Straße Tee");
+    expect(openGraphExtractor.extract(PAGE, html)?.name).toBe("STRASSE | Shop");
+  });
 });

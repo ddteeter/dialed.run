@@ -1304,7 +1304,7 @@ describe("a save with a link that was read first", () => {
 
   it("applies a finished read once, however often the save is replayed", async () => {
     const link = aLink();
-    await insertRead({
+    const readId = await insertRead({
       url: link,
       status: "done",
       rung: "llm",
@@ -1328,6 +1328,10 @@ describe("a save with a link that was read first", () => {
       .from(productSnapshots)
       .where(eq(productSnapshots.productId, productId));
     expect(snapshots).toHaveLength(1);
+    // A replay answers as the first save did: the read is applied.
+    expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
+      "applied",
+    );
   });
 
   it("names the product on a read still running, for the job to apply", async () => {
@@ -1744,8 +1748,10 @@ describe("a finished read, applied to the product a save named", () => {
   });
 
   it("applies nothing from a read that failed after the save looked at it", async () => {
-    const readId = await insertRead();
-    const productId = await aProduct();
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    // The product reads the read's link, so only the failure stops it.
+    const productId = await aProduct({ sourceUrl: link });
     const seen = await readRow(readId);
     await db()
       .update(linkReads)
@@ -1757,6 +1763,11 @@ describe("a finished read, applied to the product a save named", () => {
     expect(await productRow(productId)).toMatchObject({
       extractionStatus: "none",
     });
+    const [kept] = await db()
+      .select({ readOk: productLinks.readOk })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(kept?.readOk).toBeNull();
   });
 
   it("waits on a running read that names this product, and not on one that names another", async () => {
@@ -1909,6 +1920,72 @@ async function readApart() {
   });
   return { brand, product, brandLink, otherLink, readId };
 }
+
+/**
+ * A finished read of "Repeat Merino Tech Tee", a product of that name
+ * whose link it is, and the read's row: landed at `landing`, or with no
+ * landing kept.
+ */
+async function readOfNamedProduct(landing: "none" | "own page") {
+  const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+  const link = aLink();
+  await linkTo(product.id, link);
+  const readId = await insertRead({
+    url: link,
+    status: "done",
+    rung: "jsonld",
+    landedUrl: landing === "none" ? undefined : link,
+    extracted: JSON.stringify(MODEL_ANSWER),
+  });
+  return { brand, product, read: await readRow(readId) };
+}
+
+/**
+How many times `useReadOnSave` reads `products` to apply a read.
+*/
+async function productReadsApplying(
+  read: Awaited<ReturnType<typeof readOfNamedProduct>>,
+): Promise<number> {
+  let reads = 0;
+  const counted = watching(db(), (table) => {
+    if (table === products) reads += 1;
+    return false;
+  });
+  expect(await useReadOnSave(counted, read.read, read.product.id)).toBe(
+    "applied",
+  );
+  return reads;
+}
+
+describe("a read applied, by where it landed (design 364 §3–4)", () => {
+  it("maps no code from a brand's page that gave none", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const brandLink = `https://${await listedDomainOf(brand.id)}/p/tee`;
+    await linkTo(product.id, brandLink);
+    const readId = await insertRead({
+      url: brandLink,
+      status: "done",
+      rung: "jsonld",
+      landedUrl: brandLink,
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+    expect(await codesOf(product.id)).toEqual([]);
+  });
+
+  it("looks for no rename from a read that kept no landing", async () => {
+    const unlanded = await productReadsApplying(
+      await readOfNamedProduct("none"),
+    );
+    // The other half: a read that landed asks whether its page renames.
+    const landed = await productReadsApplying(
+      await readOfNamedProduct("own page"),
+    );
+    expect(unlanded).toBeLessThan(landed);
+  });
+});
 
 describe("a read finds the existing product its page is (design 364 §5)", () => {
   it("names the product a known brand's page is, and changes nothing of it", async () => {

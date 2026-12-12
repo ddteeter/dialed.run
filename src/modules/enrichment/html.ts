@@ -97,7 +97,8 @@ export function readPage(html: string): PageRead {
   // The first <title> only: an inline SVG's later one is not the page's,
   // even when the page's own is empty.
   let title: string | undefined;
-  let titleIs: "ahead" | "open" | "read" = "ahead";
+  let isTitleOpen = false;
+  let wasTitleRead = false;
 
   const flush = (): void => {
     if (node !== "") text.push(node);
@@ -115,8 +116,8 @@ export function readPage(html: string): PageRead {
       flush();
       if (name === "meta") {
         metas.push(attribs);
-      } else if (name === "title" && titleIs === "ahead") {
-        titleIs = "open";
+      } else if (name === "title" && !wasTitleRead) {
+        isTitleOpen = true;
       }
       const keep = KEEP_BODY_OF.get(name);
       if (keep !== undefined) code = { attribs, body: "", keep };
@@ -130,9 +131,10 @@ export function readPage(html: string): PageRead {
     },
     onclosetag() {
       open -= 1;
-      if (titleIs === "open") {
+      if (isTitleOpen) {
         title = node.trim() || undefined;
-        titleIs = "read";
+        isTitleOpen = false;
+        wasTitleRead = true;
       }
       flush();
       if (code?.keep === true) {

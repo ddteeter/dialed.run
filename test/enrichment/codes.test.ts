@@ -39,6 +39,13 @@ describe("gtinOf", () => {
     expect(gtinOf(undefined)).toBeUndefined();
   });
 
+  it("refuses a run of digits of the wrong length even when its check digit would hold", () => {
+    // Each passes the check once padded or cut to 14 digits.
+    expect(gtinOf("1234565")).toBeUndefined();
+    expect(gtinOf("12345678905")).toBeUndefined();
+    expect(gtinOf("040063813339317")).toBeUndefined();
+  });
+
   it("weights from the right, so a body read the other way fails", () => {
     // 5901234123457: the check digit is 7 only with 3,1,3… from the right.
     expect(gtinOf("5901234123457")).toBe("05901234123457");
@@ -57,6 +64,12 @@ describe("styleCodeOf", () => {
     expect(styleCodeOf("x".repeat(65))).toBeUndefined();
     expect(styleCodeOf("x".repeat(64))).toBe("X".repeat(64));
     expect(styleCodeOf({ sku: "A" })).toBeUndefined();
+  });
+
+  it("reads a whole number only, not a fraction or a number past exact", () => {
+    expect(styleCodeOf(1.5)).toBeUndefined();
+    expect(styleCodeOf(NaN)).toBeUndefined();
+    expect(styleCodeOf(2 ** 53)).toBeUndefined();
   });
 });
 
@@ -84,6 +97,33 @@ describe("jsonLdCodes", () => {
       { kind: "gtin", code: "00036000291452" },
       { kind: "sku", code: "MS-TEE-NVY" },
     ]);
+  });
+
+  it("reads a GTIN under each of schema.org's GTIN keys", () => {
+    expect(
+      jsonLdCodes({
+        gtin: "4006381333931",
+        gtin8: "96385074",
+        gtin12: "036000291452",
+        gtin13: "5901234123457",
+        gtin14: "10036000291459",
+      }),
+    ).toEqual([
+      { kind: "gtin", code: "04006381333931" },
+      { kind: "gtin", code: "00000096385074" },
+      { kind: "gtin", code: "00036000291452" },
+      { kind: "gtin", code: "05901234123457" },
+      { kind: "gtin", code: "10036000291459" },
+    ]);
+  });
+
+  it("skips an offer or a variant that is null", () => {
+    // A page's JSON writes the hole out as a null.
+    expect(
+      jsonLdCodes(
+        pageObject('{"offers":null,"hasVariant":[null,{"sku":"v"}]}'),
+      ),
+    ).toEqual([{ kind: "sku", code: "V" }]);
   });
 
   it("reads a variant's product group as a group code", () => {
@@ -137,6 +177,16 @@ describe("jsonLdAvailability", () => {
     expect(jsonLdAvailability({})).toBeUndefined();
   });
 
+  it("reads a variant's own availability beside its offers'", () => {
+    expect(
+      jsonLdAvailability({
+        hasVariant: [
+          { availability: "InStock", offers: { availability: "OutOfStock" } },
+        ],
+      }),
+    ).toBe("in_stock");
+  });
+
   it("reads a product's own availability only when it has no offers", () => {
     expect(jsonLdAvailability({ availability: "OutOfStock" })).toBe(
       "out_of_stock",
@@ -176,6 +226,18 @@ describe("shopify codes and stock", () => {
     expect(shopifyAvailability(undefined)).toBeUndefined();
     expect(shopifyCodes("not a product")).toEqual([]);
   });
+
+  it("reads nothing from a null product", () => {
+    const nothing: unknown = JSON.parse("null");
+    expect(shopifyCodes(nothing)).toEqual([]);
+    expect(shopifyAvailability(nothing)).toBeUndefined();
+  });
+
+  it("adds no SKU for a variant without one", () => {
+    expect(shopifyCodes({ variants: [{ barcode: "4006381333931" }] })).toEqual([
+      { kind: "gtin", code: "04006381333931" },
+    ]);
+  });
 });
 
 describe("distinctCodes", () => {
@@ -202,3 +264,14 @@ describe("distinctCodes", () => {
     ).toHaveLength(2);
   });
 });
+
+/**
+A page's JSON as the rungs get it: parsed, with its nulls written out.
+*/
+function pageObject(json: string): object {
+  const value: unknown = JSON.parse(json);
+  if (typeof value !== "object" || value === null) {
+    throw new TypeError(`not an object: ${json}`);
+  }
+  return value;
+}

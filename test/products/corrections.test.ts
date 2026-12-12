@@ -1002,6 +1002,44 @@ describe("Apply (R48·130)", () => {
     expect(await linksOf(productId)).toEqual([]);
   });
 
+  it("pins nothing for a text field whose value reads as a link", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const value = "https://shop.example/afo";
+    await file(ada, productId, "composition", value);
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "composition", value },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const applied = await productRow(productId);
+    expect(applied.fabricComposition).toBe(value);
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
+  it("applies a stored link with no https domain, pinning nothing", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    // A stored value no product link can hold: it has no https domain.
+    // Built from its scheme: a lint fixer rewrites a written-out one to https.
+    const value = ["http", "//shop.example/afo"].join(":");
+    await core()
+      .update(productCorrections)
+      .set({ value })
+      .where(eq(productCorrections.userId, ada.userId));
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const applied = await productRow(productId);
+    expect(applied.sourceUrl).toBe(value);
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
   it("writes nothing for a value no runner is waiting on (SA-L11)", async () => {
     const { productId } = await product();
     const ada = await owner(productId);

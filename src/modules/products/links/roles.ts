@@ -63,12 +63,14 @@ export function linkRoles<Link extends KnownLink>(
     reads:
       pinned ??
       latest(links.filter((link) => isBrand(link) && link.readOk !== false)) ??
-      latest(readOk.filter((link) => !isBrand(link))) ??
+      // A retailer's: a brand link read OK was taken by the rule above.
+      latest(readOk) ??
       oldest,
     shows:
       pinned ??
       latest(inStock.filter((link) => isBrand(link))) ??
-      latest(inStock.filter((link) => !isBrand(link))) ??
+      // A retailer's: a brand link in stock was taken by the rule above.
+      latest(inStock) ??
       latest(links.filter((link) => isBrand(link))) ??
       oldest,
   };

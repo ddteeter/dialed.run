@@ -298,4 +298,8 @@ describe("readPage: the title", () => {
       "Tee",
     ]);
   });
+
+  it("reads the title's own text, not the next element's", () => {
+    expect(readPage("<title>Rover</title><p>Tee</p>").title).toBe("Rover");
+  });
 });

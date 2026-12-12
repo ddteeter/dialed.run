@@ -47,6 +47,7 @@ const LINKS = [
   "https://example.com/",
   "https://example.com",
   "https://example.com./p/CAFÉ-Tee",
+  "https://shop.example.com/p/www.tee",
   "HTTPS://WWW.EXAMPLE.COM/P",
 ];
 
@@ -54,8 +55,9 @@ describe("the product_links backfill", () => {
   it("computes each link's key and domain as urlKey and domainOf do", async () => {
     const db = drizzle(env.DIALED_CORE);
     const ids = LINKS.map(() => newUlid());
-    await db.insert(products).values(
-      LINKS.map((sourceUrl, index) => ({
+    // A row at a time: the links together pass D1's hundred bound values.
+    for (const [index, sourceUrl] of LINKS.entries()) {
+      await db.insert(products).values({
         id: ids[index] ?? "",
         brandId: "b",
         name: `Tee ${String(index)}`,
@@ -63,8 +65,8 @@ describe("the product_links backfill", () => {
         sourceUrl,
         createdBy: "u",
         createdAt: 1000 + index,
-      })),
-    );
+      });
+    }
     await env.DIALED_CORE.prepare(backfillStatement()).run();
     for (const [index, url] of LINKS.entries()) {
       const [row] = await db

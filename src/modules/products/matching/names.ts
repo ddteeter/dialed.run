@@ -90,10 +90,10 @@ function withoutBrand(name: string, brand: string | undefined): string {
   )
     return name;
   const rest = name.slice(lead.length);
-  // The brand as a whole word: "On Running Tee" is On's, "Onyx Tee" is not.
-  if (!/^[\s:®™-]/u.test(rest)) return name;
   const trimmed = rest.replace(/^[\s:®™-]+/u, "");
-  return trimmed === "" ? name : trimmed;
+  // The brand as a whole word, a separator after it: "On Running Tee" is
+  // On's, "Onyx Tee" is not. And never the whole name.
+  return trimmed === rest || trimmed === "" ? name : trimmed;
 }
 
 /**

@@ -154,11 +154,8 @@ export async function matchProduct(
       createdAt: nowSeconds(),
       brandId: facts.brandId,
       path: deps.path,
-      facts: JSON.stringify(
-        outcome.codeProduct === undefined
-          ? facts
-          : { ...facts, codeProduct: outcome.codeProduct },
-      ),
+      // JSON leaves out an undefined codeProduct.
+      facts: JSON.stringify({ ...facts, codeProduct: outcome.codeProduct }),
       candidates: JSON.stringify(outcome.candidates),
       rule: outcome.rule,
       model: outcome.model,

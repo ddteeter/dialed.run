@@ -66,10 +66,14 @@ function pageName(
   return wordsOf(ogTitle).some((word) => known.has(word)) ? ogTitle : title;
 }
 
+/**
+The letters-and-digits runs, in lower case: split at every other
+character, with the empty strings between two of them dropped.
+*/
 function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{N}]/u)
     .filter(Boolean);
 }
 
