@@ -11,9 +11,11 @@ rather than the friends stage's reports (owner, 2026-11-18 on #849, and
   e2e test fails on a violation, in Chromium on both servers and in WebKit
   on the build. A violation in production is blocked and still reported to
   `/api/csp-report`, so `SENTRY_DSN` must be set to see one. The suite
-  cannot reach three things, so read Sentry's CSP reports after the first
-  deploy that carries the flip, and again before the public gate: the real
-  Turnstile widget (the suite stubs it, #1501), and the Google and Strava
-  sign-in redirects (`form-action`). A report there is a page that broke
+  stubs Turnstile (#1501), so the deploy's production smoke test opens
+  `/auth/signup` on the uploaded version and fails, rolling the deploy
+  back, on a violation or on a Turnstile frame that never comes. Nothing
+  automated reaches the Google and Strava sign-in redirects
+  (`form-action`), so read Sentry's CSP reports after the first deploy
+  that carries the flip, and again before the public gate. A report there is a page that broke
   for someone: fix the policy or the page, never by adding
   `'unsafe-inline'` or `'unsafe-eval'`.

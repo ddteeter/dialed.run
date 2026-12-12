@@ -8,10 +8,16 @@
  * account, and D-108's published anonymous totals count private runs, so
  * it never logs a run, saves a kit, adds a garment or changes a setting.
  * Logging in, which writes a session row, is the only write.
+ *
+ * Every test runs under the CSP fixture (#849, design 366), so a
+ * violation on any page of the uploaded version fails the smoke and the
+ * deploy rolls back. The e2e suite stubs Turnstile (#1501); the sign-up
+ * test is where the real widget meets the enforced policy (#362).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { API_ORIGIN } from "../../src/lib/api-origin";
+import { test } from "../support/csp-violations";
 import { smokeTarget } from "./target";
 
 const target = smokeTarget(process.env);
@@ -20,6 +26,12 @@ const target = smokeTarget(process.env);
 The garment the checklist has the owner add to the smoke account.
 */
 const SMOKE_GARMENT = "Smoke test shirt";
+
+/**
+ * Where Cloudflare serves the Turnstile widget's frame from, as the
+ * policy's `frame-src` names it.
+ */
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com/";
 
 async function hydrated(page: Page): Promise<void> {
   await page
@@ -78,4 +90,21 @@ test("the smoke account logs in and sees its closet", async ({ page }) => {
   await page.goto("/closet");
   await hydrated(page);
   await expect(page.getByText(SMOKE_GARMENT)).toBeVisible();
+});
+
+test("the sign-up page draws the real Turnstile widget", async ({ page }) => {
+  // Read-only: the page is opened, never submitted.
+  await page.goto("/auth/signup");
+  await hydrated(page);
+
+  // The widget's frame sits in a closed shadow root, so no locator reaches
+  // it, but the page's frames list it. A policy that refused Cloudflare's
+  // script or frame leaves none, and the fixture names the violation.
+  await expect
+    .poll(
+      () =>
+        page.frames().some((frame) => frame.url().startsWith(TURNSTILE_ORIGIN)),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 });
