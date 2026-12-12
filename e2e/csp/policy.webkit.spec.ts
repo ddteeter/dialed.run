@@ -1,10 +1,9 @@
 /**
  * The policy in WebKit (#849 item 3, design 366): Safari is most of the
  * phones runners carry, and it reads a CSP on its own terms. The face
- * blur above all: MediaPipe compiles WebAssembly under
- * `'wasm-unsafe-eval'` (Safari 16 and later) and runs its model in a
- * worker built from a blob, and either refused means a photo the runner
- * cannot blur.
+ * blur above all (`'wasm-unsafe-eval'` is Safari 16 and later): its
+ * detector has a spec of its own, `detector.spec.ts`, which this project
+ * runs too.
  *
  * Run only by the `webkit` project, on the build (`E2E_SERVER=preview`):
  * what ships, in the other engine. The CSP fixture
@@ -14,7 +13,6 @@
  */
 import { expect } from "@playwright/test";
 
-import { PNG_1X1 } from "../closet/closet-support";
 import { storageStateFor } from "../support/accounts";
 import { visitHydrated } from "../support/csp-violations";
 import { test } from "../support/turnstile-stub";
@@ -39,26 +37,6 @@ test.describe("signed in", () => {
 
   test("the closet raises no violation", async ({ page, cspViolations }) => {
     await visitHydrated(page, "/closet", 200);
-    expect(cspViolations.seen()).toStrictEqual([]);
-  });
-
-  test("a photo goes through face blur, and the detector runs", async ({
-    page,
-    cspViolations,
-  }) => {
-    await visitHydrated(page, "/closet/new", 200);
-    await page.getByRole("button", { name: "Add by hand" }).click();
-    await page.setInputFiles('[data-part="photo-well"] input[type="file"]', {
-      name: "probe.png",
-      mimeType: "image/png",
-      buffer: PNG_1X1,
-    });
-
-    // The detector's own words for having looked: a refused compile or
-    // worker reads "Auto-blur couldn't check this photo" instead.
-    await expect(
-      page.getByText("Auto-blur found nothing to cover.", { exact: false }),
-    ).toBeVisible({ timeout: 20_000 });
     expect(cspViolations.seen()).toStrictEqual([]);
   });
 });

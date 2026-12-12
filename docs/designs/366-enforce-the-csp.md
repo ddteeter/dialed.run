@@ -36,7 +36,10 @@ PRs.
      Playwright 1.65 passes on only a worker's own `console` calls, never the
      browser's line about what the worker's policy refused (a probe in this
      lane saw the worker's own `securitypolicyviolation` event fire, and no
-     line reach the test).
+     line reach the test). What covers the app's one worker, the face blur's
+     detector, is `e2e/csp/detector.spec.ts`, in Chromium on both servers and
+     in WebKit on the build: the detector says it looked only when its worker
+     loaded and ran. In production, the policy's reports cover it.
    - **A page with scripts off** reports only through the console line, and
      the end of its watch does not wait on the page.
    - `test/e2e-support/csp-reach.node.test.ts` lists the files that may take
