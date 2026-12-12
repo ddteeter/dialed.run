@@ -53,8 +53,9 @@ writes it. What a caller sends (parameters) is left closed.
   `discriminator` and its `mapping`, and takes anything beside its
   members (`anyOf` with `{}`). Each member is a component named for the
   place and its value (`PiecesEverythingDataTop`), and a member that does
-  not say one string value is refused. A token row's scopes are written
-  the same way.
+  not say one string value is refused. What a member holds is named
+  under the member, so a union two members hold at one place is two sets
+  of components. A token row's scopes are written the same way.
 - A schema of one type that may be null is a type array
   (`["string", "null"]`). Anything else that may be null keeps its
   `anyOf`.

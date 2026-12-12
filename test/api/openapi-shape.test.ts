@@ -3,7 +3,12 @@ import { z } from "zod";
 
 import { openApiDocument } from "../../src/modules/api/openapi";
 
-import { answering, answersOf, closedPlaces } from "./openapi-document";
+import {
+  answering,
+  answersOf,
+  closedPlaces,
+  documentOf,
+} from "./openapi-document";
 
 /**
  * The shapes an answer's schema is written in for a generated client
@@ -161,6 +166,15 @@ const several = z.strictObject({ kind: z.enum(["a", "b"]) });
 const numbered = z.strictObject({ kind: z.literal(1) });
 const nested = z.discriminatedUnion("kind", [one]);
 
+/**
+A scope's answer that holds a garment, and a member of a union that does.
+*/
+function holding<Scope extends string>(scope: Scope) {
+  return z.strictObject({ data: garment(), scope: z.literal(scope) });
+}
+const front = z.strictObject({ side: z.literal("front"), layer: garment() });
+const back = z.strictObject({ side: z.literal("back"), layer: garment() });
+
 describe("a discriminated union the API answers", () => {
   it("is its members as components, told apart by what each says, or a later member", () => {
     const answers = answersOf(garment());
@@ -258,6 +272,90 @@ describe("a discriminated union the API answers", () => {
     expect(() => openApiDocument([row])).toThrow(
       new TypeError("Thing: a member of its union does not say its kind"),
     );
+  });
+
+  it("names what two of its members hold at one place apart", () => {
+    const answers = answersOf(z.discriminatedUnion("side", [front, back]));
+
+    expect(Object.keys(answers)).toStrictEqual([
+      "ThingFrontLayerTop",
+      "ThingFrontLayerArmSleeves",
+      "ThingFront",
+      "ThingBackLayerTop",
+      "ThingBackLayerArmSleeves",
+      "ThingBack",
+      "Thing",
+    ]);
+    expect(answers.ThingBackLayerTop).toStrictEqual(TOP);
+    expect(answers.ThingBack).toStrictEqual({
+      type: "object",
+      properties: {
+        side: { type: "string", const: "back" },
+        layer: {
+          anyOf: [
+            {
+              oneOf: [
+                { $ref: "#/components/schemas/ThingBackLayerTop" },
+                { $ref: "#/components/schemas/ThingBackLayerArmSleeves" },
+              ],
+              discriminator: {
+                propertyName: "category",
+                mapping: {
+                  top: "#/components/schemas/ThingBackLayerTop",
+                  arm_sleeves: "#/components/schemas/ThingBackLayerArmSleeves",
+                },
+              },
+            },
+            {},
+          ],
+        },
+      },
+      required: ["side", "layer"],
+    });
+    expect(closedPlaces(answers)).toStrictEqual([]);
+  });
+
+  it("names what a token's answers hold under each scope", () => {
+    const { schemas } = documentOf([
+      {
+        id: "thing",
+        path: "/v1/thing",
+        scheme: "apiToken",
+        params: z.strictObject({}),
+        query: z.strictObject({}),
+        response: {
+          everything: holding("everything"),
+          shared_and_public: holding("shared_and_public"),
+        },
+      },
+    ]).components;
+
+    expect(Object.keys(schemas)).toStrictEqual([
+      "Problem",
+      "ThingEverythingDataTop",
+      "ThingEverythingDataArmSleeves",
+      "ThingEverything",
+      "ThingSharedAndPublicDataTop",
+      "ThingSharedAndPublicDataArmSleeves",
+      "ThingSharedAndPublic",
+    ]);
+    expect(schemas.ThingSharedAndPublicDataTop).toStrictEqual(TOP);
+    expect(closedPlaces(schemas)).toStrictEqual([]);
+  });
+
+  it("leaves alone a discriminator named on what is no union", () => {
+    const tagged = z
+      .strictObject({ kind: z.string() })
+      .meta({ discriminator: { propertyName: "kind" } });
+
+    expect(answersOf(tagged)).toStrictEqual({
+      Thing: {
+        type: "object",
+        properties: { kind: { type: "string" } },
+        required: ["kind"],
+        discriminator: { propertyName: "kind" },
+      },
+    });
   });
 
   it("refuses two at one place that share a value", () => {

@@ -274,19 +274,17 @@ function withChildren(
 /**
  * A `oneOf` that says what its members are told apart by: each member a
  * component named for the place and its value, and the `discriminator`
- * mapping each value to its component. A member that does not say one
- * value is refused. A `oneOf` that says nothing is left as it is.
+ * mapping each value to its component. A member is opened at its own
+ * name, so what two members hold at one place is named apart. A member
+ * that does not say one value is refused. Anything else is left as it
+ * is, a `oneOf` that says nothing among it.
  */
-function told(
-  union: JsonSchema,
-  members: readonly JsonSchema[],
-  place: string,
-  define: Define,
-): JsonSchema {
+function told(union: JsonSchema, place: string, define: Define): JsonSchema {
   const said = z
     .object({ propertyName: z.string() })
     .safeParse(union.discriminator);
-  if (!said.success) {
+  const members = union.oneOf;
+  if (members === undefined || !said.success) {
     return union;
   }
   const { propertyName } = said.data;
@@ -297,7 +295,8 @@ function told(
         `${place}: a member of its union does not say its ${propertyName}`,
       );
     }
-    const { $ref } = define(`${place}${pascal(says.const)}`, member);
+    const name = `${place}${pascal(says.const)}`;
+    const { $ref } = define(name, opened(member, name, define));
     return [says.const, $ref] as const;
   });
   return {
@@ -335,13 +334,14 @@ function nullInType(
 }
 
 /**
- * An answer's schema, opened: every schema it holds first, then itself.
- * An object takes members it does not name; an enum, any value of its
- * type, or anything where its values are of several; a `oneOf`, anything
- * beside its members.
+ * An answer's schema, opened: a union's members that are told apart
+ * made components, then every schema it holds, then itself. An object
+ * takes members it does not name; an enum, any value of its type, or
+ * anything where its values are of several; a `oneOf`, anything beside
+ * its members.
  */
 function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
-  const inner = withChildren(schema, place, (child, at) =>
+  const inner = withChildren(told(schema, place, define), place, (child, at) =>
     opened(child, at, define),
   );
   if (inner.additionalProperties === false) {
@@ -352,7 +352,7 @@ function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
     return { anyOf: [inner, type === undefined ? {} : { type }] };
   }
   if (inner.oneOf !== undefined) {
-    return { anyOf: [told(inner, inner.oneOf, place, define), {}] };
+    return { anyOf: [inner, {}] };
   }
   if (inner.anyOf !== undefined) {
     return nullInType(inner, inner.anyOf);
