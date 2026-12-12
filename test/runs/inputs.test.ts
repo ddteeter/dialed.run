@@ -428,6 +428,29 @@ describe("the bounds on ids and Strava's callback (SA-M17)", () => {
       ).toBe(false);
     }
   });
+
+  it("holds the callback's search params to the same length", () => {
+    for (const key of ["code", "state", "error"]) {
+      expect(
+        stravaCallbackSearch.safeParse({ [key]: "x".repeat(1024) }).success,
+      ).toBe(true);
+      expect(
+        stravaCallbackSearch.safeParse({ [key]: "x".repeat(1025) }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("holds a band to a temperature before asking which band it is", () => {
+    const runId = newUlid();
+    for (const bandFloorC of [151, -151, Number.MAX_VALUE]) {
+      const result = conditionsBandInput.safeParse({
+        runId,
+        bandFloorC,
+        sky: "dry",
+      });
+      expect(result.success, String(bandFloorC)).toBe(false);
+    }
+  });
 });
 
 describe("disconnectStravaInput (#1408)", () => {

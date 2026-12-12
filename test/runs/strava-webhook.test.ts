@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { nowSeconds } from "../../src/lib/now";
+import { LAST_SECOND, PROVIDER_ID_MAX } from "../../src/lib/sized";
 import type {
   DeauthorizeJob,
   ReminderJob,
@@ -522,6 +523,91 @@ describe("the callback key (SA-M6)", () => {
     expect(await right.json()).toStrictEqual({ "hub.challenge": "abc123" });
     expect(badToken.status).toBe(403);
     expect(await badToken.text()).toBe("Forbidden");
+  });
+});
+
+describe("what an event's numbers may be", () => {
+  it("queues the largest ids as the digits Strava sent", async () => {
+    const queue = fakeQueue();
+    const capture = fakeCaptureException();
+
+    await deliver(
+      queue,
+      capture.captureException,
+      activityCreateEvent({
+        object_id: PROVIDER_ID_MAX,
+        owner_id: PROVIDER_ID_MAX,
+      }),
+    );
+
+    expect(queue.sent).toMatchObject([
+      {
+        athleteId: "1000000000000000",
+        objectId: "1000000000000000",
+      },
+    ]);
+    expect(capture.errors).toStrictEqual([]);
+  });
+
+  it.each([["object_id"], ["owner_id"]])(
+    "reports an event whose %s is past the largest id, and queues nothing",
+    async (key) => {
+      const queue = fakeQueue();
+      const capture = fakeCaptureException();
+
+      await deliver(
+        queue,
+        capture.captureException,
+        activityCreateEvent({ [key]: PROVIDER_ID_MAX + 1 }),
+      );
+
+      expect(queue.sent).toStrictEqual([]);
+      expect(capture.errors).toHaveLength(1);
+    },
+  );
+
+  it("takes no subscription past the largest id as ours, in silence", async () => {
+    const queue = fakeQueue();
+    const capture = fakeCaptureException();
+
+    await handleStravaWebhookEvent(
+      queue,
+      capture.captureException,
+      activityCreateEvent({ subscription_id: PROVIDER_ID_MAX }),
+      String(PROVIDER_ID_MAX),
+    );
+    await handleStravaWebhookEvent(
+      queue,
+      capture.captureException,
+      activityCreateEvent({ subscription_id: PROVIDER_ID_MAX + 1 }),
+      String(PROVIDER_ID_MAX + 1),
+    );
+
+    expect(queue.sent).toHaveLength(1);
+    expect(capture.errors).toStrictEqual([]);
+  });
+
+  it("takes the last second a date holds, and reports one past it", async () => {
+    const queue = fakeQueue();
+    const capture = fakeCaptureException();
+
+    await handleStravaWebhookEvent(
+      queue,
+      capture.captureException,
+      activityCreateEvent({ event_time: LAST_SECOND }),
+      OUR_SUBSCRIPTION,
+      LAST_SECOND,
+    );
+    await handleStravaWebhookEvent(
+      queue,
+      capture.captureException,
+      activityCreateEvent({ event_time: LAST_SECOND + 1 }),
+      OUR_SUBSCRIPTION,
+      LAST_SECOND + 1,
+    );
+
+    expect(queue.sent.map((job) => job.eventTime)).toStrictEqual([LAST_SECOND]);
+    expect(capture.errors).toHaveLength(1);
   });
 });
 

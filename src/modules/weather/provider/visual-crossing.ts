@@ -17,7 +17,10 @@ import { z } from "zod";
 
 import { isTimeZone } from "../../../lib/dates";
 import { UpstreamError } from "../../../lib/errors";
+import { readCappedText } from "../../../lib/read-capped";
+import { LAST_SECOND, celsius, textUpTo } from "../../../lib/sized";
 import {
+  ZONE_NAME_MAX,
   weatherObservationSchema,
   type ClimatePlace,
   type WeatherObservation,
@@ -37,14 +40,29 @@ export class WeatherUnavailableError extends UpstreamError {
   }
 }
 
+/**
+ * The most of an answer that is read: a megabyte, many times one record
+ * with its day's summary.
+ */
+export const ANSWER_MAX_BYTES = 1_048_576;
+
+/**
+ * The most a reading in an answer is taken to be, a million of its unit,
+ * and the longest its words for the sky. Both are past anything the
+ * provider sends: what an hour's weather may be is `weatherObservationSchema`'s
+ * to say, and it reads everything this lets through.
+ */
+export const READING_MAX = 1_000_000;
+export const CONDITIONS_MAX = 2000;
+
 const visualCrossingHourSchema = z.object({
-  datetimeEpoch: z.number().int(),
-  temp: z.number(),
-  feelslike: z.number(),
-  humidity: z.number(),
-  windspeed: z.number(),
-  precip: z.number().nullable().optional(),
-  conditions: z.string(),
+  datetimeEpoch: z.number().int().lte(LAST_SECOND),
+  temp: z.number().lte(READING_MAX),
+  feelslike: z.number().lte(READING_MAX),
+  humidity: z.number().lte(READING_MAX),
+  windspeed: z.number().lte(READING_MAX),
+  precip: z.number().lte(READING_MAX).nullable().optional(),
+  conditions: textUpTo(CONDITIONS_MAX),
 });
 
 /**
@@ -70,12 +88,13 @@ const visualCrossingCurrentSchema = z.object({
   /**
    * The IANA zone of the location — at the response root, beside
    * `tzoffset` (R-96). It used to be stripped here, which is why every
-   * date the app rendered was UTC. Any string at this layer: whether it
-   * is a zone `Intl` accepts is decided when the observation is built,
-   * where an invalid one is dropped rather than failing the whole
-   * observation over a label.
+   * date the app rendered was UTC. Any text as long as a zone's name at
+   * this layer: whether it is a zone `Intl` accepts is decided when the
+   * observation is built, where an invalid one is dropped rather than
+   * failing the whole observation over a label. What is not text that
+   * long is dropped here, for the same reason.
    */
-  timezone: z.string().optional(),
+  timezone: textUpTo(ZONE_NAME_MAX).optional().catch(undefined),
 });
 
 /**
@@ -91,7 +110,7 @@ const visualCrossingCurrentSchema = z.object({
  * `elements=` filter **strips the `normal` block entirely**, even when
  * `normal` is named in it, so this query deliberately sends no `elements`.
  */
-const normalTripleSchema = z.tuple([z.number(), z.number(), z.number()]);
+const normalTripleSchema = z.tuple([celsius(), celsius(), celsius()]);
 const normalDaySchema = z.object({
   normal: z.object({
     tempmin: normalTripleSchema,
@@ -100,11 +119,13 @@ const normalDaySchema = z.object({
 });
 
 const visualCrossingStatsSchema = z.object({
-  // A tuple with a rest, not `array().min(1)`: both refuse an empty list at
+  // One day was asked for, and one day is the answer (the live response
+  // of 2026-09-11, kept as the test's fixture). A tuple, not
+  // `array().length(1)`: both refuse an empty list and a longer one at
   // runtime, but only this one types `days[0]` as present, so reading it
   // needs no guard. A guard there would be unreachable — and an unreachable
   // guard is a mutant no test can kill.
-  days: z.tuple([normalDaySchema]).rest(normalDaySchema),
+  days: z.tuple([normalDaySchema]),
 });
 
 const MEAN = 1;
@@ -200,7 +221,7 @@ async function timelineFetch(
 
 /**
  * The second half of every read: refuse a non-2xx, take the body as
- * `unknown`, parse it.
+ * `unknown`, no more of it than `ANSWER_MAX_BYTES`, parse it.
  */
 async function timelineBody<TSchema extends z.ZodType>(
   response: Response,
@@ -212,7 +233,13 @@ async function timelineBody<TSchema extends z.ZodType>(
       `Visual Crossing ${what} responded ${String(response.status)}`,
     );
   }
-  const body: unknown = await response.json();
+  const answer = await readCappedText(
+    response,
+    ANSWER_MAX_BYTES,
+    (detail) =>
+      new WeatherUnavailableError(`Visual Crossing ${what} response ${detail}`),
+  );
+  const body: unknown = JSON.parse(answer);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new WeatherUnavailableError(

@@ -34,7 +34,7 @@ export const MAX_RUN_START = LAST_SECOND;
  * plain number.
  */
 export const RUN_SECONDS_MAX = 31_622_400;
-const RUN_METERS_MAX = 100_000_000;
+export const RUN_METERS_MAX = 100_000_000;
 export const RUN_CLIMB_METERS_MAX = 1_000_000;
 
 export function runDraftSchema() {

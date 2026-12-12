@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { PROVIDER_ID_MAX } from "../../src/lib/sized";
 import {
+  ANSWER_MAX_BYTES,
+  REFRESH_TOKEN_MAX,
+  REFUSAL_MAX,
   createStravaApi,
   stravaConfigFrom,
   StravaApiError,
@@ -186,6 +190,159 @@ describe("exchangeCode", () => {
         createStravaApi(CONFIG).exchangeCode("code"),
       ).rejects.toBeInstanceOf(StravaApiError);
     }
+  });
+});
+
+/**
+A JSON body padded with spaces, which JSON allows, to exactly `bytes`.
+*/
+function paddedJson(body: unknown, bytes: number, status = 200): Response {
+  const text = JSON.stringify(body);
+  return new Response(text.padEnd(bytes, " "), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/**
+A JSON body that never ends, and how many chunks of it were asked for.
+*/
+function endlessJson(status: number): {
+  response: Response;
+  pulls: { count: number };
+} {
+  const kilobyte = new Uint8Array(1024).fill(32);
+  const pulls = { count: 0 };
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        pulls.count += 1;
+        controller.enqueue(kilobyte);
+      },
+    }),
+    { status, headers: { "content-type": "application/json" } },
+  );
+  return { response, pulls };
+}
+
+/**
+How many kilobyte chunks a read takes to pass the limit.
+*/
+const CHUNKS_OVER = ANSWER_MAX_BYTES / 1024 + 1;
+
+describe("how much of Strava's answer is read", () => {
+  it("reads an exchange as long as its limit, and no further", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      paddedJson(EXCHANGE_BODY, ANSWER_MAX_BYTES),
+    );
+    expect(await createStravaApi(CONFIG).exchangeCode("code")).toStrictEqual({
+      athleteId: "12345",
+      refreshToken: "refresh",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      paddedJson(EXCHANGE_BODY, ANSWER_MAX_BYTES + 1),
+    );
+    const error = await rejectionFrom(
+      createStravaApi(CONFIG).exchangeCode("code"),
+    );
+    expect(error).toBeInstanceOf(StravaApiError);
+    expect(error).toMatchObject({ status: undefined, refusal: undefined });
+    expect(messageOf(error)).toBe(
+      `Token-exchange response exceeded ${String(ANSWER_MAX_BYTES)} bytes.`,
+    );
+  });
+
+  it("stops reading an exchange that never ends", async () => {
+    const { response, pulls } = endlessJson(200);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+
+    const error = await rejectionFrom(
+      createStravaApi(CONFIG).exchangeCode("code"),
+    );
+
+    expect(error).toBeInstanceOf(StravaApiError);
+    expect(pulls.count).toBeGreaterThanOrEqual(CHUNKS_OVER);
+    expect(pulls.count).toBeLessThanOrEqual(CHUNKS_OVER + 2);
+  });
+
+  it("reads a refusal as long as its limit, and no further", async () => {
+    const full = { message: "Limit of connected athletes exceeded" };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      paddedJson(full, ANSWER_MAX_BYTES, 403),
+    );
+    expect(
+      await rejectionFrom(createStravaApi(CONFIG).exchangeCode("code")),
+    ).toMatchObject({ status: 403, refusal: full.message });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      paddedJson(full, ANSWER_MAX_BYTES + 1, 403),
+    );
+    const error = await rejectionFrom(
+      createStravaApi(CONFIG).exchangeCode("code"),
+    );
+    // Still a refusal, with its status and no message of its own.
+    expect(error).toBeInstanceOf(StravaApiError);
+    expect(error).toMatchObject({ status: 403, refusal: undefined });
+    expect(messageOf(error)).toBe("Strava responded 403");
+  });
+
+  it("stops reading a refusal that never ends", async () => {
+    const { response, pulls } = endlessJson(503);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+
+    const error = await rejectionFrom(createStravaApi(CONFIG).revoke("t"));
+
+    expect(error).toMatchObject({ status: 503, refusal: undefined });
+    expect(pulls.count).toBeGreaterThanOrEqual(CHUNKS_OVER);
+    expect(pulls.count).toBeLessThanOrEqual(CHUNKS_OVER + 2);
+  });
+});
+
+describe("what Strava's answer may hold", () => {
+  it("takes the longest refresh token and the largest athlete id", async () => {
+    const refreshToken = "r".repeat(REFRESH_TOKEN_MAX);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        refresh_token: refreshToken,
+        athlete: { id: PROVIDER_ID_MAX },
+      }),
+    );
+    expect(await createStravaApi(CONFIG).exchangeCode("code")).toStrictEqual({
+      athleteId: String(PROVIDER_ID_MAX),
+      refreshToken,
+    });
+  });
+
+  it("refuses a token or an athlete id past its limit", async () => {
+    const over = [
+      { ...EXCHANGE_BODY, refresh_token: "r".repeat(REFRESH_TOKEN_MAX + 1) },
+      { ...EXCHANGE_BODY, athlete: { id: PROVIDER_ID_MAX + 1 } },
+    ];
+    for (const body of over) {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body));
+      const error = await rejectionFrom(
+        createStravaApi(CONFIG).exchangeCode("code"),
+      );
+      expect(messageOf(error)).toBe("Malformed token-exchange response.");
+    }
+  });
+
+  it("keeps a refusal's message up to its limit, and none past it", async () => {
+    const longest = "m".repeat(REFUSAL_MAX);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({ message: longest }, 403),
+    );
+    expect(
+      await rejectionFrom(createStravaApi(CONFIG).exchangeCode("code")),
+    ).toMatchObject({ status: 403, refusal: longest });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({ message: `${longest}m` }, 403),
+    );
+    expect(
+      await rejectionFrom(createStravaApi(CONFIG).exchangeCode("code")),
+    ).toMatchObject({ status: 403, refusal: undefined });
   });
 });
 

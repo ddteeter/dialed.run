@@ -51,6 +51,13 @@ export const LAST_SECOND = 8_640_000_000_000;
 export const COUNT_MAX = 1_000_000_000;
 
 /**
+ * The most a provider's numbered id is taken to be: sixteen digits, under
+ * the largest whole number JavaScript holds exactly, so every id a schema
+ * admits reads back as the digits that were sent.
+ */
+export const PROVIDER_ID_MAX = 1_000_000_000_000_000;
+
+/**
  * The longest address any field takes: 254 characters, the most a mail
  * path can carry (RFC 5321). One number for every schema that reads an
  * address.

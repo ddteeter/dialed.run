@@ -16,7 +16,9 @@
  */
 import { z } from "zod";
 
-import { readCappedBytes } from "../../../lib/read-capped";
+import { RUN_METERS_MAX, RUN_SECONDS_MAX } from "../../../lib/contracts";
+import { readCappedBytes, readCappedText } from "../../../lib/read-capped";
+import { PROVIDER_ID_MAX, listUpTo, textUpTo } from "../../../lib/sized";
 import { MAX_IMPORT_BYTES } from "../upload-limits";
 import { onlyFileIn } from "./unzip";
 
@@ -65,22 +67,44 @@ export interface GarminActivity {
   durationS: number;
 }
 
+/**
+ * The most of the token's answer that is read, and the longest token
+ * taken from it: eight times a long signed token.
+ */
+export const TOKEN_MAX_BYTES = 8192;
+
+/**
+ * The most runs a list may hold, twenty times what the picker asks for,
+ * and the most of the list that is read: ten kilobytes a run, several
+ * times a summary's 95 fields.
+ */
+export const ACTIVITIES_MAX = 200;
+export const LIST_MAX_BYTES = 2_097_152;
+
+/**
+The length of a start time as Garmin writes it.
+*/
+const START_TIME_LENGTH = 19;
+
 // The summary has 95 fields; these are the ones the picker reads. Heart
 // rate, power and training effect are among the rest and are never read.
+// A run is held to what any run of ours may be, and its id to what a
+// number holds exactly.
 const activitySchema = z.object({
-  activityId: z.number().int().positive(),
+  activityId: z.number().int().positive().lte(PROVIDER_ID_MAX),
   // "yyyy-MM-dd HH:mm:ss", in UTC, with no offset written.
-  startTimeGMT: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u),
-  distance: z.number().nonnegative(),
-  duration: z.number().positive(),
+  startTimeGMT: textUpTo(START_TIME_LENGTH).regex(
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u,
+  ),
+  distance: z.number().nonnegative().lte(RUN_METERS_MAX),
+  duration: z.number().positive().lte(RUN_SECONDS_MAX),
 });
-const activityListSchema = z.array(activitySchema);
+const activityListSchema = listUpTo(activitySchema, ACTIVITIES_MAX);
 
 // Opaque to us. It is checked only against what can follow "Bearer " in
 // a header (RFC 6750's b64token), so an HTML error page or a sentence
 // answered with a 200 fails here, named, not as the next call's 401.
-const tokenSchema = z
-  .string()
+const tokenSchema = textUpTo(TOKEN_MAX_BYTES)
   .trim()
   .regex(/^[\w.~+/-]+=*$/u);
 
@@ -135,7 +159,12 @@ export function createGarminApi(
       headers: { Authorization: `ApiKey ${apiKey}` },
     });
     // Plain text, not JSON (the spike).
-    const token = tokenSchema.safeParse(await response.text());
+    const answer = await readCappedText(
+      response,
+      TOKEN_MAX_BYTES,
+      (detail) => new GarminUnavailable(`token: ${detail}`),
+    );
+    const token = tokenSchema.safeParse(answer);
     if (!token.success) throw new GarminUnavailable("token: not a token");
     return `Bearer ${token.data}`;
   }
@@ -151,9 +180,14 @@ export function createGarminApi(
       const response = await call("list", `${GARMIN_PATHS.list}?${query}`, {
         headers: { Authorization: await bearer() },
       });
+      const answer = await readCappedText(
+        response,
+        LIST_MAX_BYTES,
+        (detail) => new GarminUnavailable(`list: ${detail}`),
+      );
       let body: unknown;
       try {
-        body = await response.json();
+        body = JSON.parse(answer);
       } catch (error) {
         throw new GarminUnavailable("list: not JSON", { cause: error });
       }

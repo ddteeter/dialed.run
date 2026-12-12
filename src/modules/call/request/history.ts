@@ -32,6 +32,7 @@ import {
   verdictScale,
 } from "../../../lib/contracts";
 import { PRECIP_LEVELS } from "../../../lib/contracts/temperature";
+import { celsius } from "../../../lib/sized";
 import { countedConditionsOf, countWhere } from "../../feed/conditions";
 import type { PersonalRun, WornPiece } from "../contract";
 
@@ -123,7 +124,7 @@ type WornPieceRow = Awaited<ReturnType<typeof wornPiecesOf>>[number];
  * reported, and the Call is built from the rest (owner, 2026-11-27).
  */
 const judged = z.object({
-  judgedFeelsLikeC: z.number(),
+  judgedFeelsLikeC: celsius(),
   precip: z.enum(PRECIP_LEVELS),
   source: z.enum(CONDITIONS_SOURCES),
   verdict: z.literal(verdictScale.map((step) => step.value)),

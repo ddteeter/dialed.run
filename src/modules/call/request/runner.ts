@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { userProfiles } from "../../../db/schema-core";
 import type { coreDb } from "../../../env";
+import { latitudeSchema, longitudeSchema } from "../../../lib/contracts";
 import type { CallRequest } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
@@ -49,7 +50,7 @@ export interface Place {
   lng: number;
 }
 
-const place = z.object({ lat: z.number(), lng: z.number() });
+const place = z.object({ lat: latitudeSchema(), lng: longitudeSchema() });
 
 /**
 The runner's home place, or none: no profile row, or a place not set whole.
