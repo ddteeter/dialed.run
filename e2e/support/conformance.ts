@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import type { ConsoleMessage, Page, Route } from "@playwright/test";
 
@@ -406,14 +406,15 @@ const BOARD_BOOT_MS = 15_000;
 async function serveBoardCdn(route: Route): Promise<void> {
   const url = route.request().url();
   const kept = `${BOARD_CDN_CACHE}/${encodeURIComponent(url)}`;
-  if (existsSync(kept)) {
+  const body = keptCopy(kept);
+  if (body !== undefined) {
     await route.fulfill({
       status: 200,
       contentType: "application/javascript",
       // The board loads each file `crossorigin` with an SRI hash, which
       // needs CORS, as unpkg itself answers.
       headers: { "access-control-allow-origin": "*" },
-      body: readFileSync(kept),
+      body,
     });
     return;
   }
@@ -422,10 +423,36 @@ async function serveBoardCdn(route: Route): Promise<void> {
     maxRetries: 2,
   });
   if (response.status() === 200) {
-    mkdirSync(BOARD_CDN_CACHE, { recursive: true });
-    writeFileSync(kept, await response.body());
+    keep(kept, await response.body());
   }
   await route.fulfill({ response });
+}
+
+/**
+ * The kept copy, or `undefined` when there is none yet. One read, not a
+ * check and then a read: another worker may be keeping the same file.
+ */
+function keptCopy(kept: string): Buffer | undefined {
+  try {
+    return readFileSync(kept);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Keeps a file whole or not at all: written beside its name and renamed
+ * into place, so a worker reading it while another writes never gets
+ * half of React, which the board's SRI check would refuse.
+ */
+function keep(kept: string, body: Buffer): void {
+  mkdirSync(BOARD_CDN_CACHE, { recursive: true });
+  const partial = `${kept}.${String(process.pid)}.partial`;
+  writeFileSync(partial, body);
+  renameSync(partial, kept);
 }
 
 /**
