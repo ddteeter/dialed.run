@@ -609,7 +609,7 @@ export default tseslint.config(
   {
     // Only registered files reach the network (law 4; owner's grant,
     // 2026-12-11). Every file that uses the global `fetch` has a row in
-    // `eslint/fetch-sinks.ts` saying where it calls, how long it waits and
+    // `eslint/fetch-sinks-data.ts` saying where it calls, how long it waits and
     // where the answer is parsed. The exceptions below are that list, read
     // from it rather than restated here.
     files: ["src/**/*.ts", "src/**/*.tsx"],
@@ -619,7 +619,7 @@ export default tseslint.config(
         {
           name: "fetch",
           message:
-            "Only the files in eslint/fetch-sinks.ts call the network. Call one of them, or add this file's row there: its hosts, its timeout and where it parses the answer.",
+            "Only the files in eslint/fetch-sinks-data.ts call the network. Call one of them, or add this file's row there: its hosts, its timeout and where it parses the answer.",
         },
       ],
     },

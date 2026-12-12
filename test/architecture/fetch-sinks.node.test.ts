@@ -1,5 +1,5 @@
 /**
- * **Only the files `eslint/fetch-sinks.ts` lists reach the network.**
+ * **Only the files `eslint/fetch-sinks-data.ts` lists reach the network.**
  *
  * Law 4 asks every outbound call for a timeout and a parsed answer, and
  * that is only checkable where the calls are known. The registry lists
@@ -17,6 +17,9 @@
  * another. A row's facts are read against its file: the hosts it names
  * are in the source, the timeout it names is what the file hands
  * `AbortSignal.timeout`, and the file that reads its answer imports it.
+ * Each call a row names is in its file, a counted call's receipt is spent
+ * where the row says, and every receipt spent in `src` is one a row
+ * names.
  *
  * In the `node` project because it reads the source tree from disk and
  * asks ESLint for its config.
@@ -29,12 +32,12 @@ import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { fetchingLibraries, globalFetchFiles } from "../../eslint/fetch-sinks";
 import {
-  fetchingLibraries,
   fetchSinks,
-  globalFetchFiles,
   type FetchRow,
-} from "../../eslint/fetch-sinks";
+  type SinkCall,
+} from "../../eslint/fetch-sinks-data";
 import { codeOnly, withoutComments } from "./source-text";
 
 const RULE = "no-restricted-globals";
@@ -274,6 +277,31 @@ function byName(a: string, b: string): number {
 
 const rows: [string, FetchRow][] = Object.entries(fetchSinks);
 
+/**
+The file that mints receipts, and spends them for its callers.
+*/
+const LIMITER = "src/modules/ops/limits/rate-limit.ts";
+
+/**
+The kinds `file` spends a receipt as, one per `spendReceipt` call.
+*/
+function spends(file: string): string[] {
+  return Array.from(
+    withoutComments(read(file)).matchAll(/\bspendReceipt\(\w+, "([\w-]+)"\)/gu),
+    (match) => match[1] ?? "",
+  );
+}
+
+function callsOf(row: FetchRow): readonly SinkCall[] {
+  return row.kind === "sink" ? (row.calls ?? []) : [];
+}
+
+function isCounted(
+  entry: SinkCall,
+): entry is Extract<SinkCall, { counted: unknown }> {
+  return "counted" in entry;
+}
+
 function read(file: string): string {
   return readFileSync(file, "utf8");
 }
@@ -337,6 +365,42 @@ describe("the fetch registry", () => {
     if (row.parsed !== "here") {
       expect(doesImport(read(row.parsed.by), file)).toBe(true);
     }
+    const calls = callsOf(row);
+    for (const entry of calls) {
+      for (const name of entry.names) {
+        expect(source).toMatch(new RegExp(String.raw`\b${name}\b`, "u"));
+      }
+      if (isCounted(entry)) {
+        expect(spends(entry.spentIn ?? file)).toContain(entry.counted);
+      }
+    }
+  });
+
+  it("names every receipt a sink spends", () => {
+    const spent = files
+      .filter((file) => file !== LIMITER)
+      .flatMap((file) => spends(file).map((kind) => `${file} ${kind}`));
+    expect(spent).toContain(
+      "src/modules/runs/strava/api.ts strava-connect-runner",
+    );
+    const named = rows.flatMap(([file, row]) =>
+      callsOf(row)
+        .filter((entry) => isCounted(entry))
+        .map((entry) => `${entry.spentIn ?? file} ${entry.counted}`),
+    );
+    expect(new Set(spent)).toStrictEqual(new Set(named));
+  });
+
+  it("names the calls of every sink but the pinned few", () => {
+    // Only shrinks: a row leaves this list when its calls are named.
+    const unnamed = rows
+      .filter(([, row]) => row.kind === "sink" && row.calls === undefined)
+      .map(([file]) => file);
+    expect(unnamed.toSorted(byName)).toStrictEqual([
+      "src/modules/enrichment/fetch-page.ts",
+      "src/modules/enrichment/firecrawl.ts",
+      "src/modules/enrichment/model/chat-completions.ts",
+    ]);
   });
 
   it("lists only libraries the app depends on", () => {
