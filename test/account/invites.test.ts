@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { countedKeys } from "../rate-limit-rows";
+import { countRow, countedKeys } from "../rate-limit-rows";
 
 import { user } from "../../src/db/schema-auth";
 import {
@@ -1194,7 +1194,34 @@ describe("requestAccess (Au5)", () => {
     await asking.settled();
     expect(seen).toStrictEqual([ATTEMPT]);
     expect(await db.select().from(accessAsks)).toStrictEqual([]);
-    expect(await db.select().from(rateLimits)).toStrictEqual([]);
+    // Counted before it was checked, so a refusal spends one too.
+    expect(await countedKeys(db)).toStrictEqual(["access:203.0.113.9"]);
+    expect(asking.mail.sent).toStrictEqual([]);
+  });
+
+  it("asks Turnstile nothing for a visitor past their count", async () => {
+    const asking = askMail();
+    await db
+      .insert(rateLimits)
+      .values(countRow("access", "203.0.113.9", EMAIL_SENDS_PER_HOUR, 1000));
+    const { seen, verify } = verifyAs(true);
+    expect(
+      await requestAccess(
+        db,
+        {
+          email: "sam@x.test",
+          note: "",
+          attempt: ATTEMPT,
+          isLimited: true,
+          blockedRegion: undefined,
+          idempotencyKey: newUlid(),
+        },
+        verify,
+        asking.sending,
+        1000,
+      ),
+    ).toStrictEqual({ status: "limited", until: 1000 + 3600 });
+    expect(seen).toStrictEqual([]);
     expect(asking.mail.sent).toStrictEqual([]);
   });
 

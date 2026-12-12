@@ -138,6 +138,9 @@ export function accessConfirmUrl(origin: string, token: string): string {
  * request is not refused as a sixth, and a repeat that races its first
  * is caught by the ask's guarded insert. The marketing site's form sends
  * none, and each of its requests is new.
+ *
+ * The visitor's count comes before Turnstile's check, and counts a
+ * request Turnstile then refuses: a visitor past it costs no call out.
  */
 export async function requestAccess(
   db: PrimaryCoreDb,
@@ -153,8 +156,6 @@ export async function requestAccess(
   mail: Readonly<{ deps: EmailDeps; background: Background }>,
   now = nowSeconds(),
 ): Promise<AccessRequestResult> {
-  const verdict = await verify(input.attempt);
-  if (!verdict.ok) return { status: "refused" };
   const email = input.email.toLowerCase();
   if (await isRepeat(db, email, input.idempotencyKey))
     return { status: "sent" };
@@ -163,6 +164,8 @@ export async function requestAccess(
     const claim = await claimEmailSend(db, "access", visitor, now);
     if (!claim.isAllowed) return { status: "limited", until: claim.until };
   }
+  const verdict = await verify(input.attempt);
+  if (!verdict.ok) return { status: "refused" };
   const { token, hash } = await newConfirmToken();
   const ask = {
     id: newUlid(),
