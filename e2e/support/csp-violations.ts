@@ -1,10 +1,5 @@
 import { expect, test as base } from "@playwright/test";
-import type {
-  BrowserContext,
-  ConsoleMessage,
-  Page,
-  TestInfo,
-} from "@playwright/test";
+import type { BrowserContext, ConsoleMessage, Page } from "@playwright/test";
 import { z } from "zod";
 
 /**
@@ -51,13 +46,7 @@ export type CspViolation = z.infer<typeof violationSchema>;
 /**
  * What a spec can ask of the fixture.
  */
-export interface CspViolations {
-  /**
-   * Every violation on an app page so far, one line each, the event's
-   * first and then the console's.
-   */
-  readonly seen: () => readonly string[];
-}
+export type CspViolations = Pick<Watch, "seen">;
 
 /**
  * Runs in every document, before its own scripts. Serialized by
@@ -115,12 +104,33 @@ function isPolicyLine(message: ConsoleMessage): boolean {
 }
 
 /**
- * Starts watching `context` for violations on pages of `origin`.
+ * What watching a context gives back: what it has seen so far, and the
+ * end of the watch, which fails on anything it saw.
  */
-async function watch(
+export interface Watch {
+  /**
+   * Every violation on an app page so far, one line each, the event's
+   * first and then the console's.
+   */
+  readonly seen: () => readonly string[];
+  /**
+   * Lets every open page finish what it queued, stops watching, and
+   * throws `violationFailure` if anything was seen.
+   */
+  readonly check: (titlePath: readonly string[]) => Promise<void>;
+}
+
+/**
+ * Starts watching `context` for violations on pages of `origin`. The
+ * fixture below watches the test's own context; a helper that makes a
+ * context of its own (`signUpRunner`) watches it with this and checks it
+ * before handing it back, and `test/e2e-support/csp-reach.node.test.ts`
+ * holds every `newContext` in `e2e/` to that.
+ */
+export async function watchViolations(
   context: BrowserContext,
   origin: string,
-): Promise<{ events: string[]; lines: string[]; stop: () => void }> {
+): Promise<Watch> {
   const events: string[] = [];
   const lines: string[] = [];
   await context.exposeBinding(BINDING, (_source, payload: unknown) => {
@@ -131,17 +141,22 @@ async function watch(
   });
   await context.addInitScript(listenForViolations, BINDING);
   const onConsole = (message: ConsoleMessage): void => {
-    const url = message.page()?.url() ?? "";
+    // A worker's line has no page: it is judged by the worker's own URL,
+    // which for a `blob:` worker carries the origin that made it.
+    const url = message.page()?.url() ?? message.worker()?.url() ?? "";
     if (isPolicyLine(message) && isAppPage(url, origin)) {
       lines.push(`${new URL(url).pathname} · ${message.text()}`);
     }
   };
   context.on("console", onConsole);
   return {
-    events,
-    lines,
-    stop: () => {
+    seen: () => [...events, ...lines],
+    check: async (titlePath) => {
+      await settle(context);
       context.off("console", onConsole);
+      if (events.length + lines.length > 0) {
+        throw new Error(violationFailure(events, lines, { titlePath }));
+      }
     },
   };
 }
@@ -199,7 +214,7 @@ export async function visitHydrated(
 export function violationFailure(
   events: readonly string[],
   lines: readonly string[],
-  testInfo: Pick<TestInfo, "titlePath">,
+  testInfo: Readonly<{ titlePath: readonly string[] }>,
 ): string {
   const parts = [
     `Content-Security-Policy: ${String(events.length + lines.length)} violation(s) in "${testInfo.titlePath.join(" › ")}" (#849).`,
@@ -213,29 +228,18 @@ export function violationFailure(
   return parts.join("\n");
 }
 
-export const test = base.extend<{
-  cspMode: "enforce" | "collect";
-  cspViolations: CspViolations;
-}>({
-  /**
-   * `collect` records and fails nothing: for a spec that breaks the
-   * policy on purpose to prove the recorder sees it.
-   */
-  cspMode: ["enforce", { option: true }],
+/**
+ * Every test fails on a violation on an app page. There is no way to
+ * turn that off: a spec that has to break the policy on purpose (this
+ * fixture's own) makes a context of its own and watches it with
+ * `watchViolations`, in the open.
+ */
+export const test = base.extend<{ cspViolations: CspViolations }>({
   cspViolations: [
-    async ({ context, baseURL: appURL = "", cspMode }, use, testInfo) => {
-      const watching = await watch(context, new URL(appURL).origin);
-      await use({ seen: () => [...watching.events, ...watching.lines] });
-      await settle(context);
-      watching.stop();
-      if (
-        cspMode === "enforce" &&
-        watching.events.length + watching.lines.length > 0
-      ) {
-        throw new Error(
-          violationFailure(watching.events, watching.lines, testInfo),
-        );
-      }
+    async ({ context, baseURL: appURL = "" }, use, testInfo) => {
+      const watching = await watchViolations(context, new URL(appURL).origin);
+      await use({ seen: watching.seen });
+      await watching.check(testInfo.titlePath);
     },
     { auto: true },
   ],

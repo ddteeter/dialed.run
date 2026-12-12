@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { inArray } from "drizzle-orm";
 
 import { wardrobeItems } from "../../src/db/schema-core";
@@ -5,11 +6,12 @@ import { unitToC } from "../../src/lib/contracts/temperature";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { closetUserId } from "../conformance/closet-seed";
-// Plain Playwright, not the a11y fixture: that fixture reads the page by
-// running script in it, which is what this spec turns off.
-import { expect, test } from "@playwright/test";
-
 import { storageStateFor } from "../support/accounts";
+// The CSP fixture, not the a11y one above it: that fixture reads the page
+// by running script in it, which is what this spec turns off. The CSP
+// fixture's init script does not run here either, but the browser's
+// console still reports what the policy refuses.
+import { test } from "../support/csp-violations";
 import { withLocalDb } from "../support/local-db";
 
 /**
