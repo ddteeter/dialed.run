@@ -1183,6 +1183,7 @@ describe("purgeDueAccounts — a full purge", () => {
           subjectType: "entry",
           subjectId: other.entryId,
           reason: "spam",
+          note: "I am the runner in this photo",
           createdAt: NOW,
         },
         {
@@ -1191,6 +1192,7 @@ describe("purgeDueAccounts — a full purge", () => {
           subjectType: "profile",
           subjectId: runner.userId,
           reason: "harassment",
+          note: "they keep following me",
           createdAt: NOW,
         },
       ]),
@@ -1230,13 +1232,22 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(anomalies).toStrictEqual([]);
 
     // The report they filed stays, naming nobody — by its own id, so two
-    // such reports stay distinct.
+    // such reports stay distinct — and without the note they wrote: what
+    // was reported, and why, is all it keeps.
     const [theirs] = await core
-      .select({ reporterId: reports.reporterId })
+      .select()
       .from(reports)
       .where(eq(reports.id, filedByRunner));
-    expect(theirs?.reporterId).toBe(`deleted:${filedByRunner}`);
-    // The report about them stays as it was.
+    expect(theirs).toMatchObject({
+      id: filedByRunner,
+      reporterId: `deleted:${filedByRunner}`,
+      subjectType: "entry",
+      subjectId: other.entryId,
+      reason: "spam",
+      createdAt: NOW,
+    });
+    expect(theirs?.note).toBeNull();
+    // The report about them stays as it was, its writer's note with it.
     const [aboutThem] = await core
       .select()
       .from(reports)
@@ -1244,6 +1255,7 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(aboutThem).toMatchObject({
       reporterId: other.userId,
       subjectId: runner.userId,
+      note: "they keep following me",
     });
 
     // Their profile's open review is settled as removed, by them; other's

@@ -40,6 +40,7 @@ import type { PurgeTags } from "../../../lib/cache-tags";
 import { columnWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { orSqlNull } from "../../../lib/sql/sql-null";
 
 import {
   operatorEmailMessage,
@@ -480,6 +481,23 @@ export function reportsOnQueueRow(): SQL | undefined {
     eq(reviewQueue.subjectType, reports.subjectType),
     eq(reviewQueue.subjectId, reports.subjectId),
   );
+}
+
+/**
+ * Erase the note on every report a runner filed, for the purge's batch
+ * (owner, 2026-12-11). A note is the reporter's own words, and words can
+ * name who wrote them; the report stays, with what was reported and why,
+ * which is what the Desk acts on. It finds the reports by their reporter,
+ * so it goes before the purge replaces that.
+ */
+export function forgetReportNotes(
+  database: ReturnType<typeof coreDb>,
+  reporterId: string,
+) {
+  return database
+    .update(reports)
+    .set({ note: orSqlNull(undefined) })
+    .where(eq(reports.reporterId, reporterId));
 }
 
 /**

@@ -106,6 +106,7 @@ import { purgePublicPages } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { disconnectStrava } from "../../runs";
 import { followRowsNaming } from "../../notifications";
+import { forgetReportNotes } from "../../safety/reports";
 import { settleOpenReviews } from "../../safety/review";
 import { LIVE_HOLD } from "../../safety/takedowns";
 import { forgetManualBands } from "../../weather";
@@ -888,10 +889,15 @@ async function deleteAccountRows(
     ...RATE_LIMIT_KINDS_BY_SUBJECT.runner.map((kind) =>
       forgetRateLimit(db, kind, userId),
     ),
-    // Reports they filed stay — what was said about someone else's post
-    // is that runner's record too — but name nobody (the development
-    // plan's default; an owner question). A per-report id keeps them
-    // distinct, so one-per-reporter counts stay true.
+    // Reports they filed stay — that a post was reported, and why, is
+    // that runner's record too — but name nobody (the development plan's
+    // default; an owner question). The note goes first, found by the
+    // reporter the next statement replaces: it is their own words (owner,
+    // 2026-12-11). A report still waiting on the Desk loses it too, and
+    // keeps its reason.
+    forgetReportNotes(db, userId),
+    // A per-report id keeps them distinct, so one-per-reporter counts
+    // stay true.
     db
       .update(reports)
       .set({ reporterId: sql`'deleted:' || ${reports.id}` })

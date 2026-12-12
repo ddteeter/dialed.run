@@ -217,6 +217,7 @@ model {
   cf.app.account.purge -[imports]-> cf.app.ops.publicWeb
   cf.app.account.purge -[imports]-> cf.app.ops.sentry
   cf.app.account.purge -[imports]-> cf.app.runs
+  cf.app.account.purge -[imports]-> cf.app.safety.reports
   cf.app.account.purge -[imports]-> cf.app.safety.review
   cf.app.account.purge -[imports]-> cf.app.safety.takedowns
   cf.app.account.purge -[imports]-> cf.app.weather

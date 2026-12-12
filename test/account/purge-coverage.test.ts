@@ -182,7 +182,7 @@ A function that ends a row: a sweep, a purge.
 type Ender = (...arguments_: never[]) => unknown;
 
 /**
- * Why a column is left as it is, in a form the fifth test checks. `cites`
+ * Why a column is left as it is, in a form the last test checks. `cites`
  * is a decision (`D-70`), an issue (`#1055`), or a file and a name its
  * text has (`src/…/purge.ts#forgetRedeemedLabel`). A row that is ended
  * elsewhere names what ends it; where that is a sweep whose deletes are
@@ -289,6 +289,35 @@ const EXEMPT: Readonly<Record<string, Exemption>> = {
 };
 
 /**
+ * The text a row keeps when the purge rewrites it rather than deletes it,
+ * and why. Exactly these (the third test): text missing here is text the
+ * purge left without anyone deciding it should, and text here the purge
+ * cleared is a row to delete.
+ */
+const REWRITTEN_TEXT: Readonly<Record<string, Exemption>> = {
+  ...Object.fromEntries(
+    [
+      "products.category_hint",
+      "products.extracted",
+      "products.extraction_error",
+      "products.fabric_composition",
+      "products.fabric_parts",
+      "products.name",
+      "products.normalized_name",
+      "products.source_url",
+      "products.type",
+    ].map((column) => [
+      column,
+      {
+        class: "kept on purpose",
+        cites: "D-26",
+        why: "a product is a shared row other runners' garments link to; it stays, naming another maker",
+      },
+    ]),
+  ),
+};
+
+/**
  * Columns whose filler would stop the purge rather than test it. A live
  * hold keeps the runner's runs, and the purge never claims an account
  * under one (purge.test.ts's "a live copyright hold" tests), so the hold
@@ -375,6 +404,19 @@ function runnerKeys(table: Table): string[] {
 const RUNNER_TABLES = TABLES.filter((table) => runnerKeys(table).length > 0);
 
 /**
+ * Whether a column holds text somebody wrote or text about somebody: text
+ * with no closed set of values, that is not an id and not the row's key.
+ */
+function isFreeText(column: SQLiteColumn): boolean {
+  return (
+    column.columnType === "SQLiteText" &&
+    (column.enumValues ?? []).length === 0 &&
+    !column.primary &&
+    !isIdNamed(column.name)
+  );
+}
+
+/**
  * One row of `table` naming `runner` in the column at `key` only: every
  * other column that could name a runner names a stranger, so a delete by
  * another column cannot clear this one.
@@ -389,6 +431,7 @@ function rowNaming(
   for (const [own, column] of Object.entries(table.columns)) {
     if (own === key) row[own] = runner;
     else if (others.has(own)) row[own] = newUlid();
+    else if (isFreeText(column)) row[own] = `${column.name}-${newUlid()}`;
     else if (column.notNull && !column.hasDefault) {
       row[own] =
         FILLED_OTHERWISE[`${table.name}.${column.name}`] ?? filler(column);
@@ -404,20 +447,50 @@ function label(table: Table, key: string): string {
   return `${table.name}.${table.columns[key]?.name ?? key}`;
 }
 
-async function seed(runner: string): Promise<string[]> {
+/**
+A row the seed wrote, naming the runner in the column at `key`.
+*/
+interface Seeded {
+  readonly table: Table;
+  readonly key: string;
+  readonly row: Readonly<Record<string, unknown>>;
+}
+
+async function seed(
+  runner: string,
+): Promise<{ failed: string[]; rows: Seeded[] }> {
   const failed: string[] = [];
+  const rows: Seeded[] = [];
   for (const table of RUNNER_TABLES) {
     for (const key of runnerKeys(table)) {
+      const row = rowNaming(table, key, runner);
       try {
-        await table.db
-          .insert(table.table)
-          .values(rowNaming(table, key, runner));
+        await table.db.insert(table.table).values(row);
+        rows.push({ table, key, row });
       } catch (error) {
         failed.push(`${label(table, key)}: ${String(error)}`);
       }
     }
   }
-  return failed;
+  return { failed, rows };
+}
+
+/**
+ * The free-text columns still holding what the seed wrote, on the rows
+ * whose naming of the runner the purge cleared: text left on a row the
+ * purge rewrote rather than deleted.
+ */
+async function textLeftOn(rows: readonly Seeded[]): Promise<string[]> {
+  const left = new Set<string>();
+  for (const { table, row } of rows) {
+    for (const [own, column] of Object.entries(table.columns)) {
+      const written = row[own];
+      if (typeof written !== "string" || !isFreeText(column)) continue;
+      const count = await table.db.$count(table.table, eq(column, written));
+      if (count > 0) left.add(`${table.name}.${column.name}`);
+    }
+  }
+  return [...left].toSorted((a, b) => a.localeCompare(b));
 }
 
 async function stillNaming(runner: string): Promise<string[]> {
@@ -462,7 +535,7 @@ const ENDERS_PROVED_ELSEWHERE: ReadonlySet<Ender> = new Set<Ender>([
 
 /**
  * Why a row a sweep deletes may go while this column still names it. Exactly
- * these (the fourth test): a reference missing here that no keep-list
+ * these (the fifth test): a reference missing here that no keep-list
  * reads is a row deleted from under its reader.
  */
 const UNSWEPT_REFERENCES: Readonly<Record<string, Exemption>> = {
@@ -610,7 +683,7 @@ describe("the purge's coverage", () => {
 
   it("leaves a runner's id only in the columns exempt with a reason", async () => {
     const runner = newUlid();
-    const failed = await seed(runner);
+    const { failed } = await seed(runner);
     await purge(runner);
     const left = await stillNaming(runner);
     const exempt = Object.keys(EXEMPT);
@@ -619,6 +692,23 @@ describe("the purge's coverage", () => {
       uncovered: left.filter((column) => !exempt.includes(column)),
       cleared: exempt.filter((column) => !left.includes(column)),
     }).toEqual({ failed: [], uncovered: [], cleared: [] });
+  });
+
+  it("leaves, on a row it rewrites, only the text listed with a reason", async () => {
+    const runner = newUlid();
+    const { failed, rows } = await seed(runner);
+    await purge(runner);
+    // The rows whose naming of the runner is gone: deleted, or rewritten.
+    const exempt = Object.keys(EXEMPT);
+    const left = await textLeftOn(
+      rows.filter(({ table, key }) => !exempt.includes(label(table, key))),
+    );
+    const listed = Object.keys(REWRITTEN_TEXT);
+    expect({
+      failed,
+      unlisted: left.filter((column) => !listed.includes(column)),
+      gone: listed.filter((column) => !left.includes(column)),
+    }).toEqual({ failed: [], unlisted: [], gone: [] });
   });
 
   it("forgets every count kept under the runner's id or address, and the sweep ends the rest", async () => {
@@ -702,6 +792,7 @@ describe("the purge's coverage", () => {
   it("gives every exemption a citation that is there, and an end that ends its row", () => {
     const rows = [
       ...Object.entries(EXEMPT),
+      ...Object.entries(REWRITTEN_TEXT),
       ...Object.entries(UNSWEPT_REFERENCES),
     ];
     expect({

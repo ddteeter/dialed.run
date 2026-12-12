@@ -4,5 +4,5 @@ export {
   undecidedRemovalsDue,
   undecidedRequestCount,
 } from "./removal-reminders";
-export { reconcileUnhiddenReports } from "./reports";
+export { forgetReportNotes, reconcileUnhiddenReports } from "./reports";
 export { sweepModerationRecords } from "./retention";
