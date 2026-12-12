@@ -139,9 +139,9 @@ describe("requestContext", () => {
   );
 
   it("refuses a hashed context with no marker as it refuses no nonce", () => {
-    expect(routerSsr(() => ({ hashedScripts: true }), SERVER_PROD)).toStrictEqual(
-      {},
-    );
+    expect(
+      routerSsr(() => ({ hashedScripts: true }), SERVER_PROD),
+    ).toStrictEqual({});
     expect(() =>
       routerSsr(() => ({ hashedScripts: true }), SERVER_DEV),
     ).toThrow("The request context has no CSP nonce");
@@ -151,5 +151,25 @@ describe("requestContext", () => {
     expect(() =>
       routerSsr(() => ({ hashedScripts: false }), SERVER_DEV),
     ).toThrow("The request context has no CSP nonce");
+  });
+});
+
+describe("a nonce's size", () => {
+  it("reads one of 64 characters, and none longer, as a nonce or a marker", () => {
+    const longest = "n".repeat(64);
+    expect(routerSsr(() => ({ nonce: longest }), SERVER_PROD)).toStrictEqual({
+      nonce: longest,
+    });
+    expect(
+      routerSsr(() => ({ nonce: `${longest}n` }), SERVER_PROD),
+    ).toStrictEqual({});
+
+    const hashed = { hashedScripts: true };
+    expect(
+      routerSsr(() => ({ ...hashed, marker: longest }), SERVER_PROD),
+    ).toStrictEqual({ nonce: longest });
+    expect(
+      routerSsr(() => ({ ...hashed, marker: `${longest}n` }), SERVER_PROD),
+    ).toStrictEqual({});
   });
 });

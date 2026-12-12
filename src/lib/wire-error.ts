@@ -1,6 +1,17 @@
 import type { z } from "zod";
 
 /**
+ * The most an error carries across a server function's response: its
+ * sentence, a field's path and each key on it, and the issues of one
+ * form. Each is several times what this app writes, and what a caller
+ * sends past one is refused while the payload is read.
+ */
+export const WIRE_MESSAGE_MAX = 2000;
+export const WIRE_PATH_DEPTH_MAX = 32;
+export const WIRE_PATH_KEY_MAX = 200;
+export const WIRE_ISSUES_MAX = 1000;
+
+/**
  * A serialization adapter for an `Error` that must keep more than its
  * message across a server function's response, as
  * `createSerializationAdapter` takes one (`src/start.ts` registers them).

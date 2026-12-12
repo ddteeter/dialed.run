@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { EMAIL_MAX_LENGTH, textUpTo } from "../sized";
+
 /**
  * Au7's prefilled email, carried beside the URL rather than in it.
  *
@@ -14,7 +16,7 @@ import { z } from "zod";
  */
 export const CARRIED_EMAIL_KEY = "dialed.carried-email";
 
-const emailSchema = z.email();
+const emailSchema = textUpTo(EMAIL_MAX_LENGTH).check(z.email());
 
 /**
  * Keep the address for log-in, or keep nothing — never a throw. Storage can

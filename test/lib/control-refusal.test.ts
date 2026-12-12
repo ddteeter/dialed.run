@@ -6,6 +6,7 @@ import {
   controlRefusalAdapter,
   controlRefusalMessage,
 } from "../../src/lib/control-refusal";
+import { WIRE_MESSAGE_MAX } from "../../src/lib/wire-error";
 
 /**
  * A control refusal's trip across a server function's response (SA-L09):
@@ -28,7 +29,10 @@ describe("controlRefusalAdapter", () => {
   it("sends the code and sentence only, and brings back an Error with them", () => {
     const thrown = Object.assign(new ControlRefusal("Held."), { secret: "x" });
     const wire = controlRefusalAdapter.toSerializable(thrown);
-    expect(wire).toStrictEqual({ code: CONTROL_REFUSAL_CODE, message: "Held." });
+    expect(wire).toStrictEqual({
+      code: CONTROL_REFUSAL_CODE,
+      message: "Held.",
+    });
 
     const back = controlRefusalAdapter.fromSerializable(wire);
     expect(back).toBeInstanceOf(Error);
@@ -38,5 +42,17 @@ describe("controlRefusalAdapter", () => {
   it("reads no sentence from any other error", () => {
     expect(controlRefusalMessage(new Error("Held."))).toBeUndefined();
     expect(controlRefusalMessage(undefined)).toBeUndefined();
+  });
+});
+
+describe("a control refusal's size", () => {
+  it("crosses with a sentence as long as the wire carries, and a longer one is left to the framework", () => {
+    const longest = "a".repeat(WIRE_MESSAGE_MAX);
+    expect(controlRefusalAdapter.test(new ControlRefusal(longest))).toBe(true);
+    expect(controlRefusalMessage(new ControlRefusal(longest))).toBe(longest);
+
+    const past = new ControlRefusal(`${longest}a`);
+    expect(controlRefusalAdapter.test(past)).toBe(false);
+    expect(controlRefusalMessage(past)).toBeUndefined();
   });
 });

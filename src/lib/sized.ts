@@ -51,6 +51,13 @@ export const LAST_SECOND = 8_640_000_000_000;
 export const COUNT_MAX = 1_000_000_000;
 
 /**
+ * The longest address any field takes: 254 characters, the most a mail
+ * path can carry (RFC 5321). One number for every schema that reads an
+ * address.
+ */
+export const EMAIL_MAX_LENGTH = 254;
+
+/**
  * A temperature in Celsius, between -150 and 150: past any air temperature
  * or wind chill recorded, and any a garment is rated for.
  */

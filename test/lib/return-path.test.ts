@@ -64,6 +64,14 @@ describe("landingAfterSignIn", () => {
     expect(landingAfterSignIn(`${longest}a`)).toBe("/");
   });
 
+  it("keeps the longest way back of the widest characters, as the parser escapes it", () => {
+    // Nine characters for each one typed: the most a path can grow.
+    const widest = `/${"\u{20AC}".repeat(2047)}`;
+    const kept = returnPathSchema.parse(widest);
+    expect(kept).toBe(`/${"%E2%82%AC".repeat(2047)}`);
+    expect(landingAfterSignIn(widest)).toBe(kept);
+  });
+
   it("falls back to home with nothing carried", () => {
     expect(DEFAULT_LANDING).toBe("/");
     expect(landingAfterSignIn(undefined)).toBe("/");

@@ -19,6 +19,7 @@ import {
   writeCarriedEmail,
 } from "../../src/lib/browser/carried-email";
 import type { CarriedForm } from "../../src/lib/carried-form";
+import { EMAIL_MAX_LENGTH } from "../../src/lib/sized";
 import {
   FormStatus,
   SessionLapseAnswer,
@@ -150,6 +151,14 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+/**
+An address of `length` characters.
+*/
+function addressOf(length: number): string {
+  const domain = "@example.com";
+  return `${"a".repeat(length - domain.length)}${domain}`;
+}
+
 describe("a carrying form's lapsed session (Au7)", () => {
   it("goes to log-in with the page it left and its noun, keeps the address, and shows no band", async () => {
     const { router } = await app(() => <NameForm carry="garment" />);
@@ -170,6 +179,10 @@ describe("a carrying form's lapsed session (Au7)", () => {
   it.each([
     ["no address", { signedIn: true }],
     ["an address that is not one", { signedIn: true, email: "<script>" }],
+    [
+      "an address longer than a mail path carries",
+      { signedIn: true, email: addressOf(EMAIL_MAX_LENGTH + 1) },
+    ],
     ["no loader data", "unloaded"],
   ])(
     "still goes to log-in with %s, and clears an older carried address",
@@ -246,6 +259,27 @@ describe("the carried address in session storage", () => {
   it("reads nothing that is not an address", () => {
     sessionStorage.setItem(CARRIED_EMAIL_KEY, "<script>");
     expect(readCarriedEmail()).toBeUndefined();
+  });
+
+  it("reads an address as long as a mail path carries, and none longer", () => {
+    const longest = addressOf(EMAIL_MAX_LENGTH);
+    sessionStorage.setItem(CARRIED_EMAIL_KEY, longest);
+    expect(readCarriedEmail()).toBe(longest);
+
+    sessionStorage.setItem(CARRIED_EMAIL_KEY, addressOf(EMAIL_MAX_LENGTH + 1));
+    expect(readCarriedEmail()).toBeUndefined();
+  });
+
+  it("keeps the root's address at its longest for log-in", async () => {
+    const longest = addressOf(EMAIL_MAX_LENGTH);
+    await app(() => <NameForm carry="garment" />, {
+      rootData: { signedIn: true, email: longest },
+    });
+
+    await press("Submit");
+
+    await screen.findByRole("heading", { name: "Log in" });
+    expect(readCarriedEmail()).toBe(longest);
   });
 
   it("never throws when storage is refused", () => {

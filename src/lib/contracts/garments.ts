@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import { ROW_ID_MAX } from "../ids";
 import { isOneOf } from "../narrow";
-import { celsius, textUpTo } from "../sized";
+import { celsius, EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 
 import {
   ACCESS_NOTE_MAX,
@@ -300,12 +300,11 @@ const layered = garmentBase.extend(layeredAttributes);
  * importing nothing from a server.
  */
 /**
- * The longest address any field takes: 254 characters, the most a mail
- * path can carry (RFC 5321). One number for every form that asks for an
- * address. A longer one is refused with the format sentence, and the
- * format check does not run on it.
+ * The longest address any field takes (`lib/sized`): one number for every
+ * form that asks for an address. A longer one is refused with the format
+ * sentence, and the format check does not run on it.
  */
-export const EMAIL_MAX_LENGTH = 254;
+export { EMAIL_MAX_LENGTH } from "../sized";
 
 const EMAIL_FORMAT_REFUSAL = "That does not look like an email address.";
 

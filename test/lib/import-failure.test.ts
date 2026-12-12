@@ -34,3 +34,11 @@ describe("isModuleLoadFailure", () => {
     expect(isModuleLoadFailure({ message: 7 })).toBe(false);
   });
 });
+
+describe("a failed import's message", () => {
+  it("is read up to 4,096 characters, and nothing longer is one", () => {
+    const longest = "Importing a module script failed".padEnd(4096, ".");
+    expect(isModuleLoadFailure(new TypeError(longest))).toBe(true);
+    expect(isModuleLoadFailure(new TypeError(`${longest}.`))).toBe(false);
+  });
+});
