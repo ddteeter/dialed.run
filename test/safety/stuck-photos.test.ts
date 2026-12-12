@@ -847,6 +847,7 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
       core(),
       "op",
       await queueIdOf(itemId),
+      await shownRowOf(await queueIdOf(itemId)),
       undefined,
       now,
     );
@@ -875,6 +876,7 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
       landing,
       "op",
       await queueIdOf(itemId),
+      await shownRowOf(await queueIdOf(itemId)),
       undefined,
       now,
     );
@@ -967,6 +969,65 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
         action: "clear",
       }),
     ).toBe("not_found");
+  });
+
+  it("clears nothing on a row opened again since the page showed it, for another photo", async () => {
+    const now = nowSeconds();
+    const itemId = await garmentPhoto(now, 2 * DAY, false);
+    const { userId } = await garmentRow(itemId);
+    await retryPendingScreenings(clean, [], now);
+    const queueId = await queueIdOf(itemId);
+    // Opened a while before the page read it: the sweep stamps a row with
+    // the clock's own time, which a test's two openings would share.
+    await core()
+      .update(reviewQueue)
+      .set({ openedAt: now - DAY })
+      .where(eq(reviewQueue.id, queueId));
+    const shown = await shownRowOf(queueId);
+    await clearMissingPhoto(core(), "op", queueId, shown, undefined, now);
+    // The owner adds a photo again, its file never arrives either, and
+    // two days on the sweep opens the same row for it.
+    const later = now + 2 * DAY;
+    const again = `items/${userId}/${itemId}/${mintedAgo(now, -60)}`;
+    await core()
+      .update(wardrobeItems)
+      .set({ photoKey: again, visibility: "pending" })
+      .where(eq(wardrobeItems.id, itemId));
+    await retryPendingScreenings(clean, [], later);
+
+    const outcome = await clearMissingPhoto(
+      core(),
+      "op",
+      queueId,
+      shown,
+      undefined,
+      later,
+    );
+
+    expect(outcome).toBe("already_resolved");
+    expect(await garmentRow(itemId)).toEqual({
+      userId,
+      photoKey: again,
+      visibility: "pending",
+    });
+    expect(await queueRows()).toEqual([
+      expect.objectContaining({ source: "missing_file", status: "pending" }),
+    ]);
+    // Told once, for the photo that was cleared.
+    expect(await missingNotices(userId)).toEqual([
+      { subjectId: itemId, body: MISSING_PHOTO_NOTICE.garment },
+    ]);
+    // The page that reads the row now clears the photo it shows.
+    expect(
+      await clearMissingPhoto(
+        core(),
+        "op",
+        queueId,
+        await shownRowOf(queueId),
+        undefined,
+        later,
+      ),
+    ).toBe("resolved");
   });
 
   it("answers a second Clear as already settled", async () => {

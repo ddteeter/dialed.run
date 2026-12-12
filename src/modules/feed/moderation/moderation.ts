@@ -737,7 +737,7 @@ export async function decideReview(
   }
   // A missing file's Clear photo (D-157): no verdict, so not safety's.
   if (decision.action === "clear") {
-    return clearMissingPhoto(db, reviewerId, queueId);
+    return clearMissingPhoto(db, reviewerId, queueId, shown);
   }
   // Only a row still open, and as the page showed it, is acted on; any
   // other is answered by safety's own writer below, which says why.

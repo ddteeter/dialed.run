@@ -673,6 +673,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
         "test/safety/moderation-actions.test.ts",
         "takes nothing down from a row re-opened since the page showed it",
       ],
+      [
+        "test/safety/stuck-photos.test.ts",
+        "clears nothing on a row opened again since the page showed it, for another photo",
+      ],
     ],
   },
   "feed/functions.ts decideGarmentMatchAction": {

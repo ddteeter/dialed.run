@@ -30,6 +30,7 @@ import { notificationRaise } from "../../notifications";
 import { clearedPhoto } from "../../closet";
 import { oweOutbox } from "../../ops/outbox";
 import { captureException } from "../../ops/sentry";
+import type { ReviewActionValues } from "../../safety";
 import {
   openRow as openReviewRow,
   type ResolveOutcome,
@@ -75,15 +76,19 @@ interface Clearing {
  * is no longer the stuck one (screened since, or a garment's photo
  * replaced within the day), and safety's answer for a row already settled
  * or gone.
+ *
+ * Held to the row the page showed (`shown`): a row settled and opened
+ * again since is about another photo, and is answered as settled.
  */
 export async function clearMissingPhoto(
   db: PrimaryCoreDb,
   reviewerId: string,
   queueId: string,
+  shown: ReviewActionValues["shown"],
   report: Report = captureException,
   now: number = nowSeconds(),
 ): Promise<ResolveOutcome> {
-  const row = await openReviewRow(queueId);
+  const row = await openReviewRow(queueId, shown);
   if (typeof row === "string") return row;
   const clear = clearers[row.subjectType];
   if (clear === undefined || row.source !== "missing_file") return "not_found";
