@@ -5,16 +5,27 @@
 import { z } from "zod";
 
 import { isTimeZone } from "../dates";
+import { celsius, textUpTo } from "../sized";
 
 // ---- Weather --------------------------------------------------------------
 
+/**
+Twice the longest IANA zone name: no zone `Intl` knows is longer.
+*/
+const ZONE_NAME_MAX = 64;
+
+/**
+ * An hour's weather. Each reading is held to more than any hour on record:
+ * wind to 1,000 km/h and rain to 5,000 mm, and the provider's words for
+ * the sky to 500 characters, several times its longest list of them.
+ */
 export const weatherObservationSchema = z.object({
-  tempC: z.number(),
-  feelsLikeC: z.number(),
+  tempC: celsius(),
+  feelsLikeC: celsius(),
   humidity: z.number().min(0).max(100),
-  windKph: z.number().min(0),
-  precipMm: z.number().min(0),
-  condition: z.string(),
+  windKph: z.number().min(0).lte(1000),
+  precipMm: z.number().min(0).lte(5000),
+  condition: textUpTo(500),
   /**
    * The IANA zone of the place observed, as the provider names it (R-96).
    *
@@ -23,7 +34,7 @@ export const weatherObservationSchema = z.object({
    * any string, because an invalid zone does not fail here — it throws
    * inside `Intl` at render time, on every screen that shows the run.
    */
-  timeZone: z.string().refine(isTimeZone).optional(),
+  timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
 });
 export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
 

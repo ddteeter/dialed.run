@@ -826,17 +826,9 @@ export const entryTagSchema = z.enum(entryTags);
 
 // ---- Runs -----------------------------------------------------------------
 export const effortSchema = z.enum(["easy", "steady", "workout", "race"]);
-export const runDraftSchema = z.object({
-  startedAt: z.number().int().positive(),
-  durationS: z.number().int().positive(),
-  distanceM: z.number().positive(),
-  lat: z.number().min(-90).max(90).optional(),
-  lng: z.number().min(-180).max(180).optional(),
-  indoor: z.boolean().default(false),
-  effort: effortSchema.optional(),
-  title: z.string().min(1).max(120),
-});
-export type RunDraft = z.infer<typeof runDraftSchema>;
+// A run before it is saved: `runDraftSchema()` in
+// `src/lib/contracts/runs.ts`, with each field's limits and sentences.
+export type RunDraft = z.infer<ReturnType<typeof runDraftSchema>>;
 
 /** Every import path (file parser now; Polar/Fitbit later) produces this. */
 export interface RunSource {
@@ -845,19 +837,9 @@ export interface RunSource {
 }
 
 // ---- Weather --------------------------------------------------------------
-export const weatherObservationSchema = z.object({
-  tempC: z.number(),
-  feelsLikeC: z.number(),
-  humidity: z.number().min(0).max(100),
-  windKph: z.number().min(0),
-  precipMm: z.number().min(0),
-  condition: z.string(),
-  // R-96: the IANA zone of the place observed. Optional and additive —
-  // manual observations and rows cached before the column have none.
-  // Refined by `isTimeZone`, because an invalid zone throws inside `Intl`
-  // at render time rather than failing here.
-  timeZone: z.string().refine(isTimeZone).optional(),
-});
+// An hour's weather: `weatherObservationSchema` in
+// `src/lib/contracts/weather.ts`, with each reading's limits. Its optional
+// `timeZone` is the IANA zone of the place observed (R-96).
 export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
 
 export interface WeatherProvider {

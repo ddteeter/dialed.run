@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 
+import { LAST_SECOND } from "../sized";
 import { latitudeSchema, longitudeSchema } from "./garments";
 
 // ---- Runs -----------------------------------------------------------------
@@ -24,9 +25,21 @@ export const rpeSchema = z.number().int().min(1).max(10);
  * JavaScript `Date` holds, so every label can format it (SA-M31). A manual
  * run or a retime is held to "not in the future" as well, by its input.
  */
-export const MAX_RUN_START = 8_640_000_000_000;
+export const MAX_RUN_START = LAST_SECOND;
+
+/**
+ * The most a run is taken to be: a year of it, a hundred thousand
+ * kilometres, and a thousand kilometres of climb. Past any run a person
+ * makes, and small enough that every sum and label over them stays a
+ * plain number.
+ */
+const RUN_SECONDS_MAX = 31_622_400;
+const RUN_METERS_MAX = 100_000_000;
+const RUN_CLIMB_METERS_MAX = 1_000_000;
 
 export function runDraftSchema() {
+  const durationAsk = "How many minutes did it take?";
+  const distanceAsk = "How far did you go?";
   return z.object({
     // Messages are here, not in the form (§Forms & failure, "Error copy lives
     // in the schema"). They name the fix, not the rule: the manual-entry form
@@ -42,8 +55,15 @@ export function runDraftSchema() {
       .int()
       .positive()
       .max(MAX_RUN_START),
-    durationS: z.number().int().positive("How many minutes did it take?"),
-    distanceM: z.number().positive("How far did you go?"),
+    durationS: z
+      .number()
+      .int()
+      .positive(durationAsk)
+      .lte(RUN_SECONDS_MAX, durationAsk),
+    distanceM: z
+      .number()
+      .positive(distanceAsk)
+      .lte(RUN_METERS_MAX, distanceAsk),
     lat: latitudeSchema().optional(),
     lng: longitudeSchema().optional(),
     indoor: z.boolean().default(false),
@@ -53,8 +73,12 @@ export function runDraftSchema() {
     // keeps running through a pause; `movingS` is the time spent moving. An
     // indoor run and a manual one carry neither, and a file that cannot say
     // leaves them out rather than inventing a zero.
-    movingS: z.number().int().positive().optional(),
-    elevationGainM: z.number().nonnegative().optional(),
+    movingS: z.number().int().positive().lte(RUN_SECONDS_MAX).optional(),
+    elevationGainM: z
+      .number()
+      .nonnegative()
+      .lte(RUN_CLIMB_METERS_MAX)
+      .optional(),
     // Read from an uploaded file only, when the watch asked the runner how
     // hard it was (plan 160). Absent when it did not.
     rpe: rpeSchema.optional(),
