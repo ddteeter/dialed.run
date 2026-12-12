@@ -12,6 +12,7 @@
 import { z } from "zod";
 
 import { API_ORIGIN } from "../../api-origin";
+import { listUpTo, textUpTo } from "../../sized";
 import { apiProblemCodes, type ApiProblemCode } from "./problem-table";
 
 export {
@@ -35,20 +36,30 @@ export function problemType(code: ApiProblemCode): string {
  * must still read a body a later deploy extends.
  */
 /**
+ * The most a problem body is read to hold: a sentence, a link, a path's
+ * depth and a count of issues, each several times what this API writes.
+ */
+const WORD_MAX = 200;
+const SENTENCE_MAX = 2000;
+const LINK_MAX = 2048;
+const DEPTH_MAX = 32;
+const ISSUES_MAX = 100;
+
+/**
 One parameter that failed: where, and zod's code for why.
 */
 const apiIssueSchema = z.object({
-  path: z.array(z.string()),
-  code: z.string(),
+  path: listUpTo(textUpTo(WORD_MAX), DEPTH_MAX),
+  code: textUpTo(WORD_MAX),
 });
 
 export const apiProblemSchema = z.object({
-  type: z.url(),
-  title: z.string(),
-  status: z.number().int(),
-  detail: z.string().optional(),
+  type: textUpTo(LINK_MAX).check(z.url()),
+  title: textUpTo(WORD_MAX),
+  status: z.number().int().gte(100).lte(599),
+  detail: textUpTo(SENTENCE_MAX).optional(),
   code: z.enum(apiProblemCodes),
-  issues: z.array(apiIssueSchema).optional(),
+  issues: listUpTo(apiIssueSchema, ISSUES_MAX).optional(),
 });
 
 export type ApiProblem = z.infer<typeof apiProblemSchema>;

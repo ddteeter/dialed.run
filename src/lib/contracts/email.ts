@@ -16,6 +16,8 @@
  */
 import { z } from "zod";
 
+import { rowIdSchema } from "../ids";
+
 import {
   accessConfirm,
   accountClosed,
@@ -125,7 +127,7 @@ export type StillWorkingToken = NonNullable<
  */
 export function emailRecipientSchema() {
   return z.union([
-    z.strictObject({ userId: z.string().min(1) }),
+    z.strictObject({ userId: rowIdSchema }),
     z.strictObject({ address: address() }),
   ]);
 }

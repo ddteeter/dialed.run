@@ -7,6 +7,7 @@
 import { z } from "zod";
 
 import { viewerClockLabel } from "../dates";
+import { textUpTo } from "../sized";
 import { APPEAL_ADDRESS } from "./contact";
 
 /**
@@ -89,10 +90,15 @@ export function normalizeInviteCode(typed: string): string {
 }
 
 /**
+ * More than a code takes however it is typed, spaces and hyphens
+ * included: anything longer is not one.
+ */
+export const INVITE_TYPED_MAX = 64;
+
+/**
 The field, as the form and the server parse it.
 */
-export const inviteCodeField = z
-  .string()
+export const inviteCodeField = textUpTo(INVITE_TYPED_MAX, INVITE_COPY.invalid)
   .min(1, INVITE_COPY.missing)
   .transform(normalizeInviteCode)
   .refine((code) => inviteShape().test(code), INVITE_COPY.invalid);
@@ -229,10 +235,11 @@ export function addressClosedCopy(): string {
  * The slice of a Workers request the gate reads: Cloudflare's `cf`, which
  * the edge writes and a client cannot, parsed rather than trusted. A
  * request with none (local dev, a test, Better Auth called from the
- * server) or with one of another shape is not placed anywhere.
+ * server) or with one of another shape is not placed anywhere. A country
+ * is two characters and a region code at most three; eight takes both.
  */
 const placedRequestSchema = z.object({
-  cf: z.object({ country: z.string(), regionCode: z.string() }),
+  cf: z.object({ country: textUpTo(8), regionCode: textUpTo(8) }),
 });
 
 /**

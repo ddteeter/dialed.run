@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import { nowSeconds } from "../now";
+import { textUpTo } from "../sized";
 
 /**
 The youngest a runner may be (owner, 2026-10-09).
@@ -67,11 +68,15 @@ export function isOldEnough(birthDate: string, today: string): boolean {
 }
 
 /**
+A day written `YYYY-MM-DD` is ten characters; nothing longer is one.
+*/
+const DAY_LENGTH = 10;
+
+/**
  * The field, as Au2 and the server parse it: a real calendar date, from
  * 1900 to today. Its age is not checked here (see the module comment).
  */
-export const birthDateField = z
-  .string()
+export const birthDateField = textUpTo(DAY_LENGTH, AGE_COPY.invalid)
   .min(1, AGE_COPY.missing)
   .pipe(z.iso.date({ error: AGE_COPY.invalid, abort: true }))
   .refine(

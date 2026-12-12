@@ -13,6 +13,7 @@
 import { z } from "zod";
 
 import { ulidSchema } from "../ids";
+import { textUpTo } from "../sized";
 import { withoutHiddenControls } from "./common";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "./garments";
 
@@ -42,7 +43,7 @@ export function takedownRequestSchema() {
       // The longest address a mail path carries; past it the pattern never
       // runs, since a pipe stops at an issue on its left.
       .max(EMAIL_MAX_LENGTH, TAKEDOWN_COPY.emailShape)
-      .pipe(z.email(TAKEDOWN_COPY.emailShape)),
+      .pipe(z.email(TAKEDOWN_COPY.emailShape).max(EMAIL_MAX_LENGTH)),
     signature: z
       .string()
       .overwrite(withoutHiddenControls)
@@ -124,9 +125,11 @@ const PHOTO_PATH = /^\/feed\/photo\/entries\/[^/]+\/([^/]+)\/([^/]+)$/u;
  * A path's match, read as the ids it must hold: the whole match, then each
  * group a ULID. A match is an array, so the tuple is the parse — and a
  * missed match (`null`) or a group that is not an id fails it the same way.
+ * So does a path longer than any of ours, whatever its ids.
  */
-const entryMatch = z.tuple([z.string(), ulidSchema]);
-const photoMatch = z.tuple([z.string(), ulidSchema, ulidSchema]);
+const OWN_PATH_MAX = 256;
+const entryMatch = z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema]);
+const photoMatch = z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema, ulidSchema]);
 
 export function takedownSubjectOf(
   location: string,

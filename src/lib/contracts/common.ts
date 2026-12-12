@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { isOwnHost } from "../domain";
+import { textUpTo } from "../sized";
 
 // ---- Common ---------------------------------------------------------------
 
@@ -237,8 +238,10 @@ function isTrackingParameter(piece: string): boolean {
   );
 }
 
-export const productLinkSchema = z
-  .string()
+export const productLinkSchema = textUpTo(
+  MAX_PRODUCT_LINK_LENGTH,
+  PRODUCT_LINK_TOO_LONG,
+)
   .superRefine((value, context) => {
     const problem = productLinkProblem(value);
     if (problem !== undefined) context.addIssue(problem);

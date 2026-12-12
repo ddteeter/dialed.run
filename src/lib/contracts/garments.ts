@@ -17,9 +17,16 @@
  */
 import { z } from "zod";
 
+import { ROW_ID_MAX } from "../ids";
 import { isOneOf } from "../narrow";
+import { celsius, textUpTo } from "../sized";
 
-import { ACCESS_NOTE_MAX, IS_INVITE_ONLY, inviteCodeField } from "./access";
+import {
+  ACCESS_NOTE_MAX,
+  INVITE_TYPED_MAX,
+  IS_INVITE_ONLY,
+  inviteCodeField,
+} from "./access";
 import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
 import { PRODUCT_GENDERS } from "./product-genders";
@@ -138,9 +145,12 @@ export function colorClass(name: ColorName): "neutral" | "chromatic" {
  * rejected rather than expanded — the field is filled by sampling a photo
  * or by pasting what a brand published, and neither produces `#abc`.
  */
-export const colorHexSchema = z
-  .string()
-  .regex(/^#[0-9a-f]{6}$/, "Use a six-digit hex like #1f2a44.");
+const HEX_ASK = "Use a six-digit hex like #1f2a44.";
+
+export const colorHexSchema = textUpTo(7, HEX_ASK).regex(
+  /^#[0-9a-f]{6}$/,
+  HEX_ASK,
+);
 
 /**
  * How much a garment is built to be seen — §AH's VISIBILITY attribute.
@@ -249,15 +259,15 @@ const garmentBase = z.strictObject({
   colorHex: colorHexSchema.optional(),
   visibilityLevel: garmentVisibilitySchema.optional(),
   productUrl: productLinkSchema.optional(),
-  productId: z.string().optional(),
+  productId: textUpTo(ROW_ID_MAX).optional(),
   /**
    * The cut the runner chose on F (design 369 §4): absent is none. Kept
    * on the garment as the runner's, and the gender of the product a save
    * makes or finds.
    */
   gender: z.enum(PRODUCT_GENDERS).optional(),
-  estTempLowC: z.number().optional(),
-  estTempHighC: z.number().optional(),
+  estTempLowC: celsius().optional(),
+  estTempHighC: celsius().optional(),
 });
 /**
  * A top's or a bottom's attributes, each optional: one shape for the
@@ -360,7 +370,9 @@ function newPasswordField() {
  */
 export function signUpSchemaFor(isInviteOnly: boolean) {
   return z.object({
-    inviteCode: isInviteOnly ? inviteCodeField : z.string().optional(),
+    inviteCode: isInviteOnly
+      ? inviteCodeField
+      : textUpTo(INVITE_TYPED_MAX).optional(),
     birthDate: birthDateField,
     email: emailField(),
     password: newPasswordField(),
@@ -520,6 +532,12 @@ export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
 
 /**
+ * More than a handle takes as it is typed, with its `@` and the spaces
+ * around it: anything longer is not one.
+ */
+const USERNAME_TYPED_MAX = 64;
+
+/**
  * One character a handle may hold (round 26 #7: "letters, numbers or _").
  */
 const HANDLE_CHARACTER = "[a-z0-9_]";
@@ -612,8 +630,7 @@ export function spokenFormOf(message: string): string | undefined {
 }
 
 function storedUsername() {
-  return z
-    .string()
+  return textUpTo(USERNAME_MAX_LENGTH, USERNAME_SHAPE_REFUSAL.shown)
     .check(
       z.regex(usernameShape(), {
         error: USERNAME_SHAPE_REFUSAL.shown,
@@ -626,7 +643,9 @@ function storedUsername() {
 }
 
 export function usernameSchema() {
-  return z.string().transform(normalizeUsername).pipe(storedUsername());
+  return textUpTo(USERNAME_TYPED_MAX, USERNAME_SHAPE_REFUSAL.shown)
+    .transform(normalizeUsername)
+    .pipe(storedUsername());
 }
 
 export function usernameInput() {
