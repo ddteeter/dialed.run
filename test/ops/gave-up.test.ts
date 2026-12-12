@@ -356,7 +356,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("enrichment", shoe.id);
     const { deps, enrichmentQueue, reextract } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     expect(enrichmentQueue.send).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -378,7 +380,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("enrichment", shoe.id);
     const { deps, enrichmentQueue, reextract } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "extract" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "extract", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     expect(reextract).toHaveBeenCalledWith(shoe.id);
     expect(enrichmentQueue.send).not.toHaveBeenCalled();
@@ -390,7 +394,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("enrichment", shoe.id);
     const { deps } = depsWith({ reextract: () => Promise.resolve(undefined) });
 
-    expect(await retryGaveUp({ id, step: "extract" }, deps)).toBe("no-page");
+    expect(await retryGaveUp({ id, step: "extract", tries: 3 }, deps)).toBe(
+      "no-page",
+    );
 
     expect(await gaveUpRow("enrichment", shoe.id)).toBeDefined();
   });
@@ -400,7 +406,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("weather", runId);
     const { deps, importsQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     const [row] = await db()
       .select({ status: runs.weatherStatus })
@@ -419,7 +427,7 @@ describe("retryGaveUp", () => {
       .where(eq(runs.id, runId));
     const id = await gaveUpFor("weather", runId);
 
-    await retryGaveUp({ id, step: "again" }, depsWith().deps);
+    await retryGaveUp({ id, step: "again", tries: 3 }, depsWith().deps);
 
     const [row] = await db()
       .select({ status: runs.weatherStatus })
@@ -444,7 +452,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("import", upload.id);
     const { deps, importsQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     expect(importsQueue.send).toHaveBeenCalledWith(importMessageFor(upload.id));
     const [row] = await db()
@@ -475,7 +485,9 @@ describe("retryGaveUp", () => {
       importsQueue: { send: () => Promise.reject(new Error("queue down")) },
     });
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     const [row] = await db()
       .select({ status: imports.status })
@@ -506,7 +518,9 @@ describe("retryGaveUp", () => {
       importFileExists: vi.fn(() => Promise.resolve(false)),
     });
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("gone");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "gone",
+    );
 
     expect(deps.importFileExists).toHaveBeenCalledWith(upload.r2Key);
     expect(importsQueue.send).not.toHaveBeenCalled();
@@ -528,7 +542,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("import", upload.id);
     const { deps, importFileExists: doesImportFileExist } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     expect(doesImportFileExist).toHaveBeenCalledWith(upload.r2Key);
   });
@@ -537,9 +553,9 @@ describe("retryGaveUp", () => {
     const runId = newUlid();
     const id = await gaveUpFor("weather", runId);
 
-    expect(await retryGaveUp({ id, step: "again" }, depsWith().deps)).toBe(
-      "gone",
-    );
+    expect(
+      await retryGaveUp({ id, step: "again", tries: 3 }, depsWith().deps),
+    ).toBe("gone");
 
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
   });
@@ -549,7 +565,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("enrichment", productId);
     const { deps, enrichmentQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("gone");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "gone",
+    );
 
     expect(enrichmentQueue.send).not.toHaveBeenCalled();
     expect(await gaveUpRow("enrichment", productId)).toBeUndefined();
@@ -560,7 +578,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("import", importId);
     const { deps, importsQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("gone");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "gone",
+    );
 
     expect(importsQueue.send).not.toHaveBeenCalled();
     expect(await gaveUpRow("import", importId)).toBeUndefined();
@@ -571,7 +591,9 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("reminder", subject);
     const { deps, importsQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
 
     expect(importsQueue.send).toHaveBeenCalledWith(REMINDER);
     expect(await gaveUpRow("reminder", subject)).toBeUndefined();
@@ -584,9 +606,9 @@ describe("retryGaveUp", () => {
       importsQueue: { send: () => Promise.reject(new Error("queue down")) },
     });
 
-    await expect(retryGaveUp({ id, step: "again" }, deps)).rejects.toThrow(
-      "queue down",
-    );
+    await expect(
+      retryGaveUp({ id, step: "again", tries: 3 }, deps),
+    ).rejects.toThrow("queue down");
 
     expect(await gaveUpRow("reminder", subject)).toBeDefined();
   });
@@ -595,10 +617,39 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("reminder", "garbage");
     const { deps, importsQueue } = depsWith();
 
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("gone");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "gone",
+    );
 
     expect(importsQueue.send).not.toHaveBeenCalled();
     expect(await gaveUpRow("reminder", "garbage")).toBeUndefined();
+  });
+
+  it("refuses a retry of a job that gave up again since the page showed it, and sends nothing", async () => {
+    const shoe = await product();
+    const id = await gaveUpFor("enrichment", shoe.id);
+    // The same job fails once more: the same row, one more try.
+    expect(
+      await gaveUpFor("enrichment", shoe.id, { overrides: { tries: 1 } }),
+    ).toBe(id);
+    const { deps, enrichmentQueue, reextract } = depsWith();
+
+    for (const step of ["again", "extract"] as const) {
+      await expect(retryGaveUp({ id, step, tries: 3 }, deps)).rejects.toThrow(
+        "This changed since the page loaded.",
+      );
+    }
+
+    expect(enrichmentQueue.send).not.toHaveBeenCalled();
+    expect(reextract).not.toHaveBeenCalled();
+    expect(await gaveUpRow("enrichment", shoe.id)).toMatchObject({
+      id,
+      tries: 4,
+    });
+    // The press that read the row as it stands goes through.
+    expect(await retryGaveUp({ id, step: "again", tries: 4 }, deps)).toBe(
+      "retried",
+    );
   });
 
   it("is safe to press twice: the second finds the row gone and sends nothing", async () => {
@@ -606,8 +657,10 @@ describe("retryGaveUp", () => {
     const id = await gaveUpFor("enrichment", shoe.id);
     const { deps, enrichmentQueue } = depsWith();
 
-    await retryGaveUp({ id, step: "again" }, deps);
-    expect(await retryGaveUp({ id, step: "again" }, deps)).toBe("gone");
+    await retryGaveUp({ id, step: "again", tries: 3 }, deps);
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "gone",
+    );
 
     expect(enrichmentQueue.send).toHaveBeenCalledTimes(1);
   });
@@ -619,7 +672,7 @@ describe("dropGaveUp", () => {
     const id = await gaveUpFor("weather", runId);
     const keep = await gaveUpFor("weather", "other");
 
-    await dropGaveUp(id);
+    await dropGaveUp({ id, tries: 3 });
 
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
     const [row] = await db()
@@ -631,11 +684,31 @@ describe("dropGaveUp", () => {
     expect(rest).toStrictEqual([{ id: keep }]);
   });
 
-  it("is a no-op the second time", async () => {
+  it("is a no-op the second time, whatever else gave up", async () => {
     const id = await gaveUpFor("weather", "twice");
+    const keep = await gaveUpFor("weather", "other");
 
-    await dropGaveUp(id);
-    await expect(dropGaveUp(id)).resolves.toBeUndefined();
+    await dropGaveUp({ id, tries: 3 });
+    await expect(dropGaveUp({ id, tries: 3 })).resolves.toBeUndefined();
+
+    const rest = await db().select({ id: gaveUp.id }).from(gaveUp);
+    expect(rest).toStrictEqual([{ id: keep }]);
+  });
+
+  it("refuses to drop a job that gave up again since the page showed it, and keeps the row", async () => {
+    const id = await gaveUpFor("weather", "again");
+    expect(
+      await gaveUpFor("weather", "again", { overrides: { tries: 1 } }),
+    ).toBe(id);
+
+    await expect(dropGaveUp({ id, tries: 3 })).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+
+    expect(await gaveUpRow("weather", "again")).toMatchObject({ id, tries: 4 });
+    // The press that read the row as it stands drops it.
+    await dropGaveUp({ id, tries: 4 });
+    expect(await gaveUpRow("weather", "again")).toBeUndefined();
   });
 });
 
@@ -644,7 +717,7 @@ describe("retryGaveUp with the Worker's own deps", () => {
     const runId = await failedRun(await runner("live"));
     const id = await gaveUpFor("weather", runId);
 
-    expect(await retryGaveUp({ id, step: "again" })).toBe("retried");
+    expect(await retryGaveUp({ id, step: "again", tries: 3 })).toBe("retried");
 
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
   });
@@ -657,8 +730,12 @@ describe("retryGaveUp with the Worker's own deps", () => {
     const keptRow = await gaveUpFor("import", kept.id);
     const expiredRow = await gaveUpFor("import", expired.id);
 
-    expect(await retryGaveUp({ id: keptRow, step: "again" })).toBe("retried");
-    expect(await retryGaveUp({ id: expiredRow, step: "again" })).toBe("gone");
+    expect(await retryGaveUp({ id: keptRow, step: "again", tries: 3 })).toBe(
+      "retried",
+    );
+    expect(await retryGaveUp({ id: expiredRow, step: "again", tries: 3 })).toBe(
+      "gone",
+    );
   });
 
   it("hands the stored page to enrichment's own extraction, model and all", async () => {
@@ -681,9 +758,9 @@ describe("retryGaveUp with the Worker's own deps", () => {
     });
     const id = await gaveUpFor("enrichment", shoe.id);
 
-    await expect(retryGaveUp({ id, step: "extract" })).rejects.toThrow(
-      "Model returned 401",
-    );
+    await expect(
+      retryGaveUp({ id, step: "extract", tries: 3 }),
+    ).rejects.toThrow("Model returned 401");
 
     expect(await gaveUpRow("enrichment", shoe.id)).toBeDefined();
   });

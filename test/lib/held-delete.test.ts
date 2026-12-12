@@ -4,7 +4,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { env } from "../../src/env";
-import { heldDelete } from "../../src/lib/sql/held-delete";
+import { heldDelete, didTakeAsShown } from "../../src/lib/sql/held-delete";
 
 /**
  * Designs 321 and 324: an undo held to what the screen saw. A table of
@@ -56,5 +56,21 @@ describe("heldDelete", () => {
     expect(await db().select().from(rows)).toStrictEqual([
       { id: "a", createdAt: 200 },
     ]);
+  });
+});
+
+describe("didTakeAsShown", () => {
+  it("says a delete that took the row did", () => {
+    expect(didTakeAsShown("deleted")).toBe(true);
+  });
+
+  it("says a row an earlier press took was not taken by this one", () => {
+    expect(didTakeAsShown("gone")).toBe(false);
+  });
+
+  it("refuses a row that changed since the page loaded", () => {
+    expect(() => didTakeAsShown("changed")).toThrow(
+      "This changed since the page loaded.",
+    );
   });
 });

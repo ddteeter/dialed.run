@@ -7,7 +7,7 @@
  * marks their own status (`db/gave-up.ts`). This file reads it and
  * acts on it; it never writes a failure.
  */
-import { desc, eq, getTableColumns, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { sql } from "drizzle-orm";
 
@@ -26,6 +26,8 @@ import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
 import { clockLabel, monthDayLabel } from "../../../lib/dates";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { heldDelete, didTakeAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { reextract, retryFailedEnrichment } from "../../enrichment";
 import {
@@ -34,7 +36,7 @@ import {
   type ReminderJob,
 } from "../../runs";
 import { retryFailedImport, retryFailedWeather } from "../../runs/writes";
-import type { GaveUpRetry } from "../inputs";
+import type { GaveUpDrop, GaveUpRetry } from "../inputs";
 import { ownerHandles } from "./owner-handles";
 import { enrichmentDeps } from "./queues";
 import { captureException } from "../sentry";
@@ -382,6 +384,10 @@ async function retryReminder(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
  * The operator's Retry (D6: "A retry leaves the row at once and goes back
  * to the queue; if it fails again it returns here with the new reason").
  * Safe to press twice: the second finds no row.
+ *
+ * Held to the failure the Desk showed: a job that gave up again since
+ * the page loaded is the same row with more tries and a new reason, so
+ * a press that read fewer is refused, and the page reads the row again.
  */
 export async function retryGaveUp(
   input: GaveUpRetry,
@@ -389,6 +395,7 @@ export async function retryGaveUp(
 ): Promise<RetryOutcome> {
   const row = await firstRowWhere(deps.db, gaveUp, eq(gaveUp.id, input.id));
   if (row === undefined) return "gone";
+  if (row.tries !== input.tries) throw changedSinceLoaded();
   switch (row.kind) {
     case "enrichment": {
       return retryEnrichment(row, input.step, deps);
@@ -409,7 +416,16 @@ export async function retryGaveUp(
  * The operator's Drop (D6: "Drop is quiet on purpose: it removes the row
  * and the job, nothing else"). The row is all that is left of the job, so
  * removing it is removing both; the subject keeps its `failed`.
+ *
+ * Held to the failure the Desk showed, as the retry is: the row goes
+ * only at the tries the page read. A row already gone is done; one that
+ * gave up again since is refused.
  */
-export async function dropGaveUp(id: string, db: Db = coreDb()): Promise<void> {
-  await db.delete(gaveUp).where(eq(gaveUp.id, id));
+export async function dropGaveUp(
+  shown: GaveUpDrop,
+  db: Db = coreDb(),
+): Promise<void> {
+  const theRow = eq(gaveUp.id, shown.id);
+  const asShown = and(theRow, eq(gaveUp.tries, shown.tries));
+  didTakeAsShown(await heldDelete(db, gaveUp, { asShown, stands: theRow }));
 }

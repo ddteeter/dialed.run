@@ -696,12 +696,25 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["nameGarmentInput", "shown"],
   },
   // ---- ops
+  // A job that gives up again is the same row with more tries, so each
+  // is held to the tries the Desk showed.
   "ops/functions.ts retryGaveUpAction": {
-    idempotent:
-      "acts on the row id the Desk showed, which the retry deletes; a new failure is a new id",
+    seen: ["gaveUpRetryInput", "tries"],
+    stale: [
+      [
+        "test/ops/gave-up.test.ts",
+        "refuses a retry of a job that gave up again since the page showed it, and sends nothing",
+      ],
+    ],
   },
   "ops/functions.ts dropGaveUpAction": {
-    idempotent: "deletes by id; a new failure is a new id",
+    seen: ["gaveUpDropInput", "tries"],
+    stale: [
+      [
+        "test/ops/gave-up.test.ts",
+        "refuses to drop a job that gave up again since the page showed it, and keeps the row",
+      ],
+    ],
   },
   // ---- products
   // Its key outlives the waiting row's (design 325), so a late copy

@@ -8,9 +8,8 @@ import { sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { takedownBlocks, takedownRequests } from "../../../db/schema-core";
-import { heldDelete } from "../../../lib/sql/held-delete";
+import { didTakeAsShown, heldDelete } from "../../../lib/sql/held-delete";
 import { qualified } from "../../../lib/sql/qualified";
-import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { BLOCKED_REASON } from "./takedown-requests";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
@@ -82,6 +81,5 @@ export async function unblockTakedownKey(
     asShown: and(theKey, eq(takedownBlocks.createdAt, shown.createdAt)),
     stands: theKey,
   });
-  if (lifted === "changed") throw changedSinceLoaded();
-  return lifted === "deleted" ? "unblocked" : "not_found";
+  return didTakeAsShown(lifted) ? "unblocked" : "not_found";
 }

@@ -64,5 +64,5 @@ export const dropGaveUpAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => gaveUpDropInput.parse(input))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
-    await dropGaveUp(data.id);
+    await dropGaveUp(data);
   });
