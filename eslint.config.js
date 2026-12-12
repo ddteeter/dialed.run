@@ -251,13 +251,94 @@ const listRestrictions = [
 ];
 
 /**
- * The groups, by name, for `primitiveExemptions`.
+ * Every inline script is the framework's (#849, design 366; owner's grant,
+ * 2026-12-10). The Content-Security-Policy admits an inline script only by
+ * the request's nonce or, on a page the edge stores, by the hash of a
+ * script carrying the render's marker (`lib/csp-nonce`,
+ * `ops/edge/inline-script-hashes`), and the router stamps both on what it
+ * writes. A script written any other way has neither, and the enforced
+ * policy refuses it. A head script goes in a route's `head().scripts`, as
+ * the root route's are.
+ */
+const inlineScriptRestrictions = [
+  {
+    selector: `JSXOpeningElement[name.name="script"]:not(:has(> JSXAttribute[name.name="src"]))`,
+    message:
+      "No inline <script> in JSX: the CSP refuses it, since it carries no nonce. Put it in a route's head().scripts, which the router stamps (#849).",
+  },
+  {
+    selector: `JSXAttribute[name.name="dangerouslySetInnerHTML"]`,
+    message:
+      "No dangerouslySetInnerHTML: markup from a string is how a script the framework never wrote reaches the page (#849).",
+  },
+];
+
+/**
+ * A script element built at runtime: inline unless it loads a `src` the
+ * policy names, which a selector cannot see, so the one loader that does
+ * is exempt by name (below).
+ */
+const SCRIPT_ELEMENT_MESSAGE =
+  "No script elements built at runtime: an inline one carries no nonce and the CSP refuses it. A third-party script loads from a src the policy names, as ui/Turnstile.tsx's does (#849).";
+
+/**
+ * `document.createElement("script")`, exactly: the one form
+ * `src/ui/Turnstile.tsx` uses, kept apart so its exemption covers nothing
+ * else.
+ */
+const scriptElementRestrictions = [
+  {
+    selector: `CallExpression[callee.object.name="document"][callee.property.name="createElement"][arguments.0.value="script"]`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+];
+
+/**
+ * A first argument that names the script element, in any case, as a
+ * string or a template with no holes.
+ */
+const namesScript = (index) =>
+  `:matches([arguments.${index}.value=/^script$/i], [arguments.${index}.type="TemplateLiteral"][arguments.${index}.expressions.length=0][arguments.${index}.quasis.0.value.raw=/^script$/i])`;
+
+/**
+ * Every other way to make a script element that runs: any other
+ * `createElement` or `createElementNS` of one, the JSX runtime's own calls,
+ * and the two ways HTML from a string runs its scripts. Nobody is exempt
+ * from these.
+ */
+const scriptBuilderRestrictions = [
+  {
+    selector: `CallExpression:matches([callee.name=/^(createElement|jsx|jsxs|jsxDEV|_jsx|_jsxs)$/], [callee.property.name=/^(createElement|jsx|jsxs|jsxDEV)$/])${namesScript(0)}:not([callee.object.name="document"][callee.property.name="createElement"][arguments.0.value="script"])`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+  {
+    selector: `CallExpression:matches([callee.name="createElementNS"], [callee.property.name="createElementNS"])${namesScript(1)}`,
+    message: SCRIPT_ELEMENT_MESSAGE,
+  },
+  {
+    selector: `CallExpression[callee.property.name="createContextualFragment"]`,
+    message:
+      "No markup parsed from a string into the page: a fragment's scripts run when it is inserted, with no nonce (#849). Build the elements, or render them.",
+  },
+  {
+    selector: `CallExpression[callee.object.name="document"][callee.property.name=/^(write|writeln)$/]`,
+    message:
+      "No document.write: what it writes is parsed as the page, scripts and all, with no nonce (#849).",
+  },
+];
+
+/**
+ * The groups, by name, for `primitiveExemptions`: every set of selectors
+ * that holds application source and that one file may be exempt from.
  */
 const primitiveGroups = {
   lists: listRestrictions,
   brackets: bracketRestrictions,
   mono: monoRestrictions,
   pills: pillRestrictions,
+  inlineScripts: inlineScriptRestrictions,
+  scriptElements: scriptElementRestrictions,
+  scriptBuilders: scriptBuilderRestrictions,
 };
 
 /**
@@ -293,6 +374,9 @@ const primitiveExemptions = {
   // is a column's button, so 167.2's width rule does not reach them.
   "src/ui/CityFinder.tsx": ["pills"],
   "src/modules/feed/entries/components/OwnerAudience.tsx": ["pills"],
+  // Turnstile's widget loads from Cloudflare by `src`, an origin the CSP's
+  // `script-src` names; it is never an inline script.
+  "src/ui/Turnstile.tsx": ["scriptElements"],
 };
 
 /**

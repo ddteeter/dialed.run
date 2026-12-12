@@ -1,8 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { test as setup } from "@playwright/test";
-
 import { DEMO_ACCOUNTS, storageStateFor } from "./accounts";
+import { test as setup } from "./csp-violations";
 import { ensureInviteCode } from "./invites";
 import { signUpRunner } from "./runner";
 

@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Browser, BrowserContext } from "@playwright/test";
 
+import { watchViolations } from "./csp-violations";
 import { confirmAddress } from "./email-links";
 import { turnstileAnswered } from "./invites";
 import { stubTurnstileWidget } from "./turnstile-stub";
@@ -29,13 +30,21 @@ export async function signUpRunner(
   }>,
 ): Promise<BrowserContext> {
   // The project's baseURL, passed in: a context a fixture creates does not
-  // inherit it.
-  const context = await browser.newContext(
-    runner.baseURL === undefined ? {} : { baseURL: runner.baseURL },
-  );
+  // inherit it. Every e2e project sets one, and the watch below needs it
+  // to know which pages are the app's.
+  if (runner.baseURL === undefined) {
+    throw new Error("signUpRunner needs the project's baseURL.");
+  }
+  const context = await browser.newContext({ baseURL: runner.baseURL });
   // A context made here is outside the fixtures, so it asks for the
-  // widget's stand-in itself (#1501).
+  // widget's stand-in itself (#1501), and is watched for CSP violations
+  // itself (#849): sign-up, the confirm link, log-in and onboarding fail
+  // on one as any test does.
   await stubTurnstileWidget(context);
+  const watching = await watchViolations(
+    context,
+    new URL(runner.baseURL).origin,
+  );
   const page = await context.newPage();
 
   // Sign up, open the confirm link, then log in: the same two fields
@@ -89,6 +98,7 @@ export async function signUpRunner(
       page.getByRole("heading", { name: "Now go run." }),
     ).toBeVisible({ timeout: 15_000 });
   }
+  await watching.check(["signUpRunner", runner.handle]);
   await page.close();
   return context;
 }
