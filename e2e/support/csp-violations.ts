@@ -82,20 +82,22 @@ function listenForViolations(binding: string): void {
 }
 
 /**
- * Whether `url` is a page of the app at `origin`.
- */
-/**
- * The document a console line came from. A page's console carries its
- * frames' lines too, so the page's own URL would make a frame on another
- * origin (Turnstile's challenge) answer to ours; the line's location names
- * the frame's document. WebKit leaves some locations blank, and those fall
- * back to the page.
+ * Where a console line arose. A page's console carries its frames' lines
+ * too, so the page's own URL would make a frame on another origin
+ * (Turnstile's challenge) answer to ours; the line's location names the
+ * document or the script file the violation arose in. WebKit leaves some
+ * locations blank, and those fall back to the page. A script from another
+ * origin acting on our page so escapes this witness: the event's, which
+ * reads the document it fired on, is what catches that one, so keep both.
  */
 function documentOf(message: ConsoleMessage): string {
   const { url } = message.location();
   return url === "" ? (message.page()?.url() ?? "") : url;
 }
 
+/**
+ * Whether `url` is a page of the app at `origin`.
+ */
 function isAppPage(url: string, origin: string): boolean {
   return URL.canParse(url) && new URL(url).origin === origin;
 }
