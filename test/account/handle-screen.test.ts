@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../src/env";
 import {
+  ANSWER_MAX_BYTES,
   handleScreenFromEnv,
   screenHandle,
 } from "../../src/modules/account/handles/handle-screen";
@@ -154,5 +155,65 @@ describe("the answer's size", () => {
         report: vi.fn(),
       }),
     ).toBe("unknown");
+  });
+});
+
+/**
+A flagged answer, padded with spaces to this many bytes.
+*/
+function answerOf(bytes: number) {
+  const body = JSON.stringify({ results: [{ flagged: true }] });
+  return vi.fn<typeof fetch>(() =>
+    Promise.resolve(new Response(body.padEnd(bytes, " "))),
+  );
+}
+
+/**
+A fetch whose answer's body never ends.
+*/
+function answeringWithoutEnd() {
+  const spaces = new TextEncoder().encode(" ".repeat(65_536));
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(spaces);
+    },
+  });
+  return vi.fn<typeof fetch>(() => Promise.resolve(new Response(endless)));
+}
+
+describe("the answer's body", () => {
+  it("is not read past its limit: a body that never ends fails open", async () => {
+    const { report, reports } = reporter();
+    expect(
+      await screenHandle("x", {
+        apiKey: "k",
+        fetchImpl: answeringWithoutEnd(),
+        report,
+      }),
+    ).toBe("unknown");
+    expect(reports).toHaveLength(1);
+  });
+
+  it("is read up to its limit, and no further", async () => {
+    const { report, reports } = reporter();
+    expect(
+      await screenHandle("x", {
+        apiKey: "k",
+        fetchImpl: answerOf(ANSWER_MAX_BYTES),
+        report,
+      }),
+    ).toBe("flagged");
+    expect(reports).toStrictEqual([]);
+
+    expect(
+      await screenHandle("x", {
+        apiKey: "k",
+        fetchImpl: answerOf(ANSWER_MAX_BYTES + 1),
+        report,
+      }),
+    ).toBe("unknown");
+    expect(reports.map(({ error }) => String(error))).toStrictEqual([
+      `Error: moderation answer exceeded ${String(ANSWER_MAX_BYTES)} bytes`,
+    ]);
   });
 });
