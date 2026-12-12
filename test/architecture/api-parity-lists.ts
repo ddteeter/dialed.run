@@ -1,0 +1,261 @@
+/**
+ * The parity gate's table (design 370, #1797): where each server function
+ * stands against the app's API. `./api-parity.test.ts` holds it to the
+ * source tree both ways. A server function is mirrored by an operation
+ * (`OPERATION_MIRRORS`) or it has one row in `PLACES`, never both.
+ *
+ * **The classing rule (owner, 2026-12-11):** whatever a signed-in runner
+ * does on the web is an app operation; Desk screens are excluded; pages
+ * reached only from an email link stay on the web; API-token management
+ * stays on the web. Choosing a new function's place is a product call:
+ * when the rule does not settle it, ask.
+ *
+ * Beside the test, not in `src/modules/api`: this is data about the
+ * source tree, and nothing the Worker ships reads it. Names are
+ * `verification-class`'s (`closet/functions.ts listItemsFn`).
+ */
+
+/**
+ * Where a server function with no operation stands: `pending`, an app
+ * operation not built yet; the Desk's; something the web alone does, and
+ * why; or something the app has another thing in place of, and what.
+ */
+export type Place =
+  | "pending"
+  | "desk"
+  | { readonly webOnly: string }
+  | { readonly replaced: string };
+
+const EMAIL_LINK = "an email link's landing, which opens in the browser";
+const FIXED_PAGE = "a page of fixed words, which the app opens in the browser";
+const SIGNED_OUT_PAGE = "a signed-out link opens the web page";
+const TOKENS = "API tokens are managed on the web (owner, 2026-12-11)";
+const STRAVA = "Strava is connected and disconnected on the web";
+const GARMIN = "Garmin import is on the web";
+const TAKEDOWN = "the takedown form is for anyone, account or not, on the web";
+const APP_ATTEST = "the app proves itself with App Attest, not Turnstile";
+
+/**
+ * One row per server function no operation mirrors yet. The `pending`
+ * rows only shrink: a row leaves when an operation mirrors its function,
+ * and the test pins their count.
+ */
+export const PLACES: Readonly<Record<string, Place>> = {
+  // ---- account
+  "account/functions.ts acceptTermsFn": "pending",
+  "account/functions.ts accessDeskQuery": "desk",
+  "account/functions.ts accountPageQuery": "pending",
+  "account/functions.ts claimUsernameFn": "pending",
+  "account/functions.ts confirmAccessFn": { webOnly: EMAIL_LINK },
+  "account/functions.ts confirmDeletionLinkFn": { webOnly: EMAIL_LINK },
+  "account/functions.ts confirmEmailFn": "pending",
+  "account/functions.ts createInviteCodeFn": "desk",
+  "account/functions.ts declineRequestFn": "desk",
+  "account/functions.ts handleGateQuery": "pending",
+  "account/functions.ts howItWorksPageQuery": { webOnly: FIXED_PAGE },
+  "account/functions.ts inviteFromRequestFn": "desk",
+  "account/functions.ts keepAccountFn": "pending",
+  "account/functions.ts keepPlaceholderFn": "pending",
+  "account/functions.ts leavingQuery": "pending",
+  "account/functions.ts legalPageQuery": { webOnly: FIXED_PAGE },
+  "account/functions.ts openSourcePageQuery": { webOnly: FIXED_PAGE },
+  "account/functions.ts optionalAccountQuery": "pending",
+  "account/functions.ts ownAccountQuery": "pending",
+  "account/functions.ts ownThemeQuery": "pending",
+  "account/functions.ts readDeletionLinkFn": { webOnly: EMAIL_LINK },
+  "account/functions.ts readEmailLinkFn": { webOnly: EMAIL_LINK },
+  "account/functions.ts renameNoticeQuery": "pending",
+  "account/functions.ts requestAccessFn": "pending",
+  "account/functions.ts requestDeletionFn": "pending",
+  "account/functions.ts requestEmailChangeFn": "pending",
+  "account/functions.ts requestExportFn": "pending",
+  "account/functions.ts resendConfirmationFn": "pending",
+  "account/functions.ts restoreInviteCodeFn": "desk",
+  "account/functions.ts revokeInviteCodeFn": "desk",
+  "account/functions.ts setThemeFn": "pending",
+  "account/functions.ts signUpPlaceQuery": "pending",
+  "account/functions.ts termsPromptQuery": "pending",
+  "account/functions.ts turnstileSiteKeyQuery": { replaced: APP_ATTEST },
+  "account/functions.ts usernameQuery": "pending",
+  // ---- auth
+  "auth/functions.ts apiTokensQuery": { webOnly: TOKENS },
+  "auth/functions.ts changeCredentialFn": "pending",
+  "auth/functions.ts createApiTokenFn": { webOnly: TOKENS },
+  "auth/functions.ts getSession": "pending",
+  "auth/functions.ts revokeApiTokenFn": { webOnly: TOKENS },
+  "auth/functions.ts signedInQuery": "pending",
+  // ---- call
+  "call/functions.ts callTabQuery": "pending",
+  // ---- closet
+  "closet/functions.ts addDraftFn": "pending",
+  "closet/functions.ts addFilledDraftsFn": "pending",
+  "closet/functions.ts addFromTapListFn": "pending",
+  "closet/functions.ts closetNearbyFn": "pending",
+  "closet/functions.ts createItemFn": "pending",
+  "closet/functions.ts deleteItemFn": "pending",
+  "closet/functions.ts getDraftFn": "pending",
+  "closet/functions.ts getItemFn": "pending",
+  "closet/functions.ts listDraftsFn": "pending",
+  "closet/functions.ts listItemsFn": "pending",
+  "closet/functions.ts pasteDraftsFn": "pending",
+  "closet/functions.ts readWaitingDraftsFn": "pending",
+  "closet/functions.ts removeDraftFn": "pending",
+  "closet/functions.ts removePhotoFn": "pending",
+  "closet/functions.ts retireItemFn": "pending",
+  "closet/functions.ts unretireItemFn": "pending",
+  "closet/functions.ts updateItemFn": "pending",
+  "closet/functions.ts uploadPhotoFn": "pending",
+  // ---- email
+  "email/functions.ts notificationSettingsQuery": "pending",
+  "email/functions.ts resubscribeFn": { webOnly: EMAIL_LINK },
+  "email/functions.ts saveNotificationSettingsFn": "pending",
+  "email/functions.ts unsubscribeFn": { webOnly: EMAIL_LINK },
+  "email/functions.ts unsubscribeLinkQuery": { webOnly: EMAIL_LINK },
+  // ---- enrichment
+  "enrichment/functions.ts linkReadQuery": "pending",
+  "enrichment/functions.ts readProductLinkFn": "pending",
+  // ---- feed
+  "feed/functions.ts attachContextQuery": "pending",
+  "feed/functions.ts attachKitAction": "pending",
+  "feed/functions.ts bandRunsQuery": "pending",
+  "feed/functions.ts bandSignalsQuery": "pending",
+  "feed/functions.ts caseOverDeleteAction": "desk",
+  "feed/functions.ts changePiecesAction": "pending",
+  "feed/functions.ts compactConditionsQuery": "pending",
+  "feed/functions.ts decideGarmentMatchAction": "desk",
+  "feed/functions.ts decideRemovalRequestAction": "desk",
+  "feed/functions.ts decideReviewAction": "desk",
+  "feed/functions.ts deleteEntryPhotoAction": "pending",
+  "feed/functions.ts entryDetailQuery": "pending",
+  "feed/functions.ts feedConditionsQuery": "pending",
+  "feed/functions.ts followAction": "pending",
+  "feed/functions.ts followingFeedQuery": "pending",
+  "feed/functions.ts garmentBandCountQuery": "pending",
+  "feed/functions.ts itemBandWearStatQuery": "pending",
+  "feed/functions.ts judgeBacklogKitAction": "pending",
+  "feed/functions.ts ownProfileQuery": "pending",
+  "feed/functions.ts piecesContextQuery": "pending",
+  "feed/functions.ts prefillForRunQuery": "pending",
+  "feed/functions.ts profileAtHandleQuery": "pending",
+  "feed/functions.ts publicKitQuery": { webOnly: SIGNED_OUT_PAGE },
+  "feed/functions.ts publicProfileQuery": { webOnly: SIGNED_OUT_PAGE },
+  "feed/functions.ts recordVerdictPromptedAction": "pending",
+  "feed/functions.ts retractEntryAction": "pending",
+  "feed/functions.ts runnerHandleQuery": "pending",
+  "feed/functions.ts saveBacklogRowAction": "pending",
+  "feed/functions.ts searchQuery": "pending",
+  "feed/functions.ts setUsefulAction": "pending",
+  "feed/functions.ts shouldPromptForVerdictQuery": "pending",
+  "feed/functions.ts submitVerdictAction": "pending",
+  "feed/functions.ts takedownAction": "desk",
+  "feed/functions.ts unfollowAction": "pending",
+  "feed/functions.ts unjudgedRunCountQuery": "pending",
+  "feed/functions.ts uploadPhotoAction": "pending",
+  "feed/functions.ts verdictBacklogQuery": "pending",
+  "feed/functions.ts verdictBandCountsQuery": "pending",
+  "feed/functions.ts viewerUnitsQuery": "pending",
+  "feed/functions.ts yourConditionsQuery": "pending",
+  // ---- notifications
+  "notifications/functions.ts bellStateFn": "pending",
+  "notifications/functions.ts listNotificationsFn": "pending",
+  "notifications/functions.ts markAllNotificationsReadFn": "pending",
+  "notifications/functions.ts viewerZoneFn": "pending",
+  // ---- onboarding
+  "onboarding/functions.ts completeOnboardingFn": "pending",
+  "onboarding/functions.ts countInTotalsQuery": "pending",
+  "onboarding/functions.ts isPrivacyReviewDueQuery": "pending",
+  "onboarding/functions.ts localeUnitsQuery": "pending",
+  "onboarding/functions.ts lookUpCityFn": "pending",
+  "onboarding/functions.ts markPrivacySeenFn": "pending",
+  "onboarding/functions.ts nameGarmentFn": "pending",
+  "onboarding/functions.ts namingOfferQuery": "pending",
+  "onboarding/functions.ts namingSuggestionsQuery": "pending",
+  "onboarding/functions.ts requiresOnboardingQuery": "pending",
+  "onboarding/functions.ts saveCalibrationFn": "pending",
+  "onboarding/functions.ts saveConditionsCityAction": "pending",
+  "onboarding/functions.ts saveSharingFn": "pending",
+  "onboarding/functions.ts saveUnitsFn": "pending",
+  "onboarding/functions.ts setCountInTotalsFn": "pending",
+  "onboarding/functions.ts setPublicProfileFn": "pending",
+  "onboarding/functions.ts settingsQuery": "pending",
+  "onboarding/functions.ts starterListQuery": "pending",
+  // ---- ops
+  "ops/functions.ts deskAccessQuery": "desk",
+  "ops/functions.ts deskGaveUpQuery": "desk",
+  "ops/functions.ts deskTodayQuery": "desk",
+  "ops/functions.ts dropGaveUpAction": "desk",
+  "ops/functions.ts retryGaveUpAction": "desk",
+  // ---- products
+  "products/functions.ts applyCorrectionFn": "desk",
+  "products/functions.ts correctionContextFn": "pending",
+  "products/functions.ts declineCorrectionFn": "desk",
+  "products/functions.ts deskCorrectionsQuery": "desk",
+  "products/functions.ts fileCorrectionFn": "pending",
+  "products/functions.ts searchBrandsFn": "pending",
+  // ---- runs
+  "runs/functions.ts completeStravaConnectFn": { webOnly: STRAVA },
+  "runs/functions.ts deleteRunFn": "pending",
+  "runs/functions.ts didRetryRunWeatherFn": "pending",
+  "runs/functions.ts didSetRunConditionsFn": "pending",
+  "runs/functions.ts disconnectStravaFn": { webOnly: STRAVA },
+  "runs/functions.ts getGarminPickerFn": { webOnly: GARMIN },
+  "runs/functions.ts getImportOutcomeFn": "pending",
+  "runs/functions.ts getRunSummaryFn": "pending",
+  "runs/functions.ts getStravaStatusFn": "pending",
+  "runs/functions.ts importGarminActivityFn": { webOnly: GARMIN },
+  "runs/functions.ts isGarminImportEnabledFn": { webOnly: GARMIN },
+  "runs/functions.ts listRunSummariesFn": "pending",
+  "runs/functions.ts retimeRunFn": "pending",
+  "runs/functions.ts startFileImport": "pending",
+  "runs/functions.ts submitManualRun": "pending",
+  // ---- safety
+  "safety/functions.ts banUserAction": "desk",
+  "safety/functions.ts blockRunnerAction": "pending",
+  "safety/functions.ts blockTakedownRequesterAction": "desk",
+  "safety/functions.ts blockedCountQuery": "pending",
+  "safety/functions.ts blockedRunnersQuery": "pending",
+  "safety/functions.ts caseOverRestoreAction": "desk",
+  "safety/functions.ts confirmTakedownFn": { webOnly: TAKEDOWN },
+  "safety/functions.ts counterNoticeAction": "desk",
+  "safety/functions.ts courtActionAction": "desk",
+  "safety/functions.ts denyDomainAction": "desk",
+  "safety/functions.ts deskDomainsQuery": "desk",
+  "safety/functions.ts deskDuplicatesQuery": "desk",
+  "safety/functions.ts deskKitQuery": "desk",
+  "safety/functions.ts deskRunnersQuery": "desk",
+  "safety/functions.ts fileReportAction": "pending",
+  "safety/functions.ts forceRenameAction": "desk",
+  "safety/functions.ts keepAccountAction": "desk",
+  "safety/functions.ts recordNcmecReportAction": "desk",
+  "safety/functions.ts releaseHoldsAction": "desk",
+  "safety/functions.ts reportersAction": "desk",
+  "safety/functions.ts reviewHandleAction": "desk",
+  "safety/functions.ts reviewQueueQuery": "desk",
+  "safety/functions.ts runRemovalsQuery": "pending",
+  "safety/functions.ts sendDeletionLinkAction": "desk",
+  "safety/functions.ts takedownRequestFn": { webOnly: TAKEDOWN },
+  "safety/functions.ts unbanUserAction": "desk",
+  "safety/functions.ts unblockRunnerAction": "pending",
+  "safety/functions.ts unblockTakedownRequesterAction": "desk",
+  "safety/functions.ts undenyDomainAction": "desk",
+};
+
+/**
+ * Set when the last module's operations land (#765): from then on no row
+ * is `pending`, and a new server function arrives with its operation or
+ * its exclusion.
+ */
+export const IS_PARITY_COMPLETE = false;
+
+/**
+ * What an operation stands for on the web: the server functions it
+ * mirrors, or why it mirrors none. Here until an operation's row carries
+ * it (#765).
+ */
+export type Mirror =
+  | { readonly mirrors: readonly [string, ...string[]] }
+  | { readonly nativeOnly: string };
+
+export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
+  meta: { nativeOnly: "the API's own version, which the web has no use for" },
+};

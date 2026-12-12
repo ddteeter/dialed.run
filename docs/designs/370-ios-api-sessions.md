@@ -44,28 +44,34 @@ A default-deny architecture test: every server function is exactly one of
 not built yet) or **excluded** (Desk, web-only, or replaced by something
 the app has instead).
 
-- `test/architecture/api-parity-lists.ts`: `API_EXCLUSIONS` (a row per
-  excluded function: `"desk"`, `{ webOnly: why }` or `{ replaced: why }`),
-  `PENDING`, `PARITY_COMPLETE`, and `OPERATION_MIRRORS` (per operation id,
-  the functions it mirrors or why it has none). The lists sit beside the
-  test, not in `src/modules/api`, because they are data about the source
-  tree and nothing the Worker ships reads them. An operation's `mirrors`
-  moves onto its row when rows carry more than the read API needs (#765).
+- `test/architecture/api-parity-lists.ts`: `PLACES`, one row per server
+  function that no operation mirrors (`"pending"`, `"desk"`,
+  `{ webOnly: why }` or `{ replaced: why }`), so a function cannot be
+  both pending and excluded; `IS_PARITY_COMPLETE`; and
+  `OPERATION_MIRRORS` (per operation id, the functions it mirrors or why
+  it has none). The table sits beside the test, not in `src/modules/api`,
+  because it is data about the source tree and nothing the Worker ships
+  reads it. An operation's `mirrors` moves onto its row when rows carry
+  more than the read API needs (#765). It is a data table, every row the
+  shape of every other, so it has an entry in `.fallowrc.jsonc`'s `ignore`
+  list (owner, 2026-12-12); the rules stay in the test file, in scope.
 - `test/architecture/api-parity.test.ts`: reads each `functions.ts` as
   text through `serverFunctionsIn` (the names `verification-class` uses)
   and imports the operation table. One pure function takes the functions,
-  the operation ids and the lists and returns every failure, so the same
+  the operation ids and the table and returns every failure, so the same
   rules run over the real tree and over fixtures.
 
 The rules:
 
-1. A function in none of the three fails; a function in two fails.
-2. A list entry, or a `mirrors` member, that names no function fails.
-3. A `desk` exclusion on a function the Desk's gate does not guard fails.
+1. A function with no place fails; so does one that has a row and that
+   an operation also mirrors.
+2. A row, or a `mirrors` member, that names no function fails.
+3. A `desk` row on a function the Desk's gate does not guard fails.
 4. Every operation has a row in `OPERATION_MIRRORS`, and a row names an
    operation that exists. A row with no mirrors says why (`nativeOnly`).
-5. `PENDING` only shrinks: an entry that has an operation fails (rule 1),
-   its length is pinned, and it is empty once `PARITY_COMPLETE` is true.
+5. The `pending` rows only shrink: one that has an operation fails (rule
+   1), their count is pinned, and there are none once
+   `IS_PARITY_COMPLETE` is true.
 
 Not built yet, and why:
 
@@ -77,11 +83,11 @@ Not built yet, and why:
 - **The class-match rule** (an operation's gate equals the class of the
   functions it mirrors) needs the first mirrored row, so it lands with it.
 
-**The length pin, a guess to veto:** until session operations can be
+**The pin on the pending count, a guess to veto:** until session operations can be
 written (after A3, and the two rulings #765 still needs on how an
 operation shares a server function's body), a new runner-facing server
-function has nowhere to go but `PENDING`. So a lane that adds one adds it
-there and raises the pin by one, in a protected file the owner labels.
+function has nowhere to go but `pending`. So a lane that adds one adds its
+row and raises the pin by one, in a protected file the owner labels.
 Once operations can be written the pin is never raised.
 
 ### The functions added since the iOS plan's inventory
@@ -228,7 +234,7 @@ Design 130's amendment 2 is reworded to say so.
     and no `Set-Cookie` leaves the API side (a test holds both).
   - `POST /v1/auth/sign-out` (session): ends the session's row.
   - `GET /v1/session` (session): what `getSession`, `signedInQuery` and
-    `optionalAccountQuery` answer the web, which leave `PENDING`.
+    `optionalAccountQuery` answer the web, whose `pending` rows go.
     No other Better Auth endpoint is reachable on the API side: the
     forwarder holds an allowlist of exactly these rows' paths, and a test
     holds it against `closed-paths.ts` so the two lists cannot disagree
@@ -279,7 +285,7 @@ Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
   `docs/designs/130-read-api.md`: amendment 2 reworded (A3).
 - `docs/diagrams/`: the API entry's guards (A2); the session flow (A3).
 - Protected paths (the `owner-approved` label): A1 two new
-  `test/architecture` files; A2 `request-gates.test.ts`; A3 the lists
+  `test/architecture` files and `.fallowrc.jsonc`; A2 `request-gates.test.ts`; A3 the table's
   file and, if the new door reports a name, `knip-doors.json`. Auth's
   parent door stays at its pin.
 
@@ -289,11 +295,11 @@ All vitest. The one Playwright step is named below.
 
 - A1, `test/architecture/api-parity.test.ts` (worker): the real tree has
   no failure; it finds the functions it checks; then, over fixtures, one
-  case per rule: an unclassified function, a function in two lists, a
-  stale exclusion, a stale pending entry, a stale mirror, a `desk` row on
+  case per rule: an unclassified function, a mirrored function that still has a row, a
+  stale row, a stale mirror, a `desk` row on
   a function the Desk's gate does not guard, an operation with no row, a
-  row with no operation, a pending list longer or shorter than its pin,
-  a non-empty pending list once complete.
+  row with no operation, a pending count above or below its pin, a
+  pending row once complete.
 - A2: `test/api/{serve,operations,problems}.test.ts` extended (method and
   path matching, the `Allow` header, the body schema, the session case of
   the switch with a stub gate, each new code); `test/api/error-map.test.ts`
@@ -323,6 +329,6 @@ All vitest. The one Playwright step is named below.
 
 ## Open questions
 
-- The `PENDING` length pin (A1), proceeding as written above.
+- The pin on the pending count (A1), proceeding as written above.
 - `readEmailLinkFn` and `howItWorksPageQuery` (A1's table).
 - The signing key per transport (A3), for the security read.
