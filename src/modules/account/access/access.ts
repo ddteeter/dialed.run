@@ -263,7 +263,9 @@ function unsentHash(askId: string): string {
  * one no token has, so it sends nothing, confirms nothing and counts
  * toward nothing. It stays for its retry, which finds it as a repeat and
  * answers as a kept ask's retry does, and the daily sweep and the
- * address's purge take it as they take any ask.
+ * address's purge take it as they take any ask. An ask with no key (the
+ * marketing site's form) has no retry to find it, so it is not kept at
+ * all: nothing of the address stays for it.
  */
 async function countedAskReceipt(
   db: Db,
@@ -271,21 +273,24 @@ async function countedAskReceipt(
   now: number,
 ): Promise<ReceiptFor<"access-confirm-to"> | undefined> {
   const counted = countInBatch(db, "access-confirm-to", ask.email, now);
-  const refused = not(counted.allowed);
-  // batch-unguarded -- it marks only an ask the count before it
-  // refused, and an allowed ask is meant to stay as it is
-  const unsent = db
-    .update(accessAsks)
-    .set({
-      note: sql`NULL`,
-      blockedRegion: sql`NULL`,
-      tokenHash: unsentHash(ask.id),
-    })
-    .where(and(eq(accessAsks.id, ask.id), refused));
+  const refused = and(eq(accessAsks.id, ask.id), not(counted.allowed));
   const result = await runGuarded(db, [
     ...keptAsk(db, ask),
     counted.count,
-    unsent,
+    ask.idempotencyKey === undefined
+      ? // batch-unguarded -- it deletes only an ask the count before it
+        // refused, and an allowed ask is meant to stay as it is
+        db.delete(accessAsks).where(refused)
+      : // batch-unguarded -- it marks only an ask the count before it
+        // refused, and an allowed ask is meant to stay as it is
+        db
+          .update(accessAsks)
+          .set({
+            note: sql`NULL`,
+            blockedRegion: sql`NULL`,
+            tokenHash: unsentHash(ask.id),
+          })
+          .where(refused),
   ]);
   return result.ok &&
     limitClaimOf("access-confirm-to", result.results[2]).isAllowed

@@ -1376,6 +1376,35 @@ describe("requestAccess (Au5)", () => {
     ]);
   });
 
+  it("keeps nothing of an ask with no key past the address's links, and sends nothing", async () => {
+    const asking = askMail();
+    const ask = (n: number) =>
+      askAs(
+        asking,
+        {
+          email: "Sam@X.test",
+          note: `Ask ${String(n)}.`,
+          attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
+          posture: LIMITS_ON,
+          idempotencyKey: undefined,
+        },
+        1000,
+      );
+    for (const n of [1, 2, 3]) await ask(n);
+    expect(await ask(4)).toStrictEqual({ status: "sent" });
+    expect(asking.mail.sent).toHaveLength(3);
+    const rows = await db
+      .select({ note: accessAsks.note, tokenHash: accessAsks.tokenHash })
+      .from(accessAsks)
+      .orderBy(accessAsks.note);
+    expect(rows.map((row) => row.note)).toStrictEqual([
+      "Ask 1.",
+      "Ask 2.",
+      "Ask 3.",
+    ]);
+    expect(rows.every((row) => isHash(row.tokenHash))).toBe(true);
+  });
+
   it("answers a retry of an ask past the address's links as it answers a retry of a kept one", async () => {
     const asking = askMail();
     const keys = [newUlid(), newUlid(), newUlid(), newUlid()];
