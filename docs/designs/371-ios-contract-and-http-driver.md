@@ -1,0 +1,119 @@
+# Design: 371 the /v1 contract pipeline and the HTTP acceptance driver
+
+> Epic 300 (#765). Issues #1798 (API-07) and #1800 (#1039's P1). Built as
+> five slices, each its own PR, in this order: B1, B2, B5, B3, B4.
+
+## Problem
+
+`/v1` has no machine-readable contract: a client is written by reading
+`docs/contracts.md`, and nothing fails when a deploy changes a shape. And
+the acceptance specs (design 282) run through one driver that calls the
+service layer, so none of them crosses the API's own entry. This lane
+writes the contract from the operation table, holds it by tests, and adds
+a second driver that speaks HTTP to `/v1`.
+
+## Approach
+
+**B1. The assembler** (`src/modules/api/openapi.ts`, pure, no `env`).
+`openApiDocument(rows)` takes the table's rows as design 346's PR 4 shapes
+them (`id`, `path`, `scheme`, `params`, `query`, `response`) and answers an
+OpenAPI 3.1 document, every schema from `z.toJSONSchema` (draft 2020-12).
+
+- `:pieceId` becomes `{pieceId}`; `operationId` is the row's `id`.
+- A parameter is written from its schema's output side where zod can
+  represent it (a digit string piped to a number is an integer with its
+  bounds), and from its input side where it cannot (a cursor's decode).
+- A token row answers one schema per scope. Each is a component, and the
+  200 is their `oneOf`, told apart by `scope`. A scope's schema that does
+  not say its own scope is refused.
+- `Problem` is `apiProblemSchema`. A row documents the statuses its
+  scheme's frame can answer, from one table by scheme, pinned against
+  `API_PROBLEMS` so a new code must be placed. A code only one row answers
+  (`UPSTREAM_UNAVAILABLE`) waits for the row to name it.
+- `apiToken` is an HTTP bearer scheme; the server is `API_ORIGIN`.
+
+**The committed file.** `openapi/v1.json` is the table's document. The
+table reaches `env`, so only workerd can load it: the drift test
+(`test/api/openapi-drift.test.ts`) holds the file with
+`toMatchFileSnapshot`, and `npm run openapi` is that one test with
+`--update`. No script file. The file is generated, so `.prettierignore`
+names `openapi/`. Main's rows do not expose their schemas yet, so the
+assembler is built now against rows the tests make, and the drift test,
+the script and the file land when PR 4's rows are on main.
+
+**B2. Three overrides, for a generated client.** A discriminated union is
+`oneOf` over `$ref` components with a `discriminator`. A response-side
+enum or union is open (`anyOf` with a plain `string` or `object` beside
+it), so a value added later does not fail a client built today;
+request-side ones stay closed. A nullable primitive is a type array.
+Tested on rows the tests make, holding the garment union and a nullable
+field, and never in the table.
+
+**Not proven: a generator accepts this.** The overrides follow
+swift-openapi-generator's documented patterns, but no Swift toolchain is
+on the build machine, so the generator has not run over the document.
+Until it has, the spec is not generator-ready (#1798).
+
+**B5. Spectral** (`test/api/openapi-lint.node.test.ts`).
+`@stoplight/spectral-core` and `@stoplight/spectral-rulesets` as dev
+dependencies (owner, 2026-12-11): the `oas` ruleset over the committed
+file, the repo's own rules as an object beside the test. Rules that ask
+for words the table does not hold (descriptions, tags, a contact) are
+off, each with that reason.
+
+**B3. The HTTP driver** (`acceptance/drivers/http/`, hosts in
+`acceptance/hosts/http/`). Its transport is `(Request) => Promise<Response>`:
+in `npm test`, `serveApi` with `apiDeps()`, in process, a database per
+feature (owner, 2026-12-11). It makes a runner as the API driver does,
+mints a read token through `auth/api-tokens`' door, and reads the closet
+and the runs over `/v1`, parsing each answer with the contract's schema.
+Every step `/v1` cannot make yet falls back to the in-process driver,
+composed in the host, and is listed in `acceptance/behaviours.ts`
+(`notYetOnHttp`: the port method and the operation it waits for). First
+cut on `/v1/pieces`, complete when PR 5's run reads land.
+
+**B4. Sessions on the driver**, on top of API-08a: `newRunner` signs in
+over `/v1` and holds the bearer, and the first behaviours that claim a
+gate become specs (a signed-out caller and a revoked token are refused).
+
+## Contract touches
+
+- Schema, bindings, routes, screens: **none**.
+- Protected: `test/architecture/acceptance-catalog.test.ts` (B3).
+  `knip.json` only if the assembler needs an entry.
+- `package.json`: the `openapi` script (B1); two dev dependencies (B5).
+
+## Test plan
+
+All vitest. No Playwright spec: the Worker's host switch is already
+crossed by design 346's journey step, and B3 adds one step there.
+
+- `test/api/openapi.test.ts` (worker): paths, parameters by side, scoped
+  answers, problem statuses by scheme, the security scheme, the scheme
+  table against `API_PROBLEMS`, two assemblies equal byte for byte.
+- `test/api/openapi-drift.test.ts` (worker): the committed file.
+- `test/api/openapi-shape.test.ts`, `test/api/open-enums.test.ts`
+  (worker): B2's overrides; a scan that finds no closed response enum.
+- `test/api/openapi-lint.node.test.ts` (node): Spectral, and a path with
+  a made-up fault fails it.
+- `test/acceptance/http-driver.test.ts` (worker): the transport, the
+  token, a refused answer's reading.
+- `test/architecture/acceptance-catalog.test.ts`: every `api` spec runs
+  on both hosts, and `notYetOnHttp` names only port methods that exist.
+
+## Issues
+
+- Closes: #1798 (B1, B2, B5), #1800 (B3, B4).
+- Opens: none yet.
+
+## Open questions
+
+- Guess: a parameter's output side is its contract. It holds for `limit`
+  and would not for a transform that changes what a caller may send.
+- Guess: a component with no name of its own is named for its operation
+  and place (`PiecesEverything`).
+- The document's title is `dialed.run API`, and operations carry no
+  description: a row holds no words. Wording is the owner's when rows
+  gain some.
+- Not in this lane: the oasdiff and Schemathesis jobs (workflows), the
+  validation corpus, and the generator run.
