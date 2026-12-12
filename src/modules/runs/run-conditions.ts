@@ -17,6 +17,7 @@ import { z } from "zod";
 import { manualSkies } from "../../lib/contracts";
 import type { ManualSky, TempUnit } from "../../lib/contracts";
 import { bandForms } from "../../lib/contracts/measures";
+import { textUpTo } from "../../lib/sized";
 
 /**
  * The bands R2b offers, as the floor of each in °C: −20 °C to 40 °C, which
@@ -49,6 +50,13 @@ export function bandFloorOf(storedC: number): number {
 const BAND_HALF_WIDTH_C = 2.5;
 
 /**
+The longest radio value a band has: "-20", a sign and two digits.
+*/
+const BAND_TEXT_MAX = 3;
+
+const PICK_BAND = "Pick how warm it was.";
+
+/**
  * R2b's pick as the sheet holds it (round 26, item 2): two required
  * choices and nothing preselected. A radio's value is text, so the band
  * arrives as the string of its floor and leaves as the number; anything
@@ -56,11 +64,8 @@ const BAND_HALF_WIDTH_C = 2.5;
  * the sentence the board draws for it.
  */
 export const conditionsPickSchema = z.object({
-  bandFloorC: z
-    .string()
-    .refine((value) => BAND_OPTIONS.includes(value), {
-      error: "Pick how warm it was.",
-    })
+  bandFloorC: textUpTo(BAND_TEXT_MAX, PICK_BAND)
+    .refine((value) => BAND_OPTIONS.includes(value), { error: PICK_BAND })
     .transform(Number),
   sky: z.enum(manualSkies, { error: "Pick the sky." }),
 });

@@ -12,6 +12,7 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { nowSeconds } from "../../../lib/now";
+import { LAST_SECOND, PROVIDER_ID_MAX } from "../../../lib/sized";
 import type { DeauthorizeJob, ReminderJob } from "../queue-messages";
 
 export interface ReminderQueueProducer {
@@ -23,14 +24,16 @@ export interface ReminderQueueProducer {
  */
 const deauthorizedSchema = z.union([z.literal("false"), z.literal(false)]);
 
+// Each id is held to what a number holds exactly, so the text queued for
+// it is the id Strava sent.
 const webhookEventSchema = z.object({
   object_type: z.enum(["activity", "athlete"]),
-  object_id: z.number(),
+  object_id: z.number().lte(PROVIDER_ID_MAX),
   aspect_type: z.enum(["create", "update", "delete"]),
-  owner_id: z.number(),
-  subscription_id: z.number(),
+  owner_id: z.number().lte(PROVIDER_ID_MAX),
+  subscription_id: z.number().lte(PROVIDER_ID_MAX),
   // Whole seconds, as the queue's job schema and the dedupe table take it.
-  event_time: z.number().int(),
+  event_time: z.number().int().lte(LAST_SECOND),
   // Only `authorized` is read, and only from an athlete event (STR-3).
   // Strava's docs write it as the string "false" and their example as the
   // boolean, so both are accepted. For an activity event `updates` holds
@@ -45,7 +48,9 @@ type WebhookEvent = z.infer<typeof webhookEventSchema>;
  * The one field read before anything else: which subscription an event
  * claims to belong to.
  */
-const subscriptionSchema = z.object({ subscription_id: z.number() });
+const subscriptionSchema = z.object({
+  subscription_id: z.number().lte(PROVIDER_ID_MAX),
+});
 
 /**
  * A runner revoking dialed.run from Strava's side: an athlete event whose

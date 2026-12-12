@@ -89,8 +89,13 @@ function silenceWarn() {
   return vi.spyOn(console, "warn").mockImplementation(nothing);
 }
 
+/**
+Every fetch answers `body`, a fresh Response each: a body is read once.
+*/
 function mockFetchJson(body: unknown) {
-  return vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(body));
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() => Promise.resolve(Response.json(body)));
 }
 
 /**

@@ -438,6 +438,44 @@ describe("a copy the app's writers never wrote", () => {
     expect(dropped).toStrictEqual([]);
   });
 
+  it.each([150, -150])(
+    "is read with the judged feel at a temperature's edge: %d",
+    async (judgedFeelsLikeC) => {
+      const { userId } = await withCopy({
+        precipClass: "dry",
+        source: "visualcrossing",
+        verdict: 0,
+        feelsLikeC: judgedFeelsLikeC,
+        minFeelsLikeC: judgedFeelsLikeC,
+        maxFeelsLikeC: judgedFeelsLikeC,
+      });
+
+      const { request, dropped } = await requestFor(userId);
+
+      expect(request.history).toMatchObject([{ judgedFeelsLikeC }]);
+      expect(dropped).toStrictEqual([]);
+    },
+  );
+
+  it.each([150.5, -150.5])(
+    "is left out with a judged feel that is no temperature: %d",
+    async (judgedFeelsLikeC) => {
+      const { userId, runId } = await withCopy({
+        precipClass: "dry",
+        source: "visualcrossing",
+        verdict: 0,
+        feelsLikeC: judgedFeelsLikeC,
+        minFeelsLikeC: judgedFeelsLikeC,
+        maxFeelsLikeC: judgedFeelsLikeC,
+      });
+
+      const { request, dropped } = await requestFor(userId);
+
+      expect(request.history).toStrictEqual([]);
+      expect(dropped).toStrictEqual([{ runId, fields: ["judgedFeelsLikeC"] }]);
+    },
+  );
+
   it("is left out with a verdict off the scale, and reported by its id and field", async () => {
     const { userId, runId } = await withCopy({
       precipClass: "dry",

@@ -13,6 +13,7 @@ import { manualSkySchema, runDraftSchema } from "../../lib/contracts";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { seenTimeSchema } from "../../lib/seen-revision";
+import { celsius, textUpTo } from "../../lib/sized";
 import { SET_CONDITION_BANDS } from "./run-conditions";
 import { RUNS_LISTED } from "./run-months";
 import { ImportUploadError, MAX_IMPORT_BYTES } from "./upload-limits";
@@ -66,8 +67,10 @@ One tap on IMPORT › (G3): which Garmin activity, and the tap's own key, so
 a replayed tap starts nothing new (law 8b). Garmin's activity ids are
 decimal numbers; the id goes into a URL path, so nothing else is accepted.
 */
+const ACTIVITY_ID_MAX = 20;
+
 export const garminImportInput = z.object({
-  activityId: z.string().regex(/^\d{1,20}$/u),
+  activityId: textUpTo(ACTIVITY_ID_MAX).regex(/^\d{1,20}$/u),
   idempotencyKey: ulidSchema,
 });
 
@@ -80,11 +83,9 @@ export const runIdInput = z.object({ runId: rowIdSchema });
  */
 export const conditionsBandInput = z.object({
   runId: ulidSchema,
-  bandFloorC: z
-    .number()
-    .refine((floor) => SET_CONDITION_BANDS.includes(floor), {
-      error: "Pick one of the bands.",
-    }),
+  bandFloorC: celsius().refine((floor) => SET_CONDITION_BANDS.includes(floor), {
+    error: "Pick one of the bands.",
+  }),
   // Round 26, item 2: the sky is required, as the band is.
   sky: manualSkySchema,
 });
@@ -116,6 +117,16 @@ export const disconnectStravaInput = z.object({
 });
 
 /**
+ * Each of Strava's callback values, bounded (SA-M17): a code, a state
+ * nonce or an error name is a few dozen characters.
+ */
+const CALLBACK_VALUE_MAX = 1024;
+
+function callbackValue() {
+  return textUpTo(CALLBACK_VALUE_MAX).optional();
+}
+
+/**
  * The callback's *search params*, which are looser than the input above on
  * purpose.
  *
@@ -123,19 +134,14 @@ export const disconnectStravaInput = z.object({
  * a redirect carrying `?code=` with nothing after it would blow up the
  * route rather than reach `stravaCallbackOutcome`, whose whole job is to
  * answer "no" politely. The tightening lives in `stravaCallbackInput`,
- * which the server function validates with.
+ * which the server function validates with. Only the length is held here
+ * too: a value longer than any of Strava's is refused by both.
  */
 export const stravaCallbackSearch = z.object({
-  code: z.string().optional(),
-  state: z.string().optional(),
-  error: z.string().optional(),
+  code: callbackValue(),
+  state: callbackValue(),
+  error: callbackValue(),
 });
-
-/**
- * Each of Strava's callback values, bounded (SA-M17): a code, a state
- * nonce or an error name is a few dozen characters.
- */
-const CALLBACK_VALUE_MAX = 1024;
 
 export const stravaCallbackInput = z.object({
   code: z.string().min(1).max(CALLBACK_VALUE_MAX).optional(),

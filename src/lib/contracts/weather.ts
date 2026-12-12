@@ -12,7 +12,7 @@ import { celsius, textUpTo } from "../sized";
 /**
 Twice the longest IANA zone name: no zone `Intl` knows is longer.
 */
-const ZONE_NAME_MAX = 64;
+export const ZONE_NAME_MAX = 64;
 
 /**
  * An hour's weather. Each reading is held to more than any hour on record:
