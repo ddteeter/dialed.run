@@ -136,6 +136,11 @@ crossed by design 346's journey step, and B3 adds one step there.
   and would not for a transform that changes what a caller may send.
 - Guess: a component with no name of its own is named for its operation
   and place (`PiecesEverything`).
+- An object two answers hold (a piece, in the list and alone, in each
+  scope) is written whole in each, so a generated client would have one
+  type per place. Writing it once needs a name on the row's schema
+  (zod's `.meta({ id })`) and the assembler to lift `$defs` into
+  components. Not built: the rows' schemas are design 346's.
 - The document's title is `dialed.run API`, and operations carry no
   description: a row holds no words. Wording is the owner's when rows
   gain some.
