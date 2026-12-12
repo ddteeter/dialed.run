@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { RECIPIENT_ID_MAX } from "../../src/lib/contracts/email";
 import { ROW_ID_MAX } from "../../src/lib/ids";
 import { LAST_SECOND } from "../../src/lib/sized";
 import {
@@ -450,6 +451,16 @@ describe("a row's sizes", () => {
       });
     },
   );
+
+  it("reads an operator's mail owed to the longest id a deploy could have named", () => {
+    const payload = {
+      dedupeKey,
+      email: { ...email, to: { userId: "o".repeat(RECIPIENT_ID_MAX) } },
+    };
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(payload)),
+    ).toStrictEqual({ ok: true, message: { kind: "operator_email", payload } });
+  });
 
   it.each([
     ["a runner's id", "photo_delete", { userId: longId }],

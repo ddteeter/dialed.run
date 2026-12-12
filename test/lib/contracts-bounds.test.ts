@@ -15,7 +15,10 @@ import {
   apiProblemSchema,
   problemType,
 } from "../../src/lib/contracts/api-v1/problems";
-import { emailRecipientSchema } from "../../src/lib/contracts/email";
+import {
+  emailRecipientSchema,
+  RECIPIENT_ID_MAX,
+} from "../../src/lib/contracts/email";
 import {
   VITAL_METRIC_NAMES,
   VITAL_METRICS,
@@ -245,11 +248,11 @@ describe("a speed metric", () => {
 });
 
 describe("mail's recipient", () => {
-  it("names a runner in 64 characters at most", () => {
-    expect(doesTake(emailRecipientSchema(), { userId: "u".repeat(64) })).toBe(
-      true,
-    );
-    expect(doesTake(emailRecipientSchema(), { userId: "u".repeat(65) })).toBe(
+  it("names an account by any id a deploy's configuration could hold, and none longer", () => {
+    expect(RECIPIENT_ID_MAX).toBe(5120);
+    const longest = "u".repeat(RECIPIENT_ID_MAX);
+    expect(doesTake(emailRecipientSchema(), { userId: longest })).toBe(true);
+    expect(doesTake(emailRecipientSchema(), { userId: `${longest}u` })).toBe(
       false,
     );
     expect(doesTake(emailRecipientSchema(), { userId: "" })).toBe(false);
