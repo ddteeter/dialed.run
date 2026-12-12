@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import decisions from "../../docs/decisions.md?raw";
 import {
   classOf,
   declarationsIn,
@@ -451,17 +452,28 @@ describe("the classes, read from the text", () => {
  *
  * `claim`, `idempotent` and `open` are reviewed rows: what makes each one
  * true is in the service, not the text this can read.
+ *
+ * **A Desk action that is not held to a row the page showed cites the
+ * decision that says why**, a row of `docs/decisions.md`: `{ claim }`
+ * for one its own write holds, `unseen` beside a `key` or an
+ * `idempotent` reason for one with no shown row.
  */
 type StaleTest = readonly [file: string, title: string];
 
+/**
+A row of `docs/decisions.md`, by its id.
+*/
+type Decision = `D-${number}`;
+
 type Replay =
   | "claim"
-  | { readonly key: string }
+  | { readonly claim: Decision }
+  | { readonly key: string; readonly unseen?: Decision }
   | {
       readonly seen: readonly [schema: string, field: string];
       readonly stale?: readonly [StaleTest, ...StaleTest[]];
     }
-  | { readonly idempotent: string }
+  | { readonly idempotent: string; readonly unseen?: Decision }
   | { readonly open: number };
 
 const inputSources: Record<string, string> = import.meta.glob(
@@ -509,7 +521,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts requestEmailChangeFn": { key: "changeEmailPress" },
   "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
-  "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
+  "account/functions.ts createInviteCodeFn": {
+    key: "newInviteInput",
+    unseen: "D-247",
+  },
   "account/functions.ts inviteFromRequestFn": {
     seen: ["shownRequestInput", "updatedAt"],
     stale: [
@@ -669,8 +684,8 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       ],
     ],
   },
-  "feed/functions.ts takedownAction": "claim",
-  "feed/functions.ts caseOverDeleteAction": "claim",
+  "feed/functions.ts takedownAction": { claim: "D-247" },
+  "feed/functions.ts caseOverDeleteAction": { claim: "D-246" },
   "feed/functions.ts decideRemovalRequestAction": "claim",
   // ---- notifications
   "notifications/functions.ts markAllNotificationsReadFn": {
@@ -784,7 +799,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       ],
     ],
   },
-  "safety/functions.ts denyDomainAction": { key: "denyDomainPress" },
+  "safety/functions.ts denyDomainAction": {
+    key: "denyDomainPress",
+    unseen: "D-247",
+  },
   "safety/functions.ts undenyDomainAction": {
     seen: ["undenyDomainInput", "createdAt"],
     stale: [
@@ -843,11 +861,12 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       ],
     ],
   },
-  "safety/functions.ts counterNoticeAction": "claim",
-  "safety/functions.ts courtActionAction": "claim",
-  "safety/functions.ts caseOverRestoreAction": "claim",
+  "safety/functions.ts counterNoticeAction": { claim: "D-246" },
+  "safety/functions.ts courtActionAction": { claim: "D-246" },
+  "safety/functions.ts caseOverRestoreAction": { claim: "D-246" },
   "safety/functions.ts reportersAction": {
     idempotent: "appends a view record and decides nothing",
+    unseen: "D-247",
   },
 
   // ---- server routes
@@ -1040,6 +1059,7 @@ describe("the replay text check", () => {
       "seenInput declares no bannedAt",
     ],
     ["anything", "claim", undefined],
+    ["anything", { claim: "D-1" }, undefined],
     ["anything", { open: 1 }, undefined],
     ["anything", { idempotent: "why" }, undefined],
   ])("reads %s as %j: %s", (body, replay, expected) => {
@@ -1223,5 +1243,82 @@ describe("the stale-test check", () => {
     ],
   ])("reads the tests %j names: %j", (replay, expected) => {
     expect(staleTestsOf(replay)).toStrictEqual(expected);
+  });
+});
+
+/**
+ * The decision a row cites for not being held to a shown row, if it
+ * cites one.
+ */
+function decisionOf(replay: Replay): Decision | undefined {
+  if (typeof replay === "string") return undefined;
+  if ("claim" in replay) return replay.claim;
+  return "unseen" in replay ? replay.unseen : undefined;
+}
+
+/**
+Whether `id` is a row of the decisions table: its id opens a table row.
+*/
+function isDecided(table: string, id: Decision): boolean {
+  return table.includes(`\n| ${id} |`);
+}
+
+describe("a Desk action not held to a shown row cites the decision that says why", () => {
+  const cited = posts().flatMap(({ name, body }) => {
+    const replay = REPLAYS[name];
+    const decision = replay === undefined ? undefined : decisionOf(replay);
+    return decision === undefined
+      ? []
+      : { name, decision, isAdmin: classOf(body) === "admin" };
+  });
+
+  it("finds the rows that cite one", () => {
+    expect(cited.length).toBeGreaterThan(5);
+  });
+
+  it("finds each decision cited in docs/decisions.md", () => {
+    expect(
+      cited
+        .filter(({ decision }) => !isDecided(decisions, decision))
+        .map(({ name, decision }) => `${name}: ${decision}`),
+    ).toStrictEqual([]);
+  });
+
+  it("is cited by Desk actions only: the decisions are about the Desk", () => {
+    expect(
+      cited.filter(({ isAdmin }) => !isAdmin).map(({ name }) => name),
+    ).toStrictEqual([]);
+  });
+});
+
+describe("the decision check", () => {
+  it.each<[Replay, Decision | undefined]>([
+    ["claim", undefined],
+    [{ claim: "D-2" }, "D-2"],
+    [{ key: "input" }, undefined],
+    [{ key: "input", unseen: "D-3" }, "D-3"],
+    [{ idempotent: "why" }, undefined],
+    [{ idempotent: "why", unseen: "D-4" }, "D-4"],
+    [{ seen: ["input", "at"] }, undefined],
+    [{ open: 1 }, undefined],
+  ])("reads the decision %j cites: %s", (replay, expected) => {
+    expect(decisionOf(replay)).toBe(expected);
+  });
+
+  const table = "| id | decision |\n| D-24 | one |\n| D-246 | another |\n";
+
+  it.each<[Decision, boolean]>([
+    ["D-24", true],
+    ["D-246", true],
+    // Not the start of a longer id, and not an id named inside a row.
+    ["D-2", false],
+    ["D-46", false],
+    ["D-247", false],
+  ])("finds %s among the decisions: %s", (id, expected) => {
+    expect(isDecided(table, id)).toBe(expected);
+  });
+
+  it("does not take a decision named inside another's text for a row", () => {
+    expect(isDecided("\n| D-1 | see D-9 | D-9 |\n", "D-9")).toBe(false);
   });
 });
