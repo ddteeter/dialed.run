@@ -1336,8 +1336,12 @@ describe("requestAccess (Au5)", () => {
           { isLimited, idempotencyKey: key, note: String(now) },
           now,
         );
-      expect(await ask(5)).toStrictEqual({ status: "sent" });
-      expect(await ask(6)).toStrictEqual({ status: "sent" });
+      const first = await ask(5);
+      const again = await ask(6);
+      expect(first).toStrictEqual({ status: "sent" });
+      // The server function's body is this answer as it is, so a retry
+      // answers byte for byte as the request it repeats did.
+      expect(JSON.stringify(again)).toBe(JSON.stringify(first));
       expect(await db.select().from(accessAsks)).toMatchObject([
         { note: "5", createdAt: 5, idempotencyKey: key },
       ]);
@@ -1356,8 +1360,9 @@ describe("requestAccess (Au5)", () => {
       );
     for (const n of [1, 2, 3, 4]) await ask(n);
     const key = newUlid();
-    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
-    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    const fifth = await ask(5, key);
+    expect(fifth).toStrictEqual({ status: "sent" });
+    expect(JSON.stringify(await ask(5, key))).toBe(JSON.stringify(fifth));
     expect(await db.select().from(accessAsks)).toHaveLength(5);
     expect(asking.mail.sent).toHaveLength(5);
     const [visitor] = await db
