@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { RUN_CLIMB_METERS_MAX, RUN_SECONDS_MAX } from "../../src/lib/contracts";
 import {
   child,
   ELEVATION_HYSTERESIS_M,
@@ -346,5 +347,22 @@ describe("fileMetrics (D-111)", () => {
     });
     expect(fileMetrics(false, 0.4, 0).movingS).toBeUndefined();
     expect(fileMetrics(false, 0.5, 0).movingS).toBe(1);
+  });
+
+  it("leaves out a reading past what a draft takes, and keeps the other", () => {
+    expect(
+      fileMetrics(false, RUN_SECONDS_MAX, RUN_CLIMB_METERS_MAX),
+    ).toStrictEqual({
+      movingS: RUN_SECONDS_MAX,
+      elevationGainM: RUN_CLIMB_METERS_MAX,
+    });
+    expect(fileMetrics(false, RUN_SECONDS_MAX + 1, 40)).toStrictEqual({
+      movingS: undefined,
+      elevationGainM: 40,
+    });
+    expect(fileMetrics(false, 1800, RUN_CLIMB_METERS_MAX + 0.5)).toStrictEqual({
+      movingS: 1800,
+      elevationGainM: undefined,
+    });
   });
 });
