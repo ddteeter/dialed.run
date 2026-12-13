@@ -50,7 +50,7 @@ import {
   runnerCacheTag,
   type PurgeTags,
 } from "../../../lib/cache-tags";
-import { runGuarded } from "../../../lib/sql/batch-guard";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { photoKeyKept, runKeysKept } from "../../ops/create-keys";
 import {
@@ -214,6 +214,12 @@ export function mediaDebts(userId: string, scope: Scope): Debt[] {
 }
 
 /**
+ * Whether a commit landed, and when it did not, which guard missed.
+ */
+type Committed =
+  { readonly ok: true } | { readonly ok: false; readonly missed: string };
+
+/**
  * The batch, then the fast path for each debt. Given a `held` check (the
  * runner's own deletes), the batch opens with it, so a live hold refuses
  * the delete as the batch runs.
@@ -228,7 +234,7 @@ export async function commit(
   debts: readonly Debt[],
   report: Report,
   held?: HeldCheck,
-): Promise<{ readonly ok: boolean }> {
+): Promise<Committed> {
   const owed = debts.map((d) => outboxInsert(db, d));
   if (held === undefined) {
     const written = await runGuarded(db, [...statements, ...owed]);
@@ -517,19 +523,33 @@ export async function deleteEntryPhoto(
  * `settledBy`, what the screener said of it, and the photo itself — the
  * runner's own delete, a moderator's Remove, and the Desk's Clear photo
  * on a file that is missing (D-157). The bytes are the caller's debt.
+ *
+ * Given `asRead`, the photo goes only while it still stands as its
+ * caller read it, and otherwise the whole batch rolls back and
+ * `runGuarded` answers with the label: nothing of it is written.
  */
 export function photoDeletion(
   db: Db,
   photoId: string,
   settledBy: string,
+  asRead?: { readonly where: SQL; readonly label: string },
 ): Statements {
-  return [
+  const settle: Statements = [
     settleOpenReviews(db, "photo", [photoId], settledBy),
     screeningDeletes(db, "entry", [photoId]),
     // Its upload's key outlives it (design 321), read off the row first.
     photoKeyKept(db, photoId),
-    db.delete(entryPhotos).where(eq(entryPhotos.id, photoId)),
   ];
+  if (asRead === undefined) {
+    return [
+      ...settle,
+      db.delete(entryPhotos).where(eq(entryPhotos.id, photoId)),
+    ];
+  }
+  const gone = db
+    .delete(entryPhotos)
+    .where(and(eq(entryPhotos.id, photoId), asRead.where));
+  return [...settle, ...guarded(db, gone, asRead.label)];
 }
 
 /**

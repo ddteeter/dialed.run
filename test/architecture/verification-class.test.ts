@@ -685,6 +685,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
         "test/safety/stuck-photos.test.ts",
         "clears nothing on a row opened again since the page showed it, for another photo",
       ],
+      [
+        "test/safety/stuck-photos.test.ts",
+        "clears nothing when the row is settled as the clear's batch runs",
+      ],
     ],
   },
   "feed/functions.ts decideGarmentMatchAction": {
