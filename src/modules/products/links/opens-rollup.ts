@@ -83,15 +83,18 @@ type DayRow = z.infer<typeof dayRowSchema>;
 
 /**
  * Adds one garment's opens on `day` to its runner's count for the product,
- * the runner read from the garment as it is now.
+ * the runner read from the garment as it is now. Each selected value is
+ * named for the column it fills, read from the table.
  */
 function addOpens(db: OpensRollupDeps["db"], day: string, row: DayRow) {
   const ownerOf = db
     .select({
       ownerId: wardrobeItems.userId,
-      productId: sql<string>`${row.productId}`.as("product_id"),
-      day: sql<string>`${day}`.as("day"),
-      count: sql<number>`${row.opens}`.as("count"),
+      productId: sql<string>`${row.productId}`.as(
+        productLinkClicks.productId.name,
+      ),
+      day: sql<string>`${day}`.as(productLinkClicks.day.name),
+      count: sql<number>`${row.opens}`.as(productLinkClicks.count.name),
     })
     .from(wardrobeItems)
     .where(eq(wardrobeItems.id, row.garmentId));

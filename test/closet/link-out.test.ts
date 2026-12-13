@@ -507,24 +507,31 @@ describe("/out: what it inherits from the kit and the link", () => {
     expect(await strangerOpensAfter(change)).toStrictEqual([302, 404]);
   });
 
-  it("answers 404 for a link that lands on a denied domain", async () => {
-    const { owner, garment } = await garmentOnKit(undefined);
-    await core()
-      .insert(linkLandings)
-      .values({ url: LINK, landedDomain: "denied.example", checkedAt: NOW });
-    await core()
-      .insert(domainDenylist)
-      .values({ domain: "denied.example", addedBy: "op", createdAt: NOW });
+  it.each([
+    ["the domain the page printed", "janji.com"],
+    // Nothing to compare: the refusal alone answers.
+    ["no domain", undefined],
+  ])(
+    "answers 404 for a link that lands on a denied domain, naming %s",
+    async (_case, d) => {
+      const { owner, garment } = await garmentOnKit(undefined);
+      await core()
+        .insert(linkLandings)
+        .values({ url: LINK, landedDomain: "denied.example", checkedAt: NOW });
+      await core()
+        .insert(domainDenylist)
+        .values({ domain: "denied.example", addedBy: "op", createdAt: NOW });
 
-    const response = await linkOutResponse(
-      open(`g_${garment}`),
-      `g_${garment}`,
-      owner,
-      watched().deps,
-    );
+      const response = await linkOutResponse(
+        open(`g_${garment}`, { d }),
+        `g_${garment}`,
+        owner,
+        watched().deps,
+      );
 
-    expect(response.status).toBe(404);
-  });
+      expect(response.status).toBe(404);
+    },
+  );
 });
 
 describe("/out: the count", () => {
