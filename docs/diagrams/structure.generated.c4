@@ -16,6 +16,9 @@ model {
     vitalsDataset = database 'Analytics Engine: dialed_vitals' {
       description 'The speed beacon\'s readings'
     }
+    linkOpensDataset = database 'Analytics Engine: dialed_link_opens' {
+      description 'A point per product link opened through /out: the garment and its product'
+    }
     mediaBucket = bucket 'R2: dialed-media' {
       description 'Garment and kit photos, and product page snapshots'
     }
@@ -308,6 +311,7 @@ model {
   cf.app.dispatch -[imports]-> cf.app.ops.sentry
   cf.app.dispatch -[imports]-> cf.app.ops.speed
   cf.app.dispatch -[imports]-> cf.app.products
+  cf.app.dispatch -[imports]-> cf.app.products.links
   cf.app.dispatch -[imports]-> cf.app.runs
   cf.app.dispatch -[imports]-> cf.app.runs.imports
   cf.app.dispatch -[imports]-> cf.app.runs.strava

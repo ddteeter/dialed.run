@@ -3,6 +3,7 @@
   "cf.weatherDb": "The shared observation cache, the readings for now, and the bands runners set by hand",
   "cf.opsDb": "Data about the app, never about anyone: the daily speed rollup",
   "cf.vitalsDataset": "The speed beacon's readings",
+  "cf.linkOpensDataset": "A point per product link opened through /out: the garment and its product",
   "cf.mediaBucket": "Garment and kit photos, and product page snapshots",
   "cf.importsBucket": "Uploaded run files, and data exports",
   "cf.publicPhotosBucket": "Copies of screened photos on public kits",

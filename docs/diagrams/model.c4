@@ -190,8 +190,11 @@ model {
     }
   }
   extend cf.app.products.links {
-    countOpen = module 'countLinkOpen' {
-      description 'Adds one to a link\'s opens for its runner, product and day'
+    countOpen = module 'linkOpenPoint' {
+      description 'Writes one point for an open: the garment and its product'
+    }
+    rollupOpens = module 'rollupLinkOpens' {
+      description 'Rolls each day\'s points up into product_link_clicks, by the runner whose garment it is'
     }
   }
 
