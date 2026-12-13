@@ -410,7 +410,7 @@ function pending(
     dueAt: 2,
     due: "Due in 31h",
     holdState: "held",
-    requesterOpen: { count: 1, newestAt: 1 },
+    requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
     isConfirmed: false,
     hasNetworkKey: true,
     otherPhotos: { photos: [], total: 0, handle: undefined },
@@ -1340,7 +1340,9 @@ describe("Review · removal requests", () => {
       <RemovalRequests
         onChanged={vi.fn()}
         asOf={0}
-        requests={[pending({ requesterOpen: { count: 3, newestAt: 9 } })]}
+        requests={[
+          pending({ requesterOpen: { count: 3, newestAt: 9, readAt: 10 } }),
+        ]}
         decide={vi.fn<DecideFn>()}
         block={vi.fn<BlockFn>()}
       />,
@@ -1353,7 +1355,7 @@ describe("Review · removal requests", () => {
       shown: {
         isConfirmed: true,
         hasNetworkKey: true,
-        requesterOpen: { count: 1, newestAt: 1 },
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
       },
       asks: "Block this address and network and decline this request? Anything they hid comes back, and nothing is sent to them.",
     },
@@ -1361,7 +1363,7 @@ describe("Review · removal requests", () => {
       shown: {
         isConfirmed: true,
         hasNetworkKey: true,
-        requesterOpen: { count: 2, newestAt: 1 },
+        requesterOpen: { count: 2, newestAt: 1, readAt: 10 },
       },
       asks: "Block this address and network and decline all 2 of these requests? Anything they hid comes back, and nothing is sent to them.",
     },
@@ -1369,7 +1371,7 @@ describe("Review · removal requests", () => {
       shown: {
         isConfirmed: false,
         hasNetworkKey: true,
-        requesterOpen: { count: 1, newestAt: 1 },
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
       },
       asks: "Block this network and decline this request? The address is not blocked: nobody confirmed it.",
     },
@@ -1377,7 +1379,7 @@ describe("Review · removal requests", () => {
       shown: {
         isConfirmed: false,
         hasNetworkKey: false,
-        requesterOpen: { count: 1, newestAt: 1 },
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
       },
       asks: "Decline this request as abuse? Nothing else is blocked: nobody confirmed the address.",
     },
@@ -1385,7 +1387,7 @@ describe("Review · removal requests", () => {
       shown: {
         isConfirmed: true,
         hasNetworkKey: false,
-        requesterOpen: { count: 1, newestAt: 1 },
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
       },
       asks: "Block this address and decline this request? Anything they hid comes back, and nothing is sent to them.",
     },
@@ -1449,11 +1451,11 @@ describe("Review · removal requests", () => {
         requests={[
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-            requesterOpen: { count: 2, newestAt: 5 },
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ2",
-            requesterOpen: { count: 2, newestAt: 5 },
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ3",
@@ -1518,7 +1520,7 @@ describe("Review · removal requests", () => {
     expect(block).toHaveBeenCalledWith({
       data: {
         requestId: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-        shown: { isConfirmed: false, count: 2, newestAt: 5 },
+        shown: { isConfirmed: false, count: 2, newestAt: 5, readAt: 10 },
       },
     });
   });
@@ -1534,7 +1536,7 @@ describe("Review · removal requests", () => {
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
             isConfirmed: true,
-            requesterOpen: { count: 4, newestAt: 70 },
+            requesterOpen: { count: 4, newestAt: 70, readAt: 80 },
           }),
         ]}
         decide={vi.fn<DecideFn>()}
@@ -1559,7 +1561,7 @@ describe("Review · removal requests", () => {
     expect(block).toHaveBeenCalledWith({
       data: {
         requestId: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-        shown: { isConfirmed: true, count: 4, newestAt: 70 },
+        shown: { isConfirmed: true, count: 4, newestAt: 70, readAt: 80 },
       },
     });
   });
@@ -2001,12 +2003,12 @@ describe("Review · removal requests, past the page", () => {
         requests={[
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-            requesterOpen: { count: 2, newestAt: 5 },
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ2",
             signature: "Same Network",
-            requesterOpen: { count: 2, newestAt: 5 },
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
         ]}
         decide={vi.fn<DecideFn>()}

@@ -1241,7 +1241,7 @@ describe("Block and decline all", () => {
         "op-one",
         {
           requestId: newUlid(),
-          shown: { isConfirmed: false, count: 1, newestAt: 0 },
+          shown: { isConfirmed: false, count: 1, newestAt: 0, readAt: 0 },
         },
         NOW,
       ),
@@ -1356,7 +1356,7 @@ describe("Review's list", () => {
       .select({ at: max(takedownRequests.createdAt) })
       .from(takedownRequests)
       .where(inArray(takedownRequests.id, [first.id, second.id]));
-    const both = { count: 2, newestAt: newest?.at };
+    const both = { count: 2, newestAt: newest?.at, readAt: NOW };
     expect(byId(first.id)).toMatchObject({
       holdState: "held",
       requesterOpen: both,
@@ -1365,6 +1365,7 @@ describe("Review's list", () => {
     expect(byId(elsewhere.id)?.requesterOpen).toStrictEqual({
       count: 1,
       newestAt: byId(elsewhere.id)?.createdAt,
+      readAt: NOW,
     });
     expect(byId(stranger.id)).toMatchObject({
       holdState: undefined,
@@ -1392,6 +1393,7 @@ describe("Review's list", () => {
     expect(listed?.requesterOpen).toStrictEqual({
       count: 2,
       newestAt: NOW + 30,
+      readAt: NOW,
     });
   });
 
@@ -3082,6 +3084,32 @@ describe("Block and decline all, held to the requester's requests the page showe
         NOW + 120,
       ),
       [first.id, later.id],
+    );
+  });
+
+  it("blocks nothing when one request was decided and another filed since, though the count and the newest match", async () => {
+    const first = await file("me@example.com", "somewhere-1", {
+      now: NOW + 60,
+    });
+    const older = await file("me@example.com", "somewhere-2");
+    const shown = await shownBlockOf(first.id);
+    expect(shown).toMatchObject({ count: 2, newestAt: NOW + 60 });
+    await core()
+      .update(takedownRequests)
+      .set({ status: "declined", resolvedAt: NOW + 90 })
+      .where(eq(takedownRequests.id, older.id));
+    const unseen = await file("me@example.com", "somewhere-3", {
+      now: NOW + 60,
+    });
+
+    await expectBlockRefused(
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: first.id, shown },
+        NOW + 120,
+      ),
+      [first.id, unseen.id],
     );
   });
 

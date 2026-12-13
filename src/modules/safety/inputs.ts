@@ -535,6 +535,7 @@ export function blockRequesterInput() {
       isConfirmed: z.boolean(),
       count: z.number().int().positive().max(1_000_000),
       newestAt: seenTimeSchema,
+      readAt: seenTimeSchema,
     }),
   });
 }

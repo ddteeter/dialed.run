@@ -1102,12 +1102,45 @@ export interface PendingTakedownRequest {
 export interface RequesterOpen {
   readonly count: number;
   readonly newestAt: number;
+  /**
+  When the page read it: a press is refused once a request of the set was filed or settled since (`noneMovedSince`).
+  */
+  readonly readAt: number;
 }
 
 /**
 The open set's rows, read beside the request they belong to.
 */
 const OPEN_SET = "requester_open";
+
+/**
+The requests of a set read for what moved since the page, beside the press's own.
+*/
+const MOVED_SET = "requester_moved";
+
+/**
+ * No request with both the pressed request's keys filed or settled in a
+ * second after the one the page read its open set in: a count and a
+ * newest time alone match a set whose members changed, one settled and
+ * another filed. The settled half is what does the work: a filing after
+ * the read raises the newest time already, and its half stays only so
+ * the guard reads as what it means. Within the read's own second the
+ * count and newest time still hold the press, since a request is filed
+ * and read in one second as a matter of course. A pending request is never deleted (retention
+ * takes only resolved ones, by `resolved_at`), so none leaves the set
+ * unseen. With either key missing, `=` is never true, and the set is the
+ * request alone, held by its own pending claim.
+ */
+function noneMovedSince(
+  request: Readonly<{ requesterKey: string | null; ipKey: string | null }>,
+  readAt: number,
+): SQL {
+  const moved = alias(takedownRequests, MOVED_SET);
+  const column = (
+    name: "requesterKey" | "ipKey" | "createdAt" | "resolvedAt",
+  ) => qualified(moved, moved[name]);
+  return sql`not exists (select 1 from ${takedownRequests} as ${sql.identifier(MOVED_SET)} where ${column("requesterKey")} = ${request.requesterKey} and ${column("ipKey")} = ${request.ipKey} and (${column("createdAt")} > ${readAt} or ${column("resolvedAt")} > ${readAt}))`;
+}
 
 /**
  * A request's open set (design 137), counted: the pending requests Block
@@ -1296,7 +1329,11 @@ async function describedRows(
     dueAt: row.dueAt,
     due: removalDueLabel(row.dueAt, now),
     holdState: row.holdState ?? undefined,
-    requesterOpen: { count: row.openCount, newestAt: row.openNewestAt },
+    requesterOpen: {
+      count: row.openCount,
+      newestAt: row.openNewestAt,
+      readAt: now,
+    },
     isConfirmed: row.confirmedAt !== null,
     hasNetworkKey: row.ipKey !== null,
   }));
@@ -1453,6 +1490,7 @@ export async function blockAndDeclineAll(
     pressed.shown.isConfirmed
       ? isNotNull(takedownRequests.confirmedAt)
       : isNull(takedownRequests.confirmedAt),
+    noneMovedSince(request, pressed.shown.readAt),
   );
   // The rest of the open set, by its keys as filed. `=` against a
   // missing network key is never true, so with none the pressed request

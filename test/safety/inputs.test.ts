@@ -232,13 +232,18 @@ Whether Block and decline all's press takes a requester's set of `count`.
 function isCountTaken(count: number): boolean {
   return blockRequesterInput().safeParse({
     requestId: newUlid(),
-    shown: { isConfirmed: false, count, newestAt: 1 },
+    shown: { isConfirmed: false, count, newestAt: 1, readAt: 2 },
   }).success;
 }
 
 describe("Block and decline all's press", () => {
   const requestId = "01JB0CKREQ0000000000000000";
-  const shown = { isConfirmed: true, count: 3, newestAt: 1_800_000_000 };
+  const shown = {
+    isConfirmed: true,
+    count: 3,
+    newestAt: 1_800_000_000,
+    readAt: 1_800_000_060,
+  };
 
   it("takes the request and what the page showed of its requester's requests", () => {
     expect(blockRequesterInput().parse({ requestId, shown })).toStrictEqual({
@@ -249,7 +254,13 @@ describe("Block and decline all's press", () => {
     expect(
       blockRequesterInput().safeParse({
         requestId,
-        shown: { count: 3, newestAt: 1 },
+        shown: { count: 3, newestAt: 1, readAt: 2 },
+      }).success,
+    ).toBe(false);
+    expect(
+      blockRequesterInput().safeParse({
+        requestId,
+        shown: { isConfirmed: true, count: 3, newestAt: 1 },
       }).success,
     ).toBe(false);
   });

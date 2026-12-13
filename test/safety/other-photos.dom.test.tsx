@@ -201,7 +201,7 @@ describe("on Review's rows", () => {
       dueAt: 2,
       due: "Due in 31h",
       holdState: "held",
-      requesterOpen: { count: 1, newestAt: 1 },
+      requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
       isConfirmed: false,
       hasNetworkKey: true,
       otherPhotos: others(PHOTOS.slice(0, 1)),
