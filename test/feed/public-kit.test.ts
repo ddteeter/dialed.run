@@ -238,30 +238,27 @@ describe("publicKitRead: a public kit", () => {
         // Its domain's parent denied since it was saved: no link to the
         // open web.
         {
-          garmentId: garments.layer,
           name: "Tracksmith Brighton Base Layer",
           model: "Brighton Base Layer",
           // The closet's TYPE chip (round 42 #90).
           kind: "L/S crew",
         },
         {
-          garmentId: garments.tight,
           name: "Janji AFO Middle Tight",
           model: "AFO Middle Tight",
           kind: "Tights",
-          url: "https://janji.com/afo",
+          // The link names its garment, for `/out`; the others name none.
+          link: { url: "https://janji.com/afo", garmentId: garments.tight },
         },
         // No brand: its own name, and no link to drop. No type: the
         // category's word.
         {
-          garmentId: garments.beanie,
           name: "Old black beanie",
           model: "Old black beanie",
           kind: "Headwear",
         },
         // A link that does not parse is no link.
         {
-          garmentId: garments.shoes,
           name: "Nike Pegasus 41",
           model: "Pegasus 41",
           kind: "Shoes",

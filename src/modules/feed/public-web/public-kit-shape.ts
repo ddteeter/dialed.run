@@ -47,14 +47,20 @@ export interface PublicPace extends PublicStat {
  * allows.
  */
 export interface PublicPiece {
-  /**
-  The garment, which `/out` opens the link of (design 364, #1680).
-  */
-  readonly garmentId: string;
   readonly name: string;
   readonly model: string;
   readonly kind: string;
-  readonly url?: string;
+  readonly link?: PieceLink;
+}
+
+/**
+ * A piece's product link: the stored link, and its garment, which `/out`
+ * opens the link of (design 364, #1680). A piece with no link names no
+ * garment.
+ */
+export interface PieceLink {
+  readonly url: string;
+  readonly garmentId: string;
 }
 
 export interface PublicKit {
