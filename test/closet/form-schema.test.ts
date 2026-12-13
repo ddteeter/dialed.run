@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  chosenGender,
   garmentFormSchema,
   type GarmentFormValues,
 } from "../../src/modules/closet/form-schema";
@@ -43,12 +44,50 @@ const VALID: GarmentFormValues = {
   colorHex: "",
   visibilityLevel: "",
   productUrl: "",
+  gender: "",
   layer: "outer",
   weight: "light",
   fabric: "synthetic",
   windResistant: true,
   waterResistant: false,
 };
+
+describe("garmentFormSchema: the gender choice (design 369 §4)", () => {
+  it("carries the runner's choice to the garment", () => {
+    expect(garmentFormSchema.parse({ ...VALID, gender: "kids" }).gender).toBe(
+      "kids",
+    );
+  });
+
+  it("takes the typed name's gender word when the choice is none", () => {
+    expect(
+      garmentFormSchema.parse({ ...VALID, name: "Women's Houdini Jacket" })
+        .gender,
+    ).toBe("women");
+  });
+
+  it("keeps the runner's choice over the name's word", () => {
+    expect(
+      garmentFormSchema.parse({
+        ...VALID,
+        name: "Women's Houdini Jacket",
+        gender: "unisex",
+      }).gender,
+    ).toBe("unisex");
+  });
+
+  it("carries no gender when nothing names one", () => {
+    expect(garmentFormSchema.parse(VALID).gender).toBeUndefined();
+  });
+});
+
+describe("chosenGender", () => {
+  it("is the pick, else the name's word, else none", () => {
+    expect(chosenGender({ gender: "men", name: "Women's Tee" })).toBe("men");
+    expect(chosenGender({ gender: "", name: "Tee | Kids'" })).toBe("kids");
+    expect(chosenGender({ gender: "", name: "Tee" })).toBeUndefined();
+  });
+});
 
 describe("garmentFormSchema: F's TYPE (D-75, R-112)", () => {
   it("carries a picked type to the garment", () => {

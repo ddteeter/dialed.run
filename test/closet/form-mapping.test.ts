@@ -61,6 +61,7 @@ const BLANK: GarmentFormValues = {
   colorHex: "",
   visibilityLevel: "",
   productUrl: "",
+  gender: "",
   layer: "",
   weight: "",
   fabric: "",
@@ -246,12 +247,21 @@ describe("formValuesFromItem prefills from what the page actually shows", () => 
       colorHex: "",
       visibilityLevel: "",
       productUrl: "",
+      gender: "",
       layer: "",
       weight: "",
       fabric: "",
       windResistant: false,
       waterResistant: false,
     });
+  });
+
+  it("shows the gender the runner chose, so an edit keeps it (design 369 §4)", async () => {
+    const values = formValuesFromItem(
+      await storedItem({ ...BRANDED, gender: "women" }),
+      EFFECTIVE,
+    );
+    expect(values.gender).toBe("women");
   });
 
   it("round-trips a stored item back into a garment the contract accepts", async () => {

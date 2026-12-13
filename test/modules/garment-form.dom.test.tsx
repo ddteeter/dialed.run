@@ -905,3 +905,70 @@ describe("GarmentForm: a lapsed session (Au7, D-155)", () => {
     expect(carriedSince()).toEqual(["garment"]);
   });
 });
+
+describe("GarmentForm: the gender choice (design 369 §4)", () => {
+  it("offers none first, then each gender, by name", () => {
+    renderForm();
+    expect(optionValues("Gender")).toStrictEqual([
+      "",
+      "men",
+      "women",
+      "unisex",
+      "kids",
+    ]);
+    expect(optionLabels("Gender")).toStrictEqual([
+      "None",
+      "Men's",
+      "Women's",
+      "Unisex",
+      "Kids'",
+    ]);
+    expect(named("Gender")).toBe("gender");
+    expect(selectFor("Gender")).toHaveValue("");
+  });
+
+  it("sits after the model name", () => {
+    renderForm();
+    const controls = [
+      ...document.querySelectorAll<HTMLElement>(
+        "form [name='name'], form [name='gender']",
+      ),
+    ].map((control) => control.getAttribute("name"));
+    expect(controls).toStrictEqual(["name", "gender"]);
+  });
+
+  it("fills from a typed name's gender word while it is at none, and saves it", async () => {
+    const user = userEvent.setup();
+    const { save } = renderForm();
+    await user.type(screen.getByLabelText(/Model \/ name/), "Women's Rover");
+    expect(selectFor("Gender")).toHaveValue("women");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await saved(save)).toMatchObject({ gender: "women" });
+  });
+
+  it("saves the runner's pick over the name's word", async () => {
+    const user = userEvent.setup();
+    const { save } = renderForm();
+    await user.type(screen.getByLabelText(/Model \/ name/), "Women's Rover");
+    await user.selectOptions(screen.getByLabelText("Gender"), "kids");
+    expect(selectFor("Gender")).toHaveValue("kids");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await saved(save)).toMatchObject({ gender: "kids" });
+  });
+
+  it("goes back to none, and saves none, when the runner picks it", async () => {
+    const user = userEvent.setup();
+    const { save } = renderForm();
+    await user.type(screen.getByLabelText(/Model \/ name/), "Rover");
+    await user.selectOptions(screen.getByLabelText("Gender"), "men");
+    await user.selectOptions(screen.getByLabelText("Gender"), "");
+    expect(selectFor("Gender")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await saved(save)).toMatchObject({ gender: undefined });
+  });
+
+  it("shows the choice an edit starts from", () => {
+    renderForm({ initial: { name: "Rover", gender: "unisex" } });
+    expect(selectFor("Gender")).toHaveValue("unisex");
+  });
+});

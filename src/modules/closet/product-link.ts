@@ -75,6 +75,10 @@ type TypedRow = Readonly<{
   name: string;
   productUrl: string | null;
   type: string | null;
+  /**
+The runner's choice (design 369 §4), the gender of the product it links.
+*/
+  gender: WardrobeItemRow["gender"];
 }>;
 
 /**
@@ -321,6 +325,7 @@ export async function linkTypedGarments(
       name: wardrobeItems.name,
       productUrl: wardrobeItems.productUrl,
       type: wardrobeItems.type,
+      gender: wardrobeItems.gender,
     })
     .from(wardrobeItems)
     .where(
