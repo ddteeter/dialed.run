@@ -182,6 +182,13 @@ async function holdStatus(subjectId: string) {
   return hold.status;
 }
 
+/**
+Where a subject stands: an entry's moderation status, a photo's screening.
+*/
+function standingOf(subjectType: "entry" | "photo", subjectId: string) {
+  return subjectType === "entry" ? entryStatus(subjectId) : screenOf(subjectId);
+}
+
 async function holdIdOf(subjectId: string) {
   const hold = await holdOf(subjectId);
   return hold.id;
@@ -649,6 +656,37 @@ describe("a restore gives back only the holds it restored itself", () => {
     expect(await screenOf(photoId)).toBe("removed");
     expect(await holdStatusesOf(photoId)).toStrictEqual(["hidden", "restored"]);
   });
+
+  it.each([
+    ["an entry", "entry" as const],
+    ["a photo", "photo" as const],
+  ])(
+    "leaves %s a new takedown has hidden, when the sweep restores another hold in the same second",
+    async (_name, subjectType) => {
+      const { entryId, photoId } = await posted();
+      const subjectId = subjectType === "entry" ? entryId : photoId;
+      await takeDown(subjectType, subjectId);
+      const { id } = await inCourt(subjectId);
+      await restoreAfterCase(core(), "op", id, 5000);
+      await takeDown(subjectType, subjectId);
+      // Another runner's hold, whose restore day has come.
+      const other = await posted();
+      await takeDown("entry", other.entryId);
+      await core()
+        .update(copyrightHolds)
+        .set({ restoreAt: 4000 })
+        .where(eq(copyrightHolds.subjectId, other.entryId));
+
+      await restoreDueHolds(core(), 5000);
+
+      expect(await entryStatus(other.entryId)).toBe("ok");
+      expect(await standingOf(subjectType, subjectId)).toBe("removed");
+      expect(await holdStatusesOf(subjectId)).toStrictEqual([
+        "hidden",
+        "restored",
+      ]);
+    },
+  );
 });
 
 describe("Case over: restore, twice at once", () => {
