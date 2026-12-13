@@ -139,23 +139,32 @@ test holds every `apiToken` row to it, and a `drn_` token presented to a
 row of any other scheme is refused. Design 130's amendment 3 already says
 "read-only is structural" is about `drn_` tokens only.
 
-- **Method on the row** (`operations.ts`, `match.ts`, `serve.ts`).
-  Matching is on path, then method. A path no row has is `NOT_FOUND`. A
-  path some row has, under a method none of them has, is
-  `METHOD_NOT_ALLOWED` with `Allow` listing that path's methods.
+Revised against design 346's PR 4 (merged 2026-12-13), whose frame this
+extends: `serveApi` today refuses any method but `GET` before it matches
+a path, and the rows are built by `operation` (no credential) and
+`tokenOperation` (`apiToken`), each row's `handle` parsing its path
+parameters, then its query, then calling its `run`.
+
+- **Method on the row** (`operations.ts`, `match.ts`, `serve.ts`). An
+  open row and a session row name their method; a token row has none to
+  name and is `GET`. Matching is on path, then method. A path no row has
+  is `NOT_FOUND`. A path some row has, under a method none of them has,
+  is `METHOD_NOT_ALLOWED` with `Allow` listing that path's methods. The
+  method check moves from before the match to after it.
 - **The order of a request:** path, then method (a `NOT_FOUND` or a
   `METHOD_NOT_ALLOWED` reads no body), then the row's gate, then the
-  body, then the handler. A caller the gate refuses has no body read: a
-  test hands the frame a body stream and fails if a refused request pulls
-  from it.
-- **A bounded body.** `body-cap.ts` gains the ceilings for `/v1/` (auth's
-  8 KiB under `/v1/auth/`, the non-multipart ceiling elsewhere), and the
-  frame reads a body under them through `readCappedBytes`, at its place
-  in the order and only for a row that declares one. A row with no body
-  schema never reads a body. The read counts the bytes it streams and
-  stops at the ceiling, whatever `Content-Length` says or does not say.
-  Over the ceiling is a problem, `PAYLOAD_TOO_LARGE` (413), not the app
-  side's plain text, since every
+  row's own parsing (path parameters, query, body), then the handler. A
+  caller the gate refuses has no body read: a test hands the frame a body
+  stream and fails if a refused request pulls from it.
+- **A bounded body.** `body-cap.ts` gains the ceiling for `/v1/` (auth's
+  8 KiB under `/v1/auth/`, the non-multipart ceiling elsewhere; nothing on
+  the API side is multipart). The frame hands each row a way to read the
+  body under that ceiling through `readCappedBytes`, and a row calls it
+  only when it declares a body, after its path parameters and query
+  parse. A row with no body schema never reads a body. The read counts the
+  bytes it streams and stops at the ceiling, whatever `Content-Length`
+  says or does not say. Over the ceiling is a problem,
+  `PAYLOAD_TOO_LARGE` (413), not the app side's plain text, since every
   answer the API makes is JSON or a problem.
 - **A body schema on the row.** A row that takes a body declares a strict
   zod object, as `params` and `query` are. A body that is not JSON, or
@@ -164,31 +173,46 @@ row of any other scheme is refused. Design 130's amendment 3 already says
   sent. A test sends a sentinel value in a refused body and fails if it
   appears anywhere in the response.
 - **What a handler is handed:** the parsed params, query and body, the
-  session its gate read, and the caller's address (A3), never the
+  session its gate read, and (A3) the caller's address, never the
   `Request`. So no path reaches a handler with a body its row did not
   declare.
-- **A third scheme, `session`.** A session row names its verification
-  class (the names `verification-class` uses), and the frame asks the
-  matching gate from `gatesFor`, over the request's headers, inside the
-  D1 scope and before the handler. `ApiDeps` gains the gates' maker, so
-  A2's tests hand in a stub and A3 binds the real one. The token gate and
-  the session gate are separate cases of one switch on the row's scheme: a
-  row has one scheme, and no request is tried against both. A credential
-  of the other kind is refused by its shape, before any lookup: a `drn_`
-  value on a session row before any session is read, and a bearer that is
-  not a `drn_` token on a token row before any D1 read. Each gets the
-  answer a missing credential gets on that row (`AUTH_REQUIRED`,
-  `INVALID_TOKEN`), so the answer does not say which kind was sent.
+- **A third scheme, `session`.** A session row names its gate, one of
+  `request-gates.ts`' gates that answer a runner's id (`requireUserId`,
+  `verifiedUserId`, `requireUserIdBeforeTerms`), so
+  `verification-class` reads its class as it reads a server function's.
+  The frame asks `ApiDeps`' session gate for that gate over the request's
+  headers, inside the D1 scope and before the row's parsing. As the token
+  gate does, it answers by value, a held session or a refusal, never a
+  throw. The token gate and the session gate are separate cases of one
+  exhaustive switch on the row's scheme: a row has one scheme, and no
+  request is tried against both.
+- **A credential of the other kind is refused by its shape**, before any
+  lookup, with the answer an unknown credential gets on that row, so the
+  answer does not say which kind was sent: a `drn_` value on a session
+  row is `AUTH_REQUIRED` before the session gate is asked (a test's stub
+  gate fails if it is), and a bearer that is not a `drn_` token on a
+  token row is `INVALID_TOKEN` with no read, which the token gate already
+  does (its parse and signature steps).
 - **Session problem codes** (`lib/contracts/api-v1/problems.ts`):
-  `AUTH_REQUIRED` (401, with a bare `Bearer` challenge), and the 403s
-  `TERMS_NOT_ACCEPTED`, `EMAIL_UNCONFIRMED`, `ACCOUNT_LEAVING` and
-  `FORBIDDEN`. Titles are placeholders until Design words them.
-- **One error map** (`src/modules/api/errors.ts`): a table from each
-  error class the gates and services throw to a problem code. Default
-  deny: `test/api/error-map.test.ts` fails on a `class … extends Error`
-  under `src/modules` or `src/lib` with no row, and a row may say
-  `INTERNAL`. A throw with no row is the reported 500 it is today. A
-  problem carries its code's fixed title, never an error's `message`.
+  `AUTH_REQUIRED` (401, whose challenge follows the token codes': bare
+  `Bearer` when no credential came), the 403s `TERMS_NOT_ACCEPTED`,
+  `EMAIL_UNCONFIRMED`, `ACCOUNT_LEAVING` and `FORBIDDEN`, and
+  `PAYLOAD_TOO_LARGE` (413). Titles are placeholders until Design words
+  them.
+- **The refusals are the codes.** The session gate's refusal is typed as
+  those five codes, as the token gate's is typed as its four, so the
+  frame answers it with no table of its own. The one map, from each error
+  the request gates throw to its code, is in A3, where the API's gates
+  are built over them: `AuthRequiredError`, `TermsNotAcceptedError`,
+  `EmailUnconfirmedError`, `AccountLeavingError` and `SystemAccountError`
+  (`FORBIDDEN`). Default deny: a test reads every error class
+  `auth-error.ts` declares and fails on one the map does not name, and a
+  throw the map does not name is the reported 500 it is today. A problem
+  carries its code's fixed title, never an error's `message`.
+- **Until A3, no session is held on the API side.** `apiDeps` binds the
+  session gate to one that refuses every request (`AUTH_REQUIRED`), so the
+  scheme fails closed in the deploy between the two slices. No row uses
+  the scheme before A3.
 - **What does not change:** no `Access-Control-*` header; every response
   `private, no-store`; the `Cookie` strip on the API side and the
   `Authorization` strip on the app side; the token gate, its limiter and
@@ -198,10 +222,13 @@ row of any other scheme is refused. Design 130's amendment 3 already says
   write operation; a per-session limiter and the anonymous limiter are new
   bindings (the owner's), and land before the first data operation takes a
   session. A3's three rows are covered by auth's own limits (below).
+  Nothing design 346's PR 5 adds (the run rows, `ETag`, each row's list of
+  problem codes, the v1 contract in `docs/contracts.md`) is touched here.
 
 Read by the security audit on 2026-12-12, before code; what it asked for
-is in the points above. It reads the slice again when its tests are
-green, before the PR ships.
+is in the points above. The revision against PR 4 went to it before code
+as well. It reads the slice again when its tests are green, before the PR
+ships.
 
 ## A3. Bearer sessions (#1799)
 
@@ -234,7 +261,9 @@ Design 130's amendment 2 is reworded to say so.
   reader and the instance it uses for the password checks, so the same
   gates run over either instance; `require-user.ts` hands it the web's and
   `api-sessions` the API's, and `request-gates.test.ts` pins those two
-  callers by name. **`session-once.ts`** holds a request's session by the
+  callers by name. Beside them, `api-sessions` holds A2's map from each
+  error the gates throw to its problem code, with its default-deny test,
+  and answers the frame by value. **`session-once.ts`** holds a request's session by the
   credential its side reads: the `cookie` header on the app side, the
   `authorization` header on the API side.
 - **The web's instance never has the plugin.** A test builds the web's
@@ -375,8 +404,8 @@ Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
   `docs/designs/130-read-api.md`: amendment 2 reworded (A3).
 - `docs/diagrams/`: the API entry's guards (A2); the session flow (A3).
 - Protected paths (the `owner-approved` label): A1 two new
-  `test/architecture` files and `.fallowrc.jsonc`; A2
-  `request-gates.test.ts`; A3 the table's file and, if the new door
+  `test/architecture` files and `.fallowrc.jsonc`; A3
+  `request-gates.test.ts`, the table's file and, if the new door
   reports a name, `knip-doors.json`. Auth's parent door stays at its pin.
 
 ## Test plan
@@ -395,18 +424,20 @@ All vitest. The one Playwright step is named below.
   the switch with a stub gate, each new code; the order, with a body
   stream a refused caller must not pull from; the sentinel value that no
   `INVALID_REQUEST` echoes; a credential of the other kind refused before
-  any lookup); `test/api/error-map.test.ts` (default deny, a throwaway
-  class fails it, and a title is never an error's message);
+  any lookup; the session gate that refuses every request until A3);
   `test/ops/body-cap.test.ts` (the `/v1/` ceilings; the problem on 413,
   for a chunked body with no length and for one longer than its
   `Content-Length`);
   a table test that every `apiToken` row is `GET` and that a `drn_` token
-  on a session row is refused; `test/architecture/request-gates.test.ts`.
-- A3: `test/auth/api-sessions.test.ts` (an unsigned raw token is refused;
+  on a session row is refused.
+- A3: `test/auth/api-sessions.test.ts` (the error map: every class
+  `auth-error.ts` declares has its code, and a title is never an error's
+  message; an unsigned raw token is refused;
   a bearer passes the gate; the lifetime and the one-year cap, with a
   session at 364 days that renews only to the cap; a short secret, or the
   web's, builds no instance; the web's plugin list; each ending, then
-  `AUTH_REQUIRED`);
+  `AUTH_REQUIRED`); `test/architecture/request-gates.test.ts` (the two
+  callers of `gatesFor`);
   `test/api/auth.test.ts` (sign-in's header and body; what the forwarder
   sends and what it takes back; an unknown address and a wrong password
   answered alike; the limits counted per address; sign-out ends the row
@@ -426,7 +457,8 @@ All vitest. The one Playwright step is named below.
 
 ## Issues
 
-- Closes: #1797 (A1), #1796 (A2), #1799 (A3 and A4).
+- Closes: #1797 (A1), #1796 (A3, which builds its error map; A2 is the
+  rest of it), #1799 (A3 and A4).
 - Opens: one Design ask for the new problem titles, filed with A2.
 
 ## Open questions
