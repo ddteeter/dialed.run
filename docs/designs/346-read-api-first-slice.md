@@ -405,16 +405,20 @@ barrel reaches TanStack Start through `require-user.ts`, so `modules/api`
 could not be tested through it, and its door is pinned). It is the one
 gate for the `apiToken` scheme, and `modules/api` is its one caller.
 
-1. **Parse.** The header goes through a zod schema: `Bearer drn_` and 86
-   base64url characters. No header is `INVALID_TOKEN` with the bare
-   challenge; anything else that fails is `INVALID_TOKEN`. No read.
+1. **Parse.** The header is matched against one regular expression
+   (`token.ts`'s `BEARER`): `Bearer drn_` and 86 base64url characters. No
+   header is `INVALID_TOKEN` with the bare challenge; anything else that
+   fails, an empty header included, is `INVALID_TOKEN` with the
+   `invalid_token` challenge (credentials came). No read.
 2. **Verify.** The signature is checked under `API_TOKEN_SECRET` with
    `crypto.subtle.verify` (the platform's comparison, not a hand-written
    one). A token this deployment did not sign is `INVALID_TOKEN`. No read.
 3. **Remembered refusals.** An isolate keeps, for 60 seconds, the hashes
-   it has refused `TOKEN_REVOKED` or `TOKEN_EXPIRED`, which never become
-   valid again, and answers them without a read. Never
-   `ACCOUNT_UNAVAILABLE`: Keep and a lifted ban restore those tokens.
+   it has refused `TOKEN_REVOKED`, `TOKEN_EXPIRED`, or `INVALID_TOKEN`
+   for a signed token with no row, none of which ever becomes valid again
+   (a mint shows its value only once its batch has committed the row),
+   and answers them without a read. Never `ACCOUNT_UNAVAILABLE`: Keep and
+   a lifted ban restore those tokens.
 4. **Read.** One statement on the primary: the `api_tokens` row by its
    unique hash, with the owner's `account_deletions` claim and
    `user_profiles.banned_at` `LEFT JOIN`ed on `user_id`, so a runner with
@@ -428,14 +432,16 @@ gate for the `apiToken` scheme, and `modules/api` is its one caller.
    deletion claim (`standingFrom`, the leaving gate's own reading) →
    `ACCOUNT_UNAVAILABLE`. The terms are not asked (D-103). Otherwise the
    holder: `{ userId, tokenId, scope, lastUsedAt }`.
-6. **A revoked token in use is reported once an hour.** On
-   `TOKEN_REVOKED`, when the row's `revoked_reported_at` is null or more
-   than an hour old, `waitUntil` runs a conditional `UPDATE` of that
-   column alone (the same condition in its `WHERE`), and only when it
-   changed the row does it report, through
+6. **A revoked token in use is reported once an hour a runner.** On
+   `TOKEN_REVOKED`, `waitUntil` runs a conditional `UPDATE` of the row's
+   `revoked_reported_at` alone, whose `WHERE` holds while no token of the
+   runner's (this one included) has `revoked_reported_at` within the
+   hour, and only when it changed the row does it report, through
    `reportException`, with `fingerprint: ["api-token-revoked", tokenId]`,
-   the token id and the user id. That is one report per revoked token per
-   hour across every isolate, and one Sentry issue per token. The claim is
+   the token id and the user id. That is one report per runner per hour
+   across every isolate, however many revoked tokens they hold, and one
+   Sentry issue per token. A claim or send that fails is itself reported
+   and rejects nothing (laws 5 and 7). The claim is
    not `last_used_at`: a token used at 10:00 and revoked at 10:05 must
    still report a try at 10:10 (second-model review, PR 1).
    **A known limit (second-model review, PR 2):** the claim commits before
@@ -467,14 +473,18 @@ them.
 - **A malformed or forged token** costs one Worker invocation and no D1
   read (gate steps 1–2), from however many addresses it comes.
 - **A real token that is refused** costs one primary read, and for a
-  revoked or expired one at most one a minute per isolate (step 3).
+  revoked or expired one, or a signed one with no row, at most one a
+  minute per isolate (step 3).
 - **One source's invocations** are bounded at the zone: a Cloudflare
   rate-limiting rule on the path prefix `/v1/`, per IP (an owner deploy
   step, in place before PR 4 deploys). It matches the path, not the host:
   only the API host serves `/v1/`, and a path rule can be written on any
   plan.
-- **A valid token** is bounded by `READ_API_LIMITER`; 130 §Cost controls'
-  arithmetic holds.
+- **A valid token's operations** are bounded by `READ_API_LIMITER`; 130
+  §Cost controls' arithmetic holds for them. The gate's own primary read
+  (step 4) runs before the limiter, since the limiter is keyed by the
+  token id the read finds, so that read is bounded by the zone rule above,
+  not by the limiter.
 
 ### Endpoints (`https://api.dialed.run/v1/…`, `GET`, `apiToken`)
 
@@ -500,8 +510,9 @@ never a filter after `LIMIT`.
 | pieces    | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
 | run title | yes              | never                                                                                        |
 
-Each scope has its own pinned schema (`z.toJSONSchema`), so a field added
-later is given to a scope deliberately.
+Each scope has its own schema, its keys pinned by a test
+(`test/lib/api-v1-reads.test.ts`), so a field added later is given to a
+scope deliberately.
 
 **Visibility indicators:**
 
@@ -731,12 +742,16 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   a leaving account get byte-identical bodies; a runner with no profile
   row and one with no deletion claim read; an unbanned system account
   reads; behind on the terms still reads; every 401 carries its
-  challenge, and a missing header the bare one.
+  challenge, a missing header the bare one and an empty one the
+  `invalid_token` one; a signed token with no row answered from memory
+  inside 60 seconds.
 - **Revoked-token report:** two uses of one revoked token within the
   hour report once, whichever isolate each runs in (the claim is the
-  row's); a token used, then revoked, then tried within the hour of that
-  use reports; its fingerprint names the token; an expired token never
-  reports.
+  row's); two revoked tokens of one runner used within the hour report
+  once, and another runner's still reports; a token used, then revoked,
+  then tried within the hour of that use reports; its fingerprint names
+  the token; an expired token never reports; a claim that fails is
+  reported and rejects nothing.
 - **`last_used_at`:** a 200, 304, 400, 404 and 429 under a stale value
   each move it; a failed write leaves the response intact.
 - **D1 order:** the gate's primary read runs before any `coreDb()` read,

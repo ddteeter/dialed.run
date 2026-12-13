@@ -5,20 +5,24 @@
  *
  * 1. **Parse** the header, then 2. **verify** its signature: a missing,
  *    malformed or forged token is `INVALID_TOKEN` with no read.
- * 3. A hash this isolate refused `TOKEN_REVOKED` or `TOKEN_EXPIRED` in the
- *    last minute is answered from memory: neither ever becomes valid
- *    again. `ACCOUNT_UNAVAILABLE` is never remembered: Keep and a lifted
- *    ban restore those tokens.
+ * 3. A hash this isolate refused `TOKEN_REVOKED`, `TOKEN_EXPIRED`, or
+ *    `INVALID_TOKEN` for having no row, in the last minute is answered
+ *    from memory: none ever becomes valid again (a mint shows its value
+ *    only once its batch has committed the row). `ACCOUNT_UNAVAILABLE` is
+ *    never remembered: Keep and a lifted ban restore those tokens.
  * 4. **One read** on the primary: the token by its hash, with the owner's
  *    deletion claim and ban joined, so revocation, expiry, a ban and a
  *    deletion take effect on the next request.
  * 5. **Decide** (`decision`), a pure function of that row and `now`.
- * 6. A revoked token in use is **reported once an hour**, under a claim on
- *    the row, so every isolate together sends one report a token an hour.
+ * 6. A revoked token in use is **reported at most once an hour a runner**,
+ *    under a claim on the row that no token of theirs was reported within
+ *    the hour, so every isolate together sends one report a runner an
+ *    hour, however many revoked tokens they hold.
  *
  * The terms are never asked (D-103): a runner behind on them still reads.
  */
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, notExists } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -64,22 +68,22 @@ export type HolderAnswer =
     };
 
 /**
- * How long an isolate answers a revoked or expired token without a read.
+ * How long an isolate answers a refused token's hash without a read.
  */
 const REMEMBERED_S = 60;
 
 /**
- * How often one revoked token in use is reported, and how stale
- * `last_used_at` may be before a request writes it again.
+ * How often one runner's revoked tokens in use are reported, and how
+ * stale `last_used_at` may be before a request writes it again.
  */
 const HOUR_S = 3600;
 
-type Remembered = Extract<TokenRefusal, "TOKEN_REVOKED" | "TOKEN_EXPIRED">;
+type Remembered = Exclude<TokenRefusal, "ACCOUNT_UNAVAILABLE">;
 
 /**
- * The refusals one isolate remembers, by token hash. Only a token that
- * once had a row reaches it, so a stream of forged tokens cannot grow it;
- * an entry past its minute is dropped as the next one is written.
+ * The refusals one isolate remembers, by token hash. Only a token this
+ * deployment signed reaches it, so a stream of forged tokens cannot grow
+ * it; an entry past its minute is dropped as the next one is written.
  */
 export interface RefusalMemory {
   recall(hash: string, now: number): Remembered | undefined;
@@ -202,32 +206,61 @@ export interface GateDeps {
 }
 
 /**
- * Step 6: claim the hour on the row, and report only when the claim
- * changed it. The claim is not `last_used_at`: a token used at 10:00 and
- * revoked at 10:05 must still report a try at 10:10. The claim commits
- * before the report is sent, so a send the isolate never makes is lost
- * until the next hour; with the owner the only runner before launch, that
- * is not worth an outbox row (design 346, decided in PR 4).
+What a report about a token names: the token and its runner, never its value.
+*/
+function reportContext(row: TokenRow): Record<string, string> {
+  return { surface: "api-token", tokenId: row.id, userId: row.userId };
+}
+
+/**
+ * Step 6: claim the hour on the row while no token of the runner's was
+ * reported within it, this one included, and report only when the claim
+ * changed the row. The claim is not `last_used_at`: a token used at 10:00
+ * and revoked at 10:05 must still report a try at 10:10. The claim
+ * commits before the report is sent, so a send the isolate never makes is
+ * lost until the next hour; with the owner the only runner before launch,
+ * that is not worth an outbox row (design 346, decided in PR 4).
  */
 async function reportRevokedUse(
   { db, now, report }: GateDeps,
   row: TokenRow,
 ): Promise<void> {
-  const due = or(
-    isNull(apiTokens.revokedReportedAt),
-    lt(apiTokens.revokedReportedAt, now - HOUR_S),
-  );
+  const reported = alias(apiTokens, "reported");
+  const reportedWithinHour = db
+    .select({ id: reported.id })
+    .from(reported)
+    .where(
+      and(
+        eq(reported.userId, row.userId),
+        gte(reported.revokedReportedAt, now - HOUR_S),
+      ),
+    );
   const claimed = await db
     .update(apiTokens)
     .set({ revokedReportedAt: now })
-    .where(and(eq(apiTokens.id, row.id), due))
+    .where(and(eq(apiTokens.id, row.id), notExists(reportedWithinHour)))
     .returning({ id: apiTokens.id });
   if (claimed.length === 0) return;
   report(new Error("A revoked API token was used"), {
-    context: { surface: "api-token", tokenId: row.id, userId: row.userId },
+    context: reportContext(row),
     tags: {},
     fingerprint: ["api-token-revoked", row.id],
   });
+}
+
+/**
+ * Step 6 as the gate hands it on: a claim or send that fails is reported
+ * and rejects nothing (laws 5 and 7), since the refusal is already given.
+ */
+async function reportedRevokedUse(deps: GateDeps, row: TokenRow) {
+  try {
+    await reportRevokedUse(deps, row);
+  } catch (error) {
+    deps.report(error, {
+      context: reportContext(row),
+      tags: {},
+    });
+  }
 }
 
 /**
@@ -260,11 +293,9 @@ export async function tokenHolder(
   const decided = decision(row, now);
   if (decided.held) return decided;
   const { refusal } = decided;
-  if (refusal === "TOKEN_REVOKED" || refusal === "TOKEN_EXPIRED") {
-    memory.remember(hash, refusal, now);
-  }
+  if (refusal !== "ACCOUNT_UNAVAILABLE") memory.remember(hash, refusal, now);
   if (row !== undefined && row.revokedAt !== null) {
-    deps.keepAlive(reportRevokedUse(deps, row));
+    deps.keepAlive(reportedRevokedUse(deps, row));
   }
   return refused(refusal);
 }
