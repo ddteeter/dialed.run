@@ -39,10 +39,15 @@
  * parses it next. A held file names the one file it parses, which the
  * repo or the build holds: the file exists, some file in `src`, `e2e` or
  * `scripts` imports it or reads it by its literal path, and the schema
- * the row names is not exported and is parsed at one site at most. That
- * the file is what reaches that site is the row's to say; this file reads
- * the rest. A row covers every leaf at or under its key, and a row that
- * covers nothing fails, so a reason cannot outlive its site.
+ * the row names is not exported and is parsed at one site at most. This
+ * file reads those. The rest is the row's to say: that the file is what
+ * reaches that site, and that a schema parsed at none sits only inside
+ * another held schema of its file. A held schema is reached through an
+ * exported wrapper that takes an argument, so the row's claim covers
+ * every caller of that wrapper, and its reason names the wrapper: whoever
+ * adds a caller reads the row. A row covers every leaf at or under its
+ * key, and a row that covers nothing fails, so a reason cannot outlive
+ * its site.
  *
  * Every schema is in reach: a route and a `functions.ts` may hold no
  * `z.` (`server-functions-are-glue`), so whatever a validator or a
@@ -665,7 +670,7 @@ const ALLOWED: Readonly<Record<string, Allowance>> = {
   },
   "src/lib/query-report.ts queryBaselineSchema.routes": {
     heldFile: "e2e/query-baseline.json",
-    why: "a file the repo commits, written by a whole-suite run with QUERY_RECORD=1 and read by the e2e teardown",
+    why: "parsed only through `parseQueryBaseline`, which the e2e teardown calls with the file the repo commits (a whole-suite run with QUERY_RECORD=1 writes it)",
   },
   "src/lib/sql/outbox.ts emailFields.email": {
     passThrough:
@@ -673,11 +678,11 @@ const ALLOWED: Readonly<Record<string, Allowance>> = {
   },
   "src/modules/account/terms/open-source.ts listSchema": {
     heldFile: "src/modules/account/open-source-list.json",
-    why: "bundled as a string at build; `scripts/open-source-list.ts` writes it from the bundles' licence reports",
+    why: "parsed only through `openSourceList`, which `openSourcePage` calls with the list bundled as a string at build; `scripts/open-source-list.ts` writes it",
   },
   "src/modules/account/terms/open-source.ts pieceSchema": {
     heldFile: "src/modules/account/open-source-list.json",
-    why: "each piece of the bundled list, which `scripts/open-source-list.ts` writes at every build",
+    why: "sits only inside `listSchema`, parsed only through `openSourceList` over the bundled list `scripts/open-source-list.ts` writes",
   },
   "src/modules/email/inputs.ts linkSearchInput.search": {
     passThrough:
@@ -689,11 +694,11 @@ const ALLOWED: Readonly<Record<string, Allowance>> = {
   },
   "src/modules/ops/public-web/og/card-assets.ts cardFacesSchema": {
     heldFile: "src/modules/ops/public-web/og/card-faces.json",
-    why: "imported by `render.ts` and bundled at build; `scripts/card-fonts.ts` writes it",
+    why: "parsed only through `cardFaces`, which `render.ts` calls with the table it imports at build; `scripts/card-fonts.ts` writes it",
   },
   "src/modules/ops/public-web/og/card-assets.ts sliceSchema": {
     heldFile: "src/modules/ops/public-web/og/card-faces.json",
-    why: "each slice of the bundled face table, which `scripts/card-fonts.ts` writes",
+    why: "sits only inside `cardFacesSchema`, parsed only through `cardFaces` over the bundled table `scripts/card-fonts.ts` writes",
   },
 };
 
