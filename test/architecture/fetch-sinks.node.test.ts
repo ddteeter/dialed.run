@@ -24,7 +24,7 @@
  * In the `node` project because it reads the source tree from disk and
  * asks ESLint for its config.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { ESLint, Linter, type Rule, type Scope } from "eslint";
@@ -294,7 +294,7 @@ function spends(file: string): string[] {
 }
 
 function callsOf(row: FetchRow): readonly SinkCall[] {
-  return row.kind === "sink" ? (row.calls ?? []) : [];
+  return row.calls ?? [];
 }
 
 function isCounted(
@@ -330,10 +330,7 @@ describe("the fetch registry", () => {
       .map(([file]) => file);
     expect(calling).toContain("src/modules/enrichment/firecrawl.ts");
     expect(calling.toSorted(byName)).toStrictEqual(
-      rows
-        .filter(([, row]) => row.kind === "sink")
-        .map(([file]) => file)
-        .toSorted(byName),
+      rows.map(([file]) => file).toSorted(byName),
     );
   });
 
@@ -351,11 +348,6 @@ describe("the fetch registry", () => {
 
   it.each(rows)("finds %s as its row describes it", (file, row) => {
     const source = withoutComments(read(file));
-    if (row.kind === "passes on") {
-      expect(existsSync(row.to)).toBe(true);
-      expect(doesImport(source, row.to)).toBe(true);
-      return;
-    }
     expect(source).toContain(`AbortSignal.timeout(${row.timeout})`);
     const hostSource = read(row.hostsIn ?? file);
     const hosts = row.hosts === "any public host" ? [] : row.hosts;
@@ -411,16 +403,11 @@ describe("the fetch registry", () => {
     },
   );
 
-  it("names the calls of every sink but the pinned few", () => {
-    // Only shrinks: a row leaves this list when its calls are named.
+  it("names the calls of every sink", () => {
     const unnamed = rows
-      .filter(([, row]) => row.kind === "sink" && row.calls === undefined)
+      .filter(([, row]) => row.calls === undefined)
       .map(([file]) => file);
-    expect(unnamed.toSorted(byName)).toStrictEqual([
-      "src/modules/enrichment/fetch-page.ts",
-      "src/modules/enrichment/firecrawl.ts",
-      "src/modules/enrichment/model/chat-completions.ts",
-    ]);
+    expect(unnamed).toStrictEqual([]);
   });
 
   it("lists only libraries the app depends on", () => {

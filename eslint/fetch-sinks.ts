@@ -10,7 +10,7 @@ The files allowed to use the global `fetch`: what `eslint.config.js` exempts.
 */
 export function globalFetchFiles(): string[] {
   return Object.entries(fetchSinks)
-    .filter(([, row]) => row.kind === "passes on" || row.fetch === "global")
+    .filter(([, row]) => row.fetch === "global")
     .map(([path]) => path);
 }
 

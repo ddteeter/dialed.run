@@ -78,20 +78,12 @@ interface FetchSink {
   readonly fetch: "global" | "handed in";
   /**
    * The functions in the file that reach out, by who pays for them.
-   * Absent only on the rows the registry's test pins as not yet named.
+   * The registry's test holds every row to naming them.
    */
   readonly calls?: readonly SinkCall[];
 }
 
-/**
-A file that hands the global `fetch` to a sink without calling it.
-*/
-interface FetchPassThrough {
-  readonly kind: "passes on";
-  readonly to: string;
-}
-
-export type FetchRow = FetchSink | FetchPassThrough;
+export type FetchRow = FetchSink;
 
 export const fetchSinks = {
   "src/modules/account/handles/handle-screen.ts": {
@@ -122,16 +114,13 @@ export const fetchSinks = {
       },
     ],
   },
-  "src/modules/enrichment/consume.ts": {
-    kind: "passes on",
-    to: "src/modules/enrichment/fetch-page.ts",
-  },
   "src/modules/enrichment/fetch-page.ts": {
     kind: "sink",
     hosts: "any public host",
     timeout: "TIMEOUT_MS",
     parsed: { by: "src/modules/enrichment/consume.ts" },
     fetch: "global",
+    calls: [{ names: ["fetchProductPage"], counted: "page-fetch" }],
   },
   "src/modules/enrichment/firecrawl.ts": {
     kind: "sink",
@@ -139,10 +128,7 @@ export const fetchSinks = {
     timeout: "PROXY_TIMEOUT_MS",
     parsed: "here",
     fetch: "handed in",
-  },
-  "src/modules/enrichment/link-reads/consume.ts": {
-    kind: "passes on",
-    to: "src/modules/enrichment/fetch-page.ts",
+    calls: [{ names: ["scrapeThroughProxy"], counted: "proxy-call" }],
   },
   "src/modules/enrichment/model/chat-completions.ts": {
     kind: "sink",
@@ -150,6 +136,7 @@ export const fetchSinks = {
     timeout: "options.timeoutMs ?? TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
+    calls: [{ names: ["createChatCompletionsModel"], counted: "model-call" }],
   },
   "src/modules/ops/edge/turnstile.ts": {
     kind: "sink",
