@@ -18,7 +18,7 @@ import {
   ADDRESS_CLOSED_CODE,
   INVITE_COPY,
   REGION_BLOCKED_CODE,
-  REGION_BLOCKED_COPY,
+  regionBlockedCopy,
   TURNSTILE_REFUSED,
   mintInviteCode,
 } from "../../src/lib/contracts/access";
@@ -829,7 +829,7 @@ describe("the region gate", () => {
       expect(response.status).toBe(403);
       expect(await refusal(response)).toStrictEqual({
         code: REGION_BLOCKED_CODE,
-        message: REGION_BLOCKED_COPY,
+        message: regionBlockedCopy(),
       });
       expect(attempts).toStrictEqual([]);
       expect(await accountFor(email)).toBeUndefined();

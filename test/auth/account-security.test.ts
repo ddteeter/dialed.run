@@ -18,7 +18,7 @@ import {
 } from "../../src/modules/auth/password-check";
 import { PASSWORD_ATTEMPTS_PER_WINDOW } from "../../src/lib/contracts";
 import {
-  SIGN_IN_LIMITED_CODE,
+  signInLimitedCode,
   SIGN_IN_TRIES,
   SIGN_IN_WINDOW_S,
 } from "../../src/lib/contracts/access";
@@ -450,7 +450,7 @@ describe("email sign-in's tries per typed address", () => {
     const body = z
       .object({ code: z.string(), until: z.number() })
       .parse(await limited.json());
-    expect(body.code).toBe(SIGN_IN_LIMITED_CODE);
+    expect(body.code).toBe(signInLimitedCode());
     expect(body.until).toBeGreaterThanOrEqual(before + SIGN_IN_WINDOW_S - 5);
     expect(body.until).toBeLessThanOrEqual(nowSeconds() + SIGN_IN_WINDOW_S);
     const sessions = await db
@@ -480,7 +480,7 @@ describe("email sign-in's tries per typed address", () => {
     }
     const limited = await tryPassword(auth, nobody, wrong);
     expect(limited.status).toBe(429);
-    expect(await limited.json()).toMatchObject({ code: SIGN_IN_LIMITED_CODE });
+    expect(await limited.json()).toMatchObject({ code: signInLimitedCode() });
   });
 
   it("starts again from none after a sign-in that works", async () => {

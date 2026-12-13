@@ -40,10 +40,10 @@ import {
   ACCESS_CODES,
   ACCESS_HEADERS,
   ADDRESS_CLOSED_CODE,
-  ADDRESS_CLOSED_COPY,
+  addressClosedCopy,
   INVITE_COPY,
   REGION_BLOCKED_CODE,
-  REGION_BLOCKED_COPY,
+  regionBlockedCopy,
   TURNSTILE_REFUSED,
   inviteCodeField,
   isFromBlockedRegion,
@@ -207,7 +207,7 @@ function refuseAge(): never {
 function refuseRegion(): never {
   throw new APIError("FORBIDDEN", {
     code: REGION_BLOCKED_CODE,
-    message: REGION_BLOCKED_COPY,
+    message: regionBlockedCopy(),
   });
 }
 
@@ -221,7 +221,7 @@ function refuseRegion(): never {
 function refuseClosedAddress(): never {
   throw new APIError("FORBIDDEN", {
     code: ADDRESS_CLOSED_CODE,
-    message: ADDRESS_CLOSED_COPY,
+    message: addressClosedCopy(),
   });
 }
 

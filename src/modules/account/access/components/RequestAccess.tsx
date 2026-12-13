@@ -6,7 +6,7 @@ import {
   ACCESS_CONFIRM_HOURS,
   ACCESS_NOTE_COUNT_FROM,
   ACCESS_NOTE_MAX,
-  REGION_COPY,
+  regionCopy,
 } from "../../../../lib/contracts/access";
 import { requestAccessSchema } from "../../../../lib/contracts";
 import { TURNSTILE_ACTIONS } from "../../../../lib/turnstile-actions";
@@ -48,7 +48,7 @@ export function OnTheList({
   if (isFromBlockedRegion) {
     return (
       <SignedOutReceipt kicker="On the list" title="You're on the list">
-        <p className="m-0 text-body">{REGION_COPY.waitlist}</p>
+        <p className="m-0 text-body">{regionCopy().waitlist}</p>
       </SignedOutReceipt>
     );
   }

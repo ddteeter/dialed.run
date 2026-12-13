@@ -40,11 +40,18 @@ export const INVITE_PREFIX = "DIAL-";
 const INVITE_GROUP_LENGTH = 4;
 const INVITE_GROUPS = 2;
 
-const INVITE_GROUP = `[${INVITE_ALPHABET}]{${String(INVITE_GROUP_LENGTH)}}`;
-const INVITE_SHAPE = new RegExp(
-  `^${INVITE_PREFIX}${Array.from({ length: INVITE_GROUPS }, () => INVITE_GROUP).join("-")}$`,
-  "u",
-);
+/**
+ * A code's whole shape, built when a code is checked rather than at load
+ * (#1702), so its mutants run only against the tests that check a code.
+ * No flag: the alphabet and the prefix are ASCII, so `u` would change
+ * nothing a code can hold.
+ */
+function inviteShape(): RegExp {
+  const group = `[${INVITE_ALPHABET}]{${String(INVITE_GROUP_LENGTH)}}`;
+  return new RegExp(
+    `^${INVITE_PREFIX}${Array.from({ length: INVITE_GROUPS }, () => group).join("-")}$`,
+  );
+}
 
 /**
  * A code's characters in its groups of four, joined by hyphens.
@@ -88,7 +95,7 @@ export const inviteCodeField = z
   .string()
   .min(1, INVITE_COPY.missing)
   .transform(normalizeInviteCode)
-  .refine((code) => INVITE_SHAPE.test(code), INVITE_COPY.invalid);
+  .refine((code) => inviteShape().test(code), INVITE_COPY.invalid);
 
 /**
  * A fresh code, from `random` (`crypto.getRandomValues` in production, a
@@ -160,7 +167,9 @@ export type BlockedRegion = keyof typeof BLOCKED_US_REGIONS;
 /**
 The listed states' names, as one sentence says them.
 */
-const BLOCKED_NAMES = Object.values(BLOCKED_US_REGIONS).join(" or ");
+function blockedNames(): string {
+  return Object.values(BLOCKED_US_REGIONS).join(" or ");
+}
 
 /**
  * Whether a state code is one of `BLOCKED_US_REGIONS` now — its own key,
@@ -176,15 +185,19 @@ export function isBlockedRegion(code: string): code is BlockedRegion {
  * Google's band alike; `waitlist` is Au5's receipt for a request from a
  * blocked state, which is taken.
  */
-export const REGION_COPY = {
-  signUp: `dialed.run isn't open to new sign-ups from ${BLOCKED_NAMES}. State laws there require ID age checks for every new account, which we don't do.`,
-  waitlist: `Thanks. Sign-up isn't open in ${BLOCKED_NAMES} yet, because state laws there require ID age checks for every new account. We'll email you if that changes.`,
-} as const;
+export function regionCopy(): Readonly<{ signUp: string; waitlist: string }> {
+  return {
+    signUp: `dialed.run isn't open to new sign-ups from ${blockedNames()}. State laws there require ID age checks for every new account, which we don't do.`,
+    waitlist: `Thanks. Sign-up isn't open in ${blockedNames()} yet, because state laws there require ID age checks for every new account. We'll email you if that changes.`,
+  };
+}
 
 /**
 Au2's refusal, as the server's hook and both bands say it.
 */
-export const REGION_BLOCKED_COPY = REGION_COPY.signUp;
+export function regionBlockedCopy(): string {
+  return regionCopy().signUp;
+}
 
 /**
  * Why D7 has no Send invite on a request from a state that is blocked
@@ -208,8 +221,9 @@ export const REGION_BLOCKED_CODE = "REGION_BLOCKED";
  * form says nothing of it — it answers as it answers a registered address.
  */
 export const ADDRESS_CLOSED_CODE = "ADDRESS_CLOSED";
-export const ADDRESS_CLOSED_COPY =
-  "This address can't be used to make an account.";
+export function addressClosedCopy(): string {
+  return "This address can't be used to make an account.";
+}
 
 /**
  * The slice of a Workers request the gate reads: Cloudflare's `cf`, which
@@ -302,7 +316,9 @@ export const SIGN_IN_WINDOW_S = 15 * 60;
  * The refusal a sign-in past the limit carries, with `until`: when the
  * address may try again, in epoch seconds.
  */
-export const SIGN_IN_LIMITED_CODE = "SIGN_IN_LIMITED";
+export function signInLimitedCode(): string {
+  return "SIGN_IN_LIMITED";
+}
 
 /**
  * The log-in band's sentence past the limit (owner, 2026-11-15), on the

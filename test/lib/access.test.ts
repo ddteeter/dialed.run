@@ -9,9 +9,9 @@ import {
   INVITE_COPY,
   INVITE_PREFIX,
   REGION_BLOCKED_CODE,
-  REGION_BLOCKED_COPY,
-  REGION_COPY,
-  SIGN_IN_LIMITED_CODE,
+  regionBlockedCopy,
+  regionCopy,
+  signInLimitedCode,
   SIGN_IN_TRIES,
   SIGN_IN_WINDOW_S,
   TURNSTILE_REFUSED,
@@ -98,7 +98,7 @@ describe("the words", () => {
   it("limit sign-in to the owner's ten tries in fifteen minutes, in the owner's sentence", () => {
     expect(SIGN_IN_TRIES).toBe(10);
     expect(SIGN_IN_WINDOW_S).toBe(900);
-    expect(SIGN_IN_LIMITED_CODE).toBe("SIGN_IN_LIMITED");
+    expect(signInLimitedCode()).toBe("SIGN_IN_LIMITED");
     // 2027-01-15 08:15 UTC, on a device whose clock is UTC.
     expect(signInLimitedMessage(1_800_000_900)).toBe(
       "Too many tries for this address. Try again at 8:15 AM UTC, or reset your password.",
@@ -166,13 +166,13 @@ describe("isFromBlockedRegion", () => {
 
   it("names every blocked state in the copy, from the list", () => {
     expect(Object.keys(BLOCKED_US_REGIONS)).toStrictEqual(["MS", "TN"]);
-    expect(REGION_COPY).toStrictEqual({
+    expect(regionCopy()).toStrictEqual({
       signUp:
         "dialed.run isn't open to new sign-ups from Mississippi or Tennessee. State laws there require ID age checks for every new account, which we don't do.",
       waitlist:
         "Thanks. Sign-up isn't open in Mississippi or Tennessee yet, because state laws there require ID age checks for every new account. We'll email you if that changes.",
     });
-    expect(REGION_BLOCKED_COPY).toBe(REGION_COPY.signUp);
+    expect(regionBlockedCopy()).toBe(regionCopy().signUp);
     expect(REGION_BLOCKED_CODE).toBe("REGION_BLOCKED");
   });
 

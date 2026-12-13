@@ -6,7 +6,7 @@ import {
   ACCOUNT_CLOSED_CODE,
   INVITE_COPY,
   REGION_BLOCKED_CODE,
-  SIGN_IN_LIMITED_CODE,
+  signInLimitedCode,
   signInLimitedMessage,
 } from "../../lib/contracts/access";
 import {
@@ -20,7 +20,7 @@ import {
   AccessRefused,
   AccountClosedRefusal,
   AuthRejected,
-  GOOGLE_REFUSALS,
+  googleRefusals,
   NOT_LOGGED_IN,
   ageRefused,
   regionRefused,
@@ -158,7 +158,7 @@ const limitedBody = z.object({ until: z.number() });
  * Better Auth's own limit, which the band words as before.
  */
 function throwIfLimited(error: ClientError | null | undefined): void {
-  if (error?.code !== SIGN_IN_LIMITED_CODE) return;
+  if (error?.code !== signInLimitedCode()) return;
   const body = limitedBody.safeParse(error);
   if (!body.success) return;
   throw new AccessRefused({
@@ -352,7 +352,7 @@ export async function googleConsentUrl(
  */
 function googleRefusal(error: ClientError): Error {
   if (error.code === ACCESS_CODES.turnstile) return turnstileRefused();
-  const refusal = GOOGLE_REFUSALS.get(error.code);
+  const refusal = googleRefusals().get(error.code);
   return refusal === undefined
     ? new AuthRejected(error.status)
     : new AccessRefused(refusal);

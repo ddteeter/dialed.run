@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import {
   ACCESS_CONFIRM_HOURS,
-  REGION_COPY,
+  regionCopy,
   TURNSTILE_REFUSED,
 } from "../../src/lib/contracts/access";
 import type {
@@ -527,7 +527,7 @@ describe("Au5 · the confirm link's landing", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "You're on the list",
     );
-    expect(receipt).toHaveTextContent(REGION_COPY.waitlist);
+    expect(receipt).toHaveTextContent(regionCopy().waitlist);
     // No way on to an account that would be refused, and no promise of a
     // code by email.
     expect(

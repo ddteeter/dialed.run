@@ -7,8 +7,8 @@ import {
 } from "../../src/lib/browser/session-memo";
 import {
   INVITE_COPY,
-  REGION_BLOCKED_COPY,
-  SIGN_IN_LIMITED_CODE,
+  regionBlockedCopy,
+  signInLimitedCode,
   TURNSTILE_REFUSED,
   signInLimitedMessage,
 } from "../../src/lib/contracts/access";
@@ -145,7 +145,7 @@ describe("signIn", () => {
     const until = 1_800_000_900;
     client.email.mockResolvedValue({
       data: undefined,
-      error: { code: SIGN_IN_LIMITED_CODE, until, status: 429 },
+      error: { code: signInLimitedCode(), until, status: 429 },
     });
     const thrown = await caught(signIn(person));
     expect(thrown).toBeInstanceOf(AccessRefused);
@@ -161,7 +161,7 @@ describe("signIn", () => {
   it("reads a limit refusal with no time as Better Auth's own limit", async () => {
     client.email.mockResolvedValue({
       data: undefined,
-      error: { code: SIGN_IN_LIMITED_CODE, status: 429 },
+      error: { code: signInLimitedCode(), status: 429 },
     });
     const thrown = await caught(signIn(person));
     expect(thrown).toBeInstanceOf(AuthRejected);
@@ -274,7 +274,7 @@ describe("signUp", () => {
     expect(thrown).toBeInstanceOf(AccessRefused);
     expect(thrown).toMatchObject({
       kicker: "Not created",
-      message: REGION_BLOCKED_COPY,
+      message: regionBlockedCopy(),
       retry: false,
     });
   });
@@ -483,7 +483,10 @@ describe("googleConsentUrl", () => {
       "Enter your date of birth above, then continue with Google.",
     ],
     ["AGE_REFUSED", "dialed.run is for runners 18 and over."],
-    ["REGION_BLOCKED", REGION_BLOCKED_COPY],
+    [
+      "REGION_BLOCKED",
+      "dialed.run isn't open to new sign-ups from Mississippi or Tennessee. State laws there require ID age checks for every new account, which we don't do.",
+    ],
   ])(
     "says %s in the band as NOT CREATED, with no retry",
     async (code, message) => {

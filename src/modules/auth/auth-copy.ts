@@ -1,10 +1,10 @@
 import {
   ADDRESS_CLOSED_CODE,
-  ADDRESS_CLOSED_COPY,
+  addressClosedCopy,
   ACCESS_CODES,
   INVITE_COPY,
   REGION_BLOCKED_CODE,
-  REGION_BLOCKED_COPY,
+  regionBlockedCopy,
   TURNSTILE_REFUSED,
 } from "../../lib/contracts/access";
 import { AGE_CODES, AGE_COPY } from "../../lib/contracts/age";
@@ -173,17 +173,15 @@ export function ageRefused(): AccessRefused {
  * band on the form and on Google alike, and no Try again — nothing typed
  * or pressed here fixes where the request came from.
  */
-const REGION_BLOCKED_BAND: AuthBand = {
-  kicker: NOT_CREATED,
-  message: REGION_BLOCKED_COPY,
-  retry: false,
-};
+function regionBlockedBand(): AuthBand {
+  return { kicker: NOT_CREATED, message: regionBlockedCopy(), retry: false };
+}
 
 /**
 The blocked state's refusal, as a band says it.
 */
 export function regionRefused(): AccessRefused {
-  return new AccessRefused(REGION_BLOCKED_BAND);
+  return new AccessRefused(regionBlockedBand());
 }
 
 /**
@@ -193,8 +191,8 @@ export function regionRefused(): AccessRefused {
  * sits under it), and Au1's address with no account (its foot's "New
  * here? Create an account" is the way). None offers Try again.
  */
-export const GOOGLE_REFUSALS: ReadonlyMap<string | undefined, AuthBand> =
-  new Map([
+export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
+  return new Map([
     [
       ACCESS_CODES.missing,
       { kicker: NOT_CREATED, message: AUTH_COPY.googleNoCode, retry: false },
@@ -216,12 +214,12 @@ export const GOOGLE_REFUSALS: ReadonlyMap<string | undefined, AuthBand> =
       },
     ],
     [AGE_CODES.refused, AGE_REFUSED_BAND],
-    [REGION_BLOCKED_CODE, REGION_BLOCKED_BAND],
+    [REGION_BLOCKED_CODE, regionBlockedBand()],
     [
       ADDRESS_CLOSED_CODE,
       {
         kicker: NOT_CREATED,
-        message: ADDRESS_CLOSED_COPY,
+        message: addressClosedCopy(),
         retry: false,
       },
     ],
@@ -246,6 +244,7 @@ export const GOOGLE_REFUSALS: ReadonlyMap<string | undefined, AuthBand> =
       { kicker: AUTH_KICKER, message: AUTH_COPY.googleBusy, retry: false },
     ],
   ]);
+}
 
 /**
 Turnstile's refusal, as a band says it.

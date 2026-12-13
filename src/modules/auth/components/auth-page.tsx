@@ -19,7 +19,7 @@ import type { ControlFailure, FormShell } from "../../../ui";
 import {
   ACCOUNT_CLOSED_COPY,
   IS_INVITE_ONLY,
-  REGION_BLOCKED_COPY,
+  regionBlockedCopy,
 } from "../../../lib/contracts/access";
 import { AGE_LINE } from "../../../lib/contracts/age";
 import {
@@ -284,7 +284,7 @@ export function SignUpClosedHere({
       <div data-part="region-closed" className="flex flex-col gap-4">
         <FailureBand
           kicker={SIGN_UP_CLOSED_HERE}
-          message={REGION_BLOCKED_COPY}
+          message={regionBlockedCopy()}
           state="region-closed"
         />
         <Link
