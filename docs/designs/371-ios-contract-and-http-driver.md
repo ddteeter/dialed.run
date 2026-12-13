@@ -95,7 +95,8 @@ minimatch 3, and the repo-wide override forced 11, which breaks the
 core's glob matching. A nested override under Spectral beside the
 repo-wide one makes npm mark a package both subtrees share invalid, so
 the override is scoped instead to the one package that still needs 11
-(Stryker), and the core gets its own 3.x.
+(Stryker), and the core gets its own 3.x
+(owner, 2026-12-13: Spectral is maintained, and 3.1.5 is a patched 3.x).
 
 **B3. The HTTP driver** (`acceptance/drivers/http/`, hosts in
 `acceptance/hosts/http/`). Its transport is `(Request) => Promise<Response>`:
@@ -121,7 +122,8 @@ gate become specs (a signed-out caller and a revoked token are refused).
   `knip.json` only if the assembler needs an entry.
 - `package.json`: the `openapi` script (B1); two dev dependencies, one
   refused install script, and the `minimatch` override scoped to the
-  packages that need it (B5), which needs the `owner-approved` label.
+  packages that need it (B5, owner, 2026-12-13), which needs the
+  `owner-approved` label.
   The dependencies join the open-source
   page's "Built with" list, so `open-source-list.json` is regenerated.
 
