@@ -66,6 +66,7 @@ import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { guarded } from "../../../lib/sql/batch-guard";
 import { emailDebt } from "../../email";
 import { notificationInsert } from "../../notifications";
 import { keyRow, keyedTarget } from "../../ops/create-keys";
@@ -385,6 +386,7 @@ async function takeDownPlanOf(
         keepsBytes: false,
         // Where in the batch does not matter: a refusal fails all of it.
         statements: () => [
+          ...stillThere(db, input),
           ...deletions(db, input, target),
           ...hold.whileNotKept,
         ],
@@ -394,6 +396,29 @@ async function takeDownPlanOf(
       return { keepsBytes: true, statements: hold.statements };
     }
   }
+}
+
+/**
+ * A write that changes nothing, guarded: the subject's row as the batch
+ * runs, ahead of its delete. One taken since the plan's read (by a second
+ * Remove that read it too) fails the batch, which records nothing, and
+ * the press answers `already_removed`.
+ */
+function stillThere(
+  db: Db,
+  input: Pick<ModerateInput, "subjectType" | "subjectId">,
+) {
+  const touch =
+    input.subjectType === "photo"
+      ? db
+          .update(entryPhotos)
+          .set({ id: sql`${entryPhotos.id}` })
+          .where(eq(entryPhotos.id, input.subjectId))
+      : db
+          .update(outfitEntries)
+          .set({ id: sql`${outfitEntries.id}` })
+          .where(eq(outfitEntries.id, input.subjectId));
+  return guarded(db, touch, "subject-there");
 }
 
 /**

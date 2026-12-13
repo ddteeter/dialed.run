@@ -94,7 +94,7 @@ views {
     opt 'Take it down' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
       operator -> cf.app.feed.decideRemoval 'presses Take it down'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, stillThere, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
       cf.app.feed.decideRemoval -> cf.coreDb 'deletes the subject, keeps its fingerprint, tells its author and owes its bytes, in one batch' {
         notes '''
           **Guard: held to the request.** The batch fails, and takes nothing down, unless the request is still pending as it lands. The Desk is told it was already decided.
@@ -104,6 +104,8 @@ views {
           If a live copyright hold keeps the subject, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
 
           **Guard: no live hold as the batch runs.** The delete carries a statement that fails the batch if a hold keeping the subject opened since the read. Then nothing lands, and the take-down is planned again and recorded as held.
+
+          **Guard: the subject is still there as the batch runs.** A second take-down that read it at the same time lands nothing, and answers that it was already removed.
 
           **Guard: one record a held subject.** The record lands only while no other take-down has recorded the subject. Two decisions planned together write one: the second batch writes nothing, and the Desk is told it was already removed.
         '''

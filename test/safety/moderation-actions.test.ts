@@ -7,6 +7,7 @@ import {
   shownRowOf,
 } from "./helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { deletionLinksOf } from "../../src/modules/account/data/deletion-link";
 import { maskedAddress } from "../../src/modules/email";
 
@@ -544,6 +545,35 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     expect(await noticesFor(author)).toHaveLength(1);
     expect(await owedEmails()).toHaveLength(1);
   });
+
+  it.each([
+    ["a photo", "photo"],
+    ["a kit", "entry"],
+  ] as const)(
+    "records one Remove of %s that two read together, and answers the other already removed",
+    async (_name, subjectType) => {
+      const { author, entryId, photoId } = await postedPhoto();
+      const remove = {
+        action: "remove",
+        subjectType,
+        subjectId: subjectType === "photo" ? photoId : entryId,
+        reason: "spam",
+      } as const;
+      beforeNextWriteBatch(async () => {
+        expect(
+          await moderateContent(core(), { ...remove, actorId: "first" }, quiet),
+        ).toBe("removed");
+      });
+
+      expect(
+        await moderateContent(core(), { ...remove, actorId: "second" }, quiet),
+      ).toBe("already_removed");
+
+      expect(await auditFor(remove.subjectId)).toHaveLength(1);
+      expect(await noticesFor(author)).toHaveLength(1);
+      expect(await owedEmails()).toHaveLength(1);
+    },
+  );
 });
 
 /**
