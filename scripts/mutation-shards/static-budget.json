@@ -15,7 +15,6 @@
     "src/lib/contracts/products.ts": 23,
     "src/lib/contracts/profanity.ts": 28,
     "src/lib/contracts/thermal.ts": 80,
-    "src/lib/nav-types.ts": 84,
     "src/lib/query-report.ts": 29,
     "src/lib/sql/d1-session.ts": 28,
     "src/lib/sql/outbox.ts": 50,
