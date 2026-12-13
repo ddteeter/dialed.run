@@ -13,11 +13,15 @@
  * (`feed/public-web`'s own rule). Each is an `EXISTS` seeking
  * `entry_items_item`; the scope's filter is SQL, before `LIMIT`.
  *
- * The closet itself is read by its owner's index and sorted by id, so
- * each page reads the whole closet once: a closet is pieces a runner
- * owns, hundreds at most, and no index orders one by id.
+ * The page's ids are chosen first, in a subquery: the closet read by its
+ * owner's index, the scope's filter, sorted by id and limited. Only those
+ * rows are then read whole and given their indicators, so a page costs
+ * the closet once plus its own rows, not three `EXISTS` a piece owned.
+ * A closet is pieces a runner owns, hundreds at most, and no index orders
+ * one by id.
  */
 import { and, desc, eq, exists, lte, sql, type SQL } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import {
   outfitEntries,
@@ -49,8 +53,8 @@ type Db = ReturnType<typeof coreDb>;
  * it the planner may start from the site-wide index of shared kits and
  * probe each for the piece.
  */
-function onKitWhere(db: Db, rule: SQL | undefined) {
-  const thePiece = eq(outfitEntryItems.itemId, wardrobeItems.id);
+function onKitWhere(db: Db, piece: SQLiteColumn, rule: SQL | undefined) {
+  const thePiece = eq(outfitEntryItems.itemId, piece);
   const itsKit = eq(outfitEntries.id, outfitEntryItems.entryId);
   const kits = db
     .select({ one: sql`1` })
@@ -72,6 +76,43 @@ function asFlag(condition: SQL) {
 }
 
 /**
+ * The piece's own columns, read from the closet in the page's subquery
+ * and from the page outside it.
+ */
+type PieceColumn =
+  "id" | "name" | "brand" | "category" | "type" | "retiredAt" | "createdAt";
+
+function pieceColumns<Source extends Readonly<Record<PieceColumn, unknown>>>(
+  source: Source,
+): Pick<Source, PieceColumn> {
+  const { id, name, brand, category, type, retiredAt, createdAt } = source;
+  return { id, name, brand, category, type, retiredAt, createdAt };
+}
+
+/**
+ * The page: the holder's pieces that `where` and their scope admit,
+ * newest first, at most `limit`, with the columns the answer reads. A
+ * subquery, so the indicators are computed for the page alone.
+ */
+function pageOf(db: Db, holder: TokenHolder, where: SQL, limit: number) {
+  const { userId, scope } = holder;
+  const inScope =
+    scope === "everything"
+      ? undefined
+      : onKitWhere(db, wardrobeItems.id, publiclyVisibleEntry());
+  return db
+    .select({
+      ...pieceColumns(wardrobeItems),
+      productId: wardrobeItems.productId,
+    })
+    .from(wardrobeItems)
+    .where(and(eq(wardrobeItems.userId, userId), where, inScope))
+    .orderBy(desc(wardrobeItems.id))
+    .limit(limit)
+    .as("page");
+}
+
+/**
  * The read of the holder's pieces that `where` admits, newest first, at
  * most `limit`, each with its indicators. Built apart from its run so a
  * test can read its query plan.
@@ -82,35 +123,25 @@ export function piecesSelect(
   where: SQL,
   limit: number,
 ) {
-  const { userId, scope } = holder;
-  const theRunner = eq(userProfiles.userId, userId);
+  const theRunner = eq(userProfiles.userId, holder.userId);
   const profile = db
     .select({ one: sql`1` })
     .from(userProfiles)
     .where(and(theRunner, publicClosetShown()));
-  const onSharedRun = onKitWhere(db, sharedOnly());
-  const onPublicRun = onKitWhere(db, worldVisibleEntry());
-  const inScope =
-    scope === "everything" ? undefined : onKitWhere(db, publiclyVisibleEntry());
+  const page = pageOf(db, holder, where, limit);
+  const onSharedRun = onKitWhere(db, page.id, sharedOnly());
+  const onPublicRun = onKitWhere(db, page.id, worldVisibleEntry());
   return db
     .select({
-      id: wardrobeItems.id,
-      name: wardrobeItems.name,
-      brand: wardrobeItems.brand,
+      ...pieceColumns(page),
       model: products.name,
-      category: wardrobeItems.category,
-      type: wardrobeItems.type,
-      retiredAt: wardrobeItems.retiredAt,
-      createdAt: wardrobeItems.createdAt,
       onSharedRun: asFlag(onSharedRun),
       onPublicRun: asFlag(onPublicRun),
       closetPublic: asFlag(exists(profile)),
     })
-    .from(wardrobeItems)
-    .leftJoin(products, eq(products.id, wardrobeItems.productId))
-    .where(and(eq(wardrobeItems.userId, userId), where, inScope))
-    .orderBy(desc(wardrobeItems.id))
-    .limit(limit);
+    .from(page)
+    .leftJoin(products, eq(products.id, page.productId))
+    .orderBy(desc(page.id));
 }
 
 async function pieceRows(holder: TokenHolder, where: SQL, limit: number) {
