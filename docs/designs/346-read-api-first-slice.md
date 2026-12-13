@@ -82,11 +82,10 @@ they differ):
   imported runs are included for the owner's own account, with Garmin
   credited on each run (D-149). Wider Garmin availability is gated
   separately and is not part of this lane.
-- **Creating a token** needs a confirmed address (`verified`), an account
-  with a password, and that password as its proof. An account that signs
-  in only with Google can't make a token for now (owner, 2026-12-11); a
-  later PR lets it make one through a one-use emailed link, as the
-  deletion link does. The password change, reset and
+- **Creating a token** needs a confirmed address (`verified`) and a
+  proof: an account with a password gives that password; an account that
+  signs in only with Google gives a one-use link emailed to its address,
+  which works within the hour (owner, 2026-12-13). The password change, reset and
   sign-out-everywhere screens list the runner's live tokens with a revoke
   link; they don't revoke them.
 - **Token format:** tokens are signed with a new Worker secret, so a
@@ -324,17 +323,35 @@ only `require-user.ts` calls `gatesFor`
   is the whole check. Settings, the email and `tokens.csv` print that
   instant (the CSV in ISO 8601 UTC).
 - **Create** (`createApiTokenFn`; input: `name`, `scope` (default
-  `everything`), `expiresOn` (optional), `currentPassword` (optional) and
-  `idempotencyKey`):
+  `everything`), `expiresOn` (optional), `currentPassword` or `link`
+  (optional, never both) and `idempotencyKey`):
   - **Gate:** `verifiedUserId` (D-113: the address is where the token's
     only notice goes, and "This wasn't me" is the way back).
-  - **A password first:** an account with no `credential` row is refused
-    `needs-password` before anything else is asked (owner, 2026-12-11).
-  - **Proof, as Delete account takes it:** the current password, through
-    `checkOwnPassword` and its per-runner try count. It refuses
-    `wrong-password` or `password-limited`. The decision is
-    `provedPress` in `account/data/proof.ts`, which both callers read;
-    Delete account's path for an account with no password is unchanged.
+  - **The proof, by the account's kind** (`pressOf` in
+    `auth/api-tokens/create.ts`). An account with a `credential` row
+    gives its current password, through `checkOwnPassword` and its
+    per-runner try count; it refuses `wrong-password` or
+    `password-limited`, and a link sent by such an account answers
+    `link-run-out`. The decision is `provedPress` in
+    `account/data/proof.ts`, which Delete account reads too; Create
+    passes `isPasswordRequired`, and Delete account's path for an account
+    with no password is unchanged. An account with none gives the
+    emailed link (below): with no link it answers `needs-password`, and a
+    link that is spent, run out, another runner's or not one answers
+    `link-run-out`. A replay of the key answers first, so a retry after
+    the link is spent still gets its token.
+  - **The emailed link** (`auth/api-tokens/link.ts`, owner, 2026-12-13).
+    "Email me a link" (`sendTokenLinkFn`, `verified`) claims an
+    `email_verifications` row of purpose `token` (a TS enum value, no
+    migration) for `TOKEN_LINK_TTL_S`, one hour, held in the claim's SQL to
+    an account with no password and no live link; counts it under the
+    address's link sends (the `verify` kind's 5 an hour, "That's 5 links
+    this hour."); and sends `api_token_link` to the account's own address
+    at once, not through the outbox, since it carries a live link. A
+    failed send withdraws the claim. The link opens
+    `/account/tokens?link=…`; the page reads it with `tokenLinkQuery` on
+    that section alone, and a live one opens Create with no password
+    field.
   - **One guarded batch** claims law 8b's key in `idempotency_keys` under
     a new kind, `api_token` (a TS enum value, no migration), counts the
     create under a new per-runner limit, `api-token-runner` (10 a day, in
@@ -342,7 +359,9 @@ only `require-user.ts` calls `gatesFor`
     inserts the token only while the runner has fewer than 10 unrevoked
     tokens and the day's count allows it (both conditions in the insert's
     SQL, `guarded()`), and owes the `api_token_created` email in the outbox
-    (D-104, law 8c). The key, the cap and the day's count carry distinct
+    (D-104, law 8c). A link's proof adds its spend, guarded, after the
+    key, with the link's expiry in its WHERE, so a cap or day refusal
+    rolls it back. The key, the cap and the day's count carry distinct
     guard labels, so a replay, a full list and the day's limit each answer
     as themselves. The limit is on creating, never on the email: every
     token that exists had its email owed.
@@ -387,10 +406,12 @@ only `require-user.ts` calls `gatesFor`
   reached from a row on Account. `ApiTokens.tsx` draws Round 30's 6a–6e
   plus the scope choice (Everything, the default; Shared and public only),
   the expiry field and the password, on marked placeholders where the
-  boards give no words. For an account with no password, Create gives way
-  to the owner's line (2026-12-11): "Accounts that sign in with Google
-  can’t make a token yet. We’re working on it." Behind on the terms the list shows, Revoke works,
-  and Create shows round 30 #4a's hint.
+  boards give no words. For an account with no password and no live link,
+  Create gives way to the owner's ask (2026-12-13): "Accounts that sign
+  in with Google confirm by email. We’ll send a link to {address}. It
+  works once, within the hour." and an "Email me a link" pill; a spent
+  link says so above it. Behind on the terms the list shows, Revoke
+  works, and Create shows round 30 #4a's hint.
 - **Account purge:** `apiTokens` joins `byUserId` in
   `account/purge/purge.ts` and `test/account/purge.test.ts`'s footprint;
   that delete is the table's way out (`tables-leave`).
@@ -761,7 +782,12 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   row; a replay, a full list and the day's limit answer differently; a
   replay returns the row without the value; a create without a fresh
   proof is refused (`wrong-password`, `password-limited`); an account with
-  no password is refused (`needs-password`), however fresh its sign-in; an
+  no password and no link is refused (`needs-password`), however fresh
+  its sign-in; the emailed link (`test/auth/api-token-link.test.ts`) is
+  sent once an hour while live, never to an account with a password,
+  withdrawn on a failed send, spent in the mint's batch, refused when
+  spent, run out, another runner's or forged, and left live by a cap or
+  day refusal; an
   unconfirmed runner's create is refused; the email row is in the mint's
   batch and never holds the value; `api_token_created` renders and sends
   to an unconfirmed recipient; `?revoke=` changes nothing until the
@@ -788,8 +814,10 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   its `deployment-config.ts` entry agree; `/api/health` names it when
   unset.
 - **Architecture rows:** `verification-class` (`apiTokensQuery`,
-  `revokeApiTokenFn`, `createApiTokenFn: "verified"`); `terms-exempt`
-  (`requireUserIdBeforeTerms` gains the first two). The token gate is not
+  `revokeApiTokenFn`, `createApiTokenFn: "verified"`,
+  `sendTokenLinkFn: "verified"`, `tokenLinkQuery: "unconfirmed"`);
+  `terms-exempt` (`requireUserIdBeforeTerms` gains `apiTokensQuery`,
+  `revokeApiTokenFn` and `tokenLinkQuery`). The token gate is not
   a server function, so `terms-exempt` cannot name it; its worker test
   pins that it never asks the terms.
 - **ui:** `ApiTokens.dom.test.tsx` (6a–6e, scope, the cap, expiry, the
