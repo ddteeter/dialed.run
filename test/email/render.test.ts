@@ -1026,11 +1026,11 @@ describe("renderEmail", () => {
       lead: "These keep reading your runs. Revoke any you don’t know.",
       links: [
         {
-          label: "BigLongRun build · Shared and public only · used Oct 2",
+          label: "Read token “BigLongRun build” · Shared and public only · used Oct 2",
           href: `${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ`,
         },
         {
-          label: "Blog · Everything · used never",
+          label: "Read token “Blog” · Everything · used never",
           href: `${ORIGIN}/account/tokens?revoke=a%20b`,
         },
       ],
@@ -1043,7 +1043,7 @@ describe("renderEmail", () => {
       `<p style="font-size:16px;line-height:24px;font-weight:600;margin:24px 0 8px;margin-top:24px;margin-right:0;margin-bottom:8px;margin-left:0">Tokens that still work</p>`,
     );
     expect(made.html).toContain(
-      `<span><a href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ" style="color:#0b0b0e;text-decoration-line:none;text-decoration:underline" target="_blank">BigLongRun build · Shared and public only · used Oct 2</a></span><span><br/><a`,
+      `<span><a href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ" style="color:#0b0b0e;text-decoration-line:none;text-decoration:underline" target="_blank">Read token “BigLongRun build” · Shared and public only · used Oct 2</a></span><span><br/><a`,
     );
     expect(made.text).toContain(
       [

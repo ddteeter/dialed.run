@@ -1207,9 +1207,9 @@ describe("authMail", () => {
       "These keep reading your runs. Revoke any you don’t know.",
     );
     expect(text).toContain(
-      "BigLongRun build · Shared and public only · used Oct 2",
+      "Read token “BigLongRun build” · Shared and public only · used Oct 2",
     );
-    expect(text).toContain("Blog · Everything · used never");
+    expect(text).toContain("Read token “Blog” · Everything · used never");
     expect(text).toContain("Revoke them in Settings › Account › API tokens.");
     expect(mail.sent[0]?.html).toContain(
       `href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ"`,

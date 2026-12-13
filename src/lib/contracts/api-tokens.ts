@@ -140,9 +140,12 @@ export const RECOVERY_WORDS = {
 } as const;
 
 /**
- * A token as a recovery list names it: its name, what it reads, and when
- * it was last used. "BigLongRun build · Shared and public only · used
- * Oct 2", or "· used never".
+ * A token as a recovery list names it (owner, 2026-12-13): fixed words
+ * first, then its name, quoted as `api_token_created` quotes it (a
+ * runner chose it, so a name that reads as an instruction reads as a
+ * name), what it reads, and when it was last used. "Read token
+ * “BigLongRun build” · Shared and public only · used Oct 2", or "· used
+ * never".
  */
 export function recoveryRowWords(
   name: string,
@@ -150,5 +153,5 @@ export function recoveryRowWords(
   usedOn: string | undefined,
 ): string {
   const used = usedOn === undefined ? "used never" : `used ${usedOn}`;
-  return `${name} · ${API_TOKEN_SCOPE_WORDS[scope].label} · ${used}`;
+  return `Read token “${name}” · ${API_TOKEN_SCOPE_WORDS[scope].label} · ${used}`;
 }
