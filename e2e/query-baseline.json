@@ -1,7 +1,7 @@
 {
   "routes": {
     "/": {
-      "count": 16,
+      "count": 15,
       "statements": {
         "p50": 0,
         "max": 14
@@ -406,7 +406,7 @@
       }
     },
     "/desk/review-photo/$": {
-      "count": 6,
+      "count": 7,
       "statements": {
         "p50": 7,
         "max": 7
@@ -776,8 +776,8 @@
         "max": 23
       },
       "rowsRead": {
-        "p50": 39,
-        "max": 39
+        "p50": 37,
+        "max": 37
       }
     },
     "/runs/import/$importId": {
@@ -1006,7 +1006,7 @@
       }
     },
     "serverFn:account/handleGateQuery": {
-      "count": 93,
+      "count": 94,
       "statements": {
         "p50": 5,
         "max": 5
@@ -1276,7 +1276,7 @@
       }
     },
     "serverFn:account/usernameQuery": {
-      "count": 4,
+      "count": 5,
       "statements": {
         "p50": 6,
         "max": 6
@@ -1336,7 +1336,7 @@
       }
     },
     "serverFn:auth/getSession": {
-      "count": 109,
+      "count": 110,
       "statements": {
         "p50": 2,
         "max": 2
@@ -1654,15 +1654,15 @@
       "count": 2,
       "statements": {
         "p50": 6,
-        "max": 6
+        "max": 7
       },
       "roundTrips": {
         "p50": 4,
-        "max": 4
+        "max": 5
       },
       "rowsRead": {
         "p50": 4,
-        "max": 4
+        "max": 6
       }
     },
     "serverFn:enrichment/readProductLinkFn": {
@@ -1781,8 +1781,8 @@
         "max": 21
       },
       "rowsRead": {
-        "p50": 66,
-        "max": 66
+        "p50": 61,
+        "max": 61
       }
     },
     "serverFn:feed/decideReviewAction": {
@@ -2126,8 +2126,8 @@
         "max": 15
       },
       "rowsRead": {
-        "p50": 27,
-        "max": 27
+        "p50": 25,
+        "max": 25
       }
     },
     "serverFn:feed/verdictBandCountsQuery": {
@@ -2176,7 +2176,7 @@
       }
     },
     "serverFn:notifications/bellStateFn": {
-      "count": 94,
+      "count": 95,
       "statements": {
         "p50": 5,
         "max": 5
@@ -2311,7 +2311,7 @@
       }
     },
     "serverFn:onboarding/markPrivacySeenFn": {
-      "count": 9,
+      "count": 10,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2371,7 +2371,7 @@
       }
     },
     "serverFn:onboarding/requiresOnboardingQuery": {
-      "count": 7,
+      "count": 8,
       "statements": {
         "p50": 3,
         "max": 3
@@ -3011,8 +3011,8 @@
         "max": 5
       },
       "rowsRead": {
-        "p50": 12,
-        "max": 12
+        "p50": 13,
+        "max": 13
       }
     },
     "serverFn:safety/deskRunnersQuery": {
