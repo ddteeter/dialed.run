@@ -131,22 +131,34 @@ describe("createOrGetProduct with a gender", () => {
     ]);
   });
 
-  it("throws a refusal that is not the old index's", async () => {
+  it("throws a failure that is not the old index's refusal, though a product of the name stands", async () => {
     const brand = await newBrand();
+    await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      createdBy: newUlid(),
+    });
     const refusal = new Error("D1 is down");
-    const real = db();
-    const failing = new Proxy(real, {
-      get(target, key, receiver): unknown {
-        if (key === "insert") {
-          return () => {
-            throw refusal;
-          };
-        }
-        return Reflect.get(target, key, receiver);
-      },
+    await expect(
+      createOrGetProduct(insertFailing(refusal), {
+        brandId: brand.id,
+        name: "Rover Tee",
+        gender: "men",
+        createdBy: newUlid(),
+      }),
+    ).rejects.toBe(refusal);
+    expect(await logOf(brand.id)).toEqual([]);
+  });
+
+  it("throws the old index's refusal when no product of the name stands", async () => {
+    const brand = await newBrand();
+    const refusal = new Error("Failed query", {
+      cause: new Error(
+        "UNIQUE constraint failed: products.brand_id, products.normalized_name",
+      ),
     });
     await expect(
-      createOrGetProduct(failing, {
+      createOrGetProduct(insertFailing(refusal), {
         brandId: brand.id,
         name: "Rover Tee",
         gender: "men",
@@ -156,6 +168,24 @@ describe("createOrGetProduct with a gender", () => {
     expect(await logOf(brand.id)).toEqual([]);
   });
 });
+
+/**
+The primary, but an insert into products throws `refusal`.
+*/
+function insertFailing(refusal: Error) {
+  const real = db();
+  return new Proxy(real, {
+    get(target, key, receiver): unknown {
+      if (key === "insert") {
+        return (table: Parameters<typeof real.insert>[0]) => {
+          if (table === products) throw refusal;
+          return real.insert(table);
+        };
+      }
+      return Reflect.get(target, key, receiver);
+    },
+  });
+}
 
 describe("resolveProduct's gender (design 369 §4)", () => {
   it("makes the product of the runner's choice", async () => {

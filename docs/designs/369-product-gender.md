@@ -200,7 +200,9 @@ Numbers come at the build's GO (law 11).
   word (`saveGender`). `newRowsFor` and `claimSharedRows` take it, so a
   second cut of a known name counts as a new shared row.
 - **`gender_held`**, while the old index stands: the insert that index
-  refuses falls back to the product already of the name. Its decision id
+  refuses falls back to the product already of the name. Only that
+  index's refusal does: any other failure of the insert is thrown, so
+  after the contract step a failed insert never takes another cut. Its decision id
   is `gender_held:<the save's decision id>`, so a repeated save logs once.
   A save with no decision id gets a fresh one. The path is `save`, and the
   facts hold the name and the gender. The garment keeps the runner's
@@ -210,7 +212,9 @@ Numbers come at the build's GO (law 11).
   none, it shows the typed name's word, which is also what the save
   stores (`chosenGender`). So "None" cannot be kept against a name that
   carries a word. A pasted link's read does not fill the choice; on a
-  match, the product carries the read's gender.
+  match, the product carries the read's gender. A filled draft's garment
+  takes its name's word the same way, so "Add N filled pieces" stores
+  what F's save of that draft would.
 
 **Existing rows (§5).**
 
@@ -220,13 +224,18 @@ Numbers come at the build's GO (law 11).
   keeps none. With the row missing, nothing is filled.
 - **A product with no gender word** gets `men` and keeps its normalized
   name.
-- **A product left** because another holds its new identity is logged once.
-  The decision id is `gender-backfill:<product id>`, with rule
-  `gender_held` and the new path `backfill` (`MATCH_PATHS`). Later runs
-  pass over it, so it and its garments keep no gender until #392 merges
-  the two.
+- **A product left** because another of the brand holds its new
+  normalized name is logged once. The decision id is
+  `gender-backfill:<product id>`, with rule `gender_held` and the new path
+  `backfill` (`MATCH_PATHS`). Each later firing tries it again: a true
+  duplicate stays left until #392 merges the two, and a second cut the
+  old index refused fills once the contract step drops that index.
+- **A garment takes its product's gender once**, in the batch that fills
+  the product. A garment the runner saved since, None included, is never
+  read again, so its choice stands.
 - **It runs as a step of the daily firing's upkeep**, not as an `Upkeep`
-  field, and fills everything in pages of 50 in one run.
+  field, and fills at most two pages of 50 a firing (`FIRING_BOUND`),
+  each read past the last; what is left over is the next day's.
 - **Two sub-modules**, `products/genders` and `closet/genders`, hold the
   two halves. Adding names to either parent door would pass its pin in
   `module-shape.json`.

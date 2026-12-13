@@ -9,14 +9,16 @@ import {
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { normalizeIdentity } from "../../src/lib/normalize";
+import { orSqlNull } from "../../src/lib/sql/sql-null";
 import { backfillGenders } from "../../src/modules/closet/genders";
 import { createItem } from "../../src/modules/closet/service";
 import { GENDER_BACKFILL } from "../../src/modules/products/genders/backfill";
 
 /**
  * The garments' half of the gender backfill (design 369 §5): a garment
- * made before the gender column takes its product's gender once the
- * product has one. A garment saved since keeps what its save stored.
+ * made before the gender column takes its product's gender, once, in the
+ * batch that gives the product one. A garment saved since keeps what its
+ * save stored.
  */
 
 const CUTOFF = 1000;
@@ -36,13 +38,16 @@ beforeEach(async () => {
     });
 });
 
-async function legacyProduct(name: string): Promise<string> {
+async function legacyProduct(
+  name: string,
+  brandId: string = newUlid(),
+): Promise<string> {
   const id = newUlid();
   await db()
     .insert(products)
     .values({
       id,
-      brandId: newUlid(),
+      brandId,
       name,
       normalizedName: normalizeIdentity(name),
       createdBy: "u",
@@ -99,6 +104,30 @@ describe("backfillGenders", () => {
       "none",
       "kids",
     ]);
+  });
+
+  it("fills a garment once: a None saved after its product's fill stays None", async () => {
+    const product = await legacyProduct("Women's Rover Tee");
+    const id = await garment(product, BEFORE);
+    await backfillGenders(db());
+    expect(await gendersOf([id])).toStrictEqual(["women"]);
+    // The runner edits it and leaves Gender at None, which the save
+    // stores as F's does.
+    await db()
+      .update(wardrobeItems)
+      .set({ gender: orSqlNull<"men">(undefined) })
+      .where(eq(wardrobeItems.id, id));
+    await backfillGenders(db());
+    expect(await gendersOf([id])).toStrictEqual(["none"]);
+  });
+
+  it("leaves the garments of a product the backfill leaves", async () => {
+    const brand = newUlid();
+    await legacyProduct("Rover Tee", brand);
+    const left = await legacyProduct("Men's Rover Tee", brand);
+    const id = await garment(left, BEFORE);
+    await backfillGenders(db());
+    expect(await gendersOf([id])).toStrictEqual(["none"]);
   });
 
   it("fills nothing where the migration's row is missing", async () => {

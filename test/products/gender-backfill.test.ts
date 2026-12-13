@@ -13,13 +13,16 @@ import {
   backfillProductGenders,
   genderCutoff,
 } from "../../src/modules/products/genders";
-import { GENDER_BACKFILL } from "../../src/modules/products/genders/backfill";
+import {
+  FIRING_BOUND,
+  GENDER_BACKFILL,
+} from "../../src/modules/products/genders/backfill";
 
 /**
  * The gender backfill (design 369 §5): products made before the gender
  * column get one, from the name's word or `men`; a product whose new
- * identity another holds is left and logged once; a second run changes
- * nothing.
+ * name another holds is left and logged once, and tried again on each
+ * later firing; a firing reads no more than its bound.
  */
 
 const migrations: Record<string, string> = import.meta.glob(
@@ -95,6 +98,13 @@ async function logOf(productId: string) {
     .where(eq(productMatchDecisions.productId, productId));
 }
 
+/**
+No statements beside each fill: the closet's are its own tests'.
+*/
+function nothingAlongside(): readonly never[] {
+  return [];
+}
+
 describe("backfillProductGenders", () => {
   it("is cut off where the expand migration marked the column's arrival", () => {
     const [expand] = Object.values(migrations);
@@ -121,7 +131,7 @@ describe("backfillProductGenders", () => {
       await legacy(brand, "Bislett Pants | Kids'"),
       await legacy(brand, "Harrier"),
     ];
-    await backfillProductGenders(db());
+    await backfillProductGenders(db(), nothingAlongside);
     expect(await rows(ids)).toStrictEqual([
       {
         id: ids[0],
@@ -146,11 +156,27 @@ describe("backfillProductGenders", () => {
 
   it("leaves a product made since the column, which was saved with none", async () => {
     const id = await legacy(newUlid(), "Men's Rover Tee", SINCE);
-    await backfillProductGenders(db());
+    await backfillProductGenders(db(), nothingAlongside);
     expect(await gendersOf([id])).toStrictEqual(["none"]);
     expect(await rows([id])).toMatchObject([
       { normalizedName: normalizeIdentity("Men's Rover Tee") },
     ]);
+  });
+
+  it("asks for each read product's statements with the gender it is filled with", async () => {
+    const brand = newUlid();
+    const women = await legacy(brand, "Women's Rover Tee");
+    const men = await legacy(brand, "Harrier");
+    const asked: [string, string][] = [];
+    await backfillProductGenders(db(), (productId, gender) => {
+      asked.push([productId, gender]);
+      return [];
+    });
+    // Other files' products share the table, so only these two are read.
+    const mine = asked.filter(([id]) => id === women || id === men);
+    expect(mine).toHaveLength(2);
+    expect(mine).toContainEqual([women, "women"]);
+    expect(mine).toContainEqual([men, "men"]);
   });
 
   it("fills nothing where the migration's row is missing", async () => {
@@ -158,7 +184,7 @@ describe("backfillProductGenders", () => {
     await db()
       .delete(cronCheckpoints)
       .where(eq(cronCheckpoints.cronName, GENDER_BACKFILL));
-    await backfillProductGenders(db());
+    await backfillProductGenders(db(), nothingAlongside);
     expect(await gendersOf([id])).toStrictEqual(["none"]);
   });
 
@@ -166,8 +192,8 @@ describe("backfillProductGenders", () => {
     const brand = newUlid();
     const held = await legacy(brand, "Rover Tee");
     const left = await legacy(brand, "Men's Rover Tee");
-    await backfillProductGenders(db());
-    await backfillProductGenders(db());
+    await backfillProductGenders(db(), nothingAlongside);
+    await backfillProductGenders(db(), nothingAlongside);
     expect(await gendersOf([held, left])).toStrictEqual(["men", "none"]);
     expect(await rows([held, left])).toMatchObject([
       { normalizedName: "rover tee" },
@@ -197,7 +223,7 @@ describe("backfillProductGenders", () => {
       await legacy(brand, "Women's Rover Tee"),
       await legacy(brand, "Women's Bislett"),
     );
-    await backfillProductGenders(db());
+    await backfillProductGenders(db(), nothingAlongside);
     expect(await gendersOf(ids)).toStrictEqual([
       "men",
       "men",
@@ -206,14 +232,67 @@ describe("backfillProductGenders", () => {
     ]);
   });
 
-  it("reads page after page until a page is short, past the products it left", async () => {
+  it("reads page after page, past the products it left", async () => {
     const brand = newUlid();
     const ids = [
       await legacy(brand, "Rover Tee"),
       await legacy(brand, "Men's Rover Tee"),
       await legacy(brand, "Kids' Harrier"),
     ];
-    await backfillProductGenders(db(), 1);
+    // One product a page: a read that started over would take the left
+    // one again on every page, and never reach the third.
+    await backfillProductGenders(db(), nothingAlongside, {
+      pageSize: 1,
+      pages: 1000,
+    });
     expect(await gendersOf(ids)).toStrictEqual(["men", "none", "kids"]);
+  });
+
+  it("reads no more pages than a firing's bound", async () => {
+    const brand = newUlid();
+    await db()
+      .insert(products)
+      .values(
+        Array.from({ length: 10 }, (_, at) => ({
+          id: newUlid(),
+          brandId: brand,
+          name: `Harrier ${String(at)}`,
+          normalizedName: `harrier ${String(at)}`,
+          createdBy: "u",
+          createdAt: BEFORE,
+        })),
+      );
+    const asked: string[] = [];
+    await backfillProductGenders(
+      db(),
+      (productId) => {
+        asked.push(productId);
+        return [];
+      },
+      { pageSize: 2, pages: 3 },
+    );
+    expect(asked).toHaveLength(6);
+    expect(new Set(asked).size).toBe(6);
+  });
+
+  it("is bounded to two pages of 50 a firing", () => {
+    expect(FIRING_BOUND).toStrictEqual({ pageSize: 50, pages: 2 });
+  });
+
+  it("tries a left product again on a later firing, and fills it once nothing holds its name", async () => {
+    const brand = newUlid();
+    const holder = await legacy(brand, "Rover Tee");
+    const left = await legacy(brand, "Women's Rover Tee");
+    await backfillProductGenders(db(), nothingAlongside);
+    expect(await gendersOf([holder, left])).toStrictEqual(["men", "none"]);
+    // The name no longer held, as once the old identity index is gone.
+    await db()
+      .update(products)
+      .set({ normalizedName: "rover tee classic" })
+      .where(eq(products.id, holder));
+    await backfillProductGenders(db(), nothingAlongside);
+    expect(await gendersOf([holder, left])).toStrictEqual(["men", "women"]);
+    expect(await rows([left])).toMatchObject([{ normalizedName: "rover tee" }]);
+    expect(await logOf(left)).toHaveLength(1);
   });
 });

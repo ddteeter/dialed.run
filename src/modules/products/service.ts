@@ -10,6 +10,7 @@ import {
   and,
   desc,
   eq,
+  getTableName,
   gte,
   inArray,
   lt,
@@ -285,10 +286,9 @@ export async function createOrGetProduct(
 
 /**
  * A refused insert, while the old identity index stands (design 369 §6):
- * when the brand has a product of the name, of another cut, the refusal
- * was the old index's, and the save takes that product, logged
- * `gender_held`; its id is the answer. Otherwise the failure is not that
- * one, and is thrown.
+ * when the refusal is that index's, the brand has a product of the name,
+ * of another cut, and the save takes that product, logged `gender_held`;
+ * its id is the answer. Any other failure is thrown.
  */
 async function heldForGender(
   db: PrimaryCoreDb,
@@ -296,6 +296,7 @@ async function heldForGender(
   input: CreateProductInput,
   error: unknown,
 ): Promise<string> {
+  if (!isOldIdentityRefusal(error)) throw error;
   const [held] = await db
     .select({ id: products.id })
     .from(products)
@@ -320,6 +321,26 @@ async function heldForGender(
     // A repeated save's fallback is logged already.
     .onConflictDoNothing();
   return held.id;
+}
+
+/**
+ * D1's answer to an insert the old identity index (`products_brand_name`)
+ * refused, anywhere in the error's `cause` chain, since drizzle wraps the
+ * database's error in its own. SQLite names the index's columns, read
+ * here from the schema. Only that index: any other failure, a unique one
+ * included, is a fault, and taking a product of another cut for it would
+ * link the wrong one.
+ */
+function isOldIdentityRefusal(error: unknown): boolean {
+  const table = getTableName(products);
+  const columns = [products.brandId, products.normalizedName]
+    .map((column) => `${table}.${column.name}`)
+    .join(", ");
+  const refusal = `UNIQUE constraint failed: ${columns}`;
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if (at.message.includes(refusal)) return true;
+  }
+  return false;
 }
 
 export interface ResolveProductInput {
