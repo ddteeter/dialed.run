@@ -844,7 +844,15 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
       ],
     ],
   },
-  "safety/functions.ts releaseHoldsAction": "claim",
+  "safety/functions.ts releaseHoldsAction": {
+    seen: ["releaseHoldsInput", "since"],
+    stale: [
+      [
+        "test/safety/release.test.ts",
+        "leaves a hold opened after the page was read, and does not count it",
+      ],
+    ],
+  },
   "safety/functions.ts banUserAction": {
     seen: ["banUserInput", "seenAt"],
     stale: [
