@@ -5,8 +5,10 @@ import { textUpTo } from "./sized";
 
 const NOT_A_ULID = "not a ULID";
 
+// No anchors: the text is at most 26 characters, so 26 of them is all of
+// it, and an anchor would change nothing.
 export const ulidSchema = textUpTo(26, NOT_A_ULID)
-  .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, NOT_A_ULID)
+  .regex(/[0-9A-HJKMNP-TV-Z]{26}/, NOT_A_ULID)
   .brand<"Ulid">();
 
 /**

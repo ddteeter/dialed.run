@@ -161,4 +161,5 @@ export function digitDistances(digit: string): string {
  * digits. The copy search spells one into SQL digit by digit, so it reads
  * them back through this.
  */
-export const fingerprintSchema = textUpTo(16).regex(/^[0-9a-f]{16}$/);
+// No anchors: the text is at most 16 characters, so 16 digits is all of it.
+export const fingerprintSchema = textUpTo(16).regex(/[0-9a-f]{16}/);
