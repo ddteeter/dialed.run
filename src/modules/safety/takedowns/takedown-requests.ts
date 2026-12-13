@@ -668,7 +668,9 @@ async function visitorCount(
  * count, or, where this deployment does not limit, the reason none was
  * made. The receipts are counted by `requesterKey`, so every address
  * that reaches one inbox shares one allowance. Counting is the write that
- * spends a send.
+ * spends a send. It lands before the filing's batch, as the visitor's
+ * count does, and a limit counts attempts: a filing whose batch fails has
+ * spent its count.
  */
 async function requestCount(
   db: Db,

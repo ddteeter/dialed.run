@@ -2720,6 +2720,29 @@ describe("what a request reads back, and its receipt's words", () => {
     ]);
   });
 
+  it("alerts every operator once when one confirm is pressed twice in the same second", async () => {
+    const { request } = await pastTheCap();
+    const token = await confirmTokenFor(request.id);
+    const effects = { oweWhere: oweInCoreWhere, purge: noPurge };
+
+    // Both presses read the row unconfirmed and claim the same moment, so
+    // the losing batch's alerts match the winner's claim; the alert's key
+    // keeps it owed once. If the drain sends the first between the two
+    // batches, the second is owed again: watch item #1865.
+    await Promise.all([
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+    ]);
+
+    const alerts = await owedWhere((email) =>
+      email.dedupeKey.startsWith(`removal_requested:${request.id}:`),
+    );
+    expect(alerts.map((email) => email.dedupeKey)).toStrictEqual([
+      `removal_requested:${request.id}:op-one`,
+      `removal_requested:${request.id}:op-two`,
+    ]);
+  });
+
   it("answers a second confirm from the one read of its token", async () => {
     const { request } = await pastTheCap();
     const token = await confirmTokenFor(request.id);
