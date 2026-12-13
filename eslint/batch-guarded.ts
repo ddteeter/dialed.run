@@ -283,43 +283,55 @@ function statementsOf(node: ts.Node): readonly ts.Statement[] | undefined {
 }
 
 /**
- * The statements after `node` in its block, up to and including the first
- * `return` or `throw`, and which of the two ended it, if one did.
+ * Statements up to and including the first `return` or `throw` among
+ * them, and which of the two it was, if there was one: nothing after it
+ * runs.
  */
-function restOfBlock(node: ts.Node): {
+interface Cut {
   readonly rest: readonly ts.Statement[];
   readonly end: "return" | "throw" | undefined;
-} {
-  const siblings = statementsOf(node.parent) ?? [];
-  const after = siblings.slice(
-    siblings.findIndex((sibling) => sibling === node) + 1,
+}
+
+function cutAtEnd(statements: readonly ts.Statement[]): Cut {
+  const at = statements.findIndex(
+    (statement) =>
+      ts.isReturnStatement(statement) || ts.isThrowStatement(statement),
   );
-  const at = after.findIndex(
-    (sibling) => ts.isReturnStatement(sibling) || ts.isThrowStatement(sibling),
-  );
-  const last = after[at];
-  if (last === undefined) return { rest: after, end: undefined };
+  const last = statements[at];
+  if (last === undefined) return { rest: statements, end: undefined };
   return {
-    rest: after.slice(0, at + 1),
+    rest: statements.slice(0, at + 1),
     end: ts.isReturnStatement(last) ? "return" : "throw",
   };
 }
 
 /**
- * The blocks of a `try` that can still run once its `block` has: a
- * `catch`, since anything in the `try` may throw, and a `finally`, which
- * runs however the `try` is left. From the `catch`, only the `finally`.
- */
-function handlersOf(parent: ts.Node, child: ts.Node): readonly ts.Node[] {
-  if (!ts.isTryStatement(parent)) return [];
-  const handlers =
-    child === parent.tryBlock
-      ? [parent.catchClause, parent.finallyBlock]
-      : [parent.finallyBlock];
-  return handlers.filter(
-    (block): block is ts.CatchClause | ts.Block =>
-      block !== undefined && block !== child,
+The statements after `node` in its block, cut at the first that ends it.
+*/
+function restOfBlock(node: ts.Node): Cut {
+  const siblings = statementsOf(node.parent) ?? [];
+  return cutAtEnd(
+    siblings.slice(siblings.findIndex((sibling) => sibling === node) + 1),
   );
+}
+
+/**
+ * What of a `try` can still run once `child` has: from its block, the
+ * `catch`, since anything in the `try` may throw, as far as the `catch`
+ * itself runs (`caught` says how it ends); and from either, a `finally`,
+ * which runs however the `try` is left.
+ */
+function handlersOf(
+  parent: ts.Node,
+  child: ts.Node,
+): { readonly ran: readonly ts.Node[]; readonly caught: Cut | undefined } {
+  if (!ts.isTryStatement(parent)) return { ran: [], caught: undefined };
+  const { finallyBlock } = parent;
+  const last =
+    finallyBlock === undefined || finallyBlock === child ? [] : [finallyBlock];
+  const clause = child === parent.tryBlock ? parent.catchClause : undefined;
+  const caught = clause && cutAtEnd(clause.block.statements);
+  return { ran: [...(caught?.rest ?? []), ...last], caught };
 }
 
 /**
@@ -329,12 +341,13 @@ function handlersOf(parent: ts.Node, child: ts.Node): readonly ts.Node[] {
  * in runs again, so the whole loop counts. On the way out of a `try`,
  * its `catch` and `finally` count, and they still do after a `return`
  * or a `throw`, which leave through them. A `throw` that a `catch` takes
- * goes on with what follows the `try`.
+ * goes on as the `catch` ends: with what follows the `try`, unless the
+ * `catch` itself returns or throws.
  */
 function ranAfter(statement: ts.Node): readonly ts.Node[] {
   const later: ts.Node[] = [];
   let current = statement;
-  let leftBy: "return" | "throw" | undefined;
+  let leftBy: Cut["end"];
   for (;;) {
     const { parent } = current;
     if (leftBy === undefined) {
@@ -345,11 +358,9 @@ function ranAfter(statement: ts.Node): readonly ts.Node[] {
         later.push(parent);
       }
     }
-    const handlers = handlersOf(parent, current);
-    later.push(...handlers);
-    const isCaught =
-      leftBy === "throw" && handlers.some((block) => ts.isCatchClause(block));
-    if (isCaught) leftBy = undefined;
+    const { ran, caught } = handlersOf(parent, current);
+    later.push(...ran);
+    if (leftBy === "throw" && caught !== undefined) leftBy = caught.end;
     if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) return later;
     current = parent;
   }

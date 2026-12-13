@@ -699,6 +699,43 @@ export async function f() {
     expect(await idsIn(body)).toStrictEqual(["discarded"]);
   });
 
+  it("fails when only the `catch` writes, though it may rethrow first", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    await db.select().from(follows);
+  } catch (error) {
+    if (error instanceof TypeError) throw error;
+    await ${STAMP};
+  }
+}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "discarded", line: 4 }]);
+  });
+
+  it("passes a `catch` that rethrows before it would write, and what follows a `try` it throws out of", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    await db.select().from(follows);
+  } catch (error) {
+    throw error;
+    await ${STAMP};
+  }
+}
+export async function g() {
+  try {
+    await ${MAYBE};
+    throw new Error("stop");
+  } catch (error) {
+    throw error;
+  }
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
   it("goes on past a `try` whose `catch` takes the `throw`", async () => {
     const body = `
 export async function f() {
