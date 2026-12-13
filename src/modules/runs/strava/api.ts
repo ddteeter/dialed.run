@@ -66,7 +66,9 @@ export const REFUSAL_MAX = 2000;
 
 const exchangeResponseSchema = z.object({
   refresh_token: textUpTo(REFRESH_TOKEN_MAX).min(1),
-  athlete: z.object({ id: z.number().int().lte(PROVIDER_ID_MAX) }),
+  // Positive, as a webhook's ids are: an id no event can name would be a
+  // connection nobody could revoke from Strava's side.
+  athlete: z.object({ id: z.number().int().positive().lte(PROVIDER_ID_MAX) }),
 });
 
 /**
