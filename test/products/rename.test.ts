@@ -14,13 +14,14 @@ import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import { uniqueBrandName } from "./unique-brand";
 
 function db() {
   return primaryCoreDb();
 }
 
 async function brandAt(...names: string[]) {
-  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const brand = await createOrGetBrand(db(), uniqueBrandName());
   const domain = `${newUlid().toLowerCase()}.example`;
   await db()
     .insert(brandDomains)

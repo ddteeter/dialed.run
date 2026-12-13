@@ -18,6 +18,7 @@ import { withResolvedProduct } from "../../src/modules/closet/service";
 import { NEW_SHARED_ROWS_PER_RUNNER_PER_DAY } from "../../src/modules/ops/limits/rate-limit";
 import { garmentSchema } from "../../src/lib/contracts";
 import { addAccount } from "../feed/helpers";
+import { uniqueBrandName } from "./unique-brand";
 import {
   brandDomains,
   brands,
@@ -37,18 +38,6 @@ import { orSqlNull } from "../../src/lib/sql/sql-null";
 
 function db() {
   return primaryCoreDb();
-}
-
-/**
- * A brand no other test shares: "Brand" and a run of digits. A ULID's
- * letters, read between its digits, could be a listed word, and a listed
- * brand makes no shared product (design 232), so about one run in 500 of a
- * test that saves under it linked nothing. A run of digits is read back
- * whole, and no listed word is 39 letters long.
- */
-function uniqueBrandName(): string {
-  const digits = BigInt(`0x${crypto.randomUUID().replaceAll("-", "")}`);
-  return `Brand ${digits.toString().padStart(39, "0")}`;
 }
 
 describe("products: brand create-if-missing", () => {
