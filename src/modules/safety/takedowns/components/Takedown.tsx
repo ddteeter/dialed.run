@@ -9,7 +9,7 @@ import {
   PickOne,
   useIdempotencyKey,
 } from "../../../../ui";
-import { takedownInput } from "../../inputs";
+import { takedownInput, takedownPress } from "../../inputs";
 
 type Subject = "entry" | "photo";
 
@@ -61,7 +61,9 @@ export function Takedown({
   // One key for every try of a takedown, and a fresh one once the Desk
   // has answered or the form is edited (law 8b): the key names the action
   // the press records, so an edited form sent under the first press's key
-  // would be refused as that press.
+  // would be refused as that press. It travels in the submitted values, so
+  // Try again resends the press it saved, key and all, whatever the form
+  // says by then; only the next press of Take it down takes the new key.
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const edited =
     <T,>(set: (value: T) => void) =>
@@ -71,8 +73,8 @@ export function Takedown({
     };
   const form = useFormSubmit({
     carry: "page",
-    schema: takedownInput(),
-    action: (values) => takeDown({ data: { ...values, idempotencyKey } }),
+    schema: takedownPress(),
+    action: (values) => takeDown({ data: values }),
     onSuccess: ({ outcome }) => {
       setSaid(takedownMessage(outcome));
       rotate();
@@ -98,7 +100,7 @@ export function Takedown({
         form={form}
         className="flex flex-col gap-4"
         onSubmit={() => {
-          void form.submit({ subjectType, subjectId, notice });
+          void form.submit({ subjectType, subjectId, notice, idempotencyKey });
         }}
         submit={{ label: "Take it down", pendingLabel: "Taking it down" }}
       >

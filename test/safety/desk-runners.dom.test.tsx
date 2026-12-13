@@ -1962,6 +1962,39 @@ describe("Takedown (SAF-6)", () => {
     expect(again).toBe(first);
   });
 
+  it("resends the press it saved, key and all, when Try again follows an edit", async () => {
+    const user = userEvent.setup();
+    const takeDown = vi
+      .fn<TakeDown>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue({ outcome: "already_removed" });
+    render(<Takedown takeDown={takeDown} />);
+    await pressTakedown(user);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => {
+      expect(again).toHaveFocus();
+    });
+    const id = screen.getByRole("textbox", { name: /Its id/ });
+    await user.clear(id);
+    await user.type(id, "01HYYYYYYYYYYYYYYYYYYYYYYY");
+
+    await user.click(again);
+
+    await screen.findByText(takedownMessage("already_removed"));
+    // The first press may have landed with its answer lost: its copy goes
+    // under its own key, never as a fresh press of what it named.
+    const [first, retried] = takeDown.mock.calls.map(([{ data }]) => data);
+    expect(retried).toStrictEqual(first);
+    await user.click(screen.getByRole("button", { name: "Take it down" }));
+    await waitFor(() => {
+      expect(takeDown).toHaveBeenCalledTimes(3);
+    });
+    const edited = takeDown.mock.calls.at(2)?.[0].data;
+    expect(edited?.subjectId).toBe("01HYYYYYYYYYYYYYYYYYYYYYYY");
+    expect(edited?.idempotencyKey).toMatch(ULID);
+    expect(edited?.idempotencyKey).not.toBe(first?.idempotencyKey);
+  });
+
   it.each([
     [
       "what it is",
