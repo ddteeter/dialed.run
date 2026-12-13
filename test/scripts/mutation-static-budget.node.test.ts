@@ -1,6 +1,7 @@
 /**
- * The static-mutant budget (design 363, #1341):
- * `scripts/mutation-shards/budget.ts`, on hand-built reports, then the CLI
+ * The static-mutant budget (design 363, #1341), and the RuntimeError one
+ * beside it (#1850): `scripts/mutation-shards/budget.ts`, on hand-built
+ * reports, then the CLI
  * the Mutation workflow runs after each shard. The `node` project: the CLI
  * spawns tsx, which workerd cannot.
  */
@@ -14,7 +15,10 @@ import { describe, expect, it } from "vitest";
 import {
   type Budget,
   checkBudget,
+  checkRuntimeErrors,
+  countRuntimeErrors,
   countStatic,
+  describeRuntimeErrors,
   describeVerdict,
 } from "../../scripts/mutation-shards/budget";
 
@@ -22,6 +26,9 @@ interface Mutant {
   static?: boolean;
   status: string;
   duration?: number;
+  mutatorName?: string;
+  statusReason?: string;
+  location?: { start: { line: number; column: number } };
 }
 
 function reportOf(files: Record<string, Mutant[]>): unknown {
@@ -45,6 +52,7 @@ const BUDGET: Budget = {
   defaults: { file: 3, shard: 5 },
   files: { "src/pinned.ts": 4 },
   shards: { "pinned (ts)": 8 },
+  runtimeErrors: { "src/pinned.ts": 2 },
 };
 
 describe("counting a report's static mutants", () => {
@@ -197,6 +205,135 @@ describe("the budget", () => {
   });
 });
 
+/**
+A RuntimeError mutant at `line`, with Stryker's reason.
+*/
+function crashed(line: number, statusReason = "TypeError: boom"): Mutant {
+  return {
+    status: "RuntimeError",
+    mutatorName: "ConditionalExpression",
+    statusReason,
+    location: { start: { line, column: 7 } },
+  };
+}
+
+describe("a report's RuntimeError mutants", () => {
+  it("lists each file's, with where each is and the first line of its reason", () => {
+    const report = reportOf({
+      "src/a.ts": [
+        crashed(12, "Test runner crashed.\n    at run (x.js:1)"),
+        { status: "Killed" },
+        { status: "Timeout" },
+      ],
+      "src/b.ts": [{ status: "Killed" }],
+    });
+
+    expect(countRuntimeErrors(report)).toStrictEqual(
+      new Map([
+        [
+          "src/a.ts",
+          [
+            {
+              where: "src/a.ts:12:7 (ConditionalExpression)",
+              reason: "Test runner crashed.",
+            },
+          ],
+        ],
+        ["src/b.ts", []],
+      ]),
+    );
+  });
+
+  it("says where it can when the report leaves out the place, the mutator or the reason", () => {
+    expect(
+      countRuntimeErrors(
+        reportOf({ "src/a.ts": [{ status: "RuntimeError" }] }),
+      ),
+    ).toStrictEqual(
+      new Map([
+        ["src/a.ts", [{ where: "src/a.ts", reason: "no reason given" }]],
+      ]),
+    );
+    const unexplained = reportOf({ "src/a.ts": [crashed(3, "")] });
+    expect(countRuntimeErrors(unexplained)).toStrictEqual(
+      new Map([
+        [
+          "src/a.ts",
+          [
+            {
+              where: "src/a.ts:3:7 (ConditionalExpression)",
+              reason: "no reason given",
+            },
+          ],
+        ],
+      ]),
+    );
+  });
+
+  it("refuses what is not a report", () => {
+    expect(countRuntimeErrors({ files: [] })).toBeUndefined();
+  });
+
+  it("fails a file with one and no pin, and holds a pinned file to its pin", () => {
+    const errors = countRuntimeErrors(
+      reportOf({
+        "src/a.ts": [crashed(1)],
+        "src/pinned.ts": [crashed(1), crashed(2)],
+        "src/clean.ts": [{ status: "Killed" }],
+      }),
+    );
+    if (errors === undefined) throw new Error("not a report");
+
+    expect(checkRuntimeErrors(errors, BUDGET)).toStrictEqual({
+      over: [{ subject: "src/a.ts", count: 1, limit: 0, isPinned: false }],
+      under: [],
+    });
+  });
+
+  it("says a pinned file under its pin can fall, and judges no file the shard does not hold", () => {
+    const errors = countRuntimeErrors(
+      reportOf({ "src/pinned.ts": [crashed(1)] }),
+    );
+    if (errors === undefined) throw new Error("not a report");
+
+    expect(checkRuntimeErrors(errors, BUDGET)).toStrictEqual({
+      over: [],
+      under: [{ subject: "src/pinned.ts", count: 1, limit: 2, isPinned: true }],
+    });
+    expect(checkRuntimeErrors(new Map(), BUDGET)).toStrictEqual({
+      over: [],
+      under: [],
+    });
+  });
+
+  it("prints each over its pin with its mutants' reasons, then each pin that can fall", () => {
+    const errors = countRuntimeErrors(
+      reportOf({
+        "src/a.ts": [crashed(1), crashed(9, "Error: leaked")],
+        "src/pinned.ts": [],
+      }),
+    );
+    if (errors === undefined) throw new Error("not a report");
+
+    expect(
+      describeRuntimeErrors(errors, checkRuntimeErrors(errors, BUDGET)),
+    ).toStrictEqual([
+      "RuntimeError: src/a.ts has 2 mutants Stryker could not score, over the default of 0. Make the test that catches each fail inside a test, with an error that prints.",
+      "  src/a.ts:1:7 (ConditionalExpression): TypeError: boom",
+      "  src/a.ts:9:7 (ConditionalExpression): Error: leaked",
+      "Under its pin: src/pinned.ts has 0 RuntimeError mutants; its pin of 2 can fall to that.",
+    ]);
+    expect(
+      describeRuntimeErrors(new Map(), {
+        over: [{ subject: "src/p.ts", count: 3, limit: 2, isPinned: true }],
+        under: [],
+      }),
+    ).toStrictEqual([
+      "RuntimeError: src/p.ts has 3 mutants Stryker could not score, over its pin of 2. Make the test that catches each fail inside a test, with an error that prints.",
+    ]);
+  });
+});
+
 function runOn(report: unknown) {
   const directory = mkdtempSync(path.join(tmpdir(), "static-budget-"));
   try {
@@ -225,6 +362,20 @@ describe("the CLI the workflow runs after a shard", () => {
 
     expect(run.status).toBe(1);
     expect(run.stdout).toContain("Over budget: src/new.ts has 500");
+  });
+
+  it("fails a shard with a RuntimeError mutant in a file with no pin, saying why", () => {
+    const run = runOn(reportOf({ "src/new.ts": [...statics(1), crashed(4)] }));
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe(
+      [
+        "new (ts): 1 static mutants, 1 worker-minutes.",
+        "RuntimeError: src/new.ts has 1 mutants Stryker could not score, over the default of 0. Make the test that catches each fail inside a test, with an error that prints.",
+        "  src/new.ts:4:7 (ConditionalExpression): TypeError: boom",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("refuses a file that is not a report", () => {

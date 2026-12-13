@@ -1,5 +1,6 @@
 /**
- * The static-mutant budget's pins (#1341, design 363) name what is there.
+ * The static-mutant budget's pins (#1341, design 363), and its RuntimeError
+ * pins (#1850), name what is there.
  *
  * A pin is a file or a shard that held more static mutants than the
  * default when the budget was set, and it may only fall. One that names
@@ -29,7 +30,10 @@ describe("the static-mutant budget's pins", () => {
 
   it("name a file on disk that a shard mutates", () => {
     expect(
-      Object.keys(budget.files).filter(
+      [
+        ...Object.keys(budget.files),
+        ...Object.keys(budget.runtimeErrors),
+      ].filter(
         (file) =>
           !existsSync(file) || shards.every((shard) => !isInScope(shard, file)),
       ),
@@ -46,6 +50,10 @@ describe("the static-mutant budget's pins", () => {
       Object.entries(budget.shards).filter(
         ([, pin]) => pin <= budget.defaults.shard,
       ),
+    ).toStrictEqual([]);
+    // A RuntimeError pin's default is 0 (#1850).
+    expect(
+      Object.entries(budget.runtimeErrors).filter(([, pin]) => pin <= 0),
     ).toStrictEqual([]);
   });
 

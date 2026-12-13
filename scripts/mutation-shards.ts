@@ -20,7 +20,7 @@
  * `--static-budget` is asked after a shard runs, of the report it wrote:
  * it prints the shard's static mutants and minutes, and fails when a file
  * or the shard is over its budget (`mutation-shards/budget.ts`, design
- * 363).
+ * 363), or a file has more RuntimeError mutants than its pin (#1850).
  */
 import { readFileSync } from "node:fs";
 
@@ -28,7 +28,10 @@ import strykerConfig from "../stryker.conf.json";
 import {
   budgetSchema,
   checkBudget,
+  checkRuntimeErrors,
+  countRuntimeErrors,
   countStatic,
+  describeRuntimeErrors,
   describeVerdict,
 } from "./mutation-shards/budget";
 import staticBudget from "./mutation-shards/static-budget.json";
@@ -56,11 +59,22 @@ if (changesFile === undefined) {
       "usage: tsx scripts/mutation-shards.ts --static-budget <report> <shard>",
     );
   }
-  const count = countStatic(JSON.parse(readFileSync(reportFile, "utf8")));
-  if (count === undefined) throw new Error(`${reportFile} is not a report`);
-  const verdict = checkBudget(shard, count, budgetSchema.parse(staticBudget));
-  for (const line of describeVerdict(shard, count, verdict)) console.log(line);
-  if (verdict.over.length > 0) process.exitCode = 1;
+  const report: unknown = JSON.parse(readFileSync(reportFile, "utf8"));
+  const count = countStatic(report);
+  const errors = countRuntimeErrors(report);
+  if (count === undefined || errors === undefined) {
+    throw new Error(`${reportFile} is not a report`);
+  }
+  const budget = budgetSchema.parse(staticBudget);
+  const verdict = checkBudget(shard, count, budget);
+  const crashed = checkRuntimeErrors(errors, budget);
+  for (const line of [
+    ...describeVerdict(shard, count, verdict),
+    ...describeRuntimeErrors(errors, crashed),
+  ]) {
+    console.log(line);
+  }
+  if (verdict.over.length + crashed.over.length > 0) process.exitCode = 1;
 } else if (argv[0] === "--docs-only") {
   const [, ownChanges] = argv;
   if (ownChanges === undefined) {

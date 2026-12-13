@@ -1,5 +1,5 @@
 {
-  "//": "The static-mutant budget (design 363, #1341), read by scripts/mutation-shards/budget.ts after each Mutation shard runs. A static mutant re-runs every test related to its file, so these counts set a cold run's cost. A file or shard with no pin is held to the default. A pin is never raised: bring the count down instead, by building module-scope code on call (design 283). When a count falls, lower its pin to match. The pins began at main's run 48705243118 (b755fa946), with acceptance/dsl/result from run 48672552961, since its job in the later run failed installing the browser.",
+  "//": "The static-mutant budget (design 363, #1341), read by scripts/mutation-shards/budget.ts after each Mutation shard runs. A static mutant re-runs every test related to its file, so these counts set a cold run's cost. A file or shard with no pin is held to the default. A pin is never raised: bring the count down instead, by building module-scope code on call (design 283). When a count falls, lower its pin to match. The pins began at main's run 48705243118 (b755fa946), with acceptance/dsl/result from run 48672552961, since its job in the later run failed installing the browser. `runtimeErrors` pins a file's RuntimeError mutants, which Stryker leaves out of the score (#1850); a file with no pin is held to 0. Its pins began at main's run 49118823533 (4226b67).",
   "defaults": {
     "file": 20,
     "shard": 100
@@ -75,5 +75,10 @@
     "modules/runs/service (ts)": 164,
     "modules/safety (tsx)": 261,
     "ui (tsx)": 172
+  },
+  "runtimeErrors": {
+    "e2e/support/caption.ts": 4,
+    "e2e/support/voice.ts": 4,
+    "scripts/diagrams/record.ts": 3
   }
 }
