@@ -19,9 +19,9 @@ import {
   apiTokensOf,
   createApiToken,
   revokeApiToken,
-  stillWorkingTokens,
   stillWorkingTokensOnPrimary,
 } from "../../src/modules/auth/api-tokens";
+import { stillWorkingTokens } from "../../src/modules/auth/api-tokens/recovery";
 import {
   createApiToken as createThroughFile,
   type ApiTokenEffects,
