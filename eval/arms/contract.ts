@@ -58,6 +58,7 @@ export const evalProductSchema = extractedProductSchema
     categoryHint: true,
     codes: true,
     availability: true,
+    gender: true,
   })
   .extend({
     category: z.enum(garmentCategories).optional(),

@@ -89,9 +89,11 @@ export function promptAddress(url: string): string {
  * **Nor `codes` or `availability`** (design 364 §4), for the second reason:
  * a GTIN or a stock word is something a page declares or does not, and a
  * code a model made up would settle a match it had no business settling.
+ * **Nor `gender`** (design 369 §2), for the same one: a read's gender is
+ * the page's data, its name and its address, never a model's guess.
  */
 const askedSchema = extractedProductSchema
-  .omit({ extras: true, codes: true, availability: true })
+  .omit({ extras: true, codes: true, availability: true, gender: true })
   .extend({ categoryHint: z.enum(garmentCategories).optional() });
 
 /**
