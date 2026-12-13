@@ -105,25 +105,19 @@ The label of the upload's key row in its batch.
 const PHOTO_KEY = "garment-photo-key";
 
 /**
-What a batch that missed a guard is refused with, to answer once its
-stored objects are gone.
-*/
-const MISSED = "missed";
-
-/**
  * What refused an upload's batch, to throw once its stored objects are
  * gone, or nothing when it landed. Three things refuse it: a copy of the
  * same press stored its photo first (`PHOTO_KEY`), the garment is no
- * longer theirs to point at the photo (both `MISSED`, told apart by the
- * copy's answer), or another of the runner's uploads took the last of
+ * longer theirs to point at the photo (both `"missed"`, told apart by
+ * the copy's answer), or another of the runner's uploads took the last of
  * their held photos' room while this one was being stored.
  */
 async function refusalOf(
   run: () => Promise<{ readonly ok: boolean }>,
-): Promise<Error | typeof MISSED | undefined> {
+): Promise<Error | "missed" | undefined> {
   try {
     const written = await run();
-    return written.ok ? undefined : MISSED;
+    return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
     return new PhotoValidationError(PHOTOS_STILL_HELD);
@@ -310,7 +304,7 @@ export async function uploadItemPhoto(
     // Nothing was written, so the objects just stored go, and a garment
     // still there keeps the photo it had.
     await deleteKeys(env.MEDIA, versionKeys(keyPrefix));
-    if (refused !== MISSED) throw refused;
+    if (refused !== "missed") throw refused;
     // A copy that stored first answers for both. With none, the garment
     // went: a miss of its guard rolled back this press's key too (#1850).
     const answer = await answerOf(db, keyed);
