@@ -34,7 +34,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -128,7 +128,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -176,7 +176,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -185,7 +185,7 @@ jobs:
         with:
           persist-credentials: false
       - if: env.RUN == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -271,7 +271,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -307,7 +307,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -315,7 +315,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -369,7 +369,7 @@ jobs:
     outputs:
       cities: ${{ steps.cities.outputs.load }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -377,7 +377,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -424,7 +424,7 @@ jobs:
     if: needs.data-needs.outputs.cities == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -432,7 +432,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -489,7 +489,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -532,7 +532,7 @@ jobs:
           jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json >/dev/null ||
             { echo "::error::dist/server/wrangler.json declares a build"; exit 1; }
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -666,7 +666,7 @@ jobs:
     # Only for SMOKE_EMAIL and SMOKE_PASSWORD (docs/deployment.md §9).
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -675,7 +675,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -719,7 +719,7 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -754,7 +754,7 @@ jobs:
           jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json >/dev/null ||
             { echo "::error::dist/server/wrangler.json declares a build"; exit 1; }
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -813,7 +813,7 @@ jobs:
       needed: ${{ steps.uploaded.outputs.cache-hit != 'true' }}
       hash: ${{ steps.hash.outputs.hash }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -836,7 +836,7 @@ jobs:
           lookup-only: true
 
       - if: steps.uploaded.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -888,7 +888,7 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
