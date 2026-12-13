@@ -11,9 +11,9 @@ import { newUlid } from "../../src/lib/ids";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import {
   backfillProductGenders,
-  GENDER_BACKFILL,
   genderCutoff,
 } from "../../src/modules/products/genders";
+import { GENDER_BACKFILL } from "../../src/modules/products/genders/backfill";
 
 /**
  * The gender backfill (design 369 §5): products made before the gender

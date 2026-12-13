@@ -11,7 +11,7 @@ import { newUlid } from "../../src/lib/ids";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import { backfillGenders } from "../../src/modules/closet/genders";
 import { createItem } from "../../src/modules/closet/service";
-import { GENDER_BACKFILL } from "../../src/modules/products/genders";
+import { GENDER_BACKFILL } from "../../src/modules/products/genders/backfill";
 
 /**
  * The garments' half of the gender backfill (design 369 §5): a garment

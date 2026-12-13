@@ -3,8 +3,4 @@
  * column get one. Its own door, so the daily upkeep's closet step reaches
  * it without widening products' parent door.
  */
-export {
-  backfillProductGenders,
-  GENDER_BACKFILL,
-  genderCutoff,
-} from "./backfill";
+export { backfillProductGenders, genderCutoff } from "./backfill";
