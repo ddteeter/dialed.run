@@ -81,8 +81,10 @@ function day(startedAt: number): string {
 async function checkCode(key: string): Promise<GarminActivity | undefined> {
   const api = createGarminApi(key);
 
-  const runs = await api.recentRuns(10);
-  console.log(`list      ok: ${String(runs.length)} runs`);
+  const { runs, dropped } = await api.recentRuns(10);
+  console.log(
+    `list      ok: ${String(runs.length)} runs, ${String(dropped)} left out`,
+  );
   for (const run of runs) {
     console.log(
       `          ${run.activityId}  ${day(run.startedAt)}Z  ${(run.distanceM / 1000).toFixed(2)} km  ${String(run.durationS)} s`,

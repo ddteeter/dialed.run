@@ -295,6 +295,39 @@ describe("garminPicker", () => {
     expect(picker).toEqual({ status: "ready", rows: [] });
   });
 
+  it("lists the runs it can read, and reports how many it left out, once", async () => {
+    const userId = newUlid();
+    const good = Array.from({ length: 9 }, (_, index) =>
+      summary(index + 1, index + 1),
+    );
+    const corrupt = { ...summary(10, 10), duration: 31_622_401 };
+    const picker = async (activities: unknown[]) => {
+      const reported = reports();
+      const answer = await garminPicker(
+        {
+          db: primaryCoreDb(),
+          config: configFor(userId),
+          report: reported.report,
+          fetchImpl: garminStub({ activities }).fetchImpl,
+        },
+        userId,
+      );
+      return { answer, reported };
+    };
+
+    const clean = await picker(good);
+    expect(clean.reported.seen).toStrictEqual([]);
+
+    const { answer, reported } = await picker([...good, corrupt]);
+    expect(answer?.status === "ready" ? answer.rows.length : 0).toBe(9);
+    expect(reported.seen).toHaveLength(1);
+    expect(reported.seen[0]?.context).toStrictEqual({
+      surface: "garmin-list",
+      userId,
+      reason: "list: 1 dropped",
+    });
+  });
+
   it("says Garmin didn't answer, and reports why without a token", async () => {
     const userId = newUlid();
     const reported = reports();

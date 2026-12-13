@@ -19,7 +19,7 @@ import { keyRow } from "../../ops/create-keys";
 import { repeatOf, startImport } from "../imports";
 import type { ImportsQueueProducer, ReportException } from "../imports";
 import { createGarminApi, GarminUnavailable } from "./api";
-import type { GarminActivity } from "./api";
+import type { GarminActivity, RecentRuns } from "./api";
 import type { GarminConfig } from "./config";
 
 /**
@@ -81,15 +81,25 @@ export async function garminPicker(
   userId: string,
 ): Promise<GarminPicker | undefined> {
   if (deps.config === undefined) return undefined;
-  let recent: GarminActivity[];
+  let listed: RecentRuns;
   try {
-    recent = await apiOf(deps.config, deps.fetchImpl).recentRuns(
+    listed = await apiOf(deps.config, deps.fetchImpl).recentRuns(
       GARMIN_PICKER_SIZE,
     );
   } catch (error) {
     reportUnavailable(deps, error, userId, "garmin-list");
     return { status: "unreachable" };
   }
+  // The rest are listed; how many were left out is told once, so a change
+  // in Garmin's summaries still surfaces. The count only, never a summary.
+  if (listed.dropped > 0) {
+    deps.report(new Error("Garmin listed summaries the picker can't read"), {
+      surface: "garmin-list",
+      userId,
+      reason: `list: ${String(listed.dropped)} dropped`,
+    });
+  }
+  const recent = listed.runs;
 
   // Asked for GARMIN_PICKER_SIZE, and nothing holds the reply to it: the
   // picker shows that many, and asks D1 about that many.
