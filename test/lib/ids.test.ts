@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { newUlid, ulidSchema } from "../../src/lib/ids";
+import {
+  newUlid,
+  ROW_ID_MAX,
+  rowIdSchema,
+  ulidSchema,
+} from "../../src/lib/ids";
 
 /**
  * `ulidSchema` is the gate every entity id crosses — every server function
  * validates one, and a client-generated idempotency key is checked against
  * it before it is trusted as a UNIQUE key.
  *
- * Mutation testing found nothing pinned its anchors. `^` and `$` could both
- * be dropped and the whole suite still passed, because every id anyone had
- * ever tested was a well-formed ULID and nothing exercised a value with
- * junk on either end.
+ * Junk on either end of an id is refused: the text is held to 26
+ * characters, and all 26 must be ULID characters.
  */
 
 describe("ulidSchema", () => {
@@ -20,10 +23,9 @@ describe("ulidSchema", () => {
     expect(id).toHaveLength(26);
   });
 
-  it("is anchored at both ends", () => {
-    // Without `^` a value with a prefix parses; without `$`, a suffix. Both
-    // matter here: the schema guards ids that are interpolated into R2 keys
-    // and compared against UNIQUE columns.
+  it("refuses junk at either end", () => {
+    // The schema guards ids that are interpolated into R2 keys and compared
+    // against UNIQUE columns.
     const id = newUlid();
     expect(ulidSchema.safeParse(`x${id}`).success).toBe(false);
     expect(ulidSchema.safeParse(`${id}x`).success).toBe(false);
@@ -39,6 +41,10 @@ describe("ulidSchema", () => {
       expect(
         ulidSchema.safeParse(bad + body.slice(1)).success,
         `${bad} should not be a ULID character`,
+      ).toBe(false);
+      expect(
+        ulidSchema.safeParse(body.slice(0, -1) + bad).success,
+        `${bad} should not end a ULID`,
       ).toBe(false);
     }
   });
@@ -72,5 +78,20 @@ describe("ulidSchema", () => {
     await new Promise((resolve) => setTimeout(resolve, 2));
     const second = newUlid();
     expect(first.slice(0, 10) < second.slice(0, 10)).toBe(true);
+  });
+});
+
+describe("rowIdSchema", () => {
+  it("takes an id of one character up to ROW_ID_MAX", () => {
+    expect(rowIdSchema.parse("a")).toBe("a");
+    const longest = "a".repeat(ROW_ID_MAX);
+    expect(rowIdSchema.parse(longest)).toBe(longest);
+  });
+
+  it("refuses an empty id and one longer than ROW_ID_MAX", () => {
+    expect(rowIdSchema.safeParse("").success).toBe(false);
+    expect(rowIdSchema.safeParse("a".repeat(ROW_ID_MAX + 1)).success).toBe(
+      false,
+    );
   });
 });
