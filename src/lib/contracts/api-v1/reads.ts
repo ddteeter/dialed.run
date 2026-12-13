@@ -55,10 +55,22 @@ A piece's type: one of the garment types, and never a long one.
 const TYPE_MAX = 40;
 
 /**
- * A page's cursor: base64url of the last row's id (26 characters make
- * 35), opaque to a caller.
+ * The most a page's `next` may hold, as the contract bounds it for a
+ * caller: a cursor the API writes is `CURSOR_LENGTH`.
  */
 export const CURSOR_MAX = 36;
+
+/**
+A cursor's length: a 26-character id in base64, unpadded.
+*/
+const CURSOR_LENGTH = 35;
+
+/**
+ * A cursor's alphabet. An id is a ULID, whose characters never encode to
+ * base64's `+` or `/`, so its cursor is letters and digits alone: base64
+ * and base64url at once, and one `atob` always reads.
+ */
+const CURSOR_CHARACTERS = /^[A-Za-z\d]+$/u;
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]+$/u;
 
@@ -83,31 +95,25 @@ export function apiInstant(seconds: number): string {
 }
 
 /**
-`id` as a cursor: base64url, unpadded.
+An id as a cursor: its base64, unpadded (`CURSOR_CHARACTERS` says why that is base64url too).
 */
 export function cursorOf(id: string): string {
-  return btoa(id).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+  return btoa(id).replaceAll("=", "");
 }
 
 /**
- * A `cursor` and `limit` as a query gives them. A cursor that does not
- * decode to an id is refused as `cursor` (a 400), as is a `limit` that is
- * not a whole number from 1 to `PAGE_MAX`.
+ * A `cursor` and `limit` as a query gives them. A cursor that is not one
+ * the API makes, or does not decode to an id, is refused as `cursor` (a
+ * 400), as is a `limit` that is not a whole number from 1 to `PAGE_MAX`.
  */
 export function pageQueryShape() {
   return {
     cursor: z
       .string()
-      .max(CURSOR_MAX)
-      .regex(BASE64URL)
-      .transform((cursor, context) => {
-        const id = idOfCursor(cursor);
-        if (id === undefined) {
-          context.addIssue({ code: "custom", message: "not a cursor" });
-          return z.NEVER;
-        }
-        return id;
-      })
+      .length(CURSOR_LENGTH)
+      .regex(CURSOR_CHARACTERS)
+      .transform((cursor) => atob(cursor))
+      .pipe(apiIdSchema())
       .optional(),
     limit: z
       .string()
@@ -117,15 +123,6 @@ export function pageQueryShape() {
       .pipe(z.number().int().min(1).max(PAGE_MAX))
       .optional(),
   };
-}
-
-function idOfCursor(cursor: string): string | undefined {
-  try {
-    const id = atob(cursor.replaceAll("-", "+").replaceAll("_", "/"));
-    return apiIdSchema().safeParse(id).success ? id : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**

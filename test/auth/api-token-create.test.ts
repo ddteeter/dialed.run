@@ -12,6 +12,7 @@ import {
 import { env, primaryCoreDb } from "../../src/env";
 import { API_TOKENS_HELD_MAX } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { PasswordCheck } from "../../src/modules/account/verification";
 import {
@@ -19,6 +20,7 @@ import {
   createApiToken,
   revokeApiToken,
   stillWorkingTokens,
+  stillWorkingTokensOnPrimary,
 } from "../../src/modules/auth/api-tokens";
 import {
   createApiToken as createThroughFile,
@@ -761,6 +763,21 @@ describe("stillWorkingTokens (the reset email's list)", () => {
       "tokenId",
       "name",
       "scope",
+    ]);
+  });
+
+  it("is read on the primary by the runner's id alone, as the auth instance asks", async () => {
+    const { userId } = await seedUser();
+    await db.insert(apiTokens).values({
+      id: newUlid(),
+      userId,
+      name: "Build",
+      tokenHash: newUlid(),
+      scope: "everything",
+      createdAt: nowSeconds() - 10,
+    });
+    expect(await stillWorkingTokensOnPrimary(userId)).toStrictEqual([
+      expect.objectContaining({ name: "Build", scope: "everything" }),
     ]);
   });
 

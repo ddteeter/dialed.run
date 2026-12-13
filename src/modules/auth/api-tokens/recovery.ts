@@ -7,7 +7,7 @@
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 
 import { apiTokens } from "../../../db/schema-core";
-import type { PrimaryCoreDb } from "../../../env";
+import { primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { API_TOKENS_HELD_MAX } from "../../../lib/contracts/api-tokens";
 import type { StillWorkingToken } from "../../../lib/contracts/email";
 import { nowSeconds } from "../../../lib/now";
@@ -45,4 +45,14 @@ export async function stillWorkingTokens(
       ...(usedOn !== undefined && { usedOn }),
     };
   });
+}
+
+/**
+ * The reset email's list as the auth instance asks for it: by the
+ * runner's id alone, on the primary.
+ */
+export function stillWorkingTokensOnPrimary(
+  userId: string,
+): Promise<StillWorkingToken[]> {
+  return stillWorkingTokens(primaryCoreDb(), userId);
 }

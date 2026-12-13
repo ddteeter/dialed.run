@@ -209,7 +209,6 @@ export function operation<
   Query extends z.core.$ZodLooseShape,
 >(
   row: RowSpec<Params, Query> & {
-    readonly scheme: "none";
     readonly response: z.ZodType;
     readonly run: (input: Parsed<Params, Query>) => unknown;
   },
@@ -260,14 +259,14 @@ The table, once built.
 const table: { rows?: readonly Operation[] } = {};
 
 /**
-Every row the API answers, built on first use.
-*/
-export function operations(): readonly Operation[] {
-  table.rows ??= [
+ * Every row the API answers, built afresh on each call: `operations()`
+ * keeps the first, and a test that reads a row builds its own.
+ */
+export function operationRows(): readonly Operation[] {
+  return [
     operation({
       id: "meta",
       path: "/v1/meta",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: apiMetaSchema,
@@ -291,5 +290,12 @@ export function operations(): readonly Operation[] {
         (await onePiece(holder, params.pieceId)) ?? NOT_FOUND,
     }),
   ];
+}
+
+/**
+Every row the API answers, built on first use.
+*/
+export function operations(): readonly Operation[] {
+  table.rows ??= operationRows();
   return table.rows;
 }

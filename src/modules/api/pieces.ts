@@ -17,7 +17,7 @@
  * each page reads the whole closet once: a closet is pieces a runner
  * owns, hundreds at most, and no index orders one by id.
  */
-import { and, desc, eq, exists, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, lte, sql, type SQL } from "drizzle-orm";
 
 import {
   outfitEntries,
@@ -108,9 +108,7 @@ export function piecesSelect(
     })
     .from(wardrobeItems)
     .leftJoin(products, eq(products.id, wardrobeItems.productId))
-    .where(
-      and(eq(wardrobeItems.userId, userId), where, inScope),
-    )
+    .where(and(eq(wardrobeItems.userId, userId), where, inScope))
     .orderBy(desc(wardrobeItems.id))
     .limit(limit);
 }
@@ -140,15 +138,15 @@ export async function piecesPage(
   const limit = query.limit ?? PAGE_MAX;
   const rows = await pieceRows(
     holder,
-    query.cursor === undefined ? sql`1` : lt(wardrobeItems.id, query.cursor),
+    query.cursor === undefined ? sql`1` : lte(wardrobeItems.id, query.cursor),
     limit + 1,
   );
-  const data = rows.slice(0, limit);
-  const last = data.at(-1);
+  // The row past the page, read only to say there is one, is where the
+  // next page starts: its cursor names it, and that page reads from it.
+  const [following] = rows.slice(limit);
   return {
-    data,
-    ...(rows.length > limit &&
-      last !== undefined && { next: cursorOf(last.id) }),
+    data: rows.slice(0, limit),
+    ...(following !== undefined && { next: cursorOf(following.id) }),
     scope: holder.scope,
   };
 }

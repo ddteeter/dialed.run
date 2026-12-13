@@ -30,6 +30,12 @@ const CANONICAL = `[A-Za-z0-9_-]{${String(PART - 1)}}[AEIMQUYcgkosw048]`;
  */
 const SHAPE = new RegExp(`^${PREFIX}${CANONICAL}${CANONICAL}$`);
 
+/**
+ * An `Authorization` header's whole shape: the scheme, one space, and a
+ * token of `SHAPE`, which it captures.
+ */
+const BEARER = new RegExp(`^Bearer (${PREFIX}${CANONICAL}${CANONICAL})$`);
+
 function base64Url(bytes: Uint8Array): string {
   // 32 bytes are 44 base64 characters, the last of them padding.
   return btoa(String.fromCodePoint(...bytes))
@@ -60,14 +66,13 @@ export async function mintApiToken(
 }
 
 /**
- * Whether `token` has a token's shape and a signature made with
- * `secret`. Reads no database: a forged token costs one HMAC.
+ * Whether a token already known to have its shape carries a signature
+ * made with `secret`.
  */
-export async function isSignedApiToken(
+async function hasValidSignature(
   token: string,
   secret: string,
 ): Promise<boolean> {
-  if (!SHAPE.test(token)) return false;
   const body = token.slice(PREFIX.length, PREFIX.length + PART);
   const signature = token.slice(PREFIX.length + PART);
   return crypto.subtle.verify(
@@ -82,3 +87,29 @@ export async function isSignedApiToken(
  * The SHA-256 a token's row keeps, lowercase hex: the confirm links' own.
  */
 export { confirmTokenHash as apiTokenHash } from "../../../lib/confirm-token";
+
+/**
+ * Whether `token` has a token's shape and a signature made with
+ * `secret`. Reads no database: a forged token costs one HMAC.
+ */
+export async function isSignedApiToken(
+  token: string,
+  secret: string,
+): Promise<boolean> {
+  return SHAPE.test(token) && hasValidSignature(token, secret);
+}
+
+/**
+ * The token an `Authorization` header carries, when the header is
+ * `Bearer` and a token of its shape, signed with `secret`; nothing
+ * otherwise. Reads no database.
+ */
+export async function signedBearerToken(
+  header: string,
+  secret: string,
+): Promise<string | undefined> {
+  const token = BEARER.exec(header)?.[1];
+  return token !== undefined && (await hasValidSignature(token, secret))
+    ? token
+    : undefined;
+}

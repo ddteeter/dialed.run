@@ -6,6 +6,7 @@ import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import {
   NOT_FOUND,
   operation,
+  operationRows,
   operations,
   tokenOperation,
 } from "../../src/modules/api/operations";
@@ -25,16 +26,19 @@ describe("the operation table", () => {
   });
 
   it("takes no token for meta alone, and a token for every other row", () => {
-    expect(operations().map(({ id, scheme }) => [id, scheme])).toStrictEqual([
-      ["meta", "none"],
-      ["pieces", "apiToken"],
-      ["piece", "apiToken"],
+    expect(
+      operationRows().map(({ id, path, scheme }) => [id, path, scheme]),
+    ).toStrictEqual([
+      ["meta", "/v1/meta", "none"],
+      ["pieces", "/v1/pieces", "apiToken"],
+      ["piece", "/v1/pieces/:pieceId", "apiToken"],
     ]);
   });
 
   it("is built once, and keeps each row's schemas readable on the row", () => {
     expect(operations()).toBe(operations());
-    for (const row of operations()) {
+    expect(operationRows()).not.toBe(operationRows());
+    for (const row of operationRows()) {
       expect(row.pattern.pathname).toBe(row.path);
       expect(row.params.safeParse({}).success, row.id).toBe(
         !row.path.includes(":"),
@@ -51,7 +55,7 @@ describe("the operation table", () => {
   });
 
   it("answers meta as its contract says", async () => {
-    const meta = operations().find(({ id }) => id === "meta");
+    const meta = operationRows().find(({ id }) => id === "meta");
     const result =
       meta?.scheme === "none"
         ? await meta.handle({ params: {}, query: {} })
@@ -73,7 +77,6 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({ n: z.literal("1") }),
       response: ANY_BODY,
@@ -98,7 +101,6 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({ n: ones }),
       response: ANY_BODY,
@@ -117,7 +119,6 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row/:a",
-      scheme: "none",
       // Takes any value at all, so only the decoding can refuse one.
       params: z.strictObject({ a: z.unknown() }),
       query: z.strictObject({}),
@@ -140,7 +141,6 @@ describe("the operation table", () => {
     const optional = operation({
       id: "optional",
       path: "/v1/optional/:a?",
-      scheme: "none",
       params: z.strictObject({ a: z.string().optional() }),
       query: z.strictObject({}),
       response: ANY_BODY,
@@ -159,7 +159,6 @@ describe("the operation table", () => {
     const typed = operation({
       id: "typed",
       path: "/v1/typed/:a",
-      scheme: "none",
       params: z.strictObject({ a: z.literal("1") }),
       query: z.strictObject({ n: z.literal("1") }),
       response: ANY_BODY,
@@ -185,7 +184,6 @@ describe("a row's answer", () => {
     const row = operation({
       id: "row",
       path: "/v1/row",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: z.strictObject({ a: z.string().max(3) }),
@@ -238,7 +236,6 @@ describe("matchOperation", () => {
     operation({
       id: "piece",
       path: "/v1/pieces/:pieceId",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: ANY_BODY,
@@ -261,7 +258,6 @@ describe("matchOperation", () => {
     const optional = operation({
       id: "optional",
       path: "/v1/opt/:a?",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: ANY_BODY,

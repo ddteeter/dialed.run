@@ -90,9 +90,9 @@ function factsOf(
   now: number,
 ): readonly string[] {
   const facts = shownOnceFacts(made.token, zone, now);
-  return made.status === "replayed" && made.revokedAt !== undefined
-    ? [...facts, `Revoked ${tokenDay(made.revokedAt, zone, now)}`]
-    : facts;
+  return made.revokedAt === undefined
+    ? facts
+    : [...facts, `Revoked ${tokenDay(made.revokedAt, zone, now)}`];
 }
 
 /**

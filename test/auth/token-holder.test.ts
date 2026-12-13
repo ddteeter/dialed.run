@@ -151,6 +151,21 @@ describe("the gate's refusals before any read", () => {
     expect(select).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a word before the scheme", (token: string) => `xBearer ${token}`],
+    ["a character after the token", (token: string) => `Bearer ${token}A`],
+  ])("refuses a live token with %s, with no read", async (_, headerOf) => {
+    const { token } = await minted();
+    const headers = new Headers({ authorization: headerOf(token) });
+    const select = vi.spyOn(db, "select");
+    await expect(tokenHolder(headers, depsAt(NOW))).resolves.toEqual({
+      held: false,
+      refusal: "INVALID_TOKEN",
+      hasCredentials: true,
+    });
+    expect(select).not.toHaveBeenCalled();
+  });
+
   it("refuses a well-formed token this deployment did not sign, with no read", async () => {
     const { token } = await mintApiToken(`${SECRET}-elsewhere`);
     const select = vi.spyOn(db, "select");

@@ -16,6 +16,7 @@ import {
   type TokenHolder,
 } from "../../src/modules/auth/api-tokens";
 import {
+  ISSUES_MAX,
   NOT_FOUND,
   operations,
   operation,
@@ -43,7 +44,6 @@ const ROWS: readonly Operation[] = [
   operation({
     id: "things",
     path: "/v1/things/:thingId",
-    scheme: "none",
     params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
     query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
     response: ANY_BODY,
@@ -52,7 +52,6 @@ const ROWS: readonly Operation[] = [
   operation({
     id: "range",
     path: "/v1/range",
-    scheme: "none",
     params: z.strictObject({}),
     // A rule over the whole query (a range's ends) raises an issue with no
     // path, before the one naming a parameter.
@@ -66,9 +65,26 @@ const ROWS: readonly Operation[] = [
     run: () => "ran",
   }),
   operation({
+    id: "many",
+    path: "/v1/many",
+    params: z.strictObject({}),
+    // One issue past what a 400 lists, each naming its own parameter.
+    query: z.strictObject({}).check((context) => {
+      for (let index = 0; index <= ISSUES_MAX; index += 1) {
+        context.issues.push({
+          code: "custom",
+          message: "many",
+          input: context.value,
+          path: [`p${String(index)}`],
+        });
+      }
+    }),
+    response: ANY_BODY,
+    run: () => "ran",
+  }),
+  operation({
     id: "scoped",
     path: "/v1/scoped",
-    scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
     response: ANY_BODY,
@@ -108,7 +124,6 @@ const ROWS: readonly Operation[] = [
   operation({
     id: "boom",
     path: "/v1/boom",
-    scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
     response: ANY_BODY,
@@ -313,6 +328,19 @@ describe("serveApi", () => {
     expect(problem.issues).toStrictEqual([
       { path: ["limit"], code: "invalid_type" },
     ]);
+  });
+
+  it("lists the first ISSUES_MAX issues of a query that fails more", async () => {
+    const problem = await problemOf(
+      await served("/v1/many"),
+      "INVALID_REQUEST",
+    );
+    expect(problem.issues).toStrictEqual(
+      Array.from({ length: ISSUES_MAX }, (_, index) => ({
+        path: [`p${String(index)}`],
+        code: "custom",
+      })),
+    );
   });
 
   it("refuses an unknown parameter without echoing a word of it", async () => {

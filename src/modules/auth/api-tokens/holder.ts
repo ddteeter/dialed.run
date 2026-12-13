@@ -19,7 +19,6 @@
  * The terms are never asked (D-103): a runner behind on them still reads.
  */
 import { and, eq, isNull, lt, or } from "drizzle-orm";
-import { z } from "zod";
 
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -30,8 +29,7 @@ import {
 import type { ApiProblemCode } from "../../../lib/contracts/api-v1/problems";
 import type { ApiTokenScope } from "../../../lib/contracts/api-tokens";
 import type { KeepAlive, SentryReport } from "../../ops/sentry";
-import { standingFrom } from "../leaving-gate";
-import { apiTokenHash, isSignedApiToken } from "./token";
+import { apiTokenHash, signedBearerToken } from "./token";
 
 /**
 Why a token is refused: each is one of the API's problem codes.
@@ -64,13 +62,6 @@ export type HolderAnswer =
       */
       readonly hasCredentials: boolean;
     };
-
-/**
-The header's whole shape: the scheme, one space, `drn_` and 86 characters.
-*/
-const BEARER = z.string().regex(/^Bearer drn_[\w-]{86}$/u);
-
-const BEARER_PREFIX = "Bearer ";
 
 /**
  * How long an isolate answers a revoked or expired token without a read.
@@ -127,7 +118,6 @@ interface TokenRow {
   The owner's deletion claim's user id: null when there is no claim.
   */
   readonly claimedBy: string | null;
-  readonly purgeStartedAt: number | null;
   readonly bannedAt: number | null;
 }
 
@@ -153,9 +143,9 @@ function decision(row: TokenRow | undefined, now: number): Decision {
   if (row.expiresAt !== null && row.expiresAt <= now) {
     return refused("TOKEN_EXPIRED");
   }
-  const claim =
-    row.claimedBy === null ? undefined : { purgeStartedAt: row.purgeStartedAt };
-  if (row.bannedAt !== null || standingFrom(claim) !== "active") {
+  // A claim refuses whether the runner is leaving or their purge has
+  // begun: `standingFrom`'s every standing but "active".
+  if (row.bannedAt !== null || row.claimedBy !== null) {
     return refused("ACCOUNT_UNAVAILABLE");
   }
   return {
@@ -186,7 +176,6 @@ async function rowOf(
       expiresAt: apiTokens.expiresAt,
       revokedAt: apiTokens.revokedAt,
       claimedBy: accountDeletions.userId,
-      purgeStartedAt: accountDeletions.purgeStartedAt,
       bannedAt: userProfiles.bannedAt,
       // fallow-ignore-next-line code-duplication -- the token gate's read of api_tokens with its owner's claim and ban and the Desk's fingerprint match over removed_fingerprints are two modules' reads of different tables; fallow 3.34 matches drizzle builders across tables
     })
@@ -262,10 +251,8 @@ export async function tokenHolder(
     refusal,
     hasCredentials: true,
   });
-  const parsed = BEARER.safeParse(header);
-  if (!parsed.success) return refused("INVALID_TOKEN");
-  const token = parsed.data.slice(BEARER_PREFIX.length);
-  if (!(await isSignedApiToken(token, secret))) return refused("INVALID_TOKEN");
+  const token = await signedBearerToken(header, secret);
+  if (token === undefined) return refused("INVALID_TOKEN");
   const hash = await apiTokenHash(token);
   const recalled = memory.recall(hash, now);
   if (recalled !== undefined) return refused(recalled);
@@ -276,7 +263,7 @@ export async function tokenHolder(
   if (refusal === "TOKEN_REVOKED" || refusal === "TOKEN_EXPIRED") {
     memory.remember(hash, refusal, now);
   }
-  if (refusal === "TOKEN_REVOKED" && row !== undefined) {
+  if (row !== undefined && row.revokedAt !== null) {
     deps.keepAlive(reportRevokedUse(deps, row));
   }
   return refused(refusal);
@@ -293,7 +280,8 @@ export async function touchApiToken(
   holder: TokenHolder,
   now: number,
 ): Promise<void> {
-  if (holder.lastUsedAt !== null && holder.lastUsedAt > now - HOUR_S) return;
+  // Never used reads as used at 0, long past any hour.
+  if ((holder.lastUsedAt ?? 0) > now - HOUR_S) return;
   await db
     .update(apiTokens)
     .set({ lastUsedAt: now })

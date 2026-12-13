@@ -663,6 +663,8 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(replay).toHaveTextContent("Already made");
     expect(replay).toHaveTextContent(SHOWN_ONCE_WORDS.replayed);
     expect(replay).toHaveTextContent("Home sheet · SHARED ONLY");
+    // A replay whose token still works names no revoked day.
+    expect(replay).not.toHaveTextContent("Revoked");
     expect(replay).not.toHaveTextContent(VALUE);
     // Revoke and make another is the ink pill; Done the outline one.
     const remake = within(replay).getByRole("button", {

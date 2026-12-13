@@ -36,6 +36,16 @@ const PIECE = {
 
 const query = () => z.strictObject(pageQueryShape());
 
+/**
+The issues a refused query names: where, and zod's code for why.
+*/
+function cursorIssues(raw: unknown) {
+  const parsed = query().safeParse(raw);
+  return parsed.success
+    ? []
+    : parsed.error.issues.map(({ path, code }) => ({ path, code }));
+}
+
 describe("a piece", () => {
   it.each(["everything", "shared_and_public"] as const)(
     "under %s has these members and no other",
@@ -143,25 +153,55 @@ describe("an id", () => {
 });
 
 describe("the page query", () => {
-  it("reads a cursor back to the id it names, unpadded base64url", () => {
-    const cursor = cursorOf("01J0ABCDEFGHJKMNPQRSTVWX??");
-    expect(cursor).toMatch(/^[\w-]+$/u);
-    const id = "01J0ABCDEFGHJKMNPQRSTVWX>~";
-    expect(cursorOf(id)).not.toMatch(/[+/=]/u);
+  it.each([
+    AN_ID,
+    "00000000000000000000000000",
+    "ZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+    "7ZZZZZZZZZZZZZZZZZZZZZZZZZ",
+  ])(
+    "writes %s as 35 letters and digits, unpadded, and reads it back",
+    (id) => {
+      const cursor = cursorOf(id);
+      expect(cursor).toMatch(/^[A-Za-z\d]{35}$/u);
+      expect(query().parse({ cursor })).toStrictEqual({ cursor: id });
+    },
+  );
+
+  it("reads a cursor with digits in it", () => {
+    expect(cursorOf(AN_ID)).toMatch(/\d/u);
     expect(query().parse({ cursor: cursorOf(AN_ID) })).toStrictEqual({
       cursor: AN_ID,
     });
-    expect(cursorOf(AN_ID)).toHaveLength(35);
   });
 
   it.each([
-    ["no id", { cursor: cursorOf("not an id") }],
-    ["not base64", { cursor: "%%%" }],
-    ["base64 that decodes to nothing whole", { cursor: "a" }],
-    ["past its length", { cursor: "a".repeat(CURSOR_MAX + 1) }],
-    ["given twice", { cursor: [cursorOf(AN_ID), cursorOf(AN_ID)] }],
-  ])("refuses a cursor that is %s", (_, raw) => {
-    expect(query().safeParse(raw).success).toBe(false);
+    [
+      "the base64 of something not an id",
+      cursorOf("abcdefghijklmnopqrstuvwxyz"),
+      "invalid_format",
+    ],
+    ["one short", cursorOf(AN_ID).slice(1), "too_small"],
+    ["one long", `${cursorOf(AN_ID)}A`, "too_big"],
+    [
+      "base64url's dash first",
+      `-${cursorOf(AN_ID).slice(1)}`,
+      "invalid_format",
+    ],
+    [
+      "base64url's underscore last",
+      `${cursorOf(AN_ID).slice(0, -1)}_`,
+      "invalid_format",
+    ],
+    ["padded", `${cursorOf(AN_ID).slice(0, -1)}=`, "invalid_format"],
+  ])("refuses a cursor that is %s, as cursor", (_, cursor, code) => {
+    expect(cursorIssues({ cursor })).toStrictEqual([
+      { path: ["cursor"], code },
+    ]);
+  });
+
+  it("refuses a cursor given twice", () => {
+    const cursor = cursorOf(AN_ID);
+    expect(query().safeParse({ cursor: [cursor, cursor] }).success).toBe(false);
   });
 
   it.each([
@@ -172,12 +212,20 @@ describe("the page query", () => {
     expect(query().parse({ limit })).toStrictEqual({ limit: read });
   });
 
-  it.each(["0", String(PAGE_MAX + 1), "1000", "-1", "1.5", "ten", ""])(
-    "refuses a limit of %j",
-    (limit) => {
-      expect(query().safeParse({ limit }).success).toBe(false);
-    },
-  );
+  it.each([
+    "0",
+    String(PAGE_MAX + 1),
+    "1000",
+    "-1",
+    "1.5",
+    "ten",
+    "",
+    // Number() reads each of these as a whole number in range.
+    "1e2",
+    "0x1",
+  ])("refuses a limit of %j", (limit) => {
+    expect(query().safeParse({ limit }).success).toBe(false);
+  });
 
   it("takes neither, and nothing else", () => {
     expect(query().parse({})).toStrictEqual({});

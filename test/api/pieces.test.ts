@@ -19,6 +19,7 @@ import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
 import { apiDeps } from "../../src/modules/api/deps";
 import { piecesSelect } from "../../src/modules/api/pieces";
+import { operationRows } from "../../src/modules/api/operations";
 import { serveApi } from "../../src/modules/api/serve";
 import {
   makeEntry,
@@ -298,6 +299,26 @@ describe("/v1/pieces/{pieceId}", () => {
     expect(body).toMatchObject({
       data: { id: itemId, name: "Shell" },
       scope: "everything",
+    });
+  });
+
+  it("is the piece row's own answer, read from a table built for this test", async () => {
+    const userId = await makeVerifiedUser();
+    const itemId = await makeItem({ userId, name: "Shell" });
+    const row = operationRows().find(({ id }) => id === "piece");
+    const holder = {
+      userId,
+      tokenId: newUlid(),
+      scope: "everything",
+      lastUsedAt: NULL,
+    } as const;
+    const answer =
+      row?.scheme === "apiToken"
+        ? await row.handle({ params: { pieceId: itemId }, query: {}, holder })
+        : undefined;
+    expect(answer).toMatchObject({
+      answer: "body",
+      body: { data: { id: itemId, name: "Shell" }, scope: "everything" },
     });
   });
 

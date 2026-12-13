@@ -76,6 +76,10 @@ export type ApiTokenCreated =
       readonly status: "created";
       readonly token: ApiTokenView;
       readonly value: string;
+      /**
+      Never: a token made now has not been revoked.
+      */
+      readonly revokedAt?: never;
     }
   /**
    * A repeat of a press that made one: that token, without its value, and
