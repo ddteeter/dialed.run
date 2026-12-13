@@ -7,7 +7,8 @@
  * and NOT KEPT once the purge has begun (round 40 C1), "Confirm your email first"
  * from Change email while unconfirmed (round 29 #11–12), Settings › Account ›
  * API tokens (Round 30 #6, design 346: make one, see it once, read the
- * closet with it through the local mount, revoke it, and be refused),
+ * closet with it through the local mount, revoke it, and be refused; and
+ * with no password, email a link that opens Create),
  * and O0's re-pick after a
  * moderator's rename (ACC-12; round 27 #16) — one journey, one video.
  *
@@ -16,7 +17,7 @@
 import type { Page } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 
-import { user } from "../../src/db/schema-auth";
+import { account, user } from "../../src/db/schema-auth";
 import {
   accountDeletions,
   passwordAttempts,
@@ -25,7 +26,11 @@ import {
 } from "../../src/db/schema-core";
 import { nowSeconds } from "../../src/lib/now";
 import { expect, scene, test } from "../support/demo";
-import { confirmAddress, unsubscribeLinkFor } from "../support/email-links";
+import {
+  confirmAddress,
+  tokenLinkFor,
+  unsubscribeLinkFor,
+} from "../support/email-links";
 import { ensureInviteCode, turnstileAnswered } from "../support/invites";
 import { withLocalDb } from "../support/local-db";
 
@@ -48,6 +53,33 @@ async function setPurgeStarted(
       .update(accountDeletions)
       .set({ purgeStartedAt: startedAt ?? sql`NULL` })
       .where(eq(accountDeletions.userId, account.id));
+  });
+}
+
+/**
+ * The demo runner's password, taken away so the account stands as one
+ * that signs in only with Google does, and the row handed back to put
+ * back: the session stays, and nothing else about the account changes.
+ */
+async function withoutPassword(email: string): Promise<() => Promise<void>> {
+  return withLocalDb(async ({ core }) => {
+    const [owner] = await core
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, email));
+    if (owner === undefined) throw new Error("no account for the demo");
+    const taken = await core
+      .delete(account)
+      .where(
+        sql`${account.userId} = ${owner.id} AND ${account.providerId} = 'credential'`,
+      )
+      .returning();
+    expect(taken, "the demo runner had no password").toHaveLength(1);
+    return async () => {
+      await withLocalDb(({ core: again }) =>
+        again.insert(account).values(taken),
+      );
+    };
   });
 }
 
@@ -328,6 +360,48 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await expect(
     page.getByRole("button", { name: "Create a token" }),
   ).toBeVisible();
+
+  await scene(
+    page,
+    "API tokens with no password: email a link, and it opens Create",
+  );
+  const putPasswordBack = await withoutPassword(email);
+  await page.reload();
+  await hydrated(page);
+  await expect(
+    page.getByText(`We’ll send a link to ${email}.`, { exact: false }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(
+    page.locator("[data-part='token-link'] p[data-state='sent']"),
+  ).toHaveText("Check your email. The link works once, within the hour.", {
+    timeout: 15_000,
+  });
+  await page.goto(await tokenLinkFor(email));
+  const linked = page.getByRole("dialog", { name: "Create a token" });
+  await expect(linked).toBeVisible({ timeout: 15_000 });
+  await hydrated(page);
+  await expect(linked.getByLabel("Your password")).toHaveCount(0);
+  await linked.getByLabel("Name").fill("Linked build");
+  await linked.getByRole("button", { name: "Create token" }).click();
+  const shownByLink = page.getByRole("dialog", { name: "Copy your token" });
+  await expect(shownByLink.locator("[data-part='token-value']")).toHaveText(
+    /^drn_\S{80,}$/u,
+    { timeout: 15_000 },
+  );
+  await shownByLink.getByRole("button", { name: "Done" }).click();
+  // The spent link leaves the address bar.
+  await expect(page).not.toHaveURL(/link=/u, { timeout: 15_000 });
+  const linkedRow = page
+    .getByRole("listitem")
+    .filter({ hasText: "Linked build" });
+  await linkedRow.getByRole("button", { name: "Revoke Linked build" }).click();
+  await page
+    .getByRole("dialog", { name: "Revoke “Linked build”?" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  await expect(linkedRow).toHaveCount(0, { timeout: 15_000 });
+  await putPasswordBack();
 
   await scene(
     page,
