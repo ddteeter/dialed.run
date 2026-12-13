@@ -677,7 +677,8 @@ describe("EntryDetail: the note, the kit and the tags", () => {
     );
 
     const link = screen.getByRole("link", { name: "Patagonia Houdini" });
-    expect(link).toHaveAttribute("href", "https://www.patagonia.com/houdini");
+    // Through /out, which opens the piece's stored link (#1680).
+    expect(link).toHaveAttribute("href", "/out/g_01ITEM?d=patagonia.com");
     expect(link).toHaveAttribute("rel", "ugc nofollow");
     expect(screen.getByText("patagonia.com")).toBeInTheDocument();
     // A generic piece keeps its mark beside its link.

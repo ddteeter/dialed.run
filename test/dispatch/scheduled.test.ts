@@ -40,7 +40,10 @@ import { newUlid, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { ENRICHMENT_SWEEP_TRIES } from "../../src/modules/enrichment/abandon";
 import { enrichJobSchema } from "../../src/modules/enrichment/queue-messages";
-import { handleScheduled } from "../../src/modules/dispatch";
+import {
+  handleScheduled,
+  liveLinkOpensRollup,
+} from "../../src/modules/dispatch";
 import { MODERATION_RECORD_KEPT_SECONDS } from "../../src/modules/safety/reports/retention";
 import { quarantineInsert } from "../../src/modules/safety/takedowns";
 import { quarantineKeyFor } from "../../src/lib/entry-photo-key";
@@ -971,6 +974,7 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
       "export-too-large",
       "account-deletion",
       "speed",
+      "link-opens",
       "media-backup",
       "config",
     ]);
@@ -1000,6 +1004,51 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     expect(events.map((event) => event.report.tags)).toStrictEqual([
       { digest: "daily", digest_kind: "speed" },
     ]);
+  });
+
+  it("runs the link opens' rollup it is handed and reports what it could not do (design 364)", async () => {
+    const { reporter, events } = recordingReporter();
+
+    const outcome = await handleScheduled(DIGEST, {
+      reporter,
+      upkeep: {
+        rollupLinkOpens: (anomalies) => {
+          anomalies.push("link opens rollup for 2026-12-12 failed: 503");
+          return Promise.resolve();
+        },
+      },
+    });
+
+    expect(outcome.anomalies).toStrictEqual([
+      "link opens rollup for 2026-12-12 failed: 503",
+    ]);
+    expect(events.map((event) => event.report.tags)).toStrictEqual([
+      { digest: "daily", digest_kind: "link-opens" },
+    ]);
+  });
+
+  it("rolls up the link opens over the account's SQL API (design 364)", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json({ data: [] })),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const anomalies: string[] = [];
+
+    try {
+      await liveLinkOpensRollup(anomalies);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    // One query a day, to the test config's account, and nothing missed.
+    expect(anomalies).toStrictEqual([]);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toStrictEqual(
+      Array.from(
+        { length: 3 },
+        () =>
+          "https://api.cloudflare.com/client/v4/accounts/test-account/analytics_engine/sql",
+      ),
+    );
   });
 
   it("backs up a new photo into MEDIA_BACKUP on the daily firing (D-172, design 186)", async () => {

@@ -171,7 +171,7 @@ describe("publicKitRead", () => {
     expect(many.result?.kit.pieces).toHaveLength(25);
     const pieces = many.result?.kit.pieces ?? [];
     for (const piece of pieces) {
-      expect(piece.url).toBeDefined();
+      expect(piece.link?.url).toBeDefined();
     }
     expect(many.result?.kit.conditions).toBeDefined();
     expectFlat(one.counts, many.counts);

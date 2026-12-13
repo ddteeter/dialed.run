@@ -344,6 +344,9 @@ A link pasted before the piece is named is read on its own (design 318):
 [`linkReadStory`](https://ddteeter.github.io/dialed.run/#/view/linkReadStory/), with
 [`linkReadRecovery`](https://ddteeter.github.io/dialed.run/#/view/linkReadRecovery/) for a lost step. A save whose link
 has a read uses it rather than asking for enrichment.
+A product link a page prints opens through `/out` (design 364, #1680), which
+redirects to the garment's stored link and counts the open:
+[`linkOutStory`](https://ddteeter.github.io/dialed.run/#/view/linkOutStory/).
 
 Pasted product URL → server function validates https + resolves/creates the
 product row (garment saves immediately, never blocked) → enqueue EnrichJob on

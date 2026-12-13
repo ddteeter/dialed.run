@@ -208,11 +208,15 @@ function Pieces({ pieces }: Readonly<{ pieces: readonly PublicPiece[] }>) {
       itemClassName="flex min-h-target items-center justify-between gap-3 border-b border-hairline py-2 text-body"
       row={(piece) => (
         <>
-          {piece.url === undefined ? (
+          {piece.link === undefined ? (
             <span className="min-w-0 font-semibold text-ink">{piece.name}</span>
           ) : (
             <span className="min-w-0 font-semibold">
-              <ProductLink url={piece.url} label={piece.name} />
+              <ProductLink
+                url={piece.link.url}
+                garmentId={piece.link.garmentId}
+                label={piece.name}
+              />
             </span>
           )}
           <Mono step="xs" className="shrink-0 text-muted">

@@ -20,9 +20,10 @@ import { chunked } from "../../../lib/chunked";
 import type { RouteKnown } from "./timing";
 import {
   answerSchema,
-  dailyRollupQuery,
-  rollupRowSchema,
-} from "./vitals-queries";
+  rollupDays,
+  type AnalyticsQuery,
+} from "../../../lib/sql/analytics-days";
+import { dailyRollupQuery, rollupRowSchema } from "./vitals-queries";
 
 /**
  * How many days back each firing rolls up, yesterday included.
@@ -50,7 +51,7 @@ export interface RollupDeps {
    * Runs one query against the SQL API and returns its parsed JSON, or
    * `undefined` when the account and token are not configured.
    */
-  readonly query: ((sql: string) => Promise<unknown>) | undefined;
+  readonly query: AnalyticsQuery | undefined;
   readonly db: Pick<DrizzleD1Database, "batch" | "delete" | "insert">;
   /**
    * Which route names may be kept. A beacon names its route itself, so a
@@ -66,58 +67,49 @@ export interface RollupDeps {
  */
 export function rollupDepsFromEnv(
   known: RouteKnown,
-  bindings: Readonly<{
-    CF_ACCOUNT_ID?: string | undefined;
-    ANALYTICS_SQL_TOKEN?: string | undefined;
-  }> = env,
+  bindings: SqlApiBindings = env,
 ): RollupDeps {
+  return { query: analyticsSqlQuery(bindings), db: opsDb(), known };
+}
+
+type SqlApiBindings = Readonly<{
+  CF_ACCOUNT_ID?: string | undefined;
+  ANALYTICS_SQL_TOKEN?: string | undefined;
+}>;
+
+/**
+ * One query against the account's Analytics Engine SQL API, returning its
+ * parsed JSON, or `undefined` when the account or token is not set. The
+ * token reads every dataset of the account: the speed rollup's and the
+ * link opens' (design 364) share it.
+ */
+export function analyticsSqlQuery(
+  bindings: SqlApiBindings = env,
+): AnalyticsQuery | undefined {
   const account = bindings.CF_ACCOUNT_ID ?? "";
   const token = bindings.ANALYTICS_SQL_TOKEN ?? "";
-  return {
-    query:
-      account === "" || token === ""
-        ? undefined
-        : async (sql) => {
-            const response = await fetch(
-              `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/analytics_engine/sql`,
-              {
-                method: "POST",
-                headers: { authorization: `Bearer ${token}` },
-                body: sql,
-                signal: AbortSignal.timeout(TIMEOUT_MS),
-              },
-            );
-            // The status only: an error body may echo the query, and
-            // nothing else of it is ours to report (law 7).
-            if (!response.ok) {
-              throw new Error(
-                `Analytics Engine SQL API answered ${String(response.status)}`,
-              );
-            }
-            const body: unknown = await response.json();
-            return body;
+  return account === "" || token === ""
+    ? undefined
+    : async (sql) => {
+        const response = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/analytics_engine/sql`,
+          {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}` },
+            body: sql,
+            signal: AbortSignal.timeout(TIMEOUT_MS),
           },
-    db: opsDb(),
-    known,
-  };
-}
-
-/**
- * The UTC day `count` days before `day`.
- */
-export function dayBefore(day: string, count: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - count);
-  return date.toISOString().slice(0, 10);
-}
-
-/**
- * The `count` UTC days before `today`, newest first.
- */
-export function daysBefore(today: string, count: number): string[] {
-  return Array.from({ length: count }, (_, index) =>
-    dayBefore(today, index + 1),
-  );
+        );
+        // The status only: an error body may echo the query, and
+        // nothing else of it is ours to report (law 7).
+        if (!response.ok) {
+          throw new Error(
+            `Analytics Engine SQL API answered ${String(response.status)}`,
+          );
+        }
+        const body: unknown = await response.json();
+        return body;
+      };
 }
 
 /**
@@ -138,15 +130,6 @@ async function replaceDay(
 }
 
 /**
- * What went wrong with a day, for the digest. An answer that did not parse
- * is named, not quoted: zod's message carries the values it refused.
- */
-function whyFailed(error: unknown): string {
-  if (error instanceof z.ZodError) return "the SQL API's answer did not parse";
-  return error instanceof Error ? error.message : "an unknown error";
-}
-
-/**
  * Rolls up the `ROLLUP_DAYS` days before `today` (`YYYY-MM-DD`, UTC).
  * What it could not do goes into `anomalies`, one line per day, and the
  * other days carry on.
@@ -156,21 +139,19 @@ export async function rollupVitals(
   anomalies: string[],
   deps: RollupDeps,
 ): Promise<void> {
-  const { query } = deps;
-  if (query === undefined) {
-    anomalies.push(
-      "speed rollup: CF_ACCOUNT_ID or ANALYTICS_SQL_TOKEN is not set, so no day was rolled up",
-    );
-    return;
-  }
-  for (const day of daysBefore(today, ROLLUP_DAYS)) {
-    try {
-      const sql = dailyRollupQuery(day, deps.known.sqlFilter());
-      const parsed = responseSchema.parse(await query(sql));
-      const kept = parsed.data.filter((row) => deps.known(row.route));
-      await replaceDay(deps.db, day, kept);
-    } catch (error) {
-      anomalies.push(`speed rollup for ${day} failed: ${whyFailed(error)}`);
-    }
-  }
+  await rollupDays(
+    {
+      label: "speed rollup",
+      today,
+      days: ROLLUP_DAYS,
+      query: deps.query,
+      rollDay: async (day, query) => {
+        const sql = dailyRollupQuery(day, deps.known.sqlFilter());
+        const parsed = responseSchema.parse(await query(sql));
+        const kept = parsed.data.filter((row) => deps.known(row.route));
+        await replaceDay(deps.db, day, kept);
+      },
+    },
+    anomalies,
+  );
 }

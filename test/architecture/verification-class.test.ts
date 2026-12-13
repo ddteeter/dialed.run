@@ -393,6 +393,9 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   // Entry photos: visibility is decided per viewer, signed out included.
   "routes/feed/photo.$.tsx GET": "sessionless",
   "routes/og/default.ts GET": "sessionless",
+  // A product link (design 364, #1680): visibility is decided per viewer,
+  // signed out included, as for the page that printed it.
+  "routes/out/$ref.ts GET": "sessionless",
   // A public kit's card (D-152), or the default card: a preview fetcher
   // has no session.
   "routes/og/kit.$entryId.ts GET": "sessionless",

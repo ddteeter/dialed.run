@@ -82,9 +82,16 @@ const KIT: PublicKit = {
       name: "Tracksmith Brighton Base Layer",
       model: "Brighton Base Layer",
       kind: "L/S crew",
-      url: "https://tracksmith.com/brighton",
+      link: {
+        url: "https://tracksmith.com/brighton",
+        garmentId: "01J00000000000000000000TEE",
+      },
     },
-    { name: "Old black beanie", model: "Old black beanie", kind: "Headwear" },
+    {
+      name: "Old black beanie",
+      model: "Old black beanie",
+      kind: "Headwear",
+    },
   ],
 };
 
@@ -276,7 +283,11 @@ describe("the public kit, signed out", () => {
     expect(kit).toBeVisible();
     expect(drawnText(kit)).toBe("The kit · 2");
     const linked = link("Tracksmith Brighton Base Layer");
-    expect(linked).toHaveAttribute("href", "https://tracksmith.com/brighton");
+    // Through /out, which opens the piece's stored link (#1680).
+    expect(linked).toHaveAttribute(
+      "href",
+      "/out/g_01J00000000000000000000TEE?d=tracksmith.com",
+    );
     expect(linked).not.toHaveAttribute("target");
     expect(linked).toHaveAttribute("rel", "ugc nofollow");
     expect(screen.getByText("tracksmith.com")).toBeVisible();

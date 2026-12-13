@@ -60,7 +60,8 @@ Questions about this policy or your data: hello@dialed.run.
   remind you once. Never your activity data.
 - The app measures its own speed: how long each kind of screen takes to
   load and respond, with your screen size (narrow or wide). Never your
-  account, the page address or anything you entered. It runs no other
+  account, the page address or anything you entered. It also counts how
+  often product links are opened (see Your closet), and runs no other
   analytics; the marketing site counts page views without cookies (see
   [Cookies](#cookies-and-browser-storage)).
 - You can export your data and delete your account in Settings › Account.
@@ -157,6 +158,12 @@ Questions about this policy or your data: hello@dialed.run.
 Each garment you add: category, brand, model name, size, colour, and the
 attributes you choose (layer, weight, fabric, wind and water resistance,
 visibility), a product link if you paste one, and a photo if you take one.
+
+**When someone opens a product link** on one of your garments, we add one
+to a count for that product, that day and you, the runner whose garment it
+is. The count keeps nothing about who opened it: no account, IP address or
+browser. We use it to see which product links runners actually open. It
+is deleted with your account.
 
 ### Your runs
 

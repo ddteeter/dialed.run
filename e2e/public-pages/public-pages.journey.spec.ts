@@ -47,6 +47,11 @@ const LNG_R = -122.33;
 const RUN_TITLE = "Harbor loop past the ferry dock";
 
 /**
+The piece's product link, which /out opens.
+*/
+const SHOP_PAGE = "https://www.patagonia.com/product/houdini-jacket/24142.html";
+
+/**
 A3 with a verdict and `audience` picked, not yet saved.
 */
 async function pickOnA3(
@@ -94,6 +99,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
       brand: "Patagonia",
       category: "top",
       layer: "outer",
+      productUrl: SHOP_PAGE,
       createdAt: startedAt,
     });
     await core.insert(runs).values({
@@ -212,6 +218,21 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   ).toBeVisible();
   await expect(page.locator("[data-part='stats']")).toBeVisible();
   await expect(page.getByText("Houdini Jacket")).toBeVisible();
+  await scene(page, "Its link opens through /out, to the shop it names");
+  // The anchor names the garment and the domain it prints, never a URL;
+  // the route redirects to the stored link, which must be on that domain
+  // (design 364, #1680).
+  const outPath = `/out/g_${itemId}?d=patagonia.com`;
+  const shopLink = page.getByRole("link", { name: "Patagonia Houdini Jacket" });
+  await expect(shopLink).toHaveAttribute("href", outPath);
+  await expect(page.getByText("patagonia.com", { exact: true })).toBeVisible();
+  // As a click on the page sends it: from this origin.
+  const opened = await page.request.get(outPath, {
+    maxRedirects: 0,
+    headers: { "sec-fetch-site": "same-origin" },
+  });
+  expect(opened.status()).toBe(302);
+  expect(opened.headers().location).toBe(SHOP_PAGE);
   await scene(page, "Never when or where");
   await expect(page.getByText(RUN_TITLE)).toHaveCount(0);
   await expect(

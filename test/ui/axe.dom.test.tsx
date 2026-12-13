@@ -89,7 +89,11 @@ describe("axe · src/ui primitives", () => {
     ["VerdictMark", <VerdictMark kind="dialed" />],
     [
       "ProductLink",
-      <ProductLink url="https://example.com/x" label="Merino base" />,
+      <ProductLink
+        url="https://example.com/x"
+        garmentId="01J0000000000000000000GARM"
+        label="Merino base"
+      />,
     ],
     ["FormStatus", <FormStatus>Run logged.</FormStatus>],
     [

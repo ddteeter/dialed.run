@@ -90,7 +90,9 @@ describe("GarmentDetail's first paint, against a real stored row", () => {
     // a link and no brand gets no product, so nothing will be read (#94).
     const markup = await renderedMarkup();
 
-    expect(markup).toContain('href="https://janji.com/p/rover-half-zip"');
+    // Through /out, which opens this garment's stored link (#1680).
+    expect(markup).toMatch(/href="\/out\/g_[0-9A-Z]{26}\?d=janji\.com"/u);
+    expect(markup).toContain("janji.com");
     expect(markup).toContain('rel="ugc nofollow"');
     expect(markup).toContain("Shop page");
     expect(markup).toContain("Not read");

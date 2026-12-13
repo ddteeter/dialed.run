@@ -15,6 +15,7 @@ import {
   queueRegistry,
 } from "../src/modules/ops/desk/queues";
 import { VITALS_DATASET } from "../src/modules/ops/speed/vitals-queries";
+import { LINK_OPENS_DATASET } from "../src/modules/products/links/clicks";
 
 /**
  * wrangler.jsonc is human-managed (CLAUDE.md forbidden zones) and the code
@@ -374,17 +375,21 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     ]);
   });
 
-  it("binds the speed beacon's dataset and the deploy version, read only by the beacon and health", () => {
+  it("binds the speed beacon's and the link opens' datasets and the deploy version, read only by the beacon, /out and health", () => {
     // Design 165 (owner-approved 2026-10-31): `VITALS` and
     // `CF_VERSION_METADATA`, read by `src/modules/ops/speed/vitals.ts` and, for
-    // a deploy's smoke test (design 186), by `/api/health`. A dataset
-    // renamed here alone would start an empty one, and every dashboard and
-    // check reads the old name.
+    // a deploy's smoke test (design 186), by `/api/health`. Design 364
+    // (owner-approved 2026-12-13): `LINK_OPENS`, written by `/out` alone. A
+    // dataset renamed here alone would start an empty one, and every
+    // dashboard, rollup and check reads the old name.
     const testConfig: unknown = JSON.parse(stripJsonc(testWranglerJsonc));
     for (const [key, expected] of [
       [
         "analytics_engine_datasets",
-        [{ binding: "VITALS", dataset: VITALS_DATASET }],
+        [
+          { binding: "VITALS", dataset: VITALS_DATASET },
+          { binding: "LINK_OPENS", dataset: LINK_OPENS_DATASET },
+        ],
       ],
       ["version_metadata", { binding: "CF_VERSION_METADATA" }],
     ] as const) {
@@ -399,10 +404,11 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     }
     const readers = Object.entries(sources)
       .filter(([, source]) =>
-        /\.(?:VITALS|CF_VERSION_METADATA)\b/u.test(source),
+        /\.(?:VITALS|LINK_OPENS|CF_VERSION_METADATA)\b/u.test(source),
       )
       .map(([path]) => path);
     expect(readers).toStrictEqual([
+      "../src/modules/closet/out/out.ts",
       "../src/modules/ops/desk/health.ts",
       "../src/modules/ops/speed/vitals.ts",
     ]);

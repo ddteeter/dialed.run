@@ -16,9 +16,17 @@ const INSECURE = ["http", "://example.com"].join("");
 */
 const NO_LINK = z.null().parse(JSON.parse("null"));
 
+const GARMENT = "01J0000000000000000000GARM";
+
 describe("a link a stranger typed", () => {
   it("carries its two rel values, in the same tab (R59·322)", () => {
-    render(<ProductLink url="https://janji.com/p/tee" label="Merino Tee" />);
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="https://janji.com/p/tee"
+        label="Merino Tee"
+      />,
+    );
 
     const link = screen.getByRole("link", { name: "Merino Tee" });
     const rel = link.getAttribute("rel")?.split(" ") ?? [];
@@ -30,7 +38,11 @@ describe("a link a stranger typed", () => {
 
   it("shows the bare domain beside the text", () => {
     render(
-      <ProductLink url="https://www.janji.com/p/tee" label="Merino Tee" />,
+      <ProductLink
+        garmentId={GARMENT}
+        url="https://www.janji.com/p/tee"
+        label="Merino Tee"
+      />,
     );
 
     // A link whose text a stranger chose says nothing about where it
@@ -41,6 +53,7 @@ describe("a link a stranger typed", () => {
   it("shows the real host, not a lookalike in the link text", () => {
     render(
       <ProductLink
+        garmentId={GARMENT}
         url="https://totally-not-janji.example/x"
         label="janji.com"
       />,
@@ -53,26 +66,45 @@ describe("a link a stranger typed", () => {
 });
 
 describe("where a link opens", () => {
-  it("opens the domain it prints, whatever spelling was stored", () => {
-    render(<ProductLink url="https:nike.com/../../x" label="Pegasus" />);
+  it("opens through /out, naming the garment and no URL (#1680)", () => {
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="https://janji.com/p/tee?ref=x"
+        label="Tee"
+      />,
+    );
 
-    const link = screen.getByRole("link", { name: "Pegasus" });
-    expect(link.getAttribute("href")).toBe("https://nike.com/x");
-    expect(screen.getByText("nike.com")).toBeInTheDocument();
+    // The route opens the garment's own stored link: the page hands it
+    // nothing to follow, only the domain it printed, which `/out` holds
+    // the link to.
+    expect(screen.getByRole("link", { name: "Tee" }).getAttribute("href")).toBe(
+      `/out/g_${GARMENT}?d=janji.com`,
+    );
   });
 
-  it("opens an ordinary link as the parser spells it", () => {
-    render(<ProductLink url="https://janji.com" label="Tee" />);
-
-    expect(screen.getByRole("link", { name: "Tee" }).getAttribute("href")).toBe(
-      "https://janji.com/",
+  it("prints the domain of the stored link, whatever spelling was stored", () => {
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="https:nike.com/../../x"
+        label="Pegasus"
+      />,
     );
+
+    expect(screen.getByText("nike.com")).toBeInTheDocument();
   });
 });
 
 describe("a link we cannot read", () => {
   it("renders no anchor at all", () => {
-    render(<ProductLink url="javascript:alert(1)" label="Looks fine" />);
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="javascript:alert(1)"
+        label="Looks fine"
+      />,
+    );
 
     // An <a href> to something unparseable would be us passing it on
     // anyway. https-only is enforced at save, so reaching here is a
@@ -82,7 +114,7 @@ describe("a link we cannot read", () => {
   });
 
   it("refuses a plain http link the same way", () => {
-    render(<ProductLink url={INSECURE} label="Old link" />);
+    render(<ProductLink garmentId={GARMENT} url={INSECURE} label="Old link" />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
@@ -90,7 +122,7 @@ describe("a link we cannot read", () => {
 describe("a garment with no link", () => {
   it("renders nothing at all", () => {
     const { container } = render(
-      <ProductLink url={NO_LINK} label="Rover Half-Zip" />,
+      <ProductLink garmentId={GARMENT} url={NO_LINK} label="Rover Half-Zip" />,
     );
 
     // Not the label as plain text — that is what an unparseable URL gets,
@@ -104,7 +136,7 @@ describe("a garment with no link", () => {
 describe("a named piece with no link", () => {
   it("is its label alone, with no anchor and no domain", () => {
     const { container } = render(
-      <ProductLink url={undefined} label="Capilene" />,
+      <ProductLink garmentId={GARMENT} url={undefined} label="Capilene" />,
     );
 
     // D's kit list names every piece, linked or not (round 43 #96); a
@@ -118,7 +150,7 @@ describe("a link to the app itself (SA-L14)", () => {
   it.each(["https://dialed.run/onboarding/done", "https://dialed.run./x"])(
     "draws no anchor for %s, only the label",
     (url) => {
-      render(<ProductLink url={url} label="Shop page" />);
+      render(<ProductLink garmentId={GARMENT} url={url} label="Shop page" />);
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.getByText("Shop page")).toBeDefined();
       expect(screen.queryByText("dialed.run")).toBeNull();

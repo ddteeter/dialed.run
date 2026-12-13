@@ -16,8 +16,8 @@ import {
   overMedian,
   runSpeedChecks,
 } from "./perf-checks";
+import { dayBefore } from "../../../lib/sql/analytics-days";
 import {
-  dayBefore,
   rollupDepsFromEnv,
   rollupVitals,
   type RollupDeps,

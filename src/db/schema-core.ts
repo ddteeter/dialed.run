@@ -977,6 +977,29 @@ export const productMatchDecisions = /*#__PURE__*/ sqliteTable(
 );
 
 /**
+ * How often a garment's product link is opened (design 364, #1680): one
+ * row per runner whose garment it is, product and UTC day, rolled up
+ * daily from the opens `/out` records in Analytics Engine
+ * (`products/links/opens-rollup.ts`). Nothing about who opened it: no
+ * viewer, address or browser (privacy policy, "Your closet"). The runner
+ * leads the key, so the account purge deletes their rows with one seek;
+ * `product_link_clicks_day` lets the rollup replace one day. Additive.
+ */
+export const productLinkClicks = /*#__PURE__*/ sqliteTable(
+  "product_link_clicks",
+  {
+    ownerId: text("owner_id").notNull(),
+    productId: text("product_id").notNull(),
+    day: text("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ownerId, t.productId, t.day] }),
+    index("product_link_clicks_day").on(t.day),
+  ],
+);
+
+/**
  * A runner's correction to a shared product's fact (D-163; round 48
  * #129–#130), filed from §AG's WRONG? sheet and applied or declined on the
  * Desk. Additive: a new table.
@@ -1427,6 +1450,7 @@ export const outfitEntryItems = /*#__PURE__*/ sqliteTable(
     uniqueIndex("entry_items_pk").on(t.entryId, t.itemId),
     // The read API's piece reads (design 346): the kits one piece is in,
     // which `entry_items_pk` cannot seek because it leads with the entry.
+    // `/out` (design 364, #1680) reads it too, for the kits a garment is on.
     index("entry_items_item").on(t.itemId, t.entryId),
   ],
 );

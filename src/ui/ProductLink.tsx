@@ -27,9 +27,16 @@ import { Mono } from "./Mono";
  * `https` only is already enforced at save (lane 101). A stored value
  * that is not parseable renders as plain text with no anchor at all —
  * better than an anchor to something we could not read.
+ *
+ * **It opens through `/out`** (design 364, #1680), which counts the open
+ * and redirects to the garment's own stored link, the one this prints
+ * the domain of. The route takes no URL, only the garment, and the
+ * printed domain as `d`: `/out` opens nothing whose domain is not the one
+ * printed beside it.
  */
 export function ProductLink({
   url,
+  garmentId,
   label,
 }: Readonly<{
   /**
@@ -49,6 +56,10 @@ export function ProductLink({
    */
   url: string | null | undefined;
   /**
+  The garment whose link this is: `/out` opens its stored link.
+  */
+  garmentId: string;
+  /**
   What the link says. A product name, typically — and it is UGC.
   */
   label: string;
@@ -62,16 +73,14 @@ export function ProductLink({
     return <span>{label}</span>;
   }
 
-  // The anchor opens what was parsed for the printed domain, so it can
-  // never print one place and open another.
-  // `linkDomainOf` parsed this same string, so it parses here too.
-  const { href } = new URL(String(url));
-
+  // `/out` opens the garment's stored link, this same string, after the
+  // same read that let it reach this page: so it prints one place and
+  // opens that place.
   return (
     <span className="inline-flex flex-wrap items-baseline gap-2">
       <a
         data-target="inline"
-        href={href}
+        href={`/out/g_${garmentId}?d=${encodeURIComponent(domain)}`}
         rel="ugc nofollow"
         className="underline underline-offset-4"
       >

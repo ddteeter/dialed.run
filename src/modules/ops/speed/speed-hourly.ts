@@ -15,8 +15,8 @@ import {
   type SpeedFinding,
   type WindowWeeks,
 } from "./perf-checks";
+import { answerSchema } from "../../../lib/sql/analytics-days";
 import {
-  answerSchema,
   measuredRowSchema,
   versionQuery,
   versionRowSchema,

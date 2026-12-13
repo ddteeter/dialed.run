@@ -11,7 +11,11 @@ import {
 
 import { env } from "./env";
 import { apiDeps, dispatchOf, serveApi } from "./modules/api";
-import { handleQueueBatch, handleScheduled } from "./modules/dispatch";
+import {
+  handleQueueBatch,
+  handleScheduled,
+  liveLinkOpensRollup,
+} from "./modules/dispatch";
 import {
   captureException,
   captureRequestException,
@@ -151,9 +155,12 @@ export default {
       // The other modules' jobs are the dispatch's own imports (design
       // 253). The speed checks are handed in because they read the route
       // names this tree could have written, and only this file builds the
-      // router (design 165).
+      // router (design 165). A job that reads the Cloudflare API with the
+      // account token is handed in here too, so a test of a firing never
+      // calls it: the speed checks, and the link opens' rollup (design 364).
       await handleScheduled(controller, {
         upkeep: {
+          rollupLinkOpens: liveLinkOpensRollup,
           speed: (today, anomalies) =>
             dailySpeed(today, anomalies, speedDigestDepsFromEnv(isKnownRoute)),
           speedHourly: (now, report) =>

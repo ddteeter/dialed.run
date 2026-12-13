@@ -198,11 +198,13 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await expect
     .poll(() => drawnTextsOf(page.locator("[data-part='words']")))
     .toEqual(["lightweight · wind resistant · reflective trim"]);
-  // Round 43 #95: the shop page under the name, its domain beside it.
+  // Round 43 #95: the shop page under the name, its domain beside it. It
+  // opens through `/out`, which counts the open (design 364, #1680).
   const shopPage = page.getByRole("link", { name: "Shop page" });
+  const garmentPath = new URL(page.url()).pathname;
   await expect(shopPage).toHaveAttribute(
     "href",
-    "https://patagonia.com/houdini",
+    `${garmentPath.replace(/^\/closet\//u, "/out/g_")}?d=patagonia.com`,
   );
   // The domain beside the link, not the enrichment line's Site under it:
   // that one says the same host once enrichment lands, and whether it has

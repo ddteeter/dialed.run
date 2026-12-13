@@ -57,6 +57,9 @@ interface Seeded {
   readonly handle: string;
   readonly runId: string;
   readonly entryId: string;
+  readonly garments: Readonly<
+    Record<"tight" | "beanie" | "layer" | "shoes", string>
+  >;
 }
 
 /**
@@ -164,7 +167,13 @@ async function fullyPopulated(
   await core()
     .insert(follows)
     .values({ followerId: fan, followeeId: runner, createdAt: NOW });
-  return { runner, handle, runId, entryId };
+  return {
+    runner,
+    handle,
+    runId,
+    entryId,
+    garments: { tight, beanie, layer, shoes },
+  };
 }
 
 async function digestOf(response: Response): Promise<string> {
@@ -192,7 +201,7 @@ beforeEach(resetAll);
 
 describe("publicKitRead: a public kit", () => {
   it("shows exactly the fields D-151 lists, in the runner's units, on the run's day", async () => {
-    const { runner, handle, entryId } = await fullyPopulated();
+    const { runner, handle, entryId, garments } = await fullyPopulated();
 
     const read = await publicKitRead(entryId);
 
@@ -238,7 +247,8 @@ describe("publicKitRead: a public kit", () => {
           name: "Janji AFO Middle Tight",
           model: "AFO Middle Tight",
           kind: "Tights",
-          url: "https://janji.com/afo",
+          // The link names its garment, for `/out`; the others name none.
+          link: { url: "https://janji.com/afo", garmentId: garments.tight },
         },
         // No brand: its own name, and no link to drop. No type: the
         // category's word.
@@ -248,7 +258,11 @@ describe("publicKitRead: a public kit", () => {
           kind: "Headwear",
         },
         // A link that does not parse is no link.
-        { name: "Nike Pegasus 41", model: "Pegasus 41", kind: "Shoes" },
+        {
+          name: "Nike Pegasus 41",
+          model: "Pegasus 41",
+          kind: "Shoes",
+        },
       ],
       cardVersion: read?.kit.cardVersion,
     });

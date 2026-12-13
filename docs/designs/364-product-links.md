@@ -149,15 +149,26 @@ report's pairs.
   visibility read. A `p_` click will open `linkRoles(...).shows`, chosen
   in this one place. The page prints the domain of the same pick, so a
   link never prints one place and opens another.
+- **Before `p_` ships (a requirement, #1869).** A `p_` ref is held to
+  every rule a `g_` ref is, and to the pick's own:
+  - only from our own pages (`Sec-Fetch-Site` `same-origin` or absent),
+    and only for the domain the page printed (`d`), as `g_`;
+  - only a link some page shows the viewer: a product page's own rule for
+    who may see it decides, as the kit's rule decides for `g_`;
+  - `shows` picks only a link read OK, judges a brand link by where its
+    read landed, and opens only a link that passes `deniedLinksOf`, typed
+    and landed, at click time;
+  - its count names no viewer, as a `g_` open's does.
 - **At click:** `safety.deniedLinksOf` (typed and landed domains, design
   171). If the link is denied, hidden, missing or not visible, the route
   answers 404, with no difference between those cases. Otherwise it
   answers `302`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
   `robots.txt` disallows `/out/`. Kit pages stay cached as they are.
 - **The count:** `product_link_clicks` (`day`, `product_id`, `owner_id`,
-  `count`; PK of the three). It is one upsert after the response, and a
-  failed count never fails the redirect. There's no viewer id, IP address
-  or user agent in it. It isn't counted for `HEAD`, for
+  `count`; PK of the three), filled by a daily rollup from an Analytics
+  Engine dataset that `/out` writes one point to per open (after review;
+  see "Built: PR 2"). A failed write never fails the redirect. There's no
+  viewer id, IP address or user agent in either. It isn't counted for `HEAD`, for
   `Sec-Purpose`/`Purpose: prefetch`, for a missing user agent, or for one
   on a short bot and unfurler list (crawlers, Slack, Discord, iMessage,
   WhatsApp, Facebook, X, LinkedIn, Telegram). A garment with no product
@@ -442,3 +453,77 @@ None.
 - Seven fallow grants (owner, 2026-12-10) cover reads that match feed,
   runs, onboarding, safety and invites reads in drizzle's query shape only.
   The PR body lists them.
+
+## Built: PR 2 (#1680), where it diverged from the plan
+
+- **The route's work lives in `closet/out/`**, a closet sub-module, not
+  in products. A `g_` ref names a garment, and what opens is the garment's
+  own link after closet's `allowedLinksOf`, the read every surface that
+  prints the link asks. So a link that does not parse, is not https, is
+  the app's own, or is denied as typed or as landed is not served, and
+  the route opens only what a page printed. The count (`linkOpenPoint`,
+  `isCountedOpen`) is in `products/links/`.
+- **Who may open it is one read:** the garment is the viewer's, or it is
+  on a kit they may open by the kit's own rule (`entryVisibleTo`, or
+  `worldVisibleEntry` signed out). It seeks the kits a garment is on by
+  `entry_items_item`, the index #1872 added in migration 0013, so this
+  PR's migration, 0014, holds only `product_link_clicks`.
+- **`ProductLink` takes the garment's id** (`garmentId`) and builds the
+  `/out/g_<id>` href itself. It still prints the stored link's domain.
+- **The count runs under `waitUntil`** and a failed count goes to
+  Sentry. `cache-control: no-store` is on the 404 as well as the 302.
+
+### Changed after the security review (2026-12-13)
+
+- **Only from our own pages.** `/out` redirects, and counts, only when
+  `Sec-Fetch-Site` is `same-origin` or absent (`isSameOriginRequest`,
+  `lib/fetch-site.ts`). `none` (a typed or pasted address), `same-site`
+  and `cross-site` get the same bodiless `no-store` 404 as any refusal,
+  so a copied link opens nothing and counts nothing (owner: a plain 404,
+  no interstitial page).
+- **The printed domain rides on the href.** `ProductLink` writes
+  `/out/g_<id>?d=<domain>`, the domain it prints beside the link
+  (`linkDomainOf`, without `www.`). `/out` answers 404 when the stored
+  link's domain is not `d`, so the route opens a link only where the
+  page said it goes.
+- **The count leaves core D1 at request time.** `/out` writes one point
+  to the `LINK_OPENS` binding's `dialed_link_opens` dataset, under
+  `waitUntil`: `indexes: [productId]`, `blobs: [garmentId, productId]`,
+  and the time Analytics Engine stamps on it. Never the owner, the
+  viewer, an IP address, a user agent, a referrer or the URL (owner,
+  2026-12-13, option a). A failed write is reported to Sentry and the
+  redirect stands.
+- **A daily rollup writes `product_link_clicks`**
+  (`products/links/opens-rollup.ts`), on the digest's 12:00 UTC firing,
+  over the speed rollup's `ANALYTICS_SQL_TOKEN` (no new secret, no new
+  cron). For each of the three UTC days before today it reads the day's
+  opens per garment and product (weighted by `_sample_interval`, a
+  10-second timeout, the answer parsed by zod), then in one batch deletes
+  that day's rows and inserts, for each garment, its opens under the
+  runner whose garment it is now. Rebuilding a day sets its counts, so a
+  re-run changes nothing. A day it could not read, or an unset account or
+  token, is a `link-opens` line in the daily digest, and the next firing
+  reads the day again. It reads at most the 500 most opened garments a
+  day: each is a statement in the batch, and D1 runs at most 1,000
+  queries in one invocation, which the firing's other checks share. A day
+  that reaches the cut says so in the digest. The day loop is the speed
+  rollup's, now shared (`lib/sql/analytics-days.ts`).
+- **The cost, accepted (owner, 2026-12-13):** the rollup joins
+  `wardrobe_items`, so opens of a garment deleted, or purged with its
+  runner, before its day is rolled up are lost. This also holds a click
+  row to its owner still existing. Analytics Engine keeps points about
+  three months; the rollup reads only the last three days, so a day the
+  rollup missed for longer than that is not recounted. The privacy text
+  is unchanged: the count is still per product, day and runner, and
+  nothing about who opened it is kept.
+- **Public kit.** A public piece carries `link: { url, garmentId }` only
+  when it has a link, so a garment id is never sent to a public page
+  without the link it opens.
+- **What `/out` inherits is tested** at the route: a link refused for
+  where it lands, a kit held for review, a banned or leaving author, and
+  a viewer who reported the kit each answer 404.
+- **A flaky service test, fixed (#1875).** A test brand named
+  `Brand <ULID>` could read as a listed word between the ULID's digits
+  about one run in 500, and a listed name makes no shared product. The
+  products tests that save or rename under a brand now name it with
+  digits only (`test/products/unique-brand.ts`).

@@ -99,6 +99,13 @@
       "when": 1797123744319,
       "tag": "0013_add_entry_items_item_index",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797179695359,
+      "tag": "0014_add_product_link_clicks",
+      "breakpoints": true
     }
   ]
 }

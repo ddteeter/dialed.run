@@ -190,7 +190,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
 
     expectTheColumn();
     expect(screen.queryByText("janji.com")).not.toBeInTheDocument();
-    expect(document.querySelector('a[href^="https://"]')).toBeNull();
+    expect(document.querySelector('a[href^="/out/"]')).toBeNull();
     expect(document.querySelector('[data-part="shop-page"]')).toBeNull();
   });
 
@@ -204,7 +204,8 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     );
 
     const link = screen.getByRole("link", { name: "Shop page" });
-    expect(link).toHaveAttribute("href", LINK);
+    // Through /out, which opens this garment's stored link (#1680).
+    expect(link).toHaveAttribute("href", "/out/g_item-1?d=janji.com");
     expect(link).toHaveAttribute("rel", "ugc nofollow");
     expect(screen.getByText("janji.com")).toHaveClass("text-quiet");
     const heading = screen.getByRole("heading", { level: 1 });
@@ -302,7 +303,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
 
     expect(screen.getByRole("link", { name: "Shop page" })).toHaveAttribute(
       "href",
-      LINK,
+      "/out/g_item-1?d=janji.com",
     );
     expect(outcomeLine()).toBeUndefined();
   });

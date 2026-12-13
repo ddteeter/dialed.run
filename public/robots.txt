@@ -5,3 +5,5 @@ User-agent: *
 Disallow: /feed/u/
 Disallow: /feed/entry/
 Disallow: /feed/photo/
+# Product links open through /out (design 364): a redirect, never a page.
+Disallow: /out/

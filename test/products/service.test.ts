@@ -18,6 +18,7 @@ import { withResolvedProduct } from "../../src/modules/closet/service";
 import { NEW_SHARED_ROWS_PER_RUNNER_PER_DAY } from "../../src/modules/ops/limits/rate-limit";
 import { garmentSchema } from "../../src/lib/contracts";
 import { addAccount } from "../feed/helpers";
+import { uniqueBrandName } from "./unique-brand";
 import {
   brandDomains,
   brands,
@@ -111,7 +112,7 @@ describe("products: product create-if-missing", () => {
 
 async function made(sourceUrl?: string) {
   const client = db();
-  const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
+  const brand = await createOrGetBrand(client, uniqueBrandName());
   const product = await createOrGetProduct(client, {
     brandId: brand.id,
     name: "Rover Half-Zip",
@@ -824,7 +825,7 @@ async function linkedGarment(productId: string, userId: string): Promise<void> {
 }
 
 async function brandWithProduct(name: string) {
-  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const brand = await createOrGetBrand(db(), uniqueBrandName());
   const product = await createOrGetProduct(db(), {
     brandId: brand.id,
     name,
@@ -835,7 +836,7 @@ async function brandWithProduct(name: string) {
 
 describe("resolveProduct matches before it makes (design 364 §5)", () => {
   it("names a new product as its brand would, not as a shop's title", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const { product } = await resolveProduct(db(), {
       brandName: brand.name,
       productName: `${brand.name} Rover Tee | Running Warehouse`,
@@ -1003,7 +1004,7 @@ async function snapshot(
 
 describe("the page a product's specs came from (design 364 §3)", () => {
   it("names the retailer's page while the brand's is still to be read", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const domain = `${newUlid().toLowerCase()}.example`;
     await db()
       .insert(brandDomains)
@@ -1033,7 +1034,7 @@ describe("the page a product's specs came from (design 364 §3)", () => {
   });
 
   it("names the page it is reading before any has been read", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const product = await createOrGetProduct(db(), {
       brandId: brand.id,
       name: "Rover Tee",
