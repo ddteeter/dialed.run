@@ -10,7 +10,7 @@
  * handle and its verdict) settled beside safety's queue row: account may
  * import safety's barrel, and safety may not import account's.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -104,6 +104,12 @@ async function keep(db: PrimaryCoreDb, row: HandleRow, reviewerId: string) {
  * Rename: the moderator's force-rename of the handle the row showed, its
  * audit row and the queue row settled as removed, held to the row as
  * shown, in `forceRename`'s one batch.
+ *
+ * Every write in that batch — the handle's lock, the record, the
+ * placeholder — holds to the row too (`while`): open as shown, or settled
+ * by this Rename earlier in the batch. A Keep or another decision that
+ * settled the row first leaves the handle as it is, and the answer is
+ * `already_resolved`.
  */
 async function rename(
   db: PrimaryCoreDb,
@@ -114,6 +120,11 @@ async function rename(
   }>,
 ) {
   const { nameReason } = input.decision;
+  const settled = {
+    reviewerId: input.reviewerId,
+    status: "removed",
+    at: nowSeconds(),
+  } as const;
   const renamed = await forceRename(db, {
     userId: row.userId,
     shown: input.decision.handle,
@@ -135,13 +146,30 @@ async function rename(
         input.reviewerId,
         "removed",
         and(onlyIf, row.unchanged),
+        settled.at,
       ),
     ],
+    while: sql`(${openAsShown(row)} OR ${settledHere(row.queueId, settled)})`,
   });
-  // A rename that lost the race names the handle it lost to (round 38 #60).
-  return renamed.kind === "moved"
-    ? ({ outcome: "moved", username: renamed.username } as const)
-    : ({ outcome: RENAMED[renamed.kind] } as const);
+  if (renamed.kind !== "moved")
+    return { outcome: RENAMED[renamed.kind] } as const;
+  // Still the handle shown: the row stopped it, as a decision settled it
+  // first. Another handle: a rename that lost the race names the handle it
+  // lost to (round 38 #60).
+  return renamed.username === input.decision.handle
+    ? ({ outcome: "already_resolved" } as const)
+    : ({ outcome: "moved", username: renamed.username } as const);
+}
+
+/**
+The review row still open, and as the page showed it.
+*/
+function openAsShown(row: HandleRow): SQL {
+  return sql`EXISTS (SELECT 1 FROM ${reviewQueue} WHERE ${and(
+    eq(reviewQueue.id, row.queueId),
+    inArray(reviewQueue.status, ["pending", "reviewing"]),
+    row.unchanged,
+  )})`;
 }
 
 const RENAMED = {

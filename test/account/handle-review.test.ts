@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { anyShownRow, shownRowOf } from "../safety/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 import {
   moderationActions,
@@ -168,6 +169,76 @@ describe("Keep racing another decision on the row (SA-L11)", () => {
     expect(await profileOf(userId)).toMatchObject({ screen: "flagged" });
     expect(await queueRow(queueId)).toStrictEqual({
       status: "removed",
+      resolvedBy: "another-operator",
+    });
+  });
+});
+
+describe("Rename racing a Keep on the row (SA-L11)", () => {
+  it("renames nothing, locks nothing and records nothing once a Keep settled the row before its batch", async () => {
+    const { userId, queueId } = await flaggedRunner();
+    const shown = await shownRowOf(queueId);
+    beforeNextWriteBatch(async () => {
+      await reviewFlaggedHandle(db, "another-operator", {
+        queueId,
+        shown,
+        action: "keep",
+      });
+    });
+
+    const renamed = await reviewFlaggedHandle(db, REVIEWER, {
+      queueId,
+      shown,
+      handle: "quadzilla_69",
+      action: "rename",
+      nameReason: "Advertising",
+    });
+
+    expect(renamed).toStrictEqual({ outcome: "already_resolved" });
+    const profile = await profileOf(userId);
+    expect(profile).toMatchObject({
+      username: "quadzilla_69",
+      screen: "clear",
+    });
+    expect(profile?.reason).toBeNull();
+    expect(await queueRow(queueId)).toStrictEqual({
+      status: "approved",
+      resolvedBy: "another-operator",
+    });
+    expect(await db.select().from(usernameHistory)).toStrictEqual([]);
+    expect(await db.select().from(moderationActions)).toStrictEqual([]);
+  });
+
+  it("locks nothing and records nothing for a runner who moved, once a Keep settled the row before its batch", async () => {
+    const { userId, queueId } = await flaggedRunner();
+    await claimUsername(db, userId, "fine_one", UNKNOWN, purgePublicPages);
+    const shown = await shownRowOf(queueId);
+    beforeNextWriteBatch(async () => {
+      await reviewFlaggedHandle(db, "another-operator", {
+        queueId,
+        shown,
+        action: "keep",
+      });
+    });
+
+    const renamed = await reviewFlaggedHandle(db, REVIEWER, {
+      queueId,
+      shown,
+      handle: "quadzilla_69",
+      action: "rename",
+      nameReason: "Advertising",
+    });
+
+    expect(renamed).toStrictEqual({ outcome: "moved", username: "fine_one" });
+    const history = await db
+      .select({ lockedAt: usernameHistory.lockedAt })
+      .from(usernameHistory)
+      .where(eq(usernameHistory.username, "quadzilla_69"));
+    expect(history).toHaveLength(1);
+    expect(history[0]?.lockedAt).toBeNull();
+    expect(await db.select().from(moderationActions)).toStrictEqual([]);
+    expect(await queueRow(queueId)).toStrictEqual({
+      status: "approved",
       resolvedBy: "another-operator",
     });
   });

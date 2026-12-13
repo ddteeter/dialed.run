@@ -736,6 +736,14 @@ export interface ForceRenameRequest {
    * settles nothing.
    */
   readonly also?: ((onlyIf: SQL) => readonly BatchItem<"sqlite">[]) | undefined;
+  /**
+   * The caller's own condition, which every write of the rename holds to
+   * as it holds to the runner still holding the handle: the Desk's review
+   * row still open as shown, when the rename answers a flagged handle. A
+   * rename it stops writes nothing, and answers `moved` with the handle
+   * the runner still holds, the one shown.
+   */
+  readonly while?: SQL | undefined;
 }
 
 /**
@@ -745,6 +753,20 @@ export interface ForceRenameRequest {
  */
 function stillHolds(userId: string, previous: string): SQL {
   return sql`EXISTS (SELECT 1 FROM ${userProfiles} WHERE ${userProfiles.userId} = ${userId} AND ${userProfiles.username} = ${previous})`;
+}
+
+/**
+ * What every write of a rename holds to: the runner still holding
+ * `previous`, and the caller's own condition when it gives one.
+ */
+function heldWhile(
+  userId: string,
+  previous: string,
+  also: SQL | undefined,
+): SQL {
+  return also === undefined
+    ? stillHolds(userId, previous)
+    : sql`${stillHolds(userId, previous)} AND ${also}`;
 }
 
 /**
@@ -762,15 +784,16 @@ function ownUnlocked(userId: string, handle: string) {
  * Locks a handle the runner gave up themselves, so neither they nor anyone
  * may take it, takes the follow rows that open with it off the other
  * runners' bells, and writes the caller's record of the lock, in one
- * batch. Nothing when it is not in their own history, unlocked.
+ * batch. Nothing when it is not in their own history, unlocked, or when
+ * the caller's own condition (`while`) no longer holds as it lands.
  */
 async function lockOwnHistoryHandle(
   db: Db,
-  request: Pick<ForceRenameRequest, "userId" | "recordedAs">,
+  request: Pick<ForceRenameRequest, "userId" | "recordedAs" | "while">,
   handles: { readonly shown: string; readonly current: string },
 ): Promise<void> {
   const { userId } = request;
-  const unlocked = ownUnlocked(userId, handles.shown);
+  const unlocked = and(ownUnlocked(userId, handles.shown), request.while);
   const stillTheirs = sql`exists (select 1 from ${usernameHistory} where ${unlocked})`;
   const rowsOpening = followRowsOpeningWith(db, userId, handles.shown);
   await db.batch([
@@ -832,12 +855,13 @@ export async function forceRename(
     return { kind: "taken" };
   }
   const now = nowSeconds();
-  const held = stillHolds(userId, previous);
+  const held = heldWhile(userId, previous, request.while);
   const ownUnlockedWhile = and(ownUnlocked(userId, username), held);
   const ringsNaming = and(followRowsNaming(db, userId, previous), held);
   const holdingPrevious = and(
     eq(userProfiles.userId, userId),
     eq(userProfiles.username, previous),
+    request.while,
   );
   try {
     await db.batch([

@@ -913,6 +913,10 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
         "test/account/handle-review.test.ts",
         "renames nothing on a row re-opened since the page showed it",
       ],
+      [
+        "test/account/handle-review.test.ts",
+        "renames nothing, locks nothing and records nothing once a Keep settled the row before its batch",
+      ],
     ],
   },
   "safety/functions.ts forceRenameAction": {
