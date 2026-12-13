@@ -43,7 +43,7 @@ export type PasswordChange =
  * The two calls this file makes. As in `./password-check`, this is
  * narrower than the instance's own type, so a test double can stand in.
  */
-interface ChangeAuth extends PasswordAuth {
+export interface ChangeAuth extends PasswordAuth {
   readonly api: PasswordAuth["api"] & {
     readonly changePassword: (input: {
       body: {

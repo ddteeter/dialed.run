@@ -11,28 +11,31 @@
  * it `() => request.headers`. Each gate reads the headers when it is
  * asked, never before, so the gates can be made once, at module scope.
  *
- * No gate decides anything here. The session is `requestSession`'s, read
- * once per request (#565); the decisions are ./terms-gate's,
+ * No gate decides anything here. The session is the side's reader's,
+ * read once per request (#565); the decisions are ./terms-gate's,
  * ./leaving-gate's and ./session-user's, as they were.
  *
- * Outside a TanStack request the gates decide as they do inside one, but
- * the instance's cookie plugin writes through TanStack and swallows the
- * failure, so every cookie Better Auth sets is lost: the clearing of one
- * naming a gone session, a refreshed session's, and a password change's
- * new session (design 346, for #765). `require-user.ts` is the only
- * caller until #765 decides from that, and
- * `test/architecture/request-gates.test.ts` holds it there.
+ * Each side hands in its own session reader and instance (design 370
+ * §A3): `require-user.ts` the web's, over a cookie, inside TanStack,
+ * whose cookie plugin writes what Better Auth sets; `api-sessions` the
+ * API's, over a bearer, whose instance has no cookie plugin and whose
+ * gate hands it the `Authorization` header alone. Outside TanStack the
+ * web's instance loses every cookie it sets (design 346), so no other
+ * caller may build the gates over it: `test/architecture/request-gates.test.ts`
+ * holds the two callers by name.
  *
  * Not on auth's `index.ts`, whose parent door is pinned: a server
  * function reaches these through `require-user.ts`'s names, which are.
  */
 import { primaryCoreDb } from "../../env";
 import type { PasswordCheck } from "../account/verification";
-import { changeOwnPassword, type PasswordChange } from "./change-password";
-import { auth } from "./instance";
+import {
+  changeOwnPassword,
+  type ChangeAuth,
+  type PasswordChange,
+} from "./change-password";
 import { activeUserId, keepableUserId } from "./leaving-gate";
 import { checkOwnPassword } from "./password-check";
-import { requestSession } from "./session";
 import {
   optionalUserIdFrom,
   sessionIdFrom,
@@ -46,12 +49,36 @@ function db() {
 }
 
 /**
- * The gates over the headers `headersNow` reads when each is asked. `terms` is the published terms'
+ * The part of a session the gates read: whose it is, its own id, and
+ * when it was made. Either instance's session has strictly more.
+ */
+interface GateSession {
+  readonly user: { readonly id: string };
+  readonly session: { readonly id: string; readonly createdAt: Date };
+}
+
+/**
+ * What a side hands the gates: its session reader, held once per
+ * request, and the instance the password checks call.
+ */
+export interface GateSide {
+  readonly session: (headers: Headers) => Promise<GateSession | null>;
+  readonly auth: ChangeAuth;
+}
+
+/**
+ * The gates over the headers `headersNow` reads when each is asked, on
+ * `side`'s session and instance. `terms` is the published terms'
  * version: left out, each gate reads the shipped terms (./terms-gate's
  * default); a test names one, since the shipped draft is not published.
  */
-export function gatesFor(headersNow: () => Headers, terms?: number) {
-  const session = () => requestSession(headersNow());
+export function gatesFor(
+  headersNow: () => Headers,
+  side: GateSide,
+  terms?: number,
+) {
+  const { auth } = side;
+  const session = () => side.session(headersNow());
   const beforeTerms = async (): Promise<string> =>
     activeUserId(db(), userIdOrThrow(await session()));
   // `agreedUserId` and `confirmedUserId` refuse no session before their

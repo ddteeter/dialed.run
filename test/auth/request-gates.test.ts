@@ -6,7 +6,9 @@ import { accountDeletions, termsAcceptances } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { createAuth } from "../../src/modules/auth/create-auth";
+import { auth } from "../../src/modules/auth/instance";
 import { gatesFor } from "../../src/modules/auth/request-gates";
+import { requestSession } from "../../src/modules/auth/session";
 import { inBackground } from "./background";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
@@ -109,8 +111,13 @@ async function runner(
 
 const nobody = new Headers();
 
+/**
+The web's side, as `require-user.ts` hands it.
+*/
+const WEB = { session: requestSession, auth };
+
 function gates(headers: Headers) {
-  return gatesFor(() => headers, PUBLISHED);
+  return gatesFor(() => headers, WEB, PUBLISHED);
 }
 
 describe("gatesFor — every session gate over a request's headers", () => {
@@ -138,7 +145,7 @@ describe("gatesFor — every session gate over a request's headers", () => {
 
   it("reads the headers when a gate is asked, not when the gates are made", async () => {
     let current = nobody;
-    const made = gatesFor(() => current, PUBLISHED);
+    const made = gatesFor(() => current, WEB, PUBLISHED);
     current = confirmed.headers;
     await expect(made.optionalUserId()).resolves.toBe(confirmed.userId);
     current = unconfirmed.headers;
@@ -181,7 +188,7 @@ describe("gatesFor — every session gate over a request's headers", () => {
 
     it("reads the shipped terms when none are named, which nobody is behind on", async () => {
       await expect(
-        gatesFor(() => behind.headers).requireUserId(),
+        gatesFor(() => behind.headers, WEB).requireUserId(),
       ).resolves.toBe(behind.userId);
     });
   });
@@ -212,7 +219,7 @@ describe("gatesFor — every session gate over a request's headers", () => {
 
     it("reads the shipped terms when none are named", async () => {
       await expect(
-        gatesFor(() => behind.headers).verifiedUserId(),
+        gatesFor(() => behind.headers, WEB).verifiedUserId(),
       ).resolves.toBe(behind.userId);
     });
   });
@@ -237,7 +244,7 @@ describe("gatesFor — every session gate over a request's headers", () => {
 
     it("reads the shipped terms when none are named", async () => {
       await expect(
-        gatesFor(() => behind.headers).optionalVerifiedUserId(),
+        gatesFor(() => behind.headers, WEB).optionalVerifiedUserId(),
       ).resolves.toBe(behind.userId);
     });
   });

@@ -10,11 +10,14 @@ import type { ApiProblemCode } from "./problems";
  * The request gates a session row may name: those that answer a runner's
  * id or refuse (`modules/auth/request-gates.ts`). A row that writes what
  * other runners can see names `verifiedUserId`, as a server function would.
+ * `requireUserIdWhileLeaving` holds any session a purge has not reached,
+ * for a row every signed-in runner keeps, as sign-out is on the web.
  */
 export type SessionGateName =
   | "requireUserId"
   | "verifiedUserId"
-  | "requireUserIdBeforeTerms";
+  | "requireUserIdBeforeTerms"
+  | "requireUserIdWhileLeaving";
 
 /**
  * Why a session is refused: each is one of the API's problem codes, as a

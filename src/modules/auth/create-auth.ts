@@ -29,6 +29,7 @@ import { AUTH_COPY } from "./auth-copy";
 import { CLOSED_AUTH_PATHS } from "./closed-paths";
 import { clearSignInTries, countSignInTry } from "./sign-in-limit";
 import { cutUserAgent, endOldestSessions } from "./session-cap";
+import { cappedRenewal, WEB_SESSION, type SessionLife } from "./session-life";
 import { countSocialStart, holdSocialBody } from "./social-body";
 import {
   BREACHED_CODE,
@@ -86,6 +87,12 @@ export interface AuthConfig {
    * by forgetting it. See `./access-hook.ts`.
    */
   access: AccessGate;
+  /**
+   * How long a session lives, renews and may live at most
+   * (`./session-life`): the web's when left out, which the app's own
+   * instance and every test that signs in on a cookie want.
+   */
+  session?: SessionLife | undefined;
 }
 
 /**
@@ -307,6 +314,7 @@ export function createAuth({
   mail,
   background,
   access,
+  session: life = WEB_SESSION,
 }: AuthConfig) {
   const origin = deploymentOrigin(baseUrl);
   const posture = deploymentPosture(origin);
@@ -321,6 +329,9 @@ export function createAuth({
     // `auth.api.changePassword` and `auth.api.verifyPassword` still work.
     disabledPaths: [...CLOSED_AUTH_PATHS],
     baseURL: origin,
+    // Said here, not left to Better Auth's defaults (design 370 §A3): the
+    // web's and the app's sessions share a table and live apart.
+    session: { expiresIn: life.expiresIn, updateAge: life.updateAge },
     // Better Auth's own limits for its sensitive paths (sign-in and
     // sign-up: 3 per 10 s per address) and 100 per minute elsewhere, with
     // the counters in D1 so every isolate shares them.
@@ -446,6 +457,18 @@ export function createAuth({
         create: {
           before: (row) => Promise.resolve(cutUserAgent(row)),
           after: (row) => endOldestSessions(db, row),
+        },
+        // A renewal never carries a capped session past its cap: the
+        // session being renewed is the one Better Auth has just read.
+        update: {
+          before: (data, ctx) =>
+            Promise.resolve(
+              cappedRenewal(
+                life.cap,
+                data,
+                ctx?.context.session?.session.createdAt,
+              ),
+            ),
         },
       },
       account: {

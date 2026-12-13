@@ -14,7 +14,7 @@ import { sessionReader } from "./session-once";
 /**
 The request's session, read once however many ask (`./session-once`).
 */
-export const requestSession = /*#__PURE__*/ sessionReader((headers) =>
+export const requestSession = /*#__PURE__*/ sessionReader("cookie", (headers) =>
   auth.api.getSession({ headers }),
 );
 

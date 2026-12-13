@@ -104,6 +104,13 @@ declare namespace Cloudflare {
      * Absent: no token is made, and every token request is a reported
      * 500 (fail closed). */
     API_TOKEN_SECRET?: string;
+    /** Signs the app's sessions on the API's host (design 370 §A3; owner,
+     * 2026-12-12): the API's own auth instance signs each bearer with it,
+     * so a bearer is no web cookie, nor a cookie a bearer. At least 32
+     * bytes, and neither `BETTER_AUTH_SECRET` nor `API_TOKEN_SECRET`.
+     * Absent or one of those: the API's instance is not built, and every
+     * row that needs a session is a reported 500 (fail closed). */
+    API_SESSION_SECRET?: string;
     /** Keys a `/takedown` visitor's IP for the abuse limits (design 137;
      * owner, 2026-10-10) — its own secret, as unsubscribe's is. Absent:
      * requesters are matched by email alone. Optional, so health does not
