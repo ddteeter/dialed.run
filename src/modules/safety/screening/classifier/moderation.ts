@@ -52,7 +52,7 @@ export type CategoryScores = Record<ImageCategory, number>;
  */
 export const SCORE_MAX = 1000;
 
-const scoreSchema = z.number().lte(SCORE_MAX);
+const scoreSchema = z.number().gte(0).lte(SCORE_MAX);
 
 const categoryScoresSchema = z.record(z.enum(imageCategories), scoreSchema);
 
@@ -114,21 +114,17 @@ export function reviewFloorsOf(holds: CategoryScores): CategoryScores {
  */
 function moderationResponseSchema() {
   const score = scoreSchema.optional();
-  // The image categories, each optional here and required by
-  // `scoresFrom`, which names any that are missing. Any other key must
-  // hold a score too, though only these six are read: an answer shaped
-  // some other way (scores nested a level down) is refused, and the photo
-  // waits for the next try.
-  const scores = z
-    .object({
-      sexual: score,
-      violence: score,
-      "violence/graphic": score,
-      "self-harm": score,
-      "self-harm/intent": score,
-      "self-harm/instructions": score,
-    } satisfies Record<ImageCategory, z.ZodType>)
-    .catchall(scoreSchema);
+  // The image categories only, each optional here and required by
+  // `scoresFrom`, which names any that are missing. Every other key the
+  // answer scores is ignored, unread.
+  const scores = z.object({
+    sexual: score,
+    violence: score,
+    "violence/graphic": score,
+    "self-harm": score,
+    "self-harm/intent": score,
+    "self-harm/instructions": score,
+  } satisfies Record<ImageCategory, z.ZodType>);
   const result = z.object({ flagged: z.boolean(), category_scores: scores });
   // No `.min(1)`: the guard in `classifyImage` already refuses an empty
   // list, and it has to — `.min(1)` narrows nothing at the type level, so
