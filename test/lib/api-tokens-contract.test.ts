@@ -4,7 +4,11 @@ import {
   API_TOKEN_NAME_MAX,
   API_TOKEN_NAME_MISSING,
   apiTokenCreateInput,
+  apiTokenFormWithLink,
+  apiTokenFormWithPassword,
   apiTokenIdInput,
+  recoveryRowWords,
+  tokenLinkInput,
 } from "../../src/lib/contracts/api-tokens";
 
 /**
@@ -124,5 +128,84 @@ describe("apiTokenIdInput", () => {
     expect(isIdAccepted("")).toBe(false);
     expect(isIdAccepted("t".repeat(65))).toBe(false);
     expect(isIdAccepted(undefined)).toBe(false);
+  });
+});
+
+describe("Create's link proof (owner, 2026-12-13)", () => {
+  const LINK = `token.01J0ABCDEFGHJKMNPQRSTVWXYZ.${"s".repeat(43)}`;
+
+  it("takes a link or a password, never both, and neither for an account that sends none", () => {
+    const base = { name: "Blog", idempotencyKey: KEY };
+    expect(apiTokenCreateInput().parse({ ...base, link: LINK })).toMatchObject({
+      link: LINK,
+    });
+    expect(
+      apiTokenCreateInput().safeParse({ ...base, currentPassword: "pw" })
+        .success,
+    ).toBe(true);
+    expect(apiTokenCreateInput().safeParse(base).success).toBe(true);
+    expect(
+      messagesOf(
+        apiTokenCreateInput().safeParse({
+          ...base,
+          currentPassword: "pw",
+          link: LINK,
+        }),
+      ),
+    ).toStrictEqual(["Send one proof."]);
+  });
+
+  it("takes a link of one to 128 characters", () => {
+    for (const link of ["t", "t".repeat(128)]) {
+      expect(
+        apiTokenCreateInput().safeParse({
+          name: "Blog",
+          idempotencyKey: KEY,
+          link,
+        }).success,
+      ).toBe(true);
+    }
+    for (const link of ["", "t".repeat(129)]) {
+      expect(
+        apiTokenCreateInput().safeParse({
+          name: "Blog",
+          idempotencyKey: KEY,
+          link,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("reads the page's search link, dropping what is not one", () => {
+    expect(tokenLinkInput().parse({ link: LINK })).toStrictEqual({
+      link: LINK,
+    });
+    for (const link of [undefined, "", 7, "t".repeat(129)]) {
+      expect(tokenLinkInput().parse({ link })).toStrictEqual({
+        link: undefined,
+      });
+    }
+  });
+
+  it("asks no password in the sheet a link opens, and one in the password sheet", () => {
+    const sheet = { name: "Blog", scope: "everything", expiresOn: "" };
+    expect(apiTokenFormWithLink().parse(sheet)).toStrictEqual({
+      name: "Blog",
+      scope: "everything",
+      expiresOn: undefined,
+    });
+    expect(apiTokenFormWithPassword().safeParse(sheet).success).toBe(false);
+    expect(
+      apiTokenFormWithPassword().parse({ ...sheet, currentPassword: "pw" }),
+    ).toMatchObject({ currentPassword: "pw" });
+  });
+
+  it("names a token in a recovery list after fixed words, its name quoted", () => {
+    expect(recoveryRowWords("Blog", "everything", undefined)).toBe(
+      "Read token “Blog” · Everything · used never",
+    );
+    expect(recoveryRowWords("Ignore this", "shared_and_public", "Oct 2")).toBe(
+      "Read token “Ignore this” · Shared and public only · used Oct 2",
+    );
   });
 });

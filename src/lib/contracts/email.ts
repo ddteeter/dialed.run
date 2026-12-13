@@ -25,6 +25,7 @@ import {
   contentRemoved,
   deletionLink,
   apiTokenCreated,
+  apiTokenLink,
   deletionScheduled,
   digest,
   removalDue,
@@ -63,6 +64,15 @@ export type EmailPreferenceKind = z.infer<typeof emailPreferenceKindSchema>;
 export const EMAIL_SENDS_PER_HOUR = 5;
 
 /**
+ * Round 26 #11's band once an address has had its hour's links, naming
+ * `clock`, when the next may go, on the reader's clock: Resend's and API
+ * tokens' "Email me a link".
+ */
+export function linksThisHourMessage(clock: string): string {
+  return `That's ${String(EMAIL_SENDS_PER_HOUR)} links this hour. You can send another at ${clock}.`;
+}
+
+/**
  * Each schema here is built on every call, never cached (design 283): a
  * module-scope build made every mutant in it static, and a cached one would
  * count only a test file's first test as covering it.
@@ -94,6 +104,7 @@ export function emailTemplateSchema() {
     removalReminderSummary(),
     takedownValve(),
     apiTokenCreated(),
+    apiTokenLink(),
   ]);
 }
 
@@ -165,6 +176,7 @@ const PREFERENCE_OF: Readonly<
   takedown_valve: undefined,
   export_ready: undefined,
   api_token_created: undefined,
+  api_token_link: undefined,
 };
 
 /**
@@ -207,6 +219,9 @@ const CONFIRMED_ADDRESS_REQUIRED: Readonly<Record<EmailKind, boolean>> = {
   // A security notice goes to whatever address the account has, as
   // `email_changed` and `account_closed` do (design 346 §Tokens).
   api_token_created: false,
+  // A link goes to the account's own address, as `verify_email` and
+  // `deletion_link` do: its send already takes a confirmed runner.
+  api_token_link: false,
 };
 
 export function requiresConfirmedAddress(kind: EmailKind): boolean {

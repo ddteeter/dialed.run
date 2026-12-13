@@ -526,7 +526,21 @@ const CONTENT: {
         label: "This wasn’t me — revoke it",
         href: `${origin}/account/tokens?revoke=${encodeURIComponent(template.tokenId)}`,
       },
-      foot: "It asks before it revokes the token. Then change your password.",
+      // An account with no password signs out everywhere instead (owner,
+      // 2026-12-13).
+      foot:
+        template.hasPassword === false
+          ? "It asks before it revokes the token. Then sign out everywhere."
+          : "It asks before it revokes the token. Then change your password.",
+    };
+  },
+  api_token_link: (template) => {
+    // The owner's words (2026-12-13).
+    return {
+      subject: "Your link to make a read token",
+      body: "You asked to make a read token. This link lets you make one, once, within the hour.",
+      button: { label: "Make a read token", href: template.url },
+      foot: "If you didn't ask, ignore this email. No token is made without it.",
     };
   },
   deletion_scheduled: (template, { origin }) => {

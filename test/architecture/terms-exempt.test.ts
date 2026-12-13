@@ -36,6 +36,8 @@ const EXEMPT: Readonly<Record<string, readonly string[]>> = {
     // What reads the account, and the way to stop it (design 346).
     "auth/functions.ts apiTokensQuery",
     "auth/functions.ts revokeApiTokenFn",
+    // Whether an emailed link can still make a token, read on that page.
+    "auth/functions.ts tokenLinkQuery",
     "notifications/functions.ts bellStateFn",
   ],
   // Delete account and a new read token, by a fresh Google sign-in or the

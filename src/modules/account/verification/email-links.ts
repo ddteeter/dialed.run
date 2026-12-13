@@ -10,7 +10,7 @@
  * A row per runner and purpose gives both. Only the token's SHA-256 is
  * stored.
  */
-import { and, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
@@ -21,6 +21,7 @@ import {
   DELETION_LINK_TTL_S,
   LINK_SEND_WINDOW_S,
 } from "../../../lib/contracts";
+import { TOKEN_LINK_TTL_S } from "../../../lib/contracts/api-tokens";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
@@ -35,9 +36,10 @@ export const EMAIL_LINK_TTL_S = 24 * 60 * 60;
 /**
  * `verify` confirms the address the account was made with; `change`
  * moves the account to a new one; `delete` lets a closed account schedule
- * its own deletion (design 289).
+ * its own deletion (design 289); `token` lets an account with no password
+ * make one read token.
  */
-const linkPurposeSchema = z.enum(["verify", "change", "delete"]);
+const linkPurposeSchema = z.enum(["verify", "change", "delete", "token"]);
 export type LinkPurpose = z.infer<typeof linkPurposeSchema>;
 
 /**
@@ -55,6 +57,7 @@ const LINK_TTL_S: Readonly<Record<LinkPurpose, number>> = {
   verify: EMAIL_LINK_TTL_S,
   change: EMAIL_LINK_TTL_S,
   delete: DELETION_LINK_TTL_S,
+  token: TOKEN_LINK_TTL_S,
 };
 
 /**
@@ -309,24 +312,30 @@ export async function readEmailLink<Purpose extends LinkPurpose>(
 }
 
 /**
- * The row a spend may claim: this link, still unspent, and still the
- * secret it was read with — a newer link issued since is a different row.
+ * The row a spend may claim: this link, still unspent and unexpired, and
+ * still the secret it was read with — a newer link issued since is a
+ * different row.
  */
-function unspent(link: ReadLink) {
-  return and(claimedRow(link), isNull(emailVerifications.usedAt));
+function spendable(link: ReadLink, now: number) {
+  return and(
+    claimedRow(link),
+    isNull(emailVerifications.usedAt),
+    gt(emailVerifications.expiresAt, now),
+  );
 }
 
 /**
  * Spend a link (law 2), unsent, for the batch that writes the work it
  * authorises: guarded there, the spend and the work land together or not
  * at all, and nothing has to hand the link back. Two tabs opening one
- * link both read it unspent; only one spend lands.
+ * link both read it unspent; only one spend lands. A link that ran out
+ * since it was read is not spent.
  */
 export function emailLinkSpend(db: Db, link: ReadLink, now: number) {
   return db
     .update(emailVerifications)
     .set({ usedAt: now })
-    .where(unspent(link));
+    .where(spendable(link, now));
 }
 
 /**

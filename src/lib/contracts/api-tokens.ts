@@ -73,14 +73,26 @@ export const API_TOKENS_HELD_MAX = 10;
 export const API_TOKENS_MADE_PER_DAY = 10;
 
 /**
+ * How long the emailed link that lets an account with no password make a
+ * token works (owner, 2026-12-13: "It works once, within the hour").
+ */
+export const TOKEN_LINK_TTL_S = 60 * 60;
+
+/**
+ * The longest emailed link token Create reads: `token.`, a ULID, `.` and
+ * 43 characters of secret, with room to spare.
+ */
+const TOKEN_LINK_MAX = 128;
+
+/**
  * What Create sends: a name, trimmed, of 1 to 40 characters (shown in
  * Settings, the email and the export, and never a secret); the scope;
  * the last day it works, a calendar date the server holds to after today
  * in the runner's zone, or none; and the proof, the current password for
- * an account that has one. `idempotencyKey` is law 8b's, minted when the
- * sheet opens.
+ * an account that has one, or the emailed link for an account with none.
+ * `idempotencyKey` is law 8b's, minted when the sheet opens.
  */
-export function apiTokenCreateInput() {
+function apiTokenCreateShape() {
   return z.object({
     name: z
       .string()
@@ -92,7 +104,30 @@ export function apiTokenCreateInput() {
     scope: z.enum(apiTokenScopes).default("everything"),
     expiresOn: z.iso.date().optional(),
     currentPassword: accountDeletionInput().shape.currentPassword,
+    link: z.string().min(1).max(TOKEN_LINK_MAX).optional(),
     idempotencyKey: z.string().min(1).max(64),
+  });
+}
+
+/**
+ * Create's input as the server parses it: one proof at most, never both
+ * a password and a link. An account sends the one it proves with.
+ */
+export function apiTokenCreateInput() {
+  return apiTokenCreateShape().refine(
+    ({ currentPassword, link }) =>
+      currentPassword === undefined || link === undefined,
+    "Send one proof.",
+  );
+}
+
+/**
+ * API tokens' search as its loader reads it: the emailed link, a string
+ * of a link token's length, or none. Anything else reads as none.
+ */
+export function tokenLinkInput() {
+  return z.object({
+    link: z.string().min(1).max(TOKEN_LINK_MAX).optional().catch(undefined),
   });
 }
 
@@ -104,17 +139,25 @@ export function apiTokenIdInput() {
 }
 
 /**
- * Create's sheet, before the press's key: an empty date field is no
- * expiry. An account with no password sends none.
+ * Create's sheet, before the press's key and the link the page holds: an
+ * empty date field is no expiry.
  */
 function apiTokenForm() {
-  return apiTokenCreateInput()
-    .omit({ idempotencyKey: true })
+  return apiTokenCreateShape()
+    .omit({ idempotencyKey: true, link: true })
     .extend({
       expiresOn: z
         .union([z.literal(""), z.iso.date()])
         .transform((day) => (day === "" ? undefined : day)),
     });
+}
+
+/**
+ * The sheet for an account with no password, opened by its emailed link,
+ * which is the proof: no password field.
+ */
+export function apiTokenFormWithLink() {
+  return apiTokenForm().omit({ currentPassword: true });
 }
 
 /**

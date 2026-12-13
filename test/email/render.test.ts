@@ -708,6 +708,47 @@ describe("emailContent", () => {
         footer: LEGAL,
       },
     ],
+    // The owner's words (2026-12-13).
+    [
+      { kind: "api_token_link", url: `${ORIGIN}/account/tokens?link=t` },
+      {
+        subject: "Your link to make a read token",
+        body: "You asked to make a read token. This link lets you make one, once, within the hour.",
+        button: {
+          label: "Make a read token",
+          href: `${ORIGIN}/account/tokens?link=t`,
+        },
+        foot: "If you didn't ask, ignore this email. No token is made without it.",
+        footer: LEGAL,
+      },
+    ],
+    // An account with no password signs out everywhere instead.
+    [
+      {
+        kind: "api_token_created",
+        tokenId: "t1",
+        name: "Blog",
+        scope: "everything",
+        createdAt: "Fri Jan 15, 08:00 UTC",
+        hasPassword: false,
+      },
+      {
+        subject: "A read token was made on your account",
+        body: "A read token was made on your account. If that was you, there's nothing to do.",
+        lines: [
+          "Name: “Blog”",
+          "Reads: Everything",
+          "Made: Fri Jan 15, 08:00 UTC",
+          "Expires: Never",
+        ],
+        button: {
+          label: "This wasn’t me — revoke it",
+          href: `${ORIGIN}/account/tokens?revoke=t1`,
+        },
+        foot: "It asks before it revokes the token. Then sign out everywhere.",
+        footer: LEGAL,
+      },
+    ],
     // Round 64 #374.2.
     [
       { kind: "account_closed_age", day: "Fri, Dec 4", handle: "runner_1290" },
@@ -1026,7 +1067,8 @@ describe("renderEmail", () => {
       lead: "These keep reading your runs. Revoke any you don’t know.",
       links: [
         {
-          label: "Read token “BigLongRun build” · Shared and public only · used Oct 2",
+          label:
+            "Read token “BigLongRun build” · Shared and public only · used Oct 2",
           href: `${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ`,
         },
         {
