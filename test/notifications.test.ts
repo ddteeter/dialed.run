@@ -305,6 +305,43 @@ describe("what a notification row records", () => {
     expect(row?.read).toBe(false);
   });
 
+  it("hands the bell no row's subject: a report's outcome names nothing of what was reported", async () => {
+    // The purge keeps a reporter's outcome notice whose subject was the
+    // purged runner (purge-coverage's NAMING_WHAT_WENT) because the bell
+    // never returns a subject. A change that links this notice, or reads
+    // its subject out, revisits that exemption.
+    const db = notificationsDb();
+    const userId = newUlid();
+    const reported = newUlid();
+    await createNotification(db, {
+      userId,
+      kind: "report_removed",
+      subjectId: reported,
+      body: "We removed what you reported.",
+    });
+
+    const [row] = await listNotifications(
+      db,
+      userId,
+      runnerVisibleToViewer(userId),
+    );
+    expect(
+      Object.keys(row ?? {}).toSorted((a, b) => a.localeCompare(b)),
+    ).toStrictEqual([
+      "body",
+      "createdAt",
+      "id",
+      "isGroup",
+      "kind",
+      "linkHandle",
+      "linkId",
+      "markable",
+      "read",
+    ]);
+    expect(Object.values(row ?? {})).not.toContain(reported);
+    expect(row?.linkId).toBeNull();
+  });
+
   it("hands out a working core-database handle", async () => {
     // `notificationsDb()` is the module's only binding touch, and nothing
     // imported it in a test — so the whole function body could be deleted

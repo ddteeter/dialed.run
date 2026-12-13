@@ -1,4 +1,4 @@
-import { eq, getTableColumns, is } from "drizzle-orm";
+import { and, eq, getTableColumns, is } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -13,12 +13,14 @@ import {
   GLOBAL_SUBJECT,
   RATE_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
+import type { GaveUpKind } from "../../src/lib/contracts/gave-up";
 import { newUlid } from "../../src/lib/ids";
 import {
   answeredRequestDeletes,
   forgetAnsweredRequests,
 } from "../../src/modules/account/access/answered-requests";
 import { purgeAccount } from "../../src/modules/account/purge/purge";
+import type { NotificationKind } from "../../src/modules/notifications/service";
 import { sweepRateLimits } from "../../src/modules/ops/limits";
 import { forgetMaker } from "../../src/modules/products";
 import { forgetManualBands } from "../../src/modules/weather";
@@ -47,6 +49,10 @@ import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
  * the same way: a row a sweep deletes that another row still names is
  * kept by the sweep's own keep-list, or the reference says why the row
  * may go first.
+ *
+ * A `subject_id` with no `subject_type` beside it is read by the row's
+ * `kind` instead (`UNTYPED_SUBJECTS`): a row naming a run, an upload, an
+ * entry, a photo or the profile of the runner's goes with it, or says why.
  */
 
 const NOW = 1_757_000_000;
@@ -558,6 +564,76 @@ const UNSWEPT_REFERENCES: Readonly<Record<string, Exemption>> = {
 };
 
 /**
+ * What a `subject_id` names in a table with no `subject_type`, by the
+ * row's own `kind`: the column check above reads a subject by its type,
+ * and these have none. `names`: a row of one of these tables, whoever's.
+ * `own`: a thing of the row's own runner, which goes with the row by its
+ * runner. `holds`: what it is instead, when it is no row of theirs. Keyed
+ * by each table's kinds, so a new kind is classified the day it lands.
+ */
+type Subject =
+  | { readonly names: readonly SQLiteTable[] }
+  | { readonly own: string }
+  | { readonly holds: string };
+
+const REPORTED: Subject = {
+  names: [
+    authSchema.user,
+    coreSchema.outfitEntries,
+    coreSchema.entryPhotos,
+    coreSchema.products,
+  ],
+};
+
+const UNTYPED_SUBJECTS: Readonly<
+  Record<string, Readonly<Record<string, Subject>>>
+> = {
+  gave_up: {
+    enrichment: { names: [coreSchema.products] },
+    weather: { names: [coreSchema.runs] },
+    import: { names: [coreSchema.imports] },
+    reminder: {
+      holds:
+        "a Strava event, beginning with its athlete; the purge's disconnect clears the athlete's (R-142)",
+    },
+  } satisfies Record<GaveUpKind, Subject>,
+  notifications: {
+    kit_reminder: { own: "the run" },
+    import_failed: { own: "the upload" },
+    strava_reminder: { own: "a Strava activity of theirs" },
+    strava_broken: { holds: "the time Strava said the grant ended" },
+    content_removed: { own: "their entry or photo" },
+    content_hidden: { own: "their entry or photo" },
+    content_kept: { own: "their entry or photo" },
+    report_removed: REPORTED,
+    report_kept: REPORTED,
+    photo_missing: { own: "their kit photo or garment" },
+    correction_applied: { own: "their correction" },
+    correction_declined: { own: "their correction" },
+    followed: { holds: "the bell row's own group" },
+  } satisfies Record<NotificationKind, Subject>,
+};
+
+/**
+ * Rows still naming a subject of the runner's that the purge deleted, by
+ * `table.kind`, and why. Exactly these: a row here the purge now clears
+ * is an exemption to delete.
+ */
+const NAMING_WHAT_WENT: Readonly<Record<string, Exemption>> =
+  Object.fromEntries(
+    ["notifications.report_removed", "notifications.report_kept"].map(
+      (kind) => [
+        kind,
+        {
+          class: "kept on purpose",
+          cites: "D-132",
+          why: "a reporter's notice of what came of their report, on their bell: it has no link_id, its body is the fixed REPORT_OUTCOME text, and the bell never returns subject_id (notifications.test.ts pins the list's keys), so the purged runner's id opens nothing and reaches no browser",
+        },
+      ],
+    ),
+  );
+
+/**
 The decisions' ids, read from the decisions' own table.
 */
 const DECISION_IDS = new Set(
@@ -664,6 +740,137 @@ The kind of a count read as `kind:subject`.
 */
 function kindOf(key: string): string {
   return key.slice(0, key.indexOf(":"));
+}
+
+function byText(a: string, b: string): number {
+  return a.localeCompare(b);
+}
+
+/**
+The column of `table` named `name`, by its property key.
+*/
+function keyNamed(table: Table, name: string): string | undefined {
+  return Object.entries(table.columns).find(
+    ([, column]) => column.name === name,
+  )?.[0];
+}
+
+/**
+ * The id of a row of `target` that is the runner's: the runner, a row the
+ * seed wrote under their id, or, for a table with no runner column, one
+ * row written now under a row of theirs (a photo under their entry).
+ */
+async function idOfTheirs(
+  target: SQLiteTable,
+  runner: string,
+  rows: readonly Seeded[],
+): Promise<string | undefined> {
+  if (target === authSchema.user) return runner;
+  const theirs = rows.find(({ table }) => table.table === target)?.row.id;
+  if (typeof theirs === "string") return theirs;
+  const table = tableOf(target);
+  for (const [key, column] of Object.entries(table.columns)) {
+    const parent = rows.find(
+      ({ table: own }) => own.table === ID_NAMES[column.name]?.table,
+    )?.row.id;
+    if (typeof parent !== "string") continue;
+    const row = rowNaming(table, key, parent);
+    await table.db.insert(table.table).values(row);
+    return typeof row.id === "string" ? row.id : undefined;
+  }
+  return undefined;
+}
+
+/**
+A kind of an untyped table whose subject is a row of `target`.
+*/
+interface RowSubject {
+  readonly table: Table;
+  readonly kind: string;
+  readonly target: Table;
+}
+
+/**
+ * Every kind of every untyped table whose subject is a row, once per
+ * table it may name; and the untyped tables the schema does not have.
+ */
+function rowSubjects(): { subjects: RowSubject[]; missing: string[] } {
+  const subjects: RowSubject[] = [];
+  const missing: string[] = [];
+  for (const [name, kinds] of Object.entries(UNTYPED_SUBJECTS)) {
+    const table = TABLES.find((candidate) => candidate.name === name);
+    if (table === undefined) {
+      missing.push(name);
+      continue;
+    }
+    for (const [kind, subject] of Object.entries(kinds)) {
+      if (!("names" in subject)) continue;
+      for (const target of subject.names) {
+        subjects.push({ table, kind, target: tableOf(target) });
+      }
+    }
+  }
+  return { subjects, missing };
+}
+
+/**
+The column of `table` named `name`, which the check needs it to have.
+*/
+function columnNamed(table: Table, name: string): SQLiteColumn {
+  const key = keyNamed(table, name);
+  const column = key === undefined ? undefined : table.columns[key];
+  if (key === undefined || column === undefined) {
+    throw new Error(`${table.name} has no ${name}`);
+  }
+  return column;
+}
+
+/**
+ * One row of each untyped table per kind whose subject is a row, naming
+ * the runner's row of each table it may name. Answers, after the purge,
+ * the `table.kind` of each row still there whose subject is gone; and
+ * each table or target it found nothing of the runner's for.
+ */
+async function seedUntyped(runner: string, rows: readonly Seeded[]) {
+  const { subjects, missing } = rowSubjects();
+  const unfound = [...missing];
+  const seeded: (RowSubject & { readonly id: string })[] = [];
+  for (const subject of subjects) {
+    const { table, kind, target } = subject;
+    const id = await idOfTheirs(target.table, runner, rows);
+    if (id === undefined) {
+      unfound.push(`${table.name}.${kind} → ${target.name}`);
+      continue;
+    }
+    const row = rowNaming(table, keyNamed(table, "subject_id") ?? "", id);
+    row[keyNamed(table, "kind") ?? ""] = kind;
+    await table.db.insert(table.table).values(row);
+    seeded.push({ ...subject, id });
+  }
+  return { unfound, left: () => namingWhatWent(seeded) };
+}
+
+/**
+The `table.kind` of each seeded row still there whose subject is gone.
+*/
+async function namingWhatWent(
+  seeded: readonly (RowSubject & { readonly id: string })[],
+): Promise<string[]> {
+  const left = new Set<string>();
+  for (const { table, kind, target, id } of seeded) {
+    const isGone =
+      (await target.db.$count(
+        target.table,
+        eq(columnNamed(target, "id"), id),
+      )) === 0;
+    const naming = and(
+      eq(columnNamed(table, "subject_id"), id),
+      eq(columnNamed(table, "kind"), kind),
+    );
+    const isThere = (await table.db.$count(table.table, naming)) > 0;
+    if (isGone && isThere) left.add(`${table.name}.${kind}`);
+  }
+  return [...left].toSorted((a, b) => a.localeCompare(b));
 }
 
 describe("the purge's coverage", () => {
@@ -794,6 +1001,7 @@ describe("the purge's coverage", () => {
       ...Object.entries(EXEMPT),
       ...Object.entries(REWRITTEN_TEXT),
       ...Object.entries(UNSWEPT_REFERENCES),
+      ...Object.entries(NAMING_WHAT_WENT),
     ];
     expect({
       uncited: rows
@@ -809,5 +1017,31 @@ describe("the purge's coverage", () => {
     // Both readers read something.
     expect(DECISION_IDS.has("D-131")).toBe(true);
     expect(CITABLE.size).toBeGreaterThan(1);
+  });
+
+  it("classifies the subject of every table that has no subject_type, by kind", () => {
+    const untyped = TABLES.filter(
+      (table) =>
+        keyNamed(table, "subject_id") !== undefined &&
+        keyNamed(table, "subject_type") === undefined,
+    ).map((table) => table.name);
+    expect(untyped.toSorted(byText)).toEqual(
+      Object.keys(UNTYPED_SUBJECTS).toSorted(byText),
+    );
+  });
+
+  it("leaves no row naming a subject of the runner's it deleted, but those listed with a reason", async () => {
+    const runner = newUlid();
+    const { failed, rows } = await seed(runner);
+    const { unfound, left } = await seedUntyped(runner, rows);
+    await purge(runner);
+    const after = await left();
+    const listed = Object.keys(NAMING_WHAT_WENT);
+    expect({
+      failed,
+      unfound,
+      unlisted: after.filter((label) => !listed.includes(label)),
+      gone: listed.filter((label) => !after.includes(label)),
+    }).toEqual({ failed: [], unfound: [], unlisted: [], gone: [] });
   });
 });
