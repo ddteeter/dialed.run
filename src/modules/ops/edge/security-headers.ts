@@ -9,11 +9,13 @@
  * Pure of bindings, so the ui project's test can import it; the shell that
  * reads the DSN is ./secure-response.
  *
- * **The CSP ships report-only.** A policy that blocks is a policy that can
- * take the app down on a script origin nobody listed, so it reports first
- * and is enforced once the reports are quiet — renaming `CSP_HEADER` to
- * `Content-Security-Policy` is that step. It reports to Sentry's security endpoint, derived from the
- * DSN, so a violation lands where every other failure does.
+ * **The CSP is enforced** (#362, design 366). A policy that blocks is a
+ * policy that can take the app down on a script origin nobody listed, so
+ * the flip rests on the e2e suite (owner, 2026-11-18, #849): every e2e
+ * test fails on a violation (`e2e/support/csp-violations.ts`), in
+ * Chromium on both servers and in WebKit on the build. A violation is
+ * still reported, to Sentry's security endpoint derived from the DSN, so
+ * one the suite never reached lands where every other failure does.
  *
  * **Inline script runs on a nonce, never on `'unsafe-inline'`.** TanStack
  * Start writes its hydration state as inline `<script>`s. `server.ts`
@@ -40,10 +42,11 @@
 import { PUBLIC_PHOTOS_ORIGIN } from "../../../lib/public-photos";
 
 /**
- * Report-only until the reports are quiet; then this becomes
- * `Content-Security-Policy` (OPS-8).
+ * The policy's header: enforced (OPS-8, #362). It was
+ * `Content-Security-Policy-Report-Only` until the suite could stand for
+ * the reports.
  */
-export const CSP_HEADER = "Content-Security-Policy-Report-Only";
+export const CSP_HEADER = "Content-Security-Policy";
 
 /**
  * How a response's policy admits inline script: by the request's nonce,
@@ -77,9 +80,10 @@ const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
  * - No `'unsafe-eval'`: zod would use it to compile its parsers, and runs
  *   jitless instead (`lib/browser/zod-jitless`, an inline head script the root
  *   route writes, so it runs before any module).
- *   The e2e check in `e2e/desk/desk-door.spec.ts` fails on any report.
- * - `blob:` workers: MediaPipe runs its model in a worker it builds from a
- *   blob.
+ *   Every e2e test fails on a violation (`e2e/support/csp-violations.ts`).
+ * - `worker-src 'self'`, with no `blob:`: the app starts no worker.
+ *   MediaPipe runs its face model on the page, and
+ *   `e2e/csp/detector.spec.ts` checks that the page holds none.
  * - `img-src blob: data:`: photo previews before upload are object URLs.
  *   The public photo bucket's origin: a PUBLIC kit's photos are served
  *   from there, not by the Worker (D-153, design 163 step 8).
@@ -97,7 +101,7 @@ export function contentSecurityPolicy(
     `img-src 'self' blob: data: ${PUBLIC_PHOTOS_ORIGIN}`,
     "font-src 'self'",
     "connect-src 'self'",
-    "worker-src 'self' blob:",
+    "worker-src 'self'",
     `frame-src ${TURNSTILE_ORIGIN}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
@@ -128,34 +132,12 @@ function inlineScriptSources(inline: InlineScripts | undefined): string {
  *
  * Permissions-Policy turns off what the app never asks for, and keeps
  * geolocation for its own origin: onboarding offers "use my location".
+ *
+ * One policy, enforced. While it only reported, a second header enforced
+ * `connect-src` (SA-M40) and the directives that cannot refuse the app's
+ * own scripts (SA-L08); the whole policy carries both now, with the same
+ * values.
  */
-/**
- * What is enforced now, beside the report-only policy; a browser applies
- * both. SA-M40: `connect-src`, so no library the page loads (the
- * face-blur model's among them) sends anything off the app. SA-L08: the
- * directives that cannot refuse one of the app's own scripts, so an
- * injected `<base>`, `<object>` or frame is refused from the first deploy
- * (owner, 2026-11-16). The report-only policy keeps reporting the
- * rest until the flip at the public gate. Read from that policy, so the
- * two never disagree on a value.
- */
-const ENFORCED_CSP_HEADER = "Content-Security-Policy";
-const ENFORCED_DIRECTIVES: ReadonlySet<string> = new Set([
-  "connect-src",
-  "frame-ancestors",
-  "object-src",
-  "base-uri",
-]);
-
-export function enforcedPolicy(): string {
-  return contentSecurityPolicy(undefined)
-    .split("; ")
-    .filter((directive) =>
-      ENFORCED_DIRECTIVES.has(directive.slice(0, directive.indexOf(" "))),
-    )
-    .join("; ");
-}
-
 export function securityHeaders(
   reportUri: string | undefined,
   inline?: InlineScripts,
@@ -163,7 +145,6 @@ export function securityHeaders(
   const csp = contentSecurityPolicy(reportUri, inline);
   return [
     [CSP_HEADER, csp],
-    [ENFORCED_CSP_HEADER, enforcedPolicy()],
     ["X-Frame-Options", "DENY"],
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "strict-origin-when-cross-origin"],

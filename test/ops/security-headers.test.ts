@@ -39,8 +39,6 @@ describe("withSecurityHeaders", () => {
       [CSP_HEADER.toLowerCase()]: contentSecurityPolicy(REPORT, {
         nonce: "n0nce",
       }),
-      "content-security-policy":
-        "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
       "x-frame-options": "DENY",
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
@@ -54,14 +52,18 @@ describe("withSecurityHeaders", () => {
     expect(await secured.text()).toBe("<!doctype html><p>hi</p>");
   });
 
-  it("enforces connect-src and the baseline while the rest only reports (SA-M40, SA-L08)", () => {
+  it("enforces the whole policy, reports included, with no report-only copy (#362)", () => {
     const secured = withSecurityHeaders(new Response("x"), REPORT);
 
+    expect(CSP_HEADER).toBe("Content-Security-Policy");
     expect(secured.headers.get("Content-Security-Policy")).toBe(
-      "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+      contentSecurityPolicy(REPORT),
+    );
+    expect(secured.headers.get("Content-Security-Policy")).toContain(
+      `report-uri ${REPORT}`,
     );
     expect(secured.headers.has("Content-Security-Policy-Report-Only")).toBe(
-      true,
+      false,
     );
   });
 
@@ -121,7 +123,8 @@ describe("contentSecurityPolicy", () => {
       "img-src": "'self' blob: data: https://photos.dialed.run",
       "font-src": "'self'",
       "connect-src": "'self'",
-      "worker-src": "'self' blob:",
+      // The app starts no worker (e2e/csp/detector.spec.ts).
+      "worker-src": "'self'",
       "frame-src": "https://challenges.cloudflare.com",
       // Clickjacking, the finding that started this.
       "frame-ancestors": "'none'",

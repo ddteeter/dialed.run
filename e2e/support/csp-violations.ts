@@ -20,14 +20,15 @@ import { z } from "zod";
  * byte of each document parses; a binding hands each one to the test as it
  * fires, so a navigation cannot lose it. The browser's console line
  * catches a violation where no listener sees one (one before the
- * listener, or on a page with scripts off). A report-only policy fires
- * both, so this sees today what enforcing the policy would block.
+ * listener, or on a page with scripts off). The enforced policy (#362)
+ * fires both as it blocks; a report-only one, as it was before, fires
+ * them too.
  *
  * **Workers are not watched.** A worker runs no init script, and
  * Playwright passes on only a worker's own `console` calls, not the
  * browser's line about what its policy refused (Playwright 1.65). The
- * face blur's detector, the app's one worker, has its own spec in both
- * engines (`e2e/csp/detector.spec.ts`).
+ * app starts none: the face blur's detector runs MediaPipe on the page,
+ * and its spec in both engines checks that (`e2e/csp/detector.spec.ts`).
  *
  * Only the app's own origin counts: a page on another origin (a design
  * board `openBoard` loads, a stub) answers to its own policy, not ours.
@@ -78,6 +79,20 @@ function listenForViolations(binding: string): void {
     },
     { capture: true },
   );
+}
+
+/**
+ * Where a console line arose. A page's console carries its frames' lines
+ * too, so the page's own URL would make a frame on another origin
+ * (Turnstile's challenge) answer to ours; the line's location names the
+ * document or the script file the violation arose in. WebKit leaves some
+ * locations blank, and those fall back to the page. A script from another
+ * origin acting on our page so escapes this witness: the event's, which
+ * reads the document it fired on, is what catches that one, so keep both.
+ */
+function documentOf(message: ConsoleMessage): string {
+  const { url } = message.location();
+  return url === "" ? (message.page()?.url() ?? "") : url;
 }
 
 /**
@@ -150,7 +165,7 @@ export async function watchViolations(
   });
   await context.addInitScript(listenForViolations, BINDING);
   const onConsole = (message: ConsoleMessage): void => {
-    const url = message.page()?.url() ?? "";
+    const url = documentOf(message);
     if (isPolicyLine(message) && isAppPage(url, origin)) {
       lines.push(`${new URL(url).pathname} · ${message.text()}`);
     }

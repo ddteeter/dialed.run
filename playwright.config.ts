@@ -143,8 +143,8 @@ const auditProjects = isCapturing
  * is where it would differ. A small spec, on the build only
  * (`E2E_SERVER=preview`), since that is what ships; CI installs WebKit
  * beside Chromium for it. The Chromium projects never see these specs.
- * The face blur's detector spec runs in both engines: the CSP fixture
- * does not watch workers, and it is what covers the detector's.
+ * The face blur's detector spec runs in both engines: it checks that
+ * MediaPipe ran under the policy, on the page, with no worker.
  */
 const WEBKIT_SPECS = "**/*.webkit.spec.ts";
 const DETECTOR_SPEC = "**/csp/detector.spec.ts";

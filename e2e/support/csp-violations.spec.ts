@@ -4,7 +4,7 @@
  * this is what shows that silence means something.
  *
  * The probe pages are served by `page.route` with the app's own policy
- * (report-only today, as the app sends it), so the browser judges them as
+ * (enforced, as the app sends it), so the browser judges them as
  * it judges the app's.
  */
 import { expect } from "@playwright/test";
@@ -28,8 +28,8 @@ const NONCE = "cHJvYmUtbm9uY2UtMTIzNA==";
 /**
  * A page with one inline script the policy admits (it carries the nonce,
  * and marks the page when the browser raises a violation) and one it
- * refuses (it does not). Report-only lets the second run anyway, so
- * nothing here depends on whether the policy blocks.
+ * refuses (it does not). The event fires whether the policy blocks the
+ * second or only reports it, so nothing here depends on which.
  */
 const PROBE = `<!doctype html><html lang="en"><title>probe</title><main>
 <script nonce="${NONCE}">addEventListener("securitypolicyviolation", () => { document.documentElement.dataset.violated = "yes"; });</script>
@@ -44,15 +44,17 @@ async function violated(page: Page): Promise<void> {
 }
 
 /**
- * Serves `PROBE` at `url` under the app's policy.
+ * Serves `PROBE` at `url` under `policy`, the app's by default.
  */
-async function serveProbe(page: Page, url: string): Promise<void> {
+async function serveProbe(
+  page: Page,
+  url: string,
+  policy = contentSecurityPolicy(undefined, { nonce: NONCE }),
+): Promise<void> {
   await page.route(url, (route) =>
     route.fulfill({
       contentType: "text/html",
-      headers: {
-        [CSP_HEADER]: contentSecurityPolicy(undefined, { nonce: NONCE }),
-      },
+      headers: { [CSP_HEADER]: policy },
       body: PROBE,
     }),
   );
@@ -104,6 +106,34 @@ test.describe("on an app page", () => {
     await page.goto(elsewhere);
     await violated(page);
     // A task more, for the binding call the event made to land.
+    await nextTask(page);
+
+    expect(watching.seen()).toStrictEqual([]);
+    await close();
+  });
+
+  test("leaves a frame on another origin to its own policy", async ({
+    browser,
+    baseURL,
+  }) => {
+    const { page, watching, close } = await probeContext(browser, baseURL);
+    // Turnstile's origin, which the app's `frame-src` admits; the frame's
+    // document breaks its own policy, and the page's console carries it.
+    // Its own policy, not the app's: ours says `frame-ancestors 'none'`,
+    // and a frame under it would never load.
+    const frame = "https://challenges.cloudflare.com/csp-probe";
+    await serveProbe(page, frame, `script-src 'nonce-${NONCE}'`);
+    await page.route("**/csp-frame", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        headers: { [CSP_HEADER]: contentSecurityPolicy(undefined) },
+        body: `<!doctype html><html lang="en"><title>frame</title><iframe src="${frame}"></iframe></html>`,
+      }),
+    );
+    await page.goto("/csp-frame");
+    await expect(
+      page.frameLocator("iframe").locator("html[data-violated='yes']"),
+    ).toBeAttached();
     await nextTask(page);
 
     expect(watching.seen()).toStrictEqual([]);

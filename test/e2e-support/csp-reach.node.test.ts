@@ -18,8 +18,6 @@ const E2E = path.resolve(import.meta.dirname, "../../e2e");
  */
 const BARE_TEST: Readonly<Record<string, string>> = {
   "support/csp-violations.ts": "the fixture itself, built on Playwright's",
-  "smoke/production.smoke.ts":
-    "the deploy's smoke, run by its own config against production",
   "support/a11y-transcript.spec.ts":
     "the transcript reader on `setContent` pages, never the app's",
   "support/a11y-coverage.spec.ts":
