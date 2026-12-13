@@ -352,7 +352,7 @@ function isAwaitedWrite(writes: D1Writes, node: ts.AwaitExpression): boolean {
  */
 function unheldBy(
   writes: D1Writes,
-  reach: (node: ts.Node) => ReadonlySet<string>,
+  reach: ReturnType<typeof decisionReach>,
   write: ts.Node,
 ): readonly string[] {
   const end = write.getStart();
@@ -363,12 +363,12 @@ function unheldBy(
       node.end <= end &&
       ts.isAwaitExpression(node) &&
       !isAwaitedWrite(writes, node);
-    if (isRead) for (const name of reach(node)) asked.add(name);
+    if (isRead) for (const name of reach.asked(node)) asked.add(name);
     ts.forEachChild(node, visit);
   };
   visit(scopeOf(write));
   if (asked.size === 0) return [];
-  const held = reach(write);
+  const held = reach.held(write);
   return [...asked]
     .filter((name) => !held.has(name))
     .toSorted((left, right) => left.localeCompare(right));

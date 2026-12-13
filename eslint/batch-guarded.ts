@@ -284,50 +284,72 @@ function statementsOf(node: ts.Node): readonly ts.Statement[] | undefined {
 
 /**
  * The statements after `node` in its block, up to and including the first
- * `return` or `throw`, and whether there was one: nothing runs after it.
+ * `return` or `throw`, and which of the two ended it, if one did.
  */
 function restOfBlock(node: ts.Node): {
   readonly rest: readonly ts.Statement[];
-  readonly isEnded: boolean;
+  readonly end: "return" | "throw" | undefined;
 } {
   const siblings = statementsOf(node.parent) ?? [];
   const after = siblings.slice(
     siblings.findIndex((sibling) => sibling === node) + 1,
   );
-  const end = after.findIndex(
+  const at = after.findIndex(
     (sibling) => ts.isReturnStatement(sibling) || ts.isThrowStatement(sibling),
   );
-  return end === -1
-    ? { rest: after, isEnded: false }
-    : { rest: after.slice(0, end + 1), isEnded: true };
+  const last = after[at];
+  if (last === undefined) return { rest: after, end: undefined };
+  return {
+    rest: after.slice(0, at + 1),
+    end: ts.isReturnStatement(last) ? "return" : "throw",
+  };
 }
 
 /**
- * What leaving `parent` from `child` still runs: a loop runs its body
- * again, so the whole loop, and a `try` runs its `finally`.
+ * The blocks of a `try` that can still run once its `block` has: a
+ * `catch`, since anything in the `try` may throw, and a `finally`, which
+ * runs however the `try` is left. From the `catch`, only the `finally`.
  */
-function onTheWayOut(parent: ts.Node, child: ts.Node): readonly ts.Node[] {
-  if (ts.isIterationStatement(parent, false)) return [parent];
-  const last = ts.isTryStatement(parent) ? parent.finallyBlock : undefined;
-  return last === undefined || last === child ? [] : [last];
+function handlersOf(parent: ts.Node, child: ts.Node): readonly ts.Node[] {
+  if (!ts.isTryStatement(parent)) return [];
+  const handlers =
+    child === parent.tryBlock
+      ? [parent.catchClause, parent.finallyBlock]
+      : [parent.finallyBlock];
+  return handlers.filter(
+    (block): block is ts.CatchClause | ts.Block =>
+      block !== undefined && block !== child,
+  );
 }
 
 /**
  * What can run after a statement, in its function: the statements that
  * follow it in its block, then those that follow the block, and so on
- * out, up to and including the first `return` or `throw`, after which
- * nothing does. A loop it sits in runs again, so the whole loop counts,
- * and so does a `finally` on the way out.
+ * out, up to and including the first `return` or `throw`. A loop it sits
+ * in runs again, so the whole loop counts. On the way out of a `try`,
+ * its `catch` and `finally` count, and they still do after a `return`
+ * or a `throw`, which leave through them. A `throw` that a `catch` takes
+ * goes on with what follows the `try`.
  */
 function ranAfter(statement: ts.Node): readonly ts.Node[] {
   const later: ts.Node[] = [];
   let current = statement;
+  let leftBy: "return" | "throw" | undefined;
   for (;;) {
     const { parent } = current;
-    const { rest, isEnded } = restOfBlock(current);
-    later.push(...rest);
-    if (isEnded) return later;
-    later.push(...onTheWayOut(parent, current));
+    if (leftBy === undefined) {
+      const { rest, end } = restOfBlock(current);
+      later.push(...rest);
+      leftBy = end;
+      if (end === undefined && ts.isIterationStatement(parent, false)) {
+        later.push(parent);
+      }
+    }
+    const handlers = handlersOf(parent, current);
+    later.push(...handlers);
+    const isCaught =
+      leftBy === "throw" && handlers.some((block) => ts.isCatchClause(block));
+    if (isCaught) leftBy = undefined;
     if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) return later;
     current = parent;
   }

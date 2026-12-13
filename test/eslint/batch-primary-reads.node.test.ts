@@ -335,6 +335,29 @@ export async function f(db: PrimaryCoreDb) {
     expect(await hitsIn(body)).toStrictEqual([]);
   });
 
+  it("takes what an async function hands back for a write, since it is awaited for it", async () => {
+    for (const write of [
+      "return notice(db);",
+      "await Promise.all([1].map(async () => notice(db)));",
+    ]) {
+      const body = `
+export async function f(db: Db) {
+  ${READ}
+  ${write}
+}`;
+      expect(await hitsIn(body)).toStrictEqual([{ id: "read", line: 3 }]);
+    }
+  });
+
+  it("does not take a write a plain function only builds for one", async () => {
+    const body = `
+export async function f(db: Db) {
+  ${READ}
+  return [1].map(() => notice(db));
+}`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
   it("reports a read once, however many writes follow it", async () => {
     const body = `
 export async function f(db: Db) {
@@ -591,6 +614,49 @@ export async function f(kind: "profile", id: string) {
   const [row] = await filing;`,
     );
     expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 7 }]);
+  });
+
+  it("holds a write an async function hands back", async () => {
+    const body = seenThenWrite(
+      `return database.insert(follows).values(${ROW});`,
+    );
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 6 }]);
+  });
+
+  it("fails a write that only uses a row the read returned: a value, not the question", async () => {
+    const body = `
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  const rows = await database.select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer)));
+  const followeeId = rows[0]?.id ?? runner;
+  await database.insert(follows).values({ followerId: viewer, followeeId, createdAt: 1 });
+}`;
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 6 }]);
+  });
+
+  it("fails a write that uses what an awaited helper answered", async () => {
+    const body = `
+async function seenIdOf(viewer: string, runner: string) {
+  const rows = await primary().select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer)));
+  return rows[0]?.id ?? runner;
+}
+export async function f(viewer: string, runner: string) {
+  const database = primaryCoreDb();
+  const followeeId = await seenIdOf(viewer, runner);
+  await database.insert(follows).values({ followerId: viewer, followeeId, createdAt: 1 });
+}`;
+    expect(await hitsIn(body)).toStrictEqual([{ id: "unheld", line: 9 }]);
+  });
+
+  it("fails a write that awaits the answer inside itself", async () => {
+    const body = `
+async function seenIdOf(viewer: string, runner: string) {
+  const rows = await primary().select({ id: userProfiles.userId }).from(userProfiles).where(and(eq(userProfiles.userId, runner), runnerVisibleToViewer(viewer)));
+  return rows[0]?.id ?? runner;
+}${seenThenWrite(
+      `await database.insert(follows).values({ followerId: viewer, followeeId: await seenIdOf(viewer, runner), createdAt: 1 });`,
+    )}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "unheld" }]);
   });
 
   it("passes a read that comes after the write", async () => {

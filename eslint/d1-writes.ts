@@ -5,7 +5,12 @@
  */
 import ts from "typescript";
 
-import { builtAs, unwrap } from "./typed.ts";
+import {
+  builtAs,
+  enclosingFunction,
+  unwrap,
+  type FunctionLike,
+} from "./typed.ts";
 
 /**
 The methods of a handle that start a single statement that writes.
@@ -28,6 +33,14 @@ A use of a handle: the handle's own expression, and the method called.
 export interface Use {
   readonly handle: ts.Expression;
   readonly method: string;
+}
+
+function isAsync(fn: FunctionLike | undefined): boolean {
+  const modifiers =
+    fn !== undefined && ts.canHaveModifiers(fn) ? ts.getModifiers(fn) : [];
+  return (modifiers ?? []).some(
+    (modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword,
+  );
 }
 
 export function d1Writes(checker: ts.TypeChecker) {
@@ -124,13 +137,34 @@ export function d1Writes(checker: ts.TypeChecker) {
   }
 
   /**
-   * An awaited single statement that writes: `await db.insert(t)…`. A
-   * builder held in a `const` reads as what the `const` was given, so
+   * The statement a node runs: what an `await` awaits, and what an async
+   * function hands back, which is awaited for it. A drizzle builder is a
+   * thenable, so `return db.insert(t)…` in an async function runs it,
+   * as `async () => db.insert(t)…` does.
+   */
+  function ranAt(node: ts.Node): ts.Expression | undefined {
+    if (ts.isAwaitExpression(node)) return node.expression;
+    if (ts.isReturnStatement(node)) {
+      return isAsync(enclosingFunction(node)) ? node.expression : undefined;
+    }
+    // The file is the one node with nothing above it.
+    if (ts.isSourceFile(node)) return undefined;
+    const { parent } = node;
+    const isBody =
+      ts.isArrowFunction(parent) && parent.body === node && isAsync(parent);
+    return isBody && ts.isExpression(node) ? node : undefined;
+  }
+
+  /**
+   * A single statement that writes, where it runs: `await db.insert(t)…`.
+   * A builder held in a `const` reads as what the `const` was given, so
    * `const filing = db.insert(t)….returning(); await filing` is the write
    * it runs, whatever type `.returning()` left it.
    */
-  function isSingleWrite(node: ts.AwaitExpression): boolean {
-    const awaited = builtAs(checker, unwrap(node.expression));
+  function isSingleWrite(node: ts.Node): boolean {
+    const ran = ranAt(node);
+    if (ran === undefined) return false;
+    const awaited = builtAs(checker, unwrap(ran));
     const use = useOf(awaited);
     if (use !== undefined) return WRITES.has(use.method);
     return partsOf(checker.getTypeAtLocation(awaited)).some((part) => {
@@ -142,12 +176,11 @@ export function d1Writes(checker: ts.TypeChecker) {
   }
 
   /**
-  A write that runs at this node: a batch that writes, or a single awaited one.
+  A write that runs at this node: a batch that writes, or a single statement.
   */
   function isWriteAt(node: ts.Node): boolean {
     return (
-      (ts.isCallExpression(node) && isWriteBatch(node)) ||
-      (ts.isAwaitExpression(node) && isSingleWrite(node))
+      (ts.isCallExpression(node) && isWriteBatch(node)) || isSingleWrite(node)
     );
   }
 

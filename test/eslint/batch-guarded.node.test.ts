@@ -673,6 +673,96 @@ export async function f() {
     expect(await idsIn(body)).toStrictEqual(["discarded"]);
   });
 
+  it("fails when a `return` leaves through a `finally` that writes", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    return;
+  } finally {
+    await ${STAMP};
+  }
+}`;
+    expect(await hitsIn(body)).toMatchObject([{ id: "discarded", line: 4 }]);
+  });
+
+  it("fails when the `catch` of its `try` writes", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    await db.select().from(follows);
+  } catch {
+    await ${STAMP};
+  }
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("goes on past a `try` whose `catch` takes the `throw`", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    throw new Error("stop");
+  } catch {
+    // Carried on below.
+  }
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual(["discarded"]);
+  });
+
+  it("passes when a `return` or an uncaught `throw` leaves before the write", async () => {
+    const body = `
+export async function f() {
+  try {
+    await ${MAYBE};
+    return;
+  } catch {
+    // Nothing is written here.
+  }
+  await ${STAMP};
+}
+export async function g() {
+  try {
+    await ${MAYBE};
+    throw new Error("stop");
+  } finally {
+    await db.select().from(follows);
+  }
+  await ${STAMP};
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
+  it("fails when the function hands back a write, which runs as it is awaited", async () => {
+    const body = `
+export async function f() {
+  await ${MAYBE};
+  return ${STAMP};
+}
+const stamp = async () => ${STAMP};
+export async function g() {
+  await ${MAYBE};
+  await stamp();
+}`;
+    expect(await hitsIn(body)).toMatchObject([
+      { id: "discarded", line: 3 },
+      { id: "discarded", line: 8 },
+    ]);
+  });
+
+  it("passes when what follows only builds a write", async () => {
+    const body = `
+const build = () => ${STAMP};
+export async function f() {
+  await ${MAYBE};
+  return [build()];
+}`;
+    expect(await idsIn(body)).toStrictEqual([]);
+  });
+
   it("passes an insert that writes its row or fails", async () => {
     const body = `
 export async function f() {
