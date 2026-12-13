@@ -41,7 +41,6 @@
     "src/modules/onboarding/inputs.ts": 25,
     "src/modules/ops/desk/components/DeskShell.tsx": 31,
     "src/modules/ops/desk/deployment-config.ts": 55,
-    "src/modules/ops/limits/rate-limit.ts": 28,
     "src/modules/ops/owed-email/still-true.ts": 25,
     "src/modules/ops/public-web/public-photos.ts": 21,
     "src/modules/ops/speed/vitals-queries.ts": 43,
