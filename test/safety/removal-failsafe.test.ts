@@ -28,8 +28,12 @@ import { LIMITS_OFF } from "../limits-posture";
 
 /**
 A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * C6: an undecided removal is never undone by itself. What a removal
@@ -115,7 +119,7 @@ async function screenedClean(photoId: string) {
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
-    UNCOUNTED,
+    uncounted(),
     () => Promise.resolve({ flagged: false, scores: zeroes }),
   );
 }

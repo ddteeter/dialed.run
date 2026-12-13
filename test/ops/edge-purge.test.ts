@@ -46,14 +46,19 @@ class NamedItself extends Error {
   override readonly name = "handle:maya";
 }
 
-const OPERATOR = new Uncounted("operator");
+/**
+An operator's receipt, built on each use (design 283: never at module scope).
+*/
+function operator(): Uncounted<"operator"> {
+  return new Uncounted("operator");
+}
 
 describe("purgeTags", () => {
   it("purges every tag once, in one call, kept alive past the response", async () => {
     const purge = vi.fn(() => Promise.resolve(purged()));
     const { deps, kept, report, settled } = harness({ purge });
 
-    purgeTags(OPERATOR, deps, ["entry:e1", "runner:u1", "entry:e1"]);
+    purgeTags(operator(), deps, ["entry:e1", "runner:u1", "entry:e1"]);
     await settled();
 
     expect(purge.mock.calls).toStrictEqual([
@@ -73,7 +78,7 @@ describe("purgeTags", () => {
     };
     const { deps, settled } = harness(edge);
 
-    purgeTags(OPERATOR, deps, ["runner:u1"]);
+    purgeTags(operator(), deps, ["runner:u1"]);
     await settled();
 
     expect(edge.calls).toStrictEqual([["runner:u1"]]);
@@ -83,7 +88,7 @@ describe("purgeTags", () => {
     const purge = vi.fn(() => Promise.resolve(purged()));
     const { deps, kept } = harness({ purge });
 
-    purgeTags(OPERATOR, deps, []);
+    purgeTags(operator(), deps, []);
 
     expect(purge).not.toHaveBeenCalled();
     expect(kept).toHaveLength(0);
@@ -93,7 +98,7 @@ describe("purgeTags", () => {
     const { deps, kept, report } = harness({});
 
     expect(() => {
-      purgeTags(OPERATOR, deps, ["runner:u1"]);
+      purgeTags(operator(), deps, ["runner:u1"]);
     }).not.toThrow();
     expect(kept).toHaveLength(0);
     expect(report).not.toHaveBeenCalled();
@@ -111,7 +116,7 @@ describe("purgeTags", () => {
         }),
     });
 
-    purgeTags(OPERATOR, deps, ["entry:e1", "runner:u1"]);
+    purgeTags(operator(), deps, ["entry:e1", "runner:u1"]);
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
@@ -131,7 +136,7 @@ describe("purgeTags", () => {
       purge: () => Promise.reject(new Error("network")),
     });
 
-    purgeTags(OPERATOR, deps, ["runner:u1"]);
+    purgeTags(operator(), deps, ["runner:u1"]);
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
@@ -147,7 +152,7 @@ describe("purgeTags", () => {
     });
 
     expect(() => {
-      purgeTags(OPERATOR, deps, ["runner:u1"]);
+      purgeTags(operator(), deps, ["runner:u1"]);
     }).not.toThrow();
     await settled();
 
@@ -173,7 +178,7 @@ describe("purgeTags", () => {
       purge: vi.fn<NonNullable<EdgeCache["purge"]>>().mockRejectedValue(thrown),
     });
 
-    purgeTags(OPERATOR, deps, ["runner:u1"]);
+    purgeTags(operator(), deps, ["runner:u1"]);
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
@@ -206,7 +211,7 @@ describe("what a failed purge reports", () => {
         }),
     });
 
-    purgeTags(OPERATOR, deps, profileCacheTags("u1", "maya"));
+    purgeTags(operator(), deps, profileCacheTags("u1", "maya"));
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
@@ -222,7 +227,10 @@ describe("what a failed purge reports", () => {
       purge: () => Promise.reject(new Error("network")),
     });
 
-    purgeTags(OPERATOR, deps, [...profileCacheTags("u1", "maya"), "entry:e1"]);
+    purgeTags(operator(), deps, [
+      ...profileCacheTags("u1", "maya"),
+      "entry:e1",
+    ]);
     await settled();
 
     expect(report.mock.calls).toStrictEqual([
@@ -237,7 +245,7 @@ describe("what a failed purge reports", () => {
     const purge = vi.fn(() => Promise.resolve(purged()));
     const { deps, settled } = harness({ purge });
 
-    purgeTags(OPERATOR, deps, profileCacheTags("u1", "maya"));
+    purgeTags(operator(), deps, profileCacheTags("u1", "maya"));
     await settled();
 
     expect(purge.mock.calls).toStrictEqual([
@@ -252,7 +260,7 @@ describe("purgeAndSync", () => {
     const { deps, settled } = harness({ purge });
     const sync = vi.fn();
 
-    purgeAndSync(deps, sync, OPERATOR, [
+    purgeAndSync(deps, sync, operator(), [
       "entry:e1",
       "runner:u1",
       "handle:maya",

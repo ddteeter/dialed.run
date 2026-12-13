@@ -7,7 +7,10 @@ import { purgePublicPages as uncountedPurge } from "../src/modules/ops/public-we
  * needs a real purge and is not about how a purge is counted
  * (`test/ops/edge-purge.test.ts` is). Under vitest's workerd there is no
  * Workers Caching, so it purges nothing and syncs the public photos.
+ *
+ * Its receipt is built on each call, never at module scope, where Stryker
+ * would count the receipt's own code as static (design 283).
  */
-export const purgePublicPages: PurgeTags = uncountedPurge(
-  new Uncounted("operator"),
-);
+export const purgePublicPages: PurgeTags = (tags) => {
+  uncountedPurge(new Uncounted("operator"))(tags);
+};

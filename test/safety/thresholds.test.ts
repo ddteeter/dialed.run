@@ -22,8 +22,12 @@ import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
 A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
@@ -176,7 +180,7 @@ describe("failing closed", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
-      UNCOUNTED,
+      uncounted(),
       () => {
         asked += 1;
         return Promise.reject(new Error("should not be asked"));

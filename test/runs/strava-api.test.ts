@@ -28,8 +28,12 @@ const CONFIG = { clientId: "id", clientSecret: "secret" } as const;
 
 /**
 A receipt for an exchange the test makes outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });
@@ -110,7 +114,7 @@ describe("exchangeCode", () => {
       .mockResolvedValue(jsonResponse(EXCHANGE_BODY));
 
     const tokens = await createStravaApi(CONFIG).exchangeCode(
-      UNCOUNTED,
+      uncounted(),
       "the-code",
     );
 
@@ -145,7 +149,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -163,7 +167,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toMatchObject({ status: 502, refusal: undefined });
@@ -175,7 +179,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toMatchObject({ status: 400, refusal: undefined });
@@ -189,7 +193,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -203,7 +207,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(SyntaxError);
@@ -223,7 +227,7 @@ describe("exchangeCode", () => {
     for (const body of partials) {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body));
       await expect(
-        createStravaApi(CONFIG).exchangeCode(UNCOUNTED, "code"),
+        createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
       ).rejects.toBeInstanceOf(StravaApiError);
     }
   });

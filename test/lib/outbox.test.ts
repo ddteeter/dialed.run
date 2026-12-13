@@ -44,7 +44,12 @@ describe("scheduledOutboxKinds", () => {
   });
 });
 
-const CRON = new Uncounted("cron");
+/**
+A cron's receipt, built on each use (design 283: never at module scope).
+*/
+function cron(): Uncounted<"cron"> {
+  return new Uncounted("cron");
+}
 
 describe("operatorEmailMessage (design 232)", () => {
   it("owes an operator's email as its own kind, keyed by its writer", async () => {
@@ -79,7 +84,7 @@ describe("operatorEmailMessage (design 232)", () => {
       template: { kind: "removal_reminder", dueAt: 100 },
     } as const;
     const removal = { kind: "report", id: "q1" } as const;
-    const message = operatorEmailMessage(CRON, email, "removal_reminder:k", {
+    const message = operatorEmailMessage(cron(), email, "removal_reminder:k", {
       removal,
     });
     expect(message.payload).toStrictEqual({
@@ -94,7 +99,7 @@ describe("operatorEmailMessage (design 232)", () => {
     // Parsed rather than written: `unicorn/no-null` forbids the literal.
     const never = z.null().parse(JSON.parse("null"));
     for (const approvedAt of [never, 1_800_000_000]) {
-      const opened = operatorEmailMessage(CRON, email, "removal_reminder:k", {
+      const opened = operatorEmailMessage(cron(), email, "removal_reminder:k", {
         removal: { ...removal, approvedAt },
       });
       expect(
@@ -127,7 +132,7 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
 
   it("carries them, which read back whole", () => {
     const message = operatorEmailMessage(
-      CRON,
+      cron(),
       summary,
       "removal_reminder_summary:k",
       {
@@ -146,7 +151,7 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
 
   it("reads a summary without them, as an earlier deploy owed it, and refuses a malformed list", () => {
     const message = operatorEmailMessage(
-      CRON,
+      cron(),
       summary,
       "removal_reminder_summary:k",
     );

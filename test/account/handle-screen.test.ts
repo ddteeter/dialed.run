@@ -13,8 +13,12 @@ import { Uncounted, claimLimit } from "../../src/modules/ops/limits";
 
 /**
 A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * OpenAI's moderation of a handle at claim time (task 126; owner,
@@ -58,7 +62,7 @@ describe("screenHandle", () => {
     const fetchImpl = answering({ results: [{ flagged: false }] });
     const { report, reports } = reporter();
     expect(
-      await screenHandle(UNCOUNTED, "quiet_mile", {
+      await screenHandle(uncounted(), "quiet_mile", {
         apiKey: "sk-test",
         fetchImpl,
         report,
@@ -87,7 +91,7 @@ describe("screenHandle", () => {
       results: [{ flagged: false }, { flagged: true }],
     });
     expect(
-      await screenHandle(UNCOUNTED, "x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl,
         report: vi.fn(),
@@ -100,7 +104,7 @@ describe("screenHandle", () => {
     const report = vi.fn();
     for (const apiKey of [undefined, ""]) {
       expect(
-        await screenHandle(UNCOUNTED, "x", { apiKey, fetchImpl, report }),
+        await screenHandle(uncounted(), "x", { apiKey, fetchImpl, report }),
       ).toBe("unknown");
     }
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -120,7 +124,7 @@ describe("screenHandle", () => {
     async (_, fetchImpl) => {
       const { report, reports } = reporter();
       expect(
-        await screenHandle(UNCOUNTED, "secret_handle", {
+        await screenHandle(uncounted(), "secret_handle", {
           apiKey: "k",
           fetchImpl,
           report,
@@ -134,7 +138,7 @@ describe("screenHandle", () => {
 
   it("names the status it was refused with", async () => {
     const { report, reports } = reporter();
-    await screenHandle(UNCOUNTED, "x", {
+    await screenHandle(uncounted(), "x", {
       apiKey: "k",
       fetchImpl: answering({}, 503),
       report,
@@ -153,7 +157,7 @@ describe("handleScreenFromEnv", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ results: [{ flagged: true }] }));
     const report = vi.fn();
-    expect(await handleScreenFromEnv(report)(UNCOUNTED, "anything")).toBe(
+    expect(await handleScreenFromEnv(report)(uncounted(), "anything")).toBe(
       "flagged",
     );
     const init = fetchSpy.mock.calls[0]?.[1];
@@ -166,7 +170,7 @@ describe("handleScreenFromEnv", () => {
   it("reports through the reporter it was given", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("down"));
     const report = vi.fn();
-    expect(await handleScreenFromEnv(report)(UNCOUNTED, "anything")).toBe(
+    expect(await handleScreenFromEnv(report)(uncounted(), "anything")).toBe(
       "unknown",
     );
     expect(report).toHaveBeenCalledTimes(1);

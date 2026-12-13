@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { session, user } from "../../src/db/schema-auth";
 import { accountDeletions, termsAcceptances } from "../../src/db/schema-core";
@@ -36,8 +36,10 @@ const PUBLISHED = 3;
 
 const PASSWORD = ["request", "gates", "fixture"].join("-");
 
-// Built when a test runs, not while the file is collected (#1844).
-function buildSignUp() {
+/**
+The open sign-up the runners are made through, built when they are.
+*/
+function signingUp() {
   return createAuth({
     db,
     secret: env.BETTER_AUTH_SECRET,
@@ -52,13 +54,6 @@ function buildSignUp() {
     mail: recordingMail(),
     access: OPEN_ACCESS,
   });
-}
-
-const built: { signUp?: ReturnType<typeof buildSignUp> } = {};
-
-function signUp(): ReturnType<typeof buildSignUp> {
-  built.signUp ??= buildSignUp();
-  return built.signUp;
 }
 
 const AUTH_REQUIRED = { code: "AUTH_REQUIRED" };
@@ -76,6 +71,7 @@ interface Runner {
  * published terms or behind them, leaving or not.
  */
 async function runner(
+  signUp: ReturnType<typeof signingUp>,
   options: Readonly<{
     confirmed: boolean;
     agreed: boolean;
@@ -83,7 +79,7 @@ async function runner(
   }>,
 ): Promise<Runner> {
   const email = `gates-${newUlid().toLowerCase()}@example.test`;
-  const { user: made } = await signUp().api.signUpEmail({
+  const { user: made } = await signUp.api.signUpEmail({
     body: { name: "", email, password: PASSWORD },
   });
   await db
@@ -96,7 +92,7 @@ async function runner(
       .values({ userId: made.id, version: PUBLISHED, acceptedAt: 1 })
       .onConflictDoNothing();
   }
-  const signedIn = await signUp().api.signInEmail({
+  const signedIn = await signUp.api.signInEmail({
     body: { email, password: PASSWORD },
     asResponse: true,
   });
@@ -116,33 +112,58 @@ The web's side, as `require-user.ts` hands it.
 */
 const WEB = { session: requestSession, auth };
 
+/**
+ * The runners every test reads, signed up once, from inside the first
+ * test to ask for them and never at load: Stryker counts code run at load
+ * or in `beforeAll` as static, and a sign-up runs the rate limiter's
+ * (design 283).
+ */
+async function signUpRunners() {
+  const signUp = signingUp();
+  const made = {
+    confirmed: await runner(signUp, { confirmed: true, agreed: true }),
+    unconfirmed: await runner(signUp, { confirmed: false, agreed: true }),
+    behind: await runner(signUp, { confirmed: true, agreed: false }),
+    leaving: await runner(signUp, {
+      confirmed: true,
+      agreed: true,
+      leaving: true,
+    }),
+  };
+  // A cookie for a real session, its signature not the app's.
+  const forged = await runner(signUp, { confirmed: true, agreed: true });
+  const unknown = new Headers({
+    cookie: (forged.headers.get("cookie") ?? "").replace(
+      /\.[^.]*$/u,
+      ".forged",
+    ),
+  });
+  return { ...made, unknown };
+}
+
+// Filled in place before each test, so nothing here is reassigned.
+const confirmed: Runner = { userId: "", headers: new Headers() };
+const unconfirmed: Runner = { userId: "", headers: new Headers() };
+const behind: Runner = { userId: "", headers: new Headers() };
+const leaving: Runner = { userId: "", headers: new Headers() };
+const unknown = new Headers();
+const signUps: { pending?: ReturnType<typeof signUpRunners> } = {};
+
+beforeEach(async () => {
+  signUps.pending ??= signUpRunners();
+  const made = await signUps.pending;
+  Object.assign(confirmed, made.confirmed);
+  Object.assign(unconfirmed, made.unconfirmed);
+  Object.assign(behind, made.behind);
+  Object.assign(leaving, made.leaving);
+  unknown.set("cookie", made.unknown.get("cookie") ?? "");
+});
+
 function gates(headers: Headers) {
   return gatesFor(() => headers, WEB, PUBLISHED);
 }
 
 describe("gatesFor — every session gate over a request's headers", () => {
-  // Signed in when the tests run, not while the file is collected (#1844).
-  let confirmed: Runner;
-  let unconfirmed: Runner;
-  let behind: Runner;
-  let leaving: Runner;
-  let unknown: Headers;
-
-  beforeAll(async () => {
-    confirmed = await runner({ confirmed: true, agreed: true });
-    unconfirmed = await runner({ confirmed: false, agreed: true });
-    behind = await runner({ confirmed: true, agreed: false });
-    leaving = await runner({ confirmed: true, agreed: true, leaving: true });
-    // A cookie for a real session, its signature not the app's.
-    const forged = await runner({ confirmed: true, agreed: true });
-    unknown = new Headers({
-      cookie: (forged.headers.get("cookie") ?? "").replace(
-        /\.[^.]*$/u,
-        ".forged",
-      ),
-    });
-  });
-
   it("reads the headers when a gate is asked, not when the gates are made", async () => {
     let current = nobody;
     const made = gatesFor(() => current, WEB, PUBLISHED);
@@ -293,7 +314,10 @@ describe("gatesFor — every session gate over a request's headers", () => {
     });
 
     it("refuses a runner whose purge has started, as nobody", async () => {
-      const purging = await runner({ confirmed: true, agreed: true });
+      const purging = await runner(signingUp(), {
+        confirmed: true,
+        agreed: true,
+      });
       await db.insert(accountDeletions).values({
         userId: purging.userId,
         requestedAt: 1,

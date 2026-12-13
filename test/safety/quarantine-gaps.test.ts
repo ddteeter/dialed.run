@@ -76,8 +76,12 @@ import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
 A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * Design 157 (C17): what a quarantine keeps of its uploader, garment
@@ -212,7 +216,7 @@ async function screen(
 ): Promise<string> {
   return screenPhoto(
     { scope, photoId, bytes: BYTES, contentType: "image/jpeg" },
-    UNCOUNTED,
+    uncounted(),
     classify,
   );
 }

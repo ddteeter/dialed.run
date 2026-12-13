@@ -37,8 +37,12 @@ import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
 A receipt for a call the test makes outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
 */
-const UNCOUNTED = new Uncounted("free");
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 import { beforeNextWriteBatch } from "../before-write-batch";
 /**
  * `captureException` is injected (the same seam as `StravaApi` and the
@@ -139,7 +143,7 @@ describe("completeStravaConnect (102 §6)", () => {
     const athleteId = newUlid();
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       fakeApi({
         exchangeCode: () =>
           Promise.resolve({
@@ -162,10 +166,16 @@ describe("completeStravaConnect (102 §6)", () => {
   it("reconnecting replaces the existing row rather than erroring", async () => {
     const db = coreDb();
     const userId = newUlid();
-    await completeStravaConnect(db, UNCOUNTED, fakeApi(), userId, "auth-code");
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
+      fakeApi(),
+      userId,
+      "auth-code",
+    );
+    await completeStravaConnect(
+      db,
+      uncounted(),
       fakeApi({
         exchangeCode: () =>
           Promise.resolve({
@@ -190,7 +200,7 @@ describe("completeStravaConnect (102 §6)", () => {
     const newToken = `refresh-new-${first}`;
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(first, oldToken),
       userId,
       "c1",
@@ -200,7 +210,7 @@ describe("completeStravaConnect (102 §6)", () => {
     const before = nowSeconds();
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), newToken),
       userId,
       "c2",
@@ -222,14 +232,14 @@ describe("completeStravaConnect (102 §6)", () => {
     const oldToken = `refresh-old-${athleteId}`;
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(athleteId, oldToken),
       userId,
       "c1",
     );
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(athleteId, `refresh-new-${athleteId}`),
       userId,
       "c2",
@@ -243,14 +253,14 @@ describe("completeStravaConnect (102 §6)", () => {
     const otherToken = `refresh-other-${newUlid()}`;
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), otherToken),
       newUlid(),
       "c1",
     );
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), `refresh-${newUlid()}`),
       newUlid(),
       "c2",
@@ -369,7 +379,13 @@ describe("disconnectStrava", () => {
   it("deletes the local row even with no queue to revoke through", async () => {
     const db = primaryCoreDb();
     const userId = newUlid();
-    await completeStravaConnect(db, UNCOUNTED, fakeApi(), userId, "auth-code");
+    await completeStravaConnect(
+      db,
+      uncounted(),
+      fakeApi(),
+      userId,
+      "auth-code",
+    );
 
     const spy = captureExceptionSpy();
     await disconnectStrava(db, undefined, userId, spy.captureException);
@@ -438,7 +454,7 @@ describe("completeStravaConnect stores only what a revoke needs (D-54)", () => {
 
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       fakeApi({
         exchangeCode: () =>
           Promise.resolve({ athleteId, refreshToken: "refresh-9" }),
@@ -1002,7 +1018,7 @@ describe("stravaStatusOf (T1 and T3a)", () => {
   it("is connected once the grant is made, and says nothing of reminders", async () => {
     const db = coreDb();
     const userId = newUlid();
-    await completeStravaConnect(db, UNCOUNTED, fakeApi(), userId, "code");
+    await completeStravaConnect(db, uncounted(), fakeApi(), userId, "code");
 
     // With when, for T3's Disconnect to hold to (#1408).
     const row = await getStravaConnection(db, userId);
@@ -1020,7 +1036,7 @@ describe("completeStravaConnect: a grant made now", () => {
     const userId = newUlid();
     const before = nowS();
 
-    await completeStravaConnect(db, UNCOUNTED, fakeApi(), userId, "code");
+    await completeStravaConnect(db, uncounted(), fakeApi(), userId, "code");
 
     const connection = await getStravaConnection(db, userId);
     expect(connection?.connectedAt).toBeGreaterThanOrEqual(before);
@@ -1041,7 +1057,7 @@ describe("completeStravaConnect: a grant made now", () => {
 
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       fakeApi({
         exchangeCode: () =>
           Promise.resolve({
@@ -1075,7 +1091,7 @@ describe("a revoke is of the grant the batch removes", () => {
     const replacing = `refresh-replacing-${userId}`;
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), read),
       userId,
       "c1",
@@ -1083,7 +1099,7 @@ describe("a revoke is of the grant the batch removes", () => {
     beforeNextWriteBatch(() =>
       completeStravaConnect(
         db,
-        UNCOUNTED,
+        uncounted(),
         exchanging(newUlid(), replacing),
         userId,
         "c2",
@@ -1110,7 +1126,7 @@ describe("a revoke is of the grant the batch removes", () => {
     const last = `refresh-last-${userId}`;
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), first),
       userId,
       "c1",
@@ -1118,7 +1134,7 @@ describe("a revoke is of the grant the batch removes", () => {
     beforeNextWriteBatch(() =>
       completeStravaConnect(
         db,
-        UNCOUNTED,
+        uncounted(),
         exchanging(newUlid(), between),
         userId,
         "c2",
@@ -1127,7 +1143,7 @@ describe("a revoke is of the grant the batch removes", () => {
 
     await completeStravaConnect(
       db,
-      UNCOUNTED,
+      uncounted(),
       exchanging(newUlid(), last),
       userId,
       "c3",
