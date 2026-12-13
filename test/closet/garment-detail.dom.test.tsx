@@ -43,6 +43,7 @@ const item: WardrobeItemRow = {
   photoFingerprint: "0f10c00309a0810f",
   productUrl: "https://janji.com/p/rover-half-zip",
   productId: "prod-1",
+  gender: "unisex",
   origin: "manual",
   idempotencyKey: "idem-1",
   retired: false,

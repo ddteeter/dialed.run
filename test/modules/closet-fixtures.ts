@@ -45,6 +45,7 @@ export function wardrobeItem(
     photoFingerprint: NOTHING,
     productUrl: NOTHING,
     productId: NOTHING,
+    gender: NOTHING,
     origin: "manual",
     idempotencyKey: NOTHING,
     retired: false,
