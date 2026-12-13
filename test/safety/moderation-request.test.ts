@@ -61,8 +61,20 @@ function bodyOf(spy: FetchSpy): string {
   return typeof body === "string" ? body : "";
 }
 
+/**
+Every image category, scored 0: what an answer must hold at the least.
+*/
+const ZERO = {
+  sexual: 0,
+  violence: 0,
+  "violence/graphic": 0,
+  "self-harm": 0,
+  "self-harm/intent": 0,
+  "self-harm/instructions": 0,
+};
+
 const CLEAN_RESPONSE = {
-  results: [{ flagged: false, category_scores: { sexual: 0.01 } }],
+  results: [{ flagged: false, category_scores: { ...ZERO, sexual: 0.01 } }],
 };
 
 describe("the request", () => {
@@ -162,7 +174,7 @@ describe("the response", () => {
         results: [
           {
             flagged: true,
-            category_scores: { sexual: 0.9, violence: 0.2 },
+            category_scores: { ...ZERO, sexual: 0.9, violence: 0.2 },
           },
         ],
       }),
@@ -179,22 +191,39 @@ describe("the response", () => {
     expect(result.scores.violence).toBeCloseTo(0.2);
   });
 
-  it("defaults a category the response omits to zero", async () => {
+  it("refuses an answer that scores no image category, naming each", async () => {
     vi.stubGlobal(
       "fetch",
       respondWith({ results: [{ flagged: false, category_scores: {} }] }),
     );
 
-    const result = await classifyImage({
-      bytes: BYTES,
-      contentType: "image/jpeg",
-      apiKey: "k",
-    });
+    // A category nobody scored is not a score: the photo stays pending
+    // for the next sweep.
+    const refused = classifyJpeg();
+    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toHaveProperty(
+      "message",
+      "moderation answer lacks: sexual, violence, violence/graphic, self-harm, self-harm/intent, self-harm/instructions",
+    );
+  });
 
-    // OpenAI adds categories over time and drops none, so a missing key
-    // is far likelier to be a shape change than a signal — and losing a
-    // whole photo's score over one would be the wrong trade.
-    expect(result.scores["self-harm"]).toBe(0);
+  it("refuses an answer missing one image category, naming only that one", async () => {
+    const rest = Object.fromEntries(
+      Object.entries({ ...ZERO, violence: 0.4 }).filter(
+        ([category]) => category !== "sexual",
+      ),
+    );
+    vi.stubGlobal(
+      "fetch",
+      respondWith({ results: [{ flagged: false, category_scores: rest }] }),
+    );
+
+    const refused = classifyJpeg();
+    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toHaveProperty(
+      "message",
+      "moderation answer lacks: sexual",
+    );
   });
 });
 
@@ -202,19 +231,10 @@ describe("the response", () => {
 One result, scoring `sexual` and nothing else.
 */
 function scoring(sexual: number) {
-  return { flagged: false, category_scores: { sexual } };
+  return { flagged: false, category_scores: { ...ZERO, sexual } };
 }
 
 describe("the size of the answer", () => {
-  const ZERO = {
-    sexual: 0,
-    violence: 0,
-    "violence/graphic": 0,
-    "self-harm": 0,
-    "self-harm/intent": 0,
-    "self-harm/instructions": 0,
-  };
-
   it("reads the image categories and nothing else the answer scores", async () => {
     vi.stubGlobal(
       "fetch",
@@ -224,12 +244,12 @@ describe("the size of the answer", () => {
             flagged: false,
             category_scores: {
               sexual: 0.3,
+              violence: 0,
               "violence/graphic": 0.2,
               "self-harm": 0.1,
               "self-harm/intent": 0.4,
               "self-harm/instructions": 0.5,
               hate: 0.9,
-              "a category added since": "not a score",
             },
           },
         ],
@@ -249,11 +269,35 @@ describe("the size of the answer", () => {
     });
   });
 
+  it("refuses an answer with anything but a score under a key", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respondWith({
+        results: [
+          {
+            flagged: true,
+            category_scores: {
+              ...ZERO,
+              image: { sexual: 0.9, violence: 0.9 },
+            },
+          },
+        ],
+      }),
+    );
+
+    await expect(classifyJpeg()).rejects.toHaveProperty(
+      "issues.0.code",
+      "invalid_type",
+    );
+  });
+
   it("reads a score as high as it reads any, so the photo is held", async () => {
     vi.stubGlobal(
       "fetch",
       respondWith({
-        results: [{ flagged: true, category_scores: { violence: SCORE_MAX } }],
+        results: [
+          { flagged: true, category_scores: { ...ZERO, violence: SCORE_MAX } },
+        ],
       }),
     );
 
@@ -268,7 +312,10 @@ describe("the size of the answer", () => {
       "fetch",
       respondWith({
         results: [
-          { flagged: true, category_scores: { violence: SCORE_MAX + 1 } },
+          {
+            flagged: true,
+            category_scores: { ...ZERO, violence: SCORE_MAX + 1 },
+          },
         ],
       }),
     );
