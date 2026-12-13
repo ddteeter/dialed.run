@@ -6,6 +6,7 @@ import {
   declarationsIn,
   routeHandlersIn,
   serverFunctionsIn,
+  withoutComments,
 } from "./source-text";
 
 /**
@@ -786,8 +787,24 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   // Its key outlives the waiting row's (design 325), so a late copy
   // after a refile files nothing.
   "products/functions.ts fileCorrectionFn": { key: "fileCorrectionInput" },
-  "products/functions.ts applyCorrectionFn": "claim",
-  "products/functions.ts declineCorrectionFn": "claim",
+  "products/functions.ts applyCorrectionFn": {
+    seen: ["correctionKeyInput", "value"],
+    stale: [
+      [
+        "test/products/corrections.test.ts",
+        "writes nothing once the runner has filed again (SA-L11)",
+      ],
+    ],
+  },
+  "products/functions.ts declineCorrectionFn": {
+    seen: ["declineCorrectionInput", "value"],
+    stale: [
+      [
+        "test/products/corrections.test.ts",
+        "declines only a row still waiting on the declined value",
+      ],
+    ],
+  },
   // ---- runs
   "runs/functions.ts submitManualRun": { key: "manualRunInput" },
   "runs/functions.ts startFileImport": { key: "importUploadFields" },
@@ -990,13 +1007,27 @@ function posts(): { name: string; body: string }[] {
 }
 
 /**
-Each input declaration's text, by its bare name.
+A re-export under another name, `export { schema as input } from "…"`.
 */
+const RENAMED_EXPORT = /export\s*\{\s*(\w+)\s+as\s+(\w+)\s*\}\s*from/gu;
+
+/**
+ * Each input declaration's text, by its bare name. A schema re-exported
+ * under another name is declared as the name it re-exports, so the check
+ * follows it as it follows a schema built from another.
+ */
 function inputDeclarations(): Map<string, string[]> {
   const declared = new Map<string, string[]>();
-  for (const { name, body } of declarationsIn(inputSources)) {
-    const bare = name.slice(name.lastIndexOf(" ") + 1);
+  const add = (bare: string, body: string) => {
     declared.set(bare, [...(declared.get(bare) ?? []), body]);
+  };
+  for (const { name, body } of declarationsIn(inputSources)) {
+    add(name.slice(name.lastIndexOf(" ") + 1), body);
+  }
+  for (const source of Object.values(inputSources)) {
+    for (const [, from, as] of source.matchAll(RENAMED_EXPORT)) {
+      if (from !== undefined && as !== undefined) add(as, from);
+    }
   }
   return declared;
 }
@@ -1195,7 +1226,8 @@ const testSources = import.meta.glob<string>("../**/*.test.{ts,tsx}", {
 /**
  * What is wrong with a `stale` cell, or `undefined`: the file is a test
  * file, and it declares a test with that title that runs: `it(` or
- * `test(` itself, so a title that is only planned or skipped is no test.
+ * `test(` itself, outside a comment, so a title that is only planned,
+ * skipped or commented out is no test.
  */
 async function staleRefusal(
   sources: Readonly<Record<string, () => Promise<string>>>,
@@ -1203,7 +1235,7 @@ async function staleRefusal(
 ): Promise<string | undefined> {
   const read = sources[file.replace(/^test\//u, "../")];
   if (read === undefined) return `${file} is not a test file`;
-  const source = await read();
+  const source = withoutComments(await read());
   const quoted = JSON.stringify(title).replaceAll(
     /[.*+?^${}()|[\]\\]/gu,
     String.raw`\$&`,
@@ -1273,6 +1305,8 @@ describe("the stale-test check", () => {
           'it.todo("refuses a press nobody wrote");',
           'it.skip("refuses a press nobody runs", () => {});',
           'describe("refuses a press as a group", () => {});',
+          '// it("refuses a press only a comment names", () => {});',
+          '/* it("refuses a press a block comment names", () => {}); */',
         ].join("\n"),
       ),
   };
@@ -1295,6 +1329,14 @@ describe("the stale-test check", () => {
     [
       ["test/area/thing.test.ts", "refuses a press as a group"],
       'test/area/thing.test.ts has no test "refuses a press as a group"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press only a comment names"],
+      'test/area/thing.test.ts has no test "refuses a press only a comment names"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press a block comment names"],
+      'test/area/thing.test.ts has no test "refuses a press a block comment names"',
     ],
     [
       ["test/area/thing.test.ts", "refuses a late"],
@@ -1340,6 +1382,16 @@ function decisionOf(replay: Replay): Decision | undefined {
 }
 
 /**
+ * Whether a Desk action's row says how a stale press is answered: held to
+ * a shown row (`seen`), whose test the stale-test check finds, or not
+ * held to one for a decision it cites.
+ */
+function isAccountedFor(replay: Replay): boolean {
+  const isSeen = typeof replay === "object" && "seen" in replay;
+  return isSeen || decisionOf(replay) !== undefined;
+}
+
+/**
 Whether `id` is a row of the decisions table: its id opens a table row.
 */
 function isDecided(table: string, id: Decision): boolean {
@@ -1365,6 +1417,20 @@ describe("a Desk action not held to a shown row cites the decision that says why
         .filter(({ decision }) => !isDecided(decisions, decision))
         .map(({ name, decision }) => `${name}: ${decision}`),
     ).toStrictEqual([]);
+  });
+
+  it("refuses a Desk action held to no shown row that cites no decision", () => {
+    const uncited = posts()
+      .filter(({ name, body }) => {
+        const replay = REPLAYS[name];
+        return (
+          replay !== undefined &&
+          classOf(body) === "admin" &&
+          !isAccountedFor(replay)
+        );
+      })
+      .map(({ name }) => name);
+    expect(uncited).toStrictEqual([]);
   });
 
   it("is cited by Desk actions only: the decisions are about the Desk", () => {
@@ -1399,6 +1465,19 @@ describe("the decision check", () => {
     ["D-247", false],
   ])("finds %s among the decisions: %s", (id, expected) => {
     expect(isDecided(table, id)).toBe(expected);
+  });
+
+  it.each<[Replay, boolean]>([
+    ["claim", false],
+    [{ claim: "D-2" }, true],
+    [{ key: "input" }, false],
+    [{ key: "input", unseen: "D-3" }, true],
+    [{ idempotent: "why" }, false],
+    [{ idempotent: "why", unseen: "D-4" }, true],
+    [{ open: 1 }, false],
+    [{ seen: ["input", "at"] }, true],
+  ])("takes %j as a Desk row that says why: %s", (replay, expected) => {
+    expect(isAccountedFor(replay)).toBe(expected);
   });
 
   it("does not take a decision named inside another's text for a row", () => {
