@@ -12,11 +12,8 @@ import { env, waitUntil } from "../../src/env";
 import type { Audience } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import {
-  linkOutResponse,
-  workerLinkOut,
-  type LinkOutDeps,
-} from "../../src/modules/closet/out";
+import { linkOutResponse, workerLinkOut } from "../../src/modules/closet/out";
+import type { LinkOutDeps } from "../../src/modules/closet/out/out";
 import { captureException } from "../../src/modules/ops/sentry";
 
 import {
