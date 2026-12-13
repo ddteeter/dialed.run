@@ -39,6 +39,18 @@ function db() {
   return primaryCoreDb();
 }
 
+/**
+ * A brand no other test shares: "Brand" and a run of digits. A ULID's
+ * letters, read between its digits, could be a listed word, and a listed
+ * brand makes no shared product (design 232), so about one run in 500 of a
+ * test that saves under it linked nothing. A run of digits is read back
+ * whole, and no listed word is 39 letters long.
+ */
+function uniqueBrandName(): string {
+  const digits = BigInt(`0x${crypto.randomUUID().replaceAll("-", "")}`);
+  return `Brand ${digits.toString().padStart(39, "0")}`;
+}
+
 describe("products: brand create-if-missing", () => {
   it("two callers typing the same brand (different case/punctuation) share one row", async () => {
     const client = db();
@@ -111,7 +123,7 @@ describe("products: product create-if-missing", () => {
 
 async function made(sourceUrl?: string) {
   const client = db();
-  const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
+  const brand = await createOrGetBrand(client, uniqueBrandName());
   const product = await createOrGetProduct(client, {
     brandId: brand.id,
     name: "Rover Half-Zip",
@@ -824,7 +836,7 @@ async function linkedGarment(productId: string, userId: string): Promise<void> {
 }
 
 async function brandWithProduct(name: string) {
-  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const brand = await createOrGetBrand(db(), uniqueBrandName());
   const product = await createOrGetProduct(db(), {
     brandId: brand.id,
     name,
@@ -835,7 +847,7 @@ async function brandWithProduct(name: string) {
 
 describe("resolveProduct matches before it makes (design 364 §5)", () => {
   it("names a new product as its brand would, not as a shop's title", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const { product } = await resolveProduct(db(), {
       brandName: brand.name,
       productName: `${brand.name} Rover Tee | Running Warehouse`,
@@ -1003,7 +1015,7 @@ async function snapshot(
 
 describe("the page a product's specs came from (design 364 §3)", () => {
   it("names the retailer's page while the brand's is still to be read", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const domain = `${newUlid().toLowerCase()}.example`;
     await db()
       .insert(brandDomains)
@@ -1033,7 +1045,7 @@ describe("the page a product's specs came from (design 364 §3)", () => {
   });
 
   it("names the page it is reading before any has been read", async () => {
-    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const brand = await createOrGetBrand(db(), uniqueBrandName());
     const product = await createOrGetProduct(db(), {
       brandId: brand.id,
       name: "Rover Tee",
