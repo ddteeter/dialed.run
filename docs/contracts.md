@@ -747,7 +747,9 @@ export const productDraftSchema = z.object({
 
 /** Fabric composition: multi-part by design (D-34) — two-layer shorts,
  *  lined tights, insulated jackets carry per-part compositions. `verbatim`
- *  is always kept exactly as published; `parts` is best-effort parse. */
+ *  is always kept exactly as published; `parts` is best-effort parse.
+ *  Every string and list here states its size in the source
+ *  (src/lib/contracts/products.ts); read the numbers there. */
 export const fabricPartSchema = z.object({
   part: z.string().optional(), // "body" | "liner" | "shell" | "panels" ... ; absent when unlabeled
   materials: z
@@ -779,7 +781,6 @@ export const extractedProductSchema = z.object({
   codes: z.array(productCodeSchema).max(MAX_PRODUCT_CODES).optional(),
   // what the page's offers said at this read (linkRoles' "in stock")
   availability: z.enum(LINK_AVAILABILITIES).optional(),
-  extras: z.record(z.string(), z.unknown()).optional(), // preserved verbatim in products.extracted
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;
 

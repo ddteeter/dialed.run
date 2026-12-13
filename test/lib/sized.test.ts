@@ -5,6 +5,7 @@ import {
   amountUpTo,
   celsius,
   COUNT_MAX,
+  LAST_MILLISECOND,
   LAST_SECOND,
   listUpTo,
   PROVIDER_ID_MAX,
@@ -140,6 +141,14 @@ describe("LAST_SECOND", () => {
   it("ends where a Date does", () => {
     expect(new Date(LAST_SECOND * 1000).getTime()).toBe(LAST_SECOND * 1000);
     expect(new Date((LAST_SECOND + 1) * 1000).getTime()).toBeNaN();
+  });
+});
+
+describe("LAST_MILLISECOND", () => {
+  it("ends where a Date does, a millisecond at a time", () => {
+    expect(new Date(LAST_MILLISECOND).getTime()).toBe(LAST_MILLISECOND);
+    expect(new Date(LAST_MILLISECOND + 1).getTime()).toBeNaN();
+    expect(LAST_MILLISECOND).toBe(LAST_SECOND * 1000);
   });
 });
 

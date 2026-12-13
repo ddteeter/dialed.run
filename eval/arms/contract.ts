@@ -53,7 +53,6 @@ export const FIELD_GUIDE = {
 
 export const evalProductSchema = extractedProductSchema
   .omit({
-    extras: true,
     imageUrl: true,
     categoryHint: true,
     codes: true,

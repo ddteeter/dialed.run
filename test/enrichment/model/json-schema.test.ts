@@ -109,9 +109,12 @@ describe("toStrictSchema", () => {
 });
 
 /**
-What the model is asked for: the contract minus `extras`. See `chat-completions.ts`.
+What the model is asked for: the contract minus codes and stock. See `chat-completions.ts`.
 */
-const ASKED_FOR = extractedProductSchema.omit({ extras: true });
+const ASKED_FOR = extractedProductSchema.omit({
+  codes: true,
+  availability: true,
+});
 
 describe("strictSchemaFor", () => {
   it("derives the contract's own field names, so a new field is asked for", () => {
@@ -122,12 +125,15 @@ describe("strictSchemaFor", () => {
     expect(requiredOf(schema)).toStrictEqual(Object.keys(ASKED_FOR.shape));
   });
 
-  it("leaves out `extras`, which a provider refuses and a model should not invent", () => {
-    // Measured: `z.record` converts to `propertyNames`, and OpenAI's strict
-    // mode answers `400 invalid_json_schema`. It is also the field the
-    // deterministic rungs keep raw evidence in.
-    expect(requiredOf(strictSchemaFor(ASKED_FOR))).not.toContain("extras");
-    expect(Object.keys(extractedProductSchema.shape)).toContain("extras");
+  it("asks for no length or count, which the parse back holds, and keeps every other limit", () => {
+    const written = JSON.stringify(strictSchemaFor(ASKED_FOR));
+    expect(written).not.toContain('"maxLength"');
+    expect(written).not.toContain('"maxItems"');
+    expect(written).toContain('"minItems":1');
+    expect(written).toContain('"maximum":100');
+    expect(
+      JSON.stringify(z.toJSONSchema(extractedProductSchema.shape.name)),
+    ).toContain('"maxLength"');
   });
 
   it("keeps the enums the contract declares", () => {

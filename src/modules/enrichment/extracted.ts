@@ -1,10 +1,10 @@
-import { z } from "zod";
-
 import {
   extractedProductSchema,
   validExtracted,
   type ExtractedProduct,
 } from "../../lib/contracts";
+import { textUpTo } from "../../lib/sized";
+import { MAX_BYTES } from "./bounds";
 
 /**
  * Reading loose data into an `ExtractedProduct`, and assembling what a rung
@@ -22,7 +22,7 @@ import {
 export function textAt(source: unknown, key: string): string | undefined {
   return typeof source !== "object" || source === null
     ? undefined
-    : z.string().safeParse(Reflect.get(source, key)).data;
+    : textUpTo(MAX_BYTES).safeParse(Reflect.get(source, key)).data;
 }
 
 /**

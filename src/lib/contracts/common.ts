@@ -2,8 +2,6 @@
  * Common — one section of the shared contracts, re-exported whole by
  * `../contracts.ts`. Import from there, not from here.
  */
-import { z } from "zod";
-
 import { isOwnHost } from "../domain";
 import { textUpTo } from "../sized";
 
@@ -99,10 +97,18 @@ export function httpsUrlProblem(value: string): string | undefined {
   return linkProblem(value, HTTPS_ONLY);
 }
 
-export const httpsUrlSchema = z.string().superRefine((value, context) => {
-  const problem = httpsUrlProblem(value);
-  if (problem !== undefined) context.addIssue(problem);
-});
+/**
+ * The longest product link kept (SA-M17): longer than any shop's page
+ * address, and short enough that a link is never a store of text.
+ */
+export const MAX_PRODUCT_LINK_LENGTH = 2048;
+
+export const httpsUrlSchema = textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine(
+  (value, context) => {
+    const problem = httpsUrlProblem(value);
+    if (problem !== undefined) context.addIssue(problem);
+  },
+);
 
 /**
  * A product link a runner typed (F's link, a product's source page).
@@ -122,12 +128,6 @@ export function productLinkProblem(value: string): string | undefined {
     ? PRODUCT_LINK_TOO_LONG
     : linkProblem(value, WEB_SCHEMES);
 }
-
-/**
- * The longest product link kept (SA-M17): longer than any shop's page
- * address, and short enough that a link is never a store of text.
- */
-export const MAX_PRODUCT_LINK_LENGTH = 2048;
 
 /**
 The sentence for a link past it (owner, 2026-11-16).
