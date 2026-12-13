@@ -48,7 +48,7 @@ const functionSources: Record<string, string> = import.meta.glob(
 /**
 How many rows are `pending`. Lower it as operations land.
 */
-const PENDING_PIN = 120;
+const PENDING_PIN = 117;
 
 interface ServerFunction {
   readonly name: string;

@@ -16,6 +16,7 @@ export const apiProblemCodes = [
   "TOKEN_REVOKED",
   "TOKEN_EXPIRED",
   "AUTH_REQUIRED",
+  "CREDENTIALS_REFUSED",
   "ACCOUNT_UNAVAILABLE",
   "TERMS_NOT_ACCEPTED",
   "EMAIL_UNCONFIRMED",
@@ -48,6 +49,12 @@ export const API_PROBLEMS = {
   // The session codes (design 370): each title is a placeholder until
   // Design words it (#1879), as #1655 did for the token codes.
   AUTH_REQUIRED: { status: 401, title: "Sign in to do this." },
+  // Sign-in's one refusal for an unknown address, a wrong password and an
+  // account whose purge has started, alike (design 370 §A3).
+  CREDENTIALS_REFUSED: {
+    status: 401,
+    title: "That email and password don’t match.",
+  },
   ACCOUNT_UNAVAILABLE: { status: 403, title: "This account is closed." },
   TERMS_NOT_ACCEPTED: { status: 403, title: "Accept the current terms first." },
   EMAIL_UNCONFIRMED: {

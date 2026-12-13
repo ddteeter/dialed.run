@@ -1,0 +1,598 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi, type Mock } from "vitest";
+
+import { session } from "../../src/db/schema-auth";
+import { accountDeletions, userProfiles } from "../../src/db/schema-core";
+import { primaryCoreDb } from "../../src/env";
+import { API_ORIGIN } from "../../src/lib/api-origin";
+import { apiDeps, serveApi } from "../../src/modules/api";
+import {
+  FORWARDED_HEADERS,
+  FORWARDED_PATHS,
+  forwardedRequest,
+  forwardSignIn,
+  refusalOf,
+  type ForwardTarget,
+} from "../../src/modules/api/auth-forward";
+import { Refused, WithBearer } from "../../src/modules/api/answers";
+import { openOperation, operationRows } from "../../src/modules/api/operations";
+import type { ApiDeps } from "../../src/modules/api/serve";
+import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
+import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
+import { z } from "zod";
+
+/**
+ * The app's session rows through the real frame and the API's own
+ * instance (design 370 §A3): sign-in's forwarder and what it hands back,
+ * its refusals and its limits, `GET /v1/session`, sign-out, the alike
+ * answers, and what a 500 reports.
+ */
+const db = primaryCoreDb();
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+The Worker's deps, with the reporter watched.
+*/
+function deps(): ApiDeps & { report: Mock<ApiDeps["report"]> } {
+  return { ...apiDeps(), report: vi.fn<ApiDeps["report"]>() };
+}
+
+/**
+A sign-in on the API's host, from `ip` as Cloudflare's edge names it.
+*/
+function signInRequest(
+  body: unknown,
+  headers: Readonly<Record<string, string>> = {},
+): Request {
+  return new Request(`${API_ORIGIN}/v1/auth/sign-in/email`, {
+    method: "POST",
+    // An address of its own, as Cloudflare's edge always names one: with
+    // none, every sign-in in the file would share one limiter count.
+    headers: {
+      "content-type": "application/json",
+      "cf-connecting-ip": anAddress(),
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+A request to `path` on the API's host with `bearer`.
+*/
+function withBearer(path: string, method: string, bearer: string): Request {
+  return new Request(`${API_ORIGIN}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${bearer}` },
+  });
+}
+
+/**
+Everything a caller can read of an answer.
+*/
+async function seen(response: Response) {
+  return {
+    status: response.status,
+    challenge: response.headers.get("www-authenticate"),
+    type: response.headers.get("content-type"),
+    body: await response.text(),
+  };
+}
+
+/**
+A fresh address for the limiter, so no other test's tries count.
+*/
+function anAddress(): string {
+  const parts = Array.from(crypto.getRandomValues(new Uint8Array(3)), String);
+  return dotted("10", ...parts);
+}
+
+/**
+An address a caller claims in X-Forwarded-For.
+*/
+function claimed(last: string): string {
+  return dotted("1", "1", "1", last);
+}
+
+function byName(a: string, b: string): number {
+  return a.localeCompare(b);
+}
+
+/**
+Four parts as a dotted address, built so no literal address sits in a test.
+*/
+function dotted(...parts: readonly string[]): string {
+  return parts.join(".");
+}
+
+/**
+The status of a sign-in for a nobody, from `ip` with `forwarded` as the
+X-Forwarded-For it claims.
+*/
+async function statusFrom(ip: string, forwarded: string): Promise<number> {
+  const answered = await serveApi(
+    signInRequest(
+      { email: `nobody-${forwarded}@example.test`, password: PASSWORD },
+      { "cf-connecting-ip": ip, "x-forwarded-for": forwarded },
+    ),
+    deps(),
+  );
+  return answered.status;
+}
+
+/**
+What a caller sees of `method path` with `bearer`.
+*/
+async function seenWith(path: string, method: string, bearer: string) {
+  const answered = await serveApi(withBearer(path, method, bearer), deps());
+  return seen(answered);
+}
+
+/**
+The id of the session row `bearer` names.
+*/
+async function rowIdOf(bearer: string): Promise<string> {
+  const row = await rowOf(bearer);
+  return row?.id ?? "";
+}
+
+describe("POST /v1/auth/sign-in/email", () => {
+  it("signs in: the user in the body, the bearer in set-auth-token, no cookie", async () => {
+    const { userId, email } = await account();
+    const answered = await serveApi(
+      signInRequest({ email, password: PASSWORD }),
+      deps(),
+    );
+    expect(answered.status).toBe(200);
+    const bearer = answered.headers.get("set-auth-token");
+    expect(bearer).toMatch(/\./u);
+    expect(answered.headers.get("set-cookie")).toBeNull();
+    const body: unknown = await answered.json();
+    expect(body).toStrictEqual({
+      user: { id: userId, email, emailConfirmed: false },
+    });
+    // The raw token is no member of the body.
+    const raw = decodeURIComponent(bearer ?? "").split(".", 1)[0] ?? "";
+    expect(JSON.stringify(body)).not.toContain(raw);
+  });
+
+  it("hands back a bearer GET /v1/session holds", async () => {
+    const { userId, email } = await account();
+    const signed = await serveApi(
+      signInRequest({ email, password: PASSWORD }),
+      deps(),
+    );
+    const bearer = signed.headers.get("set-auth-token") ?? "";
+    const answered = await serveApi(
+      withBearer("/v1/session", "GET", bearer),
+      deps(),
+    );
+    expect(answered.status).toBe(200);
+    await expect(answered.json()).resolves.toStrictEqual({
+      user: { id: userId, email, emailConfirmed: false, hasPassword: true },
+    });
+  });
+
+  it("answers an unknown address and a wrong password alike", async () => {
+    const { email } = await account();
+    const unknown = await serveApi(
+      signInRequest({ email: `nobody-${email}`, password: PASSWORD }),
+      deps(),
+    );
+    const wrong = await serveApi(
+      signInRequest({ email, password: `${PASSWORD}-not` }),
+      deps(),
+    );
+    const [one, other] = [await seen(unknown), await seen(wrong)];
+    expect(one).toStrictEqual(other);
+    expect(one.status).toBe(401);
+    expect(one.challenge).toBe("Bearer");
+    expect(JSON.parse(one.body)).toMatchObject({ code: "CREDENTIALS_REFUSED" });
+  });
+
+  it("answers an account whose purge has started as a wrong password", async () => {
+    const { userId, email } = await account();
+    await db.insert(accountDeletions).values({
+      userId,
+      requestedAt: 1,
+      purgeAfter: 2,
+      purgeStartedAt: 3,
+    });
+    const answered = await serveApi(
+      signInRequest({ email, password: PASSWORD }),
+      deps(),
+    );
+    expect(answered.status).toBe(401);
+    await expect(answered.json()).resolves.toMatchObject({
+      code: "CREDENTIALS_REFUSED",
+    });
+  });
+
+  it("says a banned account is closed only once its password is right", async () => {
+    const { userId, email } = await account();
+    await db
+      .insert(userProfiles)
+      .values({ userId, bannedAt: 1 })
+      .onConflictDoUpdate({
+        target: userProfiles.userId,
+        set: { bannedAt: 1 },
+      });
+    const wrong = await serveApi(
+      signInRequest({ email, password: `${PASSWORD}-not` }),
+      deps(),
+    );
+    await expect(wrong.json()).resolves.toMatchObject({
+      code: "CREDENTIALS_REFUSED",
+    });
+    const right = await serveApi(
+      signInRequest({ email, password: PASSWORD }),
+      deps(),
+    );
+    expect(right.status).toBe(403);
+    await expect(right.json()).resolves.toMatchObject({
+      code: "ACCOUNT_UNAVAILABLE",
+    });
+    expect(right.headers.get("set-auth-token")).toBeNull();
+  });
+
+  it("refuses a body with any other member, and reads none past its fields", async () => {
+    const { email } = await account();
+    const answered = await serveApi(
+      signInRequest({ email, password: PASSWORD, rememberMe: false }),
+      deps(),
+    );
+    expect(answered.status).toBe(400);
+    await expect(answered.json()).resolves.toMatchObject({
+      code: "INVALID_REQUEST",
+    });
+  });
+
+  it("counts tries per address, Cloudflare's, whatever X-Forwarded-For says", async () => {
+    const first = anAddress();
+    const second = anAddress();
+    // Better Auth's limit on sign-in: three in ten seconds an address.
+    const fromFirst = [
+      await statusFrom(first, claimed("1")),
+      await statusFrom(first, claimed("2")),
+      await statusFrom(first, claimed("3")),
+      await statusFrom(first, claimed("4")),
+    ];
+    expect(fromFirst).toStrictEqual([401, 401, 401, 429]);
+    // Another address is counted apart.
+    expect(await statusFrom(second, claimed("4"))).toBe(401);
+  });
+
+  it("answers the limit as the catalog's RATE_LIMITED", async () => {
+    const ip = anAddress();
+    let last = new Response();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      last = await serveApi(
+        signInRequest(
+          { email: "nobody@example.test", password: PASSWORD },
+          { "cf-connecting-ip": ip },
+        ),
+        deps(),
+      );
+    }
+    expect(last.status).toBe(429);
+    await expect(last.json()).resolves.toMatchObject({ code: "RATE_LIMITED" });
+  });
+});
+
+describe("the forwarder", () => {
+  const target: ForwardTarget = {
+    handler: () => Promise.reject(new Error("not sent")),
+    options: { baseURL: API_ORIGIN },
+  };
+  const credentials = { email: "runner@example.test", password: PASSWORD };
+
+  it("reaches sign-in alone, a path the web's router also serves", () => {
+    expect(FORWARDED_PATHS).toStrictEqual(["/sign-in/email"]);
+    for (const path of FORWARDED_PATHS) {
+      expect(CLOSED_AUTH_PATHS).not.toContain(path);
+    }
+  });
+
+  it("sends a fixed path, the fixed headers and the parsed fields alone", async () => {
+    const edge = dotted("10", "0", "0", "1");
+    const sent = forwardedRequest(target, "/sign-in/email", credentials, edge);
+    expect(sent.method).toBe("POST");
+    expect(sent.url).toBe(`${API_ORIGIN}/api/auth/sign-in/email`);
+    const fields = Object.fromEntries(sent.headers);
+    expect(fields).toStrictEqual({
+      "content-type": "application/json",
+      "cf-connecting-ip": edge,
+    });
+    expect(Object.keys(fields).toSorted(byName)).toStrictEqual(
+      [...FORWARDED_HEADERS].toSorted(byName),
+    );
+    await expect(sent.json()).resolves.toStrictEqual(credentials);
+  });
+
+  it("sends no address when the edge named none, and never an Origin", () => {
+    const sent = forwardedRequest(
+      target,
+      "/sign-in/email",
+      credentials,
+      undefined,
+    );
+    expect(Object.fromEntries(sent.headers)).toStrictEqual({
+      "content-type": "application/json",
+    });
+    expect(sent.headers.has("origin")).toBe(false);
+  });
+
+  it("takes back the user and the bearer, and nothing else of the answer", async () => {
+    const answer = Response.json(
+      {
+        redirect: false,
+        token: "raw-token",
+        url: undefined,
+        user: {
+          id: "u1",
+          email: "runner@example.test",
+          emailVerified: true,
+          name: "",
+          image: "avatar.png",
+        },
+      },
+      { headers: { "set-auth-token": "raw-token.sig", "set-cookie": "a=b" } },
+    );
+    const answered = await forwardSignIn(
+      { ...target, handler: () => Promise.resolve(answer) },
+      credentials,
+      undefined,
+    );
+    expect(answered).toStrictEqual(
+      new WithBearer(
+        {
+          user: {
+            id: "u1",
+            email: "runner@example.test",
+            emailConfirmed: true,
+          },
+        },
+        "raw-token.sig",
+      ),
+    );
+  });
+
+  it("throws on a sign-in that answers no bearer", async () => {
+    const answer = Response.json({
+      user: { id: "u1", email: "runner@example.test", emailVerified: true },
+    });
+    await expect(
+      forwardSignIn(
+        { ...target, handler: () => Promise.resolve(answer) },
+        credentials,
+        undefined,
+      ),
+    ).rejects.toThrow("sign-in answered no bearer");
+  });
+
+  it("throws on a refusal its table does not know, naming the status alone", async () => {
+    const answer = Response.json(
+      { code: "SOMETHING_ELSE", message: PASSWORD },
+      { status: 400 },
+    );
+    const thrown = forwardSignIn(
+      { ...target, handler: () => Promise.resolve(answer) },
+      credentials,
+      undefined,
+    );
+    await expect(thrown).rejects.toThrow("sign-in answered 400");
+    await expect(thrown).rejects.not.toThrow(PASSWORD);
+  });
+
+  it("maps each refusal by status and code", () => {
+    expect(refusalOf(401, { code: "INVALID_EMAIL_OR_PASSWORD" })).toBe(
+      "CREDENTIALS_REFUSED",
+    );
+    expect(refusalOf(403, { code: "ACCOUNT_CLOSED" })).toBe(
+      "ACCOUNT_UNAVAILABLE",
+    );
+    expect(refusalOf(429, undefined)).toBe("RATE_LIMITED");
+    expect(refusalOf(429, { code: "SIGN_IN_LIMITED" })).toBe("RATE_LIMITED");
+    expect(refusalOf(401, { code: "ACCOUNT_CLOSED" })).toBeUndefined();
+    expect(
+      refusalOf(403, { code: "INVALID_EMAIL_OR_PASSWORD" }),
+    ).toBeUndefined();
+    expect(refusalOf(401, {})).toBeUndefined();
+    expect(refusalOf(401, "INVALID_EMAIL_OR_PASSWORD")).toBeUndefined();
+    expect(new Refused("RATE_LIMITED").code).toBe("RATE_LIMITED");
+  });
+});
+
+describe("what a 500 off a token's row reports", () => {
+  it("is the row and the error's class: no password, no bearer, no body", async () => {
+    const leaky = new Error(`refused ${PASSWORD} with Bearer abc.def`);
+    const row = openOperation({
+      id: "sign-in",
+      method: "POST",
+      path: "/v1/auth/sign-in/email",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      body: z.strictObject({ email: z.string(), password: z.string() }),
+      response: z.unknown(),
+      run: ({ body, connectingIp }) =>
+        forwardSignIn(
+          {
+            handler: () => Promise.reject(leaky),
+            options: { baseURL: API_ORIGIN },
+          },
+          body,
+          connectingIp,
+        ),
+    });
+    const watched = { ...deps(), operations: [row] };
+    const answered = await serveApi(
+      signInRequest(
+        { email: "runner@example.test", password: PASSWORD },
+        { authorization: "Bearer abc.def" },
+      ),
+      watched,
+    );
+    expect(answered.status).toBe(500);
+    expect(watched.report).toHaveBeenCalledTimes(1);
+    const [reported, context] = watched.report.mock.calls[0] ?? [];
+    expect(reported).toBeInstanceOf(Error);
+    expect(reported).not.toBe(leaky);
+    expect(reported).toMatchObject({ message: "Error on an API row" });
+    expect(context).toStrictEqual({ surface: "api", operation: "sign-in" });
+    const text = JSON.stringify([String(reported), context]);
+    for (const secret of [PASSWORD, "abc.def", "runner@example.test"]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("names a thrown value that is not an Error by its type", async () => {
+    const row = openOperation({
+      id: "meta-like",
+      method: "GET",
+      path: "/v1/thrown",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: z.unknown(),
+      // An abort's reason is thrown as it is, here a string: a non-Error
+      // from the platform, as far code can throw one.
+      run: () => {
+        AbortSignal.abort(PASSWORD).throwIfAborted();
+        return {};
+      },
+    });
+    const watched = { ...deps(), operations: [row] };
+    await serveApi(new Request(`${API_ORIGIN}/v1/thrown`), watched);
+    expect(watched.report.mock.calls[0]?.[0]).toMatchObject({
+      message: "string on an API row",
+    });
+  });
+});
+
+describe("GET /v1/session and POST /v1/auth/sign-out", () => {
+  it("are the session rows, with the gates they name", () => {
+    const rows = operationRows().filter(({ id }) =>
+      ["sign-in", "sign-out", "session"].includes(id),
+    );
+    expect(
+      rows.map((row) => ({
+        id: row.id,
+        method: row.method,
+        path: row.path,
+        scheme: row.scheme,
+        gate: row.scheme === "session" ? row.gate : undefined,
+        takesBody: row.body !== undefined,
+      })),
+    ).toStrictEqual([
+      {
+        id: "sign-in",
+        method: "POST",
+        path: "/v1/auth/sign-in/email",
+        scheme: "none",
+        gate: undefined,
+        takesBody: true,
+      },
+      {
+        id: "sign-out",
+        method: "POST",
+        path: "/v1/auth/sign-out",
+        scheme: "session",
+        gate: "requireUserIdWhileLeaving",
+        takesBody: false,
+      },
+      {
+        id: "session",
+        method: "GET",
+        path: "/v1/session",
+        scheme: "session",
+        gate: "requireUserIdBeforeTerms",
+        takesBody: false,
+      },
+    ]);
+  });
+
+  it("signs out the bearer's session alone; the next call is AUTH_REQUIRED", async () => {
+    const runner = await signedIn();
+    const elsewhere = await signedIn();
+    const out = await serveApi(
+      withBearer("/v1/auth/sign-out", "POST", runner.bearer),
+      deps(),
+    );
+    expect(out.status).toBe(200);
+    await expect(out.json()).resolves.toStrictEqual({ signedOut: true });
+    await expect(rowOf(runner.bearer)).resolves.toBeUndefined();
+    const after = await serveApi(
+      withBearer("/v1/session", "GET", runner.bearer),
+      deps(),
+    );
+    expect(after.status).toBe(401);
+    await expect(after.json()).resolves.toMatchObject({
+      code: "AUTH_REQUIRED",
+    });
+    // Another session goes on.
+    const other = await serveApi(
+      withBearer("/v1/session", "GET", elsewhere.bearer),
+      deps(),
+    );
+    expect(other.status).toBe(200);
+  });
+
+  it("lets a leaving runner sign out, and tells them so on /v1/session", async () => {
+    const runner = await signedIn();
+    await db
+      .insert(accountDeletions)
+      .values({ userId: runner.userId, requestedAt: 1, purgeAfter: 2 });
+    const viewed = await serveApi(
+      withBearer("/v1/session", "GET", runner.bearer),
+      deps(),
+    );
+    expect(viewed.status).toBe(403);
+    await expect(viewed.json()).resolves.toMatchObject({
+      code: "ACCOUNT_LEAVING",
+    });
+    const out = await serveApi(
+      withBearer("/v1/auth/sign-out", "POST", runner.bearer),
+      deps(),
+    );
+    expect(out.status).toBe(200);
+  });
+
+  it.each([
+    ["GET", "/v1/session"],
+    ["POST", "/v1/auth/sign-out"],
+  ])(
+    "%s %s answers a gone row, a wrong signature, an expired row and one past the cap alike",
+    async (method, path) => {
+      const answers = [];
+      const gone = await signedIn();
+      const goneId = await rowIdOf(gone.bearer);
+      await db.delete(session).where(eq(session.id, goneId));
+      answers.push(await seenWith(path, method, gone.bearer));
+
+      const forged = await signedIn();
+      const [token = ""] = decodeURIComponent(forged.bearer).split(".", 1);
+      answers.push(await seenWith(path, method, `${token}.forged`));
+
+      const expired = await signedIn();
+      const expiredId = await rowIdOf(expired.bearer);
+      await db
+        .update(session)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(session.id, expiredId));
+      answers.push(await seenWith(path, method, expired.bearer));
+
+      const capped = await signedIn();
+      const cappedId = await rowIdOf(capped.bearer);
+      await db
+        .update(session)
+        .set({ createdAt: new Date(Date.now() - 366 * DAY_MS) })
+        .where(eq(session.id, cappedId));
+      answers.push(await seenWith(path, method, capped.bearer));
+
+      const [first] = answers;
+      expect(first?.status).toBe(401);
+      expect(first?.challenge).toBe('Bearer error="invalid_token"');
+      expect(answers).toStrictEqual([first, first, first, first]);
+    },
+  );
+});

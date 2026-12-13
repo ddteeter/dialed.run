@@ -59,7 +59,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts leavingQuery": "pending",
   "account/functions.ts legalPageQuery": { webOnly: FIXED_PAGE },
   "account/functions.ts openSourcePageQuery": { webOnly: FIXED_PAGE },
-  "account/functions.ts optionalAccountQuery": "pending",
   "account/functions.ts ownAccountQuery": "pending",
   "account/functions.ts ownThemeQuery": "pending",
   "account/functions.ts readDeletionLinkFn": { webOnly: EMAIL_LINK },
@@ -81,9 +80,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "auth/functions.ts apiTokensQuery": { webOnly: TOKENS },
   "auth/functions.ts changeCredentialFn": "pending",
   "auth/functions.ts createApiTokenFn": { webOnly: TOKENS },
-  "auth/functions.ts getSession": "pending",
   "auth/functions.ts revokeApiTokenFn": { webOnly: TOKENS },
-  "auth/functions.ts signedInQuery": "pending",
   // ---- call
   "call/functions.ts callTabQuery": "pending",
   // ---- closet
@@ -264,8 +261,24 @@ export type Mirror =
 const TOKEN_READ =
   "a personal token's read, which the app's session never reaches";
 
+/**
+ * The web signs in and out through Better Auth's own endpoints, called
+ * from the browser, not through a server function.
+ */
+const BETTER_AUTH_DIRECT =
+  "Better Auth's own endpoint on the web, which no server function wraps";
+
 export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   meta: { mirrorsNone: "the API's own version, which the web has no use for" },
   pieces: { mirrorsNone: TOKEN_READ },
   piece: { mirrorsNone: TOKEN_READ },
+  "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
+  "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  session: {
+    mirrors: [
+      "auth/functions.ts getSession",
+      "auth/functions.ts signedInQuery",
+      "account/functions.ts optionalAccountQuery",
+    ],
+  },
 };

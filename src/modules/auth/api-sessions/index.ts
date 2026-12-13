@@ -5,4 +5,4 @@
  * its parent door is pinned.
  */
 export { apiAuth } from "./instance";
-export { apiSessionGate } from "./gate";
+export { apiSessionGate, endApiSession } from "./gate";

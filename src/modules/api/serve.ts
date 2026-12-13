@@ -20,7 +20,8 @@
  * a query or body it refuses is a 400, and a body past the API's ceiling
  * a 413. Only a row that takes a body reads one. An unexpected throw is a
  * reported 500, with the operation's id (and the runner's, once known)
- * and never the request or its headers (law 7).
+ * and never the request or its headers (law 7); off a token's row, only
+ * the error's class is reported, never what it carries (`classOnly`).
  * The request is its own D1 scope, with no device bookmark: the API sets
  * no cookie.
  */
@@ -94,7 +95,17 @@ function detailOf(issues: QueryIssues): string | undefined {
 function responseOf(result: OperationResult): Response {
   switch (result.answer) {
     case "body": {
-      return jsonResponse(result.body);
+      const sent = jsonResponse(result.body);
+      if (result.token !== undefined) {
+        sent.headers.set("set-auth-token", result.token);
+      }
+      return sent;
+    }
+    case "refused": {
+      // Sign-in's 401 refused no bearer: its challenge is a bare one.
+      return result.code === "CREDENTIALS_REFUSED"
+        ? problemResponse(result.code, { hasCredentials: false })
+        : problemResponse(result.code);
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {
@@ -130,6 +141,18 @@ const OTHER_KIND: SessionAnswer = {
   refusal: "AUTH_REQUIRED",
   hasCredentials: true,
 };
+
+/**
+ * What is reported of a throw on a row that is not a token's: the error's
+ * class and nothing it carries (design 370 §A3, law 7). A sign-in's
+ * request holds a password and its answer a bearer, a session row's
+ * request a bearer, and an error from either side of the exchange may
+ * quote any of them; the report's context names the row and the runner.
+ */
+function classOnly(error: unknown): Error {
+  const kind = error instanceof Error ? error.name : typeof error;
+  return new Error(`${kind} on an API row`);
+}
 
 /**
  * `holder`'s `last_used_at`, kept alive: a failed write is reported and
@@ -226,6 +249,7 @@ export async function serveApi(
           params,
           query: rawQueryOf(url.searchParams),
           readBody: () => apiRequestBody(request),
+          connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
         },
         request.headers,
         deps,
@@ -233,7 +257,10 @@ export async function serveApi(
       ),
     );
   } catch (error) {
-    deps.report(error, context);
+    deps.report(
+      operation.scheme === "apiToken" ? error : classOnly(error),
+      context,
+    );
     return problemResponse("INTERNAL");
   }
 }

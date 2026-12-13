@@ -25,6 +25,7 @@ describe("the problem codes", () => {
       TOKEN_REVOKED: 401,
       TOKEN_EXPIRED: 401,
       AUTH_REQUIRED: 401,
+      CREDENTIALS_REFUSED: 401,
       ACCOUNT_UNAVAILABLE: 403,
       TERMS_NOT_ACCEPTED: 403,
       EMAIL_UNCONFIRMED: 403,
@@ -51,6 +52,7 @@ describe("the problem codes", () => {
       TOKEN_REVOKED: "This token was revoked.",
       TOKEN_EXPIRED: "This token expired.",
       AUTH_REQUIRED: "Sign in to do this.",
+      CREDENTIALS_REFUSED: "That email and password don’t match.",
       ACCOUNT_UNAVAILABLE: "This account is closed.",
       TERMS_NOT_ACCEPTED: "Accept the current terms first.",
       EMAIL_UNCONFIRMED: "Confirm your email address first.",
@@ -152,6 +154,7 @@ describe("problemResponse", () => {
       "TOKEN_REVOKED",
       "TOKEN_EXPIRED",
       "AUTH_REQUIRED",
+      "CREDENTIALS_REFUSED",
     ]);
   });
 

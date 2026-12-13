@@ -33,10 +33,12 @@ export type SessionRefusal = Extract<
 >;
 
 /**
-Who a session row's handler acts for.
-*/
+ * Who a session row's handler acts for, and the session's own row, which
+ * sign-out ends.
+ */
 export interface ApiSession {
   readonly userId: string;
+  readonly sessionId: string;
 }
 
 /**

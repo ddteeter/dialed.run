@@ -1,0 +1,177 @@
+/**
+ * Sign-in for the app (design 370 §A3): a new request to the API's own
+ * auth instance, made here from what the row parsed, so nothing of the
+ * caller's reaches Better Auth but the two fields sign-in takes.
+ *
+ * - **The path is fixed**, one of `FORWARDED_PATHS`, never one the caller
+ *   named; no other Better Auth endpoint is reachable from the API's side.
+ * - **The headers are a fixed list** (`FORWARDED_HEADERS`): the body's
+ *   type, and `cf-connecting-ip` from the Worker's own inbound request,
+ *   the one address auth's limiter keys on. No `Origin` and no cookie, so
+ *   Better Auth's origin check has nothing to read.
+ * - **The body is written again** from the parsed fields, never the
+ *   caller's bytes.
+ * - **Two things come back**: the `set-auth-token` header, the session's
+ *   signed bearer, and the user, parsed out of Better Auth's answer and
+ *   written in the contract's own shape. Its raw session token and every
+ *   other member stay behind, and no `Set-Cookie` leaves.
+ * - **A refusal is a catalog code**, by `refusalOf`'s table, which reads
+ *   only the status and Better Auth's code. One it does not name throws,
+ *   and the frame reports its class alone (`serve.ts`).
+ */
+import { z } from "zod";
+
+import type { apiSignedInSchema } from "../../lib/contracts/api-v1/auth";
+import { ACCOUNT_CLOSED_CODE } from "../../lib/contracts/access";
+import { Refused, WithBearer, type ForwardRefusal } from "./answers";
+
+/**
+The Better Auth paths the API's side reaches, and nothing else.
+*/
+export const FORWARDED_PATHS = ["/sign-in/email"] as const;
+
+export type ForwardedPath = (typeof FORWARDED_PATHS)[number];
+
+/**
+Every header a forwarded request carries.
+*/
+export const FORWARDED_HEADERS = ["content-type", "cf-connecting-ip"] as const;
+
+/**
+ * Where Better Auth's router answers on the instance's origin: its
+ * default, which `createAuth` leaves as it is.
+ */
+const AUTH_BASE_PATH = "/api/auth";
+
+/**
+The API's instance, as the forwarder uses it.
+*/
+export interface ForwardTarget {
+  readonly handler: (request: Request) => Promise<Response>;
+  readonly options: { readonly baseURL?: string | undefined };
+}
+
+/**
+What sign-in takes, parsed.
+*/
+interface Credentials {
+  readonly email: string;
+  readonly password: string;
+}
+
+/**
+ * What the forwarder reads of a sign-in's answer: the user, and only the
+ * members the contract carries on.
+ */
+const upstreamSignedIn = z.object({
+  user: z.object({
+    id: z.string(),
+    email: z.string(),
+    emailVerified: z.boolean(),
+  }),
+});
+
+/**
+What it reads of a refusal: Better Auth's code, when it sent one.
+*/
+const upstreamRefusal = z.object({ code: z.string().optional() });
+
+/**
+ * A refusal's code by Better Auth's status and code. An unknown address,
+ * a wrong password and an account whose purge has started share one
+ * (`auth/leaving-gate.ts` answers with sign-in's own), and a ban's is
+ * only reached once the password is right: the session is refused, not
+ * the check.
+ */
+const BAD_CREDENTIALS_CODE = "INVALID_EMAIL_OR_PASSWORD";
+
+const REFUSALS: Readonly<Record<string, ForwardRefusal>> = {
+  [`401 ${BAD_CREDENTIALS_CODE}`]: "CREDENTIALS_REFUSED",
+  [`403 ${ACCOUNT_CLOSED_CODE}`]: "ACCOUNT_UNAVAILABLE",
+};
+
+/**
+ * The catalog's code for a refused sign-in, or `undefined` for one this
+ * table does not know. Every 429 is the limit, Better Auth's per address
+ * or the app's per account, whatever its body says.
+ */
+export function refusalOf(
+  status: number,
+  body: unknown,
+): ForwardRefusal | undefined {
+  if (status === 429) return "RATE_LIMITED";
+  const read = upstreamRefusal.safeParse(body);
+  const code = read.success ? (read.data.code ?? "") : "";
+  return REFUSALS[`${String(status)} ${code}`];
+}
+
+/**
+The request the API's instance is sent for `path`.
+*/
+export function forwardedRequest(
+  target: ForwardTarget,
+  path: ForwardedPath,
+  credentials: Credentials,
+  connectingIp: string | undefined,
+): Request {
+  const headers = new Headers({ "content-type": "application/json" });
+  if (connectingIp !== undefined) headers.set("cf-connecting-ip", connectingIp);
+  return new Request(
+    new URL(`${AUTH_BASE_PATH}${path}`, target.options.baseURL),
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        email: credentials.email,
+        password: credentials.password,
+      }),
+    },
+  );
+}
+
+/**
+ * `response`'s body as JSON, or `undefined` when it is none: a refusal
+ * this table does not know then throws below, a known one does not care.
+ */
+async function bodyOf(response: Response): Promise<unknown> {
+  try {
+    const body: unknown = await response.json();
+    return body;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Signs `credentials` in through `target`: the user and the session's
+ * bearer, or the catalog's refusal. Anything else throws, naming only
+ * the status.
+ */
+export async function forwardSignIn(
+  target: ForwardTarget,
+  credentials: Credentials,
+  connectingIp: string | undefined,
+): Promise<WithBearer | Refused> {
+  const response = await target.handler(
+    forwardedRequest(target, "/sign-in/email", credentials, connectingIp),
+  );
+  const body = await bodyOf(response);
+  if (!response.ok) {
+    const refusal = refusalOf(response.status, body);
+    if (refusal === undefined) {
+      throw new Error(`sign-in answered ${String(response.status)}`);
+    }
+    return new Refused(refusal);
+  }
+  const token = response.headers.get("set-auth-token");
+  if (token === null) throw new Error("sign-in answered no bearer");
+  const { user } = upstreamSignedIn.parse(body);
+  const answered: z.input<ReturnType<typeof apiSignedInSchema>> = {
+    user: {
+      id: user.id,
+      email: user.email,
+      emailConfirmed: user.emailVerified,
+    },
+  };
+  return new WithBearer(answered, token);
+}

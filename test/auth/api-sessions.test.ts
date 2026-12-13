@@ -5,10 +5,8 @@ import { session } from "../../src/db/schema-auth";
 import { accountDeletions } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { API_ORIGIN } from "../../src/lib/api-origin";
-import { newUlid } from "../../src/lib/ids";
 import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import * as authErrors from "../../src/modules/auth/auth-error";
-import { createAuth } from "../../src/modules/auth/create-auth";
 import { auth } from "../../src/modules/auth/instance";
 import { apiAuth, apiSessionGate } from "../../src/modules/auth/api-sessions";
 import {
@@ -26,94 +24,37 @@ import {
 } from "../../src/modules/auth/api-sessions/secret";
 import { API_SESSION, WEB_SESSION } from "../../src/modules/auth/session-life";
 import { requestSession } from "../../src/modules/auth/session";
-import { inBackground } from "./background";
-import { recordingMail } from "./mail-recorder";
-import { OPEN_ACCESS } from "./open-access";
+import {
+  account,
+  asBearer,
+  makeAccounts,
+  PASSWORD,
+  rowOf,
+  signedIn,
+  webCookie,
+  type Signed,
+} from "./app-sessions";
 
 /**
  * The app's sessions on the API's host (design 370 §A3): the error map,
  * the secret, the instance, the bearer through the gate, the lifetime
  * and the one-year cap, and the two transports kept apart by signature.
  *
- * The accounts are made through an instance with open sign-up on the
- * web's secret, as `./request-gates.test.ts`' are; the sessions under
- * test are signed in through the API's own instance.
+ * The accounts and sessions are `./app-sessions`'.
  */
 const db = primaryCoreDb();
 
-const PASSWORD = ["api", "sessions", "fixture"].join("-");
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const makeAccounts = createAuth({
-  db,
-  secret: env.BETTER_AUTH_SECRET,
-  background: inBackground,
-  baseUrl: env.BETTER_AUTH_URL,
-  passwordScreen: {
-    verdict: () => Promise.resolve("clean" as const),
-    report: () => {
-      // this screen always answers
-    },
-  },
-  mail: recordingMail(),
-  access: OPEN_ACCESS,
-});
-
-interface Signed {
-  readonly userId: string;
-  readonly email: string;
-  /**
-  The value of `set-auth-token`: the signed session token.
-  */
-  readonly bearer: string;
-}
-
-async function account(): Promise<{ userId: string; email: string }> {
-  const email = `api-sessions-${newUlid().toLowerCase()}@example.test`;
-  const { user: made } = await makeAccounts.api.signUpEmail({
-    body: { name: "", email, password: PASSWORD },
-  });
-  return { userId: made.id, email };
-}
-
 /**
-A runner signed in through the API's instance, holding its bearer.
+What the gate answers for a runner it holds: who, and the session's row.
 */
-async function signedIn(): Promise<Signed> {
-  const { userId, email } = await account();
-  const answered = await apiAuth().api.signInEmail({
-    body: { email, password: PASSWORD },
-    returnHeaders: true,
-  });
-  const bearer = answered.headers.get("set-auth-token");
-  if (bearer === null) throw new Error("no set-auth-token");
-  return { userId, email, bearer };
-}
-
-/**
-The web's cookie for a fresh runner, signed in on the web's instance.
-*/
-async function webCookie(): Promise<{ userId: string; cookie: string }> {
-  const { userId, email } = await account();
-  const answered = await makeAccounts.api.signInEmail({
-    body: { email, password: PASSWORD },
-    asResponse: true,
-  });
-  const cookie = (answered.headers.get("set-cookie") ?? "").split(";", 1)[0];
-  return { userId, cookie: cookie ?? "" };
-}
-
-const asBearer = (token: string) =>
-  new Headers({ authorization: `Bearer ${token}` });
-
-/**
-The row a bearer names: its token is the part before the signature.
-*/
-async function rowOf(bearer: string) {
-  const token = decodeURIComponent(bearer).split(".", 1)[0] ?? "";
-  const [row] = await db.select().from(session).where(eq(session.token, token));
-  return row;
+async function heldBy(runner: Signed) {
+  const row = await rowOf(runner.bearer);
+  return {
+    held: true,
+    session: { userId: runner.userId, sessionId: row?.id },
+  } as const;
 }
 
 function gate(headers: Headers, name: Parameters<typeof apiSessionGate>[1]) {
@@ -343,10 +284,7 @@ describe("the session gate, over a bearer", () => {
           hasCredentials: true,
         });
       } else {
-        expect(answer, name).toStrictEqual({
-          held: true,
-          session: { userId: runner.userId },
-        });
+        expect(answer, name).toStrictEqual(await heldBy(runner));
       }
     }
   });
@@ -365,10 +303,7 @@ describe("the session gate, over a bearer", () => {
     });
     await expect(
       gate(asBearer(runner.bearer), "requireUserIdWhileLeaving"),
-    ).resolves.toStrictEqual({
-      held: true,
-      session: { userId: runner.userId },
-    });
+    ).resolves.toStrictEqual(await heldBy(runner));
   });
 
   it("is a bare challenge with no Authorization at all", async () => {
@@ -465,10 +400,7 @@ describe("the session gate, over a bearer", () => {
       .where(eq(session.id, row?.id ?? ""));
     await expect(
       gate(asBearer(runner.bearer), "requireUserId"),
-    ).resolves.toStrictEqual({
-      held: true,
-      session: { userId: runner.userId },
-    });
+    ).resolves.toStrictEqual(await heldBy(runner));
     const renewed = await rowOf(runner.bearer);
     expect(renewed?.expiresAt.getTime()).toBe(made.getTime() + 365 * DAY_MS);
   });

@@ -370,11 +370,20 @@ describe("serveApi", () => {
 
   it("refuses an unknown parameter on every row of the table, echoing none of it", async () => {
     expect(operations().length).toBeGreaterThan(0);
-    for (const { path } of operations()) {
-      // A token row's gate lets the fake holder through; the parameters
-      // take a value their schema reads, so the query is what is asked.
+    for (const { path, method } of operations()) {
+      // Each gate lets its fake caller through; the parameters take a
+      // value their schema reads, so the query is what is asked, before
+      // any body.
       const response = await served(`${samplePath(path)}?zzz=1`, {
-        deps: depsWith({ operations: operations() }),
+        init: { method },
+        deps: depsWith({
+          operations: operations(),
+          sessionGate: () =>
+            Promise.resolve({
+              held: true,
+              session: { userId: "u1", sessionId: "session-1" },
+            }),
+        }),
       });
       const text = await response.clone().text();
       const problem = await problemOf(response, "INVALID_REQUEST");

@@ -1,6 +1,7 @@
 /**
  * The operation table (design 346, the iOS plan's row cut to what this
- * slice reads): one row per `GET` the API answers. #765 adds the fields
+ * slice reads; design 370's session rows): one row per operation the API
+ * answers. #765 adds the fields
  * the OpenAPI pipeline needs.
  *
  * - `path` is a `URLPattern` pathname with `:camelCase` parameters
@@ -33,6 +34,12 @@
  */
 import { z } from "zod";
 
+import {
+  apiSessionViewSchema,
+  apiSignedInSchema,
+  apiSignedOutSchema,
+  apiSignInBodySchema,
+} from "../../lib/contracts/api-v1/auth";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import type { ApiProblem } from "../../lib/contracts/api-v1/problems";
 import type {
@@ -46,9 +53,13 @@ import {
   piecesPageSchemas,
 } from "../../lib/contracts/api-v1/reads";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
+import { apiAuth } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
+import { Refused, WithBearer, type ForwardRefusal } from "./answers";
 import { apiMeta } from "./meta";
+import { forwardSignIn } from "./auth-forward";
 import { onePiece, piecesPage } from "./pieces";
+import { sessionView, signOut } from "./session-view";
 
 /**
 A query as it arrives: each parameter once, or every value of a repeated one.
@@ -68,13 +79,15 @@ export type BodyReader = () => Promise<Uint8Array | undefined>;
 
 /**
  * What a row's handler is given: the path's parameters as matched, the
- * raw query, and the body's reader, which only a row that takes a body
- * calls.
+ * raw query, the body's reader, which only a row that takes a body
+ * calls, and the address Cloudflare's edge says the request came from
+ * (`cf-connecting-ip`), which a caller cannot write.
  */
 export interface OperationInput {
   readonly params: Readonly<Record<string, string>>;
   readonly query: RawQuery;
   readonly readBody: BodyReader;
+  readonly connectingIp: string | undefined;
 }
 
 /**
@@ -105,16 +118,23 @@ export type QueryIssues = NonNullable<ApiProblem["issues"]>;
 export const ISSUES_MAX = 10;
 
 /**
- * What a row's handler answers: its body; the issues its query or body
+ * What a row's handler answers: its body, and a session's bearer for
+ * sign-in to send as `set-auth-token`; the issues its query or body
  * failed on; `not-found`, for path parameters its row refuses or a thing
- * the holder cannot read, which name nothing the API will show; or
- * `too-large`, for a body past the ceiling.
+ * the holder cannot read, which name nothing the API will show;
+ * `too-large`, for a body past the ceiling; or `refused`, a forwarded
+ * sign-in's refusal by its code.
  */
 export type OperationResult =
-  | { readonly answer: "body"; readonly body: unknown }
+  | {
+      readonly answer: "body";
+      readonly body: unknown;
+      readonly token?: string | undefined;
+    }
   | { readonly answer: "invalid"; readonly issues: QueryIssues }
   | { readonly answer: "not-found" }
-  | { readonly answer: "too-large" };
+  | { readonly answer: "too-large" }
+  | { readonly answer: "refused"; readonly code: ForwardRefusal };
 
 /**
 What a row's `run` may answer besides a body: nothing here for this holder.
@@ -215,14 +235,16 @@ interface RowSpec<
 }
 
 /**
-The parsed path parameters and query a `run` is handed.
-*/
+ * The parsed path parameters and query a `run` is handed, and the
+ * request's connecting address.
+ */
 interface Parsed<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
 > {
   readonly params: z.output<StrictObject<Params>>;
   readonly query: z.output<StrictObject<Query>>;
+  readonly connectingIp: string | undefined;
 }
 
 /**
@@ -370,13 +392,31 @@ async function answer<
   const asked = await step(input);
   if (!asked.ok) return asked.result;
   const body = await run(
-    { params: named.data, query: parsed.data },
+    {
+      params: named.data,
+      query: parsed.data,
+      connectingIp: input.connectingIp,
+    },
     asked.value,
   );
-  // A body its schema refuses throws: a reported 500, never a leak.
-  return body === NOT_FOUND
-    ? NOT_FOUND
-    : { answer: "body", body: response.parse(body) };
+  return resultOf(body, response);
+}
+
+/**
+ * What `run` answered, as a result. A body its schema refuses throws: a
+ * reported 500, never a leak.
+ */
+function resultOf(body: unknown, response: z.ZodType): OperationResult {
+  if (body === NOT_FOUND) return NOT_FOUND;
+  if (body instanceof Refused) return { answer: "refused", code: body.code };
+  if (body instanceof WithBearer) {
+    return {
+      answer: "body",
+      body: response.parse(body.body),
+      token: body.token,
+    };
+  }
+  return { answer: "body", body: response.parse(body) };
 }
 
 /**
@@ -544,6 +584,14 @@ The table, once built.
 const table: { rows?: readonly Operation[] } = {};
 
 /**
+ * What a row with no path parameters and no query takes: neither, so any
+ * parameter a caller adds is refused.
+ */
+function noInput() {
+  return { params: z.strictObject({}), query: z.strictObject({}) };
+}
+
+/**
  * Every row the API answers, built afresh on each call: `operations()`
  * keeps the first, and a test that reads a row builds its own.
  */
@@ -553,8 +601,7 @@ export function operationRows(): readonly Operation[] {
       id: "meta",
       method: "GET",
       path: "/v1/meta",
-      params: z.strictObject({}),
-      query: z.strictObject({}),
+      ...noInput(),
       response: apiMetaSchema,
       run: () => apiMeta(),
     }),
@@ -574,6 +621,39 @@ export function operationRows(): readonly Operation[] {
       response: onePieceSchemas(),
       run: async ({ holder, params }) =>
         (await onePiece(holder, params.pieceId)) ?? NOT_FOUND,
+    }),
+    // The app's session (design 370 §A3). Sign-in is open: it makes the
+    // session the other two hold.
+    openOperation({
+      id: "sign-in",
+      method: "POST",
+      path: "/v1/auth/sign-in/email",
+      ...noInput(),
+      body: apiSignInBodySchema(),
+      response: apiSignedInSchema(),
+      run: ({ body, connectingIp }) =>
+        forwardSignIn(apiAuth(), body, connectingIp),
+    }),
+    // Any session a purge has not reached may end, as on the web.
+    sessionOperation({
+      id: "sign-out",
+      method: "POST",
+      path: "/v1/auth/sign-out",
+      gate: "requireUserIdWhileLeaving",
+      ...noInput(),
+      response: apiSignedOutSchema(),
+      run: ({ session }) => signOut(session),
+    }),
+    // A runner behind on the terms is told who they are; the next row
+    // that needs the terms says so.
+    sessionOperation({
+      id: "session",
+      method: "GET",
+      path: "/v1/session",
+      gate: "requireUserIdBeforeTerms",
+      ...noInput(),
+      response: apiSessionViewSchema(),
+      run: ({ session }) => sessionView(session),
     }),
   ];
 }

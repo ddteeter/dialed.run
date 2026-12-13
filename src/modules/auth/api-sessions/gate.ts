@@ -71,12 +71,18 @@ export function sessionGateOver(side: () => GateSide) {
       bearer === null ? {} : { authorization: bearer },
     );
     try {
+      const gates = gatesFor(() => presented, side());
       // Every name `SessionGateName` holds is a gate that answers an id:
       // a name that is not stops this compiling.
-      const asked: () => Promise<string> = gatesFor(() => presented, side())[
-        gate
-      ];
-      return { held: true, session: { userId: await asked() } };
+      const asked: () => Promise<string> = gates[gate];
+      const userId = await asked();
+      // The session the gate just read, held for this request: sign-out
+      // ends it by this id.
+      const sessionId = await gates.currentSessionId();
+      if (sessionId === undefined) {
+        throw new Error("a gate held a session that has no id");
+      }
+      return { held: true, session: { userId, sessionId } };
     } catch (error) {
       const refusal = refusalOf(error);
       if (refusal === undefined) throw error;
@@ -86,13 +92,20 @@ export function sessionGateOver(side: () => GateSide) {
 }
 
 /**
+ * Ends the app session whose row is `sessionId`: sign-out, and a session
+ * past its cap. Its bearer then reads as no session at all.
+ */
+export async function endApiSession(sessionId: string): Promise<void> {
+  await primaryCoreDb().delete(sessions).where(eq(sessions.id, sessionId));
+}
+
+/**
 The API's sessions, each read once per request and held to the year's cap.
 */
 export const apiSessions = /*#__PURE__*/ cappedSessions(
   (headers) => apiAuth().api.getSession({ headers }),
   API_SESSION.cap,
-  (sessionId) =>
-    primaryCoreDb().delete(sessions).where(eq(sessions.id, sessionId)),
+  endApiSession,
 );
 
 /**

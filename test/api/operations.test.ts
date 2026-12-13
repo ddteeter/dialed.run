@@ -25,13 +25,16 @@ describe("the operation table", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("takes no token for meta alone, and a token for every other row", () => {
+  it("takes a token for the reads, a session for the app's rows, and nothing for meta and sign-in", () => {
     expect(
       operationRows().map(({ id, path, scheme }) => [id, path, scheme]),
     ).toStrictEqual([
       ["meta", "/v1/meta", "none"],
       ["pieces", "/v1/pieces", "apiToken"],
       ["piece", "/v1/pieces/:pieceId", "apiToken"],
+      ["sign-in", "/v1/auth/sign-in/email", "none"],
+      ["sign-out", "/v1/auth/sign-out", "session"],
+      ["session", "/v1/session", "session"],
     ]);
   });
 
@@ -58,7 +61,12 @@ describe("the operation table", () => {
     const meta = operationRows().find(({ id }) => id === "meta");
     const result =
       meta?.scheme === "none"
-        ? await meta.handle({ readBody: UNREAD, params: {}, query: {} })
+        ? await meta.handle({
+            readBody: UNREAD,
+            connectingIp: undefined,
+            params: {},
+            query: {},
+          })
         : undefined;
     expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
     expect(
@@ -86,6 +94,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        connectingIp: undefined,
         params: {},
         query: { n: "2", extra: "x" },
       }),
@@ -97,7 +106,12 @@ describe("the operation table", () => {
       ],
     });
     await expect(
-      row.handle({ readBody: UNREAD, params: {}, query: { n: "1" } }),
+      row.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: {},
+        query: { n: "1" },
+      }),
     ).resolves.toStrictEqual({ answer: "body", body: "ran" });
   });
 
@@ -113,7 +127,12 @@ describe("the operation table", () => {
       run: () => "ran",
     });
     await expect(
-      row.handle({ readBody: UNREAD, params: {}, query: { n: ["1", "2"] } }),
+      row.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: {},
+        query: { n: ["1", "2"] },
+      }),
     ).resolves.toStrictEqual({
       answer: "invalid",
       issues: [{ path: ["n", "1"], code: "invalid_value" }],
@@ -133,14 +152,24 @@ describe("the operation table", () => {
       run,
     });
     await expect(
-      row.handle({ readBody: UNREAD, params: { a: "x%20y%2F" }, query: {} }),
+      row.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: { a: "x%20y%2F" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({
       answer: "body",
-      body: { params: { a: "x y/" }, query: {} },
+      body: { params: { a: "x y/" }, query: {}, connectingIp: undefined },
     });
     for (const a of ["%zz", "%E0%A4%A", "%"]) {
       await expect(
-        row.handle({ readBody: UNREAD, params: { a }, query: {} }),
+        row.handle({
+          readBody: UNREAD,
+          connectingIp: undefined,
+          params: { a },
+          query: {},
+        }),
       ).resolves.toStrictEqual({ answer: "not-found" });
     }
     // A broken escape names nothing, even where the row would take the
@@ -155,14 +184,29 @@ describe("the operation table", () => {
       run: () => "ran",
     });
     await expect(
-      optional.handle({ readBody: UNREAD, params: {}, query: {} }),
+      optional.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "body", body: "ran" });
     await expect(
-      optional.handle({ readBody: UNREAD, params: { a: "%zz" }, query: {} }),
+      optional.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: { a: "%zz" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     // A parameter the row does not declare, and one it declares missing.
     await expect(
-      row.handle({ readBody: UNREAD, params: { a: "x", b: "y" }, query: {} }),
+      row.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: { a: "x", b: "y" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     const typed = openOperation({
       id: "typed",
@@ -174,11 +218,21 @@ describe("the operation table", () => {
       run,
     });
     await expect(
-      typed.handle({ readBody: UNREAD, params: {}, query: { n: "1" } }),
+      typed.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: {},
+        query: { n: "1" },
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     // Parameters are asked before the query.
     await expect(
-      typed.handle({ readBody: UNREAD, params: { a: "2" }, query: { n: "2" } }),
+      typed.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: { a: "2" },
+        query: { n: "2" },
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     expect(run).toHaveBeenCalledOnce();
   });
@@ -200,7 +254,12 @@ describe("a row's answer", () => {
       run: () => ({ a: "x", b: 1 }),
     });
     await expect(
-      row.handle({ readBody: UNREAD, params: {}, query: {} }),
+      row.handle({
+        readBody: UNREAD,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+      }),
     ).rejects.toThrow();
   });
 
@@ -219,6 +278,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        connectingIp: undefined,
         params: {},
         query: {},
         ...holder("everything"),
@@ -227,6 +287,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        connectingIp: undefined,
         params: {},
         query: {},
         ...holder("shared_and_public"),
@@ -249,6 +310,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        connectingIp: undefined,
         params: {},
         query: {},
         ...holder("everything"),

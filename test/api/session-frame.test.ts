@@ -139,7 +139,10 @@ const ROWS: readonly Operation[] = [
   }),
 ];
 
-const HELD: SessionAnswer = { held: true, session: { userId: "u1" } };
+const HELD: SessionAnswer = {
+  held: true,
+  session: { userId: "u1", sessionId: "session-1" },
+};
 
 function refused(
   refusal: SessionRefusal,
@@ -275,11 +278,14 @@ describe("a row's method", () => {
       expect(row.method, row.id).toBe("GET");
       expect(row.body, row.id).toBeUndefined();
     }
-    // Every row the API answers today reads.
+    // A token's rows read; the app's session rows sign in and out.
     expect(table.map(({ id, method }) => [id, method])).toStrictEqual([
       ["meta", "GET"],
       ["pieces", "GET"],
       ["piece", "GET"],
+      ["sign-in", "POST"],
+      ["sign-out", "POST"],
+      ["session", "GET"],
     ]);
     const refused = await serveApi(
       request("/v1/pieces", { method: "POST", body: "{}" }),
@@ -376,7 +382,10 @@ describe("a row's body", () => {
       ],
     });
     const answered = await serveApi(post("/v1/me", me.body, "Bearer s"), deps);
-    await expect(answered.json()).resolves.toStrictEqual({ userId: "u1" });
+    await expect(answered.json()).resolves.toStrictEqual({
+      userId: "u1",
+      sessionId: "session-1",
+    });
     expect(deps.sessionGate).toHaveBeenCalledOnce();
     expect(me.pulls()).toBe(0);
   });
@@ -420,7 +429,7 @@ describe("a session row", () => {
       deps,
     );
     await expect(response.json()).resolves.toStrictEqual({
-      session: { userId: "u1" },
+      session: { userId: "u1", sessionId: "session-1" },
       params: { noteId: "abc" },
       query: { dry: "1" },
       body: { text: "hi" },
