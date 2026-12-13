@@ -30,7 +30,11 @@ import {
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle, DrizzleD1Database } from "drizzle-orm/d1";
-import { alias, type SQLiteTable } from "drizzle-orm/sqlite-core";
+import {
+  alias,
+  type SQLiteColumn,
+  type SQLiteTable,
+} from "drizzle-orm/sqlite-core";
 
 import {
   entryPhotos,
@@ -1363,12 +1367,16 @@ export function lapsedBySweep(): SQL {
 /**
  * A request still waiting on its confirm once its 48 hours are past is
  * declined, with no operator and no email: its link has lapsed, and it
- * hid nothing, so it gives nothing back. Re-runnable (law 1).
+ * hid nothing, so it gives nothing back. Re-runnable (law 1). Not one
+ * whose Take it down is on record (`takedownOnRecord`): its decision is
+ * still to be claimed, by a repeat of that press or a fresh one, and the
+ * requester told.
  */
 export async function declineLapsedRequests(
   db: Db,
   now = nowSeconds(),
 ): Promise<void> {
+  const undecided = notExists(takedownOnRecord(db));
   await db
     .update(takedownRequests)
     .set({ status: "declined", declineReason: LAPSED_REASON, resolvedAt: now })
@@ -1377,7 +1385,25 @@ export async function declineLapsedRequests(
         eq(takedownRequests.status, "pending"),
         eq(takedownRequests.holdState, "confirm"),
         lt(takedownRequests.dueAt, now),
+        undecided,
       ),
+    );
+}
+
+/**
+ * A Take it down recorded for the request a statement reads: an audit row
+ * on the subject the request stored, whose reason carries its notice
+ * (`removalRequestNotice`). By `moderation_actions_subject`, so a seek.
+ * A request that stored no subject has none.
+ */
+function takedownOnRecord(db: Db) {
+  const request = (column: SQLiteColumn) => qualified(takedownRequests, column);
+  const action = (column: SQLiteColumn) => qualified(moderationActions, column);
+  return db
+    .select({ one: sql`1` })
+    .from(moderationActions)
+    .where(
+      sql`${action(moderationActions.action)} = 'takedown' and ${action(moderationActions.subjectType)} = ${request(takedownRequests.subjectType)} and ${action(moderationActions.subjectId)} = ${request(takedownRequests.subjectId)} and ${action(moderationActions.reason)} like '%' || ${removalRequestNotice("")} || ${request(takedownRequests.id)}`,
     );
 }
 

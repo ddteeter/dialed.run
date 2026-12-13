@@ -61,12 +61,12 @@ views {
         '''
       }
     }
-    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING, SUMMARY_NAMES_AT_MOST; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests
+    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING, SUMMARY_NAMES_AT_MOST; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests, takedownOnRecord
     cf.app.cronHourly00 -> cf.coreDb 'owes the Desk a reminder 8 hours before a request is due' {
       notes '''
         **Guard: one reminder a request a person**, by its dedupe key, for a request that alerted one by one, up to the firing\'s number (`REQUEST_REMINDERS_PER_FIRING`), soonest due first. The rest come in one summary a person a firing, keyed by the firing, which names them (up to `SUMMARY_NAMES_AT_MOST`) and counts them.
 
-        Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing.
+        Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing, unless a Take it down of it is on record: that one waits for its decision, so the requester is told.
       '''
     }
     // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount

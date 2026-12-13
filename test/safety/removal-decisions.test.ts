@@ -1274,6 +1274,26 @@ async function unconfirmed() {
   return { entryId, id, shown: await shownRequestOf(id) };
 }
 
+/**
+The first attempt's takedown, landed under its key, and the attempt ended.
+*/
+async function takenDownBy(
+  actorId: string,
+  entryId: string,
+  id: string,
+  idempotencyKey = newUlid(),
+) {
+  await moderateContent(core(), {
+    actorId,
+    action: "takedown",
+    subjectType: "entry",
+    subjectId: entryId,
+    reason: "intimate",
+    notice: removalRequestNotice(id),
+    actionId: idempotencyKey,
+  });
+}
+
 describe("a removal's own takedown, then the lapse sweep", () => {
   const pastDue = NOW + 172_801;
 
@@ -1291,11 +1311,43 @@ describe("a removal's own takedown, then the lapse sweep", () => {
     expect(await emailsToSam()).toHaveLength(1);
   }
 
-  it("decides the request and tells the requester when the sweep declined it between the takedown and the decision", async () => {
+  /**
+   * The request as a sweep from the deploy before this one left it, which
+   * declined a request whose takedown had landed: lapsed, by nobody.
+   */
+  async function lapsedByAnEarlierSweep(id: string) {
+    await core()
+      .update(takedownRequests)
+      .set({
+        status: "declined",
+        declineReason: "Not confirmed",
+        resolvedAt: pastDue,
+      })
+      .where(eq(takedownRequests.id, id));
+  }
+
+  it("keeps a request whose takedown landed pending through the sweep, and a fresh press decides it and tells the requester", async () => {
     const { entryId, id, shown } = await unconfirmed();
-    const lapsedBetween = landingSecond(() =>
-      declineLapsedRequests(core(), pastDue),
-    );
+    await takenDownBy("op-one", entryId, id);
+
+    await declineLapsedRequests(core(), pastDue);
+
+    expect(await requestRow(id)).toMatchObject({ status: "pending" });
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        pastDue,
+      ),
+    ).toBe("decided");
+    await expectRemovedAndTold(id, entryId);
+  });
+
+  it("decides the request and tells the requester when an earlier sweep declined it between the takedown and the decision", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    const lapsedBetween = landingSecond(() => lapsedByAnEarlierSweep(id));
 
     expect(
       await decideRemovalRequest(
@@ -1309,19 +1361,11 @@ describe("a removal's own takedown, then the lapse sweep", () => {
     await expectRemovedAndTold(id, entryId);
   });
 
-  it("decides the request on a repeat of the press whose takedown landed before the sweep declined it", async () => {
+  it("decides the request on a repeat of the press whose takedown landed before an earlier sweep declined it", async () => {
     const { entryId, id, shown } = await unconfirmed();
     const idempotencyKey = newUlid();
-    await moderateContent(core(), {
-      actorId: "op-one",
-      action: "takedown",
-      subjectType: "entry",
-      subjectId: entryId,
-      reason: "intimate",
-      notice: removalRequestNotice(id),
-      actionId: idempotencyKey,
-    });
-    await declineLapsedRequests(core(), pastDue);
+    await takenDownBy("op-one", entryId, id, idempotencyKey);
+    await lapsedByAnEarlierSweep(id);
 
     expect(
       await decideRemovalRequest(
@@ -1335,18 +1379,10 @@ describe("a removal's own takedown, then the lapse sweep", () => {
     await expectRemovedAndTold(id, entryId);
   });
 
-  it("leaves a request the sweep declined alone when another press took the subject down", async () => {
+  it("leaves a request an earlier sweep declined alone when another press took the subject down", async () => {
     const { entryId, id, shown } = await unconfirmed();
-    await moderateContent(core(), {
-      actorId: "op-two",
-      action: "takedown",
-      subjectType: "entry",
-      subjectId: entryId,
-      reason: "intimate",
-      notice: removalRequestNotice(id),
-      actionId: newUlid(),
-    });
-    await declineLapsedRequests(core(), pastDue);
+    await takenDownBy("op-two", entryId, id);
+    await lapsedByAnEarlierSweep(id);
 
     expect(
       await decideRemovalRequest(
