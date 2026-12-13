@@ -1480,3 +1480,42 @@ describe("admitSignUp's age check", () => {
     expect(contextSpy).toHaveBeenCalledExactlyOnceWith({ ageChecked: true });
   });
 });
+
+/**
+Google's state as the callback reads it back, carrying this server context.
+*/
+const stateMarked = (serverContext: Record<string, unknown>) => ({
+  callbackURL: "/",
+  codeVerifier: "verifier",
+  expiresAt: 0,
+  serverContext,
+});
+
+describe("the create hook's age check on Google's callback", () => {
+  const create = claimInvite({ ...OPEN_ACCESS, checksAge: true });
+  const callback: HookRequest = { path: "/callback/google" };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("makes the account when the state carries the before-hook's mark", async () => {
+    vi.spyOn(betterAuthApi, "getOAuthState").mockResolvedValueOnce(
+      stateMarked({ ageChecked: true }),
+    );
+    await expect(
+      create({ email: "marked@example.test" }, callback),
+    ).resolves.toMatchObject({
+      data: { email: "marked@example.test", name: "" },
+    });
+  });
+
+  it("refuses as a missing date when the state carries no mark", async () => {
+    vi.spyOn(betterAuthApi, "getOAuthState").mockResolvedValueOnce(
+      stateMarked({}),
+    );
+    await expect(
+      create({ email: "unmarked@example.test" }, callback),
+    ).rejects.toMatchObject({ body: { code: "AGE_MISSING" } });
+  });
+});

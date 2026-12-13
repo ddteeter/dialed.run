@@ -322,7 +322,9 @@ function returnFlag() {
   // Only what could be the flag is read at all: a boolean, a number no
   // larger than 1, or one character.
   return z
-    .union([z.boolean(), z.number().lte(1), textUpTo(1)])
+    .boolean()
+    .or(z.number().lte(1))
+    .or(textUpTo(1))
     .optional()
     .catch(undefined)
     .transform((value) => {
@@ -348,7 +350,12 @@ export const accountSectionSearch = z.object({
   // A refused export link lands here (round 28 #15): `expired` or absent,
   // whatever else the URL says, so the row reads "That link doesn't work
   // any more." only when a download sent it.
-  export: z.literal("expired").optional().catch(undefined),
+  export: textUpTo(LINK_PARAM_MAX)
+    .optional()
+    .catch(undefined)
+    .transform((value) =>
+      value === "expired" ? ("expired" as const) : undefined,
+    ),
 });
 
 /**
