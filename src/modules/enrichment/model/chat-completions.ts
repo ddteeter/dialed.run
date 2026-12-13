@@ -7,10 +7,11 @@ import {
   extractedProductSchema,
   garmentCategories,
   type ExtractedProduct,
-  type ExtractionModel,
   validExtracted,
 } from "../../../lib/contracts";
+import { spendReceipt } from "../../ops/limits";
 import { MAX_BYTES } from "../bounds";
+import type { CountedExtractionModel } from "./counted";
 import { knownFibres } from "../fibres";
 import { FIELD_GUIDE } from "./field-guide";
 import { parseJson } from "../html";
@@ -251,11 +252,14 @@ export interface ChatCompletionsOptions {
 export function createChatCompletionsModel(
   apiKey: string,
   options: ChatCompletionsOptions,
-): ExtractionModel {
+): CountedExtractionModel {
   const fetchImpl = options.fetchImpl ?? fetch;
   return {
-    extract: async (pageText, hint) =>
-      askModel(apiKey, options, fetchImpl, pageText, hint.url),
+    extract: async (receipt, pageText, hint) => {
+      // Spent before the provider is asked: one receipt, one call.
+      spendReceipt(receipt, "model-call");
+      return askModel(apiKey, options, fetchImpl, pageText, hint.url);
+    },
   };
 }
 

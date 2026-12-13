@@ -1,4 +1,5 @@
-import type { ExtractedProduct, ExtractionModel } from "../../../lib/contracts";
+import type { ExtractedProduct } from "../../../lib/contracts";
+import type { ModelTurn } from "./counted";
 import { fillBlanksFrom } from "../extracted";
 import { pageTextFor } from "./page-text";
 
@@ -19,10 +20,6 @@ import { pageTextFor } from "./page-text";
  * the cheap declared facts cheap and reserves the inference for the one
  * field nothing else can supply.
  */
-
-export interface ModelPassDeps {
-  model: ExtractionModel;
-}
 
 export interface ModelPass {
   extracted: ExtractedProduct;
@@ -48,11 +45,11 @@ export interface ModelPass {
  * eventually consistent" already meant.
  */
 export async function modelPass(
-  deps: ModelPassDeps,
+  turn: ModelTurn,
   extracted: ExtractedProduct,
   page: { html: string; url: string },
 ): Promise<ModelPass> {
-  const found = await deps.model.extract(pageTextFor(page.html), {
+  const found = await turn.model.extract(turn.receipt, pageTextFor(page.html), {
     url: page.url,
   });
   // Blanks only, and the ladder's own rule: a field a shop declared beats

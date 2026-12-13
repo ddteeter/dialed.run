@@ -11,11 +11,14 @@ import {
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { sweepRateLimits } from "../../src/modules/ops/limits";
+import { countRow } from "../rate-limit-rows";
 import {
-  canSpendModelCall,
-  canSpendPageFetch,
   canSpendProductProxyCall,
-  canSpendProxyCall,
+  claimModelCall,
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyCall,
+  claimProxyFor,
   canSpendRunnerRequest,
   ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY,
   MODEL_CALLS_PER_HOUR,
@@ -73,20 +76,20 @@ function canSpendAsRunner(now: number): Promise<boolean> {
   return canSpendRunnerRequest(db, RUNNER, now);
 }
 
-function canSpendFetch(now: number): Promise<boolean> {
-  return canSpendPageFetch(db, now);
+async function canSpendFetch(now: number): Promise<boolean> {
+  return (await claimPageFetch(db, now)) !== undefined;
 }
 
-function canSpendProxy(now: number): Promise<boolean> {
-  return canSpendProxyCall(db, now);
+async function canSpendProxy(now: number): Promise<boolean> {
+  return (await claimProxyCall(db, now)) !== undefined;
 }
 
 function canSpendProductProxy(now: number): Promise<boolean> {
   return canSpendProductProxyCall(db, PRODUCT, now);
 }
 
-function canSpendModel(now: number): Promise<boolean> {
-  return canSpendModelCall(db, now);
+async function canSpendModel(now: number): Promise<boolean> {
+  return (await claimModelCall(db, now)) !== undefined;
 }
 
 describe("the spend counts", () => {
@@ -131,6 +134,15 @@ describe("the spend counts", () => {
     },
   );
 
+  it("hands back each count's receipt, as its own kind", async () => {
+    const page = await claimPageFetch(db, NOW);
+    const proxy = await claimProxyCall(db, NOW);
+    const model = await claimModelCall(db, NOW);
+    expect(page?.kind).toBe("page-fetch");
+    expect(proxy?.kind).toBe("proxy-call");
+    expect(model?.kind).toBe("model-call");
+  });
+
   it("are the owner's numbers", () => {
     expect(ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY).toBe(50);
     expect(PAGE_FETCHES_PER_HOUR).toBe(200);
@@ -142,10 +154,10 @@ describe("the spend counts", () => {
   it("counts each runner, and each global count, on its own", async () => {
     const runner = newUlid();
     await canSpendRunnerRequest(db, runner, NOW);
-    await canSpendPageFetch(db, NOW);
-    await canSpendProxyCall(db, NOW);
+    await claimPageFetch(db, NOW);
+    await claimProxyCall(db, NOW);
     await canSpendProductProxyCall(db, PRODUCT, NOW);
-    await canSpendModelCall(db, NOW);
+    await claimModelCall(db, NOW);
     expect(await countOf("enrich-runner", runner)).toBe(1);
     expect(await countOf("proxy-product", PRODUCT)).toBe(1);
     expect(await countOf("model-call")).toBe(1);
@@ -158,15 +170,74 @@ describe("the spend counts", () => {
   it("counts from the present when no time is given (the production call)", async () => {
     const runner = newUlid();
     await canSpendRunnerRequest(db, runner);
-    await canSpendPageFetch(db);
-    await canSpendProxyCall(db);
+    await claimPageFetch(db);
+    await claimProxyCall(db);
     await canSpendProductProxyCall(db, PRODUCT);
-    await canSpendModelCall(db);
+    await claimModelCall(db);
     const rows = await db.select().from(rateLimits);
     for (const row of rows) {
       expect(Math.abs(row.windowStartedAt - nowSeconds())).toBeLessThan(60);
     }
     expect(rows).toHaveLength(5);
+  });
+});
+
+describe("claimProxyFor", () => {
+  it("pays the call with the day's count, after the product's", async () => {
+    const receipt = await claimProxyFor(db, PRODUCT);
+    expect(receipt?.kind).toBe("proxy-call");
+    expect(await countOf("proxy-product", PRODUCT)).toBe(1);
+    expect(await countOf("proxy-call")).toBe(1);
+  });
+
+  it("spends nothing shared on a product that has had its call today", async () => {
+    await claimProxyFor(db, PRODUCT);
+    expect(await claimProxyFor(db, PRODUCT)).toBeUndefined();
+    expect(await countOf("proxy-call")).toBe(1);
+  });
+
+  it("gives the product its count back when the day's are spent", async () => {
+    await db
+      .insert(rateLimits)
+      .values(
+        countRow(
+          "proxy-call",
+          GLOBAL_SUBJECT,
+          PROXY_CALLS_PER_DAY,
+          nowSeconds(),
+        ),
+      );
+    expect(await claimProxyFor(db, PRODUCT)).toBeUndefined();
+    expect(await countOf("proxy-product", PRODUCT)).toBeUndefined();
+  });
+});
+
+describe("claimModelTurn", () => {
+  const model = { extract: () => Promise.resolve({}) };
+
+  it("asks nothing when no model is configured", async () => {
+    expect(await claimModelTurn(db, undefined)).toBeUndefined();
+    expect(await countOf("model-call")).toBeUndefined();
+  });
+
+  it("hands the model one of the hour's calls", async () => {
+    const turn = await claimModelTurn(db, model);
+    expect(turn).toMatchObject({ model, receipt: { kind: "model-call" } });
+    expect(await countOf("model-call")).toBe(1);
+  });
+
+  it("says the hour's calls are spent", async () => {
+    await db
+      .insert(rateLimits)
+      .values(
+        countRow(
+          "model-call",
+          GLOBAL_SUBJECT,
+          MODEL_CALLS_PER_HOUR,
+          nowSeconds(),
+        ),
+      );
+    expect(await claimModelTurn(db, model)).toBe("spent");
   });
 });
 

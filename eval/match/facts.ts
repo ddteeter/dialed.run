@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { runLadder } from "../../src/modules/enrichment/ladder";
+import { Uncounted } from "../../src/modules/ops/limits";
 import { rungAfterModel } from "../../src/modules/enrichment/model-turn";
 import {
   createChatCompletionsModel,
@@ -150,7 +151,11 @@ async function readCase(one: MatchCase, keys: Keys): Promise<FactsRecord> {
   let modelOutcome: FactsRecord["modelOutcome"] = "ok";
   let modelDetail: string | undefined;
   try {
-    rung = await rungAfterModel(model, result, { html: page.html, url });
+    rung = await rungAfterModel(
+      { model, receipt: new Uncounted("owner only") },
+      result,
+      { html: page.html, url },
+    );
   } catch (error: unknown) {
     modelOutcome = "http_error";
     modelDetail = messageOf(error);

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { FIELD_GUIDE } from "../../src/modules/enrichment/model/field-guide";
+import { Uncounted } from "../../src/modules/ops/limits";
 import { pageTextFor } from "../../src/modules/enrichment/model/page-text";
 import { loadGold } from "../arms/gold";
 import {
@@ -78,7 +79,11 @@ async function askProduction(
     cacheKey,
     isOld ? withOldGuide : undefined,
   );
-  const found = await model.extract(pageTextFor(html), { url });
+  const found = await model.extract(
+    new Uncounted("owner only"),
+    pageTextFor(html),
+    { url },
+  );
   return {
     answer: { name: found.name, brand: found.brand },
     signals: {},

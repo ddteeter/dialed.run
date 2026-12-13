@@ -41,11 +41,9 @@ import {
 } from "./queue-messages";
 import { putSnapshot, readSnapshot, recordSnapshot } from "./snapshot";
 import type { EnrichmentDeps } from "./deps";
-import {
-  canSpendPageFetch,
-  canSpendProxyFor,
-  isModelCallSpent,
-} from "./spend-limit";
+import { Uncounted, type ReceiptFor } from "../ops/limits";
+import type { ModelTurn } from "./model/counted";
+import { claimModelTurn, claimPageFetch, claimProxyFor } from "./spend-limit";
 
 /**
  * The concrete handle `coreDb()` returns, spelled out:
@@ -222,6 +220,7 @@ async function latestSnapshot(
  */
 async function extractStored(
   deps: EnrichmentDeps,
+  turn: ModelTurn | undefined,
   productId: string,
   snapshot: { id: string; url: string },
   html: string,
@@ -229,6 +228,7 @@ async function extractStored(
 ): Promise<ApplyReport | undefined> {
   return extractFrom(
     deps,
+    turn,
     productId,
     snapshot,
     html,
@@ -270,6 +270,7 @@ interface ReadLink {
  */
 async function extractFrom(
   deps: EnrichmentDeps,
+  turn: ModelTurn | undefined,
   productId: string,
   snapshot: { id: string; url: string },
   html: string,
@@ -286,7 +287,7 @@ async function extractFrom(
   // anything when the last of those rungs gave the field up
   // (2026-09-14): the ladder cannot fill it, so the gate was a condition
   // no input could make false.
-  const rung = await rungAfterModel(deps.model, result, {
+  const rung = await rungAfterModel(turn, result, {
     html,
     url: snapshot.url,
   });
@@ -391,23 +392,26 @@ async function dropSource(
  */
 async function fetchAndExtract(
   deps: EnrichmentDeps,
+  receipt: ReceiptFor<"page-fetch">,
   product: ProductRef,
   sourceUrl: string,
 ): Promise<"deferred" | undefined> {
   const productId = product.id;
   const stored = await beforeStored(() =>
-    fetchAndStore(deps, product, sourceUrl),
+    fetchAndStore(deps, receipt, product, sourceUrl),
   );
   if (stored === undefined) return undefined;
   const { page, id } = stored;
   // After the page is stored, so the sweep's next try reads it again
   // rather than fetching it again: its rung is still `none`, which keeps
   // it reusable at any age.
-  if (await isModelCallSpent(deps.db, deps.model)) return "deferred";
+  const turn = await claimModelTurn(deps.db, deps.model);
+  if (turn === "spent") return "deferred";
   const ladder = deps.ladder ?? runLadder;
   const result = ladder(new URL(page.finalUrl), page.html);
   await extractFrom(
     deps,
+    turn,
     productId,
     { id, url: page.finalUrl },
     page.html,
@@ -423,15 +427,16 @@ async function fetchAndExtract(
  */
 async function fetchAndStore(
   deps: EnrichmentDeps,
+  receipt: ReceiptFor<"page-fetch">,
   product: ProductRef,
   sourceUrl: string,
 ): Promise<
   { page: Awaited<ReturnType<typeof fetchProductPage>>; id: string } | undefined
 > {
-  const page = await fetchProductPage(sourceUrl, {
-    fetchImpl: deps.fetchImpl ?? fetch,
+  const page = await fetchProductPage(sourceUrl, receipt, {
+    fetchImpl: deps.fetchImpl,
     proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => canSpendProxyFor(deps.db, product.id),
+    claimProxy: () => claimProxyFor(deps.db, product.id),
   });
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
@@ -499,17 +504,19 @@ async function extractPending(
   if (recent !== undefined) {
     const stored = await readSnapshot(recent.r2Key);
     if (stored !== undefined) {
-      if (await isModelCallSpent(deps.db, deps.model)) return "deferred";
-      await extractStored(deps, productId, recent, stored, {
+      const turn = await claimModelTurn(deps.db, deps.model);
+      if (turn === "spent") return "deferred";
+      await extractStored(deps, turn, productId, recent, stored, {
         product,
         url: sourceUrl,
       });
       return undefined;
     }
   }
-  return (await canSpendPageFetch(deps.db))
-    ? fetchAndExtract(deps, product, sourceUrl)
-    : "deferred";
+  const receipt = await claimPageFetch(deps.db);
+  return receipt === undefined
+    ? "deferred"
+    : fetchAndExtract(deps, receipt, product, sourceUrl);
 }
 
 async function processEnrichJob(
@@ -683,9 +690,25 @@ export async function reextract(
   const html = await readSnapshot(latest.r2Key);
   if (html === undefined) return undefined;
   try {
-    return await extractStored(deps, productId, latest, html);
+    return await extractStored(
+      deps,
+      operatorTurn(deps.model),
+      productId,
+      latest,
+      html,
+    );
   } catch (error) {
     if (error instanceof PageFetchError) return undefined;
     throw error;
   }
+}
+
+/**
+ * The model's turn on the Desk's re-run: the operator's own press, so its
+ * one call is not counted against the hour's (owner, 2026-11-21).
+ */
+function operatorTurn(model: EnrichmentDeps["model"]): ModelTurn | undefined {
+  return model === undefined
+    ? undefined
+    : { model, receipt: new Uncounted("operator") };
 }

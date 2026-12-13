@@ -1,7 +1,7 @@
-import type { ExtractionModel } from "../../lib/contracts";
 import { PageFetchError } from "./bounds";
 import type { LadderResult } from "./ladder";
 import { UnreadableAnswerError } from "./model/chat-completions";
+import type { ModelTurn } from "./model/counted";
 import { modelPass } from "./model/rung";
 
 /**
@@ -16,12 +16,12 @@ import { modelPass } from "./model/rung";
  * answer (law 5).
  */
 export async function rungAfterModel(
-  model: ExtractionModel | undefined,
+  turn: ModelTurn | undefined,
   result: LadderResult,
   page: { html: string; url: string },
 ): Promise<LadderResult["rung"]> {
-  if (model === undefined) return result.rung;
-  const pass = await modelPass({ model }, result.extracted, page);
+  if (turn === undefined) return result.rung;
+  const pass = await modelPass(turn, result.extracted, page);
   return pass.didContribute ? "llm" : result.rung;
 }
 

@@ -922,7 +922,6 @@ const NOT_YET_REQUIRED: readonly string[] = [
   "src/modules/dispatch/scheduled.ts#handleScheduled().upkeep: every production site supplies it",
   "src/modules/email/deliver.ts#deliverEmail(deps): every production site supplies it",
   "src/modules/email/deliver.ts#deliverOwedEmail(deps): every production site supplies it",
-  "src/modules/enrichment/fetch-page.ts#FetchOptions.fetchImpl: every production site supplies it",
   "src/modules/feed/entries/components/EntryDetail.tsx#EntryDetailProps.reportAffordance: every production site supplies it",
   "src/modules/feed/entries/components/PhotoSlot.tsx#PhotoSlot().overlay: every production site supplies it",
   "src/modules/feed/following/components/ReportFoot.tsx#ReportFoot().children: every production site supplies it",

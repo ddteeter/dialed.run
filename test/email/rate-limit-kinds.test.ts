@@ -18,10 +18,10 @@ import {
   countSend,
 } from "../../src/modules/ops/limits";
 import {
-  canSpendModelCall,
-  canSpendPageFetch,
   canSpendProductProxyCall,
-  canSpendProxyCall,
+  claimModelCall,
+  claimPageFetch,
+  claimProxyCall,
   canSpendRunnerRequest,
 } from "../../src/modules/enrichment/spend-limit";
 import { cspReportDepsFromEnv } from "../../src/modules/ops/edge/csp-report";
@@ -64,10 +64,10 @@ describe("the rate-limit kinds", () => {
     await countSend(db, "takedown", VISITOR, NOW);
     await claimRunnerChange(db, runner, NOW);
     await canSpendRunnerRequest(db, runner, NOW);
-    await canSpendPageFetch(db, NOW);
-    await canSpendProxyCall(db, NOW);
+    await claimPageFetch(db, NOW);
+    await claimProxyCall(db, NOW);
     await canSpendProductProxyCall(db, product, NOW);
-    await canSpendModelCall(db, NOW);
+    await claimModelCall(db, NOW);
     await claimSignInTry(db, ADDRESS, NOW);
     await cspReportDepsFromEnv().isWithinLimit(VISITOR);
     await isWithinUploadCap(db, runner, NOW);

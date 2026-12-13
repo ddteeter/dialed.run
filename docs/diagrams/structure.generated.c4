@@ -344,6 +344,7 @@ model {
   cf.app.enrichment -[imports]-> cf.app.products.links
   cf.app.enrichment -[imports]-> cf.app.products.matching
   cf.app.enrichment -[wiring]-> cf.app.safety.rules
+  cf.app.enrichment.linkReads -[imports]-> cf.app.ops.limits
   cf.app.enrichment.linkReads -[imports]-> cf.app.products
   cf.app.enrichment.linkReads -[imports]-> cf.app.products.links
   cf.app.enrichment.linkReads -[imports]-> cf.app.products.matching

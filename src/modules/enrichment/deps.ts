@@ -1,6 +1,6 @@
 import type { PrimaryCoreDb } from "../../env";
-import type { ExtractionModel } from "../../lib/contracts";
 import type { runLadder } from "./ladder";
+import type { CountedExtractionModel } from "./model/counted";
 
 /**
  * What a consumer of the enrichment queue is handed: the product job's
@@ -24,7 +24,7 @@ export interface EnrichmentDeps {
   The LLM rung, built by the caller from `OPENAI_API_KEY` and the owner's
   model choice (D-32). Absent means the declared rungs are the answer.
   */
-  model?: ExtractionModel | undefined;
+  model?: CountedExtractionModel | undefined;
   /**
    * Safety's `isDeniedOnLanding`: records where a link landed and answers
    * whether it is denied, by its own domain or the landing's (R-176,

@@ -1,5 +1,6 @@
 import type { ExtractedProduct, FabricComposition } from "../src/lib/contracts";
 import { runLadder } from "../src/modules/enrichment/ladder";
+import { Uncounted } from "../src/modules/ops/limits";
 import {
   createChatCompletionsModel,
   OPENROUTER_ENDPOINT,
@@ -98,7 +99,13 @@ async function askOne(
     timeoutMs: 120_000,
   });
   try {
-    const found: ExtractedProduct = await model.extract(text, { url });
+    const found: ExtractedProduct = await model.extract(
+      new Uncounted("owner only"),
+      text,
+      {
+        url,
+      },
+    );
     return {
       by: choice.id,
       composition: found.fabricComposition,

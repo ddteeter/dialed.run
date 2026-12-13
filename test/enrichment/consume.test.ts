@@ -919,10 +919,11 @@ describe("handleEnrichmentBatch: failures", () => {
     const messages = [jobFor(bad, "bad"), jobFor(good, "good")];
     // The model fails on the broken page only: an error the queue retries.
     const model = {
-      extract: vi.fn((_text: string, hint: { url: string }) =>
-        hint.url.includes("broken")
-          ? Promise.reject(new Error("upstream"))
-          : Promise.resolve({ fabricComposition: { verbatim: COMPOSITION } }),
+      extract: vi.fn(
+        (_receipt: unknown, _text: string, hint: { url: string }) =>
+          hint.url.includes("broken")
+            ? Promise.reject(new Error("upstream"))
+            : Promise.resolve({ fabricComposition: { verbatim: COMPOSITION } }),
       ),
     };
 
@@ -1784,6 +1785,32 @@ describe("handleEnrichmentBatch: the spend ceilings", () => {
     await db().delete(rateLimits);
   });
 
+  it("spends no page fetch on a page stored inside the reuse window", async () => {
+    const productId = await pendingProduct();
+    const fetchedAt = Date.now() - 60 * 1000;
+    const r2Key = `products/${productId}/snapshot-${String(fetchedAt)}.html`;
+    await env.MEDIA.put(r2Key, PAGE);
+    await db().insert(productSnapshots).values({
+      id: newUlid(),
+      productId,
+      url: URL_UNDER_TEST,
+      r2Key,
+      rung: "text",
+      fetchedAt,
+    });
+    const fetchImpl = serving(PAGE);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(fetchImpl),
+    );
+
+    expect(await statusOf(productId)).toBe("done");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await limitCountOf("page-fetch")).toBeUndefined();
+    expect(await limitCountOf("model-call")).toBe(1);
+  });
+
   it("counts each page fetch against the hour", async () => {
     const productId = await pendingProduct();
     await handleEnrichmentBatch(
@@ -2113,6 +2140,12 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
     await reextract(deps, productId);
 
     expect(deps.model.extract).toHaveBeenCalledTimes(1);
+    // Paid with the operator's own press.
+    expect(deps.model.extract).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "operator" }),
+      expect.any(String),
+      expect.anything(),
+    );
     expect(await limitCountOf("model-call")).toBe(MODEL_CALLS_PER_HOUR);
   });
 });
