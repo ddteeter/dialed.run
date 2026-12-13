@@ -160,13 +160,21 @@ type Spread = z.infer<typeof spreadSchema>;
 
 /**
  * `e2e/query-baseline.json`: each route's summary from a recorded run
- * (`QUERY_RECORD=1`).
+ * (`QUERY_RECORD=1`). Read only through `parseQueryBaseline`, so the one
+ * thing it parses is the file the repo holds.
  */
-export const queryBaselineSchema = z.strictObject({
+const queryBaselineSchema = z.strictObject({
   routes: z.record(z.string(), routeSummarySchema),
 });
 
 export type QueryBaseline = z.infer<typeof queryBaselineSchema>;
+
+/**
+The baseline as the e2e teardown reads it from its file, or none for one no run could have written.
+*/
+export function parseQueryBaseline(value: unknown): QueryBaseline | undefined {
+  return queryBaselineSchema.safeParse(value).data;
+}
 
 /**
  * The nearest-rank p50 and the max of a non-empty list: the p50 is a value

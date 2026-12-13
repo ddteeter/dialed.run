@@ -6,11 +6,11 @@ import {
   compareWithBaseline,
   formatQueryHeader,
   parseQueryHeader,
+  parseQueryBaseline,
   parseQueryLines,
   QUERY_HEADER,
   QUERY_NOISE,
   queriesText,
-  queryBaselineSchema,
   queryGateProblems,
   readableRoute,
   renderQueryReport,
@@ -252,7 +252,7 @@ describe("summarize", () => {
 
   it("is a baseline the schema accepts", () => {
     const run = summarize([line("/a", 1, 1)]);
-    expect(queryBaselineSchema.parse(run)).toEqual(run);
+    expect(parseQueryBaseline(run)).toStrictEqual(run);
   });
 
   it("refuses a baseline no run could have written", () => {
@@ -271,13 +271,9 @@ describe("summarize", () => {
       },
     ];
     for (const route of bad) {
-      expect(
-        queryBaselineSchema.safeParse({ routes: { "/a": route } }).success,
-      ).toBe(false);
+      expect(parseQueryBaseline({ routes: { "/a": route } })).toBeUndefined();
     }
-    expect(
-      queryBaselineSchema.safeParse({ routes: {}, extra: 1 }).success,
-    ).toBe(false);
+    expect(parseQueryBaseline({ routes: {}, extra: 1 })).toBeUndefined();
   });
 
   it("takes a baseline's counts up to a billion, and none past it", () => {
@@ -288,17 +284,15 @@ describe("summarize", () => {
       roundTrips: most,
       rowsRead: most,
     };
-    expect(queryBaselineSchema.safeParse(baselineOf(largest)).success).toBe(
-      true,
+    expect(parseQueryBaseline(baselineOf(largest))).toStrictEqual(
+      baselineOf(largest),
     );
     for (const past of [
       { ...largest, count: COUNT_MAX + 1 },
       { ...largest, statements: { ...most, p50: COUNT_MAX + 1 } },
       { ...largest, rowsRead: { ...most, max: COUNT_MAX + 1 } },
     ]) {
-      expect(queryBaselineSchema.safeParse(baselineOf(past)).success).toBe(
-        false,
-      );
+      expect(parseQueryBaseline(baselineOf(past))).toBeUndefined();
     }
   });
 
