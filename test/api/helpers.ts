@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import type { BodyReader } from "../../src/modules/api/operations";
 import { mintApiToken } from "../../src/modules/auth/api-tokens/token";
 import { seedUser } from "../email/helpers";
 
@@ -54,3 +55,10 @@ export const ANY_BODY = z.unknown();
 A test token row's answer schemas, any body in either scope.
 */
 export const ANY_SCOPED = { everything: ANY_BODY, shared_and_public: ANY_BODY };
+
+/**
+ * A body reader for a row that takes no body: the test fails if it is
+ * called.
+ */
+export const UNREAD: BodyReader = () =>
+  Promise.reject(new Error("a row with no body read the body"));

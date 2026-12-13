@@ -1,4 +1,4 @@
-export { boundedRequest } from "./body-cap";
+export { apiRequestBody, boundedRequest } from "./body-cap";
 export { cspReportDepsFromEnv, receiveCspReport } from "./csp-report";
 export { secureResponse } from "./secure-response";
 export { isServerFnWithoutId, serverFnIdOf } from "./server-fn-path";

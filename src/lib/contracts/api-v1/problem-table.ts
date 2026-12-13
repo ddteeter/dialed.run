@@ -1,0 +1,72 @@
+/**
+ * The API's problem codes and each one's status and title (designs 346
+ * and 370): data only, read through `./problems`, which says what they
+ * mean to a caller. Apart from it so the table's rows, each the shape of
+ * every other, are out of the duplication check while the code that reads
+ * them is in it (owner, 2026-12-13).
+ */
+
+/**
+ * Every code. The table below must hold each one and nothing else, which
+ * its type makes the compiler check.
+ */
+export const apiProblemCodes = [
+  "INVALID_REQUEST",
+  "INVALID_TOKEN",
+  "TOKEN_REVOKED",
+  "TOKEN_EXPIRED",
+  "AUTH_REQUIRED",
+  "ACCOUNT_UNAVAILABLE",
+  "TERMS_NOT_ACCEPTED",
+  "EMAIL_UNCONFIRMED",
+  "ACCOUNT_LEAVING",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "METHOD_NOT_ALLOWED",
+  "PAYLOAD_TOO_LARGE",
+  "RATE_LIMITED",
+  "INTERNAL",
+  "UPSTREAM_UNAVAILABLE",
+] as const;
+
+export type ApiProblemCode = (typeof apiProblemCodes)[number];
+
+/**
+Each code's status and title.
+*/
+export const API_PROBLEMS = {
+  INVALID_REQUEST: {
+    status: 400,
+    // Owner, 2026-12-07 (#1655): Round 70 #10 words this "{name} isn’t a
+    // value we can read.", but a title is fixed per code, so the name goes
+    // in `detail`, and only for a parameter the operation declares.
+    title: "That isn’t a value we can read.",
+  },
+  INVALID_TOKEN: { status: 401, title: "No token, or one we don’t know." },
+  TOKEN_REVOKED: { status: 401, title: "This token was revoked." },
+  TOKEN_EXPIRED: { status: 401, title: "This token expired." },
+  // The session codes (design 370): each title is a placeholder until
+  // Design words it (#1879), as #1655 did for the token codes.
+  AUTH_REQUIRED: { status: 401, title: "Sign in to do this." },
+  ACCOUNT_UNAVAILABLE: { status: 403, title: "This account is closed." },
+  TERMS_NOT_ACCEPTED: { status: 403, title: "Accept the current terms first." },
+  EMAIL_UNCONFIRMED: {
+    status: 403,
+    title: "Confirm your email address first.",
+  },
+  ACCOUNT_LEAVING: { status: 403, title: "This account is set to be deleted." },
+  FORBIDDEN: { status: 403, title: "This account can’t do that." },
+  NOT_FOUND: { status: 404, title: "Nothing here." },
+  METHOD_NOT_ALLOWED: { status: 405, title: "This API only reads." },
+  // A placeholder too (design 370, #1879).
+  PAYLOAD_TOO_LARGE: { status: 413, title: "That request is too large." },
+  RATE_LIMITED: {
+    status: 429,
+    title: "Too many requests. Try again in a minute.",
+  },
+  INTERNAL: { status: 500, title: "Something broke on our side." },
+  UPSTREAM_UNAVAILABLE: {
+    status: 503,
+    title: "Conditions aren’t available right now.",
+  },
+} as const satisfies Record<ApiProblemCode, { status: number; title: string }>;

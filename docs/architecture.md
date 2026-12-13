@@ -269,14 +269,23 @@ both just requests carrying that cookie, and server functions are RPC to the
 same origin, so the cookie rides along with no extra work. That is why a
 single session lookup serves the UI and its server functions.
 
-**A second host, kept apart (design 346).** `api.dialed.run` serves the read
-API's `GET /v1/…` (`modules/api`). `server.ts` asks `dispatchOf` which side a
+**A second host, kept apart (design 346).** `api.dialed.run` serves the API's
+`/v1/…` (`modules/api`). `server.ts` asks `dispatchOf` which side a
 request is for before anything else: the API's host goes to `serveApi` without
 its `Cookie` header, the app's host goes to TanStack Start without its
 `Authorization` header, and any other host is a 421. So the session cookie is
 read on the app's host alone, and a read token (from design 346's PR 4) on the
 API's alone. On a local `http` origin the API is mounted under `/v1/` on the
 app's host instead, for dev and e2e.
+
+Each row of the API's operation table names its method and its credential
+(design 370): none, a personal read token (`apiToken`), or a session
+(`session`, naming the request gate it asks). A token's rows are `GET`s, so a
+personal token only reads. A request is matched on its path, then its method
+(a 405 names the methods the path has), then asks its row's gate, and only
+then are its parameters, query and body parsed. Only a row that takes a body
+reads one, under `body-cap.ts`' ceiling for `/v1/`. Until the API's own auth
+instance is built (design 370's A3), the session gate refuses every request.
 
 Four entry points, all in `modules/auth`, differing only in what they do when
 there is no session:

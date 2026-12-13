@@ -231,6 +231,7 @@ model {
   cf.app.account.verification -[imports]-> cf.app.ops.owedEmail
   cf.app.api -[imports]-> cf.app.auth.apiTokens
   cf.app.api -[imports]-> cf.app.feed.publicWeb
+  cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.auth -[imports]-> cf.app.account.access

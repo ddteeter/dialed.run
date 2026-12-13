@@ -15,6 +15,13 @@ import { accountDeletionInput, accountDeletionSchema } from "./garments";
  * closet holds, or `shared_and_public`, only what they already show other
  * runners. The first is the default.
  */
+/**
+ * What every read token's text begins with (design 346 §Tokens): the
+ * token module mints and parses by it, and the API's frame refuses a
+ * value that begins with it on a row that takes a session (design 370).
+ */
+export const API_TOKEN_PREFIX = "drn_";
+
 export const apiTokenScopes = ["everything", "shared_and_public"] as const;
 
 export type ApiTokenScope = (typeof apiTokenScopes)[number];

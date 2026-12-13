@@ -29,7 +29,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { apiGet, liveToken } from "./helpers";
+import { UNREAD, apiGet, liveToken } from "./helpers";
 
 const AN_ID = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -314,7 +314,12 @@ describe("/v1/pieces/{pieceId}", () => {
     } as const;
     const answer =
       row?.scheme === "apiToken"
-        ? await row.handle({ params: { pieceId: itemId }, query: {}, holder })
+        ? await row.handle({
+            readBody: UNREAD,
+            params: { pieceId: itemId },
+            query: {},
+            holder,
+          })
         : undefined;
     expect(answer).toMatchObject({
       answer: "body",

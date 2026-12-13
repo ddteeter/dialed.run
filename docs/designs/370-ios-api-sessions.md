@@ -459,7 +459,9 @@ All vitest. The one Playwright step is named below.
 
 - Closes: #1797 (A1), #1796 (A3, which builds its error map; A2 is the
   rest of it), #1799 (A3 and A4).
-- Opens: one Design ask for the new problem titles, filed with A2.
+- Opens: #1879, the Design ask for the new problem titles (and the
+  405's, which stops being true once the API takes a `POST`), filed with
+  A2.
 
 ## Open questions
 

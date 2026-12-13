@@ -144,6 +144,12 @@
       // are in `api-parity.test.ts` beside it, which stays in scope.
       // Owner-approved 2026-12-12.
       "test/architecture/api-parity-lists.ts", // parity table: rows only, no behaviour
+      // Design 370's problem codes: one { status, title } row per code the
+      // API answers, so every row has the shape of every other. The file
+      // holds the codes, the table and their type; `problemType` and the
+      // problem schema are in `problems.ts` beside it, which stays in scope.
+      // Owner-approved 2026-12-13.
+      "src/lib/contracts/api-v1/problem-table.ts", // problem codes: rows only, no behaviour
     ],
   },
 }

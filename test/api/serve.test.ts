@@ -46,6 +46,7 @@ function rows(): readonly Operation[] {
     ...operations(),
     openOperation({
       id: "things",
+      method: "GET",
       path: "/v1/things/:thingId",
       params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
       query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
@@ -54,6 +55,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "range",
+      method: "GET",
       path: "/v1/range",
       params: z.strictObject({}),
       // A rule over the whole query (a range's ends) raises an issue with no
@@ -69,6 +71,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "many",
+      method: "GET",
       path: "/v1/many",
       params: z.strictObject({}),
       // One issue past what a 400 lists, each naming its own parameter.
@@ -87,6 +90,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "scoped",
+      method: "GET",
       path: "/v1/scoped",
       params: z.strictObject({}),
       query: z.strictObject({}),
@@ -126,6 +130,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "boom",
+      method: "GET",
       path: "/v1/boom",
       params: z.strictObject({}),
       query: z.strictObject({}),
@@ -167,6 +172,9 @@ function depsWith(
     keepAlive: (promise) => {
       kept.push(promise);
     },
+    sessionGate: vi.fn(() =>
+      Promise.reject(new Error("a row with no session asked for one")),
+    ),
     kept,
     ...overrides,
   };
