@@ -64,6 +64,9 @@ export async function addProductLink(
     eq(productLinks.productId, product.id),
   );
   if (kept < MAX_LINKS_PER_PRODUCT) {
+    // batch-unguarded -- a page already linked is this one and keeps its
+    // first url; followReads re-reads the links and is held to them as
+    // read, so nothing after hangs on the row being new
     await db
       .insert(productLinks)
       .values({
