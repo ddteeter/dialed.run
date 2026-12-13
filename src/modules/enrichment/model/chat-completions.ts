@@ -81,10 +81,17 @@ export function promptAddress(url: string): string {
  * code a model made up would settle a match it had no business settling.
  * **Nor `gender`** (design 369 §2), for the same one: a read's gender is
  * the page's data, its name and its address, never a model's guess.
+ *
+ * This and the schemas, table and words below that are built by a function
+ * are built on each call (design 363): held at module scope, their mutants
+ * were static, each re-running every test related to this file. Not
+ * cached and not an arrow const, for design 283's reasons.
  */
-const askedSchema = extractedProductSchema
-  .omit({ codes: true, availability: true, gender: true })
-  .extend({ categoryHint: z.enum(garmentCategories).optional() });
+function askedSchema() {
+  return extractedProductSchema
+    .omit({ codes: true, availability: true, gender: true })
+    .extend({ categoryHint: z.enum(garmentCategories).optional() });
+}
 
 /**
  * Each field with its meaning attached (`FIELD_GUIDE`, design 318), so
@@ -92,14 +99,12 @@ const askedSchema = extractedProductSchema
  * as the closet's own enum, which carries the list the prompt used to
  * spell out; what the contract stores for it is still any string.
  */
-const modelOutputSchema = z.object(
-  Object.fromEntries(
-    Object.entries(askedSchema.shape).map(([key, schema]) => [
-      key,
-      schema.describe(guideFor(key)),
-    ]),
-  ),
-);
+function modelOutputSchema() {
+  const described = Object.entries(askedSchema().shape).map(
+    ([key, schema]) => [key, schema.describe(guideFor(key))] as const,
+  );
+  return z.object(Object.fromEntries(described));
+}
 
 /**
  * A field's guide. A field with none would be described as "undefined",
@@ -164,11 +169,11 @@ const CHOICES_MAX = 16;
  * we do not act on, and parsing what we do not use is how a schema starts
  * failing on a field's harmless change.
  */
-const messageSchema = z.object({ content: textUpTo(MAX_BYTES).nullish() });
-const choiceSchema = z.object({ message: messageSchema.optional() });
-const completionSchema = z.object({
-  choices: listUpTo(choiceSchema, CHOICES_MAX),
-});
+function completionSchema() {
+  const message = z.object({ content: textUpTo(MAX_BYTES).nullish() });
+  const choice = z.object({ message: message.optional() });
+  return z.object({ choices: listUpTo(choice, CHOICES_MAX) });
+}
 
 /**
  * Every sentence here was chosen against observed behaviour, not written
@@ -298,6 +303,7 @@ async function completionOf(
   url: string,
   signal: AbortSignal,
 ): Promise<string> {
+  const answerSchema = strictSchemaFor(modelOutputSchema());
   const response = await fetchImpl(options.endpoint, {
     method: "POST",
     signal,
@@ -328,7 +334,7 @@ async function completionOf(
         json_schema: {
           name: "extracted_product",
           strict: true,
-          schema: strictSchemaFor(modelOutputSchema),
+          schema: answerSchema,
         },
       },
       messages: [
@@ -362,7 +368,7 @@ function answerOf(body: string): ExtractedProduct {
   // `parseJson` rather than a second copy of it: a body that is not JSON
   // and a body of the wrong shape are the same failure to the caller, which
   // is exactly what that helper already exists to say (`html.ts`).
-  const envelope = completionSchema.safeParse(parseJson(body));
+  const envelope = completionSchema().safeParse(parseJson(body));
   if (!envelope.success) {
     throw new ModelUnavailableError(
       "Model response did not match its contract",
@@ -403,7 +409,9 @@ function answerOf(body: string): ExtractedProduct {
  * they are the same mistake in the same place. Anything else is left alone
  * — a shop could write something odd and mean it.
  */
-const SAID_NULL = new Set(["null", "none", "n/a", "na", "undefined"]);
+function saidNull(): ReadonlySet<string> {
+  return new Set(["null", "none", "n/a", "na", "undefined"]);
+}
 
 function withoutSaidNull(found: ExtractedProduct): ExtractedProduct {
   // Narrowed in two steps rather than one optional chain: `has(undefined)`
@@ -412,7 +420,7 @@ function withoutSaidNull(found: ExtractedProduct): ExtractedProduct {
   const composition = found.fabricComposition;
   if (
     composition === undefined ||
-    !SAID_NULL.has(composition.verbatim.trim().toLowerCase())
+    !saidNull().has(composition.verbatim.trim().toLowerCase())
   )
     return found;
   // Rebuilt without the field rather than destructured around it: an
