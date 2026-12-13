@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 
+import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
 import { keysOf, nonEmpty } from "../../../lib/narrow";
 
 import {
@@ -181,13 +182,19 @@ export const REMOVAL_DUE_SECONDS = 48 * 60 * 60;
 
 /**
  * Why an operator declined a removal request (design 136): sent to the
- * person who asked. One field for the form and the server input.
+ * person who asked. One field for the form and the server input. Never
+ * the Block's own reason, which is how a request Block declined is told
+ * from one a person declined in words.
  */
 export const declineReasonField = z
   .string()
   .trim()
   .min(1, "Say why, for the person who asked.")
-  .max(500, "Keep it under 500 characters.");
+  .max(500, "Keep it under 500 characters.")
+  .refine(
+    (reason) => reason !== BLOCKED_REASON,
+    "That is Block's reason. Say why in other words.",
+  );
 
 /**
  * The Review row's clock (design 136): whole hours left, rounded up so the

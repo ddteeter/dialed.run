@@ -42,6 +42,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import {
+  BLOCKED_REASON,
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
@@ -1583,11 +1584,6 @@ function notTakenDown(
     like(moderationActions.reason, `%${removalRequestNotice(requestId)}`),
   )})`;
 }
-
-/**
-The reason a block-and-decline records; no email carries it.
-*/
-export const BLOCKED_REASON = "Blocked as abuse";
 
 /**
 The reason a request recorded when its confirm link lapsed unpressed; no email carries it.

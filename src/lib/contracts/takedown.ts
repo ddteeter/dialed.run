@@ -66,6 +66,11 @@ export function takedownRequestSchema() {
 }
 
 /**
+The reason a block-and-decline records; no email carries it, and no decline typed by a person may say it.
+*/
+export const BLOCKED_REASON = "Blocked as abuse";
+
+/**
  * The notice a removal request's Take it down records on its audit row
  * (`moderation_actions.reason`, after the reason's words), which is how a
  * Decline of the same request finds that its subject was taken down.

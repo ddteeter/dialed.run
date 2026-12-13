@@ -34,6 +34,7 @@ import { HOLD_STATES } from "../../src/lib/contracts/hold-states";
 import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
 import { nowSeconds } from "../../src/lib/now";
 import { declineReasonField } from "../../src/modules/safety/rules/contracts";
+import { BLOCKED_REASON } from "../../src/lib/contracts/takedown";
 
 /**
 Not reported yet, as Review shows it: the column's null.
@@ -613,6 +614,21 @@ describe("an operator's decision on a request (design 136)", () => {
         shown,
       }).success,
     ).toBe(false);
+  });
+
+  it("refuses Block's own reason as a decline's, padded or not", () => {
+    for (const reason of [BLOCKED_REASON, ` ${BLOCKED_REASON} `]) {
+      const parsed = removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        reason,
+        shown,
+      });
+
+      expect(parsed.error?.issues[0]?.message).toBe(
+        "That is Block's reason. Say why in other words.",
+      );
+    }
   });
 
   it("refuses an outcome it does not know, or no request", () => {

@@ -10,7 +10,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { takedownBlocks, takedownRequests } from "../../../db/schema-core";
 import { didTakeAsShown, heldDelete } from "../../../lib/sql/held-delete";
 import { qualified } from "../../../lib/sql/qualified";
-import { BLOCKED_REASON } from "./takedown-requests";
+import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 

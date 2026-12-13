@@ -81,7 +81,13 @@ export async function decideRemovalRequest(
   );
   if (request === undefined) return "not_found";
   const asShown = asShownSql(decision.shown);
-  const claim = { actorId, outcome: decision.outcome, now, asShown };
+  const claim = {
+    actorId,
+    outcome: decision.outcome,
+    reason: decision.reason,
+    now,
+    asShown,
+  };
   // A request no longer pending takes nothing down (the takedown is held
   // to it) and is claimed by nothing, so it answers `already_decided`.
   // The subject is read from the request as filed, the way Review shows
@@ -100,7 +106,7 @@ export async function decideRemovalRequest(
   if (tookDown === "refused") return answerOf(db, request.id, claim);
   const { reason } = decision;
   // The row as this decision leaves it: only then is the email owed.
-  const decided = sql`${takedownRequests.id} = ${request.id} and ${takedownRequests.status} = ${decision.outcome} and ${takedownRequests.resolvedAt} = ${now} and ${takedownRequests.resolvedBy} = ${actorId}`;
+  const decided = sql`${takedownRequests.id} = ${request.id} and ${leftAsDecided(claim)}`;
   // A Decline of a subject of ours also waits on no takedown recorded for
   // this request: one whose claim is still to land.
   const named = takedownSubjectNamed(request, subject);
@@ -224,6 +230,27 @@ function takenDownFor(
 }
 
 /**
+What a decision writes on the request it claims.
+*/
+type Claim = Readonly<{
+  actorId: string;
+  outcome: RemovalDecision["outcome"];
+  reason: string | undefined;
+  now: number;
+}>;
+
+/**
+ * The request as this decision leaves it: its outcome, second and
+ * operator, and its reason, none for a removal. A Block by the same
+ * operator in the same second declines with its own reason, so it is not
+ * mistaken for a Decline whose claim it beat.
+ */
+function leftAsDecided(claim: Claim): SQL {
+  const reason = claim.reason ?? sql`null`;
+  return sql`${takedownRequests.status} = ${claim.outcome} and ${takedownRequests.resolvedAt} = ${claim.now} and ${takedownRequests.resolvedBy} = ${claim.actorId} and ${takedownRequests.declineReason} is ${reason}`;
+}
+
+/**
  * The decision's answer, read back from the request: `decided` where this
  * very decision's claim landed; refused where the request is still
  * pending but no longer as the page showed it, so the page reloads; and
@@ -233,16 +260,11 @@ function takenDownFor(
 async function answerOf(
   db: Db,
   requestId: string,
-  claim: Readonly<{
-    actorId: string;
-    outcome: RemovalDecision["outcome"];
-    now: number;
-    asShown: SQL;
-  }>,
+  claim: Claim & Readonly<{ asShown: SQL }>,
 ): Promise<RemovalDecisionResult> {
   const [row] = await db
     .select({
-      isClaimedHere: sql<number>`(${takedownRequests.status} = ${claim.outcome} and ${takedownRequests.resolvedAt} = ${claim.now} and ${takedownRequests.resolvedBy} = ${claim.actorId})`,
+      isClaimedHere: sql<number>`(${leftAsDecided(claim)})`,
       hasMoved: sql<number>`(${takedownRequests.status} = 'pending' and not ${claim.asShown})`,
     })
     .from(takedownRequests)

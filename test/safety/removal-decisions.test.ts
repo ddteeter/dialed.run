@@ -22,6 +22,7 @@ import { decideRemovalRequest } from "../../src/modules/feed/moderation/removal-
 import { resolveReview } from "../../src/modules/safety/review";
 import { declineLapsedRequests } from "../../src/modules/safety/takedowns";
 import {
+  blockAndDeclineAll,
   fileTakedownRequest,
   pendingTakedownRequests,
 } from "../../src/modules/safety/takedowns/takedown-requests";
@@ -36,6 +37,7 @@ import {
   makeRun,
   makeUser,
   resetSafetyTables,
+  shownBlockOf,
   shownRequestOf,
 } from "./helpers";
 
@@ -1286,6 +1288,40 @@ describe("a Decline the lapse got to first, in the same second", () => {
       status: "declined",
       resolvedAt: pastDue,
       resolvedBy: NOT_SET,
+    });
+    expect(await emailsToSam()).toStrictEqual([]);
+  });
+});
+
+describe("a Decline a Block by the same operator got to first, in the same second", () => {
+  it("owes the requester nothing, and says it was already decided", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    const shown = await shownRequestOf(id);
+    const blockShown = await shownBlockOf(id);
+    const now = nowSeconds();
+    const blockedFirst = landingFirst(() =>
+      blockAndDeclineAll(
+        core(),
+        "op-one",
+        { requestId: id, shown: blockShown },
+        now,
+      ),
+    );
+
+    expect(
+      await decideRemovalRequest(
+        blockedFirst,
+        "op-one",
+        id,
+        { shown, outcome: "declined", reason: "Not you" },
+        now,
+      ),
+    ).toBe("already_decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "declined",
+      declineReason: "Blocked as abuse",
+      resolvedBy: "op-one",
     });
     expect(await emailsToSam()).toStrictEqual([]);
   });
