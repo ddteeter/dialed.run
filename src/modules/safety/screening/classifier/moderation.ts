@@ -114,17 +114,21 @@ export function reviewFloorsOf(holds: CategoryScores): CategoryScores {
  */
 function moderationResponseSchema() {
   const score = scoreSchema.optional();
-  // The image categories only, each optional (`scoresFrom`). Whatever
-  // else the answer scores is dropped unread, so the model may add a
-  // category and the read does not grow with it.
-  const scores = z.object({
-    sexual: score,
-    violence: score,
-    "violence/graphic": score,
-    "self-harm": score,
-    "self-harm/intent": score,
-    "self-harm/instructions": score,
-  } satisfies Record<ImageCategory, z.ZodType>);
+  // The image categories, each optional here and required by
+  // `scoresFrom`, which names any that are missing. Any other key must
+  // hold a score too, though only these six are read: an answer shaped
+  // some other way (scores nested a level down) is refused, and the photo
+  // waits for the next try.
+  const scores = z
+    .object({
+      sexual: score,
+      violence: score,
+      "violence/graphic": score,
+      "self-harm": score,
+      "self-harm/intent": score,
+      "self-harm/instructions": score,
+    } satisfies Record<ImageCategory, z.ZodType>)
+    .catchall(scoreSchema);
   const result = z.object({ flagged: z.boolean(), category_scores: scores });
   // No `.min(1)`: the guard in `classifyImage` already refuses an empty
   // list, and it has to — `.min(1)` narrows nothing at the type level, so
@@ -243,18 +247,25 @@ export async function moderationAnswer(
 }
 
 /**
- * The image-capable categories, defaulted to 0.
+ * The image-capable categories, each as the answer scored it.
  *
- * A category the response omits reads as 0 rather than failing the parse:
- * OpenAI adds categories over time and drops none, so a missing key is far
- * likelier to be a shape change than a signal, and losing a whole photo's
- * score over it would be the wrong trade.
+ * An answer that leaves any of them out is refused, and the photo stays
+ * pending for the next sweep: a category nobody scored is not a score. A
+ * provider that changed its shape holds new photos as an outage does, and
+ * the refusal reaches Sentry on the first one. It names only the missing
+ * categories, never the answer (law 7).
  */
 function scoresFrom(
   raw: Readonly<Partial<Record<ImageCategory, number | undefined>>>,
 ): CategoryScores {
+  const missing = imageCategories.filter(
+    (category) => raw[category] === undefined,
+  );
+  if (missing.length > 0) {
+    throw new ModerationError(`moderation answer lacks: ${missing.join(", ")}`);
+  }
   const entries = imageCategories.map(
-    (category) => [category, raw[category] ?? 0] as const,
+    (category) => [category, raw[category]] as const,
   );
   return categoryScoresSchema.parse(Object.fromEntries(entries));
 }
