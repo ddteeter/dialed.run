@@ -357,6 +357,20 @@ Design 130's amendment 2 is reworded to say so.
   a session made over a year ago and used yesterday is refused, and its
   row is gone.
 
+- **Alike answers on every session row** (the security audit, 2026-12-13).
+  Sign-in answers an unknown address and a wrong password alike (above).
+  `GET /v1/session`, which renews, and `POST /v1/auth/sign-out` answer
+  alike, status, code, challenge and body, for a bearer whose row is gone
+  and one whose signature is wrong; a test compares each pair.
+- **Gates by what a row writes.** None of A3's rows writes anything
+  another runner sees. A later session row that does takes
+  `verifiedUserId`, as the web's server function does; where its row is
+  pinned is asked of the verification table's owner when that row comes.
+- **Before deploy.** `API_SESSION_SECRET` is set with `wrangler secret put`
+  before this slice deploys. It is a step in the deploy checklist, named
+  in the PR's "Before deploy" section and in what goes to the security
+  audit; no value is written anywhere.
+
 Stops (ask before going on): Better Auth's origin check refusing a `POST`
 with no `Origin` header; anything that needs `trustedOrigins` beyond the
 API's host; the bearer plugin behaving differently from the above at the
