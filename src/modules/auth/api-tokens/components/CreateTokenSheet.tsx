@@ -1,11 +1,10 @@
 import { useState } from "react";
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 
 import {
   API_TOKEN_SCOPE_WORDS,
   API_TOKENS_HELD_MAX,
   API_TOKENS_MADE_PER_DAY,
-  apiTokenForm,
   apiTokenFormWithPassword,
   apiTokenScopes,
 } from "../../../../lib/contracts/api-tokens";
@@ -16,7 +15,6 @@ import { viewerClockLabel } from "../../../../lib/dates";
 import type { ViewerZone } from "../../../../lib/dates";
 import {
   ChoiceList,
-  FieldMessage,
   FormFailureBand,
   FormStatus,
   Sheet,
@@ -59,17 +57,13 @@ export const CREATE_WORDS = {
   expiresRefused: "Pick a day after today.",
   passwordHint: "A token reads your runs, so we check it’s you.",
   passwordWrong: "That password isn’t right.",
-  needsGoogle: "Sign in with Google again to make a token.",
+  // The owner's words (2026-12-11): an account with no password makes no
+  // token for now. API tokens shows it in place of Create.
+  noPassword:
+    "Accounts that sign in with Google can’t make a token yet. We’re working on it.",
   heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, the most there can be. Revoke one to make another.`,
   dayLimit: `You’ve made ${String(API_TOKENS_MADE_PER_DAY)} tokens today. Make another tomorrow.`,
 } as const;
-
-/**
- * The "field" a Google-only account proves itself with, as Delete
- * account's: the group that holds "Continue with Google", named so the
- * refusal focuses it.
- */
-const REAUTH = "reauth";
 
 const SCOPE_LABELS: Readonly<Record<ApiTokenScope, string>> = {
   everything: API_TOKEN_SCOPE_WORDS.everything.label,
@@ -92,8 +86,8 @@ function refusedOn(field: string, message: string): Error {
 
 /**
  * What a refusal from Create says, and where: a proof on its field, a
- * day on the date, and the two limits in the sheet's band. A made or
- * replayed token comes back as it is.
+ * day on the date, and the two limits and an account with no password in
+ * the sheet's band. A made or replayed token comes back as it is.
  */
 function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
   switch (result.status) {
@@ -108,8 +102,11 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
       const clock = viewerClockLabel(result.until, viewer);
       throw refusedOn("currentPassword", currentPasswordLimited(clock));
     }
+    // Asking for a fresh sign-in is how the proof answers an account
+    // with no password; the server says no first, so either is the same.
+    case "needs-password":
     case "reauth": {
-      throw refusedOn(REAUTH, CREATE_WORDS.needsGoogle);
+      throw new ControlRefusal(CREATE_WORDS.noPassword);
     }
     case "expiry-not-after-today": {
       throw refusedOn("expiresOn", CREATE_WORDS.expiresRefused);
@@ -126,24 +123,18 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
 /**
  * Round 30 #6c, with Round 70 #411's expiry, scope and proof: a name,
  * what it can read (Everything, the default, or Shared and public only),
- * an optional last day, and the password, or, for an account made with
- * Google, a fresh Google sign-in. Its key is minted as it opens, so a
- * retry or a second press makes one token.
+ * an optional last day, and the password. API tokens opens it only for
+ * an account with one (owner, 2026-12-11). Its key is minted as it
+ * opens, so a retry or a second press makes one token; and it cannot be
+ * closed while Create is out, so no second sheet mints a second key.
  */
 export function CreateTokenSheet({
-  hasPassword,
   create,
-  reauth,
   viewer,
   onMade,
   onClose,
 }: Readonly<{
-  hasPassword: boolean;
   create: (input: { data: ApiTokenCreateData }) => Promise<ApiTokenCreated>;
-  /**
-  "Continue with Google", for an account with no password (route-wired).
-  */
-  reauth: ReactNode;
   viewer: ViewerZone;
   onMade: (made: MadeToken) => void;
   onClose: () => void;
@@ -155,7 +146,7 @@ export function CreateTokenSheet({
   const { idempotencyKey } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "settings",
-    schema: hasPassword ? apiTokenFormWithPassword() : apiTokenForm(),
+    schema: apiTokenFormWithPassword(),
     action: async (values) =>
       madeOrRefused(
         await create({ data: { ...values, idempotencyKey } }),
@@ -167,7 +158,14 @@ export function CreateTokenSheet({
   });
 
   return (
-    <Sheet open onClose={onClose} label="Create a token">
+    <Sheet
+      open
+      onClose={onClose}
+      label="Create a token"
+      // Held while Create is out: closed and opened again, the sheet would
+      // mint a new key and a second press could make a second token.
+      isLocked={form.pending}
+    >
       <form
         method="post"
         ref={form.formRef}
@@ -180,7 +178,7 @@ export function CreateTokenSheet({
             name,
             scope,
             expiresOn,
-            ...(hasPassword && { currentPassword }),
+            currentPassword,
           });
         }}
       >
@@ -216,19 +214,16 @@ export function CreateTokenSheet({
           error={form.fieldErrors.expiresOn}
           hint={CREATE_WORDS.expiresHint}
         />
-        {hasPassword ? (
-          <PasswordField
-            name="currentPassword"
-            label="Your password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={setCurrentPassword}
-            field={form.field}
-            error={form.fieldErrors.currentPassword}
-            hint={CREATE_WORDS.passwordHint}
-          />
-        ) : undefined}
-        <ReauthGroup error={form.fieldErrors[REAUTH]} reauth={reauth} />
+        <PasswordField
+          name="currentPassword"
+          label="Your password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+          field={form.field}
+          error={form.fieldErrors.currentPassword}
+          hint={CREATE_WORDS.passwordHint}
+        />
         <FormFailureBand
           failure={form.failure}
           onRetry={form.retry}
@@ -241,30 +236,5 @@ export function CreateTokenSheet({
         />
       </form>
     </Sheet>
-  );
-}
-
-/**
- * Where a Google-only account is asked to sign in again: drawn only once
- * Create has asked, with the sentence and "Continue with Google". A
- * group, not a control: `tabIndex` lets the refusal's focus land on it.
- */
-function ReauthGroup({
-  error,
-  reauth,
-}: Readonly<{ error: string | undefined; reauth: ReactNode }>):
-  JSX.Element | undefined {
-  if (error === undefined) return undefined;
-  return (
-    <fieldset
-      name={REAUTH}
-      tabIndex={-1}
-      data-state="reauth"
-      aria-describedby={`${REAUTH}-message`}
-      className="m-0 flex flex-col gap-3 border-0 p-0"
-    >
-      <FieldMessage name={REAUTH} error={error} />
-      {reauth}
-    </fieldset>
   );
 }

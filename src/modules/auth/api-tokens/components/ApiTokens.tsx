@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 
 import {
   API_TOKEN_SCOPE_WORDS,
   API_TOKENS_HELD_MAX,
 } from "../../../../lib/contracts/api-tokens";
+import { ControlRefusal } from "../../../../lib/control-refusal";
 import type { ViewerZone } from "../../../../lib/dates";
 import { nowSeconds } from "../../../../lib/now";
 import {
@@ -36,7 +37,25 @@ export const TOKENS_WORDS = {
   revokeBody:
     "Anything using it stops working straight away. This can’t be undone.",
   behindOnTerms: "Accept the Terms to change this.",
+  // Placeholder (design 346; Design ask #1655): a revoke the signed-in
+  // account holds no such token for, as when another tab signed in as
+  // someone else.
+  notOnThisAccount: "That token isn’t on the account you’re signed in to.",
 } as const;
+
+type Revoke = ApiTokensProps["revoke"];
+
+/**
+ * Revoke a token, or refuse in the control's band: "not-found" means the
+ * signed-in account holds no such token, so nothing was revoked. A token
+ * already revoked by this account answers "revoked".
+ */
+async function revokeOwn(revoke: Revoke, tokenId: string): Promise<void> {
+  const result = await revoke({ data: { tokenId } });
+  if (result === "not-found") {
+    throw new ControlRefusal(TOKENS_WORDS.notOnThisAccount);
+  }
+}
 
 /**
 What the status region says once a token is revoked.
@@ -68,17 +87,14 @@ type Open =
     };
 
 /**
- * The sheet a page load opens: Create again, back from a Google sign-in
- * it asked for; or the revoke confirm for the token the email's "This
- * wasn't me" names, when it is one of the runner's own live tokens. Any
- * other id opens nothing and names nothing.
+ * The sheet a page load opens: the revoke confirm for the token the
+ * email's "This wasn't me" names, when it is one of the runner's own live
+ * tokens. Any other id opens nothing and names nothing.
  */
 function openOnArrival(
   tokens: readonly ApiTokenView[],
-  isReturningFromGoogle: boolean,
   revokeAsked: string | undefined,
 ): Open | undefined {
-  if (isReturningFromGoogle) return { sheet: "create" };
   const token = tokens.find(({ id }) => id === revokeAsked);
   return token === undefined
     ? undefined
@@ -88,6 +104,9 @@ function openOnArrival(
 export interface ApiTokensProps {
   tokens: readonly ApiTokenView[];
   viewer: ViewerZone;
+  /**
+  With none (an account made with Google), Create is not offered for now.
+  */
   hasPassword: boolean;
   /**
    * Behind on the terms (D-103): the list shows and Revoke works, and
@@ -96,11 +115,6 @@ export interface ApiTokensProps {
   isBehindOnTerms: boolean;
   create: (input: { data: ApiTokenCreateData }) => Promise<ApiTokenCreated>;
   revoke: (input: { data: { tokenId: string } }) => Promise<RevokeResult>;
-  /**
-  "Continue with Google", for an account with no password (route-wired).
-  */
-  reauth: ReactNode;
-  isReturningFromGoogle: boolean;
   /**
   The token the email's link names (`?revoke=`).
   */
@@ -120,7 +134,7 @@ export interface ApiTokensProps {
 export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
   const { tokens, viewer, revoke, onChanged } = props;
   const [open, setOpen] = useState<Open | undefined>(() =>
-    openOnArrival(tokens, props.isReturningFromGoogle, props.revokeAsked),
+    openOnArrival(tokens, props.revokeAsked),
   );
   const [said, setSaid] = useState("");
   const listRef = useRef<HTMLElement>(null);
@@ -152,18 +166,22 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           ))}
         </ul>
       )}
-      <CreateEntry
-        held={tokens.length}
-        isBehindOnTerms={props.isBehindOnTerms}
-        onCreate={() => {
-          setOpen({ sheet: "create" });
-        }}
-      />
+      {props.hasPassword ? (
+        <CreateEntry
+          held={tokens.length}
+          isBehindOnTerms={props.isBehindOnTerms}
+          onCreate={() => {
+            setOpen({ sheet: "create" });
+          }}
+        />
+      ) : (
+        // An account with no password makes no token for now (owner,
+        // 2026-12-11): the owner's line, in place of Create.
+        <p className="m-0 text-small text-muted">{CREATE_WORDS.noPassword}</p>
+      )}
       {open?.sheet === "create" ? (
         <CreateTokenSheet
-          hasPassword={props.hasPassword}
           create={props.create}
-          reauth={props.reauth}
           viewer={viewer}
           onMade={(made) => {
             setOpen({ sheet: "shown", made });
@@ -177,7 +195,7 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           made={open.made}
           viewer={viewer}
           remake={async (token) => {
-            await revoke({ data: { tokenId: token.id } });
+            await revokeOwn(revoke, token.id);
             await onChanged();
             setOpen({ sheet: "create" });
           }}
@@ -343,8 +361,7 @@ function RevokeSheet({
 }: Readonly<RevokeSheetProps>): JSX.Element {
   const action = useControlAction({
     action: async () => {
-      // "not-found" is a token already gone: the list is redrawn either way.
-      await revoke({ data: { tokenId: token.id } });
+      await revokeOwn(revoke, token.id);
       await onRevoked();
     },
     kicker: "Not revoked",

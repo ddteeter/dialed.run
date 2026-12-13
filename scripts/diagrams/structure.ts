@@ -83,6 +83,8 @@ const WRANGLER_KEYS: Readonly<Record<string, string>> = {
   workers_dev: "a deploy setting: which hostnames answer",
   routes: "a deploy setting: the app's host (D-99)",
   cache: "the edge cache, which architecture.md describes in prose",
+  ratelimits:
+    "the read API's per-token counter: a check inside the request, with no timing boundary",
   vars: "settings, not parts",
   version_metadata: "the deploy's own version id; no system behind it",
 };

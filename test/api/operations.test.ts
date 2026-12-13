@@ -3,7 +3,15 @@ import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
-import { OPERATIONS, operation } from "../../src/modules/api/operations";
+import {
+  NOT_FOUND,
+  operation,
+  operationRows,
+  operations,
+  tokenOperation,
+} from "../../src/modules/api/operations";
+
+import { ANY_BODY } from "./helpers";
 
 /**
  * The operation table (design 346): each row's path, scheme and query,
@@ -11,21 +19,47 @@ import { OPERATIONS, operation } from "../../src/modules/api/operations";
  */
 describe("the operation table", () => {
   it("has one row per id and per path", () => {
-    const ids = OPERATIONS.map(({ id }) => id);
+    const ids = operations().map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
-    const paths = OPERATIONS.map(({ path }) => path);
+    const paths = operations().map(({ path }) => path);
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("takes no token for meta alone", () => {
-    expect(OPERATIONS.map(({ id, scheme }) => [id, scheme])).toStrictEqual([
-      ["meta", "none"],
+  it("takes no token for meta alone, and a token for every other row", () => {
+    expect(
+      operationRows().map(({ id, path, scheme }) => [id, path, scheme]),
+    ).toStrictEqual([
+      ["meta", "/v1/meta", "none"],
+      ["pieces", "/v1/pieces", "apiToken"],
+      ["piece", "/v1/pieces/:pieceId", "apiToken"],
     ]);
   });
 
+  it("is built once, and keeps each row's schemas readable on the row", () => {
+    expect(operations()).toBe(operations());
+    expect(operationRows()).not.toBe(operationRows());
+    for (const row of operationRows()) {
+      expect(row.pattern.pathname).toBe(row.path);
+      expect(row.params.safeParse({}).success, row.id).toBe(
+        !row.path.includes(":"),
+      );
+      expect(row.query.safeParse({ zzz: "1" }).success, row.id).toBe(false);
+      const responses =
+        row.scheme === "none"
+          ? [row.response]
+          : [row.response.everything, row.response.shared_and_public];
+      for (const response of responses) {
+        expect(response.safeParse({}).success, row.id).toBe(false);
+      }
+    }
+  });
+
   it("answers meta as its contract says", async () => {
-    const meta = OPERATIONS.find(({ id }) => id === "meta");
-    const result = await meta?.handle({ params: {}, query: {} });
+    const meta = operationRows().find(({ id }) => id === "meta");
+    const result =
+      meta?.scheme === "none"
+        ? await meta.handle({ params: {}, query: {} })
+        : undefined;
     expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
     expect(
       result?.answer === "body" && apiMetaSchema.parse(result.body),
@@ -43,9 +77,9 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({ n: z.literal("1") }),
+      response: ANY_BODY,
       run: () => "ran",
     });
     await expect(
@@ -67,9 +101,9 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({ n: ones }),
+      response: ANY_BODY,
       run: () => "ran",
     });
     await expect(
@@ -85,10 +119,10 @@ describe("the operation table", () => {
     const row = operation({
       id: "row",
       path: "/v1/row/:a",
-      scheme: "none",
       // Takes any value at all, so only the decoding can refuse one.
       params: z.strictObject({ a: z.unknown() }),
       query: z.strictObject({}),
+      response: ANY_BODY,
       run,
     });
     await expect(
@@ -107,9 +141,9 @@ describe("the operation table", () => {
     const optional = operation({
       id: "optional",
       path: "/v1/optional/:a?",
-      scheme: "none",
       params: z.strictObject({ a: z.string().optional() }),
       query: z.strictObject({}),
+      response: ANY_BODY,
       run: () => "ran",
     });
     await expect(
@@ -125,9 +159,9 @@ describe("the operation table", () => {
     const typed = operation({
       id: "typed",
       path: "/v1/typed/:a",
-      scheme: "none",
       params: z.strictObject({ a: z.literal("1") }),
       query: z.strictObject({ n: z.literal("1") }),
+      response: ANY_BODY,
       run,
     });
     await expect(
@@ -141,15 +175,70 @@ describe("the operation table", () => {
   });
 });
 
+function holder(scope: "everything" | "shared_and_public") {
+  return { holder: { userId: "u", tokenId: "t", scope, lastUsedAt: 1 } };
+}
+
+describe("a row's answer", () => {
+  it("is parsed through its schema: a member it does not name throws", async () => {
+    const row = operation({
+      id: "row",
+      path: "/v1/row",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: z.strictObject({ a: z.string().max(3) }),
+      run: () => ({ a: "x", b: 1 }),
+    });
+    await expect(row.handle({ params: {}, query: {} })).rejects.toThrow();
+  });
+
+  it("is parsed through the holder's scope's schema", async () => {
+    const row = tokenOperation({
+      id: "row",
+      path: "/v1/row",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: {
+        everything: z.strictObject({ title: z.string().max(9) }),
+        shared_and_public: z.strictObject({}),
+      },
+      run: () => ({ title: "Long run" }),
+    });
+    await expect(
+      row.handle({ params: {}, query: {}, ...holder("everything") }),
+    ).resolves.toStrictEqual({ answer: "body", body: { title: "Long run" } });
+    await expect(
+      row.handle({ params: {}, query: {}, ...holder("shared_and_public") }),
+    ).rejects.toThrow();
+  });
+
+  it("is not found, unparsed, when run says so", async () => {
+    const row = tokenOperation({
+      id: "row",
+      path: "/v1/row",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: {
+        everything: z.strictObject({}),
+        shared_and_public: z.strictObject({}),
+      },
+      run: () => NOT_FOUND,
+    });
+    await expect(
+      row.handle({ params: {}, query: {}, ...holder("everything") }),
+    ).resolves.toStrictEqual({ answer: "not-found" });
+  });
+});
+
 describe("matchOperation", () => {
   const rows = [
-    ...OPERATIONS,
+    ...operations(),
     operation({
       id: "piece",
       path: "/v1/pieces/:pieceId",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
+      response: ANY_BODY,
       run: () => "ran",
     }),
   ];
@@ -169,9 +258,9 @@ describe("matchOperation", () => {
     const optional = operation({
       id: "optional",
       path: "/v1/opt/:a?",
-      scheme: "none",
       params: z.strictObject({}),
       query: z.strictObject({}),
+      response: ANY_BODY,
       run: () => "ran",
     });
     expect(matchOperation("/v1/opt", [optional])?.params).toStrictEqual({});

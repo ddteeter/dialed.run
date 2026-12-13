@@ -1,0 +1,1 @@
+CREATE INDEX `entry_items_item` ON `outfit_entry_items` (`item_id`,`entry_id`);

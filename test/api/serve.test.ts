@@ -7,12 +7,24 @@ import {
   problemType,
   type ApiProblemCode,
 } from "../../src/lib/contracts/api-v1/problems";
+import { primaryCoreDb } from "../../src/env";
+import { ulidSchema } from "../../src/lib/ids";
 import { requestCache } from "../../src/lib/sql/d1-session";
 import {
-  OPERATIONS,
+  refusalMemory,
+  tokenHolder,
+  type TokenHolder,
+} from "../../src/modules/auth/api-tokens";
+import {
+  ISSUES_MAX,
+  NOT_FOUND,
+  operations,
   operation,
+  tokenOperation,
   type Operation,
+  type TokenOperation,
 } from "../../src/modules/api/operations";
+import { ANY_BODY, ANY_SCOPED } from "./helpers";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
 
 /**
@@ -28,19 +40,18 @@ const NEVER_STORED = "private, no-store";
 Rows for the cases the real table has no row for yet.
 */
 const ROWS: readonly Operation[] = [
-  ...OPERATIONS,
+  ...operations(),
   operation({
     id: "things",
     path: "/v1/things/:thingId",
-    scheme: "none",
     params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
     query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+    response: ANY_BODY,
     run: ({ params, query }) => ({ params, query }),
   }),
   operation({
     id: "range",
     path: "/v1/range",
-    scheme: "none",
     params: z.strictObject({}),
     // A rule over the whole query (a range's ends) raises an issue with no
     // path, before the one naming a parameter.
@@ -50,14 +61,33 @@ const ROWS: readonly Operation[] = [
         { code: "custom", message: "to", input: context.value, path: ["to"] },
       );
     }),
+    response: ANY_BODY,
+    run: () => "ran",
+  }),
+  operation({
+    id: "many",
+    path: "/v1/many",
+    params: z.strictObject({}),
+    // One issue past what a 400 lists, each naming its own parameter.
+    query: z.strictObject({}).check((context) => {
+      for (let index = 0; index <= ISSUES_MAX; index += 1) {
+        context.issues.push({
+          code: "custom",
+          message: "many",
+          input: context.value,
+          path: [`p${String(index)}`],
+        });
+      }
+    }),
+    response: ANY_BODY,
     run: () => "ran",
   }),
   operation({
     id: "scoped",
     path: "/v1/scoped",
-    scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_BODY,
     run: () => {
       // A request cache holds only inside a D1 scope.
       const held = requestCache<{ value: string }>();
@@ -65,20 +95,98 @@ const ROWS: readonly Operation[] = [
       return { inScope: held.get("k") !== undefined };
     },
   }),
+  tokenOperation({
+    id: "mine",
+    path: "/v1/mine/:thingId",
+    params: z.strictObject({ thingId: ulidSchema }),
+    query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+    response: ANY_SCOPED,
+    run: ({ params, query, holder }) => ({ params, query, holder }),
+  }),
+  tokenOperation({
+    id: "hidden",
+    path: "/v1/hidden",
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    response: ANY_SCOPED,
+    run: () => NOT_FOUND,
+  }),
+  tokenOperation({
+    id: "token-boom",
+    path: "/v1/token-boom",
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    response: ANY_SCOPED,
+    run: () => {
+      throw new Error("the operation's own secret detail");
+    },
+  }),
   operation({
     id: "boom",
     path: "/v1/boom",
-    scheme: "none",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    response: ANY_BODY,
     run: () => {
       throw new Error("the operation's own secret detail");
     },
   }),
 ];
 
-function depsWith(report: ApiDeps["report"] = vi.fn()): ApiDeps {
-  return { operations: ROWS, report };
+const HOLDER: TokenHolder = {
+  userId: "u1",
+  tokenId: "t1",
+  scope: "everything",
+  lastUsedAt: 1_700_000_000,
+};
+
+/**
+A ULID, for a row's id parameter.
+*/
+const AN_ID = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
+
+/**
+ * Fakes for everything but the table: a gate that lets `HOLDER` through,
+ * a limiter that allows, and a `last_used_at` write that succeeds, each
+ * kept where the test can wait on it.
+ */
+function depsWith(
+  overrides: Partial<ApiDeps> = {},
+): ApiDeps & { kept: Promise<unknown>[] } {
+  const kept: Promise<unknown>[] = [];
+  return {
+    operations: ROWS,
+    report: vi.fn(),
+    gate: vi.fn(() => Promise.resolve({ held: true as const, holder: HOLDER })),
+    withinLimit: vi.fn(() => Promise.resolve(true)),
+    touch: vi.fn(() => Promise.resolve()),
+    keepAlive: (promise) => {
+      kept.push(promise);
+    },
+    kept,
+    ...overrides,
+  };
+}
+
+/**
+ * The real gate over the test pool's primary, for a request that brings
+ * no token at all.
+ */
+const realGate: ApiDeps["gate"] = (headers) =>
+  tokenHolder(headers, {
+    db: primaryCoreDb(),
+    secret: "a-test-secret-for-read-tokens",
+    now: 1_800_000_000,
+    memory: refusalMemory(),
+    keepAlive: vi.fn(),
+    report: vi.fn(),
+  });
+
+/**
+A row's path with each parameter given a value its schema takes.
+*/
+function samplePath(path: string): string {
+  return path.replaceAll(/:\w+/gu, () => AN_ID);
 }
 
 async function served(
@@ -222,6 +330,19 @@ describe("serveApi", () => {
     ]);
   });
 
+  it("lists the first ISSUES_MAX issues of a query that fails more", async () => {
+    const problem = await problemOf(
+      await served("/v1/many"),
+      "INVALID_REQUEST",
+    );
+    expect(problem.issues).toStrictEqual(
+      Array.from({ length: ISSUES_MAX }, (_, index) => ({
+        path: [`p${String(index)}`],
+        code: "custom",
+      })),
+    );
+  });
+
   it("refuses an unknown parameter without echoing a word of it", async () => {
     for (const name of ["sneaky", "constructor", "__proto__"]) {
       const response = await served(`/v1/meta?${name}=1&${name}=2`);
@@ -236,10 +357,12 @@ describe("serveApi", () => {
   });
 
   it("refuses an unknown parameter on every row of the table, echoing none of it", async () => {
-    expect(OPERATIONS.length).toBeGreaterThan(0);
-    for (const { path } of OPERATIONS) {
-      const response = await served(`${path}?zzz=1`, {
-        deps: { operations: OPERATIONS, report: vi.fn() },
+    expect(operations().length).toBeGreaterThan(0);
+    for (const { path } of operations()) {
+      // A token row's gate lets the fake holder through; the parameters
+      // take a value their schema reads, so the query is what is asked.
+      const response = await served(`${samplePath(path)}?zzz=1`, {
+        deps: depsWith({ operations: operations() }),
       });
       const text = await response.clone().text();
       const problem = await problemOf(response, "INVALID_REQUEST");
@@ -258,7 +381,7 @@ describe("serveApi", () => {
 
   it("answers an unexpected throw as a reported 500 that says nothing of it", async () => {
     const report = vi.fn();
-    const response = await served("/v1/boom", { deps: depsWith(report) });
+    const response = await served("/v1/boom", { deps: depsWith({ report }) });
     const text = await response.clone().text();
     const problem = await problemOf(response, "INTERNAL");
     expect(problem.detail).toBeUndefined();
@@ -273,12 +396,187 @@ describe("serveApi", () => {
   it("reports nothing for an answer it meant to give", async () => {
     const report = vi.fn();
     for (const path of ["/v1/meta", "/v1/nothing", "/v1/meta?x=1"]) {
-      await served(path, { deps: depsWith(report) });
+      await served(path, { deps: depsWith({ report }) });
     }
     await served("/v1/meta", {
       init: { method: "POST" },
-      deps: depsWith(report),
+      deps: depsWith({ report }),
     });
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe("an apiToken row", () => {
+  it("refuses every token row of the table with no Authorization: a bare challenge, its handler never called", async () => {
+    const tokenRows = [...operations(), ...ROWS].filter(
+      (row): row is TokenOperation => row.scheme === "apiToken",
+    );
+    expect(tokenRows.length).toBeGreaterThan(0);
+    for (const row of tokenRows) {
+      const handle = vi.fn(row.handle);
+      const watched: Operation = { ...row, handle };
+      const response = await served(`${samplePath(row.path)}?zzz=1`, {
+        deps: depsWith({ operations: [watched], gate: realGate }),
+      });
+      const problem = await problemOf(response, "INVALID_TOKEN");
+      expect(response.headers.get("www-authenticate"), row.id).toBe("Bearer");
+      expect(problem.issues).toBeUndefined();
+      expect(handle).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks the gate before the path's parameters and the query: a refusal is a 401, never a 400 or 404", async () => {
+    const gate = vi.fn<ApiDeps["gate"]>(() =>
+      Promise.resolve({
+        held: false as const,
+        refusal: "TOKEN_REVOKED" as const,
+        hasCredentials: true,
+      }),
+    );
+    for (const path of [
+      `/v1/mine/${AN_ID}?limit=five`,
+      "/v1/mine/not-an-id",
+      "/v1/hidden",
+    ]) {
+      const deps = depsWith({ gate });
+      const response = await served(path, {
+        init: { headers: { authorization: "Bearer drn_x" } },
+        deps,
+      });
+      await problemOf(response, "TOKEN_REVOKED");
+      expect(response.headers.get("www-authenticate")).toBe(
+        'Bearer error="invalid_token"',
+      );
+      // A refused token is not limited and not marked used.
+      expect(deps.withinLimit).not.toHaveBeenCalled();
+      expect(deps.touch).not.toHaveBeenCalled();
+    }
+    expect(gate.mock.calls[0]?.[0].get("authorization")).toBe("Bearer drn_x");
+  });
+
+  it("answers a closed account with a 403 that asks for no token", async () => {
+    const response = await served("/v1/hidden", {
+      deps: depsWith({
+        gate: () =>
+          Promise.resolve({
+            held: false,
+            refusal: "ACCOUNT_UNAVAILABLE",
+            hasCredentials: true,
+          }),
+      }),
+    });
+    await problemOf(response, "ACCOUNT_UNAVAILABLE");
+    expect(response.headers.has("www-authenticate")).toBe(false);
+  });
+
+  it("hands the handler the holder, after the limiter allowed its token, then marks it used", async () => {
+    const deps = depsWith();
+    const response = await served(`/v1/mine/${AN_ID}?limit=5`, { deps });
+    await expect(response.json()).resolves.toStrictEqual({
+      params: { thingId: AN_ID },
+      query: { limit: "5" },
+      holder: HOLDER,
+    });
+    expect(deps.withinLimit).toHaveBeenCalledExactlyOnceWith("t1");
+    expect(deps.touch).toHaveBeenCalledExactlyOnceWith(HOLDER);
+    expect(deps.kept).toHaveLength(1);
+  });
+
+  it("answers a thing the holder may not read as a made-up id's 404", async () => {
+    await problemOf(await served("/v1/hidden"), "NOT_FOUND");
+  });
+
+  it("marks the token used whatever it answered: a 400, a 404 and a 429 too", async () => {
+    for (const [path, code, allowed] of [
+      [`/v1/mine/${AN_ID}?limit=five`, "INVALID_REQUEST", true],
+      ["/v1/mine/not-an-id", "NOT_FOUND", true],
+      ["/v1/hidden", "NOT_FOUND", true],
+      [`/v1/mine/${AN_ID}`, "RATE_LIMITED", false],
+    ] as const) {
+      const deps = depsWith({
+        withinLimit: () => Promise.resolve(allowed),
+      });
+      await problemOf(await served(path, { deps }), code);
+      expect(deps.touch, path).toHaveBeenCalledExactlyOnceWith(HOLDER);
+    }
+  });
+
+  it("refuses a token past its limit with a 429 and Retry-After, its handler never called", async () => {
+    const handle = vi.fn();
+    const row = ROWS.find(({ id }) => id === "mine");
+    expect(row).toBeDefined();
+    const deps = depsWith({
+      operations: row === undefined ? [] : [{ ...row, handle }],
+      withinLimit: () => Promise.resolve(false),
+    });
+    const response = await served(`/v1/mine/${AN_ID}`, { deps });
+    await problemOf(response, "RATE_LIMITED");
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it("keeps its answer when marking it used fails, and reports that", async () => {
+    const report = vi.fn();
+    const failure = new Error("write failed");
+    const deps = depsWith({ report, touch: () => Promise.reject(failure) });
+    const response = await served(`/v1/mine/${AN_ID}`, { deps });
+    expect(response.status).toBe(200);
+    await Promise.all(deps.kept);
+    expect(report).toHaveBeenCalledExactlyOnceWith(failure, {
+      surface: "api",
+      operation: "last-used",
+      tokenId: "t1",
+    });
+  });
+
+  it("reports a throw after the gate with the holder's ids, and before it without", async () => {
+    const report = vi.fn();
+    await problemOf(
+      await served("/v1/token-boom", { deps: depsWith({ report }) }),
+      "INTERNAL",
+    );
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: "api",
+      operation: "token-boom",
+      userId: "u1",
+      tokenId: "t1",
+    });
+    const unset = vi.fn();
+    const response = await served("/v1/hidden", {
+      deps: depsWith({
+        report: unset,
+        gate: () => Promise.reject(new Error("API_TOKEN_SECRET is not set")),
+      }),
+    });
+    await problemOf(response, "INTERNAL");
+    expect(unset).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: "api",
+      operation: "hidden",
+    });
+  });
+
+  it("never asks the gate for a row that takes no token", async () => {
+    const deps = depsWith();
+    await served("/v1/meta", { deps });
+    expect(deps.gate).not.toHaveBeenCalled();
+    expect(deps.touch).not.toHaveBeenCalled();
+  });
+
+  it("sends no Access-Control header on any answer", async () => {
+    const answers = await Promise.all(
+      [
+        "/v1/meta",
+        `/v1/mine/${AN_ID}`,
+        "/v1/hidden",
+        "/v1/nothing",
+        "/v1/boom",
+      ].map((path) => served(path)),
+    );
+    answers.push(await served("/v1/meta", { init: { method: "OPTIONS" } }));
+    for (const response of answers) {
+      for (const [name] of response.headers) {
+        expect(name).not.toMatch(/^access-control-/u);
+      }
+    }
   });
 });

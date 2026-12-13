@@ -10,7 +10,6 @@ export {
   ACCOUNT_SECTION_TITLES,
   accessConfirmSearch,
   DELETE_REAUTH_RETURN,
-  TOKEN_REAUTH_RETURN,
   accountSectionOrNotFound,
   accountSectionSearch,
   checkEmailSearch,
@@ -19,11 +18,12 @@ export {
   gateOnHandle,
   homeIfNothingToSay,
   leavingSearch,
+  doesReadTokens,
   startOverIfNoAddress,
   termsPromptSearch,
   tokenSearch,
   unsubscribeSearch,
 } from "./route-decisions";
 export { withOwnTheme } from "./theme-answer";
-export { useTermsPromptWiring } from "./use-go-home";
+export { useGoBackTo, useTermsPromptWiring } from "./use-go-home";
 export { useSavedPage } from "./use-saved-page";

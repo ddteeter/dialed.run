@@ -1,6 +1,7 @@
 /**
  * The operation a path names, and its parameters. Each row's `path` is a
- * `URLPattern` pathname, matched whole: `/v1/meta/` is not `/v1/meta`.
+ * `URLPattern` pathname, compiled as the row is built and matched whole:
+ * `/v1/meta/` is not `/v1/meta`.
  */
 import type { Operation, RawQuery } from "./operations";
 
@@ -14,9 +15,7 @@ export function matchOperation(
   operations: readonly Operation[],
 ): Matched | undefined {
   for (const operation of operations) {
-    const found = new URLPattern({ pathname: operation.path }).exec({
-      pathname,
-    });
+    const found = operation.pattern.exec({ pathname });
     if (found !== null) {
       const params: Record<string, string> = {};
       for (const [name, value] of Object.entries(found.pathname.groups)) {

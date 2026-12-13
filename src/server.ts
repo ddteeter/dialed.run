@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-start/server";
 
 import { env } from "./env";
-import { dispatchOf, OPERATIONS, serveApi } from "./modules/api";
+import { apiDeps, dispatchOf, serveApi } from "./modules/api";
 import { handleQueueBatch, handleScheduled } from "./modules/dispatch";
 import {
   captureException,
@@ -97,8 +97,7 @@ export default {
         const api = side.request;
         const answered = await timeRequest(
           api,
-          () =>
-            serveApi(api, { operations: OPERATIONS, report: captureException }),
+          () => serveApi(api, apiDeps()),
           timing,
         );
         return await secureResponse(answered, context.nonce, context.marker);

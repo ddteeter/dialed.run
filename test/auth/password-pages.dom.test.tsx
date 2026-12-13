@@ -273,6 +273,18 @@ describe("ResetPassword", () => {
     });
     expect(login).toHaveAttribute("href", "/auth/login");
     expect(login).toHaveClass("bg-ink");
+    // A reset revokes no read token: the page says so, and links to API
+    // tokens through log-in (design 346; a placeholder, #1655).
+    const tokens = within(screen.getByRole("main")).getByRole("link", {
+      name: "Settings › Account › API tokens",
+    });
+    expect(tokens).toHaveAttribute(
+      "href",
+      `/auth/login?redirect=${encodeURIComponent("/account/tokens")}`,
+    );
+    expect(tokens.closest("p")).toHaveTextContent(
+      "Any read tokens you made still work. Revoke ones you don’t know in Settings › Account › API tokens.",
+    );
   });
 
   it("holds a short password to sign-up's floor, in the field", async () => {
@@ -341,6 +353,11 @@ A runner whose home zone is still owed: their clock is UTC, marked.
 const OWED: ViewerZone = { homeZone: undefined };
 
 /**
+What the route shows once the password is changed: the tokens' list.
+*/
+const AFTER = <p>Tokens that still work</p>;
+
+/**
 Fill both fields and press Change password, answered with `result`.
 */
 async function changeAnswered(
@@ -348,7 +365,13 @@ async function changeAnswered(
   viewer: ViewerZone = OWED,
 ): Promise<void> {
   const user = userEvent.setup();
-  render(<ChangePassword change={answering(result)} viewer={viewer} />);
+  render(
+    <ChangePassword
+      change={answering(result)}
+      viewer={viewer}
+      afterChange={AFTER}
+    />,
+  );
   await user.type(current(), LONG);
   await user.type(next(), OTHER);
   await user.click(screen.getByRole("button", { name: "Change password" }));
@@ -358,7 +381,9 @@ describe("ChangePassword (ACC-7)", () => {
   it("changes it, says every other device was signed out, and clears both fields", async () => {
     const change = answering({ status: "changed" });
     const user = userEvent.setup();
-    render(<ChangePassword change={change} viewer={OWED} />);
+    render(
+      <ChangePassword change={change} viewer={OWED} afterChange={AFTER} />,
+    );
 
     expect(current()).toHaveAttribute("autocomplete", "current-password");
     expect(current()).toHaveAttribute("name", "currentPassword");
@@ -379,6 +404,8 @@ describe("ChangePassword (ACC-7)", () => {
       expect(current()).toHaveValue("");
     });
     expect(next()).toHaveValue("");
+    // Once changed, what follows: the tokens that still work (design 346).
+    expect(screen.getByText("Tokens that still work")).toBeVisible();
   });
 
   it("lands a wrong current password on its own field", async () => {
@@ -405,6 +432,7 @@ describe("ChangePassword (ACC-7)", () => {
       ).toBeVisible();
       expect(current()).toHaveAttribute("aria-invalid", "true");
       expect(screen.queryByText(/Password changed/u)).toBeNull();
+      expect(screen.queryByText("Tokens that still work")).toBeNull();
     },
   );
 
@@ -418,7 +446,9 @@ describe("ChangePassword (ACC-7)", () => {
   it("lists both fields when both are missing, by their labels", async () => {
     const change = vi.fn();
     const user = userEvent.setup();
-    render(<ChangePassword change={change} viewer={OWED} />);
+    render(
+      <ChangePassword change={change} viewer={OWED} afterChange={AFTER} />,
+    );
     await user.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
@@ -462,7 +492,9 @@ describe("Sign out everywhere (ACC-7)", () => {
 describe("password pages: a lapsed session (Au7, D-155)", () => {
   it("carries settings to log-in", () => {
     carriedSince();
-    render(<ChangePassword change={vi.fn()} viewer={OWED} />);
+    render(
+      <ChangePassword change={vi.fn()} viewer={OWED} afterChange={AFTER} />,
+    );
 
     expect(carriedSince()).toEqual(["settings"]);
   });

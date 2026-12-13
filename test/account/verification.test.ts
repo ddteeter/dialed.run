@@ -14,6 +14,7 @@ import {
   idempotencyKeys,
   outbox,
 } from "../../src/db/schema-core";
+import type { StillWorkingToken } from "../../src/lib/contracts/email";
 import { authMail } from "../../src/modules/account/verification";
 import { DELETION_LINK_TTL_S } from "../../src/lib/contracts";
 import {
@@ -1038,7 +1039,7 @@ describe("resendConfirmation", () => {
     // links can still reset a password.
     const mail = fakeMail();
     const later = inBackground();
-    const hooks = authMail(db, () => mail, quiet);
+    const hooks = authMail(db, () => mail, quiet, NO_TOKENS);
     const { userId, email } = await seedUser({ isVerified: false });
 
     await resendConfirmation(
@@ -1165,7 +1166,85 @@ describe("resendConfirmation", () => {
   });
 });
 
+/**
+A runner with no read tokens, for the reset email's list.
+*/
+function NO_TOKENS(): Promise<StillWorkingToken[]> {
+  return Promise.resolve([]);
+}
+
 describe("authMail", () => {
+  it("lists the read tokens that still work in the reset email, each a link to its revoke", async () => {
+    const mail = fakeMail();
+    const asked: string[] = [];
+    const hooks = authMail(
+      db,
+      () => mail,
+      quiet,
+      (userId) => {
+        asked.push(userId);
+        return Promise.resolve([
+          {
+            tokenId: "01J0ABCDEFGHJKMNPQRSTVWXYZ",
+            name: "BigLongRun build",
+            scope: "shared_and_public",
+            usedOn: "Oct 2",
+          },
+          {
+            tokenId: "01J0ABCDEFGHJKMNPQRSTVWXY0",
+            name: "Blog",
+            scope: "everything",
+          },
+        ]);
+      },
+    );
+    const { userId, email } = await seedUser();
+    await hooks.resetPassword({ id: userId, email }, "t");
+    expect(asked).toStrictEqual([userId]);
+    const text = mail.sent[0]?.text ?? "";
+    expect(text).toContain("Tokens that still work");
+    expect(text).toContain(
+      "These keep reading your runs. Revoke any you don’t know.",
+    );
+    expect(text).toContain(
+      "BigLongRun build · Shared and public only · used Oct 2",
+    );
+    expect(text).toContain("Blog · Everything · used never");
+    expect(text).toContain("Revoke them in Settings › Account › API tokens.");
+    expect(mail.sent[0]?.html).toContain(
+      `href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ"`,
+    );
+  });
+
+  it("sends the reset without a list when the runner has no tokens, or the read fails", async () => {
+    const mail = fakeMail();
+    const reports: Record<string, string>[] = [];
+    const failing = authMail(
+      db,
+      () => mail,
+      (_error, context) => {
+        reports.push(context);
+      },
+      () => Promise.reject(new Error("D1 down")),
+    );
+    const { userId, email } = await seedUser();
+    await failing.resetPassword({ id: userId, email }, "t");
+    await authMail(db, () => mail, quiet, NO_TOKENS).resetPassword(
+      { id: userId, email },
+      "t",
+    );
+    expect(mail.sent.map((message) => message.subject)).toStrictEqual([
+      "Set a new password for dialed.run",
+      "Set a new password for dialed.run",
+    ]);
+    for (const message of mail.sent) {
+      expect(message.text).not.toContain("Tokens that still work");
+    }
+    expect(reports).toStrictEqual([
+      { surface: "reset-password-tokens", userId },
+    ]);
+  });
+
   it("confirms a new account's address, tells a registered one, and resets confirmed and unconfirmed alike", async () => {
     const mail = fakeMail();
     const reports: unknown[] = [];
@@ -1175,6 +1254,7 @@ describe("authMail", () => {
       (error) => {
         reports.push(error);
       },
+      NO_TOKENS,
     );
     const fresh = await seedUser({ isVerified: false });
     const known = await seedUser();
@@ -1215,6 +1295,7 @@ describe("authMail", () => {
       (_error, context) => {
         reports.push(context);
       },
+      NO_TOKENS,
     );
     const { userId, email } = await seedUser();
     await expect(
@@ -1235,7 +1316,7 @@ describe("authMail", () => {
 
   it("stops filling an inbox: the registered-address email and the reset are limited too", async () => {
     const mail = fakeMail();
-    const hooks = authMail(db, () => mail, quiet);
+    const hooks = authMail(db, () => mail, quiet, NO_TOKENS);
     const { userId, email } = await seedUser();
     for (let n = 0; n < 7; n += 1) {
       await hooks.existingAccount({ id: userId, email });

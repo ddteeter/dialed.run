@@ -222,6 +222,10 @@ model {
   cf.app.account.verification -[imports]-> cf.app.ops.limits
   cf.app.account.verification -[imports]-> cf.app.ops.outbox
   cf.app.account.verification -[imports]-> cf.app.ops.owedEmail
+  cf.app.api -[imports]-> cf.app.auth.apiTokens
+  cf.app.api -[imports]-> cf.app.feed.publicWeb
+  cf.app.api -[imports]-> cf.app.ops.sentry
+  cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.auth -[imports]-> cf.app.account.access
   cf.app.auth -[imports]-> cf.app.account.terms
   cf.app.auth -[imports]-> cf.app.account.verification
@@ -239,6 +243,7 @@ model {
   cf.app.auth.apiTokens -[imports]-> cf.app.ops.createKeys
   cf.app.auth.apiTokens -[imports]-> cf.app.ops.limits
   cf.app.auth.apiTokens -[imports]-> cf.app.ops.outbox
+  cf.app.auth.apiTokens -[imports]-> cf.app.ops.sentry
   cf.app.call -[wiring]-> cf.app.auth
   cf.app.call -[wiring]-> cf.app.ops.sentry
   cf.app.call -[wiring]-> cf.app.weather

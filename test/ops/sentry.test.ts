@@ -2,6 +2,7 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  captureReport,
   openCheckIn,
   reportException,
   sentryEnvironmentFor,
@@ -63,6 +64,21 @@ describe("with no DSN configured", () => {
       boom,
     );
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("sends a caller's own report through the Worker's target, which logs it with no DSN", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(nothing);
+    const boom = new Error("boom");
+    captureReport(boom, {
+      context: { tokenId: "t1" },
+      tags: {},
+      fingerprint: ["api-token-revoked", "t1"],
+    });
+    expect(error).toHaveBeenCalledWith(
+      "[sentry-disabled]",
+      { tokenId: "t1" },
+      boom,
+    );
   });
 
   it("treats an empty DSN the same as an unset one", () => {

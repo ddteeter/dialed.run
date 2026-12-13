@@ -101,6 +101,13 @@ export type EmailTemplate = z.infer<ReturnType<typeof emailTemplateSchema>>;
 export type EmailKind = EmailTemplate["kind"];
 
 /**
+A token the reset email names as still working (design 346).
+*/
+export type StillWorkingToken = NonNullable<
+  Extract<EmailTemplate, { kind: "reset_password" }>["tokens"]
+>[number];
+
+/**
  * A runner, looked up at send time, or an address as typed — for mail to
  * someone with no account (an invite) or to an address that is not the
  * account's yet (an email change).

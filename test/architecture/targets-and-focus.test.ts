@@ -291,6 +291,9 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // The landing's "Have a code? Create an account" (Round 55 · 175,
       // 176's cross-link wording).
       "src/modules/auth/components/Landing.tsx",
+      // The reset's done screen (design 346): "…Revoke ones you don’t know
+      // in Settings › Account › API tokens." in its sentence.
+      "src/modules/auth/components/ResetPassword.tsx",
       // The signed-out 404's "No account? Request access", on the phone
       // (Round 55 · 174).
       "src/modules/auth/components/SystemState.tsx",

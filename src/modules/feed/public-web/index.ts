@@ -3,5 +3,5 @@
  * `feed` and `src/server.ts` import from it.
  */
 export { publicKitForPage } from "./public-kit";
-export { publicProfileForPage } from "./public-profile";
+export { publicClosetShown, publicProfileForPage } from "./public-profile";
 export { publicKitCardResponse } from "./public-kit";

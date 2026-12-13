@@ -46,9 +46,10 @@ entry landing is not built, because the API links only public runs
   the board's name for it (a design delta).
 - **Copy the boards don't give goes to Design** (Design 411, #1655). The
   lane builds on marked placeholders.
-- **Migrations:** core `0011_add_api_tokens` and
-  `0012_add_entry_items_item_index`, the two numbers wave 28 left unused
-  (law 11; coordinator, 2026-12-07).
+- **Migrations:** core `0011_add_api_tokens`, a number wave 28 left
+  unused (law 11; coordinator, 2026-12-07), and
+  `0013_add_entry_items_item_index`, past wave 30's `0012` (coordinator,
+  2026-12-11).
 - **The `api.dialed.run` route** goes in `wrangler.jsonc` under the
   `owner-approved` label. The deploy pipeline attaches the custom domain
   (§Deploy steps).
@@ -81,9 +82,11 @@ they differ):
   imported runs are included for the owner's own account, with Garmin
   credited on each run (D-149). Wider Garmin availability is gated
   separately and is not part of this lane.
-- **Creating a token** needs a confirmed address (`verified`) and a fresh
-  proof of the account (the password, or a Google sign-in within 10
-  minutes), as Delete account does. The password change, reset and
+- **Creating a token** needs a confirmed address (`verified`), an account
+  with a password, and that password as its proof. An account that signs
+  in only with Google can't make a token for now (owner, 2026-12-11); a
+  later PR lets it make one through a one-use emailed link, as the
+  deletion link does. The password change, reset and
   sign-out-everywhere screens list the runner's live tokens with a revoke
   link; they don't revoke them.
 - **Token format:** tokens are signed with a new Worker secret, so a
@@ -198,8 +201,12 @@ no-store` and a request carrying `Authorization` bypasses the cache. A
   row cut to what this slice uses: `id`, `path` (a `URLPattern`
   pathname with `:camelCase` parameters, `/v1/pieces/:pieceId`; this doc
   and the contract write them OpenAPI's way, `{pieceId}`, which
-  `URLPattern` would read as literal text), `scheme` (`none` or `apiToken`), `query` (a zod schema;
-  unknown parameters are refused) and `run`. #765 adds the other fields.
+  `URLPattern` would read as literal text), `scheme` (`none` or `apiToken`),
+  `params` (a strict zod object for the path's parameters; one that does
+  not parse is a 404), `query` (a strict zod object; unknown parameters
+  are refused), `response` (a schema per scope that the answer is parsed
+  through before it is sent) and `run`. The table is built on first use
+  (`operations()`), not at module scope. #765 adds the other fields.
   A test holds every row's scheme: only `meta` is `none`.
 - **`GET /v1/meta`** answers `{ "apiVersion": 1 }`, with no token.
 - **Errors are RFC 9457 problems,** `application/problem+json`:
@@ -309,9 +316,11 @@ only `require-user.ts` calls `gatesFor`
 - **Expiry.** `expiresOn` is parsed by zod as a calendar date strictly
   after today in the runner's zone; anything else is refused in the
   form's band. It is stored as an instant fixed at mint: `expires_at` is
-  the start of the day after `expiresOn`, in `user_profiles.time_zone` as
-  it is at mint (UTC while that is null, as `runZoneOf` falls back). A
-  later zone change does not move it, and the gate's `expires_at <= now`
+  the start of the day after `expiresOn`, on the runner's own clock as
+  it is at mint: `user_profiles.time_zone`, else the device's zone
+  (`viewerZone`, R-96 (3), #1110), else UTC. Settings says its days on the
+  same clock, so the day picked is the day shown and emailed. A later
+  zone change does not move it, and the gate's `expires_at <= now`
   is the whole check. Settings, the email and `tokens.csv` print that
   instant (the CSV in ISO 8601 UTC).
 - **Create** (`createApiTokenFn`; input: `name`, `scope` (default
@@ -319,13 +328,13 @@ only `require-user.ts` calls `gatesFor`
   `idempotencyKey`):
   - **Gate:** `verifiedUserId` (D-113: the address is where the token's
     only notice goes, and "This wasn't me" is the way back).
+  - **A password first:** an account with no `credential` row is refused
+    `needs-password` before anything else is asked (owner, 2026-12-11).
   - **Proof, as Delete account takes it:** the current password, through
-    `checkOwnPassword` and its per-runner try count; or, for an account
-    with no password, a session signed in within `FRESH_SIGN_IN_S` (10
-    minutes). It refuses `wrong-password`, `password-limited` or `reauth`,
-    as Delete account does. That decision is `refusal` in
-    `account/data/deletion.ts`; the build moves it where both callers read
-    one copy rather than restating it.
+    `checkOwnPassword` and its per-runner try count. It refuses
+    `wrong-password` or `password-limited`. The decision is
+    `provedPress` in `account/data/proof.ts`, which both callers read;
+    Delete account's path for an account with no password is unchanged.
   - **One guarded batch** claims law 8b's key in `idempotency_keys` under
     a new kind, `api_token` (a TS enum value, no migration), counts the
     create under a new per-runner limit, `api-token-runner` (10 a day, in
@@ -377,9 +386,10 @@ only `require-user.ts` calls `gatesFor`
 - **Settings › Account › API tokens:** a new account section, `tokens`,
   reached from a row on Account. `ApiTokens.tsx` draws Round 30's 6a–6e
   plus the scope choice (Everything, the default; Shared and public only),
-  the expiry field and the proof (the password field, or "Continue with
-  Google" for an account without one), on marked placeholders where the
-  boards give no words. Behind on the terms the list shows, Revoke works,
+  the expiry field and the password, on marked placeholders where the
+  boards give no words. For an account with no password, Create gives way
+  to the owner's line (2026-12-11): "Accounts that sign in with Google
+  can’t make a token yet. We’re working on it." Behind on the terms the list shows, Revoke works,
   and Create shows round 30 #4a's hint.
 - **Account purge:** `apiTokens` joins `byUserId` in
   `account/purge/purge.ts` and `test/account/purge.test.ts`'s footprint;
@@ -501,7 +511,7 @@ later is given to a scope deliberately.
   entry, a `private` or `groups` audience, or an entry hidden or removed.
   Both rules are `safety`'s, read as SQL.
 - **A piece** carries `onSharedRun` and `onPublicRun` (whether it is on
-  at least one run of that visibility, each an `EXISTS` on 0012's index)
+  at least one run of that visibility, each an `EXISTS` on 0013's index)
   and `closetPublic`, the open web's own rule for showing the closet
   (public profile on, closet on, the runner in standing). The build lifts
   that condition out of `feed/public-web/public-profile.ts`'s
@@ -607,7 +617,7 @@ above.
    in a day is refused; demo video attached.
 4. **The gate and the closet.** _Builds_ `tokenHolder`; `READ_API_LIMITER`
    in both wrangler configs and `api/rate-limit.ts`, its one reader;
-   migration 0012; `/v1/pieces` and `/v1/pieces/{pieceId}` with both
+   migration 0013; `/v1/pieces` and `/v1/pieces/{pieceId}` with both
    scopes and the piece indicators (and the `feed/public-web` predicate);
    `last_used_at` and the revoked-token report; the recovery screens' token
    lists and the `reset_password` email's; `lib/contracts/api-v1/reads.ts`.
@@ -630,7 +640,13 @@ above.
    `/v1/bands`; run shaping per scope (visibility, `entryUrl`, `band`,
    `source` and `device`, the `garmin` clause, title); `bandFloorOf`'s
    move to `lib`; cursors, `ETag`; the read flow's story in
-   `docs/diagrams/`; the v1 contract in `docs/contracts.md`. _Tested by_
+   `docs/diagrams/`; the v1 contract in `docs/contracts.md`. For the
+   OpenAPI document (#765), each operation row names the problem codes
+   its handler can answer (the gate's follow from `scheme`), so the rows
+   that read weather list `UPSTREAM_UNAVAILABLE` (503); and each scope's
+   piece schema carries a name (zod `meta({ id })`, through a registry
+   the document builds, since schemas are built on call) that the
+   piece answers reference rather than repeat. _Tested by_
    `test/api/{piece-runs,runs,bands,etag,query-plans}.test.ts` and
    `test/lib/api-v1.test.ts`. _Done when_ 130 §Test plan's cases for these
    endpoints pass as rewritten below, and every statement plans as an
@@ -640,7 +656,7 @@ above.
 
 - **Schema (additive, proceed):** `0011_add_api_tokens` (the columns
   above, `scope` and `expires_at` among them),
-  `0012_add_entry_items_item_index` (an index on `outfit_entry_items`,
+  `0013_add_entry_items_item_index` (an index on `outfit_entry_items`,
   `item_id` then `entry_id`); `idempotency_keys.kind` gains `api_token`
   and the rate-limit kinds gain `api-token-runner` (TS only).
 - **Bindings (owner-approved label):** the `api.dialed.run` custom-domain
@@ -729,7 +745,8 @@ high" becomes "a manual band reads as its band, `source: manual`"; its
   eleventh create in a day is refused and writes no token and no outbox
   row; a replay, a full list and the day's limit answer differently; a
   replay returns the row without the value; a create without a fresh
-  proof is refused (`reauth`, `wrong-password`, `password-limited`); an
+  proof is refused (`wrong-password`, `password-limited`); an account with
+  no password is refused (`needs-password`), however fresh its sign-in; an
   unconfirmed runner's create is refused; the email row is in the mint's
   batch and never holds the value; `api_token_created` renders and sends
   to an unconfirmed recipient; `?revoke=` changes nothing until the
@@ -884,7 +901,7 @@ Still open:
 - **130:** no signed-out entry landing; `bandFloorC` and `bandLabel`
   already live in `lib/contracts/temperature.ts`; D-103 and D-104 are
   already written; `/v1/bands` is not cached until a guide artifact
-  exists; migrations are 0011 and 0012, not "past 0043".
+  exists; migrations are 0011 and 0013, not "past 0043".
 - **130 and the iOS plan:** the host registry is `lib/api-origin.ts`, not
   "beside `ops/crons.ts`" (now `ops/desk/crons.ts`) or `ops/hosts.ts`.
 - **iOS plan:** `require-user.ts` already reads `requestSession(headers)`

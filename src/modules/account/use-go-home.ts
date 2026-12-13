@@ -13,6 +13,16 @@ export function useGoHome(): () => Promise<void> {
 }
 
 /**
+ * Keep pressed on "Keep your account?" (ACC-9): back to the page the gate
+ * turned the runner away from when it carried one, a token email's revoke
+ * (design 346), or home. Invalidated first, as `useGoHome` is.
+ */
+export function useGoBackTo(from: string | undefined): () => Promise<void> {
+  const goTo = useGoTo();
+  return () => goTo(from);
+}
+
+/**
  * `useGoHome`, to a path on this site when there is one: invalidated
  * first, for the same reason.
  */

@@ -6,7 +6,8 @@
  * the week (ACC-9; round 27 #14, round 28 #12), the way back from Google
  * and NOT KEPT once the purge has begun (round 40 C1), "Confirm your email first"
  * from Change email while unconfirmed (round 29 #11–12), Settings › Account ›
- * API tokens (Round 30 #6, design 346: make one, see it once, revoke it),
+ * API tokens (Round 30 #6, design 346: make one, see it once, read the
+ * closet with it through the local mount, revoke it, and be refused),
  * and O0's re-pick after a
  * moderator's rename (ACC-12; round 27 #16) — one journey, one video.
  *
@@ -299,11 +300,18 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await making.getByRole("button", { name: "Create token" }).click();
   // Round 30 #6d: shown once, whole, and Done is the only way out.
   const shown = page.getByRole("dialog", { name: "Copy your token" });
-  await expect(shown.locator("[data-part='token-value']")).toHaveText(
-    /^drn_\S{80,}$/u,
-    { timeout: 15_000 },
-  );
+  const value = shown.locator("[data-part='token-value']");
+  await expect(value).toHaveText(/^drn_\S{80,}$/u, { timeout: 15_000 });
+  const bearer = { Authorization: `Bearer ${await value.innerText()}` };
   await shown.getByRole("button", { name: "Done" }).click();
+  // Design 346 PR 4: the token reads its closet through the local mount,
+  // in its scope, and a revoked one is refused on the next request.
+  const read = await page.request.get("/v1/pieces", { headers: bearer });
+  expect(read.status()).toBe(200);
+  expect(await read.json()).toMatchObject({
+    data: expect.any(Array),
+    scope: "everything",
+  });
   await expect(page.locator("[data-part='token-value']")).toHaveCount(0);
   const row = page.getByRole("listitem").filter({ hasText: "Journey build" });
   await expect(row).toContainText("[EVERYTHING]");
@@ -314,6 +322,9 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   });
   await confirm.getByRole("button", { name: "Revoke" }).click();
   await expect(row).toHaveCount(0, { timeout: 15_000 });
+  const refused = await page.request.get("/v1/pieces", { headers: bearer });
+  expect(refused.status()).toBe(401);
+  expect(await refused.json()).toMatchObject({ code: "TOKEN_REVOKED" });
   await expect(
     page.getByRole("button", { name: "Create a token" }),
   ).toBeVisible();

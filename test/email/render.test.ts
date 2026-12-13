@@ -1007,6 +1007,74 @@ describe("renderEmail", () => {
     );
   });
 
+  it("lists the reset's tokens that still work under their heading, each a link to its revoke (design 346)", () => {
+    const template: EmailTemplate = {
+      kind: "reset_password",
+      url: `${ORIGIN}/account/reset?token=r`,
+      tokens: [
+        {
+          tokenId: "01J0ABCDEFGHJKMNPQRSTVWXYZ",
+          name: "BigLongRun build",
+          scope: "shared_and_public",
+          usedOn: "Oct 2",
+        },
+        { tokenId: "a b", name: "Blog", scope: "everything" },
+      ],
+    };
+    expect(emailContent(template, { origin: ORIGIN }).list).toStrictEqual({
+      heading: "Tokens that still work",
+      lead: "These keep reading your runs. Revoke any you don’t know.",
+      links: [
+        {
+          label: "BigLongRun build · Shared and public only · used Oct 2",
+          href: `${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ`,
+        },
+        {
+          label: "Blog · Everything · used never",
+          href: `${ORIGIN}/account/tokens?revoke=a%20b`,
+        },
+      ],
+      after: "Revoke them in Settings › Account › API tokens.",
+    });
+    const made = renderEmail(template, { origin: ORIGIN });
+    // After the foot, a heading in the body's weight, the lead, the links
+    // one to a line with no break before the first, and the closing line.
+    expect(made.html).toContain(
+      `<p style="font-size:16px;line-height:24px;font-weight:600;margin:24px 0 8px;margin-top:24px;margin-right:0;margin-bottom:8px;margin-left:0">Tokens that still work</p>`,
+    );
+    expect(made.html).toContain(
+      `<span><a href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ" style="color:#0b0b0e;text-decoration-line:none;text-decoration:underline" target="_blank">BigLongRun build · Shared and public only · used Oct 2</a></span><span><br/><a`,
+    );
+    expect(made.text).toContain(
+      [
+        "changes.",
+        "",
+        "Tokens that still work",
+        "",
+        "These keep reading your runs. Revoke any you don’t know.",
+        "",
+      ].join("\n"),
+    );
+    expect(made.text).toContain(
+      "Revoke them in Settings › Account › API tokens.\n\n",
+    );
+  });
+
+  it("gives a reset with no tokens no list", () => {
+    for (const tokens of [undefined, []]) {
+      const made = renderEmail(
+        {
+          kind: "reset_password",
+          url: `${ORIGIN}/account/reset?token=r`,
+          ...(tokens !== undefined && { tokens }),
+        },
+        { origin: ORIGIN },
+      );
+      expect(made.text).not.toContain("Tokens that still work");
+      expect(made.html).not.toContain("margin:24px 0 8px");
+    }
+  });
+
   it("gives the reason line to the optional email only", () => {
     const verify = renderEmail(
       { kind: "verify_email", url: `${ORIGIN}/account/verify?token=t` },

@@ -129,6 +129,7 @@ export const Route = createRootRoute({
     await gateOnHandle({
       ask: handleGateQuery,
       pathname: location.pathname,
+      href: location.href,
       isInBrowser: typeof document !== "undefined",
     });
   },

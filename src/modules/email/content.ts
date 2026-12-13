@@ -18,7 +18,11 @@ import {
   ruleLine,
   type CommunityRule,
 } from "../../lib/contracts/community-rules";
-import { API_TOKEN_SCOPE_WORDS } from "../../lib/contracts/api-tokens";
+import {
+  API_TOKEN_SCOPE_WORDS,
+  RECOVERY_WORDS,
+  recoveryRowWords,
+} from "../../lib/contracts/api-tokens";
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
@@ -36,6 +40,18 @@ import {
 export interface EmailLink {
   readonly label: string;
   readonly href: string;
+}
+
+/**
+ * A list of links under its own heading, after the foot: the reset
+ * email's tokens that still work (Round 70 #411.8), each a link to its
+ * revoke.
+ */
+export interface EmailLinkList {
+  readonly heading: string;
+  readonly lead: string;
+  readonly links: readonly EmailLink[];
+  readonly after: string;
 }
 
 export interface EmailContent {
@@ -57,6 +73,10 @@ export interface EmailContent {
   A quiet line under the button: how long the link works, what to ignore.
   */
   readonly foot: string;
+  /**
+  A list under the foot, for the reset email's tokens.
+  */
+  readonly list?: EmailLinkList | undefined;
   /**
   Why this runner gets this email, for the optional kind only.
   */
@@ -394,12 +414,26 @@ const CONTENT: {
       foot: "Forgot the password? Reset it from the log-in page. Didn't try to sign up? Ignore this; nothing changed.",
     };
   },
-  reset_password: (template) => {
+  reset_password: (template, { origin }) => {
+    const tokens = template.tokens ?? [];
     return {
       subject: "Set a new password for dialed.run",
       body: "Tap below to set a new password for your account.",
       button: { label: "Set a new password", href: template.url },
       foot: "The link works once, for 1 hour. Didn't ask for it? Ignore this and nothing changes.",
+      // A reset revokes no read token (design 346): the ones that still
+      // work, each a link to its revoke, as the recovery screens list them.
+      ...(tokens.length > 0 && {
+        list: {
+          heading: RECOVERY_WORDS.heading,
+          lead: RECOVERY_WORDS.lead,
+          links: tokens.map((token) => ({
+            label: recoveryRowWords(token.name, token.scope, token.usedOn),
+            href: `${origin}/account/tokens?revoke=${encodeURIComponent(token.tokenId)}`,
+          })),
+          after: RECOVERY_WORDS.emailAfter,
+        },
+      }),
     };
   },
   email_change: (template) => {

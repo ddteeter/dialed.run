@@ -205,11 +205,13 @@ describe("boundedRequest", () => {
     const code = withoutComments(serverSource);
     // The API's side of dispatchOf (design 346): the request without its
     // Cookie header, so a session cookie never reaches the API.
-    const branch = code.indexOf('if (side.side === "api") {');
-    expect(branch).toBeGreaterThan(0);
-    const api = code.indexOf("const api = side.request;", branch);
-    expect(api).toBeGreaterThan(branch);
-    expect(code.indexOf("serveApi(api, {", api)).toBeGreaterThan(api);
+    // One block: the branch opens, takes its side's request first, and
+    // hands that to serveApi before any brace closes, so no other request
+    // can be named between them.
+    expect(code).toMatch(
+      /if \(side\.side === "api"\) \{\s*const api = side\.request;[^{}]*\bserveApi\(api, apiDeps\(\)\)/u,
+    );
     expect(code.match(/\bserveApi\(/gu)).toHaveLength(1);
+    expect(code.match(/\bconst api = /gu)).toHaveLength(1);
   });
 });

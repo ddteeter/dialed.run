@@ -20,7 +20,7 @@ import {
 } from "../../../../ui";
 import type { ApiTokenView } from "../view";
 import type { MadeToken } from "./CreateTokenSheet";
-import { shownOnceFacts } from "./token-words";
+import { shownOnceFacts, tokenDay } from "./token-words";
 
 /**
  * How long Copy holds `[ Copied ]` (Round 30 #6d, "for 2s"): a hold, not
@@ -62,7 +62,7 @@ interface ShownOnceProps {
  */
 export function ShownOnceSheet(props: Readonly<ShownOnceProps>): JSX.Element {
   const { made, onDone } = props;
-  const facts = shownOnceFacts(made.token, props.viewer.homeZone, nowSeconds());
+  const facts = factsOf(made, props.viewer.homeZone, nowSeconds());
   return made.status === "created" ? (
     <Sheet open isLocked onClose={onDone} label="Copy your token">
       <TokenShown value={made.value} facts={facts} onDone={onDone} />
@@ -78,6 +78,21 @@ export function ShownOnceSheet(props: Readonly<ShownOnceProps>): JSX.Element {
       <ReplayAnswer {...props} facts={facts} />
     </Sheet>
   );
+}
+
+/**
+ * The line under the token: its name, what it reads and its expiry; and,
+ * for a replay whose token has been revoked since, the day it was.
+ */
+function factsOf(
+  made: MadeToken,
+  zone: string | undefined,
+  now: number,
+): readonly string[] {
+  const facts = shownOnceFacts(made.token, zone, now);
+  return made.revokedAt === undefined
+    ? facts
+    : [...facts, `Revoked ${tokenDay(made.revokedAt, zone, now)}`];
 }
 
 /**

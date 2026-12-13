@@ -9,6 +9,7 @@ import { keepAccountFn, leavingQuery } from "../../modules/account/functions";
 import {
   homeIfNothingToSay,
   leavingSearch,
+  useGoBackTo,
 } from "../../modules/account/client";
 import { signOut } from "../../modules/auth/client";
 
@@ -32,6 +33,7 @@ function LeavingPage() {
   const view = Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
+  const afterKept = useGoBackTo(Route.useSearch().from);
 
   return (
     <Leaving
@@ -43,10 +45,7 @@ function LeavingPage() {
         await router.invalidate();
         await navigate({ to: "/" });
       }}
-      onKept={async () => {
-        await router.invalidate();
-        await navigate({ to: "/" });
-      }}
+      onKept={afterKept}
     />
   );
 }

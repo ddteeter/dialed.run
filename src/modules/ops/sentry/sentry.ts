@@ -227,6 +227,15 @@ export const captureRequestException = requestReporter(
 );
 
 /**
+ * A report a caller has already decided to send once, with its own
+ * fingerprint (the read API's revoked-token report, design 346): no
+ * repeat gate, since the caller's own claim holds it to one an hour.
+ */
+export function captureReport(error: unknown, report: SentryReport): void {
+  reportException(workerTarget(), waitUntil, error, report);
+}
+
+/**
 A cron as Sentry Crons sees it: a slug and the schedule it should keep.
 */
 export interface CronMonitor {

@@ -20,7 +20,7 @@ import {
   accountSectionSearch,
   deskAccessSearch,
   DELETE_REAUTH_RETURN,
-  TOKEN_REAUTH_RETURN,
+  doesReadTokens,
   EMAIL_LINK_LANDINGS,
   gateOnHandle,
   homeIfNothingToSay,
@@ -97,7 +97,7 @@ describe("startHandleIfNeeded (round 26 #7)", () => {
       /loader: \(\{ location \}\) =>\s*signedInOffTheOpenWeb\(\s*location\.pathname,\s*withOwnTheme\(signedInQuery, ownThemeQuery\),\s*\)/u,
     );
     expect(source).toMatch(
-      /beforeLoad: async \(\{ location \}\) => \{\s*await gateOnHandle\(\{\s*ask: handleGateQuery,\s*pathname: location\.pathname,\s*isInBrowser: typeof document !== "undefined",\s*\}\);/u,
+      /beforeLoad: async \(\{ location \}\) => \{\s*await gateOnHandle\(\{\s*ask: handleGateQuery,\s*pathname: location\.pathname,\s*href: location\.href,\s*isInBrowser: typeof document !== "undefined",\s*\}\);/u,
     );
   });
 });
@@ -111,6 +111,7 @@ async function gateOnce(
   isInBrowser: boolean,
   pathname = "/closet",
   userId = "u1",
+  href = pathname,
 ): Promise<{ thrown: unknown; asked: number }> {
   const ask = vi.fn(() =>
     Promise.resolve(
@@ -118,7 +119,7 @@ async function gateOnce(
     ),
   );
   try {
-    await gateOnHandle({ ask, pathname, isInBrowser });
+    await gateOnHandle({ ask, pathname, href, isInBrowser });
   } catch (error: unknown) {
     return { thrown: error, asked: ask.mock.calls.length };
   }
@@ -142,6 +143,37 @@ describe("the leaving gate (ACC-9; round 27 #14)", () => {
     expect(isRememberedForSession("has-handle")).toBe(false);
     const again = await gateOnce("leaving", true);
     expect(again.asked).toBe(1);
+  });
+
+  it("carries a token email's revoke to Keep your account?, and nothing from any other page (design 346)", async () => {
+    const asked = "/account/tokens?revoke=01TOKEN";
+    const tokens = await gateOnce(
+      "leaving",
+      true,
+      "/account/tokens",
+      "u1",
+      asked,
+    );
+    expect(isRedirect(tokens.thrown)).toBe(true);
+    expect(tokens.thrown).toMatchObject({
+      options: { to: "/account/leaving", search: { from: asked } },
+    });
+    const closet = await gateOnce(
+      "leaving",
+      true,
+      "/closet",
+      "u1",
+      "/closet?x=1",
+    );
+    expect(closet.thrown).toMatchObject({
+      options: { to: "/account/leaving" },
+    });
+    expect(closet.thrown).not.toMatchObject({
+      options: { search: expect.anything() as unknown },
+    });
+    // Only a runner who is leaving is sent.
+    const kept = await gateOnce("has-handle", true, "/account/tokens");
+    expect(kept.thrown).toBeUndefined();
   });
 
   it("lets them stay on the page itself, the auth pages and the legal texts", async () => {
@@ -300,6 +332,20 @@ describe("leavingSearch and homeIfNothingToSay", () => {
     }
   });
 
+  it("carries a path on this site back for Keep, with its search, and drops any other", () => {
+    expect(
+      leavingSearch.parse({ from: "/account/tokens?revoke=01TOKEN" }),
+    ).toStrictEqual({ from: "/account/tokens?revoke=01TOKEN" });
+    for (const from of [
+      "https://evil.example/account/tokens",
+      "//evil.example/x",
+      "/auth/login",
+      7,
+    ]) {
+      expect(leavingSearch.parse({ from }).from, String(from)).toBeUndefined();
+    }
+  });
+
   it("reads a date up to the last one a day label can name, and drops one past it", () => {
     expect(leavingSearch.parse({ on: MAX_RUN_START })).toStrictEqual({
       on: MAX_RUN_START,
@@ -413,19 +459,10 @@ describe("accountSectionSearch and the way back from Google (ACC-9)", () => {
     expect(DELETE_REAUTH_RETURN).toBe("/account/sign-in?deleting=1");
   });
 
-  it("is creating only on the way back from Create token's sign-in (design 346)", () => {
-    expect(accountSectionSearch.parse({ creating: "1" })).toStrictEqual({
-      creating: true,
-    });
-    expect(accountSectionSearch.parse({ creating: true }).creating).toBe(true);
-    for (const creating of [false, "0", "yes", undefined]) {
-      expect(accountSectionSearch.parse({ creating }).creating).toBeUndefined();
-    }
-    // Neither flag stands for the other.
+  it("drops a creating flag: Create token asks no Google sign-in (owner, 2026-12-11)", () => {
     expect(
-      accountSectionSearch.parse({ creating: 1 }).deleting,
-    ).toBeUndefined();
-    expect(TOKEN_REAUTH_RETURN).toBe("/account/tokens?creating=1");
+      Object.hasOwn(accountSectionSearch.parse({ creating: "1" }), "creating"),
+    ).toBe(false);
   });
 
   it("carries the token a link asks to revoke, and drops anything else", () => {
@@ -710,6 +747,14 @@ describe("the account's sections (ACC-7, ACC-8, ACC-11)", () => {
       notifications: "settings",
       tokens: "account",
     });
+    // Design 346: the pages that show read tokens read them. Account for
+    // its row and the list by Sign out everywhere, API tokens, and
+    // Password for the list it shows once changed.
+    expect(
+      ["sign-in", "email", "password", "notifications", "tokens"].map(
+        (section) => doesReadTokens(accountSectionOrNotFound(section)),
+      ),
+    ).toStrictEqual([true, false, true, false, true]);
     let thrown: unknown;
     try {
       accountSectionOrNotFound("export");

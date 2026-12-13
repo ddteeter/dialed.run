@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 
 import {
   changePasswordSchema,
@@ -47,11 +47,13 @@ function refusalOf(
  * session is signed out when it changes, and the page stays, saying so.
  * The change is the server's (`changeCredentialFn`, R-124), so the
  * per-runner limit on tries at the current password applies here as it
- * does on Change email.
+ * does on Change email. Once changed, `afterChange` follows: the tokens
+ * that still work, since a change revokes none (design 346).
  */
 export function ChangePassword({
   change,
   viewer,
+  afterChange,
 }: Readonly<{
   change: (input: {
     data: { currentPassword: string; password: string };
@@ -60,7 +62,12 @@ export function ChangePassword({
    * The runner's home zone, for the limit's clock (R-96 (3)).
    */
   viewer: ViewerZone;
+  /**
+  What the page shows once the password is changed (route-wired).
+  */
+  afterChange: ReactNode;
 }>): JSX.Element {
+  const [isChanged, setIsChanged] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const form = useFormSubmit({
@@ -75,33 +82,37 @@ export function ChangePassword({
     onSuccess: () => {
       setCurrentPassword("");
       setPassword("");
+      setIsChanged(true);
     },
   });
 
   return (
-    <ShellForm
-      form={form}
-      onSubmit={() => {
-        void form.submit({ currentPassword, password });
-      }}
-      submitLabel="Change password"
-      pendingLabel="Changing password"
-    >
-      <PasswordField
-        name="currentPassword"
-        label={LABELS.currentPassword}
-        autoComplete="current-password"
-        value={currentPassword}
-        onChange={setCurrentPassword}
-        field={form.field}
-        error={form.fieldErrors.currentPassword}
-      />
-      <NewPasswordField
-        value={password}
-        onChange={setPassword}
-        field={form.field}
-        error={form.fieldErrors.password}
-      />
-    </ShellForm>
+    <>
+      <ShellForm
+        form={form}
+        onSubmit={() => {
+          void form.submit({ currentPassword, password });
+        }}
+        submitLabel="Change password"
+        pendingLabel="Changing password"
+      >
+        <PasswordField
+          name="currentPassword"
+          label={LABELS.currentPassword}
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+          field={form.field}
+          error={form.fieldErrors.currentPassword}
+        />
+        <NewPasswordField
+          value={password}
+          onChange={setPassword}
+          field={form.field}
+          error={form.fieldErrors.password}
+        />
+      </ShellForm>
+      {isChanged ? afterChange : undefined}
+    </>
   );
 }

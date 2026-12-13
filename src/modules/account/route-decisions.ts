@@ -116,10 +116,15 @@ const HANDLE_CLAIMED = "has-handle";
 export async function gateOnHandle({
   ask,
   pathname,
+  href,
   isInBrowser,
 }: Readonly<{
   ask: () => Promise<HandleGateAnswer>;
   pathname: string;
+  /**
+  The page's path and search, for a gate that sends the runner back after.
+  */
+  href: string;
   isInBrowser: boolean;
 }>): Promise<void> {
   if (isOpenWebPath(pathname)) return;
@@ -129,7 +134,7 @@ export async function gateOnHandle({
   if (isInBrowser && answer.gate === "has-handle") {
     rememberForSession(answer.userId, HANDLE_CLAIMED);
   }
-  startLeavingIfNeeded(answer.gate === "leaving", pathname);
+  startLeavingIfNeeded(answer.gate === "leaving", pathname, href);
   startTermsIfNeeded(answer.gate === "needs-terms", pathname);
   // A runner a moderator renamed meets O0 too, in its re-pick form (ACC-12;
   // round 27 #16), past the same open pages.
@@ -155,14 +160,26 @@ const OPEN_WHILE_LEAVING: ReadonlySet<string> = new Set([
 /**
  * A runner who asked to delete their account and signed in again inside
  * the week sees "Keep your account?" before anything else: logging in
- * never cancels a deletion silently (round 27 #14).
+ * never cancels a deletion silently (round 27 #14). A read token's "This
+ * wasn't me" link (design 346) goes there carrying itself as `from`, so
+ * Keep goes back to the revoke it asked for; every other page goes home
+ * after Keep, as before.
  */
 export function startLeavingIfNeeded(
   isLeaving: boolean,
   pathname: string,
+  href: string,
 ): void {
+  if (isLeaving && pathname === TOKENS_PAGE) {
+    redirect({ to: "/account/leaving", search: { from: href }, throw: true });
+  }
   sendUnlessOpen(isLeaving, pathname, OPEN_WHILE_LEAVING, "/account/leaving");
 }
+
+/**
+API tokens, where a token email's "This wasn't me" lands.
+*/
+const TOKENS_PAGE = "/account/tokens";
 
 /**
  * The one shape both gates share: when the gate is up, every page but the
@@ -284,12 +301,6 @@ export function checkEmailView(
 export const DELETE_REAUTH_RETURN = "/account/sign-in?deleting=1";
 
 /**
- * Where a Google re-authentication for making a read token comes back
- * to (design 346): API tokens, with the create sheet open again.
- */
-export const TOKEN_REAUTH_RETURN = "/account/tokens?creating=1";
-
-/**
  * A search flag that is `true` or absent, never `false`: the router
  * writes a parsed search back into the URL, and a `deleting=false` there
  * would read as present on the next load and open the sheet on every
@@ -309,15 +320,13 @@ function returnFlag() {
 }
 
 /**
- * The account pages' search: whether this load is the way back from one
- * of those sign-ins, the token an email's link asks to revoke, and an
- * export link's refusal. Anything else is ignored.
+ * The account pages' search: whether this load is the way back from
+ * that sign-in, the token an email's link asks to revoke, and an export
+ * link's refusal. Anything else is ignored.
  */
 export const accountSectionSearch = z.object({
   // Back from Delete account's Google sign-in.
   deleting: returnFlag(),
-  // Back from Create token's Google sign-in.
-  creating: returnFlag(),
   // The token a "This wasn't me" link names. Anything else is dropped.
   revoke: z.string().min(1).max(64).optional().catch(undefined),
   // A refused export link lands here (round 28 #15): `expired` or absent,
@@ -386,6 +395,23 @@ export const ACCOUNT_SECTION_BACKS: Readonly<
 };
 
 /**
+ * Whether a section's page reads the runner's read tokens (design 346):
+ * Account, for its row's count and the list beside Sign out everywhere;
+ * API tokens; and Password, for the list it shows once changed.
+ */
+const READS_TOKENS: Readonly<Record<AccountSection, boolean>> = {
+  "sign-in": true,
+  email: false,
+  password: true,
+  notifications: false,
+  tokens: true,
+};
+
+export function doesReadTokens(section: AccountSection): boolean {
+  return READS_TOKENS[section];
+}
+
+/**
  * X1 for a page with nothing to show, by the same marker
  * `accountSectionOrNotFound` throws.
  */
@@ -435,6 +461,9 @@ export const leavingSearch = z.object({
     .optional()
     .catch(undefined),
   zone: z.string().max(64).optional().catch(undefined),
+  // The page the gate turned a runner away from, for Keep to return to:
+  // a token email's revoke (design 346). A path on this site, or nothing.
+  from: returnPathSchema.optional().catch(undefined),
 });
 
 /**

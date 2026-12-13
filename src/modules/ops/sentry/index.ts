@@ -1,5 +1,6 @@
 export {
   captureException,
+  captureReport,
   captureRequestException,
   sentryCronReporter,
   type CronReporter,

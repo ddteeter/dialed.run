@@ -9,16 +9,19 @@ import {
   rateLimits,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { API_TOKENS_HELD_MAX } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import type { PasswordCheck } from "../../src/modules/account/verification";
 import {
   apiTokensOf,
   createApiToken,
   revokeApiToken,
+  stillWorkingTokensOnPrimary,
 } from "../../src/modules/auth/api-tokens";
+import { stillWorkingTokens } from "../../src/modules/auth/api-tokens/recovery";
 import {
   createApiToken as createThroughFile,
   type ApiTokenEffects,
@@ -30,6 +33,8 @@ import {
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { core, fakeMail, owedTo, seedUser } from "../email/helpers";
 import { keyRowsOf } from "../feed/helpers";
+import { inDeviceZone } from "../../src/modules/notifications";
+import { expiryWords } from "../../src/modules/auth/api-tokens/components/token-words";
 
 /**
  * Making, listing and revoking read tokens (design 346 §Tokens) on real
@@ -59,6 +64,15 @@ async function withPassword(userId: string): Promise<void> {
   });
 }
 
+/**
+A runner who signs in with a password: the only kind that makes a token.
+*/
+async function passwordUser() {
+  const seeded = await seedUser();
+  await withPassword(seeded.userId);
+  return seeded;
+}
+
 async function homeInHonolulu(userId: string): Promise<void> {
   await db
     .insert(userProfiles)
@@ -83,7 +97,7 @@ function effectsFor(mail: ReturnType<typeof fakeMail>) {
 }
 
 /**
-A Google account's press, signed in a minute ago: no password asked.
+A password account's press, with its password, signed in a minute ago.
 */
 function press(
   userId: string,
@@ -94,7 +108,7 @@ function press(
     name: "Build script",
     scope: "everything",
     expiresOn: undefined,
-    currentPassword: undefined,
+    currentPassword: "pw-1",
     checkPassword: checks({ status: "own" }),
     signedInAt: NOW - 60,
     idempotencyKey: newUlid(),
@@ -169,7 +183,7 @@ describe("createApiToken", () => {
   it("makes a token: the value once, its hash kept, the key, and the email owed then sent", async () => {
     const mail = fakeMail();
     const fx = effectsFor(mail);
-    const { userId, email } = await seedUser();
+    const { userId, email } = await passwordUser();
     const request = press(userId, { name: "Build script" });
 
     const made = await createApiToken(db, request, fx.effects, NOW);
@@ -186,8 +200,7 @@ describe("createApiToken", () => {
       expiresAt: undefined,
     });
     await expect(isSignedApiToken(value, SECRET)).resolves.toBe(true);
-    // A Google account proves itself with its recent sign-in alone.
-    expect(request.checkPassword).not.toHaveBeenCalled();
+    expect(request.checkPassword).toHaveBeenCalledWith("pw-1");
 
     const [row] = await rowsOf(userId);
     expect(row).toMatchObject({
@@ -246,8 +259,7 @@ describe("createApiToken", () => {
 
   it("takes the scope it is given, and an account's password as its proof", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
-    await withPassword(userId);
+    const { userId } = await passwordUser();
     const checkPassword = checks({ status: "own" });
 
     const made = await createApiToken(
@@ -281,8 +293,7 @@ describe("createApiToken", () => {
     "refuses a password check of %o, and writes nothing",
     async (check, refusal) => {
       const fx = effectsFor(fakeMail());
-      const { userId } = await seedUser();
-      await withPassword(userId);
+      const { userId } = await passwordUser();
 
       const request = press(userId, {
         currentPassword: "not-it",
@@ -298,27 +309,50 @@ describe("createApiToken", () => {
     },
   );
 
-  it("asks a Google account to sign in again once its sign-in is old", async () => {
+  it("refuses an account with no password, however fresh its sign-in, before the proof, and writes nothing", async () => {
+    const fx = effectsFor(fakeMail());
+    // Google's sign-up links no `credential` account.
+    const { userId } = await seedUser();
+    const request = press(userId, {
+      currentPassword: undefined,
+      signedInAt: NOW,
+    });
+
+    expect(await createApiToken(db, request, fx.effects, NOW)).toStrictEqual({
+      status: "needs-password",
+    });
+    expect(request.checkPassword).not.toHaveBeenCalled();
+    expect(await rowsOf(userId)).toStrictEqual([]);
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
+    expect(await dayCountOf(userId)).toBeUndefined();
+    expect(fx.keepAlive).not.toHaveBeenCalled();
+  });
+
+  it("counts only a password credential: another runner's, or a Google link, is not one", async () => {
     const fx = effectsFor(fakeMail());
     const { userId } = await seedUser();
+    const other = await passwordUser();
+    const now = new Date();
+    await db.insert(account).values({
+      id: newUlid(),
+      accountId: "google-sub",
+      providerId: "google",
+      userId,
+      createdAt: now,
+      updatedAt: now,
+    });
 
     expect(
-      await createApiToken(
-        db,
-        press(userId, { signedInAt: NOW - 601 }),
-        fx.effects,
-        NOW,
-      ),
-    ).toStrictEqual({ status: "reauth" });
-    expect(await rowsOf(userId)).toStrictEqual([]);
+      await createApiToken(db, press(userId), fx.effects, NOW),
+    ).toStrictEqual({ status: "needs-password" });
+    expect(await rowsOf(other.userId)).toStrictEqual([]);
   });
 
   it("refuses with no secret, or an empty one, before anything is asked or written", async () => {
     for (const secret of [undefined, ""]) {
       const fx = effectsFor(fakeMail());
-      const { userId } = await seedUser();
+      const { userId } = await passwordUser();
       const request = press(userId);
-      await withPassword(userId);
 
       const unset = { ...fx.effects, secret };
       await expect(
@@ -332,7 +366,7 @@ describe("createApiToken", () => {
 
   it("answers a repeat of the press with its token, without the value, and writes nothing", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     const request = press(userId);
     const first = await createApiToken(db, request, fx.effects, NOW);
     if (first.status !== "created") throw new Error(first.status);
@@ -346,9 +380,27 @@ describe("createApiToken", () => {
     await fx.settled();
   });
 
+  it("says when a replayed token was revoked since, and nothing more", async () => {
+    const fx = effectsFor(fakeMail());
+    const { userId } = await passwordUser();
+    const request = press(userId);
+    const first = await createApiToken(db, request, fx.effects, NOW);
+    if (first.status !== "created") throw new Error(first.status);
+    await revokeApiToken(db, userId, first.token.id, NOW + 30);
+
+    const again = await createApiToken(db, request, fx.effects, NOW + 60);
+
+    expect(again).toStrictEqual({
+      status: "replayed",
+      token: first.token,
+      revokedAt: NOW + 30,
+    });
+    await fx.settled();
+  });
+
   it("answers a copy of the press that races past the key's read as the replay", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     const request = press(userId);
     let first: Awaited<ReturnType<typeof createApiToken>> | undefined;
     beforeNextWriteBatch(async () => {
@@ -366,7 +418,7 @@ describe("createApiToken", () => {
 
   it("refuses a repeat whose key names no token of the runner's", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     const request = press(userId);
     const first = await createApiToken(db, request, fx.effects, NOW);
     if (first.status !== "created") throw new Error(first.status);
@@ -380,7 +432,7 @@ describe("createApiToken", () => {
 
   it("refuses a press whose key the batch met but the read after it does not", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     const request = press(userId);
     // A copy of the press keys it just before the batch, and the key is
     // gone again by the time the batch's miss reads it.
@@ -420,7 +472,7 @@ describe("createApiToken", () => {
 
   it("holds a runner to ten unrevoked tokens, counting no revoked one", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     expect(API_TOKENS_HELD_MAX).toBe(10);
     await holding(userId, 9);
     await holding(userId, 3, NOW - 5);
@@ -439,7 +491,7 @@ describe("createApiToken", () => {
 
   it("holds the cap against a token made between the read and the batch", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     await holding(userId, 9);
     const request = press(userId);
     beforeNextWriteBatch(() => holding(userId, 1));
@@ -453,7 +505,7 @@ describe("createApiToken", () => {
 
   it("makes ten in a day and refuses the eleventh, with no token and no email", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     for (let made = 0; made < 10; made += 1) {
       const answer = await createApiToken(db, press(userId), fx.effects, NOW);
       if (answer.status !== "created") throw new Error(answer.status);
@@ -473,7 +525,7 @@ describe("createApiToken", () => {
     it("ends with the day chosen, on the runner's clock at mint, and says so", async () => {
       const mail = fakeMail();
       const fx = effectsFor(mail);
-      const { userId } = await seedUser();
+      const { userId } = await passwordUser();
       await homeInHonolulu(userId);
 
       // Jan 15 is tomorrow in Honolulu, though it is today in UTC.
@@ -499,9 +551,33 @@ describe("createApiToken", () => {
       );
     });
 
-    it("reads today in UTC while the runner has no place", async () => {
+    it("reads the device's day while the runner has no place, and says the day picked", async () => {
+      // NOW is 2027-01-15 17:00 in Tokyo: Jan 15 is today there.
+      const mail = fakeMail();
+      const fx = effectsFor(mail);
+      const { userId } = await passwordUser();
+      const inTokyo = (expiresOn: string) =>
+        inDeviceZone("dialed_tz=Asia/Tokyo", () =>
+          createApiToken(db, press(userId, { expiresOn }), fx.effects, NOW),
+        );
+
+      expect(await inTokyo("2027-01-15")).toStrictEqual({
+        status: "expiry-not-after-today",
+      });
+      const made = await inTokyo("2027-01-16");
+      // Midnight after Jan 16 in Tokyo, not in UTC.
+      const expiresAt = Date.parse("2027-01-16T15:00:00Z") / 1000;
+      expect(made).toMatchObject({ token: { expiresAt } });
+      if (made.status !== "created") throw new Error(made.status);
+      // The page says the day picked, on the same clock.
+      expect(expiryWords(made.token, "Asia/Tokyo", NOW)).toBe("Expires Jan 16");
+      await fx.settled();
+      expect(said(mail)).toContain("Expires: Sat, Jan 16 ");
+    });
+
+    it("reads today in UTC while the runner has no place and no device zone", async () => {
       const fx = effectsFor(fakeMail());
-      const { userId } = await seedUser();
+      const { userId } = await passwordUser();
 
       expect(
         await createApiToken(
@@ -526,7 +602,7 @@ describe("createApiToken", () => {
 
     it("refuses today and any day before it, and writes nothing", async () => {
       const fx = effectsFor(fakeMail());
-      const { userId } = await seedUser();
+      const { userId } = await passwordUser();
       await homeInHonolulu(userId);
 
       for (const expiresOn of ["2027-01-14", "2026-12-31"]) {
@@ -610,7 +686,7 @@ describe("apiTokensOf and revokeApiToken", () => {
 
   it("revokes the runner's own token once, keeping the first time", async () => {
     const fx = effectsFor(fakeMail());
-    const { userId } = await seedUser();
+    const { userId } = await passwordUser();
     const made = await createApiToken(db, press(userId), fx.effects, NOW);
     if (made.status !== "created") throw new Error(made.status);
 
@@ -629,7 +705,7 @@ describe("apiTokensOf and revokeApiToken", () => {
   it("finds no other runner's token, and leaves it", async () => {
     const fx = effectsFor(fakeMail());
     const { userId } = await seedUser();
-    const other = await seedUser();
+    const other = await passwordUser();
     const made = await createApiToken(db, press(other.userId), fx.effects, NOW);
     if (made.status !== "created") throw new Error(made.status);
 
@@ -640,5 +716,75 @@ describe("apiTokensOf and revokeApiToken", () => {
     const [theirs] = await rowsOf(other.userId);
     expect(theirs?.revokedAt).toBeNull();
     await fx.settled();
+  });
+});
+
+describe("stillWorkingTokens (the reset email's list)", () => {
+  it("names the unrevoked tokens still inside their expiry, newest first, each last used on the runner's clock", async () => {
+    const { userId } = await seedUser();
+    const other = await seedUser();
+    await homeInHonolulu(userId);
+    await holding(other.userId, 1);
+    await holding(userId, 1, NOW - 1);
+    const row = (name: string, over: Partial<typeof apiTokens.$inferInsert>) =>
+      db.insert(apiTokens).values({
+        id: newUlid(),
+        userId,
+        name,
+        tokenHash: newUlid(),
+        scope: "everything",
+        createdAt: NOW - 100,
+        ...over,
+      });
+    // 2027-01-15T08:00Z is Jan 14 in Honolulu; a day in 2026 adds its year.
+    await row("Build", {
+      scope: "shared_and_public",
+      createdAt: NOW - 10,
+      lastUsedAt: NOW,
+    });
+    await row("Blog", { createdAt: NOW - 20, lastUsedAt: 1_780_000_000 });
+    await row("Last second", { createdAt: NOW - 30, expiresAt: NOW + 1 });
+    await row("Stopped", { createdAt: NOW - 40, expiresAt: NOW });
+
+    expect(
+      await stillWorkingTokens(primaryCoreDb(), userId, NOW),
+    ).toStrictEqual([
+      expect.objectContaining({
+        name: "Build",
+        scope: "shared_and_public",
+        usedOn: "Jan 14",
+      }),
+      expect.objectContaining({ name: "Blog", usedOn: "May 28, 2026" }),
+      expect.objectContaining({ name: "Last second", scope: "everything" }),
+    ]);
+    // A token never used carries no day at all.
+    const listed = await stillWorkingTokens(primaryCoreDb(), userId, NOW);
+    expect(Object.keys(listed[2] ?? {})).toStrictEqual([
+      "tokenId",
+      "name",
+      "scope",
+    ]);
+  });
+
+  it("is read on the primary by the runner's id alone, as the auth instance asks", async () => {
+    const { userId } = await seedUser();
+    await db.insert(apiTokens).values({
+      id: newUlid(),
+      userId,
+      name: "Build",
+      tokenHash: newUlid(),
+      scope: "everything",
+      createdAt: nowSeconds() - 10,
+    });
+    expect(await stillWorkingTokensOnPrimary(userId)).toStrictEqual([
+      expect.objectContaining({ name: "Build", scope: "everything" }),
+    ]);
+  });
+
+  it("names none for a runner without tokens", async () => {
+    const { userId } = await seedUser();
+    expect(
+      await stillWorkingTokens(primaryCoreDb(), userId, NOW),
+    ).toStrictEqual([]);
   });
 });

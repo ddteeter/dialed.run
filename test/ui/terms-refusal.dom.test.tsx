@@ -131,6 +131,7 @@ async function app(
       await gateOnHandle({
         ask,
         pathname: location.pathname,
+        href: location.href,
         isInBrowser: true,
       });
     },
