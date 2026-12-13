@@ -182,6 +182,9 @@ describe("exchangeCode", () => {
       { ...EXCHANGE_BODY, refresh_token: undefined },
       { ...EXCHANGE_BODY, athlete: undefined },
       { ...EXCHANGE_BODY, athlete: { id: 1.5 } },
+      // An athlete no webhook event can name.
+      { ...EXCHANGE_BODY, athlete: { id: 0 } },
+      { ...EXCHANGE_BODY, athlete: { id: -1 } },
     ];
 
     for (const body of partials) {
